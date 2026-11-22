@@ -36,7 +36,7 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const editDialog = useDialog();
 
-  const availableActions = actions?.availableActions ?? [];
+  const availableActions = actions.availableActions;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const blocked = item.problems.find((problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED);
   const canEdit = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);

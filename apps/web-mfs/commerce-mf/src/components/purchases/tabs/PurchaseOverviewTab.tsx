@@ -22,7 +22,6 @@ import {
   purchaseLegStepConfig,
 } from '@/schemas/purchases';
 import type { PurchaseDetailTable, PurchasesBinding } from '../bindings';
-import { PurchaseDangerZone } from '../PurchaseDangerZone';
 import { PURCHASE_PROGRESS, purchaseLegState, purchaseProgressCaption } from '../purchaseState';
 import { usePurchaseTabLink } from './usePurchaseTabLink';
 
@@ -246,8 +245,6 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
           </CardContent>
         </Card>
       </div>
-
-      <PurchaseDangerZone binding={binding} purchase={purchase} />
     </div>
   );
 };

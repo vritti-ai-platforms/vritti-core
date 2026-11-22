@@ -35,8 +35,8 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
   const quotationsQuery = binding.usePurchaseQuotationsTable(purchase.id);
   const allocateMutation = binding.useAddAllocationsFromQuotation();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const canAllocate = actions?.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS) ?? false;
-  const canRequest = actions?.availableActions.includes(PurchaseActionValues.REQUEST_QUOTATION) ?? false;
+  const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
+  const canRequest = actions.availableActions.includes(PurchaseActionValues.REQUEST_QUOTATION);
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const requestDialog = useDialog();
 

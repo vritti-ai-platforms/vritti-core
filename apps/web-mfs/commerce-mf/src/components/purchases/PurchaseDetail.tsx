@@ -2,6 +2,7 @@ import { useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import type React from 'react';
 import type { PurchasesBinding } from './bindings';
+import { PurchaseDangerZone } from './PurchaseDangerZone';
 import { PurchaseDetailActions } from './PurchaseDetailActions';
 import { PurchaseDetailTabs } from './PurchaseDetailTabs';
 import { PurchaseProgressBadge } from './PurchaseProgressBadge';
@@ -35,6 +36,8 @@ export const PurchaseDetail: React.FC<PurchaseDetailProps> = ({ binding }) => {
       />
 
       <PurchaseDetailTabs binding={binding} purchase={purchase} />
+
+      <PurchaseDangerZone binding={binding} purchase={purchase} />
     </div>
   );
 };

@@ -32,7 +32,7 @@ export const PurchaseComparisonTab: React.FC<PurchaseComparisonTabProps> = ({ bi
   const queryClient = useQueryClient();
   const comparisonQuery = binding.usePurchaseItemComparison(purchase.id);
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const canAllocate = actions?.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS) ?? false;
+  const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
 
   const bucketOptions = usePurchaseItemBucketOptions(binding, purchase.id);

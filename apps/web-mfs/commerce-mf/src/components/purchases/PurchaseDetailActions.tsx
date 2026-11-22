@@ -28,10 +28,10 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
   const confirm = useConfirm();
   const submitMutation = binding.useSubmit();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const closeBlocker = actions?.blockers.close ?? null;
-  const submitBlocker = actions?.blockers.submit ?? null;
+  const closeBlocker = actions.blockers.close;
+  const submitBlocker = actions.blockers.submit;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
-  const can = (action: PurchaseAction) => actions?.availableActions.includes(action) ?? false;
+  const can = (action: PurchaseAction) => actions.availableActions.includes(action);
 
   // Confirms and starts every supplier still in sourcing — to approval or its first step
   const handleSubmit = async () => {
@@ -80,7 +80,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
             permission: permissions.edit,
             hidden: purchase.quotationsRequired,
             disabled: !can(PurchaseActionValues.ENABLE_QUOTATIONS),
-            disabledTip: actions?.blockers.enableQuotations ?? undefined,
+            disabledTip: actions.blockers.enableQuotations ?? undefined,
             dialog: {
               title: 'Enable Quotations',
               description:
@@ -146,7 +146,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
             icon: PackageCheck,
             label: 'Close Purchase',
             permission: permissions.close,
-            disabled: !actions || closeBlocker !== null,
+            disabled: closeBlocker !== null,
             disabledTip: closeBlocker ?? undefined,
             dialog: {
               title: `Close "${purchase.purchaseNumber}"?`,
@@ -165,7 +165,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
         startAdornment={<Send className="size-4" />}
         onClick={handleSubmit}
         isLoading={submitMutation.isPending}
-        disabled={!actions || submitBlocker !== null}
+        disabled={submitBlocker !== null}
         disabledTip={submitBlocker ?? undefined}
       >
         Submit
