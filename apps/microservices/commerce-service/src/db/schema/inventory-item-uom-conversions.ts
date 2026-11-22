@@ -63,10 +63,28 @@ export type DisplayUnitRatios = {
   conversion: { primaryUomQty: number; uomQty: number } | null;
   displayUom: { symbol: string; baseUomQty: number; uomQty: number };
   primaryUom: { symbol: string; baseUomQty: number; uomQty: number };
+  // The item's own pack conversions, which a quantity breaks down through when the item cascades its units
+  cascadeUnits: boolean;
+  packs: { symbol: string; primaryUomQty: number; uomQty: number }[];
 };
 
+// The item's pack conversions with their units' symbols, as a JSON array (empty without any)
+function packConversions() {
+  const pack = alias(inventoryItemUomConversions, 'pack_conversion');
+  const packUom = alias(uom, 'pack_uom');
+  return sql`(${new QueryBuilder()
+    .select({
+      packs: sql`COALESCE(json_agg(json_build_object(
+        'symbol', ${packUom.symbol}, 'primaryUomQty', ${pack.primaryUomQty}, 'uomQty', ${pack.uomQty})), '[]'::json)`,
+    })
+    .from(pack)
+    .innerJoin(packUom, eq(packUom.id, pack.uomId))
+    .where(eq(pack.inventoryItemId, inventoryItems.id))})`;
+}
+
 // The stored figures that turn the inventory item read alongside into its display unit: its per-item conversion to that
-// unit when it has one, and both units' ratios to their family's base unit; the arithmetic is the service's
+// unit when it has one, both units' ratios to their family's base unit, and its packs and whether quantities break
+// down through them; the arithmetic is the service's
 export function displayUnitRatios() {
   const displayUom = alias(uom, 'display_uom');
   const primaryUom = alias(uom, 'primary_uom');
@@ -76,6 +94,8 @@ export function displayUnitRatios() {
         'conversion', CASE WHEN ${inventoryItemUomConversions.id} IS NULL THEN NULL ELSE json_build_object(
           'primaryUomQty', ${inventoryItemUomConversions.primaryUomQty},
           'uomQty', ${inventoryItemUomConversions.uomQty}) END,
+        'cascadeUnits', ${inventoryItems.cascadeUnits},
+        'packs', CASE WHEN ${inventoryItems.cascadeUnits} THEN ${packConversions()} ELSE '[]'::json END,
         'displayUom', json_build_object(
           'symbol', ${displayUom.symbol}, 'baseUomQty', ${displayUom.baseUomQty}, 'uomQty', ${displayUom.uomQty}),
         'primaryUom', json_build_object(

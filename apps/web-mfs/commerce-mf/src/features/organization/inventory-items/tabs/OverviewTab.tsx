@@ -22,6 +22,13 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
             <DetailField label="Category" type="string" value={item.categoryName} />
             <DetailField label="Unit of Measure" type="string" value={item.uomSymbol} />
             <DetailField label="Display Unit" type="string" value={item.displayUomSymbol} />
+            <DetailField
+              label="Quantities Read As"
+              type="string"
+              value={
+                item.cascadeUnits ? 'Every pack (9 box + 5 strip + 2 tab)' : 'Display unit + loose (9 box + 52 tab)'
+              }
+            />
             <DetailField label="Tracking" type="string" value={inventoryTrackingConfig[item.tracking].label} />
             <DetailField
               label="Pick Strategy"

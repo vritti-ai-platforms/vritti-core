@@ -53,7 +53,14 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
           inventoryItemId: item.id,
           replenishment,
           uomSymbol: item.uomSymbol,
-          preview: <StockLevelsFormPreview control={form.control} onHand={item.onHand} uomSymbol={item.uomSymbol} />,
+          preview: (
+            <StockLevelsFormPreview
+              control={form.control}
+              inventoryItemId={item.id}
+              onHand={item.onHand}
+              uomSymbol={item.uomSymbol}
+            />
+          ),
         })}
       </div>
       <DialogActions>

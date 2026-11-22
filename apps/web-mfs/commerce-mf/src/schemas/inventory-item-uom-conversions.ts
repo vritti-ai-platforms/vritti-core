@@ -24,11 +24,15 @@ export interface InventoryItemUnitData {
   symbol: string;
   primaryUomQty: number;
   uomQty: number;
+  // Whether the unit is one of the item's own pack conversions rather than a unit of its family
+  isPack: boolean;
 }
 
 export interface InventoryItemUnitsData {
   primaryUomId: string;
+  primaryUomAllowDecimal: boolean;
   displayUomId: string;
+  cascadeUnits: boolean;
   units: InventoryItemUnitData[];
 }
 

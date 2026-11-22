@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class UpdateInventoryItemDto {
   @Trim({ nullify: false })
@@ -47,6 +47,14 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsUUID('7')
   displayUomId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Break quantities down through every pack between the display and primary unit (9 box + 5 strip + 2 tab)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  cascadeUnits?: boolean;
 
   @ApiPropertyOptional({
     description: 'Pick strategy for lot/serial tracked items',

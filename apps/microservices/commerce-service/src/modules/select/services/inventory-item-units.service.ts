@@ -10,13 +10,17 @@ export class InventoryItemUnitsService {
     private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
-  // Returns the units a quantity of the item can be entered in, each with its exact ratio to the primary unit, and the
-  // primary and display units
+  // Returns the units a quantity of the item can be entered in, each with its exact ratio to the primary unit, the
+  // primary unit (and whether it takes decimals), the display unit and whether quantities
+  // break down through every pack
   async findUnits(inventoryItemId: string): Promise<InventoryItemUnitsDto> {
-    const { uomId, displayUomId, allowedUomIds } = await this.inventoryItemsService.findAllowedUomIds(inventoryItemId);
+    const { uomId, uomAllowDecimal, displayUomId, cascadeUnits, allowedUomIds } =
+      await this.inventoryItemsService.findAllowedUomIds(inventoryItemId);
     return {
       primaryUomId: uomId,
+      primaryUomAllowDecimal: uomAllowDecimal,
       displayUomId,
+      cascadeUnits,
       units: await this.uomConversionsService.findUnitRatios(inventoryItemId, uomId, allowedUomIds),
     };
   }

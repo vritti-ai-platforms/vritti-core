@@ -43,6 +43,12 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   displayUomSymbol: string;
 
+  @ApiProperty({
+    description:
+      'Whether quantities break down through every pack between the display and primary unit (9 box + 5 strip + 2 tab) instead of the display unit and the primary units left over (9 box + 52 tab)',
+  })
+  cascadeUnits: boolean;
+
   @ApiPropertyOptional({
     description: 'Tax class override, or null when inheriting the category default',
     nullable: true,

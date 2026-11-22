@@ -20,6 +20,7 @@ export const createOrgInventoryItemSchema = z.object({
   categoryId: z.uuid('Category is required'),
   description: z.string().optional(),
   uomId: z.uuid('Unit of measure is required'),
+  cascadeUnits: z.boolean(),
   pickStrategy: z.enum(['NONE', 'FIFO', 'FEFO']).optional(),
   hsnCode: z.string().max(20).optional(),
   taxClassId: z.uuid('Tax class is required'),
@@ -34,6 +35,7 @@ export const updateOrgInventoryItemSchema = z.object({
   categoryId: z.uuid('Category is required').optional(),
   uomId: z.uuid('Unit of measure is required').optional(),
   displayUomId: z.uuid('Display unit is required').optional(),
+  cascadeUnits: z.boolean().optional(),
   pickStrategy: z.enum(['NONE', 'FIFO', 'FEFO']).optional(),
   hsnCode: z.string().max(20).nullable().optional(),
   taxClassId: z.uuid('Tax class is required').optional(),
@@ -148,6 +150,8 @@ export interface InventoryItemData extends MeasureFigures {
   uomAllowDecimal: boolean;
   displayUomId: string;
   displayUomSymbol: string;
+  // Whether quantities break down through every pack between the display and primary unit
+  cascadeUnits: boolean;
   taxClassId: string;
   taxClassName: string;
   hsnCode: string | null;
@@ -231,6 +235,7 @@ export const displayQuantitySchema: z.ZodType<DisplayQuantity> = z.object({
   displayUomSymbol: z.string(),
   primaryUomSymbol: z.string(),
   isPack: z.boolean(),
+  breakdown: z.array(z.object({ qty: z.number(), symbol: z.string() })),
 });
 
 export const siteStockDisplaySchema = z.object({

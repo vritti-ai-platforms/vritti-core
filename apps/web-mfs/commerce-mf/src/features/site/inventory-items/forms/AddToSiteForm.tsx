@@ -74,7 +74,12 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             replenishment,
             uomSymbol: unit.uomSymbol,
             preview: (
-              <StockLevelsFormPreview control={form.control} onHand={item?.onHand ?? 0} uomSymbol={unit.uomSymbol} />
+              <StockLevelsFormPreview
+                control={form.control}
+                inventoryItemId={inventoryItemId}
+                onHand={item?.onHand ?? 0}
+                uomSymbol={unit.uomSymbol}
+              />
             ),
           })}
       </div>

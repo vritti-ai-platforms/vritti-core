@@ -64,7 +64,14 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
           inventoryItemId,
           replenishment,
           uomSymbol,
-          preview: <StockLevelsFormPreview control={form.control} onHand={row.onHand} uomSymbol={uomSymbol} />,
+          preview: (
+            <StockLevelsFormPreview
+              control={form.control}
+              inventoryItemId={inventoryItemId}
+              onHand={row.onHand}
+              uomSymbol={uomSymbol}
+            />
+          ),
         })}
       </div>
       <DialogActions>

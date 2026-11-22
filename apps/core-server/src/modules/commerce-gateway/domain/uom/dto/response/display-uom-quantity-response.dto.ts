@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class DisplayQuantityPartResponseDto {
+  @ApiProperty({ example: 234 })
+  qty: number;
+
+  @ApiProperty({ example: 'strip' })
+  symbol: string;
+}
+
 export class DisplayUomQuantityResponseDto {
   @ApiProperty({ description: "The quantity in the item's primary unit, as stored", example: 2344 })
   primaryUomQty: number;
@@ -21,4 +29,11 @@ export class DisplayUomQuantityResponseDto {
 
   @ApiProperty({ description: "Whether the display unit is one of the item's own pack conversions" })
   isPack: boolean;
+
+  @ApiProperty({
+    type: [DisplayQuantityPartResponseDto],
+    description:
+      "Whole display packs, the item's smaller packs when it cascades its units, then the primary units left over — zero shares left out; empty when the display unit is not a pack",
+  })
+  breakdown: DisplayQuantityPartResponseDto[];
 }

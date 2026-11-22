@@ -2,6 +2,8 @@ import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio
 
 export class InventoryItemUnitsDto {
   primaryUomId: string;
+  primaryUomAllowDecimal: boolean;
   displayUomId: string;
+  cascadeUnits: boolean;
   units: UnitRatioDto[];
 }
