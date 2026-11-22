@@ -32,6 +32,8 @@ import {
   inventoryItems,
   inventoryItemUomConversions,
   inventoryStockLevels,
+  itemOnHandAtSite,
+  itemOnOrderAtSite,
   itemStockAtSite,
   locations,
   purchaseItems,
@@ -64,6 +66,34 @@ export type InventoryItemNames = {
 };
 
 type TableRow = InventoryItem & InventoryItemNames;
+
+// The purchase a candidate list is for: the items its site carries that it does not hold yet
+export type PurchaseCandidateScope = { siteId: string; purchaseId: string };
+
+export type PurchaseCandidateRow = TableRow & {
+  siteItemStatus: SiteItemStatus;
+  blockedReason: string | null;
+  replenishment: ReplenishmentMethod;
+  reorderPoint: number | null;
+  safetyStock: number | null;
+  maxStock: number | null;
+  onHand: number;
+  stockValue: bigint;
+  stockStatus: StockStatus;
+  locations: SiteStockLocation[];
+  displayUnitRatios: DisplayUnitRatios;
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
+};
+
+// A candidate's stock and what is on order for it, at the site of the site item joined beside it; its on hand is a
+// lateral join, read once per row however often the status filter and columns use it
+const candidateStock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
+const candidateOnHand = itemOnHandAtSite(inventoryItems.id, inventoryItemSites.siteId);
+const candidateOnOrder = itemOnOrderAtSite(inventoryItems.id, inventoryItemSites.siteId);
+
+// A candidate's stock status at the purchase's site — what the candidate table's Status filter matches
+export const purchaseCandidateStockStatus = stockStatusSql(sql`${candidateOnHand.onHand}`);
 
 export type OrgInventoryItemCounts = {
   conversionCount: number;
@@ -303,6 +333,20 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       .crossJoinLateral(allowedUoms)
       .where(eq(inventoryItems.id, inventoryItemId));
     return rows.map((row) => row.uomId);
+  }
+
+  // The UOMs each of the inventory items can transact in: its primary UOM's family and every per-item conversion
+  async findAllowedUomIdsForItems(inventoryItemIds: string[]): Promise<Map<string, string[]>> {
+    if (inventoryItemIds.length === 0) return new Map();
+    const allowedUoms = allowedUomsOfItem();
+    const rows = await this.db
+      .select({ inventoryItemId: inventoryItems.id, uomId: allowedUoms.uomId })
+      .from(inventoryItems)
+      .crossJoinLateral(allowedUoms)
+      .where(inArray(inventoryItems.id, inventoryItemIds));
+    const byItem = new Map<string, string[]>();
+    for (const row of rows) byItem.set(row.inventoryItemId, [...(byItem.get(row.inventoryItemId) ?? []), row.uomId]);
+    return byItem;
   }
 
   // The UOMs an inventory item can transact in once its primary UOM is the given one: that UOM's family and every
@@ -558,6 +602,40 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
+  // Returns a page of a purchase's candidates — the items its site carries that it does not hold yet — each with its
+  // stock and levels there and what is already on order for it, filtered and ordered by already-built clauses
+  findPurchaseCandidates(
+    scope: PurchaseCandidateScope,
+    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+  ): Promise<{ result: PurchaseCandidateRow[]; count: number }> {
+    return this.findAllAndCount<PurchaseCandidateRow>({
+      select: {
+        ...this.tableColumns(),
+        siteItemStatus: inventoryItemSites.status,
+        blockedReason: inventoryItemSites.blockedReason,
+        replenishment: inventoryItemSites.replenishment,
+        reorderPoint: inventoryItemSites.reorderPoint,
+        safetyStock: inventoryItemSites.safetyStock,
+        maxStock: inventoryItemSites.maxStock,
+        onHand: sql<number>`${candidateOnHand.onHand}`.mapWith(Number),
+        stockValue: sql<bigint>`${candidateStock.value}`.mapWith(BigInt),
+        stockStatus: purchaseCandidateStockStatus,
+        locations: candidateStock.locations,
+        displayUnitRatios: displayUnitRatios(),
+        onPoPrimaryQty: candidateOnOrder.onPo,
+        requestedPrimaryQty: candidateOnOrder.requested,
+      },
+      innerJoins: [
+        { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id) },
+        { table: candidateOnHand, on: undefined, lateral: true },
+      ],
+      where: and(this.candidateScope(scope), options.where),
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
   // Returns a unit's symbol and whether it can be counted in fractions
   async findUnit(uomId: string): Promise<Pick<InventoryItemNames, 'uomSymbol' | 'uomAllowDecimal'>> {
     const [row] = await this.db
@@ -628,5 +706,14 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       stockTransfers: Number(transferResult[0]?.count ?? 0),
       purchaseOrderItems: Number(poResult[0]?.count ?? 0),
     };
+  }
+
+  // The items the purchase's site carries that the purchase does not hold yet, read with the joined site item
+  private candidateScope(scope: PurchaseCandidateScope): SQL | undefined {
+    const onPurchase = new QueryBuilder()
+      .select({ id: purchaseItems.id })
+      .from(purchaseItems)
+      .where(and(eq(purchaseItems.purchaseId, scope.purchaseId), eq(purchaseItems.inventoryItemId, inventoryItems.id)));
+    return and(eq(inventoryItemSites.siteId, scope.siteId), notExists(onPurchase));
   }
 }

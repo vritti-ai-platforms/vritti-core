@@ -4,6 +4,7 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import type { PurchasesBinding } from '@/components/purchases/bindings';
 import {
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
+  PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
   PURCHASE_ITEM_COMPARISON_KEY,
   PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
   PURCHASE_ITEM_QUOTES_TABLE_KEY,
@@ -15,6 +16,7 @@ import {
   useAddPurchaseAllocationsFromQuotation,
   useAddPurchaseItem,
   useApprovePurchaseLeg,
+  useBulkAddPurchaseItems,
   useCancelPurchase,
   useCancelPurchaseLeg,
   useChangePurchaseMinQuotations,
@@ -39,6 +41,7 @@ import {
   usePurchaseDocuments,
   usePurchaseItem,
   usePurchaseItemAllocationsTable,
+  usePurchaseItemCandidatesTable,
   usePurchaseItemComparison,
   usePurchaseItemCounts,
   usePurchaseItemDocumentsTable,
@@ -95,6 +98,8 @@ export const binding: PurchasesBinding = {
     suppliers: PURCHASE_SUPPLIERS_TABLE_KEY,
     quotations: PURCHASE_QUOTATIONS_TABLE_KEY,
   },
+  itemCandidatesTableSlug: 'commerce-site-purchase-add-items',
+  itemCandidatesTableKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
   purchaseItemTableSlug: (id, itemId, table) => `commerce-site-purchase-${id}-item-${itemId}-${table}`,
   purchaseItemTableKeys: {
     allocations: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
@@ -107,6 +112,7 @@ export const binding: PurchasesBinding = {
   usePurchaseActions,
   usePurchaseCounts,
   usePurchaseProgress,
+  usePurchaseItemCandidatesTable,
   usePurchaseItemsTable,
   usePurchaseItemFacets,
   usePurchaseItem,
@@ -133,6 +139,7 @@ export const binding: PurchasesBinding = {
   useDelete: useDeletePurchase,
 
   useAddItem: useAddPurchaseItem,
+  useBulkAddItems: useBulkAddPurchaseItems,
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
 

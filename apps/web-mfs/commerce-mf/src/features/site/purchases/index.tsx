@@ -4,9 +4,11 @@ import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/Permissio
 import type React from 'react';
 import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
+import { AddPurchaseItemsSkeleton } from '@/components/purchases/add-items/AddPurchaseItemsSkeleton';
 import { PurchaseItemDetailSkeleton } from '@/components/purchases/item/PurchaseItemDetailSkeleton';
 import { PurchaseDetailSkeleton } from '@/components/purchases/PurchaseDetailSkeleton';
 import { ReceiveWithInvoiceSkeleton } from '@/components/purchases/receive-with-invoices/ReceiveWithInvoiceSkeleton';
+import { AddPurchaseItemsPage } from './AddPurchaseItemsPage';
 import { NewReceiveWithInvoicePage } from './NewReceiveWithInvoicePage';
 import { PurchaseDetailPage } from './PurchaseDetailPage';
 import { PurchaseItemPage } from './PurchaseItemPage';
@@ -36,6 +38,11 @@ const routes: RouteObject[] = [
   {
     path: 'receive-with-invoices/:invoiceSlug',
     element: gated(SITE_PURCHASES.view, <ReceiveWithInvoicePage />, <ReceiveWithInvoiceSkeleton />),
+  },
+  {
+    // Static `add` outranks an item's `:itemSlug`
+    path: ':purchaseSlug/items/add',
+    element: gated(SITE_PURCHASES.items.bulkAdd, <AddPurchaseItemsPage />, <AddPurchaseItemsSkeleton />),
   },
   {
     // The static `items` segment outranks the purchase's `:tab?`

@@ -179,3 +179,19 @@ export function itemStockAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColum
     locations: sql<SiteStockLocation[]>`coalesce((${locationList}), '[]'::json)`,
   };
 }
+
+// One item's stock on hand at one site, for a lateral join: read once per row of the outer query, so a filter or status
+// built on it (stockStatusSql) never sums the item's quants again in each of its branches; 0 where the site holds none
+export function itemOnHandAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
+  return new QueryBuilder()
+    .select({ onHand: sql<number>`coalesce(sum(${inventoryItemQuants.quantity}), 0)`.as('on_hand') })
+    .from(inventoryItemQuants)
+    .where(
+      and(
+        eq(inventoryItemQuants.siteId, siteId),
+        eq(inventoryItemQuants.inventoryItemId, inventoryItemId),
+        gt(inventoryItemQuants.quantity, 0),
+      ),
+    )
+    .as('item_on_hand');
+}

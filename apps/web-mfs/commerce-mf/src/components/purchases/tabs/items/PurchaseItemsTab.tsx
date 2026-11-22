@@ -54,7 +54,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const availableActions = actions?.availableActions ?? [];
+  const availableActions = actions.availableActions;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const canEditItems = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
   const canAllocate = availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
@@ -264,6 +264,17 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 inactiveLabel="Combined"
                 tone="info"
               />
+              <Button
+                size="sm"
+                variant="outline"
+                permission={permissions.items.bulkAdd}
+                startAdornment={<ListPlus className="size-4" />}
+                onClick={() => navigate(`${purchasePath(workspaceBase(pathname), purchase)}/items/add`)}
+                disabled={!canEditItems}
+                disabledTip={closedTip}
+              >
+                Add Items
+              </Button>
               {addAction}
             </div>
           ),

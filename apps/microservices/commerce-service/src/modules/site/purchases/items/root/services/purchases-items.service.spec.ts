@@ -1,0 +1,158 @@
+import 'reflect-metadata';
+import type { PurchaseCandidateRow } from '@domain/inventory-items/repositories/inventory-items.repository';
+import { Logger } from '@nestjs/common';
+import { PurchasesItemsService } from './purchases-items.service';
+
+beforeAll(() => Logger.overrideLogger(false));
+
+const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', siteId: 'site-1', status: 'OPEN' };
+
+// A candidate in tablets sold by the strip of 10: max 900, 200 on hand, 300 open on a PO — 400 short of its maximum
+function candidate(overrides: Partial<PurchaseCandidateRow> = {}): PurchaseCandidateRow {
+  return {
+    id: 'item-1',
+    name: 'Paracetamol 650mg',
+    uomId: 'u-tab',
+    displayUomId: 'u-strip',
+    uomAllowDecimal: false,
+    siteItemStatus: 'ACTIVE',
+    replenishment: 'REORDER_POINT',
+    reorderPoint: 360,
+    safetyStock: 135,
+    maxStock: 900,
+    onHand: 200,
+    onPoPrimaryQty: 300,
+    requestedPrimaryQty: 0,
+    stockValue: 0n,
+    locations: [],
+    createdAt: new Date('2026-11-01T00:00:00Z'),
+    updatedAt: new Date('2026-11-01T00:00:00Z'),
+    ...overrides,
+  } as PurchaseCandidateRow;
+}
+
+const units = [
+  { uomId: 'u-tab', name: 'Tablet', symbol: 'tab', primaryUomQty: 1, uomQty: 1 },
+  { uomId: 'u-strip', name: 'Strip', symbol: 'strip', primaryUomQty: 10, uomQty: 1 },
+];
+
+// The service over stubs: the candidates found, which of the missing ones the purchase already holds, and the insert
+function setup(rows: PurchaseCandidateRow[], options: { held?: string[] } = {}) {
+  const purchasesRepository = { findDetailOrThrow: jest.fn().mockResolvedValue(purchase) };
+  const itemsService = {
+    addMany: jest.fn().mockImplementation((_purchase, lines: unknown[]) => Promise.resolve(lines)),
+  };
+  const purchaseItemsRepository = { findOnPurchaseItemIds: jest.fn().mockResolvedValue(options.held ?? []) };
+  const inventoryItemsService = {
+    findPurchaseCandidatesForTable: jest.fn().mockResolvedValue({ result: rows, count: rows.length }),
+    findPurchaseCandidatesByIds: jest.fn().mockResolvedValue(rows),
+    findAllowedUomIdsForItems: jest.fn().mockResolvedValue(new Map(rows.map((row) => [row.id, ['u-tab', 'u-strip']]))),
+  };
+  const uomConversionsService = {
+    findUnitRatiosForItems: jest.fn().mockResolvedValue(new Map(rows.map((row) => [row.id, units]))),
+    toDisplayUomQuantity: jest.fn().mockReturnValue(null),
+  };
+  const none = {} as never;
+  const service = new PurchasesItemsService(
+    purchasesRepository as never,
+    itemsService as never,
+    purchaseItemsRepository as never,
+    none,
+    none,
+    none,
+    none,
+    none,
+    uomConversionsService as never,
+    inventoryItemsService as never,
+  );
+  return { service, itemsService };
+}
+
+const table = { filters: { panel: [], context: [] }, sort: [], search: null, pagination: { limit: 50, offset: 0 } };
+
+describe('PurchasesItemsService.findCandidatesForTable', () => {
+  // Reads one row's suggested quantity off the table
+  async function fillOf(row: PurchaseCandidateRow) {
+    const { service } = setup([row]);
+    const page = await service.findCandidatesForTable('pur-1', table as never, 'INR');
+    return page.result[0];
+  }
+
+  it('suggests filling up to the maximum less on hand and on order, in whole strips', async () => {
+    // 900 − 195 − 300 = 405 short → 40 whole strips = 400 tablets, never past the maximum
+    await expect(fillOf(candidate({ onHand: 195 }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: 405,
+      onOrderPrimaryQty: 300,
+      fillPrimaryQty: 400,
+    });
+  });
+
+  it('counts what other Open purchases still have to order, so the same need is not suggested twice', async () => {
+    await expect(fillOf(candidate({ requestedPrimaryQty: 400 }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: 0,
+      fillPrimaryQty: null,
+    });
+  });
+
+  it('suggests nothing for an item without stock levels', async () => {
+    await expect(fillOf(candidate({ replenishment: 'MANUAL', maxStock: null }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: null,
+      fillPrimaryQty: null,
+    });
+  });
+});
+
+describe('PurchasesItemsService.bulkCreate', () => {
+  it('adds each item with the quantity sent, computing nothing', async () => {
+    const { service, itemsService } = setup([candidate()]);
+    await expect(
+      service.bulkCreate({ id: 'pur-1', items: [{ inventoryItemId: 'item-1', primaryQty: 500 }] }),
+    ).resolves.toEqual({ success: true, message: '1 item added to "PUR-2026-0142".', data: { added: 1 } });
+    expect(itemsService.addMany).toHaveBeenCalledWith(purchase, [
+      { inventoryItemId: 'item-1', inventoryItemName: 'Paracetamol 650mg', primaryQty: 500 },
+    ]);
+  });
+
+  it('refuses the whole add, naming every item that cannot be added and why', async () => {
+    const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', siteItemStatus: 'BLOCKED' })], {
+      held: ['item-3'],
+    });
+    await expect(
+      service.bulkCreate({
+        id: 'pur-1',
+        items: [
+          { inventoryItemId: 'item-1', primaryQty: 2.5 },
+          { inventoryItemId: 'item-2', primaryQty: 10 },
+          { inventoryItemId: 'item-3', primaryQty: 10 },
+          { inventoryItemId: 'item-4', primaryQty: 10 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Items Need Attention',
+        errors: [
+          { field: 'items.item-1', message: 'Whole units only' },
+          { field: 'items.item-2', message: 'Purchasing blocked' },
+          { field: 'items.item-3', message: 'Already on this purchase' },
+          { field: 'items.item-4', message: 'Not carried at this site' },
+        ],
+      }),
+    });
+    expect(itemsService.addMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses an item sent twice', async () => {
+    const { service } = setup([candidate()]);
+    await expect(
+      service.bulkCreate({
+        id: 'pur-1',
+        items: [
+          { inventoryItemId: 'item-1', primaryQty: 10 },
+          { inventoryItemId: 'item-1', primaryQty: 20 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ detail: 'Each item can be sent only once.' }),
+    });
+  });
+});

@@ -1,9 +1,10 @@
 import { and, eq, gte, isNull, lte, notInArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
+import { type AnyPgColumn, QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   GoodsReceiptStatusValues,
   InboundDeliveryStatusValues,
   PurchaseOrderStatusValues,
+  PurchaseStatusValues,
   SupplierInvoiceLineTypeValues,
 } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
@@ -14,6 +15,7 @@ import { purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItems } from './purchase-items';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { purchaseSuppliers } from './purchase-suppliers';
+import { purchases } from './purchases';
 import { supplierInvoiceLines, supplierInvoices } from './supplier-invoices';
 import { supplierQuotationItems, supplierQuotationSites, supplierQuotations } from './supplier-quotations';
 import { suppliers } from './suppliers';
@@ -160,6 +162,49 @@ export const purchaseItemProgress = {
         and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), eq(purchaseSuppliers.supplierId, supplierId)),
       )})`,
 };
+
+// What is already coming to a site for an item, in primary units, as correlated subqueries on the item and site columns
+// given — the receipts a purchase is netted against, as SAP MRP nets open POs and purchase requisitions:
+// - onPo: open PO lines at the site on POs not cancelled, rejected or delivered in full — ordered plus free, less
+//   cancelled, less what was received net of returns; goods on an inbound delivery are part of it, never extra
+// - requested: on the site's Open purchases, what each line still has to have ordered — its quantity less what its
+//   allocations already put on live PO lines, so nothing is counted twice
+export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
+  const openOnPo = new QueryBuilder()
+    .select({
+      total: sql`coalesce(sum(greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)), 0)`,
+    })
+    .from(purchaseOrderItems)
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(
+      and(
+        eq(purchaseOrderItems.inventoryItemId, inventoryItemId),
+        eq(purchaseOrders.siteId, siteId),
+        notInArray(purchaseOrders.status, [
+          PurchaseOrderStatusValues.CANCELLED,
+          PurchaseOrderStatusValues.REJECTED,
+          PurchaseOrderStatusValues.DELIVERY_COMPLETED,
+        ]),
+      ),
+    );
+  const requested = new QueryBuilder()
+    .select({
+      total: sql`coalesce(sum(greatest(${purchaseItems.primaryQty} - ${purchaseItemProgress.ordered()}, 0)), 0)`,
+    })
+    .from(purchaseItems)
+    .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+    .where(
+      and(
+        eq(purchaseItems.inventoryItemId, inventoryItemId),
+        eq(purchases.siteId, siteId),
+        eq(purchases.status, PurchaseStatusValues.OPEN),
+      ),
+    );
+  return {
+    onPo: sql<number>`(${openOnPo})`.mapWith(Number),
+    requested: sql<number>`(${requested})`.mapWith(Number),
+  };
+}
 
 export const PurchaseItemBucketValues = {
   NOT_ALLOCATED: 'NOT_ALLOCATED',

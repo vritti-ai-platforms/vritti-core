@@ -27800,6 +27800,63 @@
         ]
       }
     },
+    "/commerce-api/site/purchases/{id}/items/bulk": {
+      "post": {
+        "description": "Adds the picked items to an open purchase in one go, each a new line with the quantity sent for it (at most 500, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<inventoryItemId>`.",
+        "operationId": "PurchasesGatewayController_bulkCreateItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCreatePurchaseItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Items added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedPurchaseItemsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, an item sent twice, or a malformed quantity."
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is no longer open, or an item is blocked, not carried at the site, already on the purchase or split where its unit cannot be."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add many items",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
     "/commerce-api/site/purchases/{id}/quotations": {
       "post": {
         "description": "Creates a draft legal-entity quotation from the supplier linked to the purchase, one line per item. It is priced and posted in the legal entity's supplier quotations.",
@@ -29631,6 +29688,47 @@
           }
         ],
         "summary": "Get a purchase's items table",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/site/purchases/{id}/items/candidates/table": {
+      "get": {
+        "description": "Returns one page of the items the purchase's site carries that the purchase does not hold yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the saved Add Items table state (stock status, category, search).",
+        "operationId": "PurchasesGatewayController_getItemCandidatesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidates retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseItemCandidateTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the items to add to a purchase",
         "tags": [
           "Commerce - Purchases"
         ]
@@ -35244,6 +35342,63 @@
         ]
       }
     },
+    "/commerce-api/le/purchases/{id}/items/bulk": {
+      "post": {
+        "description": "Adds the picked items to an open purchase in one go, each a new line with the quantity sent for it (at most 500, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<inventoryItemId>`.",
+        "operationId": "LePurchasesGatewayController_bulkCreateItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCreatePurchaseItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Items added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedPurchaseItemsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, an item sent twice, or a malformed quantity."
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is no longer open, or an item is blocked, not carried at the site, already on the purchase or split where its unit cannot be."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add many items",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
     "/commerce-api/le/purchases/{id}/quotations": {
       "post": {
         "description": "Creates a draft legal-entity quotation from the supplier linked to the purchase, one line per item. It is priced and posted in the legal entity's supplier quotations.",
@@ -37129,6 +37284,47 @@
           }
         ],
         "summary": "Get a purchase's items table",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/le/purchases/{id}/items/candidates/table": {
+      "get": {
+        "description": "Returns one page of the items the purchase's site carries that the purchase does not hold yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the saved Add Items table state (stock status, category, search).",
+        "operationId": "LePurchasesGatewayController_getItemCandidatesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidates retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseItemCandidateTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the items to add to a purchase",
         "tags": [
           "Commerce - Purchases"
         ]
@@ -66642,6 +66838,23 @@
           "state"
         ]
       },
+      "DisplayQuantityPartResponseDto": {
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "number",
+            "example": 234
+          },
+          "symbol": {
+            "type": "string",
+            "example": "strip"
+          }
+        },
+        "required": [
+          "qty",
+          "symbol"
+        ]
+      },
       "DisplayUomQuantityResponseDto": {
         "type": "object",
         "properties": {
@@ -66676,6 +66889,13 @@
           "isPack": {
             "type": "boolean",
             "description": "Whether the display unit is one of the item's own pack conversions"
+          },
+          "breakdown": {
+            "description": "Whole display packs, the item's smaller packs when it cascades its units, then the primary units left over — zero shares left out; empty when the display unit is not a pack",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayQuantityPartResponseDto"
+            }
           }
         },
         "required": [
@@ -66685,7 +66905,8 @@
           "remainderPrimaryUomQty",
           "displayUomSymbol",
           "primaryUomSymbol",
-          "isPack"
+          "isPack",
+          "breakdown"
         ]
       },
       "InventoryItemQuantDisplayResponseDto": {
@@ -72928,6 +73149,53 @@
           "id"
         ]
       },
+      "BulkPurchaseItemDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item ID"
+          },
+          "primaryQty": {
+            "type": "number",
+            "description": "Quantity to buy, in the item's primary unit",
+            "example": 400
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "primaryQty"
+        ]
+      },
+      "BulkCreatePurchaseItemsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Each picked item with its quantity; every item at most once",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkPurchaseItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreatedPurchaseItemsResponseDto": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "number",
+            "description": "How many items were added, each a new line",
+            "example": 46
+          }
+        },
+        "required": [
+          "added"
+        ]
+      },
       "RequestPurchaseQuotationDto": {
         "type": "object",
         "properties": {
@@ -75219,6 +75487,317 @@
           "state": {
             "type": "object",
             "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "InventoryItemUnitResponseDto": {
+        "type": "object",
+        "properties": {
+          "uomId": {
+            "type": "string",
+            "description": "UOM ID"
+          },
+          "name": {
+            "type": "string",
+            "example": "Strip"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "strip"
+          },
+          "primaryUomQty": {
+            "type": "number",
+            "description": "Primary units in `uomQty` of this unit",
+            "example": 10
+          },
+          "uomQty": {
+            "type": "number",
+            "description": "Units of this UOM matching `primaryUomQty` primary units",
+            "example": 1
+          },
+          "isPack": {
+            "type": "boolean",
+            "description": "Whether the unit is one of the item's own pack conversions rather than a unit of its family"
+          }
+        },
+        "required": [
+          "uomId",
+          "name",
+          "symbol",
+          "primaryUomQty",
+          "uomQty",
+          "isPack"
+        ]
+      },
+      "PurchaseItemCandidateRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "RAW_MATERIAL",
+              "SEMI_FINISHED",
+              "FINISHED_GOOD",
+              "PACKAGING",
+              "CONSUMABLE"
+            ]
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "QUANTITY",
+              "LOT",
+              "LOT_SERIAL",
+              "SERIAL"
+            ]
+          },
+          "pickStrategy": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "FIFO",
+              "FEFO"
+            ],
+            "default": "NONE"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "uomId": {
+            "type": "string"
+          },
+          "uomSymbol": {
+            "type": "string"
+          },
+          "uomAllowDecimal": {
+            "type": "boolean",
+            "description": "Whether the item's primary unit can be counted in fractions"
+          },
+          "displayUomId": {
+            "type": "string",
+            "description": "Unit the item is displayed in; its primary unit until changed"
+          },
+          "displayUomSymbol": {
+            "type": "string"
+          },
+          "cascadeUnits": {
+            "type": "boolean",
+            "description": "Whether quantities break down through every pack between the display and primary unit (9 box + 5 strip + 2 tab) instead of the display unit and the primary units left over (9 box + 52 tab)"
+          },
+          "taxClassId": {
+            "type": "string",
+            "description": "Tax class the goods are bought under"
+          },
+          "taxClassName": {
+            "type": "string"
+          },
+          "hsnCode": {
+            "type": "object",
+            "description": "HSN sku for tax reporting",
+            "nullable": true
+          },
+          "defaultMrp": {
+            "description": "Default MRP (site currency)",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Whether this item can be deleted"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "atSite": {
+            "type": "boolean",
+            "description": "Whether this site carries the item"
+          },
+          "siteItemStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "BLOCKED"
+            ],
+            "nullable": true,
+            "description": "Null when the site does not carry it"
+          },
+          "blockedReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why this site has blocked purchasing it"
+          },
+          "replenishment": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "REORDER_POINT"
+            ],
+            "nullable": true,
+            "description": "Null when the site does not carry it"
+          },
+          "reorderPoint": {
+            "type": "object",
+            "description": "Reorder point at this site, in the primary unit; null when not set",
+            "nullable": true
+          },
+          "safetyStock": {
+            "type": "object",
+            "description": "Safety stock at this site, in the primary unit; null when not set",
+            "nullable": true
+          },
+          "maxStock": {
+            "type": "object",
+            "description": "Maximum stock at this site, in the primary unit; null when not set",
+            "nullable": true
+          },
+          "onHand": {
+            "type": "number",
+            "description": "Quantity on hand at this site, in the primary unit"
+          },
+          "stockValue": {
+            "description": "Value of the stock on hand at this site, in the site currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "stockStatus": {
+            "type": "string",
+            "description": "Where the on-hand quantity sits; null when the site does not carry the item",
+            "enum": [
+              "OUT_OF_STOCK",
+              "BELOW_SAFETY_STOCK",
+              "REORDER",
+              "HEALTHY",
+              "OVER_MAX",
+              "IN_STOCK"
+            ],
+            "nullable": true
+          },
+          "locations": {
+            "description": "The locations holding the on-hand quantity, largest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteStockLocationResponseDto"
+            }
+          },
+          "display": {
+            "description": "On hand and the levels in the item's display unit; a level not set is null",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SiteStockDisplayResponseDto"
+              }
+            ]
+          },
+          "onPoPrimaryQty": {
+            "type": "number",
+            "description": "Open on POs at the site and not yet received, in the primary unit"
+          },
+          "requestedPrimaryQty": {
+            "type": "number",
+            "description": "Still to be ordered on the site's other Open purchases, in the primary unit"
+          },
+          "onOrderPrimaryQty": {
+            "type": "number",
+            "description": "On PO plus requested, in the primary unit"
+          },
+          "upToMaxPrimaryQty": {
+            "type": "object",
+            "nullable": true,
+            "description": "Maximum stock less on hand and on order, never below 0; null without stock levels"
+          },
+          "fillPrimaryQty": {
+            "type": "object",
+            "nullable": true,
+            "description": "What Fill to Max adds: up to the maximum in whole display units, at least one; null when none is needed"
+          },
+          "units": {
+            "description": "The units a quantity can be entered in",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryItemUnitResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "type",
+          "tracking",
+          "pickStrategy",
+          "categoryId",
+          "categoryName",
+          "uomId",
+          "uomSymbol",
+          "uomAllowDecimal",
+          "displayUomId",
+          "displayUomSymbol",
+          "cascadeUnits",
+          "taxClassId",
+          "taxClassName",
+          "canDelete",
+          "createdAt",
+          "updatedAt",
+          "atSite",
+          "onHand",
+          "stockValue",
+          "locations",
+          "display",
+          "onPoPrimaryQty",
+          "requestedPrimaryQty",
+          "onOrderPrimaryQty",
+          "units"
+        ]
+      },
+      "PurchaseItemCandidateTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseItemCandidateRowDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
           },
           "activeViewId": {
             "type": "object",
@@ -80636,6 +81215,10 @@
             "type": "string",
             "description": "Unit of measure ID"
           },
+          "cascadeUnits": {
+            "type": "boolean",
+            "description": "Break quantities down through every pack between the display and primary unit (9 box + 5 strip + 2 tab)"
+          },
           "hsnCode": {
             "type": "object",
             "description": "HSN code for tax reporting"
@@ -80790,6 +81373,10 @@
           "displayUomId": {
             "type": "string",
             "description": "Unit the item is displayed in — its primary unit or one it converts to"
+          },
+          "cascadeUnits": {
+            "type": "boolean",
+            "description": "Break quantities down through every pack between the display and primary unit (9 box + 5 strip + 2 tab)"
           },
           "pickStrategy": {
             "type": "string",
@@ -84509,40 +85096,6 @@
           }
         }
       },
-      "InventoryItemUnitResponseDto": {
-        "type": "object",
-        "properties": {
-          "uomId": {
-            "type": "string",
-            "description": "UOM ID"
-          },
-          "name": {
-            "type": "string",
-            "example": "Strip"
-          },
-          "symbol": {
-            "type": "string",
-            "example": "strip"
-          },
-          "primaryUomQty": {
-            "type": "number",
-            "description": "Primary units in `uomQty` of this unit",
-            "example": 10
-          },
-          "uomQty": {
-            "type": "number",
-            "description": "Units of this UOM matching `primaryUomQty` primary units",
-            "example": 1
-          }
-        },
-        "required": [
-          "uomId",
-          "name",
-          "symbol",
-          "primaryUomQty",
-          "uomQty"
-        ]
-      },
       "InventoryItemUnitsResponseDto": {
         "type": "object",
         "properties": {
@@ -84550,9 +85103,17 @@
             "type": "string",
             "description": "The item's primary unit — quantities are stored in it"
           },
+          "primaryUomAllowDecimal": {
+            "type": "boolean",
+            "description": "Whether a quantity in the primary unit may have decimals"
+          },
           "displayUomId": {
             "type": "string",
             "description": "The unit the item is displayed in, selected by default when entering a quantity"
+          },
+          "cascadeUnits": {
+            "type": "boolean",
+            "description": "Whether quantities break down through every pack between the display and primary unit"
           },
           "units": {
             "type": "array",
@@ -84563,7 +85124,9 @@
         },
         "required": [
           "primaryUomId",
+          "primaryUomAllowDecimal",
           "displayUomId",
+          "cascadeUnits",
           "units"
         ]
       },

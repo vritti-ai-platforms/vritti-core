@@ -86,6 +86,22 @@ A child **collection** is different — that stays a batch-Map method keyed by p
 
 Correlated subqueries run per returned row. At normal page sizes with the FK indexes present this
 beats a separate grouped aggregate. Re-measure before assuming it holds for a very large page.
+A correlated subquery in the **where** is different: it runs for every row the filter checks, not
+just the page — read it once per row through a lateral join, and keep it out of repeated `CASE`
+branches (each branch runs it again).
+
+## Table totals: `countMode`
+
+`findAllAndCount` totals a page with a second `count(*)` query beside it by default. Keep that
+default — on a plain table the page reads ~20 index entries and the count scans only an index, while
+`count(*) over ()` has to read every matching row first (measured ~10× slower on `inventory_items`).
+
+Pass `countMode: 'window'` only when the filter is expensive (per-row subqueries) **and the page
+cannot stop early** — it is sorted by a computed column, so it reads every match just like the count.
+Where the page walks an index in order and stops after its rows, the separate count runs alongside it
+and wins: the purchase candidates (stock-status filter, sorted by name) measured ~125 ms separate vs
+~175 ms window. The window mode counts on its own only for a page past the end. Measure with
+`EXPLAIN ANALYZE` before and after switching a table.
 
 ## Report conflicts in one query — never catch 23505
 

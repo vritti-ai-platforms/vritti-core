@@ -1,5 +1,5 @@
 import { eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, check, decimal, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
 import { ReplenishmentMethodValues, replenishmentMethodEnum, SiteItemStatusValues, siteItemStatusEnum } from './enums';
 import { siteStockOnHand } from './inventory-item-quants';
@@ -31,6 +31,8 @@ export const inventoryItemSites = commerceSchema.table(
   },
   (table) => [
     unique('uq_inventory_item_sites').on(table.inventoryItemId, table.siteId),
+    // A site's items: the unique key leads with the item, so reading one site's would scan every site's
+    index('idx_inventory_item_sites_site_item').on(table.siteId, table.inventoryItemId),
     check(
       'inventory_item_sites_replenishment_chk',
       sql`case ${table.replenishment}

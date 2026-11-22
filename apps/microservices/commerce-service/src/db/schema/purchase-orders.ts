@@ -119,6 +119,8 @@ export const purchaseOrderItems = commerceSchema.table(
   (table) => [
     unique('uq_purchase_order_items_po_item_uom').on(table.purchaseOrderId, table.inventoryItemId, table.uomId),
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
+    // What is on order for an item at a site (itemOnOrderAtSite) starts from the item's lines
+    index('idx_purchase_order_items_item').on(table.inventoryItemId),
     ...scopeFromOwnerPolicies({ owner: purchaseOrders, fk: table.purchaseOrderId, ownerIs: 'siteDocument' }),
   ],
 );

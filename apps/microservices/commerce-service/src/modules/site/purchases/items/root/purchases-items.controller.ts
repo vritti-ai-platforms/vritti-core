@@ -1,4 +1,5 @@
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
+import { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
 import { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -7,6 +8,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { PurchaseItemCandidateRowDto } from '@/modules/site/purchases/items/root/dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '@/modules/site/purchases/items/root/dto/entity/purchase-item-detail.dto';
 import type { PurchaseItemRowDto } from '@/modules/site/purchases/items/root/dto/entity/purchase-item-row.dto';
 import type { PurchaseItemSiteStockDto } from '@/modules/site/purchases/items/root/dto/entity/purchase-item-site-stock.dto';
@@ -31,6 +33,13 @@ export class PurchasesItemsController {
     return this.service.create(dto);
   }
 
+  // Adds many items to a purchase at once, each a new line
+  @MessagePattern({ cmd: 'site.purchases.items.bulkCreate' })
+  bulkCreate(@Payload() dto: BulkCreatePurchaseItemsDto): Promise<CreateResponseDto<{ added: number }>> {
+    this.logger.log(`site.purchases.items.bulkCreate — id: ${dto.id}, ${dto.items.length} items`);
+    return this.service.bulkCreate(dto);
+  }
+
   // Changes a purchase item
   @MessagePattern({ cmd: 'site.purchases.items.update' })
   update(@Payload() dto: UpdatePurchaseItemDto): Promise<SuccessResponseDto> {
@@ -51,6 +60,17 @@ export class PurchasesItemsController {
     const { id, ...state } = data;
     this.logger.log(`site.purchases.items.table — id: ${id}`);
     return this.service.findForTable(id, state);
+  }
+
+  // Returns one page of the items the purchase's site carries that the purchase does not hold yet, to add from
+  @MessagePattern({ cmd: 'site.purchases.items.candidatesTable' })
+  candidatesTable(
+    @Payload() data: { id: string } & TableState,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
+    const { id, ...state } = data;
+    this.logger.log(`site.purchases.items.candidatesTable — id: ${id}`);
+    return this.service.findCandidatesForTable(id, state, leCurrencyCode as CurrencyCode);
   }
 
   // Returns one page of the document lines that move a purchase item
