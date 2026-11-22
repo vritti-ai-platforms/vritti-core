@@ -59,6 +59,14 @@ export class CreateInventoryItemDto {
   @IsUUID('7')
   uomId: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Break quantities down through every pack between the display and primary unit (9 box + 5 strip + 2 tab)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  cascadeUnits?: boolean;
+
   @Trim()
   @ApiPropertyOptional({ description: 'HSN code for tax reporting' })
   @IsOptional()

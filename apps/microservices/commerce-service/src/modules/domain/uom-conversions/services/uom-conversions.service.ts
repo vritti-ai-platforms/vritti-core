@@ -3,7 +3,7 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import type { DisplayUnitRatios } from '@/db/schema';
-import { DisplayUomQuantityDto } from '../dto/entity/display-uom-quantity.dto';
+import { type DisplayQuantityPartDto, DisplayUomQuantityDto } from '../dto/entity/display-uom-quantity.dto';
 import type { UnitRatioDto } from '../dto/entity/unit-ratio.dto';
 import { UomFactorLookup } from '../dto/entity/uom-factor-lookup.dto';
 import {
@@ -41,6 +41,7 @@ export class UomConversionsDomainService {
       displayUomSymbol: ratios.displayUom.symbol,
       primaryUomSymbol: ratios.primaryUom.symbol,
       isPack: ratios.conversion !== null,
+      breakdown: ratios.conversion ? packBreakdown(primaryUomQty, factor, ratios) : [],
     };
   }
 
@@ -75,9 +76,49 @@ export class UomConversionsDomainService {
           name: unit.name,
           symbol: unit.symbol,
           ...unitRatio(uomId, primaryUomId, conversionByUom, unit, primaryUom),
+          isPack: uomId !== primaryUomId && conversionByUom.has(uomId),
         },
       ];
     });
+  }
+
+  // Returns each item's units with their exact ratios to its primary unit, as findUnitRatios does for one, keyed by item
+  // and read in two queries however many items there are
+  async findUnitRatiosForItems(
+    items: { inventoryItemId: string; primaryUomId: string; uomIds: string[] }[],
+  ): Promise<Map<string, UnitRatioDto[]>> {
+    if (items.length === 0) return new Map();
+    const [conversions, uomRows] = await Promise.all([
+      this.repository.findInventoryItemConversions(items.map((item) => item.inventoryItemId)),
+      this.repository.findUoms([...new Set(items.flatMap((item) => [...item.uomIds, item.primaryUomId]))]),
+    ]);
+    const conversionsByItem = new Map<string, Map<string, (typeof conversions)[number]>>();
+    for (const conversion of conversions) {
+      const byUom = conversionsByItem.get(conversion.inventoryItemId) ?? new Map();
+      byUom.set(conversion.uomId, conversion);
+      conversionsByItem.set(conversion.inventoryItemId, byUom);
+    }
+    return new Map(
+      items.map(({ inventoryItemId, primaryUomId, uomIds }) => {
+        const primaryUom = uomRows.get(primaryUomId);
+        if (!primaryUom) throw new NotFoundException(`Inventory item primary UOM ${primaryUomId} not found.`);
+        const conversionByUom = conversionsByItem.get(inventoryItemId) ?? new Map();
+        const units = uomIds.flatMap((uomId) => {
+          const unit = uomRows.get(uomId);
+          if (!unit) return [];
+          return [
+            {
+              uomId,
+              name: unit.name,
+              symbol: unit.symbol,
+              ...unitRatio(uomId, primaryUomId, conversionByUom, unit, primaryUom),
+              isPack: uomId !== primaryUomId && conversionByUom.has(uomId),
+            },
+          ];
+        });
+        return [inventoryItemId, units];
+      }),
+    );
   }
 
   // Resolves the "primary units per uom unit" factor of many (inventory item, uom) pairs in three reads; a pair with
@@ -145,6 +186,35 @@ function unitRatio(
     primaryUomQty: new Decimal(unit.baseUomQty).times(primaryUom.uomQty).toNumber(),
     uomQty: new Decimal(unit.uomQty).times(primaryUom.baseUomQty).toNumber(),
   };
+}
+
+// Splits a quantity toward zero into whole display packs, then — when the item cascades its units — whole units of each
+// smaller pack that fits evenly into the one above it, largest first, then the primary units left over; zero shares are
+// left out, and nothing at all reads as zero primary units
+function packBreakdown(
+  primaryUomQty: number,
+  displayFactor: Decimal,
+  ratios: DisplayUnitRatios,
+): DisplayQuantityPartDto[] {
+  const rungs = [{ symbol: ratios.displayUom.symbol, size: displayFactor }];
+  if (ratios.cascadeUnits) {
+    const smaller = ratios.packs
+      .map((pack) => ({ symbol: pack.symbol, size: pairToFactor(pack) }))
+      .filter((pack) => pack.size.lt(displayFactor) && pack.size.gt(1))
+      .sort((a, b) => b.size.comparedTo(a.size));
+    for (const pack of smaller) {
+      if (rungs[rungs.length - 1].size.mod(pack.size).isZero()) rungs.push(pack);
+    }
+  }
+  const parts: DisplayQuantityPartDto[] = [];
+  let left = new Decimal(primaryUomQty);
+  for (const rung of rungs) {
+    const qty = left.dividedBy(rung.size).trunc();
+    if (!qty.isZero()) parts.push({ qty: qty.toNumber(), symbol: rung.symbol });
+    left = left.minus(qty.times(rung.size));
+  }
+  if (!left.isZero() || parts.length === 0) parts.push({ qty: roundQty(left), symbol: ratios.primaryUom.symbol });
+  return parts;
 }
 
 function roundQty(value: Decimal): number {

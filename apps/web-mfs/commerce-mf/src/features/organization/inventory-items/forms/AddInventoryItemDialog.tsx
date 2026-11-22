@@ -5,6 +5,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Select } from '@vritti/quantum-ui/Select';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -41,6 +42,7 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
       pickStrategy: InventoryPickStrategyValues.NONE,
       description: '',
       hsnCode: '',
+      cascadeUnits: false,
       createOffering: false,
     },
   });
@@ -52,29 +54,42 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
     <Form form={form} mutation={createMutation} resetOnSuccess onCancel={onCancel}>
       <div className="flex flex-col gap-6">
         <FormSection title="Basic Info" contentClassName="block">
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <TextField name="name" label="Name" placeholder="e.g. Basmati Rice" />
             <TextField name="sku" label="SKU" placeholder="e.g. raw-rice-bas" />
             <Select name="type" label="Type" placeholder="Select type" options={inventoryItemTypeOptions} />
-            <UomSelector name="uomId" label="Unit of Measure" placeholder="Select unit" />
-            <div className="col-span-2">
-              <CategorySelector
-                name="categoryId"
-                fieldKeys={{
-                  valueKey: 'id',
-                  labelKey: 'name',
-                  descriptionKey: 'path',
-                  additionalKeys: 'defaultTaxClassId',
-                }}
-                onOptionSelect={(option) => {
-                  const defaultTaxClassId = option?.additionals?.defaultTaxClassId;
-                  if (typeof defaultTaxClassId === 'string' && !form.getFieldState('taxClassId').isDirty) {
-                    form.setValue('taxClassId', defaultTaxClassId, { shouldValidate: true });
-                  }
-                }}
-              />
-            </div>
+            <CategorySelector
+              name="categoryId"
+              fieldKeys={{
+                valueKey: 'id',
+                labelKey: 'name',
+                descriptionKey: 'path',
+                additionalKeys: 'defaultTaxClassId',
+              }}
+              onOptionSelect={(option) => {
+                const defaultTaxClassId = option?.additionals?.defaultTaxClassId;
+                if (typeof defaultTaxClassId === 'string' && !form.getFieldState('taxClassId').isDirty) {
+                  form.setValue('taxClassId', defaultTaxClassId, { shouldValidate: true });
+                }
+              }}
+            />
           </div>
+        </FormSection>
+
+        <FormSection title="Units" contentClassName="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <UomSelector
+              name="uomId"
+              label="Unit of Measure"
+              placeholder="Select unit"
+              description="Smallest unit stock is kept in"
+            />
+          </div>
+          <Switch
+            name="cascadeUnits"
+            label="Break Down Through Every Pack"
+            description="Show quantities as 9 box + 5 strip + 2 tab instead of 9 box + 52 tab"
+          />
         </FormSection>
 
         <FormSection title="Tracking" contentClassName="block">

@@ -1,5 +1,9 @@
+import { type QuantityUnit, toDisplayQuantity } from '@vritti/quantum-ui/QuantityField';
 import type React from 'react';
+import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
+import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
+import type { InventoryItemUnitsData } from '@/schemas/inventory-item-uom-conversions';
 import type { SiteStockDisplay, StockStatus } from '@/schemas/inventory-items';
 import type { ReplenishmentFormData, ReplenishmentMethod } from '@/schemas/site-items';
 import { StockLevelBar } from './stock-level-bar/StockLevelBar';
@@ -28,13 +32,37 @@ export const StockLevelsPreview: React.FC<StockLevelsPreviewProps> = (props) => 
 interface StockLevelsFormPreviewProps<TForm extends ReplenishmentFormData> {
   // The surrounding form's control; read directly, since the form context comes from quantum-ui's own react-hook-form
   control: Control<TForm>;
+  // The item whose units label the levels; until it is picked and its units load, they read in the primary unit
+  inventoryItemId: string | undefined;
   onHand: number;
   uomSymbol: string;
 }
 
-// The replenishment being filled into a form, previewed against the stock on hand
+type PreviewQuantities = Record<'onHand' | 'safetyStock' | 'reorderPoint' | 'maxStock', number | null>;
+
+// The stock on hand and the levels being typed in the item's display unit, read the way the server reads saved ones
+function previewDisplay(data: InventoryItemUnitsData, quantities: PreviewQuantities): SiteStockDisplay {
+  const units: QuantityUnit[] = data.units.map((unit) => ({ ...unit, id: unit.uomId }));
+  const inDisplay = (qty: number | null) =>
+    qty === null ? null : toDisplayQuantity(qty, units, data.primaryUomId, data.displayUomId, data.cascadeUnits);
+  const gap = (level: number | null) =>
+    level === null || quantities.onHand === null ? null : inDisplay(Math.abs(quantities.onHand - level));
+  return {
+    onHand: inDisplay(quantities.onHand),
+    safetyStock: inDisplay(quantities.safetyStock),
+    reorderPoint: inDisplay(quantities.reorderPoint),
+    maxStock: inDisplay(quantities.maxStock),
+    safetyStockGap: gap(quantities.safetyStock),
+    reorderPointGap: gap(quantities.reorderPoint),
+    maxStockGap: gap(quantities.maxStock),
+    locations: [],
+  };
+}
+
+// The replenishment being filled into a form, previewed against the stock on hand in the item's display unit
 export const StockLevelsFormPreview = <TForm extends ReplenishmentFormData>({
   control,
+  inventoryItemId,
   onHand,
   uomSymbol,
 }: StockLevelsFormPreviewProps<TForm>) => {
@@ -43,6 +71,11 @@ export const StockLevelsFormPreview = <TForm extends ReplenishmentFormData>({
     control: control as unknown as Control<ReplenishmentFormData>,
     name: ['replenishment', 'safetyStock', 'reorderPoint', 'maxStock'],
   });
+  const { data } = useInventoryItemUnits(inventoryItemId);
+  const display = useMemo(
+    () => (data ? previewDisplay(data, { onHand, safetyStock, reorderPoint, maxStock }) : undefined),
+    [data, onHand, safetyStock, reorderPoint, maxStock],
+  );
   return (
     <StockLevelsPreview
       onHand={onHand}
@@ -51,6 +84,7 @@ export const StockLevelsFormPreview = <TForm extends ReplenishmentFormData>({
       reorderPoint={reorderPoint}
       maxStock={maxStock}
       uomSymbol={uomSymbol}
+      display={display}
     />
   );
 };

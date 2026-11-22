@@ -1,5 +1,5 @@
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import {
   type InventoryItemType,
   type InventoryPickStrategy,
@@ -43,6 +43,10 @@ export class CreateInventoryItemDto {
 
   @IsUUID('7')
   uomId: string;
+
+  @IsOptional()
+  @IsBoolean()
+  cascadeUnits?: boolean;
 
   @Trim()
   @IsOptional()

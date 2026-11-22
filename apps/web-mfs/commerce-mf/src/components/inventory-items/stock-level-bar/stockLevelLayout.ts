@@ -37,6 +37,8 @@ export interface PlacedLevel {
   quantity: number;
   at: number;
   anchor: LabelAnchor;
+  // Pixels the label moves off its anchor to stay within the bar — left near the right end, right near the left
+  shift: number;
   row: LabelRow;
 }
 
@@ -104,7 +106,8 @@ function anchorAt(at: number): LabelAnchor {
 }
 
 // The levels that are set, each at its mark and on the row its label fits: below the bar unless it would run into the
-// label before it there, then above; label widths are the rendered ones, keyed by level name
+// label before it there, then above; a label that would run past either end of the bar moves in just far enough. Label
+// widths are the rendered ones, keyed by level name
 export function placeLevels(
   { safetyStock, reorderPoint, maxStock }: StockLevels,
   position: BarPosition,
@@ -123,9 +126,10 @@ export function placeLevels(
       const at = position(level.quantity);
       const anchor = anchorAt(at);
       const width = labelWidths[level.name] ?? 0;
-      const left = (at / 100) * barWidth - width * ANCHOR_SHARE[anchor];
+      const natural = (at / 100) * barWidth - width * ANCHOR_SHARE[anchor];
+      const left = barWidth > 0 ? Math.max(0, Math.min(natural, barWidth - width)) : natural;
       const row: LabelRow = left >= lastRight.below + LABEL_GAP_PX ? 'below' : 'above';
       lastRight[row] = left + width;
-      return { ...level, at, anchor, row };
+      return { ...level, at, anchor, shift: left - natural, row };
     });
 }

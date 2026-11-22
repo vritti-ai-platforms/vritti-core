@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."inventory_items" ADD COLUMN "cascade_units" boolean DEFAULT false NOT NULL;

@@ -1,5 +1,5 @@
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength } from 'class-validator';
 import { type InventoryItemType, type InventoryPickStrategy, InventoryPickStrategyValues } from '@/db/schema';
 
 const MAX_MEASURE = 999_999_999.999;
@@ -42,6 +42,10 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsUUID('7')
   displayUomId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  cascadeUnits?: boolean;
 
   @IsEnum(InventoryPickStrategyValues)
   @IsOptional()

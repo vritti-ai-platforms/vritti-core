@@ -1,5 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  boolean,
   check,
   codeCheck,
   decimal,
@@ -37,6 +38,9 @@ export const inventoryItems = commerceSchema.table(
     displayUomId: uuid('display_uom_id')
       .notNull()
       .references(() => uom.id),
+    // Quantities read through every pack between the display and primary unit (9 box + 5 strip + 2 tab) instead of
+    // the display unit and the primary units left over (9 box + 52 tab)
+    cascadeUnits: boolean('cascade_units').notNull().default(false),
     hsnCode: varchar('hsn_code', { length: 20 }),
     taxClassId: uuid('tax_class_id')
       .notNull()

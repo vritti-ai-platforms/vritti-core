@@ -44,6 +44,12 @@ export class SiteInventoryItemResponseDto {
   @ApiProperty()
   displayUomSymbol: string;
 
+  @ApiProperty({
+    description:
+      'Whether quantities break down through every pack between the display and primary unit (9 box + 5 strip + 2 tab) instead of the display unit and the primary units left over (9 box + 52 tab)',
+  })
+  cascadeUnits: boolean;
+
   @ApiProperty({ description: 'Tax class the goods are bought under' })
   taxClassId: string;
 

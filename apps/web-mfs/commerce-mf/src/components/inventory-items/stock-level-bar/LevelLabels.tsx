@@ -30,7 +30,7 @@ export const LevelLabels: React.FC<LevelLabelsProps> = ({ levels, row, labels, m
           ref={measure}
           data-measure={level.name}
           className={cn('absolute top-0 whitespace-nowrap', ANCHOR_CLASS[level.anchor])}
-          style={{ left: `${level.at}%` }}
+          style={{ left: `calc(${level.at}% + ${level.shift}px)` }}
         >
           <Typography variant="caption" intent="muted" className="leading-4">
             {level.name}{' '}

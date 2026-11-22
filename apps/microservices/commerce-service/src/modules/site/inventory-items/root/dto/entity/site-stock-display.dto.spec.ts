@@ -9,6 +9,7 @@ const toDisplay = (primaryUomQty: number): DisplayUomQuantityDto => ({
   displayUomSymbol: 'strip',
   primaryUomSymbol: 'tab',
   isPack: true,
+  breakdown: [],
 });
 
 const location = (locationId: string, quantity: number) => ({

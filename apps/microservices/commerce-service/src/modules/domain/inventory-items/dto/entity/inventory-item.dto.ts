@@ -17,6 +17,8 @@ export class InventoryItemDto {
   uomAllowDecimal: boolean;
   displayUomId: string;
   displayUomSymbol: string;
+  // Whether quantities break down through every pack between the display and primary unit
+  cascadeUnits: boolean;
   hsnCode: string | null;
   taxClassId: string;
   taxClassName: string;
@@ -45,6 +47,7 @@ export class InventoryItemDto {
     dto.uomAllowDecimal = row.uomAllowDecimal;
     dto.displayUomId = row.displayUomId;
     dto.displayUomSymbol = row.displayUomSymbol;
+    dto.cascadeUnits = row.cascadeUnits;
     dto.hsnCode = row.hsnCode ?? null;
     dto.taxClassId = row.taxClassId;
     dto.taxClassName = row.taxClassName;

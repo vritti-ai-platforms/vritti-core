@@ -103,6 +103,7 @@ export class InventoryItemsDomainService {
       description: data.description,
       uomId: data.uomId,
       displayUomId: data.uomId,
+      cascadeUnits: data.cascadeUnits ?? false,
       hsnCode: data.hsnCode,
       taxClassId: data.taxClassId,
     });
@@ -373,13 +374,25 @@ export class InventoryItemsDomainService {
   }
 
   // Returns the UOM IDs the given item can transact in: primary + per-item conversions + globally derivable family
-  async findAllowedUomIds(
-    inventoryItemId: string,
-  ): Promise<{ name: string; uomId: string; displayUomId: string; allowedUomIds: string[] }> {
-    const entity = await this.repository.findById(inventoryItemId);
+  async findAllowedUomIds(inventoryItemId: string): Promise<{
+    name: string;
+    uomId: string;
+    uomAllowDecimal: boolean;
+    displayUomId: string;
+    cascadeUnits: boolean;
+    allowedUomIds: string[];
+  }> {
+    const entity = await this.repository.findByIdWithUomAndCategory(inventoryItemId);
     if (!entity) throw new NotFoundException('Inventory item not found.');
     const allowedUomIds = await this.repository.findAllowedUomIds(inventoryItemId);
-    return { name: entity.name, uomId: entity.uomId, displayUomId: entity.displayUomId, allowedUomIds };
+    return {
+      name: entity.name,
+      uomId: entity.uomId,
+      uomAllowDecimal: entity.uomAllowDecimal,
+      displayUomId: entity.displayUomId,
+      cascadeUnits: entity.cascadeUnits,
+      allowedUomIds,
+    };
   }
 
   // Deletes an inventory item; throws ConflictException if referenced
