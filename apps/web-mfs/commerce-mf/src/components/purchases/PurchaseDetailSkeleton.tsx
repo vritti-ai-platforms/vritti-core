@@ -69,8 +69,6 @@ const PurchaseOverviewSkeleton = () => (
       <PurchaseListCardSkeleton />
       <PurchaseListCardSkeleton />
     </div>
-    <DangerZoneSkeleton />
-    <DangerZoneSkeleton />
   </div>
 );
 
@@ -84,6 +82,8 @@ export const PurchaseDetailSkeleton = () => {
         <PurchaseTabStripSkeleton active={tab} />
         {tab === 'overview' ? <PurchaseOverviewSkeleton /> : <DataTableSkeleton mode="tab" columns={5} />}
       </div>
+      <DangerZoneSkeleton />
+      <DangerZoneSkeleton />
     </div>
   );
 };

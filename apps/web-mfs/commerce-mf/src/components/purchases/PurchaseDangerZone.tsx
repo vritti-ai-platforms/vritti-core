@@ -21,8 +21,8 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
   const deleteMutation = binding.useDelete();
   const { purchaseNumber } = purchase;
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const cancelBlocker = actions?.blockers.cancel ?? null;
-  const deleteBlocker = actions?.blockers.delete ?? null;
+  const cancelBlocker = actions.blockers.cancel;
+  const deleteBlocker = actions.blockers.delete;
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +31,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
         description="Stop this purchase and cancel its open suppliers with their orders and planned deliveries. It stays on record, with the reason saved on it."
         buttonText="Cancel Purchase"
         onClick={cancelDialog.open}
-        disabled={!actions || cancelBlocker !== null}
+        disabled={cancelBlocker !== null}
         warning={cancelBlocker ?? undefined}
         showWarning={cancelBlocker !== null}
         permission={binding.permissions.delete}
@@ -48,7 +48,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
         }}
         onClick={() => deleteMutation.mutate(purchase.id, { onSuccess: () => navigate('..') })}
         isLoading={deleteMutation.isPending}
-        disabled={!actions || deleteBlocker !== null}
+        disabled={deleteBlocker !== null}
         warning={deleteBlocker ?? undefined}
         showWarning={deleteBlocker !== null}
         permission={binding.permissions.delete}

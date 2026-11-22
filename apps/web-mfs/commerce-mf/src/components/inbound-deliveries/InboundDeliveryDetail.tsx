@@ -43,13 +43,7 @@ export const InboundDeliveryDetail: React.FC<InboundDeliveryDetailProps> = ({ bi
             value: 'overview',
             label: 'Overview',
             permission: viewPermission,
-            content: (
-              <OverviewTab delivery={delivery} showSite={binding.spansSites}>
-                {mutations && delivery.canDelete && (
-                  <DeleteInboundDeliveryZone mutations={mutations} delivery={delivery} />
-                )}
-              </OverviewTab>
-            ),
+            content: <OverviewTab delivery={delivery} showSite={binding.spansSites} />,
           },
           {
             value: 'lines',
@@ -62,6 +56,8 @@ export const InboundDeliveryDetail: React.FC<InboundDeliveryDetailProps> = ({ bi
         ]}
         defaultValue="overview"
       />
+
+      {mutations && delivery.canDelete && <DeleteInboundDeliveryZone mutations={mutations} delivery={delivery} />}
     </div>
   );
 };

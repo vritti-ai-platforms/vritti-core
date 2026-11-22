@@ -24,9 +24,7 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
   const { pathname } = useLocation();
   const removeMutation = binding.useRemoveItem();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const blocker = actions
-    ? removeBlocker(actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS), purchase, item)
-    : null;
+  const blocker = removeBlocker(actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS), purchase, item);
 
   return (
     <DangerZone
@@ -46,7 +44,7 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
         )
       }
       isLoading={removeMutation.isPending}
-      disabled={!actions || blocker !== null}
+      disabled={blocker !== null}
       warning={blocker ?? undefined}
       showWarning={blocker !== null}
       permission={binding.permissions.edit}
