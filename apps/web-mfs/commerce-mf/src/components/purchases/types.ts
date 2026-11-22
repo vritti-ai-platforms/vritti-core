@@ -9,6 +9,7 @@ import type {
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
+  BulkRemovePurchaseItemsPayload,
   CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
@@ -79,7 +80,6 @@ export interface PurchasePermissions {
   invoice: string;
   close: string;
   quotations: { view: string; add: string };
-  items: { bulkAdd: string };
 }
 
 // The quotation a purchase links to, as far as the Quotations feature needs it to open the quotation
@@ -150,6 +150,7 @@ export type UseAddPurchaseItem = Mutation<CreateResponse<CreatedPurchaseRecord>,
 export type UseBulkAddPurchaseItems = Mutation<CreateResponse<CreatedPurchaseItems>, BulkAddPurchaseItemsPayload>;
 export type UseUpdatePurchaseItem = Mutation<SuccessResponse, UpdatePurchaseItemPayload>;
 export type UseRemovePurchaseItem = Mutation<SuccessResponse, PurchaseItemRef>;
+export type UseBulkRemovePurchaseItems = Mutation<SuccessResponse, BulkRemovePurchaseItemsPayload>;
 
 export type UseRequestPurchaseQuotation = Mutation<
   CreateResponse<RequestedPurchaseQuotation>,

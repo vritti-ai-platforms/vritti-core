@@ -1,5 +1,6 @@
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
+import { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
 import { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -129,5 +130,12 @@ export class PurchasesItemsController {
   delete(@Payload() data: { id: string; itemId: string }): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.items.delete — id: ${data.id}, item: ${data.itemId}`);
     return this.service.delete(data.id, data.itemId);
+  }
+
+  // Removes many items from a purchase at once
+  @MessagePattern({ cmd: 'site.purchases.items.bulkDelete' })
+  bulkDelete(@Payload() dto: BulkDeletePurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.items.bulkDelete — id: ${dto.id}, ${dto.itemIds.length} items`);
+    return this.service.bulkDelete(dto);
   }
 }

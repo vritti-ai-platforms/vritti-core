@@ -6,6 +6,7 @@ import { InventoryItemsDomainService } from '@domain/inventory-items/services/in
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import type { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
+import type { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
 import type { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import type { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import {
@@ -272,6 +273,17 @@ export class PurchasesItemsService {
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId);
     await this.itemsService.remove(purchase, item);
     return { success: true, message: `"${item.inventoryItemName}" removed from "${purchase.purchaseNumber}".` };
+  }
+
+  // Removes the selected items from an open purchase in one go; refused whole when any is not on it or is allocated
+  async bulkDelete(dto: BulkDeletePurchaseItemsDto): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
+    await this.itemsService.removeMany(purchase, items);
+    return {
+      success: true,
+      message: `${pluralize('item', items.length, true)} removed from "${purchase.purchaseNumber}".`,
+    };
   }
 
   // Shapes a candidate the way the site stock table shows an item, with what is on order, up to its maximum and its units

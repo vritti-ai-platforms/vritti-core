@@ -4,12 +4,14 @@ import {
   type ColumnDef,
   DataTable,
   DateCell,
+  getSelectionColumn,
   RowActions,
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDialog } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SegmentedProgressKey } from '@vritti/quantum-ui/SegmentedProgress';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
@@ -53,6 +55,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const addDialog = useDialog();
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
+  const bulkRemoveMutation = binding.useBulkRemoveItems();
+  const confirm = useConfirm();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const availableActions = actions.availableActions;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
@@ -64,6 +68,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
 
   const columns = useMemo<ColumnDef<PurchaseItemTableRow>[]>(
     () => [
+      getSelectionColumn<PurchaseItemTableRow>(),
       {
         accessorKey: 'inventoryItemName',
         header: 'Item',
@@ -219,7 +224,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
     slug: binding.purchaseTableSlug(purchase.id, 'items'),
     label: 'item',
     query: itemsQuery,
-    enableRowSelection: false,
+    // Only what the Remove action could take: an open purchase's items with nothing allocated
+    enableRowSelection: (row) => canEditItems && row.original.allocatedPrimaryQty === 0,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.purchaseTableKeys.items(purchase.id) }),
@@ -267,7 +273,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.items.bulkAdd}
+                permission={permissions.edit}
                 startAdornment={<ListPlus className="size-4" />}
                 onClick={() => navigate(`${purchasePath(workspaceBase(pathname), purchase)}/items/add`)}
                 disabled={!canEditItems}
@@ -279,6 +285,33 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
             </div>
           ),
         }}
+        selectActions={(_rows, selection) => (
+          <Button
+            size="sm"
+            variant="destructive"
+            permission={permissions.edit}
+            startAdornment={<Trash2 className="size-4" />}
+            isLoading={bulkRemoveMutation.isPending}
+            disabled={selection.allMatching}
+            disabledTip="Every matching item can't be removed at once — tick the items to remove instead."
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Remove ${pluralize('item', selection.ids.length, true)}?`,
+                description: `They are removed from "${purchase.purchaseNumber}" in one go.`,
+                confirmLabel: 'Remove',
+                variant: 'destructive',
+              });
+              if (ok) {
+                bulkRemoveMutation.mutate(
+                  { id: purchase.id, itemIds: selection.ids },
+                  { onSuccess: () => selection.clear() },
+                );
+              }
+            }}
+          >
+            Remove
+          </Button>
+        )}
         emptyStateConfig={{
           icon: ListPlus,
           title: 'No items',

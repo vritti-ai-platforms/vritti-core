@@ -13,10 +13,6 @@ export const LE_PURCHASES = {
     view: 'le.purchases.quotations.view',
     add: 'le.purchases.quotations.add',
   },
-  // Adding many items to a purchase at once, picked by stock level and category with their quantities
-  items: {
-    bulkAdd: 'le.purchases.items.bulk-add',
-  },
   // The purchasing rules of each site: whether it buys only from suppliers with the item set up there, and whether its
   // sent orders set those supplier items up
   settings: {
@@ -39,9 +35,5 @@ export const SITE_PURCHASES = {
   quotations: {
     view: 'site.purchases.quotations.view',
     add: 'site.purchases.quotations.add',
-  },
-  // Adding many items to a purchase at once, picked by stock level and category with their quantities
-  items: {
-    bulkAdd: 'site.purchases.items.bulk-add',
   },
 } as const;

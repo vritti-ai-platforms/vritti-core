@@ -27798,6 +27798,61 @@
         "tags": [
           "Commerce - Purchases"
         ]
+      },
+      "delete": {
+        "description": "Removes the selected items from an open purchase in one statement: the whole selection goes or none of it does (at most 500). Refused when any is no longer on the purchase or is allocated — each allocated one named in `errors` as `itemIds.<itemId>`.",
+        "operationId": "PurchasesGatewayController_bulkDeleteItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeletePurchaseItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Items removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, or a malformed ID."
+          },
+          "404": {
+            "description": "Purchase not found, or an item is no longer on it."
+          },
+          "409": {
+            "description": "The purchase is no longer open, or an item is allocated."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove many items",
+        "tags": [
+          "Commerce - Purchases"
+        ]
       }
     },
     "/commerce-api/site/purchases/{id}/items/bulk": {
@@ -35337,6 +35392,61 @@
           }
         ],
         "summary": "Add an item",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      },
+      "delete": {
+        "description": "Removes the selected items from an open purchase in one statement: the whole selection goes or none of it does (at most 500). Refused when any is no longer on the purchase or is allocated — each allocated one named in `errors` as `itemIds.<itemId>`.",
+        "operationId": "LePurchasesGatewayController_bulkDeleteItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeletePurchaseItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Items removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, or a malformed ID."
+          },
+          "404": {
+            "description": "Purchase not found, or an item is no longer on it."
+          },
+          "409": {
+            "description": "The purchase is no longer open, or an item is allocated."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove many items",
         "tags": [
           "Commerce - Purchases"
         ]
@@ -77364,6 +77474,22 @@
           "siteId",
           "supplierItemsRequired",
           "updateSupplierItemsFromOrders"
+        ]
+      },
+      "BulkDeletePurchaseItemsDto": {
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "description": "The purchase items to remove; refused whole unless every one is on the purchase and unallocated",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "itemIds"
         ]
       },
       "CreateStockAdjustmentDto": {

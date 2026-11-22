@@ -255,6 +255,25 @@ export class PurchaseItemsDomainService {
     this.logger.log(`Removed item ${item.id} from purchase ${purchase.purchaseNumber}`);
   }
 
+  // Removes many items from a purchase in one statement while nothing of any is allocated; refused whole, naming each
+  // allocated item, so the table can flag them
+  async removeMany(purchase: ItemsPurchase, items: PurchaseItemRow[]): Promise<void> {
+    this.isPurchaseOpen(purchase);
+    const allocated = items.filter((item) => new Decimal(item.allocatedPrimaryQty).gt(0));
+    if (allocated.length > 0) {
+      throw new ConflictException({
+        label: 'Items Allocated',
+        detail: `${pluralize('selected item', allocated.length, true)} allocated to a supplier; untick them and remove the rest.`,
+        errors: allocated.map((item) => ({ field: `itemIds.${item.id}`, message: 'Allocated to a supplier' })),
+      });
+    }
+    await this.repository.deleteManyOnPurchase(
+      purchase.id,
+      items.map((item) => item.id),
+    );
+    this.logger.log(`Removed ${items.length} items from purchase ${purchase.purchaseNumber}`);
+  }
+
   // Rejects an items change unless the purchase is open (409)
   private isPurchaseOpen(purchase: ItemsPurchase): void {
     if (purchase.status === PurchaseStatusValues.OPEN) return;

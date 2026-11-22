@@ -8,6 +8,7 @@ import type {
   UseAddPurchaseAllocationsFromQuotation,
   UseAddPurchaseItem,
   UseBulkAddPurchaseItems,
+  UseBulkRemovePurchaseItems,
   UseCancelPurchase,
   UseCancelPurchaseLeg,
   UseChangePurchaseMinQuotations,
@@ -143,6 +144,7 @@ export interface PurchasesBinding {
   useBulkAddItems: UseBulkAddPurchaseItems;
   useUpdateItem: UseUpdatePurchaseItem;
   useRemoveItem: UseRemovePurchaseItem;
+  useBulkRemoveItems: UseBulkRemovePurchaseItems;
 
   useRequestQuotation: UseRequestPurchaseQuotation;
 

@@ -1,4 +1,5 @@
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
+import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -87,6 +88,7 @@ import { OrgId } from '@/security/decorators';
 import {
   ApiApproveLeg,
   ApiBulkCreateItems,
+  ApiBulkDeleteItems,
   ApiCancel,
   ApiCancelSupplier,
   ApiChangeMinQuotations,
@@ -179,7 +181,7 @@ export class PurchasesGatewayController {
 
   // Adds many items to a purchase at once, each a new line
   @Post(':id/items/bulk')
-  @RequirePermission(SITE_PURCHASES.items.bulkAdd)
+  @RequirePermission(SITE_PURCHASES.edit)
   @HttpCode(HttpStatus.CREATED)
   @ApiBulkCreateItems()
   bulkCreateItems(
@@ -569,7 +571,7 @@ export class PurchasesGatewayController {
 
   // Returns one page of the items the purchase's site carries that it does not hold yet, to add from
   @Get(':id/items/candidates/table')
-  @RequirePermission(SITE_PURCHASES.items.bulkAdd)
+  @RequirePermission(SITE_PURCHASES.view)
   @ApiGetItemCandidatesTable()
   getItemCandidatesTable(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -783,6 +785,18 @@ export class PurchasesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/purchases/${id}/items/${itemId}`);
     return this.service.deleteItem(id, itemId);
+  }
+
+  // Removes many items from a purchase at once — one call, so a refusal leaves every item in place
+  @Delete(':id/items')
+  @RequirePermission(SITE_PURCHASES.edit)
+  @ApiBulkDeleteItems()
+  bulkDeleteItems(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BulkDeletePurchaseItemsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/purchases/${id}/items — ${dto.itemIds.length} selected`);
+    return this.service.bulkDeleteItems(id, dto);
   }
 
   // Removes an allocation from a purchase

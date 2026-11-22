@@ -200,7 +200,7 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
       <CandidateQuantitiesContext.Provider value={quantities}>
         <DataTable
           table={candidatesTable}
-          permission={binding.permissions.items.bulkAdd}
+          permission={binding.permissions.edit}
           contextBar={
             <>
               <SelectFilter
@@ -226,7 +226,7 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
             actions: (
               <Button
                 size="sm"
-                permission={binding.permissions.items.bulkAdd}
+                permission={binding.permissions.edit}
                 startAdornment={<ListPlus className="size-4" />}
                 isLoading={bulkAddMutation.isPending}
                 disabled={addTip !== ''}

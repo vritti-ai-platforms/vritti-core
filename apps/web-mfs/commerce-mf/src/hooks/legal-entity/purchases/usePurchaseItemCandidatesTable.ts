@@ -8,7 +8,7 @@ import { PURCHASE_ITEM_CANDIDATES_TABLE_KEY } from './keys';
 
 // Fetches one page of the items the purchase's site carries that it does not hold yet; self-gates on bulk add
 export function usePurchaseItemCandidatesTable(id: string) {
-  const { available } = usePermission(LE_PURCHASES.items.bulkAdd);
+  const { available } = usePermission(LE_PURCHASES.view);
   return useQuery<PurchaseItemCandidatesTableResponse, AxiosError>({
     queryKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY(id),
     queryFn: () => getPurchaseItemCandidatesTable(id),
