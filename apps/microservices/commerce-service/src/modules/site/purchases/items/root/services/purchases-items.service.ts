@@ -281,6 +281,9 @@ export class PurchasesItemsService {
     leCurrencyCode: CurrencyCode,
   ): PurchaseItemCandidateRowDto {
     const upToMax = this.upToMaxOf(row);
+    const onOrder = new Decimal(row.onPoPrimaryQty).plus(row.requestedPrimaryQty).toNumber();
+    const upToMaxPrimaryQty = upToMax === null ? null : Decimal.max(upToMax, 0).toNumber();
+    const toDisplay = (qty: number) => this.uomConversionsService.toDisplayUomQuantity(qty, row.displayUnitRatios);
     return {
       ...InventoryItemDto.from(row),
       atSite: true,
@@ -294,13 +297,17 @@ export class PurchasesItemsService {
       stockValue: CurrencyAmountDto.from(row.stockValue, leCurrencyCode),
       stockStatus: row.stockStatus,
       locations: row.locations,
-      display: toSiteStockDisplay(row, (qty) =>
-        this.uomConversionsService.toDisplayUomQuantity(qty, row.displayUnitRatios),
-      ),
+      display: {
+        ...toSiteStockDisplay(row, toDisplay),
+        onPo: toDisplay(row.onPoPrimaryQty),
+        requested: toDisplay(row.requestedPrimaryQty),
+        onOrder: toDisplay(onOrder),
+        upToMax: upToMaxPrimaryQty === null ? null : toDisplay(upToMaxPrimaryQty),
+      },
       onPoPrimaryQty: row.onPoPrimaryQty,
       requestedPrimaryQty: row.requestedPrimaryQty,
-      onOrderPrimaryQty: new Decimal(row.onPoPrimaryQty).plus(row.requestedPrimaryQty).toNumber(),
-      upToMaxPrimaryQty: upToMax === null ? null : Decimal.max(upToMax, 0).toNumber(),
+      onOrderPrimaryQty: onOrder,
+      upToMaxPrimaryQty,
       fillPrimaryQty: this.fillOf(row, units),
       units,
     };
