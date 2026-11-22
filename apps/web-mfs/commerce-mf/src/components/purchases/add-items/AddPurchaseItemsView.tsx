@@ -97,15 +97,13 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
         meta: { label: 'Up to Max' },
         enableSorting: false,
         cell: ({ row }) => {
-          const { upToMaxPrimaryQty, onOrderPrimaryQty, onPoPrimaryQty, requestedPrimaryQty, uomSymbol } = row.original;
+          const { display, onOrderPrimaryQty } = row.original;
           return (
             <div className="flex flex-col items-center gap-0.5">
-              <span className="font-mono">
-                {upToMaxPrimaryQty === null ? '—' : `${fmt.number(upToMaxPrimaryQty).primary} ${uomSymbol}`}
-              </span>
+              <span className="font-mono">{fmt.quantity(display.upToMax).primary}</span>
               {onOrderPrimaryQty > 0 && (
                 <Typography variant="caption">
-                  {`On order ${fmt.number(onOrderPrimaryQty).primary}: ${fmt.number(onPoPrimaryQty).primary} on POs · ${fmt.number(requestedPrimaryQty).primary} requested`}
+                  {`On order ${fmt.quantity(display.onOrder).primary}: ${fmt.quantity(display.onPo).primary} on POs · ${fmt.quantity(display.requested).primary} requested`}
                 </Typography>
               )}
             </div>

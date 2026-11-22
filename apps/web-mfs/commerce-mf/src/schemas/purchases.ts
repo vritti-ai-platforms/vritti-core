@@ -12,7 +12,7 @@ import {
   noteDateRefinement,
 } from './inbound-deliveries';
 import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
-import type { SiteStockData, SiteStockTableItemData } from './inventory-items';
+import type { SiteStockData, SiteStockDisplay, SiteStockTableItemData } from './inventory-items';
 import {
   enforceSchemeRatio,
   type PurchaseOrderInvoiceStatus,
@@ -399,7 +399,9 @@ export type PurchaseItemsTableResponse = TableResponse<PurchaseItemTableRow>;
 
 // An item the purchase's site carries that the purchase does not hold yet: its stock there as the site stock table shows
 // it, what is already on order (open POs and other Open purchases), how much reaches its maximum, and its units
-export interface PurchaseItemCandidateRow extends SiteStockTableItemData {
+export interface PurchaseItemCandidateRow extends Omit<SiteStockTableItemData, 'display'> {
+  // The stock and levels in the item's display unit, with what is on order and up to the maximum
+  display: SiteStockDisplay & Record<'onPo' | 'requested' | 'onOrder' | 'upToMax', DisplayQuantity | null>;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
   onOrderPrimaryQty: number;

@@ -75499,6 +75499,134 @@
           "state"
         ]
       },
+      "PurchaseItemCandidateDisplayResponseDto": {
+        "type": "object",
+        "properties": {
+          "onHand": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "safetyStock": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "reorderPoint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "maxStock": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "safetyStockGap": {
+            "nullable": true,
+            "description": "How far the stock on hand is from the safety stock, either way",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "reorderPointGap": {
+            "nullable": true,
+            "description": "How far the stock on hand is from the reorder point, either way",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "maxStockGap": {
+            "nullable": true,
+            "description": "How far the stock on hand is from the maximum stock, either way",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "locations": {
+            "description": "Each location holding the stock, largest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteStockLocationDisplayResponseDto"
+            }
+          },
+          "onPo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "requested": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "onOrder": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "upToMax": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "onHand",
+          "safetyStock",
+          "reorderPoint",
+          "maxStock",
+          "safetyStockGap",
+          "reorderPointGap",
+          "maxStockGap",
+          "locations",
+          "onPo",
+          "requested",
+          "onOrder",
+          "upToMax"
+        ]
+      },
       "InventoryItemUnitResponseDto": {
         "type": "object",
         "properties": {
@@ -75716,10 +75844,10 @@
             }
           },
           "display": {
-            "description": "On hand and the levels in the item's display unit; a level not set is null",
+            "description": "On hand, the levels, what is on order and up to the maximum in the item's display unit",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SiteStockDisplayResponseDto"
+                "$ref": "#/components/schemas/PurchaseItemCandidateDisplayResponseDto"
               }
             ]
           },
