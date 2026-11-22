@@ -1,4 +1,5 @@
 import type { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
+import type { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import type { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import type { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import type { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -532,6 +533,12 @@ export class PurchasesGatewayService {
   deleteItem(id: string, itemId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.items.delete — id: ${id}, itemId: ${itemId}`);
     return this.nats.send('commerce', 'site.purchases.items.delete', { id, itemId });
+  }
+
+  // Removes many items from a purchase at once
+  bulkDeleteItems(id: string, dto: BulkDeletePurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.items.bulkDelete — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'site.purchases.items.bulkDelete', { id, ...dto });
   }
 
   // Removes an allocation, closing its leg when it was the last one

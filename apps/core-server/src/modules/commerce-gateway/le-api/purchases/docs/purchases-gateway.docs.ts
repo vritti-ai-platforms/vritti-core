@@ -1,4 +1,5 @@
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
+import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -251,6 +252,22 @@ export function ApiDeleteItem() {
     ApiResponse({ status: 200, description: 'Item removed.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer Requesting.' }),
+  );
+}
+
+export function ApiBulkDeleteItems() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Remove many items',
+      description:
+        'Removes the selected items from an open purchase in one statement: the whole selection goes or none of it does (at most 500). Refused when any is no longer on the purchase or is allocated — each allocated one named in `errors` as `itemIds.<itemId>`.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: BulkDeletePurchaseItemsDto }),
+    ApiResponse({ status: 200, description: 'Items removed.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No items, or a malformed ID.' }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an item is no longer on it.' }),
+    ApiResponse({ status: 409, description: 'The purchase is no longer open, or an item is allocated.' }),
   );
 }
 

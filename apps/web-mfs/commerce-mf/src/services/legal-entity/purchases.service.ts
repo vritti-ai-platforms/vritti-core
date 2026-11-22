@@ -5,6 +5,7 @@ import type {
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
+  BulkRemovePurchaseItemsPayload,
   CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
@@ -248,6 +249,11 @@ export function updatePurchaseItem({ id, itemId, ...data }: UpdatePurchaseItemPa
 // Removes an item from a purchase's items
 export function removePurchaseItem({ id, itemId }: PurchaseItemRef): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${id}/items/${itemId}`).then((r) => r.data);
+}
+
+// Removes many items from a purchase in one call
+export function bulkRemovePurchaseItems({ id, itemIds }: BulkRemovePurchaseItemsPayload): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${id}/items`, { data: { itemIds } }).then((r) => r.data);
 }
 
 // Opens a draft quotation for a supplier with one line per purchase item still to allocate

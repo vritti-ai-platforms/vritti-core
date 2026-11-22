@@ -164,6 +164,11 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return rows.map((row) => row.inventoryItemId);
   }
 
+  // Deletes the given items of a purchase in one statement
+  deleteManyOnPurchase(purchaseId: string, itemIds: string[]): Promise<{ count: number }> {
+    return this.deleteMany(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)) as SQL);
+  }
+
   // Inserts many purchase items in one statement; returns the rows written
   createMany(rows: NewPurchaseItem[]): Promise<PurchaseItem[]> {
     return this.db.insert(purchaseItems).values(rows).returning();

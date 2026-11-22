@@ -17,6 +17,7 @@ import {
   useAddPurchaseItem,
   useApprovePurchaseLeg,
   useBulkAddPurchaseItems,
+  useBulkRemovePurchaseItems,
   useCancelPurchase,
   useCancelPurchaseLeg,
   useChangePurchaseMinQuotations,
@@ -142,6 +143,7 @@ export const binding: PurchasesBinding = {
   useBulkAddItems: useBulkAddPurchaseItems,
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
+  useBulkRemoveItems: useBulkRemovePurchaseItems,
 
   useRequestQuotation: useRequestPurchaseQuotation,
 

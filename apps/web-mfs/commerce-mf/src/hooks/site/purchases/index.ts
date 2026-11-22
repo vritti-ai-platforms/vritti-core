@@ -16,6 +16,7 @@ export { useAddPurchaseAllocationsFromQuotation } from './useAddPurchaseAllocati
 export { useAddPurchaseItem } from './useAddPurchaseItem';
 export { useApprovePurchaseLeg } from './useApprovePurchaseLeg';
 export { useBulkAddPurchaseItems } from './useBulkAddPurchaseItems';
+export { useBulkRemovePurchaseItems } from './useBulkRemovePurchaseItems';
 export { useCancelPurchase } from './useCancelPurchase';
 export { useCancelPurchaseLeg } from './useCancelPurchaseLeg';
 export { useChangePurchaseMinQuotations } from './useChangePurchaseMinQuotations';

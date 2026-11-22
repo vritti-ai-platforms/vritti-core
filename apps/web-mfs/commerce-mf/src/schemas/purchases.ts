@@ -415,6 +415,12 @@ export interface PurchaseItemCandidateRow extends Omit<SiteStockTableItemData, '
 
 export type PurchaseItemCandidatesTableResponse = TableResponse<PurchaseItemCandidateRow>;
 
+export interface BulkRemovePurchaseItemsPayload {
+  id: string;
+  // The purchase items to remove
+  itemIds: string[];
+}
+
 export interface BulkAddPurchaseItemsPayload {
   id: string;
   // Each picked item with its quantity, in the item's primary unit
