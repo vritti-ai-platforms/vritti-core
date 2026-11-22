@@ -4,6 +4,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
+import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   inventoryItems,
   type Purchase,
@@ -63,6 +64,39 @@ export class PurchaseItemsDomainService {
     });
     this.logger.log(`Added item ${fields.inventoryItemId} to purchase ${purchase.purchaseNumber}`);
     return item;
+  }
+
+  // Adds many items to an open purchase in one insert, each a line of its own; refused whole, naming each item, while the
+  // purchase already holds any of them
+  async addMany(
+    purchase: ItemsPurchase,
+    lines: { inventoryItemId: string; inventoryItemName: string; primaryQty: number }[],
+  ): Promise<PurchaseItem[]> {
+    this.isPurchaseOpen(purchase);
+    const held = new Set(
+      await this.repository.findOnPurchaseItemIds(
+        purchase.id,
+        lines.map((line) => line.inventoryItemId),
+      ),
+    );
+    if (held.size > 0) {
+      throw new ConflictException({
+        label: 'Items Already Added',
+        detail: `"${purchase.purchaseNumber}" already has ${pluralize('selected item', held.size, true)}; untick them and add the rest.`,
+        errors: lines
+          .filter((line) => held.has(line.inventoryItemId))
+          .map((line) => ({ field: `items.${line.inventoryItemId}`, message: 'Already on this purchase' })),
+      });
+    }
+    const items = await this.repository.createMany(
+      lines.map((line) => ({
+        purchaseId: purchase.id,
+        inventoryItemId: line.inventoryItemId,
+        primaryQty: line.primaryQty,
+      })),
+    );
+    this.logger.log(`Added ${items.length} items to purchase ${purchase.purchaseNumber}`);
+    return items;
   }
 
   // Changes a purchase item's quantity, never below what is already allocated, needed-by date or note; null clears the

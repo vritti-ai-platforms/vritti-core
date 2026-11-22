@@ -4,6 +4,7 @@ import type {
   AddPurchaseAllocationPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
+  BulkAddPurchaseItemsPayload,
   CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
@@ -12,6 +13,7 @@ import type {
   ClosePurchasePayload,
   ConfirmPurchaseLegPurchaseOrderPayload,
   CreatedPurchase,
+  CreatedPurchaseItems,
   CreatedPurchaseLegGoodsReceipt,
   CreatedPurchaseLegInboundDelivery,
   CreatedPurchaseLegPurchaseOrders,
@@ -29,6 +31,7 @@ import type {
   PurchaseCounts,
   PurchaseDetail,
   PurchaseItemAllocationsTableResponse,
+  PurchaseItemCandidatesTableResponse,
   PurchaseItemComparisonTableResponse,
   PurchaseItemCounts,
   PurchaseItemDocumentsTableResponse,
@@ -98,6 +101,11 @@ export function getPurchaseActions(id: string): Promise<PurchaseActions> {
 // Fetches one page of a purchase's items with how far each has got
 export function getPurchaseItemsTable(id: string): Promise<PurchaseItemsTableResponse> {
   return axios.get<PurchaseItemsTableResponse>(`${BASE}/${id}/items/table`).then((r) => r.data);
+}
+
+// One page of the items the purchase's site carries that the purchase does not hold yet, to add from
+export function getPurchaseItemCandidatesTable(id: string): Promise<PurchaseItemCandidatesTableResponse> {
+  return axios.get<PurchaseItemCandidatesTableResponse>(`${BASE}/${id}/items/candidates/table`).then((r) => r.data);
 }
 
 // Counts a purchase's items in each bucket of the items table
@@ -221,6 +229,14 @@ export function addPurchaseItem({
   ...data
 }: AddPurchaseItemPayload): Promise<CreateResponse<CreatedPurchaseRecord>> {
   return axios.post<CreateResponse<CreatedPurchaseRecord>>(`${BASE}/${id}/items`, data).then((r) => r.data);
+}
+
+// Adds many items to a purchase at once, each a new line
+export function bulkAddPurchaseItems({
+  id,
+  ...data
+}: BulkAddPurchaseItemsPayload): Promise<CreateResponse<CreatedPurchaseItems>> {
+  return axios.post<CreateResponse<CreatedPurchaseItems>>(`${BASE}/${id}/items/bulk`, data).then((r) => r.data);
 }
 
 // Updates an item of a purchase's items

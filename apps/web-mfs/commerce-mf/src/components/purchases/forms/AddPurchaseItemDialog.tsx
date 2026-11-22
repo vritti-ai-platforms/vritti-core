@@ -89,12 +89,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
         />
       )}
       <div className="grid grid-cols-2 gap-4">
-        <ItemQuantityField
-          name="primaryQty"
-          label="Quantity"
-          inventoryItemId={inventoryItemId}
-          description="In any of the item's units"
-        />
+        <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} />
         <DatePicker name="neededBy" label="Needed By" />
       </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />

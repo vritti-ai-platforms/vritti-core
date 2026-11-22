@@ -1,0 +1,2 @@
+CREATE INDEX "idx_inventory_item_sites_site_item" ON "commerce"."inventory_item_sites" ("site_id","inventory_item_id");--> statement-breakpoint
+CREATE INDEX "idx_purchase_order_items_item" ON "commerce"."purchase_order_items" ("inventory_item_id");

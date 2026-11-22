@@ -9,6 +9,7 @@ export const PURCHASE_PROGRESS_KEY = (id: string) => [...PURCHASE_KEY(id), 'prog
 export const PURCHASE_ACTIONS_KEY = (id: string) => [...PURCHASE_KEY(id), 'actions'] as const;
 export const PURCHASE_ITEMS_KEY = (id: string) => [...PURCHASE_KEY(id), 'items'] as const;
 export const PURCHASE_ITEMS_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'table'] as const;
+export const PURCHASE_ITEM_CANDIDATES_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'candidates'] as const;
 export const PURCHASE_ITEM_FACETS_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'facets'] as const;
 export const PURCHASE_ITEM_COMPARISON_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'comparison'] as const;
 export const PURCHASE_ITEM_KEY = (id: string, itemId: string) => [...PURCHASE_ITEMS_KEY(id), itemId] as const;

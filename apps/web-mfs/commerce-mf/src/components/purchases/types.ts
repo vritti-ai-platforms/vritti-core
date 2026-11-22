@@ -8,6 +8,7 @@ import type {
   AddPurchaseAllocationPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
+  BulkAddPurchaseItemsPayload,
   CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
@@ -16,6 +17,7 @@ import type {
   ClosePurchasePayload,
   ConfirmPurchaseLegPurchaseOrderPayload,
   CreatedPurchase,
+  CreatedPurchaseItems,
   CreatedPurchaseLegGoodsReceipt,
   CreatedPurchaseLegInboundDelivery,
   CreatedPurchaseLegPurchaseOrders,
@@ -33,6 +35,7 @@ import type {
   PurchaseCounts,
   PurchaseDetail,
   PurchaseItemAllocationsTableResponse,
+  PurchaseItemCandidatesTableResponse,
   PurchaseItemComparisonTableResponse,
   PurchaseItemCounts,
   PurchaseItemDocumentsTableResponse,
@@ -76,6 +79,7 @@ export interface PurchasePermissions {
   invoice: string;
   close: string;
   quotations: { view: string; add: string };
+  items: { bulkAdd: string };
 }
 
 // The quotation a purchase links to, as far as the Quotations feature needs it to open the quotation
@@ -105,9 +109,10 @@ export type UsePurchasesTable = () => {
 export type UsePurchase = (id: string) => { data: PurchaseDetail };
 export type UsePurchaseCounts = (id: string) => { data: PurchaseCounts | undefined; isLoading: boolean };
 export type UsePurchaseProgress = (id: string) => { data: PurchaseProgressSummary | undefined; isLoading: boolean };
-export type UsePurchaseActions = (id: string) => { data: PurchaseActions | undefined; isLoading: boolean };
+export type UsePurchaseActions = (id: string) => { data: PurchaseActions };
 type TableQuery<T> = (id: string) => { data: T | undefined; isLoading: boolean; isFetching: boolean };
 export type UsePurchaseItemsTable = TableQuery<PurchaseItemsTableResponse>;
+export type UsePurchaseItemCandidatesTable = TableQuery<PurchaseItemCandidatesTableResponse>;
 export type UsePurchaseItemComparison = TableQuery<PurchaseItemComparisonTableResponse>;
 export type UsePurchaseQuotationsTable = TableQuery<PurchaseQuotationsTableResponse>;
 export type UsePurchaseSuppliersTable = TableQuery<PurchaseLegsTableResponse>;
@@ -142,6 +147,7 @@ export type UseDeletePurchase = Mutation<SuccessResponse, string>;
 export type UsePurchaseAction = Mutation<SuccessResponse, string>;
 
 export type UseAddPurchaseItem = Mutation<CreateResponse<CreatedPurchaseRecord>, AddPurchaseItemPayload>;
+export type UseBulkAddPurchaseItems = Mutation<CreateResponse<CreatedPurchaseItems>, BulkAddPurchaseItemsPayload>;
 export type UseUpdatePurchaseItem = Mutation<SuccessResponse, UpdatePurchaseItemPayload>;
 export type UseRemovePurchaseItem = Mutation<SuccessResponse, PurchaseItemRef>;
 

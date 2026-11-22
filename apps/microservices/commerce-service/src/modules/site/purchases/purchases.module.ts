@@ -3,6 +3,7 @@ import { GoodsReceiptLotsDomainModule } from '@domain/goods-receipt-lots/goods-r
 import { GoodsReceiptsDomainModule } from '@domain/goods-receipts/goods-receipts.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
+import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
 import { LocationsDomainModule } from '@domain/locations/locations.module';
 import { PaymentTermRulesDomainModule } from '@domain/payment-term-rules/payment-term-rules.module';
 import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.module';
@@ -58,6 +59,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     GoodsReceiptLinesDomainModule,
     SupplierInvoicesDomainModule,
     InventoryItemSitesDomainModule,
+    InventoryItemsDomainModule,
     LocationsDomainModule,
     PaymentTermsDomainModule,
     PaymentTermRulesDomainModule,

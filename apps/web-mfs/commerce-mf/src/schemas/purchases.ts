@@ -11,7 +11,8 @@ import {
   noteDatedByExpectedDay,
   noteDateRefinement,
 } from './inbound-deliveries';
-import type { SiteStockData } from './inventory-items';
+import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
+import type { SiteStockData, SiteStockTableItemData } from './inventory-items';
 import {
   enforceSchemeRatio,
   type PurchaseOrderInvoiceStatus,
@@ -395,6 +396,32 @@ export interface PurchaseItemProblem {
 }
 
 export type PurchaseItemsTableResponse = TableResponse<PurchaseItemTableRow>;
+
+// An item the purchase's site carries that the purchase does not hold yet: its stock there as the site stock table shows
+// it, what is already on order (open POs and other Open purchases), how much reaches its maximum, and its units
+export interface PurchaseItemCandidateRow extends SiteStockTableItemData {
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
+  onOrderPrimaryQty: number;
+  // Maximum stock less on hand and on order, never below 0; null without stock levels
+  upToMaxPrimaryQty: number | null;
+  // The suggested quantity: up to the maximum in whole display units, at least one; null when none is needed or there
+  // are no stock levels
+  fillPrimaryQty: number | null;
+  units: InventoryItemUnitData[];
+}
+
+export type PurchaseItemCandidatesTableResponse = TableResponse<PurchaseItemCandidateRow>;
+
+export interface BulkAddPurchaseItemsPayload {
+  id: string;
+  // Each picked item with its quantity, in the item's primary unit
+  items: { inventoryItemId: string; primaryQty: number }[];
+}
+
+export interface CreatedPurchaseItems {
+  added: number;
+}
 
 export type PurchaseItemFacets = Record<PurchaseItemBucket | 'ALL', number>;
 

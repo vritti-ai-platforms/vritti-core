@@ -7,6 +7,7 @@ import type {
   UseAddPurchaseAllocation,
   UseAddPurchaseAllocationsFromQuotation,
   UseAddPurchaseItem,
+  UseBulkAddPurchaseItems,
   UseCancelPurchase,
   UseCancelPurchaseLeg,
   UseChangePurchaseMinQuotations,
@@ -30,6 +31,7 @@ import type {
   UsePurchaseDocuments,
   UsePurchaseItem,
   UsePurchaseItemAllocationsTable,
+  UsePurchaseItemCandidatesTable,
   UsePurchaseItemComparison,
   UsePurchaseItemCounts,
   UsePurchaseItemDocumentsTable,
@@ -102,6 +104,9 @@ export interface PurchasesBinding {
   purchaseItemTableSlug: (id: string, itemId: string, table: PurchaseItemTable) => string;
   // The query keys of one purchase item's tables, refreshed when their saved state changes
   purchaseItemTableKeys: Record<PurchaseItemTable, (id: string, itemId: string) => readonly unknown[]>;
+  // The Add Items table: its saved-state slug, matching the gateway's, and one purchase's query key
+  itemCandidatesTableSlug: string;
+  itemCandidatesTableKey: (id: string) => readonly unknown[];
 
   useTable: UsePurchasesTable;
   usePurchase: UsePurchase;
@@ -109,6 +114,7 @@ export interface PurchasesBinding {
   usePurchaseProgress: UsePurchaseProgress;
   usePurchaseActions: UsePurchaseActions;
   usePurchaseItemsTable: UsePurchaseItemsTable;
+  usePurchaseItemCandidatesTable: UsePurchaseItemCandidatesTable;
   usePurchaseItemFacets: UsePurchaseItemFacets;
   usePurchaseItem: UsePurchaseItem;
   usePurchaseItemCounts: UsePurchaseItemCounts;
@@ -134,6 +140,7 @@ export interface PurchasesBinding {
   useDelete: UseDeletePurchase;
 
   useAddItem: UseAddPurchaseItem;
+  useBulkAddItems: UseBulkAddPurchaseItems;
   useUpdateItem: UseUpdatePurchaseItem;
   useRemoveItem: UseRemovePurchaseItem;
 

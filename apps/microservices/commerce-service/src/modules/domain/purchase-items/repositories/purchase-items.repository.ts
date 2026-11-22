@@ -9,6 +9,7 @@ import {
   displayUnitRatios,
   inventoryItemSites,
   inventoryItems,
+  type NewPurchaseItem,
   type PurchaseItem,
   type PurchaseItemDocumentType,
   type PurchaseItemSupplierProgress,
@@ -151,6 +152,21 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // Loads the item line of an inventory item on a purchase
   findForInventoryItem(purchaseId: string, inventoryItemId: string): Promise<PurchaseItem | undefined> {
     return this.findOne({ purchaseId, inventoryItemId });
+  }
+
+  // Returns which of the items the purchase already holds
+  async findOnPurchaseItemIds(purchaseId: string, inventoryItemIds: string[]): Promise<string[]> {
+    if (inventoryItemIds.length === 0) return [];
+    const rows = await this.db
+      .select({ inventoryItemId: purchaseItems.inventoryItemId })
+      .from(purchaseItems)
+      .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.inventoryItemId, inventoryItemIds)));
+    return rows.map((row) => row.inventoryItemId);
+  }
+
+  // Inserts many purchase items in one statement; returns the rows written
+  createMany(rows: NewPurchaseItem[]): Promise<PurchaseItem[]> {
+    return this.db.insert(purchaseItems).values(rows).returning();
   }
 
   // Returns one page of a purchase's items with how far each has got, its category, the suppliers it is allocated to and

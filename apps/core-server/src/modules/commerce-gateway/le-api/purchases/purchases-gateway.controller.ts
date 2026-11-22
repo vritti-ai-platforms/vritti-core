@@ -1,3 +1,4 @@
+import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -29,6 +30,7 @@ import type { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/d
 import type { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
+import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
 import type {
@@ -37,6 +39,7 @@ import type {
   PurchaseDetailResponseDto,
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
+import type { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
 import type {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -87,6 +90,7 @@ import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { LegalEntityId, OrgId } from '@/security/decorators';
 import {
   ApiApproveLeg,
+  ApiBulkCreateItems,
   ApiCancel,
   ApiCancelSupplier,
   ApiChangeMinQuotations,
@@ -125,6 +129,7 @@ import {
   ApiFindSupplierById,
   ApiFindSupplierCounts,
   ApiGetItemAllocationsTable,
+  ApiGetItemCandidatesTable,
   ApiGetItemComparisonTable,
   ApiGetItemDocumentsTable,
   ApiGetItemQuotesTable,
@@ -175,6 +180,19 @@ export class LePurchasesGatewayController {
   ): Promise<CreateResponseDto<CreatedPurchaseItemResponseDto>> {
     this.logger.log(`POST /commerce-api/le/purchases/${id}/items`);
     return this.service.createItem(id, dto);
+  }
+
+  // Adds many items to a purchase at once, each a new line
+  @Post(':id/items/bulk')
+  @RequirePermission(LE_PURCHASES.items.bulkAdd)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBulkCreateItems()
+  bulkCreateItems(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BulkCreatePurchaseItemsDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseItemsResponseDto>> {
+    this.logger.log(`POST /commerce-api/le/purchases/${id}/items/bulk`);
+    return this.service.bulkCreateItems(id, dto);
   }
 
   // Requests a draft quotation from a supplier for a purchase's items
@@ -564,6 +582,18 @@ export class LePurchasesGatewayController {
   ): Promise<PurchaseItemTableResponseDto> {
     this.logger.log(`GET /commerce-api/le/purchases/${id}/items/table`);
     return this.service.findItemsTable(id, userId);
+  }
+
+  // Returns one page of the items the purchase's site carries that it does not hold yet, to add from
+  @Get(':id/items/candidates/table')
+  @RequirePermission(LE_PURCHASES.items.bulkAdd)
+  @ApiGetItemCandidatesTable()
+  getItemCandidatesTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+  ): Promise<PurchaseItemCandidateTableResponseDto> {
+    this.logger.log(`GET /commerce-api/le/purchases/${id}/items/candidates/table`);
+    return this.service.findItemCandidatesTable(id, userId);
   }
 
   // Returns one page of a purchase's items with the quotation lines that quote each

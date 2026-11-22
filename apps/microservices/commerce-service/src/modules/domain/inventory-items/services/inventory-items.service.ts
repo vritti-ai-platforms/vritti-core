@@ -15,7 +15,7 @@ import {
   type TableFilters,
   type TableState,
 } from '@vritti/api-sdk/data-table';
-import { and, asc, Column, desc, eq, is, not } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, Column, desc, eq, inArray, is, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
@@ -32,6 +32,9 @@ import type { UpdateInventoryItemDto } from '../dto/request/update-inventory-ite
 import {
   carriedAtSitesSql,
   InventoryItemsDomainRepository,
+  type PurchaseCandidateRow,
+  type PurchaseCandidateScope,
+  purchaseCandidateStockStatus,
   stockHeldUnderLocationsSql,
 } from '../repositories/inventory-items.repository';
 
@@ -85,6 +88,18 @@ export class InventoryItemsDomainService {
       multiExpression: (values, operator) => {
         const carried = carriedAtSitesSql(values.map(String));
         return operator === FilterOperators.IS_NOT_ANY_OF ? not(carried) : carried;
+      },
+      type: 'string',
+    },
+  };
+
+  // A purchase's candidate table's filters: the stock status at the purchase's site, and the item's own fields
+  private static readonly CANDIDATE_FILTER_FIELD_MAP: FieldMap = {
+    ...InventoryItemsDomainService.FILTER_FIELD_MAP,
+    stockStatus: {
+      multiExpression: (values, operator) => {
+        const matches = siteStockStatusMatchesSql(values, purchaseCandidateStockStatus);
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
       },
       type: 'string',
     },
@@ -248,6 +263,45 @@ export class InventoryItemsDomainService {
       })),
       count,
     };
+  }
+
+  // Returns a page of a purchase's candidates — the items its site carries that it does not hold yet — filtered, searched
+  // and ordered by the table's state
+  findPurchaseCandidatesForTable(
+    scope: PurchaseCandidateScope,
+    state: TableState,
+  ): Promise<{ result: PurchaseCandidateRow[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, {
+      ...InventoryItemsDomainService.SEARCH_FIELD_MAP,
+      ...InventoryItemsDomainService.FILTER_FIELD_MAP,
+    });
+    const { limit = 20, offset = 0 } = state.pagination;
+    return this.repository.findPurchaseCandidates(scope, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, InventoryItemsDomainService.CANDIDATE_FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [asc(inventoryItems.name)],
+      limit,
+      offset,
+    });
+  }
+
+  // Returns the purchase's candidates among the given items; an item it does not carry or already holds is left out
+  findPurchaseCandidatesByIds(scope: PurchaseCandidateScope, ids: string[]): Promise<PurchaseCandidateRow[]> {
+    return this.repository
+      .findPurchaseCandidates(scope, {
+        where: inArray(inventoryItems.id, ids),
+        orderBy: [asc(inventoryItems.name)],
+        limit: ids.length,
+        offset: 0,
+      })
+      .then((page) => page.result);
+  }
+
+  // Returns the UOMs each of the items can transact in, keyed by item
+  findAllowedUomIdsForItems(inventoryItemIds: string[]): Promise<Map<string, string[]>> {
+    return this.repository.findAllowedUomIdsForItems(inventoryItemIds);
   }
 
   // Counts an inventory item's UOM conversions, MRPs and suppliers, one per tab of the org's detail page

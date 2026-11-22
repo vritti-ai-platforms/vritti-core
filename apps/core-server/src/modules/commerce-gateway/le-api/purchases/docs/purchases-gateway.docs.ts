@@ -1,3 +1,4 @@
+import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -26,6 +27,7 @@ import { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/dto/re
 import { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
+import { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
 import {
@@ -34,6 +36,7 @@ import {
   PurchaseDetailResponseDto,
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
+import { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
 import {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -205,6 +208,26 @@ export function ApiCreateItem() {
     ApiResponse({ status: 201, description: 'Item added.', type: CreatedPurchaseItemResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer open, or already has the item.' }),
+  );
+}
+
+export function ApiBulkCreateItems() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Add many items',
+      description:
+        'Adds the picked items to an open purchase in one go, each a new line with the quantity sent for it (at most 500, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<inventoryItemId>`.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: BulkCreatePurchaseItemsDto }),
+    ApiResponse({ status: 201, description: 'Items added.', type: CreatedPurchaseItemsResponseDto }),
+    ApiResponse({ status: 400, description: 'No items, an item sent twice, or a malformed quantity.' }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+    ApiResponse({
+      status: 409,
+      description:
+        'The purchase is no longer open, or an item is blocked, not carried at the site, already on the purchase or split where its unit cannot be.',
+    }),
   );
 }
 
@@ -655,6 +678,19 @@ export function ApiGetItemsTable() {
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Items retrieved.', type: PurchaseItemTableResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+  );
+}
+
+export function ApiGetItemCandidatesTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the items to add to a purchase',
+      description:
+        "Returns one page of the items the purchase's site carries that the purchase does not hold yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the saved Add Items table state (stock status, category, search).",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Candidates retrieved.', type: PurchaseItemCandidateTableResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
   );
 }

@@ -1,3 +1,4 @@
+import type { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import type { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import type { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import type { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
@@ -25,6 +26,7 @@ import type { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/d
 import type { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
+import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
 import type {
@@ -33,6 +35,7 @@ import type {
   PurchaseDetailResponseDto,
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
+import type { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
 import type {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -95,6 +98,15 @@ export class PurchasesGatewayService {
   createItem(id: string, dto: CreatePurchaseItemDto): Promise<CreateResponseDto<CreatedPurchaseItemResponseDto>> {
     this.logger.log(`site.purchases.items.create — id: ${id}, inventoryItemId: ${dto.inventoryItemId}`);
     return this.nats.send('commerce', 'site.purchases.items.create', { id, ...dto });
+  }
+
+  // Adds many items to a purchase at once, each with the quantity sent
+  bulkCreateItems(
+    id: string,
+    dto: BulkCreatePurchaseItemsDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseItemsResponseDto>> {
+    this.logger.log(`site.purchases.items.bulkCreate — id: ${id}, ${dto.items.length} items`);
+    return this.nats.send('commerce', 'site.purchases.items.bulkCreate', { id, ...dto });
   }
 
   // Creates a draft legal-entity quotation from a supplier for the purchase's items
@@ -337,6 +349,19 @@ export class PurchasesGatewayService {
       'site.purchases.items.table',
       { id, ...state },
     );
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the items the purchase's site carries that it does not hold yet, with server-stored table state
+  async findItemCandidatesTable(id: string, userId: string): Promise<PurchaseItemCandidateTableResponseDto> {
+    this.logger.log(`site.purchases.items.candidatesTable — id: ${id}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-site-purchase-add-items',
+    );
+    const { result, count } = await this.nats.send<
+      Omit<PurchaseItemCandidateTableResponseDto, 'state' | 'activeViewId'>
+    >('commerce', 'site.purchases.items.candidatesTable', { id, ...state });
     return { result, count, state, activeViewId };
   }
 

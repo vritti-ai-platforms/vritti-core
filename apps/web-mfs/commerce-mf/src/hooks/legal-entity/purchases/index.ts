@@ -1,5 +1,6 @@
 export {
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
+  PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
   PURCHASE_ITEM_COMPARISON_KEY,
   PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
   PURCHASE_ITEM_QUOTES_TABLE_KEY,
@@ -14,6 +15,7 @@ export { useAddPurchaseAllocation } from './useAddPurchaseAllocation';
 export { useAddPurchaseAllocationsFromQuotation } from './useAddPurchaseAllocationsFromQuotation';
 export { useAddPurchaseItem } from './useAddPurchaseItem';
 export { useApprovePurchaseLeg } from './useApprovePurchaseLeg';
+export { useBulkAddPurchaseItems } from './useBulkAddPurchaseItems';
 export { useCancelPurchase } from './useCancelPurchase';
 export { useCancelPurchaseLeg } from './useCancelPurchaseLeg';
 export { useChangePurchaseMinQuotations } from './useChangePurchaseMinQuotations';
@@ -38,6 +40,7 @@ export { usePurchaseCounts } from './usePurchaseCounts';
 export { usePurchaseDocuments } from './usePurchaseDocuments';
 export { usePurchaseItem } from './usePurchaseItem';
 export { usePurchaseItemAllocationsTable } from './usePurchaseItemAllocationsTable';
+export { usePurchaseItemCandidatesTable } from './usePurchaseItemCandidatesTable';
 export { usePurchaseItemComparison } from './usePurchaseItemComparison';
 export { usePurchaseItemCounts } from './usePurchaseItemCounts';
 export { usePurchaseItemDocumentsTable } from './usePurchaseItemDocumentsTable';
