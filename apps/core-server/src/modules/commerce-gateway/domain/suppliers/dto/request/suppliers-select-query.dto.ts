@@ -18,11 +18,14 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
 
   @ApiPropertyOptional({
     description:
-      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with suppliedItemIds or forPurchaseId",
+      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with suppliedItemIds, forPurchaseId or pricedItemId",
   })
   @ValidateIf(
     (query: SuppliersSelectQueryDto) =>
-      query.enrolledAtSiteId !== undefined || query.suppliedItemIds !== undefined || query.forPurchaseId !== undefined,
+      query.enrolledAtSiteId !== undefined ||
+      query.suppliedItemIds !== undefined ||
+      query.forPurchaseId !== undefined ||
+      query.pricedItemId !== undefined,
   )
   @IsUUID('7')
   @IsLeSite()
@@ -55,4 +58,17 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at enrolledAtSiteId (the site's own, else the legal entity's), null when it has none in that unit",
+  })
+  @IsOptional()
+  @IsUUID('7')
+  pricedItemId?: string;
+
+  @ApiPropertyOptional({ description: 'The unit pricedItemId is priced in; required with pricedItemId' })
+  @ValidateIf((query: SuppliersSelectQueryDto) => query.pricedUomId !== undefined || query.pricedItemId !== undefined)
+  @IsUUID('7')
+  pricedUomId?: string;
 }

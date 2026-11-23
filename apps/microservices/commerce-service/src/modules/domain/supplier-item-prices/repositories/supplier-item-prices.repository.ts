@@ -1,6 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, getColumns, isNull, notExists, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getColumns,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import {
@@ -28,6 +42,15 @@ export type ItemSupplierPriceRow = SupplierItemPriceRow & {
 
 export type PriceHistoryRow = SupplierItemPrice & { requestSiteId: string | null };
 
+export type PriceInForceRow = Pick<
+  SupplierItemPrice,
+  'siteId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
+> & {
+  supplierId: string;
+  uomId: string;
+  uomSymbol: string;
+};
+
 export type ItemPriceAtSiteRow = SupplierItemPrice & {
   supplierId: string;
   supplierName: string;
@@ -46,6 +69,14 @@ function inStratum(siteId: string | null | undefined): SQL {
 // What a site reads: its own prices and the legal entity's it falls back to where it has none in force
 function atSiteOrLegalEntity(siteId: string | SQL): SQL {
   return or(eq(supplierItemPrices.siteId, siteId), isNull(supplierItemPrices.siteId)) as SQL;
+}
+
+// A price whose validity window takes in today
+function inForceToday(): SQL {
+  return and(
+    lte(supplierItemPrices.validFrom, sql`CURRENT_DATE`),
+    or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, sql`CURRENT_DATE`)),
+  ) as SQL;
 }
 
 @Injectable()
@@ -201,6 +232,40 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .orderBy(sql`${supplierItemPrices.siteId} is null`, desc(supplierItemPrices.validFrom))
       .limit(1);
     return row as SupplierItemPrice | undefined;
+  }
+
+  // Every price in force today that the site reads for the suppliers' items of an inventory item in one unit — the
+  // site's own and the legal entity's — with the supplier and the unit's symbol, in one read
+  findPricesInForceAtSite(
+    inventoryItemId: string,
+    uomId: string,
+    supplierIds: string[],
+    siteId: string,
+  ): Promise<PriceInForceRow[]> {
+    return this.db
+      .select({
+        siteId: supplierItemPrices.siteId,
+        unitPrice: supplierItemPrices.unitPrice,
+        currencyCode: supplierItemPrices.currencyCode,
+        schemeBuyQty: supplierItemPrices.schemeBuyQty,
+        schemeFreeQty: supplierItemPrices.schemeFreeQty,
+        validFrom: supplierItemPrices.validFrom,
+        supplierId: supplierItems.supplierId,
+        uomId: supplierItems.uomId,
+        uomSymbol: uom.symbol,
+      })
+      .from(supplierItemPrices)
+      .innerJoin(supplierItems, eq(supplierItems.id, supplierItemPrices.supplierItemId))
+      .innerJoin(uom, eq(uom.id, supplierItems.uomId))
+      .where(
+        and(
+          eq(supplierItems.inventoryItemId, inventoryItemId),
+          eq(supplierItems.uomId, uomId),
+          inArray(supplierItems.supplierId, supplierIds),
+          atSiteOrLegalEntity(siteId),
+          inForceToday(),
+        ),
+      );
   }
 
   // Returns true when the stratum (a site, or the legal entity when empty) has a row starting on or after the date

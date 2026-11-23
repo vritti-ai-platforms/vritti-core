@@ -35,11 +35,13 @@ import {
   SitePriceHistoryDto,
   type SupplierItemPriceHistoryDto,
 } from '../dto/entity/supplier-item-price-history.dto';
+import { SupplierItemPriceInForceDto } from '../dto/entity/supplier-item-price-in-force.dto';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '../dto/request/update-supplier-item-price.dto';
 import { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
 import {
   type ItemPriceAtSiteRow,
+  type PriceInForceRow,
   SupplierItemPricesDomainRepository,
 } from '../repositories/supplier-item-prices.repository';
 
@@ -402,6 +404,24 @@ export class SupplierItemPricesDomainService {
     return row ? SupplierItemPriceDto.from(row) : null;
   }
 
+  // Returns the price a site pays today for each supplier's item of an inventory item in one unit — the site's own in
+  // force, else the legal entity's, the later start winning — keyed by supplier in one read; one with none is left out
+  async findPricesInForceBySupplier(
+    inventoryItemId: string,
+    uomId: string,
+    siteId: string,
+    supplierIds: string[],
+  ): Promise<Map<string, SupplierItemPriceInForceDto>> {
+    if (supplierIds.length === 0) return new Map();
+    const rows = await this.repository.findPricesInForceAtSite(inventoryItemId, uomId, supplierIds, siteId);
+    const bySupplier = new Map<string, PriceInForceRow>();
+    for (const row of rows) {
+      const kept = bySupplier.get(row.supplierId);
+      if (!kept || SupplierItemPricesDomainService.overrides(row, kept)) bySupplier.set(row.supplierId, row);
+    }
+    return new Map([...bySupplier].map(([supplierId, row]) => [supplierId, SupplierItemPriceInForceDto.from(row)]));
+  }
+
   // Resolves the price row a purchase order line defaults its scheme from: the site's own in force on the date, else the
   // legal entity's, or undefined when unpriced
   resolvePriceForOrderLine(
@@ -555,6 +575,12 @@ export class SupplierItemPricesDomainService {
       }
     }
     return rows.length;
+  }
+
+  // Whether a price in force wins over the one kept so far: a site's own over the legal entity's, then the later start
+  private static overrides(row: PriceInForceRow, kept: PriceInForceRow): boolean {
+    if (Boolean(row.siteId) !== Boolean(kept.siteId)) return Boolean(row.siteId);
+    return row.validFrom > kept.validFrom;
   }
 
   private async applyPriceInsert(

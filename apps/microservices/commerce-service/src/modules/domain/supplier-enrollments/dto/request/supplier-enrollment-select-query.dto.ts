@@ -30,4 +30,14 @@ export class SupplierEnrollmentSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
+
+  // With pricedUomId, adds each supplier's price today for this inventory item in that unit at the site
+  @IsOptional()
+  @IsUUID('7')
+  pricedItemId?: string;
+
+  // The unit pricedItemId's prices are for
+  @IsOptional()
+  @IsUUID('7')
+  pricedUomId?: string;
 }

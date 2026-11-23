@@ -48,6 +48,14 @@ export interface AllocationQuantity {
   primaryUomQty: number;
 }
 
+export interface AllocationNeed {
+  inventoryItemName: string;
+  primaryQty: number;
+  primaryUomSymbol: string;
+  unitPrimaryQty: number;
+  uomSymbol: string;
+}
+
 export interface QuotedAllocationTerms {
   id: string;
   purchaseItemId: string | null;
@@ -73,16 +81,19 @@ export class PurchaseItemAllocationsDomainService {
 
   constructor(private readonly repository: PurchaseItemAllocationsDomainRepository) {}
 
-  // Allocates part of an unreleased purchase item to a supplier at an entered price and scheme; the price may be left out
-  // only for a supplier its invoice prices, and is otherwise in one of the supplier's currencies
+  // Allocates part of an unreleased purchase item to a supplier at an entered price and scheme, no more than the item
+  // still needs save rounding up to a whole unit; the price may be left out only for a supplier its invoice prices, and
+  // is otherwise in one of the supplier's currencies
   async create(
     context: AllocationContext,
     dto: CreatePurchaseAllocationDto,
     quantity: AllocationQuantity,
+    need: AllocationNeed,
     defaultCurrencyCode: string,
   ): Promise<PurchaseItemAllocation> {
     this.assertEditable(context);
     await this.assertNotAllocated(context, 'purchaseItemId');
+    await this.assertWithinNeed(context, need, quantity);
     const currencyCode = dto.unitPrice?.currency ?? defaultCurrencyCode;
     this.assertTradesIn(context, currencyCode);
     const unitPrice = dto.unitPrice ? majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice') : null;
@@ -140,15 +151,20 @@ export class PurchaseItemAllocationsDomainService {
     this.logger.log(`Allocated ${lines.length} quotation lines on ${lines[0]?.context.purchase.purchaseNumber}`);
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its item is not released; on a purchase that requires
-  // quotations only the quantity changes, and an allocation whose terms change no longer follows its quotation line
+  // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
+  // further than the item still needs save rounding up to a whole unit; on a purchase that requires quotations only the
+  // quantity changes, and an allocation whose terms change no longer follows its quotation line
   async update(
     context: AllocationContext,
     allocation: PurchaseItemAllocation,
     dto: UpdatePurchaseAllocationDto,
     quantity: AllocationQuantity,
+    need: AllocationNeed,
   ): Promise<void> {
     this.assertEditable(context);
+    if (new Decimal(quantity.primaryUomQty).gt(allocation.primaryUomQty)) {
+      await this.assertWithinNeed(context, need, quantity, allocation.id);
+    }
     const isTermsChange =
       dto.uomId !== undefined ||
       dto.unitPrice !== undefined ||
@@ -370,6 +386,36 @@ export class PurchaseItemAllocationsDomainService {
       label: 'Already Allocated',
       detail: 'This item is already allocated to the supplier. Edit that allocation instead.',
       errors: [{ field, message: 'Already allocated to this supplier' }],
+    });
+  }
+
+  // Rejects an allocation that takes the item past its need, unless the item's other allocations fall short of it and
+  // the excess is less than one unit of the allocation, the rounding up to a whole unit that reaches it (409)
+  private async assertWithinNeed(
+    context: AllocationContext,
+    need: AllocationNeed,
+    quantity: AllocationQuantity,
+    excludeAllocationId?: string,
+  ): Promise<void> {
+    const others = new Decimal(await this.repository.sumPrimaryQtyForItem(context.item.id, excludeAllocationId));
+    const excess = others.plus(quantity.primaryUomQty).minus(need.primaryQty);
+    if (excess.lte(0)) return;
+    if (others.lt(need.primaryQty) && excess.lt(need.unitPrimaryQty)) return;
+    const left = Decimal.max(0, new Decimal(need.primaryQty).minus(others));
+    const mostUnits = need.unitPrimaryQty > 0 ? left.dividedBy(need.unitPrimaryQty).ceil() : new Decimal(0);
+    throw new ConflictException({
+      label: 'More Than Needed',
+      detail: `"${need.inventoryItemName}" needs ${need.primaryQty} ${need.primaryUomSymbol} and ${others.toString()} ${need.primaryUomSymbol} ${
+        mostUnits.isZero()
+          ? 'is already allocated, so nothing more can be allocated.'
+          : `is already allocated, so at most ${mostUnits.toString()} ${need.uomSymbol} can be allocated.`
+      }`,
+      errors: [
+        {
+          field: 'uomQty',
+          message: mostUnits.isZero() ? 'Already fully allocated' : `At most ${mostUnits.toString()} ${need.uomSymbol}`,
+        },
+      ],
     });
   }
 

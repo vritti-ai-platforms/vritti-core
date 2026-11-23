@@ -10,6 +10,7 @@ import {
   toSiteStockDisplay,
 } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
+import { SupplierPickerPricesService } from '@/modules/site/purchasing-rules/services/supplier-picker-prices.service';
 import type { InventoryItemsSelectQueryDto } from '../dto/request/inventory-items-select-query.dto';
 import type { SuppliersSelectQueryDto } from '../dto/request/suppliers-select-query.dto';
 
@@ -20,6 +21,7 @@ export class PurchasingPickersService {
     private readonly suppliersService: SuppliersDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly uomConversionsService: UomConversionsDomainService,
+    private readonly supplierPickerPricesService: SupplierPickerPricesService,
   ) {}
 
   // Returns inventory item options, leaving out those already on a purchase when one is named; with a site, only the items
@@ -71,10 +73,20 @@ export class PurchasingPickersService {
   }
 
   // Returns supplier options, only those enrolled at a site with enrolledAtSiteId; there, those set up for the picker's
-  // items are marked and only they are kept where asked or where the site's rules require it
+  // items are marked and only they are kept where asked or where the site's rules require it, and with pricedItemId and
+  // pricedUomId each carries its price today for that item in that unit at the site
   async findSuppliers(query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
-    const { activeOnly, inventoryItemId, enrolledAtSiteId, suppliedItemIds, forPurchaseId, onlySupplying, ...page } =
-      query;
+    const {
+      activeOnly,
+      inventoryItemId,
+      enrolledAtSiteId,
+      suppliedItemIds,
+      forPurchaseId,
+      onlySupplying,
+      pricedItemId,
+      pricedUomId,
+      ...page
+    } = query;
     const picker = enrolledAtSiteId
       ? await this.purchasingRulesService.findSupplierPicker(enrolledAtSiteId, {
           suppliedItemIds,
@@ -82,12 +94,14 @@ export class PurchasingPickersService {
           onlySupplying,
         })
       : undefined;
-    return this.suppliersService.findForSelect(page, {
+    const result = await this.suppliersService.findForSelect(page, {
       activeOnly,
       inventoryItemId,
       enrolledAtSiteId,
       suppliedItemIds: picker?.itemIds,
       onlySupplying: picker?.onlySupplying,
     });
+    if (!pricedItemId || !pricedUomId || !enrolledAtSiteId) return result;
+    return this.supplierPickerPricesService.withItemPrice(result, pricedItemId, pricedUomId, enrolledAtSiteId);
   }
 }

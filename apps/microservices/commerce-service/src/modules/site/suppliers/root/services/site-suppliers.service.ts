@@ -11,12 +11,14 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
+import { SupplierPickerPricesService } from '@/modules/site/purchasing-rules/services/supplier-picker-prices.service';
 
 @Injectable()
 export class SiteSuppliersService {
   constructor(
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
+    private readonly supplierPickerPricesService: SupplierPickerPricesService,
   ) {}
 
   // Enrolls a supplier at the caller's site
@@ -53,18 +55,21 @@ export class SiteSuppliersService {
   }
 
   // Returns supplier options for the site's pickers with each one's enrollment there, marking those set up for the
-  // picker's items and keeping only them where asked or where the site's rules require it
+  // picker's items and keeping only them where asked or where the site's rules require it; with pricedItemId and
+  // pricedUomId each carries its price today for that item in that unit at the site
   async findForSelect(
     legalEntityId: string,
     siteId: string,
-    query: SupplierEnrollmentSelectQueryDto,
+    { pricedItemId, pricedUomId, ...query }: SupplierEnrollmentSelectQueryDto,
   ): Promise<SelectQueryResult> {
     const picker = await this.purchasingRulesService.findSupplierPicker(siteId, query);
-    return this.supplierEnrollmentsService.findSuppliersForSelect(
+    const result = await this.supplierEnrollmentsService.findSuppliersForSelect(
       legalEntityId,
       { ...query, suppliedItemIds: picker.itemIds },
       { onlySupplying: picker.onlySupplying },
     );
+    if (!pricedItemId || !pricedUomId) return result;
+    return this.supplierPickerPricesService.withItemPrice(result, pricedItemId, pricedUomId, siteId);
   }
 
   // Removes a supplier's enrollment at the caller's site

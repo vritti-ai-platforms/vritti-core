@@ -9,9 +9,11 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   notExists,
   type SQL,
   sql,
+  sum,
 } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
@@ -175,6 +177,21 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   // Loads the allocation of a purchase item to a supplier
   findForItemAndSupplier(purchaseItemId: string, supplierId: string): Promise<PurchaseItemAllocation | undefined> {
     return this.findOne({ purchaseItemId, supplierId });
+  }
+
+  // Sums the primary quantities of a purchase item's allocations, leaving out the given one when named; free goods are
+  // not part of them
+  async sumPrimaryQtyForItem(purchaseItemId: string, excludeAllocationId?: string): Promise<string> {
+    const [row] = await this.db
+      .select({ total: sum(purchaseItemAllocations.primaryUomQty) })
+      .from(purchaseItemAllocations)
+      .where(
+        and(
+          eq(purchaseItemAllocations.purchaseItemId, purchaseItemId),
+          excludeAllocationId ? ne(purchaseItemAllocations.id, excludeAllocationId) : undefined,
+        ),
+      );
+    return row?.total ?? '0';
   }
 
   // Returns allocations narrowed to a supplier, site, purchase, ids, release and the purchase types their supplier's

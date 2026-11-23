@@ -487,3 +487,32 @@ export interface InventoryItemPriceHistory {
   currency: string | null;
   lines: PriceHistoryLine[];
 }
+
+export const SupplierPriceLevelValues = {
+  SITE: 'SITE',
+  LE: 'LE',
+} as const;
+export type SupplierPriceLevel = (typeof SupplierPriceLevelValues)[keyof typeof SupplierPriceLevelValues];
+
+export const supplierItemPriceSchema = z.object({
+  unitPrice: z.object({ currency: z.string(), value: z.string() }),
+  uomId: z.string(),
+  uomSymbol: z.string(),
+  level: z.enum(SupplierPriceLevelValues),
+  schemeBuyQty: z.number().nullable(),
+  schemeFreeQty: z.number().nullable(),
+});
+export type SupplierItemPrice = z.infer<typeof supplierItemPriceSchema>;
+
+// A supplier's price today for the picker's item in the picker's unit at the site, as a supplier picker asked with
+// pricedItemId and pricedUomId returns it in each option's additionals — null when it has none in that unit
+export const supplierPriceAdditionalsSchema = z.object({
+  itemPrice: supplierItemPriceSchema.nullable(),
+});
+export type SupplierPriceAdditionals = z.infer<typeof supplierPriceAdditionalsSchema>;
+
+export interface SupplierPricing {
+  pricedItemId?: string;
+  pricedUomId?: string;
+  pricedUomSymbol?: string;
+}

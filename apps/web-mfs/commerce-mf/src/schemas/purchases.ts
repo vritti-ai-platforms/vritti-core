@@ -1,7 +1,8 @@
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
-import { PRIMARY_UNIT_PLACEHOLDER } from '@vritti/quantum-ui/QuantityField';
+import { PRIMARY_UNIT_PLACEHOLDER, type QuantityUnit, unitSize } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptStatus } from './goods-receipts';
@@ -964,22 +965,84 @@ export const requestPurchaseQuotationSchema = z.object({
 
 export type RequestPurchaseQuotationFormData = z.infer<typeof requestPurchaseQuotationSchema>;
 
+export interface AllocationUnitRules {
+  units: QuantityUnit[];
+  primaryUnitId: string;
+  soldUomIds?: string[];
+}
+
 const purchaseAllocationShape = {
   uomId: z.uuid('Unit is required'),
-  uomQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
+  primaryQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
   unitPrice: zodCurrencyField({ optional: true }),
   ...poSchemeShape,
 };
 
-export const addPurchaseAllocationSchema = z
-  .object({ supplierId: z.uuid('Supplier is required'), ...purchaseAllocationShape })
-  .superRefine(enforceSchemeRatio);
+// Expresses a primary quantity in the unit it is ordered in, to the 3 places the server keeps; the allocation schemas
+// refuse a unit outside the item's units, and the primary unit reads one to one
+export function toOrderingQty(primaryQty: number, uomId: string, units: QuantityUnit[]): number {
+  const unit = units.find((candidate) => candidate.id === uomId);
+  if (!unit) return primaryQty;
+  return new Decimal(primaryQty).div(unitSize(unit)).toDecimalPlaces(3).toNumber();
+}
 
-export type AddPurchaseAllocationFormData = z.infer<typeof addPurchaseAllocationSchema>;
+// Rejects an ordering unit the supplier does not sell the item in, and a quantity that is not a whole number of the pack
+// it is ordered in, naming the largest smaller unit that takes it whole
+function enforceOrderingUnit(
+  data: { uomId?: string; primaryQty?: number },
+  ctx: z.RefinementCtx,
+  { units, primaryUnitId, soldUomIds }: AllocationUnitRules,
+) {
+  if (data.primaryQty == null) return;
+  const anchor = units.find((unit) => unit.id === data.uomId);
+  if (!anchor) {
+    ctx.addIssue({ code: 'custom', path: ['primaryQty'], message: 'Unit is required' });
+    return;
+  }
+  const isSold = (unit: QuantityUnit) => !soldUomIds || soldUomIds.includes(unit.id);
+  if (!isSold(anchor)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['primaryQty'],
+      message: `The supplier does not sell this item in ${anchor.symbol}`,
+    });
+    return;
+  }
+  const isPack = anchor.id !== primaryUnitId && anchor.isPack !== false;
+  const isWholeIn = (unit: QuantityUnit) => new Decimal(data.primaryQty ?? 0).div(unitSize(unit)).isInteger();
+  if (!isPack || isWholeIn(anchor)) return;
+  const smaller = units
+    .filter((unit) => isSold(unit) && unitSize(unit).lt(unitSize(anchor)))
+    .sort((a, b) => unitSize(b).cmp(unitSize(a)))
+    .find((unit) => unit.id === primaryUnitId || (unit.isPack !== false && isWholeIn(unit)));
+  ctx.addIssue({
+    code: 'custom',
+    path: ['primaryQty'],
+    message: smaller ? `Whole ${anchor.symbol} only — or order in ${smaller.symbol}` : `Whole ${anchor.symbol} only`,
+  });
+}
 
-export const updatePurchaseAllocationSchema = z.object(purchaseAllocationShape).superRefine(enforceSchemeRatio);
+// The add-allocation form; its quantity is held in the primary unit and ordered in the unit it reads in
+export function buildAddPurchaseAllocationSchema(rules: AllocationUnitRules) {
+  return z
+    .object({ supplierId: z.uuid('Supplier is required'), ...purchaseAllocationShape })
+    .superRefine((data, ctx) => {
+      enforceSchemeRatio(data, ctx);
+      enforceOrderingUnit(data, ctx, rules);
+    });
+}
 
-export type UpdatePurchaseAllocationFormData = z.infer<typeof updatePurchaseAllocationSchema>;
+export type AddPurchaseAllocationFormData = z.infer<ReturnType<typeof buildAddPurchaseAllocationSchema>>;
+
+// The edit-allocation form, held and checked as the add form is
+export function buildUpdatePurchaseAllocationSchema(rules: AllocationUnitRules) {
+  return z.object(purchaseAllocationShape).superRefine((data, ctx) => {
+    enforceSchemeRatio(data, ctx);
+    enforceOrderingUnit(data, ctx, rules);
+  });
+}
+
+export type UpdatePurchaseAllocationFormData = z.infer<ReturnType<typeof buildUpdatePurchaseAllocationSchema>>;
 
 const requiredDate = (message: string) => z.string({ error: message }).min(1, message);
 

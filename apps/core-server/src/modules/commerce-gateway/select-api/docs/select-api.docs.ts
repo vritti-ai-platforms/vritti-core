@@ -416,6 +416,13 @@ export function ApiSuppliersSelect() {
       description: "Only suppliers with an active enrollment at this one of the legal entity's sites",
       required: false,
     }),
+    ApiQuery({
+      name: 'pricedItemId',
+      description:
+        "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at enrolledAtSiteId (both required with it), the site's own else the legal entity's — null when it has none in that unit",
+      required: false,
+    }),
+    ApiQuery({ name: 'pricedUomId', description: 'The unit pricedItemId is priced in', required: false }),
     ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
     ApiResponse({ status: 200, description: 'Supplier select options retrieved successfully.' }),
@@ -565,6 +572,13 @@ export function ApiSiteSuppliersSelect() {
       description: 'Only suppliers active supplier-wide whose enrollment at the session site, if any, is active',
       required: false,
     }),
+    ApiQuery({
+      name: 'pricedItemId',
+      description:
+        "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId (required with it) at the session site, the site's own else the legal entity's — null when it has none in that unit",
+      required: false,
+    }),
+    ApiQuery({ name: 'pricedUomId', description: 'The unit pricedItemId is priced in', required: false }),
     ApiResponse({ status: 200, description: 'Site supplier select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );

@@ -5,6 +5,7 @@ import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/sup
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { Module } from '@nestjs/common';
 import { PurchasingRulesService } from './services/purchasing-rules.service';
+import { SupplierPickerPricesService } from './services/supplier-picker-prices.service';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { PurchasingRulesService } from './services/purchasing-rules.service';
     SupplierItemPricesDomainModule,
     PurchaseItemsDomainModule,
   ],
-  providers: [PurchasingRulesService],
-  exports: [PurchasingRulesService],
+  providers: [PurchasingRulesService, SupplierPickerPricesService],
+  exports: [PurchasingRulesService, SupplierPickerPricesService],
 })
 export class SitePurchasingRulesModule {}

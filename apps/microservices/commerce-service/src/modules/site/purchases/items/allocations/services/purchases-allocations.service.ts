@@ -5,6 +5,7 @@ import type { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocati
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import {
   type AllocationContext,
+  type AllocationNeed,
   type AllocationQuantity,
   PurchaseItemAllocationsDomainService,
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
@@ -22,7 +23,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -56,8 +57,9 @@ export class PurchasesAllocationsService {
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
   ) {}
 
-  // Allocates part of an unreleased purchase item to a supplier actively enrolled and supplying it at the site; not on a
-  // purchase that requires quotations, nor for an item the site has blocked buying
+  // Allocates part of an unreleased purchase item to a supplier actively enrolled and supplying it at the site, no more
+  // than the item still needs save rounding up to a whole unit; not on a purchase that requires quotations, nor for an
+  // item the site has blocked buying
   async create(dto: CreatePurchaseAllocationDto): Promise<CreateResponseDto<{ id: string }>> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
@@ -74,13 +76,14 @@ export class PurchasesAllocationsService {
       [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId }],
       'supplierId',
     );
-    const quantity: AllocationQuantity = {
-      uomQty: dto.uomQty,
-      primaryUomQty: await this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, dto.uomId, dto.uomQty),
-    };
+    const [primaryUomQty, need] = await Promise.all([
+      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, dto.uomId, dto.uomQty),
+      this.needOf(item, dto.uomId),
+    ]);
+    const quantity: AllocationQuantity = { uomQty: dto.uomQty, primaryUomQty };
     const context = await this.contextOf(purchase, item, supplier);
 
-    const allocation = await this.allocationsService.create(context, dto, quantity, supplier.currencyCode);
+    const allocation = await this.allocationsService.create(context, dto, quantity, need, supplier.currencyCode);
     this.logger.log(
       `purchases.allocations.create — ${purchase.purchaseNumber}, item: ${item.id}, supplier: ${supplier.id}`,
     );
@@ -93,8 +96,8 @@ export class PurchasesAllocationsService {
 
   // Allocates purchase items from posted quotation lines valid today, the named lines or every line of the named
   // quotation: each line's purchase item gets the line's unit, price and scheme for what is still to allocate of it,
-  // rounded up to whole units; items already fully allocated or released, and those the site has blocked buying, are
-  // skipped
+  // rounded up to whole units of the line, lines for the same item sharing what it still needs; items already fully
+  // allocated or released, and those the site has blocked buying, are skipped
   async createFromQuotation(dto: CreatePurchaseAllocationsFromQuotationDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const lineIds = dto.supplierQuotationId
@@ -141,12 +144,18 @@ export class PurchasesAllocationsService {
     );
     const itemsById = _.keyBy(items, 'id');
     const suppliersById = _.keyBy(suppliers, 'id');
+    const allocatedByItemId = new Map(items.map((item) => [item.id, new Decimal(item.allocatedPrimaryQty)]));
+    let fullyAllocatedCount = 0;
     const lines = terms.flatMap((term): QuotedAllocationLine[] => {
       if (blockedItemIds.has(term.inventoryItemId)) return [];
       const item = itemsById[term.purchaseItemId];
       if (item.releasedAt !== null) return [];
-      const toAllocate = new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty);
-      if (toAllocate.lte(0)) return [];
+      const allocated = allocatedByItemId.get(item.id) ?? new Decimal(0);
+      const toAllocate = new Decimal(item.primaryQty).minus(allocated);
+      if (toAllocate.lte(0)) {
+        fullyAllocatedCount += 1;
+        return [];
+      }
       const factor = factors.get(term.inventoryItemId, term.uomId);
       if (!factor) {
         throw new BadRequestException({
@@ -155,14 +164,9 @@ export class PurchasesAllocationsService {
         });
       }
       const primaryPerUnit = factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
-      return [
-        {
-          term,
-          item,
-          supplier: suppliersById[term.supplierId],
-          quantity: this.allocationsService.quotedQuantity(toAllocate.toNumber(), primaryPerUnit),
-        },
-      ];
+      const quantity = this.allocationsService.quotedQuantity(toAllocate.toNumber(), primaryPerUnit);
+      allocatedByItemId.set(item.id, allocated.plus(quantity.primaryUomQty));
+      return [{ term, item, supplier: suppliersById[term.supplierId], quantity }];
     });
     if (lines.length === 0) {
       throw new BadRequestException({
@@ -182,12 +186,13 @@ export class PurchasesAllocationsService {
       success: true,
       message: `${pluralize('quotation line', lines.length, true)} allocated on "${purchase.purchaseNumber}".${
         blockedItemIds.size > 0 ? ` ${pluralize('item', blockedItemIds.size, true)} skipped: purchasing blocked.` : ''
-      }`,
+      }${fullyAllocatedCount > 0 ? ` ${pluralize('line', fullyAllocatedCount, true)} skipped: already fully allocated.` : ''}`,
     };
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its item is not released; for an item the site has
-  // blocked buying, only without raising its quantity
+  // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
+  // further than the item still needs save rounding up to a whole unit; for an item the site has blocked buying, only
+  // without raising its quantity
   async update(dto: UpdatePurchaseAllocationDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, dto.allocationId);
@@ -195,15 +200,22 @@ export class PurchasesAllocationsService {
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
     const uomQty = dto.uomQty ?? allocation.uomQty;
-    const quantity: AllocationQuantity = {
-      uomQty,
-      primaryUomQty: await this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, uomId, uomQty),
-    };
+    const [primaryUomQty, need] = await Promise.all([
+      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, uomId, uomQty),
+      this.needOf(item, uomId),
+    ]);
+    const quantity: AllocationQuantity = { uomQty, primaryUomQty };
     if (new Decimal(quantity.primaryUomQty).gt(allocation.primaryUomQty)) {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'uomQty', purchase.siteId);
     }
 
-    await this.allocationsService.update(await this.contextOf(purchase, item, supplier), allocation, dto, quantity);
+    await this.allocationsService.update(
+      await this.contextOf(purchase, item, supplier),
+      allocation,
+      dto,
+      quantity,
+      need,
+    );
     return {
       success: true,
       message: `Allocation of "${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".`,
@@ -250,6 +262,23 @@ export class PurchasesAllocationsService {
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     await this.allocationsService.remove(await this.contextOf(purchase, item, supplier), allocation);
     return { success: true, message: `Allocation removed from "${purchase.purchaseNumber}".` };
+  }
+
+  // Gathers what caps an allocation of the item in the unit: the item's need and one unit's primary quantity, with the
+  // names a refusal quotes
+  private async needOf(item: PurchaseItemRow, uomId: string): Promise<AllocationNeed> {
+    const [unitPrimaryQty, [unit]] = await Promise.all([
+      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, uomId, 1),
+      this.uomConversionsService.findUnitRatios(item.inventoryItemId, item.primaryUomId, [uomId]),
+    ]);
+    if (!unit) throw new NotFoundException('Unit not found.');
+    return {
+      inventoryItemName: item.inventoryItemName,
+      primaryQty: item.primaryQty,
+      primaryUomSymbol: item.primaryUomSymbol,
+      unitPrimaryQty,
+      uomSymbol: unit.symbol,
+    };
   }
 
   // Gathers what an allocation change is checked against: the purchase, the item and its release, the supplier, whether

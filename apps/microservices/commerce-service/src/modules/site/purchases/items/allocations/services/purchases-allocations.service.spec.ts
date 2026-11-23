@@ -25,10 +25,17 @@ const purchase = {
 };
 
 function setup(
-  options: { purchasingBlocked?: boolean; itemBlocked?: boolean; releasedAt?: Date | null; purchaseType?: string } = {},
+  options: {
+    purchasingBlocked?: boolean;
+    itemBlocked?: boolean;
+    releasedAt?: Date | null;
+    purchaseType?: string;
+    otherPrimaryQty?: string;
+  } = {},
 ) {
   const allocationsRepository = {
     findForItemAndSupplier: jest.fn().mockResolvedValue(undefined),
+    sumPrimaryQtyForItem: jest.fn().mockResolvedValue(options.otherPrimaryQty ?? '0'),
     findDetailOnPurchase: jest.fn().mockResolvedValue({
       id: 'alloc-1',
       purchaseItemId: 'pi-1',
@@ -68,6 +75,8 @@ function setup(
         id: 'pi-1',
         inventoryItemId: 'item-1',
         inventoryItemName: 'Paracetamol',
+        primaryUomId: 'uom-tab',
+        primaryUomSymbol: 'tab',
         primaryQty: 95,
         releasedAt: options.releasedAt ?? null,
       }),
@@ -83,7 +92,10 @@ function setup(
     } as unknown as SupplierEnrollmentsDomainService,
     { assertSourced: jest.fn() } as unknown as PurchasingRulesService,
     {} as SupplierQuotationsDomainService,
-    { toPrimaryUomQuantity: jest.fn().mockResolvedValue(100) } as unknown as UomConversionsDomainService,
+    {
+      toPrimaryUomQuantity: jest.fn((_itemId: string, _uomId: string, qty: number) => Promise.resolve(qty * 10)),
+      findUnitRatios: jest.fn().mockResolvedValue([{ uomId: 'uom-strip', symbol: 'strip' }]),
+    } as unknown as UomConversionsDomainService,
     Object.assign(Object.create(InventoryItemSitesDomainRepository.prototype), {
       countAtSite: jest.fn().mockResolvedValue({ requested: 1, carried: 1, blocked: options.itemBlocked ? 1 : 0 }),
     }) as InventoryItemSitesDomainRepository,
@@ -108,6 +120,18 @@ describe('PurchasesAllocationsService', () => {
     expect(allocationsRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ purchaseItemId: 'pi-1', supplierId: 'sup-1', unitPrice: 100n }),
     );
+  });
+
+  it('caps an allocation at the item’s need, rounded up to a whole strip', async () => {
+    const { service, allocationsRepository } = setup({ otherPrimaryQty: '30' });
+    await service.create({ ...dto, uomQty: 7 });
+    expect(allocationsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ primaryUomQty: 70 }));
+    await expect(setup({ otherPrimaryQty: '30' }).service.create({ ...dto, uomQty: 8 })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'More Than Needed',
+        detail: '"Paracetamol" needs 95 tab and 30 tab is already allocated, so at most 7 strip can be allocated.',
+      }),
+    });
   });
 
   it('refuses an allocation to a supplier blocked from purchasing', async () => {

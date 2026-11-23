@@ -3,7 +3,11 @@ import { Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import type { PurchaseItemAllocation } from '@/db/schema';
 import { PurchaseItemAllocationsDomainRepository } from '../repositories/purchase-item-allocations.repository';
-import { type AllocationContext, PurchaseItemAllocationsDomainService } from './purchase-item-allocations.service';
+import {
+  type AllocationContext,
+  type AllocationNeed,
+  PurchaseItemAllocationsDomainService,
+} from './purchase-item-allocations.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
@@ -40,6 +44,15 @@ const allocation = (overrides: Partial<PurchaseItemAllocation> = {}): PurchaseIt
     ...overrides,
   }) as PurchaseItemAllocation;
 
+const need = (overrides: Partial<AllocationNeed> = {}): AllocationNeed => ({
+  inventoryItemName: 'Paracetamol',
+  primaryQty: 1000,
+  primaryUomSymbol: 'tab',
+  unitPrimaryQty: 10,
+  uomSymbol: 'strip',
+  ...overrides,
+});
+
 const entered = {
   id: 'pur-1',
   purchaseItemId: 'pi-1',
@@ -49,8 +62,9 @@ const entered = {
   unitPrice: { currency: 'INR' as const, value: '12.50' },
 };
 
-function setup(existing?: PurchaseItemAllocation) {
+function setup(existing?: PurchaseItemAllocation, otherPrimaryQty = '0') {
   const repository = {
+    sumPrimaryQtyForItem: jest.fn().mockResolvedValue(otherPrimaryQty),
     create: jest.fn().mockImplementation((row) => Promise.resolve({ id: 'alloc-new', ...row })),
     update: jest.fn(),
     delete: jest.fn(),
@@ -92,6 +106,7 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
       context(),
       { ...entered, schemeBuyQty: 9, schemeFreeQty: 1 },
       { uomQty: 18, primaryUomQty: 180 },
+      need(),
       'INR',
     );
     expect(repository.create).toHaveBeenCalledWith(
@@ -108,29 +123,31 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
   it('leaves the price out only for a supplier its invoice prices', async () => {
     const unpriced = { ...entered, unitPrice: undefined };
     const quantity = { uomQty: 18, primaryUomQty: 180 };
-    await expect(setup().service.create(context(), unpriced, quantity, 'INR')).rejects.toMatchObject({
+    await expect(setup().service.create(context(), unpriced, quantity, need(), 'INR')).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Unit Price Required' }),
     });
     const direct = context({ allowsUnpriced: true });
     const { service, repository } = setup();
-    await service.create(direct, unpriced, quantity, 'INR');
+    await service.create(direct, unpriced, quantity, need(), 'INR');
     expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }));
   });
 
   it("refuses a price outside the supplier's currencies and a half scheme", async () => {
     const quantity = { uomQty: 18, primaryUomQty: 180 };
     const euro = { ...entered, unitPrice: { currency: 'EUR' as const, value: '1.00' } };
-    await expect(setup().service.create(context(), euro, quantity, 'INR')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(setup().service.create(context(), euro, quantity, need(), 'INR')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     await expect(
-      setup().service.create(context(), { ...entered, schemeBuyQty: 9 }, quantity, 'INR'),
+      setup().service.create(context(), { ...entered, schemeBuyQty: 9 }, quantity, need(), 'INR'),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Incomplete Scheme' }) });
   });
 
   it('refuses a second allocation of the item to the same supplier', async () => {
     const { service } = setup(allocation());
-    await expect(service.create(context(), entered, { uomQty: 18, primaryUomQty: 180 }, 'INR')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.create(context(), entered, { uomQty: 18, primaryUomQty: 180 }, need(), 'INR'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });
 
@@ -145,6 +162,7 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
         allocation(),
         { id: 'pur-1', allocationId: 'alloc-1' },
         { uomQty: 10, primaryUomQty: 100 },
+        need(),
       ),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(repository.delete).not.toHaveBeenCalled();
@@ -186,9 +204,9 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
     const { service, repository } = setup();
     const quoted = context({ purchase: { ...context().purchase, quotationsRequired: true } });
     await expect(
-      service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null }, quantity),
+      service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null }, quantity, need()),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Quoted Terms' }) });
-    await service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', uomQty: 12 }, quantity);
+    await service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', uomQty: 12 }, quantity, need());
     expect(repository.update).toHaveBeenCalledWith(
       'alloc-1',
       expect.objectContaining({ supplierQuotationItemId: 'sqi-1', uomQty: 12, unitPrice: 5_000n }),
@@ -203,6 +221,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
       allocation({ schemeBuyQty: 9, schemeFreeQty: 1, hasScheme: true }),
       { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null, schemeBuyQty: null, schemeFreeQty: null },
       quantity,
+      need(),
     );
     expect(repository.update).toHaveBeenCalledWith(
       'alloc-1',
@@ -215,6 +234,88 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
         freePrimaryQty: 0,
       }),
     );
+  });
+});
+
+describe('PurchaseItemAllocationsDomainService need cap', () => {
+  const create = (otherPrimaryQty: string, primaryUomQty: number, itemNeed = need({ primaryQty: 95 })) => {
+    const { service, repository } = setup(undefined, otherPrimaryQty);
+    const result = service.create(context(), entered, { uomQty: primaryUomQty / 10, primaryUomQty }, itemNeed, 'INR');
+    return { result, repository };
+  };
+
+  it('allows an allocation within what the item still needs', async () => {
+    const { result, repository } = create('30', 50);
+    await expect(result).resolves.toBeDefined();
+    expect(repository.sumPrimaryQtyForItem).toHaveBeenCalledWith('pi-1', undefined);
+  });
+
+  it('allows an allocation that reaches the need exactly', async () => {
+    await expect(create('45', 50).result).resolves.toBeDefined();
+  });
+
+  it('allows rounding up to a whole unit to reach the need', async () => {
+    await expect(create('30', 70).result).resolves.toBeDefined();
+    await expect(create('0', 100).result).resolves.toBeDefined();
+  });
+
+  it('refuses more than the rounding up to a whole unit', async () => {
+    const { result, repository } = create('30', 80);
+    await expect(result).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'More Than Needed',
+        detail: '"Paracetamol" needs 95 tab and 30 tab is already allocated, so at most 7 strip can be allocated.',
+        errors: [{ field: 'uomQty', message: 'At most 7 strip' }],
+      }),
+    });
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses any allocation once the other allocations already cover the need', async () => {
+    await expect(create('95', 10).result).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'More Than Needed',
+        errors: [{ field: 'uomQty', message: 'Already fully allocated' }],
+      }),
+    });
+    await expect(create('100', 1, need({ primaryQty: 95, unitPrimaryQty: 1 })).result).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('leaves the allocation being updated out of what is already allocated', async () => {
+    const { service, repository } = setup(undefined, '40');
+    await service.update(
+      context(),
+      allocation({ primaryUomQty: 50, uomQty: 5 }),
+      { id: 'pur-1', allocationId: 'alloc-1', uomQty: 6 },
+      { uomQty: 6, primaryUomQty: 60 },
+      need({ primaryQty: 100 }),
+    );
+    expect(repository.sumPrimaryQtyForItem).toHaveBeenCalledWith('pi-1', 'alloc-1');
+    expect(repository.update).toHaveBeenCalledWith('alloc-1', expect.objectContaining({ primaryUomQty: 60 }));
+    await expect(
+      service.update(
+        context(),
+        allocation({ primaryUomQty: 50, uomQty: 5 }),
+        { id: 'pur-1', allocationId: 'alloc-1', uomQty: 7 },
+        { uomQty: 7, primaryUomQty: 70 },
+        need({ primaryQty: 100 }),
+      ),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'More Than Needed' }) });
+  });
+
+  it('never refuses an update that does not raise the quantity', async () => {
+    const { service, repository } = setup(undefined, '120');
+    await service.update(
+      context(),
+      allocation({ primaryUomQty: 50, uomQty: 5 }),
+      { id: 'pur-1', allocationId: 'alloc-1', uomQty: 4 },
+      { uomQty: 4, primaryUomQty: 40 },
+      need({ primaryQty: 100 }),
+    );
+    expect(repository.sumPrimaryQtyForItem).not.toHaveBeenCalled();
+    expect(repository.update).toHaveBeenCalled();
   });
 });
 
