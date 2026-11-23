@@ -17,7 +17,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Eye, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, ListPlus, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -26,6 +26,7 @@ import {
   type PurchaseDetail,
   PurchaseItemProblemCodeValues,
   type PurchaseItemTableRow,
+  PurchaseStatusValues,
   purchaseStatusConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
@@ -35,9 +36,10 @@ import { purchasePath } from '../../documentPaths';
 import { AddAllocationDialog } from '../../forms/AddAllocationDialog';
 import { AddPurchaseItemDialog } from '../../forms/AddPurchaseItemDialog';
 import { EditPurchaseItemDialog } from '../../forms/EditPurchaseItemDialog';
-import { PURCHASE_PROGRESS } from '../../purchaseState';
+import { allocationLockTip, PURCHASE_PROGRESS } from '../../purchaseState';
 import { PurchaseItemProblems } from './PurchaseItemProblems';
 import { PurchaseItemProgress } from './PurchaseItemProgress';
+import { ReleaseItemsDialog } from './ReleaseItemsDialog';
 import { usePurchaseItemBucketOptions } from './usePurchaseItemBucketOptions';
 
 interface PurchaseItemsTabProps {
@@ -45,23 +47,43 @@ interface PurchaseItemsTabProps {
   purchase: PurchaseDetail;
 }
 
+const ALL_MATCHING_TIP = "Every matching item can't be changed at once — tick the items instead.";
+
+// Whether an item may be released: not released yet and allocated in full
+function isReleasable(item: PurchaseItemTableRow): boolean {
+  return item.releasedAt === null && item.allocatedPrimaryQty >= item.primaryQty;
+}
+
+// The tip of a bulk action some of whose picked items it can't take, or nothing when it takes them all
+function ineligibleTip(rows: PurchaseItemTableRow[], eligible: (item: PurchaseItemTableRow) => boolean, why: string) {
+  const ineligible = rows.filter((item) => !eligible(item)).length;
+  return ineligible > 0 ? `${pluralize('picked item', ineligible, true)} ${why}; untick them first.` : undefined;
+}
+
 // The purchase's items a page at a time, narrowed to how far they have got: each with its progress, the suppliers it
-// is allocated to and how many have quoted it; items are added, edited and allocated while the purchase is open
+// is allocated to and how many have quoted it; items are added, edited and allocated while the purchase is open, and
+// picked ones released for ordering once fully allocated (or taken back while nothing of them is past a draft PO)
 export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, purchase }) => {
   const { permissions } = binding;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const addDialog = useDialog();
+  const releaseDialog = useDialog();
+  const [releasing, setReleasing] = useState<{ items: PurchaseItemTableRow[]; clear: () => void }>();
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
   const bulkRemoveMutation = binding.useBulkRemoveItems();
+  const unreleaseMutation = binding.useUnreleaseItems();
   const confirm = useConfirm();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const availableActions = actions.availableActions;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const canEditItems = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
   const canAllocate = availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
+  const canRelease = availableActions.includes(PurchaseActionValues.RELEASE_ITEMS);
+  const releaseBlocker = actions.blockers.release ?? closedTip;
+  const isOpen = purchase.status === PurchaseStatusValues.OPEN;
 
   const bucketOptions = usePurchaseItemBucketOptions(binding, purchase.id);
   const [bySupplier, setBySupplier] = useState(true);
@@ -143,8 +165,12 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   icon: Plus,
                   label: 'Allocate',
                   permission: permissions.edit,
-                  disabled: !canAllocate || isFullyAllocated || blocked !== undefined,
-                  disabledTip: !canAllocate ? closedTip : (blocked?.detail ?? 'The whole quantity is allocated.'),
+                  disabled: !canAllocate || item.releasedAt !== null || isFullyAllocated || blocked !== undefined,
+                  disabledTip: !canAllocate
+                    ? closedTip
+                    : item.releasedAt !== null
+                      ? allocationLockTip(purchase)
+                      : (blocked?.detail ?? 'The whole quantity is allocated.'),
                   dialog: {
                     title: 'Allocate to Supplier',
                     description: `Source part of ${item.inventoryItemName} from a supplier enrolled at the site.`,
@@ -188,9 +214,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   variant: 'destructive',
                   permission: permissions.edit,
                   disabled: !canEditItems || item.allocatedPrimaryQty > 0,
-                  disabledTip: canEditItems
-                    ? 'Part of it is allocated; remove its allocations or cancel the supplier first.'
-                    : closedTip,
+                  disabledTip: canEditItems ? 'Part of it is allocated; remove its allocations first.' : closedTip,
                   confirm: {
                     title: `Remove "${item.inventoryItemName}"?`,
                     description: `${item.inventoryItemName} is removed from the purchase.`,
@@ -224,8 +248,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
     slug: binding.purchaseTableSlug(purchase.id, 'items'),
     label: 'item',
     query: itemsQuery,
-    // Only what the Remove action could take: an open purchase's items with nothing allocated
-    enableRowSelection: (row) => canEditItems && row.original.allocatedPrimaryQty === 0,
+    // Any item of an open purchase; each bulk action says which picked items it can't take
+    enableRowSelection: () => isOpen,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.purchaseTableKeys.items(purchase.id) }),
@@ -285,33 +309,84 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
             </div>
           ),
         }}
-        selectActions={(_rows, selection) => (
-          <Button
-            size="sm"
-            variant="destructive"
-            permission={permissions.edit}
-            startAdornment={<Trash2 className="size-4" />}
-            isLoading={bulkRemoveMutation.isPending}
-            disabled={selection.allMatching}
-            disabledTip="Every matching item can't be removed at once — tick the items to remove instead."
-            onClick={async () => {
-              const ok = await confirm({
-                title: `Remove ${pluralize('item', selection.ids.length, true)}?`,
-                description: `They are removed from "${purchase.purchaseNumber}" in one go.`,
-                confirmLabel: 'Remove',
-                variant: 'destructive',
-              });
-              if (ok) {
-                bulkRemoveMutation.mutate(
-                  { id: purchase.id, itemIds: selection.ids },
-                  { onSuccess: () => selection.clear() },
-                );
-              }
-            }}
-          >
-            Remove
-          </Button>
-        )}
+        selectActions={(_rows, selection) => {
+          const removeTip = canEditItems
+            ? ineligibleTip(selection.rows, (item) => item.allocatedPrimaryQty === 0, 'have allocations')
+            : closedTip;
+          const releaseTip = canRelease
+            ? ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated')
+            : releaseBlocker;
+          const unreleaseTip = isOpen
+            ? ineligibleTip(selection.rows, (item) => item.releasedAt !== null, 'are not released')
+            : closedTip;
+          return (
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="destructive"
+                permission={permissions.edit}
+                startAdornment={<Trash2 className="size-4" />}
+                isLoading={bulkRemoveMutation.isPending}
+                disabled={selection.allMatching || removeTip !== undefined}
+                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : removeTip}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Remove ${pluralize('item', selection.ids.length, true)}?`,
+                    description: `They are removed from "${purchase.purchaseNumber}" in one go.`,
+                    confirmLabel: 'Remove',
+                    variant: 'destructive',
+                  });
+                  if (ok) {
+                    bulkRemoveMutation.mutate(
+                      { id: purchase.id, itemIds: selection.ids },
+                      { onSuccess: () => selection.clear() },
+                    );
+                  }
+                }}
+              >
+                Remove
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={permissions.edit}
+                startAdornment={<Undo2 className="size-4" />}
+                isLoading={unreleaseMutation.isPending}
+                disabled={selection.allMatching || unreleaseTip !== undefined}
+                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : unreleaseTip}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Unrelease ${pluralize('item', selection.ids.length, true)}?`,
+                    description:
+                      'They come off their draft purchase orders and go back to allocating; items already on a sent purchase order stay released.',
+                    confirmLabel: 'Unrelease',
+                  });
+                  if (ok) {
+                    unreleaseMutation.mutate(
+                      { id: purchase.id, itemIds: selection.ids },
+                      { onSuccess: () => selection.clear() },
+                    );
+                  }
+                }}
+              >
+                Unrelease
+              </Button>
+              <Button
+                size="sm"
+                permission={permissions.edit}
+                startAdornment={<Send className="size-4" />}
+                disabled={selection.allMatching || releaseTip !== undefined}
+                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : releaseTip}
+                onClick={() => {
+                  setReleasing({ items: selection.rows, clear: selection.clear });
+                  releaseDialog.open();
+                }}
+              >
+                Release
+              </Button>
+            </div>
+          );
+        }}
         emptyStateConfig={{
           icon: ListPlus,
           title: 'No items',
@@ -328,6 +403,27 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         content={(close) => (
           <AddPurchaseItemDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
         )}
+      />
+      <Dialog
+        handle={releaseDialog}
+        className="max-w-2xl"
+        icon={Send}
+        title="Release Items"
+        description="Released items join their suppliers' draft purchase orders at the site, one per supplier and currency; review and send the drafts from Purchase Orders."
+        content={(close) =>
+          releasing && (
+            <ReleaseItemsDialog
+              binding={binding}
+              purchase={purchase}
+              items={releasing.items}
+              onSuccess={() => {
+                releasing.clear();
+                close();
+              }}
+              onCancel={close}
+            />
+          )
+        }
       />
     </>
   );

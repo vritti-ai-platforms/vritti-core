@@ -1,32 +1,30 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
+  CreateDirectReceiptPayload,
+  CreatedDirectReceipt,
+  DirectReceiptOpenLine,
+  DirectReceiptOpenLinesParams,
+} from '@/schemas/direct-receipts';
+import type {
   AddPurchaseAllocationPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
   BulkRemovePurchaseItemsPayload,
-  CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
   ChangePurchaseNotesPayload,
-  ClosePurchaseLegPayload,
   ClosePurchasePayload,
-  ConfirmPurchaseLegPurchaseOrderPayload,
   CreatedPurchase,
   CreatedPurchaseItems,
-  CreatedPurchaseLegGoodsReceipt,
-  CreatedPurchaseLegInboundDelivery,
-  CreatedPurchaseLegPurchaseOrders,
   CreatedPurchaseRecord,
   CreatedPurchaseSupplierInvoice,
-  CreatePurchaseLegGoodsReceiptPayload,
-  CreatePurchaseLegInboundDeliveryPayload,
-  CreatePurchaseLegPurchaseOrdersPayload,
   CreatePurchasePayload,
   CreatePurchaseSupplierInvoicePayload,
   DisablePurchaseQuotationsPayload,
   EnablePurchaseQuotationsPayload,
+  OrderListedPurchaseItemsPayload,
   PurchaseActions,
   PurchaseAllocationRef,
   PurchaseCounts,
@@ -37,22 +35,23 @@ import type {
   PurchaseItemCounts,
   PurchaseItemDocumentsTableResponse,
   PurchaseItemFacets,
+  PurchaseItemIdsPayload,
+  PurchaseItemListTableResponse,
   PurchaseItemProgressSummary,
   PurchaseItemQuotesTableResponse,
   PurchaseItemRef,
   PurchaseItemSiteStock,
   PurchaseItemsTableResponse,
   PurchaseItemView,
-  PurchaseLeg,
-  PurchaseLegCount,
-  PurchaseLegRef,
-  PurchaseLegsTableResponse,
   PurchaseProgressSummary,
   PurchaseQuotationsTableResponse,
+  PurchaseReleasePreview,
   PurchaseSettingsRow,
   PurchaseSupplierDocuments,
+  PurchaseSupplierSummary,
   PurchasesTableResponse,
-  RejectPurchaseLegPayload,
+  ReleaseListedPurchaseItemsPayload,
+  ReleasePurchaseItemsPayload,
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   UpdatePurchaseAllocationPayload,
@@ -73,6 +72,11 @@ const BASE = 'commerce-api/le/purchases';
 // Fetches the purchases of the site picked in the table's context for the data table
 export function getPurchasesTable(): Promise<PurchasesTableResponse> {
   return axios.get<PurchasesTableResponse>(`${BASE}/table`).then((r) => r.data);
+}
+
+// One page of the item list: every allocation of the items on the legal entity's Open purchases, an item without one as its own row
+export function getPurchaseItemListTable(): Promise<PurchaseItemListTableResponse> {
+  return axios.get<PurchaseItemListTableResponse>(`${BASE}/items/table`).then((r) => r.data);
 }
 
 // Creates a purchase at one of the legal entity's sites
@@ -167,24 +171,14 @@ export function getPurchaseQuotationsTable(id: string): Promise<PurchaseQuotatio
   return axios.get<PurchaseQuotationsTableResponse>(`${BASE}/${id}/quotations/table`).then((r) => r.data);
 }
 
-// Fetches one page of a purchase's suppliers with their documents, progress, actions and blockers
-export function getPurchaseSuppliersTable(id: string): Promise<PurchaseLegsTableResponse> {
-  return axios.get<PurchaseLegsTableResponse>(`${BASE}/${id}/suppliers/table`).then((r) => r.data);
-}
-
-// Fetches one supplier of a purchase with its allocations, documents, progress, actions and blockers
-export function getPurchaseSupplier(id: string, legId: string): Promise<PurchaseLeg> {
-  return axios.get<PurchaseLeg>(`${BASE}/${id}/suppliers/${legId}`).then((r) => r.data);
-}
-
-// Counts a purchase's suppliers and their lines by step and status
-export function getPurchaseSupplierCounts(id: string): Promise<PurchaseLegCount[]> {
-  return axios.get<PurchaseLegCount[]>(`${BASE}/${id}/suppliers/counts`).then((r) => r.data);
-}
-
 // Fetches the documents of every supplier of a purchase
 export function getPurchaseDocuments(id: string): Promise<PurchaseSupplierDocuments[]> {
   return axios.get<PurchaseSupplierDocuments[]>(`${BASE}/${id}/documents`).then((r) => r.data);
+}
+
+// Fetches one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs
+export function getPurchaseSuppliers(id: string): Promise<PurchaseSupplierSummary[]> {
+  return axios.get<PurchaseSupplierSummary[]>(`${BASE}/${id}/suppliers`).then((r) => r.data);
 }
 
 // Changes an open purchase's notes
@@ -192,7 +186,7 @@ export function changePurchaseNotes({ id, ...data }: ChangePurchaseNotesPayload)
   return axios.patch<SuccessResponse>(`${BASE}/${id}/notes`, data).then((r) => r.data);
 }
 
-// Requires quotations on a purchase none of whose suppliers is submitted yet
+// Requires quotations on a purchase none of whose items is released yet
 export function enablePurchaseQuotations({ id, ...data }: EnablePurchaseQuotationsPayload): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/${id}/quotations/enable`, data).then((r) => r.data);
 }
@@ -202,7 +196,7 @@ export function disablePurchaseQuotations({ id, ...data }: DisablePurchaseQuotat
   return axios.post<SuccessResponse>(`${BASE}/${id}/quotations/disable`, data).then((r) => r.data);
 }
 
-// Changes how many posted quotations each item needs before its supplier is submitted
+// Changes how many posted quotations each item needs before it is released
 export function changePurchaseMinQuotations({
   id,
   ...data
@@ -215,12 +209,12 @@ export function cancelPurchase({ id, reason }: CancelPurchasePayload): Promise<S
   return axios.post<SuccessResponse>(`${BASE}/${id}/cancel`, { reason }).then((r) => r.data);
 }
 
-// Closes a purchase: suppliers with goods received stop expecting more, the others are cancelled
+// Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
 export function closePurchase({ id, ...data }: ClosePurchasePayload): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/${id}/close`, data).then((r) => r.data);
 }
 
-// Deletes a purchase no supplier is added to, with its items
+// Deletes a purchase none of whose items is released, with its items
 export function deletePurchase(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${id}`).then((r) => r.data);
 }
@@ -266,7 +260,7 @@ export function requestPurchaseQuotation({
     .then((r) => r.data);
 }
 
-// Allocates part of an item to a supplier, opening the supplier's leg on its first allocation
+// Allocates part of an unreleased item to a supplier
 export function addPurchaseAllocation({
   id,
   ...data
@@ -282,7 +276,7 @@ export function addPurchaseAllocationsFromQuotation({
   return axios.post<SuccessResponse>(`${BASE}/${id}/allocations/from-quotation`, data).then((r) => r.data);
 }
 
-// Updates an allocation while its supplier's leg is in sourcing
+// Updates an allocation while its item is not released
 export function updatePurchaseAllocation({
   id,
   allocationId,
@@ -291,86 +285,52 @@ export function updatePurchaseAllocation({
   return axios.patch<SuccessResponse>(`${BASE}/${id}/allocations/${allocationId}`, data).then((r) => r.data);
 }
 
-// Removes an allocation, closing its supplier's leg with its last allocation
+// Removes an allocation while its item is not released
 export function removePurchaseAllocation({ id, allocationId }: PurchaseAllocationRef): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${id}/allocations/${allocationId}`).then((r) => r.data);
 }
 
-// Submits every supplier still in sourcing
-export function submitPurchase(id: string): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/submit`).then((r) => r.data);
+// Releases fully allocated items for ordering: ordered ones join their suppliers' open draft POs
+export function releasePurchaseItems({ id, ...data }: ReleasePurchaseItemsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/items/release`, data).then((r) => r.data);
 }
 
-// Submits one supplier in sourcing on its own
-export function submitPurchaseLeg({ id, legId }: PurchaseLegRef): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/submit`).then((r) => r.data);
+// Takes released items back to allocating while nothing of them is past a draft PO
+export function unreleasePurchaseItems({ id, itemIds }: PurchaseItemIdsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/items/unrelease`, { itemIds }).then((r) => r.data);
 }
 
-// Approves a supplier leg awaiting approval
-export function approvePurchaseLeg({ id, legId }: PurchaseLegRef): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/approve`).then((r) => r.data);
+// Releases items picked on the item list for ordering, across their purchases
+export function releaseListedPurchaseItems(data: ReleaseListedPurchaseItemsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/items/release`, data).then((r) => r.data);
 }
 
-// Rejects a supplier leg back to sourcing, recording why
-export function rejectPurchaseLeg({ id, legId, reason }: RejectPurchaseLegPayload): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/reject`, { reason }).then((r) => r.data);
+// Puts released allocations picked on the item list onto their suppliers' open draft POs
+export function orderListedPurchaseItems(data: OrderListedPurchaseItemsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/items/order`, data).then((r) => r.data);
 }
 
-// Raises the leg's purchase orders from its allocations, one per currency, sent to the supplier
-export function createPurchaseLegPurchaseOrders({
-  id,
-  legId,
-  ...data
-}: CreatePurchaseLegPurchaseOrdersPayload): Promise<CreateResponse<CreatedPurchaseLegPurchaseOrders>> {
+// Previews which draft POs releasing items joins or makes, the rates it needs and what keeps each item back
+export function getPurchaseReleasePreview({ id, itemIds }: PurchaseItemIdsPayload): Promise<PurchaseReleasePreview> {
+  return axios.post<PurchaseReleasePreview>(`${BASE}/${id}/items/release-preview`, { itemIds }).then((r) => r.data);
+}
+
+// Fetches the supplier's released allocations at one of the legal entity's sites a direct receipt may still receive
+export function getDirectReceiptOpenLines({
+  supplierId,
+  siteId,
+}: DirectReceiptOpenLinesParams): Promise<DirectReceiptOpenLine[]> {
   return axios
-    .post<CreateResponse<CreatedPurchaseLegPurchaseOrders>>(`${BASE}/${id}/legs/${legId}/purchase-orders`, data)
+    .get<DirectReceiptOpenLine[]>(`${BASE}/direct-receipts/open-lines/sites/${siteId}`, { params: { supplierId } })
     .then((r) => r.data);
 }
 
-// Confirms one of the leg's sent purchase orders
-export function confirmPurchaseLegPurchaseOrder({
-  id,
-  legId,
-  purchaseOrderId,
-}: ConfirmPurchaseLegPurchaseOrderPayload): Promise<SuccessResponse> {
-  return axios
-    .post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/purchase-orders/${purchaseOrderId}/confirm`)
-    .then((r) => r.data);
+// Drafts a goods receipt of what a supplier delivered against released allocations across open purchases
+export function createDirectReceipt(data: CreateDirectReceiptPayload): Promise<CreateResponse<CreatedDirectReceipt>> {
+  return axios.post<CreateResponse<CreatedDirectReceipt>>(`${BASE}/direct-receipts`, data).then((r) => r.data);
 }
 
-// Creates an inbound delivery of the leg's confirmed purchase order lines
-export function createPurchaseLegInboundDelivery({
-  id,
-  legId,
-  ...data
-}: CreatePurchaseLegInboundDeliveryPayload): Promise<CreateResponse<CreatedPurchaseLegInboundDelivery>> {
-  return axios
-    .post<CreateResponse<CreatedPurchaseLegInboundDelivery>>(`${BASE}/${id}/legs/${legId}/inbound-deliveries`, data)
-    .then((r) => r.data);
-}
-
-// Starts a draft goods receipt of the leg, from one of its deliveries or its open confirmed lines
-export function createPurchaseLegGoodsReceipt({
-  id,
-  legId,
-  ...data
-}: CreatePurchaseLegGoodsReceiptPayload): Promise<CreateResponse<CreatedPurchaseLegGoodsReceipt>> {
-  return axios
-    .post<CreateResponse<CreatedPurchaseLegGoodsReceipt>>(`${BASE}/${id}/legs/${legId}/goods-receipts`, data)
-    .then((r) => r.data);
-}
-
-// Closes a supplier for receiving: its open purchase orders complete, and it closes once invoiced
-export function closePurchaseLeg({ id, legId, ...data }: ClosePurchaseLegPayload): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/close`, data).then((r) => r.data);
-}
-
-// Cancels a supplier nothing is received or invoiced on, returning its quantity to allocate or dropping it
-export function cancelPurchaseLeg({ id, legId, ...data }: CancelPurchaseLegPayload): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${id}/legs/${legId}/cancel`, data).then((r) => r.data);
-}
-
-// Drafts a supplier invoice invoicing the supplier's posted receipts of its open legs
+// Drafts a supplier invoice of the supplier's posted receipts on POs invoiced on their own
 export function createPurchaseSupplierInvoice(
   data: CreatePurchaseSupplierInvoicePayload,
 ): Promise<CreateResponse<CreatedPurchaseSupplierInvoice>> {
@@ -379,7 +339,7 @@ export function createPurchaseSupplierInvoice(
     .then((r) => r.data);
 }
 
-// Fetches the supplier's allocations still open to a Receive with Invoice, a draft's own lines counting as open at one of the legal entity's sites
+// Fetches the supplier's allocations and order lines still open to a Receive with Invoice, a draft's own lines counting as open at one of the legal entity's sites
 export function getReceiveWithInvoiceOpenLines({
   supplierId,
   siteId,

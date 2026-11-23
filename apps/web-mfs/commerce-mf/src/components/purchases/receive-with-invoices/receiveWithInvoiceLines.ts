@@ -2,10 +2,10 @@ import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 
 export interface ReceiveWithInvoiceTableLine {
-  allocationId: string;
   inventoryItemName?: string;
   uomSymbol?: string;
-  purchaseNumber?: string;
+  // The purchase the line receives for, or the PO it receives against
+  reference?: string | null;
   quantity: number;
   freeQty: number;
   unitPrice?: CurrencyValue;

@@ -25,10 +25,11 @@ import {
   type InboundDeliverySource,
   InboundDeliverySourceValues,
   inboundDeliveries,
+  orderLinePurchases,
+  type PurchaseRef,
   parties,
   purchaseOrderItems,
   purchaseOrders,
-  purchases,
   supplierInvoiceLines,
   suppliers,
 } from '@/db/schema';
@@ -40,7 +41,7 @@ export type GoodsReceiptCounts = {
 export type GoodsReceiptRow = GoodsReceipt &
   GoodsReceiptCounts & {
     supplierName: string | null;
-    purchaseNumber: string | null;
+    purchases: PurchaseRef[];
     receiveWithInvoiceInvoiceId: string | null;
     deliveryNumber: string;
     deliverySource: InboundDeliverySource;
@@ -90,12 +91,12 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
-  // Returns the receipts a purchase created, oldest first
+  // Returns the receipts with an item on a PO line scheduled for a purchase, oldest first
   findForPurchase(purchaseId: string): Promise<GoodsReceiptRow[]> {
     return this.findAllWithSelect<GoodsReceiptRow>({
       select: this.selection(),
       leftJoins: this.joins(),
-      where: eq(goodsReceipts.purchaseId, purchaseId),
+      where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(goodsReceipts.createdAt)],
     });
   }
@@ -176,7 +177,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
     return {
       ...getColumns(goodsReceipts),
       supplierName: parties.displayName,
-      purchaseNumber: purchases.purchaseNumber,
+      purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
       receiveWithInvoiceInvoiceId: sql<string | null>`(${receiveWithInvoiceInvoice})`,
       deliveryNumber: inboundDeliveries.deliveryNumber,
       deliverySource: inboundDeliveries.source,
@@ -214,13 +215,20 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
       .where(and(eq(goodsReceiptItems.goodsReceiptId, goodsReceipts.id), condition));
   }
 
-  // Joins the supplier with its party, the inbound delivery the receipt is posted against and the purchase that created it
+  // Joins the supplier with its party and the inbound delivery the receipt is posted against
   private joins() {
     return [
       { table: suppliers, on: eq(suppliers.id, goodsReceipts.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
       { table: inboundDeliveries, on: eq(inboundDeliveries.id, goodsReceipts.inboundDeliveryId) },
-      { table: purchases, on: eq(purchases.id, goodsReceipts.purchaseId) },
     ];
+  }
+
+  // Selects the PO lines the outer receipt's items receive
+  private ownOrderLineIds() {
+    return this.db
+      .select({ id: goodsReceiptItems.purchaseOrderItemId })
+      .from(goodsReceiptItems)
+      .where(eq(goodsReceiptItems.goodsReceiptId, goodsReceipts.id));
   }
 }

@@ -1,19 +1,17 @@
+import type { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable } from '@nestjs/common';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 import type { PurchaseDetailResponseDto } from '../dto/response/purchase-detail-response.dto';
-import type {
-  PurchaseLegRejectionResponseDto,
-  PurchaseLegResponseDto,
-} from '../dto/response/purchase-leg-response.dto';
-
-type UnnamedRejection = Omit<PurchaseLegRejectionResponseDto, 'actorName'>;
-
-export type UnnamedPurchaseLeg = Omit<PurchaseLegResponseDto, 'approverNames' | 'approvedByName' | 'rejection'> & {
-  rejection: UnnamedRejection | null;
-};
 
 export type UnnamedPurchase = Omit<PurchaseDetailResponseDto, 'siteName' | 'siteCode'>;
+
+type PurchaseOrderApprovalNames = Pick<
+  PurchaseOrderDetailResponseDto,
+  'sendRequestedByName' | 'approvedByName' | 'rejectedByName'
+>;
+
+export type UnnamedPurchaseOrderDetail = Omit<PurchaseOrderDetailResponseDto, keyof PurchaseOrderApprovalNames>;
 
 @Injectable()
 export class PurchaseNamesService {
@@ -28,28 +26,24 @@ export class PurchaseNamesService {
     return named;
   }
 
-  // Fills the legs' approver, approved-by and rejected-by names from one batched user lookup
-  async withLegNames(orgId: string, legs: UnnamedPurchaseLeg[]): Promise<PurchaseLegResponseDto[]> {
-    const userIds = legs.flatMap((leg) => [...leg.approverUserIds, leg.approvedBy, leg.rejection?.actorId]);
-    const names = await this.userService.findNamesByIds(orgId, PurchaseNamesService.present(userIds));
-    return legs.map((leg) => PurchaseNamesService.nameLeg(leg, names));
+  // Fills who last asked to send a purchase order, approved it and last rejected it from one batched user lookup
+  async withOrderApprovalNames<T extends UnnamedPurchaseOrderDetail>(
+    orgId: string,
+    po: T,
+  ): Promise<T & PurchaseOrderApprovalNames> {
+    const userIds = PurchaseNamesService.present([po.sendRequestedBy, po.approvedBy, po.rejectedBy]);
+    const names = userIds.length > 0 ? await this.userService.findNamesByIds(orgId, userIds) : new Map();
+    return {
+      ...po,
+      sendRequestedByName: PurchaseNamesService.nameOf(po.sendRequestedBy, names),
+      approvedByName: PurchaseNamesService.nameOf(po.approvedBy, names),
+      rejectedByName: PurchaseNamesService.nameOf(po.rejectedBy, names),
+    };
   }
 
   // Drops the missing user ids
   private static present(userIds: (string | null | undefined)[]): string[] {
     return userIds.filter((id): id is string => Boolean(id));
-  }
-
-  // Names a leg's approvers, its approver and the user who last rejected it
-  private static nameLeg(leg: UnnamedPurchaseLeg, names: Map<string, string>): PurchaseLegResponseDto {
-    return {
-      ...leg,
-      approverNames: leg.approverUserIds.flatMap((id) => names.get(id) ?? []),
-      approvedByName: PurchaseNamesService.nameOf(leg.approvedBy, names),
-      rejection: leg.rejection
-        ? { ...leg.rejection, actorName: PurchaseNamesService.nameOf(leg.rejection.actorId, names) }
-        : null,
-    };
   }
 
   // Returns the name of a user, or null when there is no user or it is no longer in the organization

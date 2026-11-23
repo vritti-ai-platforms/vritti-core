@@ -1,4 +1,5 @@
 import { Alert } from '@vritti/quantum-ui/Alert';
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
@@ -11,6 +12,7 @@ import { PurchaseActionValues, PurchaseItemProblemCodeValues, purchaseStatusConf
 import type { PurchasesBinding } from '../bindings';
 import { EditPurchaseItemDialog } from '../forms/EditPurchaseItemDialog';
 import { PurchaseStatusBadge } from '../PurchaseStatusBadge';
+import { allocationLockTip } from '../purchaseState';
 import { PurchaseItemProblems } from '../tabs/items/PurchaseItemProblems';
 import { PurchaseItemAllocationsTab } from './PurchaseItemAllocationsTab';
 import { PurchaseItemDangerZone } from './PurchaseItemDangerZone';
@@ -41,8 +43,13 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
   const blocked = item.problems.find((problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED);
   const canEdit = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
   const isOpenForAllocation = availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
-  const canAllocate = isOpenForAllocation && blocked === undefined;
-  const allocateTip = isOpenForAllocation ? (blocked?.detail ?? '') : closedTip;
+  const isReleased = item.releasedAt !== null;
+  const canAllocate = isOpenForAllocation && !isReleased && blocked === undefined;
+  const allocateTip = !isOpenForAllocation
+    ? closedTip
+    : isReleased
+      ? allocationLockTip(purchase)
+      : (blocked?.detail ?? '');
   // Quotes matter once the purchase requires them, or while the item still has some
   const showsQuotes = purchase.quotationsRequired || (counts?.quoteCount ?? 0) > 0;
   const tabProps = { binding, purchase, item };
@@ -55,6 +62,7 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
           <div className="flex items-center gap-2">
             {item.problems.length > 0 && <PurchaseItemProblems problems={item.problems} />}
             {siteStock && <StockStatusBadge status={siteStock.stockStatus} />}
+            {isReleased && <Badge variant="info">Released</Badge>}
             <PurchaseStatusBadge purchase={purchase} />
           </div>
         }
@@ -84,7 +92,7 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
         <Alert
           variant="warning"
           title={blocked.detail}
-          description="Goods already ordered still arrive and are invoiced. It can't be allocated further, and suppliers holding it can't be submitted or ordered until those allocations are removed."
+          description="Goods already ordered still arrive and are invoiced. It can't be allocated further, and it can't be released or ordered until its allocations are removed."
         />
       )}
 

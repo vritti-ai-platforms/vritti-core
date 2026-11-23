@@ -1,24 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
-import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
-import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { ExternalLink, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { Pencil, Plus, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { PurchaseOrderStatusBadge } from '@/components/purchase-orders/PurchaseOrderStatusBadge';
-import { purchaseOrderStatusConfig } from '@/schemas/purchase-orders';
 import type { PurchaseDetail, PurchaseItemAllocationRow, PurchaseItemView } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
-import { purchaseOrderPath } from '../documentPaths';
 import { AddAllocationDialog } from '../forms/AddAllocationDialog';
 import { EditAllocationDialog } from '../forms/EditAllocationDialog';
-import { purchaseLegState } from '../purchaseState';
+import { allocationLockTip, allocationState } from '../purchaseState';
 
 interface PurchaseItemAllocationsTabProps {
   binding: PurchasesBinding;
@@ -28,14 +22,10 @@ interface PurchaseItemAllocationsTabProps {
   allocateTip: string;
 }
 
-const LOCKED_TIP = 'Locked — the supplier has left sourcing';
-
-const PO_STATUS_OPTIONS = Object.entries(purchaseOrderStatusConfig).map(([value, { label }]) => ({ value, label }));
-
-// The item's allocations a page at a time, allocated to another supplier from the toolbar while the purchase is open and
-// the site has not blocked buying the item: the supplier and its leg's state, the ordering unit and quantity, the price
-// and scheme, and the purchase order it became with what of it is received and invoiced; editable while its supplier is
-// in sourcing, even once the site blocks buying the item, so its quantity can still come down
+// The item's allocations a page at a time, allocated to another supplier from the toolbar while the purchase is open, the
+// item is not released and the site has not blocked buying it: the supplier and where its allocation stands, the ordering
+// unit and quantity, the price and scheme, the POs it is on and what of it is ordered, received and invoiced; editable
+// until the item is released, even once the site blocks buying the item, so its quantity can still come down
 export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProps> = ({
   binding,
   purchase,
@@ -45,13 +35,12 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
 }) => {
   const { permissions } = binding;
   const fmt = useFormatters();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const allocationsQuery = binding.usePurchaseItemAllocationsTable(purchase.id, item.id);
   const removeMutation = binding.useRemoveAllocation();
   const allocateDialog = useDialog();
   const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
+  const lockTip = allocationLockTip(purchase);
 
   const columns = useMemo<ColumnDef<PurchaseItemAllocationRow>[]>(
     () => [
@@ -63,9 +52,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
           <div className="flex flex-col items-start gap-1">
             <span>{row.original.supplierName}</span>
             <div className="flex items-center gap-1.5">
-              <Badge variant={purchaseLegState({ step: row.original.legStep, status: row.original.legStatus }).variant}>
-                {purchaseLegState({ step: row.original.legStep, status: row.original.legStatus }).label}
-              </Badge>
+              <Badge variant={allocationState(row.original).variant}>{allocationState(row.original).label}</Badge>
               {row.original.quotationNumber && <Badge variant="outline">{row.original.quotationNumber}</Badge>}
             </div>
           </div>
@@ -109,19 +96,29 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
           ),
       },
       {
-        accessorKey: 'poNumber',
-        header: 'Purchase Order',
+        id: 'purchaseOrders',
+        header: 'Purchase Orders',
         cell: ({ row }) =>
-          row.original.poNumber && row.original.poStatus ? (
-            <div className="flex flex-col items-start gap-1">
-              <StringCell value={row.original.poNumber} mono />
-              <PurchaseOrderStatusBadge status={row.original.poStatus} />
+          row.original.poNumbers.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1">
+              {row.original.poNumbers.map((poNumber) => (
+                <Badge key={poNumber} variant="outline">
+                  {poNumber}
+                </Badge>
+              ))}
             </div>
           ) : (
             <Typography variant="caption" intent="muted">
-              Not ordered
+              Not on a PO
             </Typography>
           ),
+      },
+      {
+        id: 'orderedPrimaryQty',
+        header: 'Ordered',
+        cell: ({ row }) => (
+          <span className="font-mono">{fmt.quantity(row.original.display.orderedPrimaryQty).primary}</span>
+        ),
       },
       {
         accessorKey: 'receivedPrimaryQty',
@@ -143,27 +140,16 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         enableHiding: false,
         cell: ({ row }) => {
           const allocation = row.original;
-          const { purchaseOrderId, poNumber } = allocation;
           return (
             <RowActions
               actions={[
-                {
-                  id: 'open',
-                  icon: ExternalLink,
-                  label: 'Open Purchase Order',
-                  hidden: purchaseOrderId === null || poNumber === null,
-                  onClick: () =>
-                    purchaseOrderId &&
-                    poNumber &&
-                    navigate(purchaseOrderPath(workspaceBase(pathname), { id: purchaseOrderId, poNumber })),
-                },
                 {
                   id: 'edit',
                   icon: Pencil,
                   label: 'Edit',
                   permission: permissions.edit,
                   disabled: !allocation.isEditable,
-                  disabledTip: LOCKED_TIP,
+                  disabledTip: lockTip,
                   dialog: {
                     title: 'Edit Allocation',
                     description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
@@ -187,7 +173,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                   variant: 'destructive',
                   permission: permissions.edit,
                   disabled: !allocation.isEditable,
-                  disabledTip: LOCKED_TIP,
+                  disabledTip: lockTip,
                   confirm: {
                     title: `Remove ${allocation.supplierName}'s allocation?`,
                     description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,
@@ -202,7 +188,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         },
       },
     ],
-    [binding, purchase, item, fmt, permissions.edit, navigate, pathname, removeMutation.mutate],
+    [binding, purchase, item, fmt, permissions.edit, lockTip, removeMutation.mutate],
   );
 
   const allocationsTable = useDataTable({
@@ -236,10 +222,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         table={allocationsTable}
         mode="tab"
         permission={permissions.view}
-        filters={[
-          <binding.SupplierFilter key="supplierId" />,
-          <SelectFilter key="poStatus" name="poStatus" label="PO Status" options={PO_STATUS_OPTIONS} />,
-        ]}
+        filters={[<binding.SupplierFilter key="supplierId" />]}
         toolbarActions={{ actions: allocateAction }}
         emptyStateConfig={{
           icon: Truck,

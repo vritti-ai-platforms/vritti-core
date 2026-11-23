@@ -1,8 +1,4 @@
 import { ItemSiteStockResponseDto } from '@commerce/inventory-items/dto/response/site-item-row-response.dto';
-import {
-  PURCHASE_ORDER_STATUSES,
-  type PurchaseOrderStatus,
-} from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
@@ -100,6 +96,9 @@ export class PurchaseItemAllocationRowDisplayResponseDto {
   primaryUomQty: DisplayUomQuantityResponseDto | null;
 
   @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
+  orderedPrimaryQty: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
   receivedPrimaryQty: DisplayUomQuantityResponseDto | null;
 
   @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
@@ -107,25 +106,9 @@ export class PurchaseItemAllocationRowDisplayResponseDto {
 }
 
 export class PurchaseItemAllocationRowResponseDto extends PurchaseSourcingAllocationResponseDto {
-  @ApiPropertyOptional({ description: 'Number of the purchase order it became', type: String, nullable: true })
-  poNumber: string | null;
-
-  @ApiPropertyOptional({ description: 'Status of that purchase order', enum: PURCHASE_ORDER_STATUSES, nullable: true })
-  poStatus: PurchaseOrderStatus | null;
-
-  @ApiPropertyOptional({
-    description: 'Received on its PO line net of returns, in the primary unit',
-    type: Number,
-    nullable: true,
-  })
-  receivedPrimaryQty: number | null;
-
-  @ApiPropertyOptional({ description: 'Invoiced on its PO line, in the primary unit', type: Number, nullable: true })
-  invoicedPrimaryQty: number | null;
-
   @ApiProperty({
     type: PurchaseItemAllocationRowDisplayResponseDto,
-    description: "Its primary-unit quantities in the item's display unit",
+    description: "Its allocated, ordered, received and invoiced primary-unit quantities in the item's display unit",
   })
   display: PurchaseItemAllocationRowDisplayResponseDto;
 }

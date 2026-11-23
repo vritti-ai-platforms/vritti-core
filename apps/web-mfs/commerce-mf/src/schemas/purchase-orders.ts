@@ -4,6 +4,7 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
+import type { PurchaseRef, PurchaseType } from '@/schemas/purchases';
 import type { SupplierInvoiceHoldCode, SupplierInvoiceStatus } from '@/schemas/supplier-invoices';
 
 export const PurchaseOrderStatusValues = {
@@ -22,14 +23,14 @@ export type PurchaseOrderReceiptStatus = 'NOT_RECEIVED' | 'PARTIAL' | 'RECEIVED'
 
 export type PurchaseOrderInvoiceStatus = 'NOTHING_TO_INVOICE' | 'TO_INVOICE' | 'PARTIAL' | 'INVOICED';
 
-export type ManualPurchaseOrderStatus = Extract<PurchaseOrderStatus, 'SENT' | 'CONFIRMED' | 'CANCELLED'>;
+export type ManualPurchaseOrderStatus = Extract<PurchaseOrderStatus, 'CONFIRMED' | 'CANCELLED'>;
 
 export const purchaseOrderStatusConfig: Record<
   PurchaseOrderStatus,
   { label: string; variant: 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' }
 > = {
-  PENDING_APPROVAL: { label: 'Pending Approval', variant: 'outline' },
-  APPROVED: { label: 'Approved', variant: 'secondary' },
+  PENDING_APPROVAL: { label: 'Pending Approval', variant: 'warning' },
+  APPROVED: { label: 'Approved', variant: 'success' },
   REJECTED: { label: 'Rejected', variant: 'destructive' },
   DRAFT: { label: 'Draft', variant: 'outline' },
   SENT: { label: 'Sent', variant: 'secondary' },
@@ -60,7 +61,6 @@ export const purchaseOrderInvoiceStatusConfig: Record<
 export const nextPurchaseOrderStatusAction: Partial<
   Record<PurchaseOrderStatus, { label: string; status: ManualPurchaseOrderStatus }>
 > = {
-  DRAFT: { label: 'Mark as Sent', status: 'SENT' },
   SENT: { label: 'Confirm Purchase Order', status: 'CONFIRMED' },
 };
 
@@ -90,8 +90,7 @@ export interface PurchaseOrderData {
   receiptStatus: PurchaseOrderReceiptStatus;
   invoiceStatus: PurchaseOrderInvoiceStatus;
   paymentTermId: string;
-  purchaseId: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   currencyCode: string;
   exchangeRate: number;
   conversionRates: Record<string, string>;
@@ -101,11 +100,28 @@ export interface PurchaseOrderData {
   notes: string | null;
   totalAmount: CurrencyValue;
   hasPostedGoodsReceipt: boolean;
+  purchaseType: PurchaseType;
+  approvalEnabled: boolean;
+  qualityCheckEnabled: boolean;
+  sendRequestedBy: string | null;
+  sendRequestedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectionReason: string | null;
+  rejectedBy: string | null;
+  rejectedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type PurchaseOrderDetail = PurchaseOrderData;
+export interface PurchaseOrderDetail extends PurchaseOrderData {
+  approvalThreshold: CurrencyValue;
+  canApprove: boolean;
+  canReject: boolean;
+  sendRequestedByName: string | null;
+  approvedByName: string | null;
+  rejectedByName: string | null;
+}
 
 export interface PurchaseOrderItemData {
   id: string;
@@ -218,6 +234,27 @@ export interface PurchaseOrderItemRef {
   itemId: string;
 }
 
+// One delivery date of a PO line: the purchase allocation it orders for (null for a line added by hand) and what of the
+// line's receipts and invoices fill it, earliest delivery date first, all in the item's primary unit
+export interface PurchaseOrderScheduleLine {
+  id: string;
+  purchaseItemAllocationId: string | null;
+  purchaseId: string | null;
+  purchaseNumber: string | null;
+  neededBy: string | null;
+  deliveryDate: string;
+  uomQty: number;
+  primaryUomQty: number;
+  cancelledPrimaryQty: number;
+  duePrimaryQty: number;
+  receivedPrimaryQty: number;
+  invoicedPrimaryQty: number;
+}
+
+export interface PurchaseOrderScheduleLineRef extends PurchaseOrderItemRef {
+  scheduleLineId: string;
+}
+
 export interface PurchaseOrderItemDefaults {
   uomId: string | null;
   supplierItemCode: string | null;
@@ -282,6 +319,11 @@ export interface SetPurchaseOrderConversionRatePayload {
 export interface UpdatePurchaseOrderStatusPayload {
   id: string;
   status: ManualPurchaseOrderStatus;
+}
+
+export interface RejectPurchaseOrderPayload {
+  id: string;
+  reason: string;
 }
 
 export interface SendPurchaseOrderEmailPayload {
@@ -446,3 +488,13 @@ export const sendPurchaseOrderEmailSchema = z.object({
 });
 
 export type SendPurchaseOrderEmailFormData = z.infer<typeof sendPurchaseOrderEmailSchema>;
+
+export const rejectPurchaseOrderSchema = z.object({
+  reason: z
+    .string({ error: 'Reason is required' })
+    .trim()
+    .min(1, 'Reason is required')
+    .max(500, 'Keep the reason under 500 characters'),
+});
+
+export type RejectPurchaseOrderFormData = z.infer<typeof rejectPurchaseOrderSchema>;

@@ -38,13 +38,14 @@ export class InboundDeliveriesService {
     return this.deliveriesService.setStatus(delivery, dto.status);
   }
 
-  // Deletes a planned delivery without lines; one a purchase created behind its receipt or invoice goes with them (409)
+  // Deletes a planned delivery without lines; one created behind a receipt or invoice goes with them (409)
   async delete(id: string): Promise<SuccessResponseDto> {
     const delivery = await this.deliveriesService.findDetailOrThrow(id);
     if (delivery.source !== InboundDeliverySourceValues.ANNOUNCED) {
-      this.purchasesRepository.assertNotPartOfPurchase(`Inbound delivery "${delivery.deliveryNumber}"`, [
-        delivery.purchaseNumber,
-      ]);
+      this.purchasesRepository.rejectChangeOutside(
+        `Inbound delivery "${delivery.deliveryNumber}"`,
+        'the goods receipt or supplier invoice it was created behind',
+      );
     }
     return this.deliveriesService.delete(delivery);
   }

@@ -10,14 +10,18 @@ import { PurchaseProgressResponseDto } from './purchase-table-row-response.dto';
 
 export class PurchaseBlockersResponseDto {
   @ApiPropertyOptional({
-    description: 'Why quotations cannot be required now: already required, or a supplier was submitted without them',
+    description: 'Why quotations cannot be required now: already required, or an item was released without them',
     type: String,
     nullable: true,
   })
   enableQuotations: string | null;
 
-  @ApiPropertyOptional({ description: 'Why the suppliers cannot be submitted now', type: String, nullable: true })
-  submit: string | null;
+  @ApiPropertyOptional({
+    description: 'Why no item can be released now, such as every item being released already',
+    type: String,
+    nullable: true,
+  })
+  release: string | null;
 
   @ApiPropertyOptional({ description: 'Why the purchase cannot be closed now', type: String, nullable: true })
   close: string | null;
@@ -41,7 +45,7 @@ export class PurchaseCountsResponseDto {
   @ApiProperty({ description: 'Number of items' })
   itemCount: number;
 
-  @ApiProperty({ description: 'Supplier legs, in any status' })
+  @ApiProperty({ description: "Suppliers the purchase's items are allocated to" })
   supplierCount: number;
 
   @ApiProperty({ description: 'Quotations linked to the purchase, in any status' })

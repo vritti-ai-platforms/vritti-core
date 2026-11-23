@@ -16,6 +16,7 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { FieldPermission } from '@/rbac/decorators';
@@ -32,16 +33,27 @@ export function anyLineSetsMrp(lines: unknown): boolean {
 }
 
 export class ReceiveWithInvoiceLineDto {
-  @ApiProperty({ description: 'Allocation of an open leg of the supplier at the site' })
+  @ApiPropertyOptional({
+    description:
+      "A released direct purchase allocation of the supplier at the site, ordered on a confirmed PO at the invoice's prices; send this or purchaseOrderItemId",
+  })
+  @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.purchaseOrderItemId === undefined)
   @IsUUID('7')
-  allocationId: string;
+  allocationId?: string;
 
-  @ApiProperty({ description: "Quantity invoiced, in the allocation's unit", example: 20 })
+  @ApiPropertyOptional({
+    description: 'A line of a confirmed PO of an order invoiced with the goods; send this or allocationId',
+  })
+  @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.allocationId === undefined)
+  @IsUUID('7')
+  purchaseOrderItemId?: string;
+
+  @ApiProperty({ description: "Quantity invoiced, in the allocation's or order line's unit", example: 20 })
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   quantity: number;
 
-  @ApiProperty({ description: "Quantity supplied free, in the allocation's unit", example: 2 })
+  @ApiProperty({ description: "Quantity supplied free, in the allocation's or order line's unit", example: 2 })
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   freeQty: number;

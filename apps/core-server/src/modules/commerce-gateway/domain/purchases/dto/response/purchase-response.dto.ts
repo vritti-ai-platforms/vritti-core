@@ -17,7 +17,7 @@ export class PurchaseResponseDto {
   @ApiProperty({ description: 'Legal entity the purchase belongs to' })
   legalEntityId: string;
 
-  @ApiProperty({ description: 'Whether an item needs posted quotations before a supplier of it is submitted' })
+  @ApiProperty({ description: 'Whether an item needs posted quotations before it is released' })
   quotationsRequired: boolean;
 
   @ApiProperty({ description: 'Suppliers that must have posted a quotation for an item' })
@@ -26,10 +26,21 @@ export class PurchaseResponseDto {
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
 
-  @ApiPropertyOptional({ description: 'When a supplier was first submitted', type: String, nullable: true })
-  submittedAt: string | null;
+  @ApiPropertyOptional({
+    description: 'When the purchase was closed for receiving: nothing more is expected on it',
+    type: String,
+    nullable: true,
+  })
+  receivingClosedAt: string | null;
 
-  @ApiPropertyOptional({ description: 'When every leg closed', type: String, nullable: true })
+  @ApiPropertyOptional({ description: 'Why the purchase was closed for receiving', type: String, nullable: true })
+  closeReason: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When nothing was left to allocate, order, receive or invoice',
+    type: String,
+    nullable: true,
+  })
   completedAt: string | null;
 
   @ApiPropertyOptional({ description: 'When the purchase was cancelled', type: String, nullable: true })

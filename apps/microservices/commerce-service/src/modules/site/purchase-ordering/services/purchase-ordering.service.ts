@@ -1,0 +1,619 @@
+import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
+import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
+import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import {
+  type OrderingAllocationRow,
+  PurchaseItemAllocationsDomainRepository,
+} from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
+import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
+import type { OrderedScheduleLine } from '@domain/purchase-order-items/repositories/purchase-order-schedule-lines.repository';
+import {
+  type OrderedPurchaseOrderLine,
+  PurchaseOrderItemsDomainService,
+} from '@domain/purchase-order-items/services/purchase-order-items.service';
+import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
+import {
+  type OpenDraftKey,
+  PurchaseOrdersDomainRepository,
+} from '@domain/purchase-orders/repositories/purchase-orders.repository';
+import {
+  type PurchaseOrderEnrollmentSnapshot,
+  PurchaseOrdersDomainService,
+} from '@domain/purchase-orders/services/purchase-orders.service';
+import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import { Injectable, Logger } from '@nestjs/common';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import Decimal from '@vritti/api-sdk/decimal';
+import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
+import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import { addDays, formatISO, max, parseISO } from 'date-fns';
+import {
+  DIRECT_PURCHASE_TYPES,
+  InboundDeliverySourceValues,
+  type PurchaseOrder,
+  type PurchaseOrderItem,
+  type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
+} from '@/db/schema';
+import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
+
+export interface PurchaseReceiptInput {
+  receivedDate: string;
+  supplierDeliveryNoteNumber?: string | null;
+  supplierDeliveryNoteDate?: string | null;
+}
+
+export interface OpenLinesReceipt {
+  siteId: string;
+  supplierId: string;
+  nothingToReceiveDetail: string;
+}
+
+export interface OrderingSite {
+  siteId: string;
+  leCurrencyCode: string;
+  siteTimezone?: string;
+  exchangeRates?: Map<string, number>;
+}
+
+export interface DraftOrderRef {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  currencyCode: string;
+  isNew: boolean;
+}
+
+export interface DraftOrderPlan {
+  supplierId: string;
+  currencyCode: string;
+  draft: Pick<PurchaseOrder, 'id' | 'poNumber'> | null;
+  needsRate: boolean;
+  allocationIds: string[];
+}
+
+export interface DirectOrderLine {
+  allocation: OrderingAllocationRow;
+  uomQty: number;
+  primaryUomQty: number;
+  unitPrice: bigint | CurrencyAmountDto;
+}
+
+export interface DirectOrder {
+  siteId: string;
+  supplierId: string;
+  currencyCode: string;
+  exchangeRate: number;
+  orderDate: string;
+  lines: DirectOrderLine[];
+}
+
+export interface CreatedDirectOrder {
+  po: PurchaseOrder;
+  lineByAllocation: Map<string, string>;
+  lines: PurchaseOrderItem[];
+}
+
+export interface ScheduleLinesChange {
+  purchaseOrderItemIds: string[];
+  deletedOrderNumbers: string[];
+}
+
+interface OpenAllocation {
+  allocation: OrderingAllocationRow;
+  primaryUomQty: Decimal;
+}
+
+interface DraftGroup {
+  key: OpenDraftKey;
+  allocations: OpenAllocation[];
+}
+
+@Injectable()
+export class PurchaseOrderingService {
+  private readonly logger = new Logger(PurchaseOrderingService.name);
+
+  private static readonly CANCELLABLE_STATUSES: PurchaseOrderStatus[] = [
+    PurchaseOrderStatusValues.PENDING_APPROVAL,
+    PurchaseOrderStatusValues.APPROVED,
+    PurchaseOrderStatusValues.SENT,
+    PurchaseOrderStatusValues.CONFIRMED,
+  ];
+
+  constructor(
+    private readonly database: PrimaryDatabaseService,
+    private readonly purchaseOrdersService: PurchaseOrdersDomainService,
+    private readonly purchaseOrdersRepository: PurchaseOrdersDomainRepository,
+    private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
+    private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
+    private readonly allocationsService: PurchaseItemAllocationsDomainService,
+    private readonly allocationsRepository: PurchaseItemAllocationsDomainRepository,
+    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierItemsService: SupplierItemsDomainService,
+    private readonly purchasingRulesService: PurchasingRulesService,
+    private readonly deliveriesService: InboundDeliveriesDomainService,
+    private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
+    private readonly goodsReceiptsService: GoodsReceiptsDomainService,
+  ) {}
+
+  // Puts what each allocation still has to order onto its supplier's open draft PO at the site in its currency, one
+  // supplier and currency at a time in a fixed order: under a lock on that draft it joins the draft (copying the
+  // supplier's enrollment again) or creates one dated today at the site, each allocation a schedule line on a line of
+  // its item, unit, price and scheme, expected when its item is needed or after the supplier's lead time. A second draft
+  // made by a racing request is retried once. In the caller's transaction
+  async addAllocations(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderRef[]> {
+    const groups = this.groupForDrafts(allocations, site.siteId);
+    const joined: DraftOrderRef[] = [];
+    for (const group of groups) {
+      const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(
+        group.key.supplierId,
+        site.siteId,
+      );
+      const leadTimes = await this.supplierItemsService.findSiteLeadTimes(
+        group.key.supplierId,
+        site.siteId,
+        group.allocations.map(({ allocation }) => allocation),
+      );
+      const join = () =>
+        this.database.runInTransaction(() => this.joinDraft(group, { ...enrollment, leadTimes }, site));
+      joined.push(
+        await join().catch((error: unknown) => {
+          if (!this.purchaseOrdersRepository.isOpenDraftConflict(error)) throw error;
+          this.logger.warn(`Retrying a draft PO for ${group.key.supplierId} in ${group.key.currencyCode}`);
+          return join();
+        }),
+      );
+    }
+    return joined;
+  }
+
+  // Creates one confirmed PO of a supplier at a site for what was received or invoiced without an order, each
+  // allocation a schedule line at the received quantity on a line of its item, unit, price and scheme, then records
+  // what it ordered when the site updates supplier items from its orders, in the caller's transaction
+  async createDirectOrder(order: DirectOrder): Promise<CreatedDirectOrder> {
+    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(
+      order.supplierId,
+      order.siteId,
+    );
+    const po = await this.purchaseOrdersService.createForPurchase({
+      siteId: order.siteId,
+      supplierId: order.supplierId,
+      paymentTermId: enrollment.paymentTermId,
+      currencyCode: order.currencyCode,
+      exchangeRate: order.exchangeRate,
+      orderDate: order.orderDate,
+      status: PurchaseOrderStatusValues.CONFIRMED,
+      enrollment,
+    });
+    const lines = await this.purchaseOrderItemsService.addOrMergeLines(
+      { ...po, hasPostedGoodsReceipt: false },
+      order.lines.map(
+        (line): OrderedPurchaseOrderLine => ({
+          inventoryItemId: line.allocation.inventoryItemId,
+          uomId: line.allocation.uomId,
+          unitPrice: line.unitPrice,
+          scheme: this.schemeOf(line.allocation),
+          scheduleLines: [
+            {
+              allocationId: line.allocation.id,
+              deliveryDate: order.orderDate,
+              uomQty: line.uomQty,
+              primaryUomQty: line.primaryUomQty,
+            },
+          ],
+        }),
+      ),
+    );
+    await this.purchaseOrdersService.syncTotalAmount(po.id);
+    await this.purchasingRulesService.recordSentOrder(
+      { siteId: order.siteId, supplierId: order.supplierId, poNumber: po.poNumber, orderDate: order.orderDate },
+      lines,
+    );
+    const scheduleLines = await this.scheduleLinesService.findByLineIds(lines.map((line) => line.id));
+    const lineByAllocation = new Map(
+      scheduleLines.flatMap((scheduleLine) =>
+        scheduleLine.purchaseItemAllocationId
+          ? [[scheduleLine.purchaseItemAllocationId, scheduleLine.purchaseOrderItemId] as const]
+          : [],
+      ),
+    );
+    this.logger.log(`Created confirmed PO ${po.poNumber} for ${order.lines.length} received allocations`);
+    return { po, lineByAllocation, lines };
+  }
+
+  // Receives a supplier's open confirmed PO lines at a site: a delivery created behind the receipt with each line at what
+  // it still has free to receive, then a draft receipt of it, in the caller's transaction
+  async receiveOpenLines(
+    receipt: OpenLinesReceipt,
+    orderLines: PurchaseOrderItemRow[],
+    remainingByLine: Map<string, number>,
+    input: PurchaseReceiptInput,
+  ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
+    const open = orderLines.filter((line) => (remainingByLine.get(line.id) ?? 0) > 0);
+    if (open.length === 0) {
+      throw new BadRequestException({ label: 'Nothing to Receive', detail: receipt.nothingToReceiveDetail });
+    }
+    const delivery = await this.deliveriesService.createBehindReceipt(
+      {
+        supplierId: receipt.supplierId,
+        siteId: receipt.siteId,
+        expectedDeliveryDate: this.dateOf(input.receivedDate),
+        supplierDeliveryNoteNumber: input.supplierDeliveryNoteNumber,
+        supplierDeliveryNoteDate: input.supplierDeliveryNoteDate,
+      },
+      InboundDeliverySourceValues.GOODS_RECEIPT,
+    );
+    await this.deliveryLinesService.addForPurchase(
+      delivery,
+      open.map((line) => {
+        const remaining = new Decimal(remainingByLine.get(line.id) ?? 0);
+        return {
+          purchaseOrderItemId: line.id,
+          quantity: remaining
+            .times(line.uomQty)
+            .dividedBy(line.primaryUomQty)
+            .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
+            .toNumber(),
+          primaryUomQty: remaining.toNumber(),
+        };
+      }),
+    );
+    return this.receiveDelivery(delivery.id, input.receivedDate);
+  }
+
+  // Drafts a receipt of a delivery with what is still open on each of its lines, in the caller's transaction
+  async receiveDelivery(
+    inboundDeliveryId: string,
+    receivedDate: string,
+  ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
+    const delivery = await this.deliveriesService.findDetailOrThrow(inboundDeliveryId);
+    const lines = await this.deliveryLinesService.findReceivableOrThrow(delivery);
+    return this.goodsReceiptsService.createDraft({
+      supplierId: delivery.supplierId,
+      inboundDeliveryId: delivery.id,
+      siteId: delivery.siteId,
+      legalEntityId: delivery.legalEntityId,
+      receivedDate,
+      lines,
+    });
+  }
+
+  // Cancels what the given schedule lines still have open on POs past their draft — waiting for approval, approved, sent
+  // or confirmed — so their allocations are ready to order again; a PO left with nothing open is cancelled when nothing
+  // of it was received and marked delivery completed otherwise. In the caller's transaction; returns the PO lines it
+  // changed
+  async cancelOpen(scheduleLines: OrderedScheduleLine[]): Promise<ScheduleLinesChange> {
+    const changedLineIds: string[] = [];
+    for (const [purchaseOrderId, ofOrder] of Object.entries(_.groupBy(scheduleLines, 'purchaseOrderId'))) {
+      const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
+      this.assertCancellable(po);
+      const lineIds = _.uniq(ofOrder.map((scheduleLine) => scheduleLine.purchaseOrderItemId));
+      const lines = (await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id])).filter((line) =>
+        lineIds.includes(line.id),
+      );
+      const cancelled = await this.scheduleLinesService.cancelOpen(
+        lines,
+        new Set(ofOrder.map((scheduleLine) => scheduleLine.id)),
+      );
+      if (cancelled <= 0) continue;
+      for (const lineId of lineIds) await this.purchaseOrderItemsService.syncFromScheduleLines(lineId);
+      await this.closeIfNothingOpen(po.id);
+      changedLineIds.push(...lineIds);
+    }
+    return { purchaseOrderItemIds: changedLineIds, deletedOrderNumbers: [] };
+  }
+
+  // Takes a purchase's schedule lines off every PO they are open on: removed from drafts, cancelled on POs past their
+  // draft; schedule lines of cancelled or delivery-completed POs stay as they are. In the caller's transaction
+  async withdrawScheduleLines(scheduleLines: OrderedScheduleLine[]): Promise<ScheduleLinesChange> {
+    const drafted = scheduleLines.filter((scheduleLine) => scheduleLine.poStatus === PurchaseOrderStatusValues.DRAFT);
+    const open = scheduleLines.filter((scheduleLine) =>
+      PurchaseOrderingService.CANCELLABLE_STATUSES.includes(scheduleLine.poStatus),
+    );
+    const removed = await this.removeScheduleLines(drafted);
+    const cancelled = await this.cancelOpen(open);
+    return {
+      purchaseOrderItemIds: [...removed.purchaseOrderItemIds, ...cancelled.purchaseOrderItemIds],
+      deletedOrderNumbers: removed.deletedOrderNumbers,
+    };
+  }
+
+  // Moves a PO back to draft through the given change, first taking over a sibling draft the supplier got meanwhile for
+  // the same site and currency: the sibling is deleted before the PO becomes a draft and its lines then join the PO with
+  // their schedule lines, so there is never a second draft. In the caller's transaction; returns the change's result and
+  // the sibling's number when one was merged
+  async backToDraftMerging<T>(
+    po: Pick<PurchaseOrder, 'id' | 'siteId' | 'supplierId' | 'currencyCode'>,
+    toDraft: () => Promise<T>,
+  ): Promise<{ result: T; mergedNumber: string | null }> {
+    const key = { siteId: po.siteId, supplierId: po.supplierId, currencyCode: po.currencyCode };
+    await this.purchaseOrdersRepository.lockOpenDraft(key);
+    const sibling = await this.purchaseOrdersRepository.findOpenDraftForUpdate(key);
+    const isSibling = sibling !== undefined && sibling.id !== po.id;
+    const lines = isSibling ? await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([sibling.id]) : [];
+    const scheduleLines = _.groupBy(
+      await this.scheduleLinesService.findByLineIds(lines.map((line) => line.id)),
+      'purchaseOrderItemId',
+    );
+    if (isSibling)
+      await this.purchaseOrdersService.delete(await this.purchaseOrdersService.findDetailOrThrow(sibling.id));
+    const result = await toDraft();
+    if (!isSibling) return { result, mergedNumber: null };
+
+    const target = await this.purchaseOrdersService.findDetailOrThrow(po.id);
+    await this.purchaseOrderItemsService.addOrMergeLines(
+      target,
+      lines.map(
+        (line): OrderedPurchaseOrderLine => ({
+          inventoryItemId: line.inventoryItemId,
+          uomId: line.uomId,
+          unitPrice: line.unitPrice,
+          scheme: { buyQty: line.schemeBuyQty, freeQty: line.schemeFreeQty, hasScheme: line.hasScheme },
+          scheduleLines: (scheduleLines[line.id] ?? []).flatMap((scheduleLine) =>
+            scheduleLine.purchaseItemAllocationId
+              ? [
+                  {
+                    allocationId: scheduleLine.purchaseItemAllocationId,
+                    deliveryDate: this.notBefore(scheduleLine.deliveryDate, target.orderDate),
+                    uomQty: scheduleLine.uomQty,
+                    primaryUomQty: scheduleLine.primaryUomQty,
+                  },
+                ]
+              : [],
+          ),
+        }),
+      ),
+    );
+    await this.purchaseOrdersService.syncTotalAmount(po.id);
+    this.logger.log(`Merged draft ${sibling.poNumber} into PO ${target.poNumber}`);
+    return { result, mergedNumber: sibling.poNumber };
+  }
+
+  // Plans which open draft each supplier and currency of the allocations joins, or that a new one is made and whether it
+  // needs a rate into the legal entity's currency
+  async planDrafts(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderPlan[]> {
+    const groups = this.groupForDrafts(allocations, site.siteId);
+    return Promise.all(
+      groups.map(async (group) => {
+        const draft = await this.purchaseOrdersRepository.findOpenDraft(group.key);
+        return {
+          supplierId: group.key.supplierId,
+          currencyCode: group.key.currencyCode,
+          draft: draft ? { id: draft.id, poNumber: draft.poNumber } : null,
+          needsRate: draft === undefined && group.key.currencyCode !== site.leCurrencyCode,
+          allocationIds: group.allocations.map(({ allocation }) => allocation.id),
+        };
+      }),
+    );
+  }
+
+  // Returns what of an allocation is still to put on a PO, in primary units
+  openToOrder(allocation: OrderingAllocationRow): Decimal {
+    return this.allocationsService.openToOrder(allocation);
+  }
+
+  // Whether a purchase type orders through draft POs rather than being received or invoiced first
+  ordersFirst(purchaseType: OrderingAllocationRow['purchaseType']): boolean {
+    return purchaseType !== null && !DIRECT_PURCHASE_TYPES.includes(purchaseType);
+  }
+
+  // Rejects ordering in a currency other than the legal entity's without its rate, naming the currencies
+  assertRatesGiven(currencyCodes: string[], rates: Map<string, number>, leCurrencyCode: string): void {
+    const missing = _.uniq(currencyCodes).filter(
+      (currencyCode) => currencyCode !== leCurrencyCode && !rates.has(currencyCode),
+    );
+    if (missing.length === 0) return;
+    throw new BadRequestException({
+      label: 'Exchange Rate Required',
+      detail: `Enter how much 1 ${missing.join(', 1 ')} is in ${leCurrencyCode} to order in ${missing.join(' and ')}.`,
+      errors: [{ field: 'exchangeRates', message: `Rate for ${missing.join(', ')}` }],
+    });
+  }
+
+  // Returns today's date at the site, in its timezone when it is known
+  todayAt(siteTimezone?: string): string {
+    if (!siteTimezone) return formatISO(new Date(), { representation: 'date' });
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: siteTimezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  }
+
+  // Returns the calendar date of a date-time
+  dateOf(dateTime: string): string {
+    return formatISO(parseISO(dateTime), { representation: 'date' });
+  }
+
+  // Takes the given schedule lines off their draft POs, so their allocations are ready to order again: each line follows
+  // what is left on it, a line left without schedule lines goes and a draft left without lines is deleted. In the
+  // caller's transaction; returns the PO lines it changed and the drafts it deleted
+  async removeScheduleLines(scheduleLines: OrderedScheduleLine[]): Promise<ScheduleLinesChange> {
+    const change: ScheduleLinesChange = { purchaseOrderItemIds: [], deletedOrderNumbers: [] };
+    for (const [purchaseOrderId, ofOrder] of Object.entries(_.groupBy(scheduleLines, 'purchaseOrderId'))) {
+      const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
+      await this.scheduleLinesService.removeFromDraft(
+        po,
+        ofOrder.map((scheduleLine) => scheduleLine.id),
+      );
+      const lineIds = _.uniq(ofOrder.map((scheduleLine) => scheduleLine.purchaseOrderItemId));
+      await this.purchaseOrderItemsService.removeUnscheduledLines(po, lineIds);
+      const left = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
+      for (const line of left.filter((row) => lineIds.includes(row.id))) {
+        await this.purchaseOrderItemsService.syncFromScheduleLines(line.id);
+      }
+      change.purchaseOrderItemIds.push(...lineIds);
+      if (left.length === 0) {
+        await this.purchaseOrdersService.delete({ ...po, status: PurchaseOrderStatusValues.DRAFT });
+        change.deletedOrderNumbers.push(po.poNumber);
+        continue;
+      }
+      await this.purchaseOrdersService.syncTotalAmount(po.id);
+    }
+    return change;
+  }
+
+  // Deletes the confirmed POs a direct receipt or invoice drafted once no delivery, receipt or invoice line names them
+  // any more and none of their receipts is posted, freeing their allocations as their schedule lines go with their lines,
+  // in the caller's transaction
+  async removeEmptyDirectOrders(purchaseOrderIds: string[]): Promise<void> {
+    const unreferenced = await this.purchaseOrdersRepository.findUnreferencedIds(_.uniq(purchaseOrderIds));
+    for (const id of unreferenced) {
+      const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+      const isDirect =
+        po.status === PurchaseOrderStatusValues.CONFIRMED && DIRECT_PURCHASE_TYPES.includes(po.purchaseType);
+      if (!isDirect || po.hasPostedGoodsReceipt) continue;
+      await this.purchaseOrdersService.deleteUnused(po);
+    }
+  }
+
+  // Joins one supplier and currency's allocations onto its open draft PO under a lock, creating the draft when there is
+  // none, and returns it
+  private async joinDraft(
+    group: DraftGroup,
+    enrollment: PurchaseOrderEnrollmentSnapshot & { paymentTermId: string; leadTimes: Map<string, number> },
+    site: OrderingSite,
+  ): Promise<DraftOrderRef> {
+    await this.purchaseOrdersRepository.lockOpenDraft(group.key);
+    const existing = await this.purchaseOrdersRepository.findOpenDraftForUpdate(group.key);
+    const po =
+      existing ??
+      (await this.purchaseOrdersService.createForPurchase({
+        siteId: site.siteId,
+        supplierId: group.key.supplierId,
+        paymentTermId: enrollment.paymentTermId,
+        currencyCode: group.key.currencyCode,
+        exchangeRate: this.purchaseOrdersService.resolveExchangeRateOrThrow(
+          group.key.currencyCode,
+          site.leCurrencyCode,
+          site.exchangeRates?.get(group.key.currencyCode),
+        ),
+        orderDate: this.todayAt(site.siteTimezone),
+        status: PurchaseOrderStatusValues.DRAFT,
+        enrollment,
+      }));
+    if (existing) await this.purchaseOrdersService.refreshSnapshot(existing, enrollment);
+    await this.purchaseOrderItemsService.addOrMergeLines(
+      { ...po, hasPostedGoodsReceipt: false },
+      group.allocations.map(({ allocation, primaryUomQty }) => ({
+        inventoryItemId: allocation.inventoryItemId,
+        uomId: allocation.uomId,
+        unitPrice: this.allocationsRepository.requireUnitPrice(allocation),
+        scheme: this.schemeOf(allocation),
+        scheduleLines: [
+          {
+            allocationId: allocation.id,
+            deliveryDate: this.notBefore(
+              allocation.neededBy ??
+                this.dateAfter(
+                  po.orderDate,
+                  enrollment.leadTimes.get(SupplierItemsDomainService.leadTimeKey(allocation)) ?? 0,
+                ),
+              po.orderDate,
+            ),
+            uomQty: this.uomQtyOf(allocation, primaryUomQty),
+            primaryUomQty: primaryUomQty.toNumber(),
+          },
+        ],
+      })),
+    );
+    await this.purchaseOrdersService.syncTotalAmount(po.id);
+    this.logger.log(
+      `${existing ? 'Joined' : 'Created'} draft PO ${po.poNumber} with ${group.allocations.length} allocations`,
+    );
+    return {
+      id: po.id,
+      poNumber: po.poNumber,
+      supplierId: po.supplierId,
+      currencyCode: po.currencyCode,
+      isNew: !existing,
+    };
+  }
+
+  // Groups the allocations with quantity still to order by supplier and currency, in a fixed order so concurrent
+  // requests lock their drafts the same way round
+  private groupForDrafts(allocations: OrderingAllocationRow[], siteId: string): DraftGroup[] {
+    const open = allocations.flatMap((allocation): OpenAllocation[] => {
+      const primaryUomQty = this.openToOrder(allocation);
+      return primaryUomQty.gt(0) ? [{ allocation, primaryUomQty }] : [];
+    });
+    const byKey = _.groupBy(open, ({ allocation }) => `${allocation.supplierId}|${allocation.currencyCode}`);
+    return _.sortBy(Object.keys(byKey)).map((key) => {
+      const [{ allocation }] = byKey[key];
+      return {
+        key: { siteId, supplierId: allocation.supplierId, currencyCode: allocation.currencyCode },
+        allocations: byKey[key],
+      };
+    });
+  }
+
+  // Rejects cancelling schedule lines on a PO that is not past its draft and still open (409)
+  private assertCancellable(po: Pick<PurchaseOrder, 'poNumber' | 'status'>): void {
+    if (PurchaseOrderingService.CANCELLABLE_STATUSES.includes(po.status)) return;
+    throw new ConflictException({
+      label: 'Cannot Cancel',
+      detail: `"${po.poNumber}" is ${po.status}; only what is open on a PO waiting for approval, approved, sent or confirmed can be cancelled.`,
+    });
+  }
+
+  // Cancels a PO nothing of which is left open, or marks its delivery completed when something of it was received, in the
+  // caller's transaction
+  private async closeIfNothingOpen(purchaseOrderId: string): Promise<void> {
+    const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
+    const lines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
+    const scheduleLines = _.groupBy(
+      await this.scheduleLinesService.findByLineIds(lines.map((line) => line.id)),
+      'purchaseOrderItemId',
+    );
+    const isOpen = lines.some((line) => {
+      const due = (scheduleLines[line.id] ?? []).reduce(
+        (total, scheduleLine) =>
+          total.plus(new Decimal(scheduleLine.primaryUomQty).minus(scheduleLine.cancelledPrimaryQty)),
+        new Decimal(0),
+      );
+      return due.gt(line.receivedPrimaryQty);
+    });
+    if (isOpen) return;
+    const isReceived = lines.some((line) => new Decimal(line.receivedPrimaryQty).gt(0));
+    if (!isReceived) {
+      await this.purchaseOrdersService.changeStatus(po, PurchaseOrderStatusValues.CANCELLED);
+      return;
+    }
+    if (po.status !== PurchaseOrderStatusValues.CONFIRMED) return;
+    await this.purchaseOrdersService.completeDelivery(po);
+    await this.purchaseOrderItemsService.cancelRemaining(po.id);
+    await this.purchaseOrdersService.syncProgress([po.id]);
+  }
+
+  // Returns an allocation's scheme as a PO line takes it
+  private schemeOf(allocation: Pick<OrderingAllocationRow, 'schemeBuyQty' | 'schemeFreeQty' | 'hasScheme'>) {
+    return { buyQty: allocation.schemeBuyQty, freeQty: allocation.schemeFreeQty, hasScheme: allocation.hasScheme };
+  }
+
+  // Converts a primary quantity of an allocation to its unit at the allocation's own ratio
+  private uomQtyOf(
+    allocation: Pick<OrderingAllocationRow, 'uomQty' | 'primaryUomQty'>,
+    primaryUomQty: Decimal,
+  ): number {
+    return primaryUomQty
+      .times(allocation.uomQty)
+      .dividedBy(allocation.primaryUomQty)
+      .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
+      .toNumber();
+  }
+
+  // Returns the later of two dates
+  private notBefore(date: string, earliest: string): string {
+    return formatISO(max([parseISO(date), parseISO(earliest)]), { representation: 'date' });
+  }
+
+  // Returns the date a number of days after a date
+  private dateAfter(date: string, days: number): string {
+    return formatISO(addDays(parseISO(date), days), { representation: 'date' });
+  }
+}

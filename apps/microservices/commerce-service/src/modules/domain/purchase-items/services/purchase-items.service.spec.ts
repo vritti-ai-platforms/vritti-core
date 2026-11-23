@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import { PurchaseStatusValues } from '@/db/schema';
 import type { PurchaseItemRow } from '../repositories/purchase-items.repository';
 import { type ItemsPurchase, PurchaseItemsDomainService } from './purchase-items.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: 'OPEN' } as ItemsPurchase;
+const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: PurchaseStatusValues.OPEN } as ItemsPurchase;
 
 function item(id: string, allocatedPrimaryQty = '0'): PurchaseItemRow {
   return { id, inventoryItemName: `Item ${id}`, allocatedPrimaryQty } as PurchaseItemRow;
@@ -36,7 +37,7 @@ describe('PurchaseItemsDomainService.removeMany', () => {
   it('refuses once the purchase is no longer open', async () => {
     const { service, repository } = setup();
     await expect(
-      service.removeMany({ ...purchase, status: 'SUBMITTED' } as ItemsPurchase, [item('a')]),
+      service.removeMany({ ...purchase, status: PurchaseStatusValues.CANCELLED }, [item('a')]),
     ).rejects.toThrow();
     expect(repository.deleteManyOnPurchase).not.toHaveBeenCalled();
   });

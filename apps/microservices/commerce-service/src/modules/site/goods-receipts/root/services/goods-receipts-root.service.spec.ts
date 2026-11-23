@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { GoodsReceiptItemsDomainService } from '@domain/goods-receipts/services/goods-receipt-items.service';
 import type { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import type { DeliverablePurchaseOrderItemsRepository } from '@domain/inbound-deliveries/repositories/deliverable-purchase-order-items.repository';
 import {
@@ -11,10 +12,12 @@ import type {
 } from '@domain/inbound-deliveries/repositories/inbound-delivery-lines.repository';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import type { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { GoodsReceiptsService } from './goods-receipts-root.service';
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -26,7 +29,7 @@ const delivery = (overrides: Partial<InboundDeliveryRow> = {}): InboundDeliveryR
     legalEntityId: 'le-1',
     siteId: 'site-1',
     supplierId: 'sup-1',
-    purchaseId: null,
+    purchases: [],
     status: 'ARRIVED',
     source: 'ANNOUNCED',
     isEditable: true,
@@ -64,10 +67,13 @@ function setup(row: InboundDeliveryRow, lines: DeliveryLineReceivability[]) {
   const service = new GoodsReceiptsService(
     { runInTransaction: (fn: () => Promise<unknown>) => fn() } as unknown as PrimaryDatabaseService,
     { createDraft } as unknown as GoodsReceiptsDomainService,
+    {} as GoodsReceiptItemsDomainService,
     deliveriesService,
     deliveryLinesService,
     { assertPurchasable: jest.fn() } as unknown as SupplierEnrollmentsDomainService,
     {} as PurchasesDomainRepository,
+    {} as PurchaseOrdersDomainService,
+    {} as PurchaseOrderingService,
   );
   return { service, createDraft };
 }
@@ -114,9 +120,10 @@ describe('GoodsReceiptsService.createFromDelivery', () => {
   });
 
   it('refuses a delivery a purchase created', async () => {
-    const { service } = setup(delivery({ source: 'GOODS_RECEIPT', purchaseId: 'pur-1', isEditable: false }), [
-      deliveryLine(),
-    ]);
+    const { service } = setup(
+      delivery({ source: 'GOODS_RECEIPT', purchases: [{ id: 'pur-1', purchaseNumber: 'PUR-1' }], isEditable: false }),
+      [deliveryLine()],
+    );
     await expect(service.createFromDelivery(dto)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Cannot Receive' }),
     });

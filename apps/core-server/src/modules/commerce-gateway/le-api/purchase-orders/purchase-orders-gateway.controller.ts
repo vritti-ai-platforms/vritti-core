@@ -1,3 +1,4 @@
+import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import type { GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/response/goods-receipt-table-response.dto';
 import type { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
 import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/add-purchase-order-item.dto';
@@ -5,6 +6,8 @@ import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dt
 import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { LeCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/le-create-purchase-order.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
+import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
+import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
@@ -12,13 +15,14 @@ import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/reque
 import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import type { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
-import type { LePurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-response.dto';
+import type { LePurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-detail-response.dto';
 import type { LePurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-table-response.dto';
 import type { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
 import type { PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import type { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
 import type { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
+import type { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
 import type { PurchaseOrderInvoiceSummaryResponseDto } from '@commerce/supplier-invoices/dto/response/purchase-order-invoice-summary-response.dto';
 import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
 import {
@@ -39,6 +43,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { LE_GOODS_RECEIPTS } from '@vritti/commerce-permissions/goods-receipts';
 import { LE_PURCHASE_ORDERS } from '@vritti/commerce-permissions/purchase-orders';
 import type { FastifyReply } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
@@ -46,6 +51,9 @@ import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
   ApiAddItem,
+  ApiApprove,
+  ApiBackToDraft,
+  ApiCancelScheduleLine,
   ApiChangeExchangeRate,
   ApiChangeSupplier,
   ApiCompleteDelivery,
@@ -62,8 +70,13 @@ import {
   ApiFindProblems,
   ApiFindPurchaseOrderCounts,
   ApiFindPurchaseOrderInvoicesSummary,
+  ApiFindScheduleLines,
   ApiGetTable,
+  ApiReceive,
+  ApiReject,
   ApiRemoveItem,
+  ApiRemoveScheduleLine,
+  ApiSend,
   ApiSendEmail,
   ApiSetConversionRate,
   ApiUpdateItem,
@@ -106,6 +119,19 @@ export class LePurchaseOrdersGatewayController {
     return this.service.addItem(id, dto);
   }
 
+  // Drafts a goods receipt of a confirmed purchase order's open lines through a delivery created behind it
+  @Post(':id/receive')
+  @RequirePermission(LE_GOODS_RECEIPTS.add)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiReceive()
+  receive(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ReceivePurchaseOrderDto,
+  ): Promise<CreateResponseDto<CreatedGoodsReceiptResponseDto>> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/receive`);
+    return this.service.receive(id, dto);
+  }
+
   // Updates a line of a purchase order
   @Patch(':id/items/:itemId')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
@@ -137,7 +163,7 @@ export class LePurchaseOrdersGatewayController {
     return this.service.updateTaxDate(id, dto);
   }
 
-  // Moves a purchase order along its manual workflow
+  // Confirms or cancels a purchase order
   @Patch(':id/status')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
@@ -180,6 +206,65 @@ export class LePurchaseOrdersGatewayController {
     return this.service.setConversionRate(id, dto);
   }
 
+  // Sends a draft purchase order, for approval first when its supplier's enrollment asks for it, or an approved one
+  @Post(':id/send')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSend()
+  send(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/send`);
+    return this.service.send(id);
+  }
+
+  // Approves a purchase order waiting for approval
+  @Post(':id/approve')
+  @RequirePermission(LE_PURCHASE_ORDERS.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiApprove()
+  approve(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/approve`);
+    return this.service.approve(id);
+  }
+
+  // Rejects a purchase order waiting for approval back to draft with a reason
+  @Post(':id/reject')
+  @RequirePermission(LE_PURCHASE_ORDERS.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiReject()
+  reject(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RejectPurchaseOrderDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/reject`);
+    return this.service.reject(id, dto);
+  }
+
+  // Moves an approved purchase order back to draft so it can be changed
+  @Post(':id/back-to-draft')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiBackToDraft()
+  backToDraft(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/back-to-draft`);
+    return this.service.backToDraft(id);
+  }
+
+  // Cancels what a schedule line of a purchase order past its draft still has open
+  @Post(':id/items/:itemId/schedule-lines/:scheduleLineId/cancel')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiCancelScheduleLine()
+  cancelScheduleLine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Param('scheduleLineId', new ParseUUIDPipe()) scheduleLineId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `POST /commerce-api/le/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}/cancel`,
+    );
+    return this.service.cancelScheduleLine(id, itemId, scheduleLineId);
+  }
+
   // Marks a purchase order delivery completed — no further receipts expected
   @Patch(':id/complete-delivery')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
@@ -199,11 +284,11 @@ export class LePurchaseOrdersGatewayController {
     return this.service.sendEmail(id, dto);
   }
 
-  // Returns one purchase order with its site named
+  // Returns one purchase order with its site named, its approval history and what the user may do with its approval
   @Get(':id')
   @RequirePermission(LE_PURCHASE_ORDERS.view)
   @ApiFindById()
-  findById(@Param('id') id: string, @OrgId() orgId: string): Promise<LePurchaseOrderResponseDto> {
+  findById(@Param('id') id: string, @OrgId() orgId: string): Promise<LePurchaseOrderDetailResponseDto> {
     this.logger.log(`GET /commerce-api/le/purchase-orders/${id}`);
     return this.service.findById(id, orgId);
   }
@@ -294,6 +379,18 @@ export class LePurchaseOrdersGatewayController {
     return this.service.findItemIds(id);
   }
 
+  // Returns the schedule lines of a purchase order line with the purchases they order for and how far each is filled
+  @Get(':id/items/:itemId/schedule-lines')
+  @RequirePermission(LE_PURCHASE_ORDERS.view)
+  @ApiFindScheduleLines()
+  findScheduleLines(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+  ): Promise<PurchaseOrderScheduleLineResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/purchase-orders/${id}/items/${itemId}/schedule-lines`);
+    return this.service.findScheduleLines(id, itemId);
+  }
+
   // Returns the flags raised on a purchase order's receipts and the open holds on its invoice lines, grouped by order line
   @Get(':id/problems')
   @RequirePermission(LE_PURCHASE_ORDERS.view)
@@ -337,5 +434,18 @@ export class LePurchaseOrdersGatewayController {
   removeItem(@Param('id') id: string, @Param('itemId') itemId: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/le/purchase-orders/${id}/items/${itemId}`);
     return this.service.removeItem(id, itemId);
+  }
+
+  // Takes a schedule line off a draft purchase order
+  @Delete(':id/items/:itemId/schedule-lines/:scheduleLineId')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @ApiRemoveScheduleLine()
+  removeScheduleLine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Param('scheduleLineId', new ParseUUIDPipe()) scheduleLineId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/le/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}`);
+    return this.service.removeScheduleLine(id, itemId, scheduleLineId);
   }
 }

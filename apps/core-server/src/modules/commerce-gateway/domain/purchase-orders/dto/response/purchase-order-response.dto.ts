@@ -1,8 +1,27 @@
+import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
+import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
-export const PURCHASE_ORDER_STATUSES = ['DRAFT', 'SENT', 'CONFIRMED', 'DELIVERY_COMPLETED', 'CANCELLED'] as const;
+export const PURCHASE_ORDER_STATUSES = [
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'SENT',
+  'CONFIRMED',
+  'DELIVERY_COMPLETED',
+  'CANCELLED',
+] as const;
 export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
+export const PurchaseOrderStatusValues = {
+  DRAFT: 'DRAFT',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  APPROVED: 'APPROVED',
+  SENT: 'SENT',
+  CONFIRMED: 'CONFIRMED',
+  DELIVERY_COMPLETED: 'DELIVERY_COMPLETED',
+  CANCELLED: 'CANCELLED',
+} as const satisfies Record<PurchaseOrderStatus, PurchaseOrderStatus>;
 
 export const PURCHASE_ORDER_RECEIPT_STATUSES = ['NOT_RECEIVED', 'PARTIAL', 'RECEIVED'] as const;
 export type PurchaseOrderReceiptStatus = (typeof PURCHASE_ORDER_RECEIPT_STATUSES)[number];
@@ -47,11 +66,11 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ description: "Payment term, from the supplier's enrollment at the order's site" })
   paymentTermId: string;
 
-  @ApiPropertyOptional({ description: 'Purchase that created the order', type: String, nullable: true })
-  purchaseId: string | null;
-
-  @ApiPropertyOptional({ description: 'Number of that purchase', type: String, nullable: true })
-  purchaseNumber: string | null;
+  @ApiProperty({
+    type: [PurchaseReferenceResponseDto],
+    description: 'Purchases whose allocations are scheduled on its lines; empty for a manual order',
+  })
+  purchases: PurchaseReferenceResponseDto[];
 
   @ApiProperty({ description: "PO currency code (ISO 4217) — one of the supplier's currencies", example: 'USD' })
   currencyCode: string;
@@ -92,6 +111,40 @@ export class PurchaseOrderResponseDto {
     description: 'True once a goods receipt of the PO is posted; its supplier, prices and rates are then locked',
   })
   hasPostedGoodsReceipt: boolean;
+
+  @ApiProperty({ description: "Purchase type copied from the supplier's enrollment at the site", enum: PURCHASE_TYPES })
+  purchaseType: PurchaseType;
+
+  @ApiProperty({ description: "Whether the supplier's enrollment asked for approval when the order was last sent" })
+  approvalEnabled: boolean;
+
+  @ApiProperty({ description: "Whether the supplier's enrollment asks for a quality check of its receipts" })
+  qualityCheckEnabled: boolean;
+
+  @ApiPropertyOptional({ description: 'User who last asked to send the order', type: String, nullable: true })
+  sendRequestedBy: string | null;
+
+  @ApiPropertyOptional({
+    description: 'ISO timestamp the order was last asked to be sent',
+    type: String,
+    nullable: true,
+  })
+  sendRequestedAt: string | null;
+
+  @ApiPropertyOptional({ description: 'User who approved the order', type: String, nullable: true })
+  approvedBy: string | null;
+
+  @ApiPropertyOptional({ description: 'ISO timestamp the order was approved', type: String, nullable: true })
+  approvedAt: string | null;
+
+  @ApiPropertyOptional({ description: 'Why the order was last rejected', type: String, nullable: true })
+  rejectionReason: string | null;
+
+  @ApiPropertyOptional({ description: 'User who last rejected the order', type: String, nullable: true })
+  rejectedBy: string | null;
+
+  @ApiPropertyOptional({ description: 'ISO timestamp the order was last rejected', type: String, nullable: true })
+  rejectedAt: string | null;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;

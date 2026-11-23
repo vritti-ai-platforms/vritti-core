@@ -21,8 +21,8 @@ interface PurchasingTabProps {
   siteLabel: string;
 }
 
-// How every purchase leg with the supplier at the site runs — copied onto a leg when it is submitted, so later edits
-// never change a leg in flight
+// How purchasing from the supplier at the site runs — copied onto a PO when it is made, so later edits never change a
+// PO in flight
 export const PurchasingTab: React.FC<PurchasingTabProps> = ({
   binding,
   enrollmentKey,

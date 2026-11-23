@@ -1,26 +1,26 @@
 import { GoodsReceiptItemsDomainService } from '@domain/goods-receipts/services/goods-receipt-items.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
+import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
 import type { PurchaseOrderDto } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
+import { PurchaseOrderDetailDto } from '@domain/purchase-orders/dto/entity/purchase-order-detail.dto';
 import type { ChangePurchaseOrderExchangeRateDto } from '@domain/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import type { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import type { CreatePurchaseOrderDto } from '@domain/purchase-orders/dto/request/create-purchase-order.dto';
 import type { SetPurchaseOrderConversionRateDto } from '@domain/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
 import type { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
-import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
+import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { SupplierInvoiceHoldsDomainService } from '@domain/supplier-invoices/services/supplier-invoice-holds.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseOrderStatusValues, type Supplier } from '@/db/schema';
+import type { Supplier } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
-import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
 
 export interface PurchaseOrderSite {
@@ -40,44 +40,45 @@ export class PurchaseOrdersService {
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
     private readonly supplierInvoiceHoldsService: SupplierInvoiceHoldsDomainService,
-    private readonly purchasesRepository: PurchasesDomainRepository,
+    private readonly purchaseOrdersRepository: PurchaseOrdersDomainRepository,
+    private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly purchaseProgressService: PurchaseProgressService,
-    private readonly purchasingRulesService: PurchasingRulesService,
   ) {}
 
-  // Creates a PO at a site the supplier may be purchased from, in one of the supplier's currencies, on the payment term
-  // of the supplier's enrollment at the site
+  // Creates a draft PO at a site the supplier may be purchased from, in one of the supplier's currencies, on the payment
+  // term of the supplier's enrollment at the site; refused while the supplier already has a draft there in that currency
   async create(dto: CreatePurchaseOrderDto, site: PurchaseOrderSite): Promise<CreateResponseDto<PurchaseOrderDto>> {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
     await this.supplierEnrollmentsService.assertPurchasable(supplier.id, site.siteId);
     const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId);
     const currencyCode = dto.currencyCode ?? supplier.currencyCode;
     this.assertTradesIn(supplier, currencyCode);
+    this.purchaseOrdersService.assertNoOtherDraft(
+      await this.purchaseOrdersRepository.findOpenDraft({
+        siteId: enrollment.siteId,
+        supplierId: supplier.id,
+        currencyCode,
+      }),
+    );
 
     this.logger.log(`purchaseOrders.create — supplier: ${supplier.id}, currency: ${currencyCode}`);
-    return this.purchaseOrdersService.create(dto, { ...site, currencyCode, paymentTermId: enrollment.paymentTermId });
+    return this.purchaseOrdersService.create(dto, {
+      ...site,
+      currencyCode,
+      paymentTermId: enrollment.paymentTermId,
+      enrollment,
+    });
   }
 
-  // Moves a PO along its workflow; a purchase's PO is not cancelled here, confirming one tells its purchase, and sending
-  // one needs every line set up for the supplier where the site's rules require it and records what it ordered when the
-  // site updates supplier items from its orders, all in one transaction
+  // Confirms or cancels a PO and tells the purchases its lines are scheduled for, in one transaction; what a cancelled
+  // PO held of their allocations is ready to order again. Sending goes through the approval service
   async updateStatus(dto: UpdatePurchaseOrderStatusDto): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
-    if (dto.status === PurchaseOrderStatusValues.CANCELLED) this.assertNotPartOfPurchase(po);
-    const lines =
-      dto.status === PurchaseOrderStatusValues.SENT ? await this.itemsService.findRowsByPurchaseOrderIds([po.id]) : [];
-    await this.purchasingRulesService.assertSourced(po.supplierId, po.siteId, lines, 'status');
+    const notifiesPurchases = po.purchases.length > 0;
+    const lines = notifiesPurchases ? await this.itemsService.findRowsByPurchaseOrderIds([po.id]) : [];
     return this.database.runInTransaction(async () => {
       const result = await this.purchaseOrdersService.changeStatus(po, dto.status);
-      if (po.purchaseId && dto.status === PurchaseOrderStatusValues.CONFIRMED) {
-        await this.purchaseProgressService.notifyDocument(po.purchaseId, po.supplierId);
-      }
-      if (dto.status === PurchaseOrderStatusValues.SENT) {
-        await this.purchasingRulesService.recordSentOrder(
-          { siteId: po.siteId, supplierId: po.supplierId, poNumber: po.poNumber, orderDate: po.orderDate },
-          lines,
-        );
-      }
+      if (notifiesPurchases) await this.purchaseProgressService.notifyOrderLines(lines.map((line) => line.id));
       return result;
     });
   }
@@ -95,13 +96,24 @@ export class PurchaseOrdersService {
     };
   }
 
-  // Moves a draft PO to another supplier its site may purchase from, on that supplier's payment term at the site
+  // Moves a draft PO no purchase's allocation is scheduled on to another supplier its site may purchase from, on that
+  // supplier's payment term at the site; refused while that supplier already has a draft there in the PO's currency
   async changeSupplier(dto: ChangePurchaseOrderSupplierDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
-    this.assertNotPartOfPurchase(po);
+    if (await this.scheduleLinesService.hasAllocationLines(po.id)) {
+      throw new ConflictException({
+        label: 'Cannot Change Supplier',
+        detail: `"${po.poNumber}" orders what purchases released for this supplier; remove those lines first.`,
+      });
+    }
     const supplier = await this.suppliersService.findWithPartyOrThrow(dto.supplierId);
     await this.supplierEnrollmentsService.assertPurchasable(supplier.id, po.siteId);
     const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId);
+    const currencyCode = supplier.currencyCodes.includes(po.currencyCode) ? po.currencyCode : supplier.currencyCode;
+    this.purchaseOrdersService.assertNoOtherDraft(
+      await this.purchaseOrdersRepository.findOpenDraft({ siteId: po.siteId, supplierId: supplier.id, currencyCode }),
+      po.id,
+    );
 
     return this.purchaseOrdersService.changeSupplier(
       po,
@@ -120,7 +132,6 @@ export class PurchaseOrdersService {
   // Sets the rate from another of the supplier's currencies into the PO currency and converts its lines in it again
   async setConversionRate(dto: SetPurchaseOrderConversionRateDto): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
-    this.assertNotPartOfPurchase(po);
     const supplier = await this.suppliersService.findByIdOrThrow(po.supplierId);
     this.assertTradesIn(supplier, dto.currencyCode);
 
@@ -137,24 +148,26 @@ export class PurchaseOrdersService {
     };
   }
 
-  // Changes a foreign-currency PO's rate into the legal entity's currency; a purchase's PO keeps the rate it was ordered at
+  // Changes a foreign-currency PO's rate into the legal entity's currency
   async changeExchangeRate(
     dto: ChangePurchaseOrderExchangeRateDto,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
-    this.assertNotPartOfPurchase(po);
     return this.purchaseOrdersService.changeExchangeRate(po, dto.exchangeRate, leCurrencyCode);
   }
 
-  // Marks a confirmed PO delivery completed: its lines cancel what they still had to receive and its statuses follow, in one transaction
+  // Marks a confirmed PO delivery completed: its lines and schedule lines cancel what they still had to receive, its
+  // statuses follow and the purchases it is scheduled for are told, in one transaction
   async completeDelivery(id: string): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
     this.purchaseOrdersService.assertDeliveryCompletable(po);
+    const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     const cancelledLines = await this.database.runInTransaction(async () => {
       await this.purchaseOrdersService.completeDelivery(po);
       const count = await this.itemsService.cancelRemaining(po.id);
       await this.purchaseOrdersService.syncProgress([po.id]);
+      await this.purchaseProgressService.notifyOrderLines(lines.map((line) => line.id));
       return count;
     });
     this.logger.log(`purchaseOrders.completeDelivery — ${po.poNumber}, lines cancelled: ${cancelledLines}`);
@@ -162,6 +175,18 @@ export class PurchaseOrdersService {
       success: true,
       message: `Purchase order "${po.poNumber}" marked delivery completed; ${pluralize('line', cancelledLines, true)} cancelled what was left to receive.`,
     };
+  }
+
+  // Returns one PO with what the user may do with its approval: approve as one of its supplier's enrollment approvers
+  // at the site who did not ask to send it, reject as any of them
+  async findById(id: string, userId: string | null, leCurrencyCode: string): Promise<PurchaseOrderDetailDto> {
+    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const enrollment = await this.supplierEnrollmentsService.findPurchasingSnapshot(po.supplierId, po.siteId);
+    const approvers = { userId, approverUserIds: enrollment?.approverUserIds ?? [] };
+    return PurchaseOrderDetailDto.fromDetail(po, leCurrencyCode, {
+      canApprove: this.purchaseOrdersService.mayApprove(po, approvers),
+      canReject: this.purchaseOrdersService.isApprover(approvers),
+    });
   }
 
   // Gathers the flags raised on a PO's receipts and the open holds on its invoices, grouped by order line
@@ -172,16 +197,15 @@ export class PurchaseOrdersService {
     return PurchaseOrderProblemsDto.from(receiptItems, holds);
   }
 
-  // Deletes a draft PO that no purchase created
+  // Deletes a draft PO; what it held of purchases' allocations is ready to order again and the purchases are told, in one
+  // transaction
   async delete(id: string): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
-    this.assertNotPartOfPurchase(po);
-    return this.purchaseOrdersService.delete(po);
-  }
-
-  // Rejects a change to a PO a purchase created; it is ordered from its approved allocations (409)
-  private assertNotPartOfPurchase(po: Pick<PurchaseOrderRow, 'poNumber' | 'purchaseNumber'>): void {
-    this.purchasesRepository.assertNotPartOfPurchase(`Purchase order "${po.poNumber}"`, [po.purchaseNumber]);
+    return this.database.runInTransaction(async () => {
+      const result = await this.purchaseOrdersService.delete(po);
+      await this.purchaseProgressService.notifyPurchases(po.purchases.map((purchase) => purchase.id));
+      return result;
+    });
   }
 
   // Rejects a currency the supplier does not trade in

@@ -15,7 +15,6 @@ import {
   type QuotingScope,
 } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
-import { PurchaseSuppliersDomainService } from '@domain/purchase-suppliers/services/purchase-suppliers.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio.dto';
@@ -58,7 +57,6 @@ export class PurchasesItemsService {
     private readonly itemsService: PurchaseItemsDomainService,
     private readonly purchaseItemsRepository: PurchaseItemsDomainRepository,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
-    private readonly legsService: PurchaseSuppliersDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly inventoryItemSitesService: InventoryItemSitesDomainService,
     private readonly purchaseQuotationsService: PurchasesQuotationsService,
@@ -386,23 +384,17 @@ export class PurchasesItemsService {
     };
   }
 
-  // Shapes the allocations of the given items with the supplier and state of each one's leg and whether it may change
+  // Shapes the allocations of the given items with their supplier, where each stands and whether it may change
   private async describeAllocations(
     purchase: PurchaseRow,
     purchaseItemIds: string[],
   ): Promise<PurchaseSourcingAllocationDto[]> {
-    const [allocations, legs] = await Promise.all([
-      this.allocationsService.findByItemIds(purchaseItemIds),
-      this.legsService.findByPurchaseId(purchase.id),
-    ]);
-    const legsById = _.keyBy(legs, 'id');
-    return allocations.map((allocation) => {
-      const leg = legsById[allocation.purchaseSupplierId];
-      return PurchaseSourcingAllocationDto.fromAllocation(
+    const allocations = await this.allocationsService.findByItemIds(purchaseItemIds);
+    return allocations.map((allocation) =>
+      PurchaseSourcingAllocationDto.fromAllocation(
         allocation,
-        leg,
-        this.allocationsService.isEditable(purchase, leg),
-      );
-    });
+        this.allocationsService.isEditable(purchase, allocation),
+      ),
+    );
   }
 }

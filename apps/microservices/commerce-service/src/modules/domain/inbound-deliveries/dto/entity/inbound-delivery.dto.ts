@@ -1,4 +1,4 @@
-import type { InboundDeliverySource, InboundDeliveryStatus } from '@/db/schema';
+import type { InboundDeliverySource, InboundDeliveryStatus, PurchaseRef } from '@/db/schema';
 import type { InboundDeliveryRow } from '../../repositories/inbound-deliveries.repository';
 
 export class InboundDeliveryDto {
@@ -8,8 +8,7 @@ export class InboundDeliveryDto {
   siteId: string;
   supplierId: string;
   supplierName: string;
-  purchaseId: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   status: InboundDeliveryStatus;
   source: InboundDeliverySource;
   expectedDeliveryDate: string;
@@ -37,8 +36,7 @@ export class InboundDeliveryDto {
     dto.siteId = row.siteId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
-    dto.purchaseId = row.purchaseId;
-    dto.purchaseNumber = row.purchaseNumber;
+    dto.purchases = row.purchases;
     dto.status = row.status;
     dto.source = row.source;
     dto.expectedDeliveryDate = row.expectedDeliveryDate;

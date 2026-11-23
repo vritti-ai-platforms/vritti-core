@@ -7,7 +7,7 @@ import type React from 'react';
 import type { PurchaseDetail, PurchaseItemTableRow, PurchaseSourcingAllocation } from '@/schemas/purchases';
 import type { PurchasesBinding } from '../../bindings';
 import { EditAllocationDialog } from '../../forms/EditAllocationDialog';
-import { purchaseLegState } from '../../purchaseState';
+import { allocationLockTip, allocationState } from '../../purchaseState';
 
 interface PurchaseItemAllocationsProps {
   binding: PurchasesBinding;
@@ -17,10 +17,8 @@ interface PurchaseItemAllocationsProps {
   readOnly: boolean;
 }
 
-const LOCKED_TIP = 'Locked — the supplier has left sourcing';
-
-// An item's allocations: the supplier and its leg's state, the ordering unit and quantity, the price and the quotation
-// it came from; editable while its supplier is in sourcing, and only a record once the purchase is closed
+// An item's allocations: the supplier and where its allocation stands, the ordering unit and quantity, the price and the
+// quotation it came from; editable until the item is released, and only a record once the purchase is closed
 export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = ({
   binding,
   purchase,
@@ -30,6 +28,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
 }) => {
   const fmt = useFormatters();
   const removeMutation = binding.useRemoveAllocation();
+  const lockTip = allocationLockTip(purchase);
   if (allocations.length === 0) {
     return (
       <Typography variant="caption" intent="muted">
@@ -42,9 +41,8 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
     <div className="flex flex-col gap-2">
       {allocations.map((allocation) => (
         <div key={allocation.id} className="flex flex-wrap items-center gap-2">
-          <Badge variant={purchaseLegState({ step: allocation.legStep, status: allocation.legStatus }).variant}>
-            {allocation.supplierName}
-          </Badge>
+          <Badge variant="outline">{allocation.supplierName}</Badge>
+          <Badge variant={allocationState(allocation).variant}>{allocationState(allocation).label}</Badge>
           <span className="font-mono text-sm">
             {`${fmt.number(allocation.uomQty).primary} ${allocation.uomSymbol} = ${fmt.number(allocation.primaryUomQty).primary} ${item.primaryUomSymbol}`}
           </span>
@@ -63,7 +61,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                   label: 'Edit',
                   permission: binding.permissions.edit,
                   disabled: !allocation.isEditable,
-                  disabledTip: LOCKED_TIP,
+                  disabledTip: lockTip,
                   dialog: {
                     title: 'Edit Allocation',
                     description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
@@ -87,7 +85,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                   variant: 'destructive',
                   permission: binding.permissions.edit,
                   disabled: !allocation.isEditable,
-                  disabledTip: LOCKED_TIP,
+                  disabledTip: lockTip,
                   confirm: {
                     title: `Remove ${allocation.supplierName}'s allocation?`,
                     description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,

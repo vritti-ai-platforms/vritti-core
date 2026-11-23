@@ -1,5 +1,17 @@
-import { and, eq, gte, isNull, lte, notInArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type AnyPgColumn, QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  and,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
+import { type AnyPgColumn, alias, QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   GoodsReceiptStatusValues,
   InboundDeliveryStatusValues,
@@ -13,9 +25,11 @@ import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import { parties } from './parties';
 import { purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItems } from './purchase-items';
+import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
-import { purchaseSuppliers } from './purchase-suppliers';
+import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
+import { supplierEnrollments } from './supplier-enrollments';
 import { supplierInvoiceLines, supplierInvoices } from './supplier-invoices';
 import { supplierQuotationItems, supplierQuotationSites, supplierQuotations } from './supplier-quotations';
 import { suppliers } from './suppliers';
@@ -28,14 +42,36 @@ const liveOrder = notInArray(purchaseOrders.status, [
   PurchaseOrderStatusValues.REJECTED,
 ]);
 
-// Sums an amount over the PO lines the outer item's allocations became
-const overOrderLines = (amount: SQL, where?: SQL) =>
-  sql<number>`(${new QueryBuilder()
-    .select({ total: sql`coalesce(sum(${amount}), 0)` })
-    .from(purchaseItemAllocations)
-    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseItemAllocations.purchaseOrderItemId))
-    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
-    .where(and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), where))})`.mapWith(Number);
+const DRAFTED_ORDER_STATUSES = [PurchaseOrderStatusValues.DRAFT];
+
+const AWAITING_APPROVAL_ORDER_STATUSES = [
+  PurchaseOrderStatusValues.PENDING_APPROVAL,
+  PurchaseOrderStatusValues.APPROVED,
+];
+
+const SENT_ORDER_STATUSES = [
+  PurchaseOrderStatusValues.SENT,
+  PurchaseOrderStatusValues.CONFIRMED,
+  PurchaseOrderStatusValues.DELIVERY_COMPLETED,
+];
+
+const itemScheduleLines = alias(purchaseOrderScheduleLines, 'item_schedule_lines');
+const itemAllocations = alias(purchaseItemAllocations, 'item_allocations');
+
+export interface ScheduleLineFillColumns {
+  lineId: SQL;
+  deliveryDate: SQL;
+  id: SQL;
+  due: SQL;
+}
+
+// Spreads an amount of a PO line over its schedule lines earliest delivery date first (ties by id), each up to what it
+// is due; what is left over (free goods, over-delivery) stays on the line. A window, so the rows must hold every
+// schedule line of the line; fillScheduleLines in the schedule lines service is its twin
+export function scheduleLineFill(lineAmount: SQL, scheduleLine: ScheduleLineFillColumns): SQL {
+  const dueBefore = sql`coalesce(sum(${scheduleLine.due}) over (partition by ${scheduleLine.lineId} order by ${scheduleLine.deliveryDate}, ${scheduleLine.id} rows between unbounded preceding and 1 preceding), 0)`;
+  return sql`least(${scheduleLine.due}, greatest(${lineAmount} - ${dueBefore}, 0))`;
+}
 
 // What the outer PO line's open deliveries carry that posted receipts have not yet accepted
 const inTransitOnOrderLine = () => {
@@ -66,8 +102,169 @@ const inTransitOnOrderLine = () => {
     )})`;
 };
 
+// Every schedule line of the PO lines the outer purchase item's allocations are scheduled on, with its allocation, its PO
+// number and what of its line it accounts for: ordered once its PO is sent, drafted or awaiting approval before. A line
+// scheduled once gives its one schedule line the line's own numbers (free goods and over-delivery included); a line
+// scheduled several times spreads received, on its way and invoiced over them earliest first, keeping free goods and
+// over-delivery on the line
+const scheduleLineProgress = () => {
+  const amounts = new QueryBuilder()
+    .select({
+      id: sql<string>`${purchaseOrderScheduleLines.id}`.as('schedule_line_id'),
+      lineId: sql<string>`${purchaseOrderScheduleLines.purchaseOrderItemId}`.as('line_id'),
+      deliveryDate: sql<string>`${purchaseOrderScheduleLines.deliveryDate}`.as('delivery_date'),
+      allocationId: sql<string | null>`${purchaseOrderScheduleLines.purchaseItemAllocationId}`.as('allocation_id'),
+      purchaseItemId: sql<string | null>`${purchaseItemAllocations.purchaseItemId}`.as('purchase_item_id'),
+      isLive: sql<boolean>`${liveOrder}`.as('is_live'),
+      isSent: sql<boolean>`${inArray(purchaseOrders.status, SENT_ORDER_STATUSES)}`.as('is_sent'),
+      isDrafted: sql<boolean>`${inArray(purchaseOrders.status, DRAFTED_ORDER_STATUSES)}`.as('is_drafted'),
+      isAwaitingApproval: sql<boolean>`${inArray(purchaseOrders.status, AWAITING_APPROVAL_ORDER_STATUSES)}`.as(
+        'is_awaiting_approval',
+      ),
+      poNumber: sql<string>`${purchaseOrders.poNumber}`.as('po_number'),
+      due: sql<number>`${purchaseOrderScheduleLines.primaryUomQty} - ${purchaseOrderScheduleLines.cancelledPrimaryQty}`.as(
+        'due',
+      ),
+      lineOrdered:
+        sql<number>`${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty}`.as(
+          'line_ordered',
+        ),
+      lineReceived: sql<number>`${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}`.as(
+        'line_received',
+      ),
+      lineInTransit: sql<number>`${inTransitOnOrderLine()}`.as('line_in_transit'),
+      lineInvoiced: sql<number>`${purchaseOrderItems.invoicedPrimaryQty}`.as('line_invoiced'),
+    })
+    .from(purchaseOrderScheduleLines)
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .leftJoin(
+      purchaseItemAllocations,
+      eq(purchaseItemAllocations.id, purchaseOrderScheduleLines.purchaseItemAllocationId),
+    )
+    .where(
+      sql`exists (${new QueryBuilder()
+        .select({ one: sql`1` })
+        .from(itemScheduleLines)
+        .innerJoin(itemAllocations, eq(itemAllocations.id, itemScheduleLines.purchaseItemAllocationId))
+        .where(
+          and(
+            eq(itemScheduleLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
+            eq(itemAllocations.purchaseItemId, purchaseItems.id),
+          ),
+        )})`,
+    )
+    .as('schedule_line_amounts');
+  const columns = {
+    lineId: sql`${amounts.lineId}`,
+    deliveryDate: sql`${amounts.deliveryDate}`,
+    id: sql`${amounts.id}`,
+    due: sql`${amounts.due}`,
+  };
+  const isOnlyScheduleLine = sql`count(*) over (partition by ${amounts.lineId}) = 1`;
+  const share = (lineAmount: SQL) =>
+    sql`case when ${isOnlyScheduleLine} then ${lineAmount} else ${scheduleLineFill(lineAmount, columns)} end`;
+  return new QueryBuilder()
+    .select({
+      allocationId: sql<string | null>`${amounts.allocationId}`.as('allocation_id'),
+      purchaseItemId: sql<string | null>`${amounts.purchaseItemId}`.as('purchase_item_id'),
+      poNumber: sql<string>`${amounts.poNumber}`.as('po_number'),
+      isLive: sql<boolean>`${amounts.isLive}`.as('is_live'),
+      ordered:
+        sql<number>`case when not ${amounts.isSent} then 0 when ${isOnlyScheduleLine} then ${amounts.lineOrdered} else ${amounts.due} end`.as(
+          'ordered',
+        ),
+      drafted: sql<number>`case when ${amounts.isDrafted} then ${amounts.due} else 0 end`.as('drafted'),
+      awaitingApproval: sql<number>`case when ${amounts.isAwaitingApproval} then ${amounts.due} else 0 end`.as(
+        'awaiting_approval',
+      ),
+      received: share(sql`${amounts.lineReceived}`).as('received'),
+      inTransit:
+        sql<number>`${share(sql`${amounts.lineReceived} + ${amounts.lineInTransit}`)} - ${share(sql`${amounts.lineReceived}`)}`.as(
+          'in_transit',
+        ),
+      invoiced: share(sql`${amounts.lineInvoiced}`).as('invoiced'),
+    })
+    .from(amounts)
+    .as('schedule_line_progress');
+};
+
+type ScheduleLineProgress = ReturnType<typeof scheduleLineProgress>;
+
+// Sums an amount over the schedule lines the outer item's allocations are on
+const overScheduleLines = (amount: (progress: ScheduleLineProgress) => SQL) => {
+  const progress = scheduleLineProgress();
+  return sql<number>`(${new QueryBuilder()
+    .select({ total: sql`coalesce(sum(${amount(progress)}), 0)` })
+    .from(progress)
+    .where(sql`${progress.purchaseItemId} = ${purchaseItems.id}`)})`.mapWith(Number);
+};
+
+// What the schedule lines of an allocation on POs not cancelled or rejected (drafts included) still hold, in primary
+// units: their quantity less what was cancelled of them
+export function allocationScheduled(allocationId: AnyPgColumn): SQL<number> {
+  return sql<number>`(${new QueryBuilder()
+    .select({
+      total: sql`coalesce(sum(${purchaseOrderScheduleLines.primaryUomQty} - ${purchaseOrderScheduleLines.cancelledPrimaryQty}), 0)`,
+    })
+    .from(purchaseOrderScheduleLines)
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(and(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, allocationId), liveOrder))})`.mapWith(Number);
+}
+
+export interface PurchaseAllocationProgress {
+  scheduled: number;
+  drafted: number;
+  awaitingApproval: number;
+  ordered: number;
+  received: number;
+  invoiced: number;
+  poNumbers: string[];
+}
+
+// How far the outer allocation of the outer purchase item has got through its schedule lines, as JSON: what POs not
+// cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs, received and invoiced, and the
+// numbers of its POs not cancelled
+export function allocationProgress(): SQL<PurchaseAllocationProgress> {
+  const progress = scheduleLineProgress();
+  const total = (amount: SQL) => sql`coalesce(sum(${amount}), 0)`;
+  return sql<PurchaseAllocationProgress>`(${new QueryBuilder()
+    .select({
+      progress: sql`json_build_object('scheduled', ${allocationScheduled(purchaseItemAllocations.id)}, 'drafted', ${total(sql`${progress.drafted}`)}, 'awaitingApproval', ${total(sql`${progress.awaitingApproval}`)}, 'ordered', ${total(sql`${progress.ordered}`)}, 'received', ${total(sql`${progress.received}`)}, 'invoiced', ${total(sql`${progress.invoiced}`)}, 'poNumbers', coalesce(json_agg(distinct ${progress.poNumber}) filter (where ${progress.isLive}), '[]'::json))`,
+    })
+    .from(progress)
+    .where(sql`${progress.allocationId} = ${purchaseItemAllocations.id}`)})`;
+}
+
+// How far the outer allocation of the outer purchase item has got, for a lateral join after both are joined: what POs not
+// cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs, on its way, received and
+// invoiced, and the numbers of its POs not cancelled; zeros and no numbers where the outer allocation is null. Read once
+// per row, so the item list's bucket filter and its columns share it
+export const allocationRowProgress = (() => {
+  const progress = scheduleLineProgress();
+  const total = (amount: SQL) => sql<number>`coalesce(sum(${amount}), 0)`;
+  return new QueryBuilder()
+    .select({
+      scheduled: sql<number>`${allocationScheduled(purchaseItemAllocations.id)}`.as('scheduled'),
+      drafted: total(sql`${progress.drafted}`).as('drafted'),
+      awaitingApproval: total(sql`${progress.awaitingApproval}`).as('awaiting_approval'),
+      ordered: total(sql`${progress.ordered}`).as('ordered'),
+      inTransit: total(sql`${progress.inTransit}`).as('in_transit'),
+      received: total(sql`${progress.received}`).as('received'),
+      invoiced: total(sql`${progress.invoiced}`).as('invoiced'),
+      poNumbers: sql<
+        string[]
+      >`coalesce(json_agg(distinct ${progress.poNumber}) filter (where ${progress.isLive}), '[]'::json)`.as(
+        'po_numbers',
+      ),
+    })
+    .from(progress)
+    .where(sql`${progress.allocationId} = ${purchaseItemAllocations.id}`)
+    .as('allocation_row_progress');
+})();
+
 export interface PurchaseItemSupplierProgress {
-  legId: string;
   supplierId: string;
   supplierName: string;
   allocated: number;
@@ -77,39 +274,79 @@ export interface PurchaseItemSupplierProgress {
   invoiced: number;
 }
 
-// The outer item's allocations grouped by supplier, each with the quantities its PO lines reached
+// The outer item's allocations, one per supplier, each with the quantities its schedule lines reached
 const bySupplier = () => {
   const total = (amount: SQL) => sql<number>`coalesce(sum(${amount}), 0)`;
+  const progress = scheduleLineProgress();
+  const allocationProgressRows = new QueryBuilder()
+    .select({
+      allocationId: sql<string>`${progress.allocationId}`.as('progress_allocation_id'),
+      ordered: sql<number>`sum(${progress.ordered})`.as('allocation_ordered'),
+      inTransit: sql<number>`sum(${progress.inTransit})`.as('allocation_in_transit'),
+      received: sql<number>`sum(${progress.received})`.as('allocation_received'),
+      invoiced: sql<number>`sum(${progress.invoiced})`.as('allocation_invoiced'),
+    })
+    .from(progress)
+    .where(sql`${progress.purchaseItemId} = ${purchaseItems.id}`)
+    .groupBy(sql`${progress.allocationId}`)
+    .as('allocation_progress');
   const lines = new QueryBuilder()
     .select({
-      legId: sql<string>`${purchaseSuppliers.id}`.as('leg_id'),
-      supplierId: sql<string>`${purchaseSuppliers.supplierId}`.as('supplier_id'),
+      supplierId: sql<string>`${purchaseItemAllocations.supplierId}`.as('supplier_id'),
       supplierName: sql<string>`${parties.displayName}`.as('supplier_name'),
       allocated: total(sql`${purchaseItemAllocations.primaryUomQty}`).as('allocated'),
-      ordered: total(
-        sql`case when ${liveOrder} then ${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} end`,
-      ).as('ordered'),
-      inTransit: total(inTransitOnOrderLine()).as('in_transit'),
-      received: total(sql`${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}`).as(
-        'received',
-      ),
-      invoiced: total(sql`${purchaseOrderItems.invoicedPrimaryQty}`).as('invoiced'),
+      ordered: total(sql`${allocationProgressRows.ordered}`).as('ordered'),
+      inTransit: total(sql`${allocationProgressRows.inTransit}`).as('in_transit'),
+      received: total(sql`${allocationProgressRows.received}`).as('received'),
+      invoiced: total(sql`${allocationProgressRows.invoiced}`).as('invoiced'),
     })
     .from(purchaseItemAllocations)
-    .innerJoin(purchaseSuppliers, eq(purchaseSuppliers.id, purchaseItemAllocations.purchaseSupplierId))
-    .innerJoin(suppliers, eq(suppliers.id, purchaseSuppliers.supplierId))
+    .innerJoin(suppliers, eq(suppliers.id, purchaseItemAllocations.supplierId))
     .innerJoin(parties, eq(parties.id, suppliers.partyId))
-    .leftJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseItemAllocations.purchaseOrderItemId))
-    .leftJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .leftJoin(allocationProgressRows, sql`${allocationProgressRows.allocationId} = ${purchaseItemAllocations.id}`)
     .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))
-    .groupBy(purchaseSuppliers.id, purchaseSuppliers.supplierId, parties.displayName)
+    .groupBy(purchaseItemAllocations.supplierId, parties.displayName)
     .as('item_suppliers');
   return sql<PurchaseItemSupplierProgress[]>`coalesce((${new QueryBuilder()
     .select({
-      list: sql`json_agg(json_build_object('legId', ${lines.legId}, 'supplierId', ${lines.supplierId}, 'supplierName', ${lines.supplierName}, 'allocated', ${lines.allocated}, 'ordered', ${lines.ordered}, 'inTransit', ${lines.inTransit}, 'received', ${lines.received}, 'invoiced', ${lines.invoiced}) order by ${lines.supplierName})`,
+      list: sql`json_agg(json_build_object('supplierId', ${lines.supplierId}, 'supplierName', ${lines.supplierName}, 'allocated', ${lines.allocated}, 'ordered', ${lines.ordered}, 'inTransit', ${lines.inTransit}, 'received', ${lines.received}, 'invoiced', ${lines.invoiced}) order by ${lines.supplierName})`,
     })
     .from(lines)}), '[]'::json)`;
 };
+
+// The outer item's allocations still to put on a PO: what each holds beyond what its schedule lines on live POs hold,
+// narrowed further by the given condition on the allocation
+const allocationsToOrder = (condition?: SQL) =>
+  new QueryBuilder()
+    .select({
+      total: sql`coalesce(sum(greatest(${purchaseItemAllocations.primaryUomQty} - ${allocationScheduled(purchaseItemAllocations.id)}, 0)), 0)`,
+    })
+    .from(purchaseItemAllocations)
+    .where(and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), condition));
+
+// Whether the outer released item has an allocation to a supplier that orders on purchase orders (not a direct type at
+// the purchase's site) with quantity still to put on one, on a purchase still receiving
+const readyToOrder = () =>
+  sql`exists (${new QueryBuilder()
+    .select({ one: sql`1` })
+    .from(purchaseItemAllocations)
+    .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+    .innerJoin(
+      supplierEnrollments,
+      and(
+        eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
+        eq(supplierEnrollments.siteId, purchases.siteId),
+      ),
+    )
+    .where(
+      and(
+        eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
+        isNotNull(purchaseItems.releasedAt),
+        isNull(purchases.receivingClosedAt),
+        notInArray(supplierEnrollments.purchaseType, DIRECT_PURCHASE_TYPES),
+        sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
+      ),
+    )})`;
 
 export const purchaseItemProgress = {
   allocated: () =>
@@ -117,15 +354,13 @@ export const purchaseItemProgress = {
       .select({ total: sql`coalesce(sum(${purchaseItemAllocations.primaryUomQty}), 0)` })
       .from(purchaseItemAllocations)
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))})`.mapWith(Number),
-  ordered: () =>
-    overOrderLines(
-      sql`${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty}`,
-      liveOrder,
-    ),
-  inTransit: () => overOrderLines(inTransitOnOrderLine()),
-  received: () =>
-    overOrderLines(sql`${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}`),
-  invoiced: () => overOrderLines(sql`${purchaseOrderItems.invoicedPrimaryQty}`),
+  ordered: () => overScheduleLines((progress) => sql`${progress.ordered}`),
+  onDraft: () => overScheduleLines((progress) => sql`${progress.drafted} + ${progress.awaitingApproval}`),
+  // What the item's allocations hold beyond what their schedule lines on POs not cancelled hold
+  toOrder: () => sql<number>`(${allocationsToOrder()})`.mapWith(Number),
+  inTransit: () => overScheduleLines((progress) => sql`${progress.inTransit}`),
+  received: () => overScheduleLines((progress) => sql`${progress.received}`),
+  invoiced: () => overScheduleLines((progress) => sql`${progress.invoiced}`),
   // The suppliers whose quotation for the item's purchase quotes it, is posted to the site or its legal entity and is
   // valid on the day
   quotingSuppliers: (siteId: string, onDate: string) =>
@@ -157,9 +392,11 @@ export const purchaseItemProgress = {
     sql<boolean>`exists (${new QueryBuilder()
       .select({ one: sql`1` })
       .from(purchaseItemAllocations)
-      .innerJoin(purchaseSuppliers, eq(purchaseSuppliers.id, purchaseItemAllocations.purchaseSupplierId))
       .where(
-        and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), eq(purchaseSuppliers.supplierId, supplierId)),
+        and(
+          eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
+          eq(purchaseItemAllocations.supplierId, supplierId),
+        ),
       )})`,
 };
 
@@ -167,8 +404,8 @@ export const purchaseItemProgress = {
 // given — the receipts a purchase is netted against, as SAP MRP nets open POs and purchase requisitions:
 // - onPo: open PO lines at the site on POs not cancelled, rejected or delivered in full — ordered plus free, less
 //   cancelled, less what was received net of returns; goods on an inbound delivery are part of it, never extra
-// - requested: on the site's Open purchases, what each line still has to have ordered — its quantity less what its
-//   allocations already put on live PO lines, so nothing is counted twice
+// - requested: on the site's Open purchases still receiving, what each line still has to have ordered — its quantity
+//   less what its allocations' schedule lines hold on POs not cancelled (drafts included), so nothing is counted twice
 export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
   const openOnPo = new QueryBuilder()
     .select({
@@ -189,7 +426,10 @@ export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgCol
     );
   const requested = new QueryBuilder()
     .select({
-      total: sql`coalesce(sum(greatest(${purchaseItems.primaryQty} - ${purchaseItemProgress.ordered()}, 0)), 0)`,
+      total: sql`coalesce(sum(greatest(${purchaseItems.primaryQty} - (${new QueryBuilder()
+        .select({ total: sql`coalesce(sum(${allocationScheduled(purchaseItemAllocations.id)}), 0)` })
+        .from(purchaseItemAllocations)
+        .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))}), 0)), 0)`,
     })
     .from(purchaseItems)
     .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
@@ -198,6 +438,7 @@ export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgCol
         eq(purchaseItems.inventoryItemId, inventoryItemId),
         eq(purchases.siteId, siteId),
         eq(purchases.status, PurchaseStatusValues.OPEN),
+        isNull(purchases.receivingClosedAt),
       ),
     );
   return {
@@ -210,6 +451,8 @@ export const PurchaseItemBucketValues = {
   NOT_ALLOCATED: 'NOT_ALLOCATED',
   NEEDS_QUOTATIONS: 'NEEDS_QUOTATIONS',
   ALLOCATED: 'ALLOCATED',
+  READY: 'READY',
+  ON_DRAFT: 'ON_DRAFT',
   ORDERED: 'ORDERED',
   IN_TRANSIT: 'IN_TRANSIT',
   RECEIVED: 'RECEIVED',
@@ -219,8 +462,8 @@ export const PurchaseItemBucketValues = {
 export type PurchaseItemBucket = (typeof PurchaseItemBucketValues)[keyof typeof PurchaseItemBucketValues];
 
 // The condition an outer purchase item meets in a bucket: quantity still to allocate (and, where the purchase requires
-// quotations, short of them), allocated but not ordered, ordered but not on its way, on its way, received but not
-// invoiced, or fully invoiced
+// quotations, short of them), allocated but not released, released with quantity ready to put on a PO, on a PO not yet
+// sent, ordered but not on its way, on its way, received but not invoiced, or fully invoiced
 export const purchaseItemBucketCondition = (
   bucket: PurchaseItemBucket,
   quoting: { required: boolean; minimum: number; siteId: string; onDate: string },
@@ -235,7 +478,11 @@ export const purchaseItemBucketCondition = (
         ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.siteId, quoting.onDate)} < ${quoting.minimum}`
         : sql`false`;
     case PurchaseItemBucketValues.ALLOCATED:
-      return sql`${progress.allocated()} > ${progress.ordered()}`;
+      return sql`${purchaseItems.releasedAt} is null and ${progress.allocated()} > 0`;
+    case PurchaseItemBucketValues.READY:
+      return readyToOrder();
+    case PurchaseItemBucketValues.ON_DRAFT:
+      return sql`${progress.onDraft()} > 0`;
     case PurchaseItemBucketValues.ORDERED:
       return sql`${progress.ordered()} > ${progress.received()} + ${progress.inTransit()}`;
     case PurchaseItemBucketValues.IN_TRANSIT:
@@ -247,6 +494,41 @@ export const purchaseItemBucketCondition = (
   }
 };
 
+// The condition a row of the item list (an allocation of a purchase item, or the item alone while it has none) meets in a
+// bucket, over the lateral allocationRowProgress and the joined purchase: its item still to allocate; allocated and not
+// released; released with quantity still to put on a PO on a purchase still receiving (direct types included, which
+// are received rather than ordered); on a PO not yet sent; ordered but not on its way; on its way; received but not
+// invoiced; or invoiced in full. Quotations are a purchase's own matter, so the list has no rows short of them
+export function allocationRowBucketCondition(bucket: PurchaseItemBucket): SQL {
+  const progress = allocationRowProgress;
+  const isAllocation = isNotNull(purchaseItemAllocations.id);
+  switch (bucket) {
+    case PurchaseItemBucketValues.NOT_ALLOCATED:
+      return sql`${purchaseItems.primaryQty} > ${purchaseItemProgress.allocated()}`;
+    case PurchaseItemBucketValues.NEEDS_QUOTATIONS:
+      return sql`false`;
+    case PurchaseItemBucketValues.ALLOCATED:
+      return and(isAllocation, isNull(purchaseItems.releasedAt)) as SQL;
+    case PurchaseItemBucketValues.READY:
+      return and(
+        isAllocation,
+        isNotNull(purchaseItems.releasedAt),
+        isNull(purchases.receivingClosedAt),
+        sql`${purchaseItemAllocations.primaryUomQty} > ${progress.scheduled}`,
+      ) as SQL;
+    case PurchaseItemBucketValues.ON_DRAFT:
+      return sql`${progress.drafted} + ${progress.awaitingApproval} > 0`;
+    case PurchaseItemBucketValues.ORDERED:
+      return sql`${progress.ordered} > ${progress.received} + ${progress.inTransit}`;
+    case PurchaseItemBucketValues.IN_TRANSIT:
+      return sql`${progress.inTransit} > 0`;
+    case PurchaseItemBucketValues.RECEIVED:
+      return sql`${progress.received} > ${progress.invoiced}`;
+    case PurchaseItemBucketValues.INVOICED:
+      return and(isAllocation, sql`${progress.invoiced} >= ${purchaseItemAllocations.primaryUomQty}`) as SQL;
+  }
+}
+
 // The kinds of document that move a purchase item once it is ordered
 export const PurchaseItemDocumentTypeValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
@@ -257,8 +539,8 @@ export const PurchaseItemDocumentTypeValues = {
 export type PurchaseItemDocumentType =
   (typeof PurchaseItemDocumentTypeValues)[keyof typeof PurchaseItemDocumentTypeValues];
 
-// One branch of the item's documents: a document line on a PO line an allocation of the item became, with its document,
-// its supplier and its quantity in the item's primary unit
+// One branch of the item's documents: a document line on a PO line an allocation of the item is scheduled on, with its
+// document, its supplier and its quantity in the item's primary unit
 const documentLines = (
   type: PurchaseItemDocumentType,
   line: { id: SQL; documentId: SQL; documentNumber: SQL; status: SQL; date: SQL; supplierId: SQL; primaryQty: SQL },
@@ -274,6 +556,8 @@ const documentLines = (
   primaryQty: sql<number>`${line.primaryQty}`.as('primary_qty'),
 });
 
+const scheduledAllocation = eq(purchaseOrderScheduleLines.purchaseItemAllocationId, purchaseItemAllocations.id);
+
 // Every document line that moves a purchase item: its PO lines, the inbound delivery lines, goods receipt items and
 // supplier invoice lines on them; filter on purchaseItemId
 export const purchaseItemDocuments = unionAll(
@@ -286,11 +570,12 @@ export const purchaseItemDocuments = unionAll(
         status: sql`${purchaseOrders.status}`,
         date: sql`${purchaseOrders.orderDate}`,
         supplierId: sql`${purchaseOrders.supplierId}`,
-        primaryQty: sql`${purchaseOrderItems.primaryUomQty}`,
+        primaryQty: sql`${purchaseOrderScheduleLines.primaryUomQty}`,
       }),
     )
     .from(purchaseItemAllocations)
-    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseItemAllocations.purchaseOrderItemId))
+    .innerJoin(purchaseOrderScheduleLines, scheduledAllocation)
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
     .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId)),
   new QueryBuilder()
     .select(
@@ -305,9 +590,10 @@ export const purchaseItemDocuments = unionAll(
       }),
     )
     .from(purchaseItemAllocations)
+    .innerJoin(purchaseOrderScheduleLines, scheduledAllocation)
     .innerJoin(
       inboundDeliveryLines,
-      eq(inboundDeliveryLines.purchaseOrderItemId, purchaseItemAllocations.purchaseOrderItemId),
+      eq(inboundDeliveryLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
     )
     .innerJoin(inboundDeliveries, eq(inboundDeliveries.id, inboundDeliveryLines.inboundDeliveryId)),
   new QueryBuilder()
@@ -323,9 +609,10 @@ export const purchaseItemDocuments = unionAll(
       }),
     )
     .from(purchaseItemAllocations)
+    .innerJoin(purchaseOrderScheduleLines, scheduledAllocation)
     .innerJoin(
       goodsReceiptItems,
-      eq(goodsReceiptItems.purchaseOrderItemId, purchaseItemAllocations.purchaseOrderItemId),
+      eq(goodsReceiptItems.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
     )
     .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId)),
   new QueryBuilder()
@@ -341,10 +628,11 @@ export const purchaseItemDocuments = unionAll(
       }),
     )
     .from(purchaseItemAllocations)
+    .innerJoin(purchaseOrderScheduleLines, scheduledAllocation)
     .innerJoin(
       supplierInvoiceLines,
       and(
-        eq(supplierInvoiceLines.purchaseOrderItemId, purchaseItemAllocations.purchaseOrderItemId),
+        eq(supplierInvoiceLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
         eq(supplierInvoiceLines.lineType, SupplierInvoiceLineTypeValues.ITEM),
       ),
     )

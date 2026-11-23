@@ -9,7 +9,7 @@ import type React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { receiveWithInvoicePath } from '@/components/purchases/documentPaths';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
-import { documentPurchases, purchaseLockTip } from '@/components/purchases/purchaseDocuments';
+import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import { GoodsReceiptStatus } from '@/schemas/goods-receipts';
 import { workspaceBase } from '@/utils/workspace';
 import type { GoodsReceiptsBinding } from './bindings';
@@ -44,7 +44,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
     ? 'Part of a Receive with Invoice — edit, post or discard it on the Receive with Invoice.'
     : undefined;
   const isEditableDraft = isDraft && !receiveWithInvoiceLock;
-  const deleteLock = receipt.purchaseNumber ? purchaseLockTip(receipt.purchaseNumber) : undefined;
+  const deleteLock = purchaseLockTip(receipt.purchases);
 
   // Confirms and posts the receipt into stock
   const handlePost = async () => {
@@ -63,7 +63,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
         titleSlot={
           <div className="flex items-center gap-2">
             <GoodsReceiptStatusBadge status={receipt.status} />
-            <PartOfPurchaseChips purchases={documentPurchases(receipt)} />
+            <PartOfPurchaseChips purchases={receipt.purchases} />
           </div>
         }
         description={receipt.siteName ? `${receipt.supplierName} · ${receipt.siteName}` : receipt.supplierName}

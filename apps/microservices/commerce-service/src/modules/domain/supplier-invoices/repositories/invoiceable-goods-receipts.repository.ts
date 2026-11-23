@@ -12,7 +12,9 @@ import {
   goodsReceiptLots,
   goodsReceipts,
   inventoryItems,
+  orderLinePurchases,
   type PurchaseOrderStatus,
+  type PurchaseType,
   purchaseOrderItems,
   purchaseOrders,
   SupplierInvoiceLineTypeValues,
@@ -25,6 +27,7 @@ import {
 const receiptUom = aliasedTable(uom, 'receipt_uom');
 const invoicingLines = aliasedTable(supplierInvoiceLines, 'invoicing_lines');
 const invoicingInvoices = aliasedTable(supplierInvoices, 'invoicing_invoices');
+const orderLines = aliasedTable(purchaseOrderItems, 'order_lines');
 
 export type InvoiceableGoodsReceiptRow = {
   goodsReceiptId: string;
@@ -38,9 +41,10 @@ export type InvoiceableGoodsReceiptRow = {
   mrp: bigint | null;
   lotCount: number;
   purchaseOrderId: string;
-  purchaseId: string | null;
+  purchaseIds: string[];
   poNumber: string;
   poStatus: PurchaseOrderStatus;
+  poPurchaseType: PurchaseType;
   poSupplierId: string;
   poSiteId: string;
   poCurrencyCode: string;
@@ -168,9 +172,12 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
       mrp: goodsReceiptLots.mrp,
       lotCount: this.db.$count(goodsReceiptLots, eq(goodsReceiptLots.goodsReceiptItemId, goodsReceiptItems.id)),
       purchaseOrderId: purchaseOrders.id,
-      purchaseId: purchaseOrders.purchaseId,
+      purchaseIds: orderLinePurchases.ids(
+        this.db.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.id, purchaseOrderItems.id)),
+      ),
       poNumber: purchaseOrders.poNumber,
       poStatus: purchaseOrders.status,
+      poPurchaseType: purchaseOrders.purchaseType,
       poSupplierId: purchaseOrders.supplierId,
       poSiteId: purchaseOrders.siteId,
       poCurrencyCode: purchaseOrders.currencyCode,

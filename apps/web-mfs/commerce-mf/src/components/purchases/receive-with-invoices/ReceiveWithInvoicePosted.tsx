@@ -119,7 +119,11 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
           <CardTitle>Lines</CardTitle>
         </CardHeader>
         <CardContent>
-          <ReceiveWithInvoiceLinesTable lines={invoice.lines} currencyCode={invoice.currencyCode} isLoading={false} />
+          <ReceiveWithInvoiceLinesTable
+            lines={invoice.lines.map((line) => ({ ...line, reference: line.purchaseNumber }))}
+            currencyCode={invoice.currencyCode}
+            isLoading={false}
+          />
         </CardContent>
       </Card>
 

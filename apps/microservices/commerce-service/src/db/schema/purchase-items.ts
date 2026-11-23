@@ -32,6 +32,8 @@ export const purchaseItems = commerceSchema.table(
     sourceId: uuid('source_id'),
     neededBy: date('needed_by', { mode: 'string' }),
     notes: text('notes'),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    releasedBy: uuid('released_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

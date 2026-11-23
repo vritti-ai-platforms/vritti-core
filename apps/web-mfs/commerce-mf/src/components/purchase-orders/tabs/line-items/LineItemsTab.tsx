@@ -15,7 +15,7 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
-import { Boxes, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Boxes, CalendarClock, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -34,13 +34,15 @@ import { TaxDateCell } from '../../TaxDateCell';
 import { AddPurchaseOrderItemDialog } from './forms/AddPurchaseOrderItemDialog';
 import { UpdatePurchaseOrderItemDialog } from './forms/UpdatePurchaseOrderItemDialog';
 import { LineProblemsMenu } from './problems/LineProblemsMenu';
+import { ScheduleLinesDialog } from './ScheduleLinesDialog';
 
 const LINE_EDITABLE_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'SENT', 'CONFIRMED'];
 const PRICING_LOCKED_TIP = 'A goods receipt of this order is posted, so its supplier, prices and rates are locked.';
 
 // Explains why the order's lines can no longer change, or nothing while they still can
 function linesLockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
-  if (purchaseOrder.purchaseNumber) return purchaseLockTip(purchaseOrder.purchaseNumber);
+  const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
+  if (purchaseLock) return purchaseLock;
   if (purchaseOrder.hasPostedGoodsReceipt) return PRICING_LOCKED_TIP;
   if (LINE_EDITABLE_STATUSES.includes(purchaseOrder.status)) return undefined;
   const statusLabel = purchaseOrderStatusConfig[purchaseOrder.status].label.toLowerCase();
@@ -96,6 +98,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
   const itemsTableQuery = binding.useItemsTable(purchaseOrderId);
   const { data: problems } = binding.useProblems(purchaseOrderId);
   const removeItemMutation = binding.useRemoveItem();
+  const isOnlyLine = itemsTableQuery.data?.count === 1;
 
   const problemsByLine = useMemo(
     () => new Map(problems?.lines.map((line) => [line.purchaseOrderItemId, line.problems])),
@@ -299,6 +302,25 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
           <RowActions
             actions={[
               {
+                id: 'schedule-lines',
+                icon: CalendarClock,
+                label: 'Schedule Lines',
+                permission: permissions.view,
+                dialog: {
+                  title: 'Schedule Lines',
+                  description: `When ${row.original.inventoryItemName} is due and which purchases it is ordered for.`,
+                  className: 'max-w-5xl',
+                  content: () => (
+                    <ScheduleLinesDialog
+                      binding={binding}
+                      purchaseOrder={purchaseOrder}
+                      line={row.original}
+                      isOnlyLine={isOnlyLine}
+                    />
+                  ),
+                },
+              },
+              {
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
@@ -349,6 +371,8 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
       areLinesLocked,
       lockedReason,
       permissions.edit,
+      permissions.view,
+      isOnlyLine,
       fmt,
       problemsByLine,
       openProblemDocument,

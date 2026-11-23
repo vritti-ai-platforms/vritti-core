@@ -25,10 +25,11 @@ import {
   inboundDeliveries,
   inboundDeliveryLines,
   inboundDeliveryNumberSeq,
+  orderLinePurchases,
+  type PurchaseRef,
   parties,
   purchaseOrderItems,
   purchaseOrders,
-  purchases,
   suppliers,
 } from '@/db/schema';
 import { acceptedOnDeliveryLine } from './delivery-quantities';
@@ -45,7 +46,7 @@ export type InboundDeliveryCounts = {
 export type InboundDeliveryRow = InboundDelivery &
   InboundDeliveryCounts & {
     supplierName: string | null;
-    purchaseNumber: string | null;
+    purchases: PurchaseRef[];
     poNumbers: string[];
     goodsReceiptCount: number;
     draftGoodsReceiptId: string | null;
@@ -91,12 +92,12 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
     return counts;
   }
 
-  // Returns the deliveries a purchase created, oldest first
+  // Returns the deliveries with a line on a PO line scheduled for a purchase, oldest first
   findForPurchase(purchaseId: string): Promise<InboundDeliveryRow[]> {
     return this.findAllWithSelect<InboundDeliveryRow>({
       select: this.selection(),
       leftJoins: this.joins(),
-      where: eq(inboundDeliveries.purchaseId, purchaseId),
+      where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(inboundDeliveries.createdAt)],
     });
   }
@@ -264,7 +265,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
     return {
       ...getColumns(inboundDeliveries),
       supplierName: parties.displayName,
-      purchaseNumber: purchases.purchaseNumber,
+      purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
       ...this.counts(),
       poNumbers: sql<string[]>`coalesce((${poNumbers}), '{}')`,
       goodsReceiptCount: this.db.$count(goodsReceipts, ownReceipts),
@@ -290,12 +291,19 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
     };
   }
 
-  // Joins the supplier and its party for the supplier name, and the purchase that created the delivery
+  // Joins the supplier and its party for the supplier name
   private joins() {
     return [
       { table: suppliers, on: eq(suppliers.id, inboundDeliveries.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
-      { table: purchases, on: eq(purchases.id, inboundDeliveries.purchaseId) },
     ];
+  }
+
+  // Selects the PO lines the outer delivery's lines deliver
+  private ownOrderLineIds() {
+    return this.db
+      .select({ id: inboundDeliveryLines.purchaseOrderItemId })
+      .from(inboundDeliveryLines)
+      .where(eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveries.id));
   }
 }

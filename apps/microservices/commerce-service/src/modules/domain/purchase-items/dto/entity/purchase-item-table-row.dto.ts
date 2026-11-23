@@ -46,6 +46,8 @@ export class PurchaseItemTableRowDto {
   supplierItemsRequired: boolean;
   neededBy: string | null;
   notes: string | null;
+  releasedAt: string | null;
+  releasedBy: string | null;
 
   // Shapes a purchase item with how far it has got, who supplies it and what stops it being bought
   static from(row: PurchaseItemTableRow): PurchaseItemTableRowDto {
@@ -68,6 +70,8 @@ export class PurchaseItemTableRowDto {
     dto.supplierItemsRequired = row.supplierItemsRequired;
     dto.neededBy = row.neededBy;
     dto.notes = row.notes;
+    dto.releasedAt = row.releasedAt?.toISOString() ?? null;
+    dto.releasedBy = row.releasedBy;
     return dto;
   }
 }

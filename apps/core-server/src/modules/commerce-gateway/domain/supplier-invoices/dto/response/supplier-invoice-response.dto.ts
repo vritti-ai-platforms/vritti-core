@@ -208,7 +208,7 @@ export class SupplierInvoiceResponseDto {
 
   @ApiProperty({
     type: [PurchaseReferenceResponseDto],
-    description: 'Purchases whose purchase orders its lines invoice',
+    description: 'Purchases whose allocations are scheduled on the purchase order lines its lines invoice',
   })
   purchases: PurchaseReferenceResponseDto[];
 

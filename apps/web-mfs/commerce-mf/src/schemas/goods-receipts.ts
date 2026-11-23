@@ -4,6 +4,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { InboundDeliverySource } from '@/schemas/inbound-deliveries';
 import type { InventoryTracking } from '@/schemas/inventory-items';
+import type { PurchaseRef } from '@/schemas/purchases';
 
 export const GoodsReceiptStatus = {
   DRAFT: 'DRAFT',
@@ -37,8 +38,7 @@ export interface GoodsReceiptData {
   siteCode?: string;
   supplierId: string;
   supplierName: string;
-  purchaseId: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   receiveWithInvoiceInvoiceId: string | null;
   status: GoodsReceiptStatus;
   isPostable: boolean;

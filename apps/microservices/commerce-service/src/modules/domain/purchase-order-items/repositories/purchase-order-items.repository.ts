@@ -9,6 +9,7 @@ import {
   getColumns,
   inArray,
   ne,
+  notExists,
   or,
   type SQL,
   sql,
@@ -22,12 +23,14 @@ import {
   goodsReceiptItems,
   goodsReceipts,
   InboundDeliveryStatusValues,
+  type InventoryTracking,
   inboundDeliveries,
   inboundDeliveryLines,
   inventoryItemSites,
   inventoryItems,
   type PurchaseOrderItem,
   purchaseOrderItems,
+  purchaseOrderScheduleLines,
   purchaseOrders,
   SiteItemStatusValues,
   SupplierInvoiceStatusValues,
@@ -40,6 +43,7 @@ const orderUom = aliasedTable(uom, 'order_uom');
 
 export type PurchaseOrderItemRow = PurchaseOrderItem & {
   inventoryItemName: string | null;
+  tracking: InventoryTracking;
   orderUomSymbol: string;
   primaryUomSymbol: string;
   inboundDeliveryNumbers: string[];
@@ -51,6 +55,11 @@ export type PurchaseOrderItemRow = PurchaseOrderItem & {
 };
 
 export type PurchaseOrderItemTableRow = PurchaseOrderItemRow & { displayUnitRatios: DisplayUnitRatios };
+
+export type PurchaseOrderLineKey = Pick<
+  PurchaseOrderItem,
+  'inventoryItemId' | 'uomId' | 'unitPrice' | 'schemeBuyQty' | 'schemeFreeQty'
+>;
 
 export type PurchaseOrderItemCounters = Pick<
   PurchaseOrderItem,
@@ -105,6 +114,16 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
       innerJoins: this.joins(),
       where: inArray(purchaseOrderItems.purchaseOrderId, purchaseOrderIds),
       orderBy: [asc(inventoryItems.name)],
+    });
+  }
+
+  // Returns the given lines with their item, units and counters
+  async findRowsByIds(ids: string[]): Promise<PurchaseOrderItemRow[]> {
+    if (ids.length === 0) return [];
+    return this.findAllWithSelect<PurchaseOrderItemRow>({
+      select: this.selection(),
+      innerJoins: this.joins(),
+      where: inArray(purchaseOrderItems.id, ids),
     });
   }
 
@@ -175,20 +194,33 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
     );
   }
 
-  // Whether another line of the PO already orders the item in the same unit
-  isOrderedInUnit(
-    purchaseOrderId: string,
-    line: { inventoryItemId: string; uomId: string },
-    excludeItemId?: string,
-  ): Promise<boolean> {
+  // Whether another line of the PO already orders the item in the same unit at the same price and scheme
+  isOrderedOnSameTerms(purchaseOrderId: string, line: PurchaseOrderLineKey, excludeItemId?: string): Promise<boolean> {
     return this.exists(
       and(
         eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId),
         eq(purchaseOrderItems.inventoryItemId, line.inventoryItemId),
         eq(purchaseOrderItems.uomId, line.uomId),
+        eq(purchaseOrderItems.unitPrice, line.unitPrice),
+        sql`${purchaseOrderItems.schemeBuyQty} is not distinct from ${line.schemeBuyQty}`,
+        sql`${purchaseOrderItems.schemeFreeQty} is not distinct from ${line.schemeFreeQty}`,
         excludeItemId ? ne(purchaseOrderItems.id, excludeItemId) : undefined,
       ) as SQL,
     );
+  }
+
+  // Deletes those of the given lines no schedule line is left on, returning their ids
+  async deleteUnscheduled(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const scheduleLine = this.db
+      .select({ one: sql`1` })
+      .from(purchaseOrderScheduleLines)
+      .where(eq(purchaseOrderScheduleLines.purchaseOrderItemId, purchaseOrderItems.id));
+    const rows = await this.db
+      .delete(purchaseOrderItems)
+      .where(and(inArray(purchaseOrderItems.id, ids), notExists(scheduleLine)))
+      .returning({ id: purchaseOrderItems.id });
+    return rows.map((row) => row.id);
   }
 
   // Whether a goods receipt (draft or posted) counts goods against the line
@@ -218,6 +250,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
     return {
       ...getColumns(purchaseOrderItems),
       inventoryItemName: inventoryItems.name,
+      tracking: inventoryItems.tracking,
       orderUomSymbol: orderUom.symbol,
       primaryUomSymbol: uom.symbol,
       inboundDeliveryNumbers: sql<

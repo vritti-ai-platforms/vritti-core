@@ -1,169 +1,91 @@
+import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
+import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { PurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/entity/purchase-allocation.dto';
-import type { PurchaseAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
-import { PurchaseSupplierDto } from '@domain/purchase-suppliers/dto/entity/purchase-supplier.dto';
-import type {
-  PurchaseLegCount,
-  PurchaseSupplierRow,
-} from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
-import { PurchaseSuppliersDomainRepository } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
-import { PurchaseSuppliersDomainService } from '@domain/purchase-suppliers/services/purchase-suppliers.service';
-import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
+import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierInvoicesDomainService } from '@domain/supplier-invoices/services/supplier-invoices.service';
 import { Injectable } from '@nestjs/common';
-import type { TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
-import { pluralize } from '@vritti/api-sdk/pluralize';
-import { PurchaseLegStepValues, PurchaseOrderStatusValues } from '@/db/schema';
 import {
-  type PurchaseLegFulfilment,
-  PurchaseProgressService,
-} from '@/modules/site/purchase-progress/services/purchase-progress.service';
-import {
-  PurchaseLegDocumentsDto,
-  PurchaseLegDto,
-  type PurchaseLegRejection,
+  PurchaseSupplierDocumentListDto,
+  type PurchaseSupplierDocumentRows,
   type PurchaseSupplierDocumentsDto,
-} from '../dto/entity/purchase-leg.dto';
-
-interface PurchaseLegSources {
-  allocations: PurchaseAllocationRow[];
-  approversByEnrollment: Map<string, string[]>;
-}
+  type PurchaseSupplierSummaryDto,
+} from '../dto/entity/purchase-supplier-summary.dto';
 
 @Injectable()
 export class PurchasesSuppliersService {
   constructor(
     private readonly purchasesRepository: PurchasesDomainRepository,
-    private readonly legsService: PurchaseSuppliersDomainService,
-    private readonly purchaseSuppliersRepository: PurchaseSuppliersDomainRepository,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
-    private readonly progressService: PurchaseProgressService,
+    private readonly purchaseOrdersService: PurchaseOrdersDomainService,
+    private readonly deliveriesService: InboundDeliveriesDomainService,
+    private readonly goodsReceiptsService: GoodsReceiptsDomainService,
+    private readonly invoicesService: SupplierInvoicesDomainService,
   ) {}
 
-  // Returns one page of a purchase's legs, each with its documents, progress, line count, the actions it offers the
-  // caller and why it cannot be cancelled or closed; its allocations come with the leg on its own
-  async findForTable(
-    id: string,
-    state: TableState,
-    headers: NatsHeaders,
-    leCurrencyCode: string,
-  ): Promise<{ result: PurchaseLegDto[]; count: number }> {
+  // Returns one row per supplier a purchase's items are allocated to: how many items, what they are sourced at, how far
+  // its allocations got in primary units and the POs scheduled for the purchase, by supplier name
+  async findSummary(id: string, leCurrencyCode: string): Promise<PurchaseSupplierSummaryDto[]> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const { result: legs, count } = await this.legsService.findForTable(purchase.id, state);
-    const allocations = await this.allocationsService.findByLegIds(legs.map((leg) => leg.id));
-    const approversByEnrollment = await this.supplierEnrollmentsService.findApproverUserIds(
-      legs.map((leg) => leg.supplierEnrollmentId),
-    );
-    const fulfilment = await this.progressService.findFulfilment(purchase, legs);
-    const result = legs.map((leg, index) => {
-      const described = this.describeLeg(
-        purchase,
-        leg,
-        { sources: { allocations, approversByEnrollment }, fulfilment: fulfilment[index] },
-        headers,
-        leCurrencyCode,
-      );
-      return Object.assign(described, { allocations: [] });
+    const [allocations, purchaseOrders] = await Promise.all([
+      this.allocationsService.findByPurchaseId(purchase.id),
+      this.purchaseOrdersService.findForPurchase(purchase.id),
+    ]);
+    const bySupplier = _.groupBy(allocations, 'supplierId');
+    const rows = Object.entries(bySupplier).map(([supplierId, ofSupplier]) => {
+      const dtos = ofSupplier.map((allocation) => PurchaseAllocationDto.from(allocation));
+      const sum = (amount: (dto: PurchaseAllocationDto) => number) =>
+        dtos.reduce((total, dto) => total.plus(amount(dto)), new Decimal(0)).toNumber();
+      return {
+        supplierId,
+        supplierName: ofSupplier[0].supplierName,
+        itemCount: _.uniq(ofSupplier.map((allocation) => allocation.purchaseItemId)).length,
+        ...this.allocationsService.sourcedTotal(ofSupplier, leCurrencyCode),
+        allocatedPrimaryQty: sum((dto) => dto.primaryUomQty),
+        onDraftPrimaryQty: sum((dto) => dto.onDraftPrimaryQty),
+        orderedPrimaryQty: sum((dto) => dto.orderedPrimaryQty),
+        receivedPrimaryQty: sum((dto) => dto.receivedPrimaryQty),
+        invoicedPrimaryQty: sum((dto) => dto.invoicedPrimaryQty),
+        purchaseOrders: PurchaseSupplierDocumentListDto.from({
+          purchaseOrders: purchaseOrders.filter((po) => po.supplierId === supplierId),
+          deliveries: [],
+          receipts: [],
+          invoices: [],
+        }).purchaseOrders,
+      };
     });
-    return { result, count };
+    return _.sortBy(rows, 'supplierName');
   }
 
-  // Returns one leg of a purchase with its allocations, approvers, last start and rejection, documents, progress, the
-  // actions it offers the caller and why it cannot be cancelled or closed
-  async findById(id: string, legId: string, headers: NatsHeaders, leCurrencyCode: string): Promise<PurchaseLegDto> {
-    const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const leg = await this.purchaseSuppliersRepository.findOnPurchaseOrThrow(purchase.id, legId);
-    const allocations = await this.allocationsService.findByLegIds([leg.id]);
-    const approversByEnrollment = await this.supplierEnrollmentsService.findApproverUserIds([leg.supplierEnrollmentId]);
-    const fulfilment = await this.progressService.findLegFulfilment(purchase, leg);
-    return this.describeLeg(
-      purchase,
-      leg,
-      { sources: { allocations, approversByEnrollment }, fulfilment },
-      headers,
-      leCurrencyCode,
-    );
-  }
-
-  // Counts a purchase's legs and their allocated lines by step and status
-  async findCounts(id: string): Promise<PurchaseLegCount[]> {
-    const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    return this.legsService.findCounts(purchase.id);
-  }
-
-  // Returns the documents of every leg of a purchase, with the leg's supplier
+  // Returns the documents of each supplier on a purchase: the POs scheduled for it and the deliveries, receipts and
+  // invoices on them, by supplier name
   async findDocuments(id: string): Promise<PurchaseSupplierDocumentsDto[]> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const legs = await this.legsService.findByPurchaseId(purchase.id);
-    const documents = await this.progressService.findLegDocuments(purchase.id, legs);
-    return legs.map((leg, index) => ({
-      legId: leg.id,
-      supplierId: leg.supplierId,
-      supplierName: leg.supplierName,
-      documents: PurchaseLegDocumentsDto.from(documents[index]),
-    }));
-  }
-
-  // Shapes a leg with its allocations, current approvers, last start and rejection, documents, progress, the actions it
-  // offers the caller and why it cannot be cancelled or closed
-  private describeLeg(
-    purchase: PurchaseRow,
-    leg: PurchaseSupplierRow,
-    { sources, fulfilment }: { sources: PurchaseLegSources; fulfilment: PurchaseLegFulfilment },
-    headers: NatsHeaders,
-    leCurrencyCode: string,
-  ): PurchaseLegDto {
-    const allocations = sources.allocations.filter((allocation) => allocation.purchaseSupplierId === leg.id);
-    const approverUserIds = sources.approversByEnrollment.get(leg.supplierEnrollmentId) ?? [];
-    const approvers = { userId: headers.userId || null, approverUserIds, submitterId: leg.submittedBy };
-    return PurchaseLegDto.fromLeg(PurchaseSupplierDto.from(leg, leCurrencyCode), {
-      submittedAt: leg.submittedAt?.toISOString() ?? null,
-      approverUserIds,
-      ...this.allocationsService.sourcedTotal(allocations, leCurrencyCode),
-      rejection: this.rejectionOf(leg),
-      lineCount: allocations.length,
-      allocations: allocations.map((allocation) =>
-        PurchaseAllocationDto.from(allocation, this.openForInboundDeliveryPrimaryQty(allocation, fulfilment)),
-      ),
-      documents: PurchaseLegDocumentsDto.from(fulfilment.documents),
-      progress: this.legsService.progressOf(fulfilment.facts),
-      availableActions: this.legsService.availableActions(leg, purchase, approvers, fulfilment.facts),
-      blockers: {
-        ...this.legsService.blockersOf(leg, purchase, fulfilment.facts),
-        order: this.orderBlockerOf(allocations),
-      },
+    const [allocations, purchaseOrders, deliveries, receipts, invoices] = await Promise.all([
+      this.allocationsService.findByPurchaseId(purchase.id),
+      this.purchaseOrdersService.findForPurchase(purchase.id),
+      this.deliveriesService.findForPurchase(purchase.id),
+      this.goodsReceiptsService.findForPurchase(purchase.id),
+      this.invoicesService.findForPurchase(purchase.id),
+    ]);
+    const names = new Map<string, string>([
+      ...allocations.map((allocation) => [allocation.supplierId, allocation.supplierName] as const),
+      ...purchaseOrders.map((po) => [po.supplierId, po.supplierName ?? ''] as const),
+    ]);
+    const rows = [...names.entries()].map(([supplierId, supplierName]) => {
+      const ofSupplier = <T extends { supplierId: string }>(documents: T[]) =>
+        documents.filter((document) => document.supplierId === supplierId);
+      const documents: PurchaseSupplierDocumentRows = {
+        purchaseOrders: ofSupplier(purchaseOrders),
+        deliveries: ofSupplier(deliveries),
+        receipts: ofSupplier(receipts),
+        invoices: ofSupplier(invoices),
+      };
+      return { supplierId, supplierName, documents: PurchaseSupplierDocumentListDto.from(documents) };
     });
-  }
-
-  // Why a leg's orders cannot be placed: the site has blocked buying some of the items allocated to it
-  private orderBlockerOf(allocations: PurchaseAllocationRow[]): string | null {
-    const blockedCount = _.uniqBy(
-      allocations.filter((allocation) => allocation.purchasingBlockedReason !== null),
-      'inventoryItemId',
-    ).length;
-    if (blockedCount === 0) return null;
-    return `Purchasing is blocked at this site for ${pluralize('item', blockedCount, true)} allocated to this supplier; remove those allocations first.`;
-  }
-
-  // Returns a leg's last rejection while it is back in sourcing
-  private rejectionOf(leg: PurchaseSupplierRow): PurchaseLegRejection | null {
-    if (leg.step !== PurchaseLegStepValues.SOURCING || !leg.rejectionReason || !leg.rejectedAt) return null;
-    return { reason: leg.rejectionReason, actorId: leg.rejectedBy, at: leg.rejectedAt.toISOString() };
-  }
-
-  // Returns what an allocation's PO line, on a confirmed PO, has not yet put on a delivery, in primary units
-  private openForInboundDeliveryPrimaryQty(
-    allocation: PurchaseAllocationRow,
-    fulfilment: PurchaseLegFulfilment,
-  ): number {
-    const isConfirmed = fulfilment.documents.purchaseOrders.some(
-      (po) => po.id === allocation.purchaseOrderId && po.status === PurchaseOrderStatusValues.CONFIRMED,
-    );
-    if (!isConfirmed || allocation.purchaseOrderItemId === null) return 0;
-    return Math.max(0, fulfilment.remainingByLine.get(allocation.purchaseOrderItemId) ?? 0);
+    return _.sortBy(rows, 'supplierName');
   }
 }

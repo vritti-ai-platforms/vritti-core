@@ -28,7 +28,7 @@ interface EditAllocationDialogProps {
   onCancel: () => void;
 }
 
-// Changes an allocation's unit, quantity, price or scheme while its supplier's leg is in sourcing
+// Changes an allocation's unit, quantity, price or scheme while its item is not released
 export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   binding,
   purchase,

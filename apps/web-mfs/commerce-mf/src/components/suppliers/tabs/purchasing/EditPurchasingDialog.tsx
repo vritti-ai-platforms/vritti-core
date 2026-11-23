@@ -45,8 +45,8 @@ const PURCHASE_TYPE_OPTIONS = Object.values(PurchaseTypeValues).map((type) => ({
 
 const STORAGE_ROLES = `${LocationRoleValues.STORAGE},${LocationRoleValues.RESERVED_STORAGE}`;
 
-// Sets how the supplier's purchase legs at the site run — the purchase type, who approves them and above what, whether
-// receipts wait in quarantine, where goods land, and the invoice tolerances; a leg copies them when it is submitted
+// Sets how purchasing from the supplier at the site runs — the purchase type, who approves its POs and above what,
+// whether receipts wait in quarantine, where goods land, and the invoice tolerances; a PO copies them when it is made
 export const EditPurchasingDialog: React.FC<EditPurchasingDialogProps> = ({
   binding,
   enrollmentKey,

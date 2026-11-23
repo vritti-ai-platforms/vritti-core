@@ -2,6 +2,7 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { PurchaseOrderReceiptStatus, PurchaseOrderStatus } from '@/schemas/purchase-orders';
+import type { PurchaseRef } from '@/schemas/purchases';
 
 export const InboundDeliveryStatusValues = {
   PLANNED: 'PLANNED',
@@ -63,8 +64,7 @@ export interface InboundDeliveryData {
   siteCode?: string;
   supplierId: string;
   supplierName: string;
-  purchaseId: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   status: InboundDeliveryStatus;
   source: InboundDeliverySource;
   expectedDeliveryDate: string;

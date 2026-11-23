@@ -21,7 +21,6 @@ export class PurchaseItemSupplierProgressDisplayDto {
 }
 
 export class PurchaseItemSupplierProgressDto {
-  legId: string;
   supplierId: string;
   supplierName: string;
   allocated: number;

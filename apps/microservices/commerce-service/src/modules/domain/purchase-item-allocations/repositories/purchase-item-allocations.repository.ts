@@ -1,82 +1,92 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { aliasedTable, and, asc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  aliasedTable,
+  and,
+  asc,
+  eq,
+  getColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  allocationProgress,
+  allocationScheduled,
   type InventoryTracking,
   inventoryItemSites,
   inventoryItems,
   type NewPurchaseItemAllocation,
   type Purchase,
+  type PurchaseAllocationProgress,
   type PurchaseItemAllocation,
-  type PurchaseLegStatus,
-  type PurchaseLegStep,
-  type PurchaseOrderStatus,
   type PurchaseStatus,
   type PurchaseType,
+  parties,
   purchaseItemAllocations,
   purchaseItems,
-  purchaseOrderItems,
-  purchaseOrders,
-  purchaseSuppliers,
+  purchaseOrderScheduleLines,
   purchases,
   SiteItemStatusValues,
+  supplierEnrollments,
   supplierQuotationItems,
   supplierQuotations,
+  suppliers,
   uom,
 } from '@/db/schema';
 
 const primaryUom = aliasedTable(uom, 'primary_uom');
 
 export type PurchaseAllocationRow = PurchaseItemAllocation & {
-  purchaseOrderId: string | null;
+  supplierName: string;
+  inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   quotationNumber: string | null;
+  releasedAt: Date | null;
+  receivingClosed: boolean;
+  progress: PurchaseAllocationProgress;
   // Why the purchase's site has blocked buying the item; null while it has not
   purchasingBlockedReason: string | null;
 };
 
-export type PurchaseItemAllocationTableRow = PurchaseAllocationRow & {
-  poNumber: string | null;
-  poStatus: PurchaseOrderStatus | null;
-  receivedPrimaryQty: number | null;
-  invoicedPrimaryQty: number | null;
-};
-
-export type AllocationWithLegRow = PurchaseItemAllocation & {
+export type OrderingAllocationRow = PurchaseItemAllocation & {
+  supplierName: string;
   purchaseId: string;
   purchaseNumber: string;
   purchaseStatus: PurchaseStatus;
+  receivingClosedAt: Date | null;
   siteId: string;
-  supplierId: string;
-  legType: PurchaseType;
-  legStep: PurchaseLegStep;
-  legStatus: PurchaseLegStatus;
+  purchaseType: PurchaseType | null;
+  releasedAt: Date | null;
+  neededBy: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
   tracking: InventoryTracking;
   uomSymbol: string;
   primaryUomSymbol: string;
-  purchaseOrderId: string | null;
-  purchaseOrderStatus: PurchaseOrderStatus | null;
-  purchaseOrderCurrencyCode: string | null;
-  orderedUomQty: number | null;
-  orderedPrimaryUomQty: number | null;
-  receivedPrimaryQty: number | null;
+  scheduledPrimaryQty: number;
   // Why the purchase's site has blocked buying the item; null while it has not
   purchasingBlockedReason: string | null;
 };
 
-export type AllocationWithLegFilter = {
+export type OrderingAllocationFilter = {
   supplierId?: string;
-  purchaseSupplierId?: string;
   siteId?: string;
+  purchaseId?: string;
   allocationIds?: string[];
-  legTypes?: PurchaseType[];
+  released?: boolean;
+  purchaseTypes?: PurchaseType[];
 };
 
-export type AllocationPurchase = Pick<Purchase, 'id' | 'purchaseNumber' | 'status' | 'quotationsRequired'>;
+export type AllocationPurchase = Pick<
+  Purchase,
+  'id' | 'purchaseNumber' | 'status' | 'quotationsRequired' | 'receivingClosedAt'
+>;
 
 @Injectable()
 export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseRepository<typeof purchaseItemAllocations> {
@@ -84,30 +94,26 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     super(database, purchaseItemAllocations);
   }
 
-  // Returns every allocation of a purchase's items with its item and unit names and its quotation number, by item name
+  // Inserts many allocations in one statement
+  async createMany(rows: NewPurchaseItemAllocation[]): Promise<PurchaseItemAllocation[]> {
+    if (rows.length === 0) return [];
+    return this.db.insert(purchaseItemAllocations).values(rows).returning();
+  }
+
+  // Returns every allocation of a purchase's items with its supplier, item and unit names, quotation number and progress,
+  // by item name
   findByPurchaseId(purchaseId: string): Promise<PurchaseAllocationRow[]> {
     return this.findAllWithSelect<PurchaseAllocationRow>({
       select: this.selection(),
       innerJoins: this.itemJoins(),
       leftJoins: this.termJoins(),
       where: eq(purchaseItems.purchaseId, purchaseId),
-      orderBy: [asc(inventoryItems.name)],
+      orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
   }
 
-  // Returns every allocation of the given legs with its item and unit names and its quotation number, by item name
-  findDetailByLegIds(purchaseSupplierIds: string[]): Promise<PurchaseAllocationRow[]> {
-    if (purchaseSupplierIds.length === 0) return Promise.resolve([]);
-    return this.findAllWithSelect<PurchaseAllocationRow>({
-      select: this.selection(),
-      innerJoins: this.itemJoins(),
-      leftJoins: this.termJoins(),
-      where: inArray(purchaseItemAllocations.purchaseSupplierId, purchaseSupplierIds),
-      orderBy: [asc(inventoryItems.name)],
-    });
-  }
-
-  // Returns every allocation of the given purchase items with its item and unit names and its quotation number
+  // Returns every allocation of the given purchase items with its supplier, item and unit names, quotation number and
+  // progress
   findDetailByItemIds(purchaseItemIds: string[]): Promise<PurchaseAllocationRow[]> {
     if (purchaseItemIds.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<PurchaseAllocationRow>({
@@ -115,35 +121,21 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       innerJoins: this.itemJoins(),
       leftJoins: this.termJoins(),
       where: inArray(purchaseItemAllocations.purchaseItemId, purchaseItemIds),
-      orderBy: [asc(inventoryItems.name)],
+      orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
   }
 
-  // Returns one page of a purchase item's allocations with the PO each became and what of its line is received and
-  // invoiced, filtered and ordered by already-built clauses
+  // Returns one page of a purchase item's allocations with their supplier and progress, filtered and ordered by
+  // already-built clauses
   findForItemTable(
     purchaseId: string,
     itemId: string,
     options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
-  ): Promise<{ result: PurchaseItemAllocationTableRow[]; count: number }> {
-    return this.findAllAndCount<PurchaseItemAllocationTableRow>({
-      select: {
-        ...this.selection(),
-        poNumber: purchaseOrders.poNumber,
-        poStatus: purchaseOrders.status,
-        receivedPrimaryQty: sql<
-          number | null
-        >`${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}`.mapWith(Number),
-        invoicedPrimaryQty: sql<number | null>`${purchaseOrderItems.invoicedPrimaryQty}`.mapWith(Number),
-      },
-      innerJoins: [
-        ...this.itemJoins(),
-        { table: purchaseSuppliers, on: eq(purchaseSuppliers.id, purchaseItemAllocations.purchaseSupplierId) },
-      ],
-      leftJoins: [
-        ...this.termJoins(),
-        { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId) },
-      ],
+  ): Promise<{ result: PurchaseAllocationRow[]; count: number }> {
+    return this.findAllAndCount<PurchaseAllocationRow>({
+      select: this.selection(),
+      innerJoins: this.itemJoins(),
+      leftJoins: this.termJoins(),
       where: and(
         eq(purchaseItems.purchaseId, purchaseId),
         eq(purchaseItemAllocations.purchaseItemId, itemId),
@@ -155,7 +147,8 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
-  // Loads an allocation of the given purchase's items with its item and unit names and its quotation number
+  // Loads an allocation of the given purchase's items with its supplier, item and unit names, quotation number and
+  // progress
   findDetailOnPurchase(purchaseId: string, allocationId: string): Promise<PurchaseAllocationRow | undefined> {
     return this.findById<PurchaseAllocationRow>(allocationId, {
       select: this.selection(),
@@ -165,120 +158,97 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
-  // Returns the allocations of a leg
-  findByLegId(purchaseSupplierId: string): Promise<PurchaseItemAllocation[]> {
-    return this.findMany({ where: { purchaseSupplierId } });
-  }
-
-  // Loads the allocations of any of the given purchase items to any of the given legs
-  findForItemsOnLegs(purchaseItemIds: string[], purchaseSupplierIds: string[]): Promise<PurchaseItemAllocation[]> {
-    if (purchaseItemIds.length === 0 || purchaseSupplierIds.length === 0) return Promise.resolve([]);
+  // Loads the allocations of any of the given purchase items to any of the given suppliers
+  findForItemsAndSuppliers(purchaseItemIds: string[], supplierIds: string[]): Promise<PurchaseItemAllocation[]> {
+    if (purchaseItemIds.length === 0 || supplierIds.length === 0) return Promise.resolve([]);
     return this.db
       .select()
       .from(purchaseItemAllocations)
       .where(
         and(
           inArray(purchaseItemAllocations.purchaseItemId, purchaseItemIds),
-          inArray(purchaseItemAllocations.purchaseSupplierId, purchaseSupplierIds),
+          inArray(purchaseItemAllocations.supplierId, supplierIds),
         ),
       );
   }
 
-  // Inserts many allocations in one statement
-  async createMany(rows: NewPurchaseItemAllocation[]): Promise<PurchaseItemAllocation[]> {
-    if (rows.length === 0) return [];
-    return this.db.insert(purchaseItemAllocations).values(rows).returning();
+  // Loads the allocation of a purchase item to a supplier
+  findForItemAndSupplier(purchaseItemId: string, supplierId: string): Promise<PurchaseItemAllocation | undefined> {
+    return this.findOne({ purchaseItemId, supplierId });
   }
 
-  // Loads the allocation of a purchase item to a leg
-  findForItemAndLeg(purchaseItemId: string, purchaseSupplierId: string): Promise<PurchaseItemAllocation | undefined> {
-    return this.findOne({ purchaseItemId, purchaseSupplierId });
-  }
-
-  // Counts the allocations of a leg
-  countByLeg(purchaseSupplierId: string): Promise<number> {
-    return this.count(eq(purchaseItemAllocations.purchaseSupplierId, purchaseSupplierId));
-  }
-
-  // Returns allocations narrowed to a supplier, leg, site, ids and leg types when given, with their purchase, leg, item
-  // tracking, units and the PO line they became with its order and received counter, by purchase number and item name
-  findWithLegs(filter: AllocationWithLegFilter): Promise<AllocationWithLegRow[]> {
-    return this.findAllWithSelect<AllocationWithLegRow>({
+  // Returns allocations narrowed to a supplier, site, purchase, ids, release and the purchase types their supplier's
+  // enrollment at the purchase's site orders on when given, with their purchase, item tracking, units, needed-by date
+  // and what their schedule lines on POs not cancelled hold, by purchase number and item name
+  findForOrdering(filter: OrderingAllocationFilter): Promise<OrderingAllocationRow[]> {
+    return this.findAllWithSelect<OrderingAllocationRow>({
       select: {
         ...getColumns(purchaseItemAllocations),
+        supplierName: parties.displayName,
         purchaseId: purchases.id,
         purchaseNumber: purchases.purchaseNumber,
         purchaseStatus: purchases.status,
+        receivingClosedAt: purchases.receivingClosedAt,
         siteId: purchases.siteId,
-        supplierId: purchaseSuppliers.supplierId,
-        legType: purchaseSuppliers.type,
-        legStep: purchaseSuppliers.step,
-        legStatus: purchaseSuppliers.status,
+        purchaseType: supplierEnrollments.purchaseType,
+        releasedAt: purchaseItems.releasedAt,
+        neededBy: purchaseItems.neededBy,
         inventoryItemId: inventoryItems.id,
         inventoryItemName: inventoryItems.name,
         tracking: inventoryItems.tracking,
         uomSymbol: uom.symbol,
         primaryUomSymbol: primaryUom.symbol,
-        purchaseOrderId: purchaseOrders.id,
-        purchaseOrderStatus: purchaseOrders.status,
-        purchaseOrderCurrencyCode: purchaseOrders.currencyCode,
-        orderedUomQty: purchaseOrderItems.uomQty,
-        orderedPrimaryUomQty: purchaseOrderItems.primaryUomQty,
-        receivedPrimaryQty: purchaseOrderItems.receivedPrimaryQty,
+        scheduledPrimaryQty: allocationScheduled(purchaseItemAllocations.id),
         purchasingBlockedReason: this.purchasingBlockedReasonSql(),
       },
       innerJoins: [
-        ...this.itemJoins(),
+        { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId) },
+        { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) },
+        { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId) },
         { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId) },
-        { table: purchaseSuppliers, on: eq(purchaseSuppliers.id, purchaseItemAllocations.purchaseSupplierId) },
         { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId) },
+        { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
+        { table: parties, on: eq(parties.id, suppliers.partyId) },
       ],
       leftJoins: [
-        { table: purchaseOrderItems, on: eq(purchaseOrderItems.id, purchaseItemAllocations.purchaseOrderItemId) },
-        { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId) },
+        {
+          table: supplierEnrollments,
+          on: and(
+            eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
+            eq(supplierEnrollments.siteId, purchases.siteId),
+          ),
+        },
       ],
       where: and(
-        filter.supplierId ? eq(purchaseSuppliers.supplierId, filter.supplierId) : undefined,
-        filter.purchaseSupplierId ? eq(purchaseSuppliers.id, filter.purchaseSupplierId) : undefined,
+        filter.supplierId ? eq(purchaseItemAllocations.supplierId, filter.supplierId) : undefined,
         filter.siteId ? eq(purchases.siteId, filter.siteId) : undefined,
+        filter.purchaseId ? eq(purchases.id, filter.purchaseId) : undefined,
         filter.allocationIds ? inArray(purchaseItemAllocations.id, filter.allocationIds) : undefined,
-        filter.legTypes ? inArray(purchaseSuppliers.type, filter.legTypes) : undefined,
+        filter.released === undefined
+          ? undefined
+          : filter.released
+            ? isNotNull(purchaseItems.releasedAt)
+            : isNull(purchaseItems.releasedAt),
+        filter.purchaseTypes ? inArray(supplierEnrollments.purchaseType, filter.purchaseTypes) : undefined,
       ),
       orderBy: [asc(purchases.purchaseNumber), asc(inventoryItems.name)],
     });
   }
 
-  // Points each allocation at the PO line it became
-  async linkOrderLines(links: { allocationId: string; purchaseOrderItemId: string }[]): Promise<void> {
-    if (links.length === 0) return;
-    const lineOfAllocation = sql.join(
-      links.map(
-        (link) => sql`when ${eq(purchaseItemAllocations.id, link.allocationId)} then ${link.purchaseOrderItemId}::uuid`,
-      ),
-      sql` `,
-    );
-    await this.db
-      .update(purchaseItemAllocations)
-      .set({ purchaseOrderItemId: sql`case ${lineOfAllocation} end` })
-      .where(
-        inArray(
-          purchaseItemAllocations.id,
-          links.map((link) => link.allocationId),
-        ),
-      );
-  }
-
-  // Deletes every allocation of a leg
-  async deleteByLegId(purchaseSupplierId: string): Promise<void> {
-    await this.deleteMany(eq(purchaseItemAllocations.purchaseSupplierId, purchaseSupplierId));
-  }
-
-  // Clears the PO line of the allocations that became the given lines
-  async unlinkOrderLines(purchaseOrderItemIds: string[]): Promise<void> {
-    if (purchaseOrderItemIds.length === 0) return;
-    await this.updateMany(inArray(purchaseItemAllocations.purchaseOrderItemId, purchaseOrderItemIds), {
-      purchaseOrderItemId: null,
-    });
+  // Deletes the allocations of a purchase's items that no schedule line ever put on a PO, returning them
+  async deleteUnscheduledForPurchase(purchaseId: string): Promise<PurchaseItemAllocation[]> {
+    const itemsOfPurchase = this.db
+      .select({ id: purchaseItems.id })
+      .from(purchaseItems)
+      .where(eq(purchaseItems.purchaseId, purchaseId));
+    const scheduleLine = this.db
+      .select({ one: sql`1` })
+      .from(purchaseOrderScheduleLines)
+      .where(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, purchaseItemAllocations.id));
+    return this.db
+      .delete(purchaseItemAllocations)
+      .where(and(inArray(purchaseItemAllocations.purchaseItemId, itemsOfPurchase), notExists(scheduleLine)))
+      .returning();
   }
 
   // Returns the unit price an allocation is ordered at, rejecting one without a price and naming its item
@@ -306,15 +276,23 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
-  // Selects an allocation with its PO, item name, unit symbol, the number of the quotation it was awarded from and why the
-  // site has blocked buying its item
+  // Selects an allocation with its supplier's name, item name, unit symbol, the number of the quotation it was awarded
+  // from, its item's release, whether its purchase stopped receiving, how far its schedule lines got and why the site
+  // has blocked buying its item
   private selection() {
     return {
       ...getColumns(purchaseItemAllocations),
-      purchaseOrderId: purchaseOrderItems.purchaseOrderId,
+      supplierName: parties.displayName,
+      inventoryItemId: inventoryItems.id,
       inventoryItemName: inventoryItems.name,
       uomSymbol: uom.symbol,
       quotationNumber: supplierQuotations.quotationNumber,
+      releasedAt: purchaseItems.releasedAt,
+      receivingClosed: sql<boolean>`exists (${this.db
+        .select({ one: sql`1` })
+        .from(purchases)
+        .where(and(eq(purchases.id, purchaseItems.purchaseId), isNotNull(purchases.receivingClosedAt)))})`,
+      progress: allocationProgress(),
       purchasingBlockedReason: this.purchasingBlockedReasonSql(),
     };
   }
@@ -334,19 +312,20 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       )})`;
   }
 
-  // Joins the purchase item the allocation sources, its inventory item and the allocation's unit
+  // Joins the purchase item the allocation sources, its inventory item, the allocation's unit and its supplier's party
   private itemJoins() {
     return [
       { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId) },
       { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) },
       { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId) },
+      { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
+      { table: parties, on: eq(parties.id, suppliers.partyId) },
     ];
   }
 
-  // Joins the PO line the allocation became and the quotation line it was awarded from, when any
+  // Joins the quotation line the allocation was awarded from, when any
   private termJoins() {
     return [
-      { table: purchaseOrderItems, on: eq(purchaseOrderItems.id, purchaseItemAllocations.purchaseOrderItemId) },
       {
         table: supplierQuotationItems,
         on: eq(supplierQuotationItems.id, purchaseItemAllocations.supplierQuotationItemId),

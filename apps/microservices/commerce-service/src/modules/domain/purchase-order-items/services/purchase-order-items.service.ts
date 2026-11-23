@@ -9,6 +9,7 @@ import {
   NotFoundException,
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { type CurrencyAmountDto, type CurrencyCode, convertMinor, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -18,6 +19,7 @@ import {
   inventoryItems,
   type PurchaseOrder,
   type PurchaseOrderItem,
+  type PurchaseOrderScheduleLine,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
   purchaseOrderItems,
@@ -28,7 +30,12 @@ import type { UpdatePurchaseOrderItemDto } from '../dto/request/update-purchase-
 import {
   type PurchaseOrderItemRow,
   PurchaseOrderItemsDomainRepository,
+  type PurchaseOrderLineKey,
 } from '../repositories/purchase-order-items.repository';
+import {
+  type AllocationScheduledQuantity,
+  PurchaseOrderScheduleLinesDomainService,
+} from './purchase-order-schedule-lines.service';
 
 export type LinedPurchaseOrder = Pick<PurchaseOrder, 'poNumber' | 'status'> & { hasPostedGoodsReceipt: boolean };
 
@@ -58,11 +65,9 @@ export interface NewPurchaseOrderLine {
 export interface OrderedPurchaseOrderLine {
   inventoryItemId: string;
   uomId: string;
-  uomQty: number;
-  primaryUomQty: number;
   unitPrice: bigint | CurrencyAmountDto;
   scheme: FreeGoodsScheme;
-  expectedDeliveryDate: string;
+  scheduleLines: AllocationScheduledQuantity[];
 }
 
 export interface ChangedPurchaseOrderLine {
@@ -109,7 +114,10 @@ export class PurchaseOrderItemsDomainService {
     totalPrice: { column: purchaseOrderItems.totalPrice, type: 'number' },
   };
 
-  constructor(private readonly repository: PurchaseOrderItemsDomainRepository) {}
+  constructor(
+    private readonly repository: PurchaseOrderItemsDomainRepository,
+    private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
+  ) {}
 
   // Adds a line priced in the PO currency, converting another quoted currency at the PO's rate for it
   async addItem(
@@ -119,7 +127,6 @@ export class PurchaseOrderItemsDomainService {
   ): Promise<PurchaseOrderItem> {
     this.assertLinesEditable(po);
     this.assertDeliveryNotBeforeOrder(po, line.expectedDeliveryDate);
-    await this.assertNotOnPurchaseOrder(po.id, line);
 
     const quotedCurrency = dto.unitPrice.currency;
     const quotedPrice = majorToMinor(dto.unitPrice.value, quotedCurrency as CurrencyCode, 'unitPrice');
@@ -132,6 +139,13 @@ export class PurchaseOrderItemsDomainService {
           po.currencyCode,
           this.conversionRateOrThrow(po, quotedCurrency, line.supplierCurrencies),
         );
+    await this.assertNotOnPurchaseOrder(po.id, {
+      inventoryItemId: line.inventoryItemId,
+      uomId: line.uomId,
+      unitPrice,
+      schemeBuyQty: line.scheme.buyQty,
+      schemeFreeQty: line.scheme.freeQty,
+    });
 
     const created = await this.repository.create({
       purchaseOrderId: po.id,
@@ -148,43 +162,75 @@ export class PurchaseOrderItemsDomainService {
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
       ...this.schemeColumns(line.scheme, dto.uomQty, line.primaryUomQty),
     });
+    await this.scheduleLinesService.addManual(created.id, {
+      deliveryDate: line.expectedDeliveryDate,
+      uomQty: dto.uomQty,
+      primaryUomQty: line.primaryUomQty,
+    });
     this.logger.log(`Added item ${line.inventoryItemId} to PO ${po.poNumber}`);
     return created;
   }
 
-  // Adds a purchase's lines to its new PO, each priced in the PO currency from the allocation it comes from (in minor
-  // units) or from the invoice that receives it, and returns them in the given order
-  async addOrderedLines(
+  // Adds ordered lines to a PO priced in its currency (minor units, or an amount in it), each scheduled once per
+  // allocation it orders; a line on the same item, unit, price and scheme as one already on the PO merges into it, which
+  // grows by its schedule lines. Returns the lines it created or grew
+  async addOrMergeLines(
     po: PurchaseOrderLinesContext,
     lines: OrderedPurchaseOrderLine[],
   ): Promise<PurchaseOrderItem[]> {
     this.assertLinesEditable(po);
-    for (const line of lines) this.assertDeliveryNotBeforeOrder(po, line.expectedDeliveryDate);
-    const created: PurchaseOrderItem[] = [];
     for (const line of lines) {
-      created.push(
-        await this.repository.create({
-          purchaseOrderId: po.id,
-          inventoryItemId: line.inventoryItemId,
-          expectedDeliveryDate: line.expectedDeliveryDate,
-          taxDate: po.taxDate,
-          isTaxDateOverridden: false,
-          uomId: line.uomId,
-          uomQty: line.uomQty,
-          primaryUomQty: line.primaryUomQty,
-          ...this.lineAmounts(this.orderedUnitPrice(po, line.unitPrice), line.uomQty, line.primaryUomQty),
-          currencyCode: po.currencyCode,
-          sourceCurrencyCode: null,
-          sourceUnitPrice: null,
-          ...this.schemeColumns(line.scheme, line.uomQty, line.primaryUomQty),
-        }),
-      );
+      for (const scheduleLine of line.scheduleLines) this.assertDeliveryNotBeforeOrder(po, scheduleLine.deliveryDate);
     }
-    this.logger.log(`Added ${created.length} ordered lines to PO ${po.poNumber}`);
-    return created;
+    const existing = await this.repository.findMany({ where: { purchaseOrderId: po.id } });
+    const lineByKey = new Map(existing.map((line) => [this.lineKey(line), line]));
+    const touched = new Map<string, PurchaseOrderItem>();
+    const grownIds = new Set<string>();
+
+    for (const line of lines) {
+      const unitPrice = this.orderedUnitPrice(po, line.unitPrice);
+      const key = this.lineKey({
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        unitPrice,
+        schemeBuyQty: line.scheme.buyQty,
+        schemeFreeQty: line.scheme.freeQty,
+      });
+      const match = lineByKey.get(key);
+      if (match) {
+        await this.scheduleLinesService.addForAllocations(match.id, line.scheduleLines);
+        touched.set(match.id, match);
+        grownIds.add(match.id);
+        continue;
+      }
+      const scheduled = this.scheduledTotals(line.scheduleLines);
+      const created = await this.repository.create({
+        purchaseOrderId: po.id,
+        inventoryItemId: line.inventoryItemId,
+        expectedDeliveryDate: scheduled.deliveryDate,
+        taxDate: po.taxDate,
+        isTaxDateOverridden: false,
+        uomId: line.uomId,
+        uomQty: scheduled.uomQty,
+        primaryUomQty: scheduled.primaryUomQty,
+        ...this.lineAmounts(unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
+        currencyCode: po.currencyCode,
+        sourceCurrencyCode: null,
+        sourceUnitPrice: null,
+        ...this.schemeColumns(line.scheme, scheduled.uomQty, scheduled.primaryUomQty),
+      });
+      await this.scheduleLinesService.addForAllocations(created.id, line.scheduleLines);
+      lineByKey.set(key, created);
+      touched.set(created.id, created);
+    }
+    for (const id of grownIds) touched.set(id, await this.syncFromScheduleLines(id));
+    this.logger.log(`Added or merged ${lines.length} ordered lines on PO ${po.poNumber}`);
+    return [...touched.values()];
   }
 
-  // Updates a line's item, quantity, price, scheme, expected delivery or tax date, pricing it again in the PO currency
+  // Updates a line's item, quantity, price, scheme, expected delivery or tax date, pricing it again in the PO currency;
+  // a line's only schedule line follows its delivery date and quantity, and a line ordering purchases' allocations keeps
+  // the quantity they schedule
   async updateItem(
     po: PurchaseOrderLinesContext,
     dto: UpdatePurchaseOrderItemDto,
@@ -201,7 +247,6 @@ export class PurchaseOrderItemsDomainService {
     const inventoryItemId = dto.inventoryItemId ?? item.inventoryItemId;
     if (inventoryItemId !== item.inventoryItemId) {
       await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change Item');
-      await this.assertNotOnPurchaseOrder(po.id, { inventoryItemId, uomId: item.uomId }, item.id);
     }
 
     const uomQty = dto.uomQty ?? item.uomQty;
@@ -218,31 +263,40 @@ export class PurchaseOrderItemsDomainService {
           po.currencyCode,
           this.conversionRateOrThrow(po, quotedCurrency, line.supplierCurrencies),
         );
-    const totalPrice = new Decimal(unitPrice.toString()).times(uomQty).toDecimalPlaces(0);
+    const key: PurchaseOrderLineKey = {
+      inventoryItemId,
+      uomId: item.uomId,
+      unitPrice,
+      schemeBuyQty: line.scheme.buyQty,
+      schemeFreeQty: line.scheme.freeQty,
+    };
+    if (this.lineKey(key) !== this.lineKey(item)) await this.assertNotOnPurchaseOrder(po.id, key, item.id);
+    const expectedDeliveryDate = dto.expectedDeliveryDate ?? item.expectedDeliveryDate;
+    const scheduleLines = await this.scheduleLinesService.findByLineIds([item.id]);
+    this.assertScheduleFollowsLine(scheduleLines, {
+      isQtyChange: !new Decimal(uomQty).eq(item.uomQty) || !new Decimal(line.primaryUomQty).eq(item.primaryUomQty),
+      isDateChange: expectedDeliveryDate !== item.expectedDeliveryDate,
+    });
 
     await this.repository.update(item.id, {
       inventoryItemId,
-      expectedDeliveryDate: dto.expectedDeliveryDate ?? item.expectedDeliveryDate,
+      expectedDeliveryDate,
       taxDate: dto.followPoTaxDate ? po.taxDate : (dto.taxDate ?? item.taxDate),
       isTaxDateOverridden: isTaxDateChanged ? !dto.followPoTaxDate : item.isTaxDateOverridden,
       uomQty,
       primaryUomQty: line.primaryUomQty,
-      unitPrice,
-      totalPrice: BigInt(totalPrice.toFixed(0)),
-      primaryUomUnitPrice: BigInt(totalPrice.dividedBy(line.primaryUomQty).toFixed(0)),
+      ...this.lineAmounts(unitPrice, uomQty, line.primaryUomQty),
       sourceCurrencyCode: isQuotedInPoCurrency ? null : quotedCurrency,
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
-      schemeBuyQty: line.scheme.buyQty,
-      schemeFreeQty: line.scheme.freeQty,
-      hasScheme: line.scheme.hasScheme,
-      freePrimaryQty: new Decimal(
-        computeFreeQty(uomQty, line.scheme.buyQty, line.scheme.freeQty, line.scheme.hasScheme),
-      )
-        .times(line.primaryUomQty)
-        .dividedBy(uomQty)
-        .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
-        .toNumber(),
+      ...this.schemeColumns(line.scheme, uomQty, line.primaryUomQty),
     });
+    if (scheduleLines.length === 1) {
+      await this.scheduleLinesService.updateToMatchLine(scheduleLines[0].id, {
+        deliveryDate: expectedDeliveryDate,
+        uomQty,
+        primaryUomQty: line.primaryUomQty,
+      });
+    }
     this.logger.log(`Updated item ${item.id} on PO ${po.poNumber}`);
     return { success: true, message: `Line item updated for purchase order "${po.poNumber}".` };
   }
@@ -295,7 +349,9 @@ export class PurchaseOrderItemsDomainService {
     }
   }
 
-  // Cancels what each line of a PO marked delivery completed still had to receive, in the caller's transaction
+  // Cancels what each line of a PO marked delivery completed still had to receive, and what each of its schedule lines
+  // still had open, in the caller's transaction; the line's cancel is its schedule lines' cancels plus its free goods
+  // not received
   async cancelRemaining(purchaseOrderId: string): Promise<number> {
     const lines = await this.repository.findByPurchaseOrderId(purchaseOrderId);
     let cancelledLines = 0;
@@ -308,7 +364,48 @@ export class PurchaseOrderItemsDomainService {
       await this.repository.addToCounters(line.id, { cancelledPrimaryQty: remaining.toNumber() });
       cancelledLines += 1;
     }
+    await this.scheduleLinesService.cancelOpen(lines);
     return cancelledLines;
+  }
+
+  // Derives a line from its schedule lines: its quantity is theirs summed, it is expected on the earliest of their dates,
+  // its amounts and free goods follow, and its cancel is theirs plus the free goods it had cancelled (at most its new free
+  // quantity); returns the line unchanged when it has no schedule lines
+  async syncFromScheduleLines(purchaseOrderItemId: string): Promise<PurchaseOrderItem> {
+    const line = await this.repository.findById(purchaseOrderItemId);
+    if (!line) throw new NotFoundException('Purchase order line item not found.');
+    const scheduleLines = await this.scheduleLinesService.findByLineIds([line.id]);
+    if (scheduleLines.length === 0) return line;
+    const scheduled = this.scheduledTotals(scheduleLines);
+    const scheme = this.schemeColumns(
+      { buyQty: line.schemeBuyQty, freeQty: line.schemeFreeQty, hasScheme: line.hasScheme },
+      scheduled.uomQty,
+      scheduled.primaryUomQty,
+    );
+    const scheduledCancel = scheduleLines.reduce(
+      (total, scheduleLine) => total.plus(scheduleLine.cancelledPrimaryQty),
+      new Decimal(0),
+    );
+    const cancelledFree = Decimal.min(
+      Decimal.max(new Decimal(line.cancelledPrimaryQty).minus(scheduledCancel), 0),
+      scheme.freePrimaryQty,
+    );
+    return this.repository.update(line.id, {
+      expectedDeliveryDate: scheduled.deliveryDate,
+      uomQty: scheduled.uomQty,
+      primaryUomQty: scheduled.primaryUomQty,
+      ...this.lineAmounts(line.unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
+      ...scheme,
+      cancelledPrimaryQty: scheduledCancel.plus(cancelledFree).toNumber(),
+    });
+  }
+
+  // Removes from a PO those of the given lines no schedule line is left on, in the caller's transaction; returns how
+  // many it removed
+  async removeUnscheduledLines(po: Pick<PurchaseOrder, 'poNumber'>, lineIds: string[]): Promise<number> {
+    const removed = await this.repository.deleteUnscheduled(_.uniq(lineIds));
+    if (removed.length > 0) this.logger.log(`Removed ${removed.length} lines left unscheduled from PO ${po.poNumber}`);
+    return removed.length;
   }
 
   // Returns one page of a PO's lines, each with what turns its item into its display unit
@@ -362,6 +459,11 @@ export class PurchaseOrderItemsDomainService {
   // Returns every line of the given POs with its item, units and counters
   findRowsByPurchaseOrderIds(purchaseOrderIds: string[]): Promise<PurchaseOrderItemRow[]> {
     return this.repository.findByPurchaseOrderIds(purchaseOrderIds);
+  }
+
+  // Returns the given lines with their item, units and counters
+  findRowsByIds(ids: string[]): Promise<PurchaseOrderItemRow[]> {
+    return this.repository.findRowsByIds(_.uniq(ids));
   }
 
   // Loads a line of the given PO, throwing when it is not on it
@@ -489,19 +591,73 @@ export class PurchaseOrderItemsDomainService {
     });
   }
 
-  // Rejects ordering an item in a unit another line of the PO already orders it in
+  // Rejects ordering an item in a unit, at a price and on a scheme another line of the PO already orders it on
   private async assertNotOnPurchaseOrder(
     purchaseOrderId: string,
-    line: { inventoryItemId: string; uomId: string },
+    line: PurchaseOrderLineKey,
     excludeItemId?: string,
   ): Promise<void> {
-    const isOrdered = await this.repository.isOrderedInUnit(purchaseOrderId, line, excludeItemId);
+    const isOrdered = await this.repository.isOrderedOnSameTerms(purchaseOrderId, line, excludeItemId);
     if (!isOrdered) return;
     throw new ConflictException({
       label: 'Already Ordered',
-      detail: 'This item is already on the purchase order in the same unit. Edit that line instead.',
+      detail:
+        'This item is already on the purchase order in the same unit at the same price and scheme. Edit that line instead.',
       errors: [{ field: 'inventoryItemId', message: 'Already on this order' }],
     });
+  }
+
+  // Rejects a quantity change on a line that orders purchases' allocations, and a delivery date change on a line spread
+  // over several schedule lines; both come from its schedule lines
+  private assertScheduleFollowsLine(
+    scheduleLines: PurchaseOrderScheduleLine[],
+    change: { isQtyChange: boolean; isDateChange: boolean },
+  ): void {
+    const ordersAllocations = scheduleLines.some((scheduleLine) => scheduleLine.purchaseItemAllocationId !== null);
+    if (change.isQtyChange && ordersAllocations) {
+      throw new ConflictException({
+        label: 'Quantity From Purchases',
+        detail:
+          'This line orders what purchases requested, so its quantity is the sum of their schedule lines and cannot be edited here.',
+        errors: [{ field: 'uomQty', message: 'Set by its purchases' }],
+      });
+    }
+    if (change.isDateChange && scheduleLines.length > 1) {
+      throw new ConflictException({
+        label: 'Several Delivery Dates',
+        detail: 'This line is delivered over several schedule lines, so it is expected on the earliest of their dates.',
+        errors: [{ field: 'expectedDeliveryDate', message: 'Set by its schedule lines' }],
+      });
+    }
+  }
+
+  // Returns the key a line merges on: its item, unit, unit price in the PO currency and scheme
+  private lineKey(line: PurchaseOrderLineKey): string {
+    const quantityKey = (qty: number | null) => (qty === null ? '' : new Decimal(qty).toString());
+    return [
+      line.inventoryItemId,
+      line.uomId,
+      line.unitPrice.toString(),
+      quantityKey(line.schemeBuyQty),
+      quantityKey(line.schemeFreeQty),
+    ].join('|');
+  }
+
+  // Sums schedule lines into a line's quantities, expected on the earliest of their delivery dates
+  private scheduledTotals(
+    scheduleLines: Pick<PurchaseOrderScheduleLine, 'deliveryDate' | 'uomQty' | 'primaryUomQty'>[],
+  ): {
+    deliveryDate: string;
+    uomQty: number;
+    primaryUomQty: number;
+  } {
+    const uomQty = scheduleLines.reduce((total, scheduleLine) => total.plus(scheduleLine.uomQty), new Decimal(0));
+    const primaryUomQty = scheduleLines.reduce(
+      (total, scheduleLine) => total.plus(scheduleLine.primaryUomQty),
+      new Decimal(0),
+    );
+    const [earliest] = _.sortBy(scheduleLines.map((scheduleLine) => scheduleLine.deliveryDate));
+    return { deliveryDate: earliest, uomQty: uomQty.toNumber(), primaryUomQty: primaryUomQty.toNumber() };
   }
 
   // Rejects removing a line, or changing its item, once a goods receipt (draft or posted) counts goods against it

@@ -25,7 +25,6 @@ export function useCreatePurchaseSupplierInvoice(
         Tables.supplierInvoices,
         Tables.supplierInvoiceLines,
         Tables.supplierInvoiceHolds,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

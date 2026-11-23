@@ -25,7 +25,7 @@ export class PurchasesReceiveWithInvoicesController {
     this.logger.log(
       `site.purchases.receiveWithInvoices.create — supplier: ${dto.supplierId}, invoice: ${dto.invoiceNumber}`,
     );
-    return this.service.create(dto, { leCurrencyCode: headers.leCurrencyCode });
+    return this.service.create(dto, { siteId: headers.siteId, leCurrencyCode: headers.leCurrencyCode });
   }
 
   // Replaces a draft Receive with Invoice
@@ -35,7 +35,7 @@ export class PurchasesReceiveWithInvoicesController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.receiveWithInvoices.update — invoice: ${dto.invoiceId}`);
-    return this.service.update(dto, { leCurrencyCode: headers.leCurrencyCode });
+    return this.service.update(dto, headers.leCurrencyCode);
   }
 
   // Posts a draft Receive with Invoice's receipts and posts its invoice
@@ -55,11 +55,14 @@ export class PurchasesReceiveWithInvoicesController {
     return this.service.findById(data.invoiceId, headers.leCurrencyCode);
   }
 
-  // Returns the supplier's allocations at the site an invoice may still receive
+  // Returns the supplier's allocations and order lines at the site an invoice may still receive
   @MessagePattern({ cmd: 'site.purchases.receiveWithInvoices.openLines' })
-  openLines(@Payload() query: ReceiveWithInvoiceOpenLinesQueryDto): Promise<ReceiveWithInvoiceOpenLineDto[]> {
+  openLines(
+    @Payload() query: ReceiveWithInvoiceOpenLinesQueryDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<ReceiveWithInvoiceOpenLineDto[]> {
     this.logger.log(`site.purchases.receiveWithInvoices.openLines — supplier: ${query.supplierId}`);
-    return this.service.findOpenLines(query);
+    return this.service.findOpenLines(query, headers.siteId);
   }
 
   // Discards a draft Receive with Invoice and the documents it drafted

@@ -7,15 +7,14 @@ import { PurchaseItemsTab } from './tabs/items/PurchaseItemsTab';
 import { PurchaseOverviewTab } from './tabs/PurchaseOverviewTab';
 import { PurchaseComparisonTab } from './tabs/quotations/PurchaseComparisonTab';
 import { PurchaseQuotationsTab } from './tabs/quotations/PurchaseQuotationsTab';
-import { PurchaseSuppliersTab } from './tabs/suppliers/PurchaseSuppliersTab';
 
 interface PurchaseDetailTabsProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
 }
 
-// A purchase's tabs, each listing tab with how many it holds: an overview of where it stands, its items, suppliers,
-// quotations compared item by item (once it requires or has any), and the documents its suppliers created
+// A purchase's tabs, each listing tab with how many it holds: an overview of where it stands, its items, quotations
+// compared item by item (once it requires or has any), and its suppliers with how far each got and their documents
 export const PurchaseDetailTabs: React.FC<PurchaseDetailTabsProps> = ({ binding, purchase }) => {
   const { permissions } = binding;
   const { data: counts, isLoading: countsLoading } = binding.usePurchaseCounts(purchase.id);
@@ -35,14 +34,6 @@ export const PurchaseDetailTabs: React.FC<PurchaseDetailTabsProps> = ({ binding,
           countLoading: countsLoading,
           permission: permissions.view,
           content: <PurchaseItemsTab {...tabProps} />,
-        },
-        {
-          value: 'suppliers',
-          label: 'Suppliers',
-          count: counts?.supplierCount,
-          countLoading: countsLoading,
-          permission: permissions.view,
-          content: <PurchaseSuppliersTab {...tabProps} />,
         },
         ...(showsQuotations
           ? [

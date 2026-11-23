@@ -14,7 +14,7 @@ export class LePurchasesItemsAllocationsController {
 
   constructor(private readonly service: PurchasesAllocationsService) {}
 
-  // Allocates part of a purchase item to a supplier, opening its leg on the first allocation
+  // Allocates part of an unreleased purchase item to a supplier
   @MessagePattern({ cmd: 'le.purchases.items.allocations.create' })
   create(@Payload() dto: CreatePurchaseAllocationDto): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(
@@ -38,7 +38,7 @@ export class LePurchasesItemsAllocationsController {
     this.logger.log(`le.purchases.items.allocations.update — id: ${dto.id}, allocation: ${dto.allocationId}`);
     return this.service.update(dto);
   }
-  // Returns one page of a purchase item's allocations, each with its supplier and leg state and what it became
+  // Returns one page of a purchase item's allocations, each with its supplier and where it stands
   @MessagePattern({ cmd: 'le.purchases.items.allocations.table' })
   table(
     @Payload() data: { id: string; itemId: string } & TableState,
@@ -48,7 +48,7 @@ export class LePurchasesItemsAllocationsController {
     return this.service.findForItemTable(id, itemId, state);
   }
 
-  // Removes an allocation, removing its leg with the last one
+  // Removes an allocation of an unreleased item
   @MessagePattern({ cmd: 'le.purchases.items.allocations.delete' })
   delete(@Payload() data: { id: string; allocationId: string }): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.items.allocations.delete — id: ${data.id}, allocation: ${data.allocationId}`);

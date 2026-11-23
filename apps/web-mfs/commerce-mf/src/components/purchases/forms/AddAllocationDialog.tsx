@@ -36,8 +36,7 @@ function supplierCurrencies(option: SelectOption | null): string[] {
   return typeof defaultCode === 'string' ? [defaultCode, ...all.filter((code) => code !== defaultCode)] : all;
 }
 
-// Allocates part of an item to a supplier in an ordering unit, opening the supplier's leg with its first allocation;
-// the price may be left empty for a direct purchase, where the supplier invoice sets it
+// Allocates part of an unreleased item to a supplier in an ordering unit; the price may be left empty for a direct purchase, where the supplier invoice sets it
 export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   binding,
   purchase,

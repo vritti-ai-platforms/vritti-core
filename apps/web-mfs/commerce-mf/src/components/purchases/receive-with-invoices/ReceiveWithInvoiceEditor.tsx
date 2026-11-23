@@ -28,6 +28,8 @@ import {
   type ReceiveWithInvoiceFormData,
   type ReceiveWithInvoiceFormValues,
   type ReceiveWithInvoicePayload,
+  receiveWithInvoiceSourceId,
+  receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
 import { CurrencySelector } from '@/selectors/currency';
 import { LocationSelector } from '@/selectors/location';
@@ -59,7 +61,9 @@ function draftFormValues(invoice: ReceiveWithInvoiceDetail): ReceiveWithInvoiceF
     supplierDeliveryNoteNumber: invoice.supplierDeliveryNoteNumber ?? '',
     notes: invoice.notes ?? '',
     lines: invoice.lines.map((line) => ({
-      allocationId: line.allocationId,
+      sourceId: line.allocationId ?? line.purchaseOrderItemId,
+      allocationId: line.allocationId ?? undefined,
+      purchaseOrderItemId: line.allocationId === null ? line.purchaseOrderItemId : undefined,
       quantity: line.quantity,
       freeQty: line.freeQty,
       unitPrice: line.unitPrice,
@@ -78,7 +82,7 @@ interface ReceiveWithInvoiceEditorProps {
   binding: PurchasesBinding;
   // The draft being edited; a new invoice is entered without it
   invoice?: ReceiveWithInvoiceDetail;
-  // A new invoice's supplier, when it comes from a leg
+  // A new invoice's supplier, when it is opened for one
   supplierId?: string;
   // The invoice's site, where the session has none
   siteId?: string;
@@ -86,7 +90,7 @@ interface ReceiveWithInvoiceEditorProps {
 
 // `…/purchases/receive-with-invoices/new` and a draft's `…/receive-with-invoices/<number~id>` — the supplier's
 // invoice entered once with the goods it brings: its header, where the goods are put, and a line per item and batch
-// picked from the supplier's open allocations. Saving keeps it as a draft; posting receives the goods and posts the
+// picked from the supplier's released direct purchase allocations and its confirmed order lines invoiced with the goods. Saving keeps it as a draft; posting receives the goods and posts the
 // invoice together
 export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> = ({
   binding,
@@ -142,16 +146,16 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     excludeInvoiceId: invoice?.supplierInvoiceId,
   });
   const openLines = openLinesQuery.data ?? [];
-  // Each line shows the item and purchase of the allocation it receives
+  // Each line shows the item and the purchase or PO of the open line it receives
   const tableLines = useMemo(() => {
-    const openLinesById = new Map(openLines.map((open) => [open.allocationId, open]));
+    const openLinesById = new Map(openLines.map((open) => [receiveWithInvoiceSourceId(open), open]));
     return lines.map((line) => {
-      const open = openLinesById.get(line.allocationId);
+      const open = openLinesById.get(line.sourceId);
       return {
         ...line,
         inventoryItemName: open?.inventoryItemName,
         uomSymbol: open?.uomSymbol,
-        purchaseNumber: open?.purchaseNumber,
+        reference: open && receiveWithInvoiceSourceLabel(open),
       };
     });
   }, [lines, openLines]);
@@ -205,6 +209,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     notes: data.notes || undefined,
     lines: data.lines.map((line) => ({
       allocationId: line.allocationId,
+      purchaseOrderItemId: line.purchaseOrderItemId,
       quantity: line.quantity,
       freeQty: line.freeQty,
       unitPrice: { currency: data.currencyCode, value: line.unitPrice.value },
@@ -451,7 +456,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
         handle={lineDialog}
         icon={ReceiptText}
         title="Add Line"
-        description="An item and batch the invoice brings, from the supplier's open allocations at this site."
+        description="An item and batch the invoice brings, from the supplier's open allocations and order lines at this site."
         className="max-w-2xl"
         content={(close) => (
           <ReceiveWithInvoiceLineDialog

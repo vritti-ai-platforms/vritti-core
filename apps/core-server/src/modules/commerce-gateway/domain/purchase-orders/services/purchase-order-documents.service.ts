@@ -1,5 +1,8 @@
 import type { PurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-response.dto';
-import type { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
+import {
+  type PurchaseOrderResponseDto,
+  PurchaseOrderStatusValues,
+} from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { BrevoClient, BrevoError, BrevoTimeoutError } from '@getbrevo/brevo';
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -45,6 +48,15 @@ export class PurchaseOrderDocumentsService {
     this.senderName = senderName;
   }
 
+  // Rejects emailing an order waiting for approval; it reaches the supplier only once approved and sent
+  assertEmailable(po: Pick<PurchaseOrderResponseDto, 'poNumber' | 'status'>): void {
+    if (po.status !== PurchaseOrderStatusValues.PENDING_APPROVAL) return;
+    throw new BadRequestException({
+      label: 'Waiting for Approval',
+      detail: `"${po.poNumber}" is waiting for approval; email it once it is approved and sent.`,
+    });
+  }
+
   // Emails the purchase order with its PDF to the given address or the supplier's own, returning who it went to
   async email(
     po: PurchaseOrderResponseDto,
@@ -52,7 +64,7 @@ export class PurchaseOrderDocumentsService {
     recipientOverride: string | null | undefined,
   ): Promise<string> {
     const totalAmount = majorToMinor(po.totalAmount.value, po.totalAmount.currency as CurrencyCode, 'totalAmount');
-    if (po.status === 'DRAFT' && totalAmount <= 0n) {
+    if (po.status === PurchaseOrderStatusValues.DRAFT && totalAmount <= 0n) {
       throw new BadRequestException({
         label: 'Cannot Mark as Sent',
         detail: 'Add priced line items before sending the purchase order.',

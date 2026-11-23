@@ -11,29 +11,57 @@ export const ReceiveWithInvoiceStatusValues = {
 export type ReceiveWithInvoiceStatus =
   (typeof ReceiveWithInvoiceStatusValues)[keyof typeof ReceiveWithInvoiceStatusValues];
 
-export interface ReceiveWithInvoiceOpenLine {
-  allocationId: string;
-  purchaseId: string;
-  purchaseNumber: string;
-  purchaseSupplierId: string;
-  legType: PurchaseType;
+interface ReceiveWithInvoiceOpenLineBase {
+  purchaseType: PurchaseType;
   inventoryItemId: string;
   inventoryItemName: string;
   isLotTracked: boolean;
   uomId: string;
   uomSymbol: string;
   primaryUomSymbol: string;
-  allocatedQty: number;
+  orderedQty: number;
   receivedQty: number;
   openQty: number;
   unitPrice: CurrencyValue;
   isPriced: boolean;
-  purchaseOrderItemId: string | null;
   orderBlockedReason: string | null;
 }
 
+// What an invoice may receive: a released direct purchase allocation, ordered behind the invoice, or a line of a
+// confirmed PO invoiced with the goods
+export type ReceiveWithInvoiceOpenLine = ReceiveWithInvoiceOpenLineBase &
+  (
+    | {
+        allocationId: string;
+        purchaseOrderItemId: null;
+        purchaseOrderId: null;
+        poNumber: null;
+        purchaseId: string;
+        purchaseNumber: string;
+      }
+    | {
+        allocationId: null;
+        purchaseOrderItemId: string;
+        purchaseOrderId: string;
+        poNumber: string;
+        purchaseId: null;
+        purchaseNumber: null;
+      }
+  );
+
+// The id a line picks its open line by: the allocation, or else the PO line
+export function receiveWithInvoiceSourceId(open: ReceiveWithInvoiceOpenLine): string {
+  return open.allocationId ?? open.purchaseOrderItemId;
+}
+
+// The purchase or PO an open line comes from, as its lines name it
+export function receiveWithInvoiceSourceLabel(open: ReceiveWithInvoiceOpenLine): string {
+  return open.purchaseNumber ?? open.poNumber;
+}
+
 export interface ReceiveWithInvoiceLinePayload {
-  allocationId: string;
+  allocationId?: string;
+  purchaseOrderItemId?: string;
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyValue;
@@ -62,12 +90,13 @@ export interface ReceiveWithInvoicePayload {
 }
 
 export interface ReceiveWithInvoiceLine {
-  allocationId: string;
+  allocationId: string | null;
+  purchaseOrderItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   isLotTracked: boolean;
-  purchaseId: string;
-  purchaseNumber: string;
+  purchaseId: string | null;
+  purchaseNumber: string | null;
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyValue;
@@ -126,7 +155,10 @@ const requiredMoney = (message: string) =>
   zodCurrencyField({ required: message }).pipe(z.object({ currency: z.string(), value: z.string() }));
 
 const receiveWithInvoiceLineShape = {
-  allocationId: z.uuid('Item is required'),
+  // The open line picked: an allocation's id, or a PO line's
+  sourceId: z.uuid('Item is required'),
+  allocationId: z.uuid().optional(),
+  purchaseOrderItemId: z.uuid().optional(),
   quantity: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
   freeQty: zodNumericField({ required: 'Free quantity is required', min: 0 }),
   unitPrice: requiredMoney('Unit price is required'),
@@ -139,17 +171,17 @@ const receiveWithInvoiceLineShape = {
   locationId: z.uuid().optional(),
 };
 
-// `findOpenLine` resolves the picked allocation, so the quantity stays within what is left to receive of it and a
+// `findOpenLine` resolves the picked open line, so the quantity stays within what is left to receive of it and a
 // lot-tracked item gets its batch and expiry, and its MRP where the user may set one
 export function buildReceiveWithInvoiceLineSchema({
   findOpenLine,
   mrpRequired,
 }: {
-  findOpenLine: (allocationId: string) => ReceiveWithInvoiceOpenLine | undefined;
+  findOpenLine: (sourceId: string) => ReceiveWithInvoiceOpenLine | undefined;
   mrpRequired: boolean;
 }) {
   return z.object(receiveWithInvoiceLineShape).superRefine((line, ctx) => {
-    const openLine = findOpenLine(line.allocationId);
+    const openLine = findOpenLine(line.sourceId);
     if (!openLine) return;
     if (new Decimal(line.quantity).gt(openLine.openQty)) {
       ctx.addIssue({

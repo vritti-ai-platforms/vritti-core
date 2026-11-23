@@ -1,5 +1,6 @@
 import type { PurchaseOrderDto } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
 import type { PurchaseOrderCountsDto } from '@domain/purchase-orders/dto/entity/purchase-order-counts.dto';
+import type { PurchaseOrderDetailDto } from '@domain/purchase-orders/dto/entity/purchase-order-detail.dto';
 import { ChangePurchaseOrderExchangeRateDto } from '@domain/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { CreatePurchaseOrderDto } from '@domain/purchase-orders/dto/request/create-purchase-order.dto';
@@ -49,7 +50,7 @@ export class PurchaseOrdersRootController {
     return this.service.updateTaxDate(dto);
   }
 
-  // Moves a purchase order along its manual workflow: send, confirm or cancel
+  // Confirms or cancels a purchase order
   @MessagePattern({ cmd: 'site.purchaseOrders.updateStatus' })
   updateStatus(@Payload() dto: UpdatePurchaseOrderStatusDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchaseOrders.updateStatus — id: ${dto.id}, status: ${dto.status}`);
@@ -90,11 +91,15 @@ export class PurchaseOrdersRootController {
     return this.service.completeDelivery(data.id);
   }
 
-  // Returns one purchase order
+  // Returns one purchase order with what the user may do with its approval
   @MessagePattern({ cmd: 'site.purchaseOrders.findById' })
-  findById(@Payload() data: { id: string }): Promise<PurchaseOrderDto> {
+  findById(
+    @Payload() data: { id: string },
+    @RpcNatsHeaders() headers: NatsHeaders,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<PurchaseOrderDetailDto> {
     this.logger.log(`site.purchaseOrders.findById — id: ${data.id}`);
-    return this.purchaseOrdersService.findById(data.id);
+    return this.service.findById(data.id, headers.userId || null, leCurrencyCode);
   }
 
   // Returns one page of the site's purchase orders

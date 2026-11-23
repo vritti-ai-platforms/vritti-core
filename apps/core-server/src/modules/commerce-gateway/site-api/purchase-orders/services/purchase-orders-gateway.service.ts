@@ -1,3 +1,4 @@
+import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import type { GoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/goods-receipt-response.dto';
 import type { GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/response/goods-receipt-table-response.dto';
 import type { InboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
@@ -7,6 +8,8 @@ import type { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orde
 import type { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import type { CreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/create-purchase-order.dto';
 import type { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
+import type { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
+import type { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import type { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import type { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
 import type { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
@@ -14,6 +17,7 @@ import type { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/
 import type { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import type { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import type { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import type { PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import type { PurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-response.dto';
 import type {
@@ -21,12 +25,21 @@ import type {
   PurchaseOrderItemTableRowResponseDto,
 } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
-import type { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
+import {
+  type PurchaseOrderResponseDto,
+  type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
+} from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
+import type { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
 import type { PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
 import {
   PurchaseOrderDocumentsService,
   type PurchaseOrderPdf,
 } from '@commerce/purchase-orders/services/purchase-order-documents.service';
+import {
+  PurchaseNamesService,
+  type UnnamedPurchaseOrderDetail,
+} from '@commerce/purchases/services/purchase-names.service';
 import type { PurchaseOrderInvoiceSummaryResponseDto } from '@commerce/supplier-invoices/dto/response/purchase-order-invoice-summary-response.dto';
 import type { SupplierInvoiceResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
 import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
@@ -40,11 +53,17 @@ import { OwnerNameService } from '@/owner-names/owner-name.service';
 export class PurchaseOrdersGatewayService {
   private readonly logger = new Logger(PurchaseOrdersGatewayService.name);
 
+  private static readonly UNSENT_STATUSES: PurchaseOrderStatus[] = [
+    PurchaseOrderStatusValues.DRAFT,
+    PurchaseOrderStatusValues.APPROVED,
+  ];
+
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly documents: PurchaseOrderDocumentsService,
     private readonly ownerNames: OwnerNameService,
+    private readonly purchaseNames: PurchaseNamesService,
   ) {}
 
   // Creates a new purchase order
@@ -60,6 +79,12 @@ export class PurchaseOrdersGatewayService {
   ): Promise<CreateResponseDto<CreatedPurchaseOrderItemResponseDto>> {
     this.logger.log(`site.purchaseOrders.addItem — id: ${id}, inventoryItemId: ${dto.inventoryItemId}`);
     return this.nats.send('commerce', 'site.purchaseOrders.addItem', { purchaseOrderId: id, ...dto });
+  }
+
+  // Drafts a goods receipt of a confirmed purchase order's open lines through a delivery created behind it
+  async receive(id: string, dto: ReceivePurchaseOrderDto): Promise<CreateResponseDto<CreatedGoodsReceiptResponseDto>> {
+    this.logger.log(`site.purchaseOrders.receive — id: ${id}, received: ${dto.receivedDate}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.receive', { id, ...dto });
   }
 
   // Updates a line item on a purchase order
@@ -104,26 +129,66 @@ export class PurchaseOrdersGatewayService {
     return this.nats.send('commerce', 'site.purchaseOrders.setConversionRate', { id, ...dto });
   }
 
+  // Sends a draft purchase order, for approval first when its supplier's enrollment asks for it, or an approved one
+  send(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchaseOrders.send — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.send', { id });
+  }
+
+  // Approves a purchase order waiting for approval
+  approve(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchaseOrders.approve — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.approve', { id });
+  }
+
+  // Rejects a purchase order waiting for approval back to draft with a reason
+  reject(id: string, dto: RejectPurchaseOrderDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchaseOrders.reject — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.reject', { id, ...dto });
+  }
+
+  // Moves an approved purchase order back to draft so it can be changed
+  backToDraft(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchaseOrders.backToDraft — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.backToDraft', { id });
+  }
+
+  // Cancels what a schedule line of a purchase order past its draft still has open
+  cancelScheduleLine(id: string, itemId: string, scheduleLineId: string): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `site.purchaseOrders.items.scheduleLines.cancel — id: ${id}, itemId: ${itemId}, scheduleLineId: ${scheduleLineId}`,
+    );
+    return this.nats.send('commerce', 'site.purchaseOrders.items.scheduleLines.cancel', { id, itemId, scheduleLineId });
+  }
+
   // Marks a purchase order delivery completed — no further receipts expected
   async completeDelivery(id: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchaseOrders.completeDelivery — id: ${id}`);
     return this.nats.send('commerce', 'site.purchaseOrders.completeDelivery', { id });
   }
 
-  // Emails the purchase order with its PDF to the supplier and marks a draft as sent
+  // Emails the purchase order with its PDF to the supplier, sending a draft or approved one first; a draft that has to
+  // wait for approval is not emailed, and neither is one already waiting
   async sendEmail(id: string, dto: SendPurchaseOrderEmailDto): Promise<SuccessResponseDto> {
-    const [po, items] = await Promise.all([this.findById(id), this.findItems(id)]);
+    const current = await this.findPurchaseOrder(id);
+    this.documents.assertEmailable(current);
+    if (PurchaseOrdersGatewayService.UNSENT_STATUSES.includes(current.status)) await this.send(id);
+    const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
+    if (po.status === PurchaseOrderStatusValues.PENDING_APPROVAL) {
+      return {
+        success: true,
+        message: `Purchase order "${po.poNumber}" is waiting for approval; email it once it is approved and sent.`,
+      };
+    }
     const recipientEmail = await this.documents.email(po, items, dto.email);
-    if (po.status === 'DRAFT') await this.updateStatus(id, 'SENT');
 
     this.logger.log(`site.purchaseOrders.sendEmail — id: ${id}, recipient: ${recipientEmail}`);
     return { success: true, message: `Purchase order "${po.poNumber}" emailed to ${recipientEmail}.` };
   }
 
-  // Finds a purchase order by ID
-  async findById(id: string): Promise<PurchaseOrderResponseDto> {
-    this.logger.log(`site.purchaseOrders.findById — id: ${id}`);
-    return this.nats.send('commerce', 'site.purchaseOrders.findById', { id });
+  // Returns one purchase order with the names of who asked to send, approved and last rejected it
+  async findById(id: string, orgId: string): Promise<PurchaseOrderDetailResponseDto> {
+    return this.purchaseNames.withOrderApprovalNames(orgId, await this.findPurchaseOrder(id));
   }
 
   // Returns paginated purchase orders for the data table
@@ -218,6 +283,12 @@ export class PurchaseOrdersGatewayService {
     return this.nats.send('commerce', 'site.purchaseOrders.itemIds', { id });
   }
 
+  // Returns the schedule lines of a purchase order line with the purchases they order for and how far each is filled
+  findScheduleLines(id: string, itemId: string): Promise<PurchaseOrderScheduleLineResponseDto[]> {
+    this.logger.log(`site.purchaseOrders.items.scheduleLines — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.items.scheduleLines', { id, itemId });
+  }
+
   // Returns the flags raised on a purchase order's receipts and the open holds on its invoice lines, grouped by order line
   findProblems(id: string): Promise<PurchaseOrderProblemsResponseDto> {
     this.logger.log(`site.purchaseOrders.problems — id: ${id}`);
@@ -239,7 +310,7 @@ export class PurchaseOrdersGatewayService {
   // Renders the purchase order as a PDF for download
   async downloadPdf(id: string): Promise<PurchaseOrderPdf> {
     this.logger.log(`site.purchaseOrders.downloadPdf — id: ${id}`);
-    const [po, items] = await Promise.all([this.findById(id), this.findItems(id)]);
+    const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
     return this.documents.renderPdf(po, items);
   }
 
@@ -253,6 +324,20 @@ export class PurchaseOrdersGatewayService {
   async removeItem(id: string, itemId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchaseOrders.removeItem — id: ${id}, itemId: ${itemId}`);
     return this.nats.send('commerce', 'site.purchaseOrders.removeItem', { id, itemId });
+  }
+
+  // Takes a schedule line off a draft purchase order
+  removeScheduleLine(id: string, itemId: string, scheduleLineId: string): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `site.purchaseOrders.items.scheduleLines.remove — id: ${id}, itemId: ${itemId}, scheduleLineId: ${scheduleLineId}`,
+    );
+    return this.nats.send('commerce', 'site.purchaseOrders.items.scheduleLines.remove', { id, itemId, scheduleLineId });
+  }
+
+  // Returns one purchase order as the service answers it, without names
+  private findPurchaseOrder(id: string): Promise<UnnamedPurchaseOrderDetail> {
+    this.logger.log(`site.purchaseOrders.findById — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.findById', { id });
   }
 
   // Returns every line of a purchase order

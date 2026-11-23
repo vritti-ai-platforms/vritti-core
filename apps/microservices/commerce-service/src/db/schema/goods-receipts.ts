@@ -3,7 +3,6 @@ import { index, jsonb, text, timestamp, unique, uuid, varchar } from '@vritti/ap
 import { commerceSchema } from './commerce-schema';
 import { goodsReceiptStatusEnum } from './enums';
 import { inboundDeliveries } from './inbound-deliveries';
-import { purchases } from './purchases';
 import { suppliers } from './suppliers';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
@@ -16,7 +15,6 @@ export const goodsReceipts = commerceSchema.table(
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
-    purchaseId: uuid('purchase_id').references(() => purchases.id, { onDelete: 'restrict' }),
     grNumber: varchar('gr_number', { length: 50 }).notNull(),
     status: goodsReceiptStatusEnum('status').notNull().default('DRAFT'),
     inboundDeliveryId: uuid('inbound_delivery_id')
@@ -32,7 +30,6 @@ export const goodsReceipts = commerceSchema.table(
     unique('uq_goods_receipts_org_gr_number').on(table.organizationId, table.grNumber),
     index('idx_goods_receipts_supplier').on(table.supplierId),
     index('idx_goods_receipts_inbound_delivery').on(table.inboundDeliveryId),
-    index('idx_goods_receipts_purchase').on(table.purchaseId),
     index('idx_goods_receipts_site').on(table.organizationId, table.siteId),
     ...siteDocumentPolicies(),
   ],

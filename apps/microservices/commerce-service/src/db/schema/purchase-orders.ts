@@ -9,14 +9,20 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
-import { purchaseOrderInvoiceStatusEnum, purchaseOrderReceiptStatusEnum, purchaseOrderStatusEnum } from './enums';
+import {
+  PurchaseOrderStatusValues,
+  purchaseOrderInvoiceStatusEnum,
+  purchaseOrderReceiptStatusEnum,
+  purchaseOrderStatusEnum,
+  purchaseTypeEnum,
+} from './enums';
 import { inventoryItems } from './inventory-items';
 import { paymentTerms } from './payment-terms';
-import { purchases } from './purchases';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 import {
@@ -35,7 +41,6 @@ export const purchaseOrders = commerceSchema.table(
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
-    purchaseId: uuid('purchase_id').references(() => purchases.id, { onDelete: 'restrict' }),
     poNumber: varchar('po_number', { length: 50 }).notNull(),
     status: purchaseOrderStatusEnum('status').notNull().default('DRAFT'),
     receiptStatus: purchaseOrderReceiptStatusEnum('receipt_status').notNull().default('NOT_RECEIVED'),
@@ -52,6 +57,17 @@ export const purchaseOrders = commerceSchema.table(
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
     notes: text('notes'),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
+    purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
+    approvalEnabled: boolean('approval_enabled').notNull().default(false),
+    approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
+    qualityCheckEnabled: boolean('quality_check_enabled').notNull().default(false),
+    sendRequestedBy: uuid('send_requested_by'),
+    sendRequestedAt: timestamp('send_requested_at', { withTimezone: true }),
+    approvedBy: uuid('approved_by'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    rejectionReason: text('rejection_reason'),
+    rejectedBy: uuid('rejected_by'),
+    rejectedAt: timestamp('rejected_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -62,7 +78,9 @@ export const purchaseOrders = commerceSchema.table(
     unique('uq_purchase_orders_org_po_number').on(table.organizationId, table.poNumber),
     index('idx_purchase_orders_site').on(table.organizationId, table.siteId),
     index('idx_purchase_orders_supplier').on(table.supplierId),
-    index('idx_purchase_orders_purchase').on(table.purchaseId),
+    uniqueIndex('uq_purchase_orders_open_draft')
+      .on(table.organizationId, table.siteId, table.supplierId, table.currencyCode)
+      .where(sql`${table.status} = ${sql.raw(`'${PurchaseOrderStatusValues.DRAFT}'`)}`),
     ...siteDocumentPolicies(),
   ],
 );
@@ -117,7 +135,16 @@ export const purchaseOrderItems = commerceSchema.table(
     sourceUnitPrice: bigint('source_unit_price', { mode: 'bigint' }),
   },
   (table) => [
-    unique('uq_purchase_order_items_po_item_uom').on(table.purchaseOrderId, table.inventoryItemId, table.uomId),
+    unique('uq_purchase_order_items_po_item_price')
+      .on(
+        table.purchaseOrderId,
+        table.inventoryItemId,
+        table.uomId,
+        table.unitPrice,
+        table.schemeBuyQty,
+        table.schemeFreeQty,
+      )
+      .nullsNotDistinct(),
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
     // What is on order for an item at a site (itemOnOrderAtSite) starts from the item's lines
     index('idx_purchase_order_items_item').on(table.inventoryItemId),

@@ -34,7 +34,7 @@ export class LePurchasesReceiveWithInvoicesController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.receiveWithInvoices.update — invoice: ${dto.invoiceId}`);
-    return this.service.update(dto, { leCurrencyCode: headers.leCurrencyCode });
+    return this.service.update(dto, headers.leCurrencyCode);
   }
 
   // Posts a draft Receive with Invoice's receipts and posts its invoice in the legal entity's currency
@@ -54,7 +54,7 @@ export class LePurchasesReceiveWithInvoicesController {
     return this.service.findById(data.invoiceId, leCurrencyCode);
   }
 
-  // Returns the supplier's allocations at one of the legal entity's sites an invoice may still receive
+  // Returns the supplier's allocations and order lines at one of the legal entity's sites an invoice may still receive
   @MessagePattern({ cmd: 'le.purchases.receiveWithInvoices.openLines' })
   openLines(@Payload() query: LeReceiveWithInvoiceOpenLinesQueryDto): Promise<ReceiveWithInvoiceOpenLineDto[]> {
     this.logger.log(

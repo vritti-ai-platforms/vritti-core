@@ -10,8 +10,7 @@ import {
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemRow } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
-import { PurchaseSuppliersDomainRepository } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
-import { PurchaseSuppliersDomainService } from '@domain/purchase-suppliers/services/purchase-suppliers.service';
+import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
@@ -28,7 +27,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO } from 'date-fns';
-import type { PurchaseSupplier, Supplier } from '@/db/schema';
+import type { Supplier } from '@/db/schema';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
 
@@ -47,8 +46,6 @@ export class PurchasesAllocationsService {
     private readonly database: PrimaryDatabaseService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseItemsRepository: PurchaseItemsDomainRepository,
-    private readonly legsService: PurchaseSuppliersDomainService,
-    private readonly purchaseSuppliersRepository: PurchaseSuppliersDomainRepository,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly allocationsRepository: PurchaseItemAllocationsDomainRepository,
     private readonly suppliersService: SuppliersDomainService,
@@ -59,8 +56,8 @@ export class PurchasesAllocationsService {
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
   ) {}
 
-  // Allocates part of a purchase item to a supplier that supplies it at the site, opening the supplier's leg on its first
-  // allocation; not on a purchase that requires quotations, nor for an item the site has blocked buying
+  // Allocates part of an unreleased purchase item to a supplier actively enrolled and supplying it at the site; not on a
+  // purchase that requires quotations, nor for an item the site has blocked buying
   async create(dto: CreatePurchaseAllocationDto): Promise<CreateResponseDto<{ id: string }>> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
@@ -81,16 +78,9 @@ export class PurchasesAllocationsService {
       uomQty: dto.uomQty,
       primaryUomQty: await this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, dto.uomId, dto.uomQty),
     };
+    const context = await this.contextOf(purchase, item, supplier);
 
-    const allocation = await this.database.runInTransaction(async () => {
-      const leg = await this.findOrOpenLeg(purchase, supplier.id);
-      return this.allocationsService.create(
-        this.contextOf(purchase, leg, item.id, supplier),
-        dto,
-        quantity,
-        supplier.currencyCode,
-      );
-    });
+    const allocation = await this.allocationsService.create(context, dto, quantity, supplier.currencyCode);
     this.logger.log(
       `purchases.allocations.create — ${purchase.purchaseNumber}, item: ${item.id}, supplier: ${supplier.id}`,
     );
@@ -103,8 +93,8 @@ export class PurchasesAllocationsService {
 
   // Allocates purchase items from posted quotation lines valid today, the named lines or every line of the named
   // quotation: each line's purchase item gets the line's unit, price and scheme for what is still to allocate of it,
-  // rounded up to whole units, opening its supplier's leg when needed; items already fully allocated, and those the site
-  // has blocked buying, are skipped
+  // rounded up to whole units; items already fully allocated or released, and those the site has blocked buying, are
+  // skipped
   async createFromQuotation(dto: CreatePurchaseAllocationsFromQuotationDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const lineIds = dto.supplierQuotationId
@@ -125,7 +115,7 @@ export class PurchasesAllocationsService {
         purchase.siteId,
       ),
     );
-    const [items, factors, legs] = await Promise.all([
+    const [items, factors] = await Promise.all([
       this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
         purchase.id,
         terms.map((term) => term.purchaseItemId),
@@ -133,7 +123,6 @@ export class PurchasesAllocationsService {
       this.uomConversionsService.resolveFactors(
         terms.map((term) => ({ inventoryItemId: term.inventoryItemId, uomId: term.uomId })),
       ),
-      this.legsService.findByPurchaseId(purchase.id),
     ]);
     const termsBySupplier = _.groupBy(terms, 'supplierId');
     const suppliers = await Promise.all(
@@ -155,6 +144,7 @@ export class PurchasesAllocationsService {
     const lines = terms.flatMap((term): QuotedAllocationLine[] => {
       if (blockedItemIds.has(term.inventoryItemId)) return [];
       const item = itemsById[term.purchaseItemId];
+      if (item.releasedAt !== null) return [];
       const toAllocate = new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty);
       if (toAllocate.lte(0)) return [];
       const factor = factors.get(term.inventoryItemId, term.uomId);
@@ -181,21 +171,12 @@ export class PurchasesAllocationsService {
       });
     }
 
-    await this.database.runInTransaction(async () => {
-      const legsBySupplier = new Map<string, PurchaseSupplier>(legs.map((leg) => [leg.supplierId, leg]));
-      for (const supplierId of new Set(lines.map((line) => line.supplier.id))) {
-        if (legsBySupplier.has(supplierId)) continue;
-        const snapshot = await this.supplierEnrollmentsService.findPurchasingSnapshot(supplierId, purchase.siteId);
-        legsBySupplier.set(supplierId, await this.legsService.open(purchase, supplierId, snapshot));
-      }
-      await this.allocationsService.createFromQuotation(
-        lines.map(({ term, item, supplier, quantity }) => ({
-          context: this.contextOf(purchase, legsBySupplier.get(supplier.id) as PurchaseSupplier, item.id, supplier),
-          terms: term,
-          quantity,
-        })),
-      );
-    });
+    const contexts = await Promise.all(lines.map(({ item, supplier }) => this.contextOf(purchase, item, supplier)));
+    await this.database.runInTransaction(() =>
+      this.allocationsService.createFromQuotation(
+        lines.map(({ term, quantity }, index) => ({ context: contexts[index], terms: term, quantity })),
+      ),
+    );
     this.logger.log(`purchases.allocations.createFromQuotation — ${purchase.purchaseNumber}, lines: ${lines.length}`);
     return {
       success: true,
@@ -205,17 +186,13 @@ export class PurchasesAllocationsService {
     };
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its leg is in sourcing; for an item the site has blocked
-  // buying, only without raising its quantity
+  // Changes an allocation's unit, quantity, price or scheme while its item is not released; for an item the site has
+  // blocked buying, only without raising its quantity
   async update(dto: UpdatePurchaseAllocationDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, dto.allocationId);
-    const leg = await this.purchaseSuppliersRepository.findOnPurchaseOrThrow(
-      purchase.id,
-      allocation.purchaseSupplierId,
-    );
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
-    const supplier = await this.suppliersService.findByIdOrThrow(leg.supplierId);
+    const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
     const uomQty = dto.uomQty ?? allocation.uomQty;
     const quantity: AllocationQuantity = {
@@ -226,88 +203,70 @@ export class PurchasesAllocationsService {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'uomQty', purchase.siteId);
     }
 
-    await this.allocationsService.update(this.contextOf(purchase, leg, item.id, supplier), allocation, dto, quantity);
+    await this.allocationsService.update(await this.contextOf(purchase, item, supplier), allocation, dto, quantity);
     return {
       success: true,
       message: `Allocation of "${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".`,
     };
   }
-  // Returns one page of a purchase item's allocations, each with its supplier and leg state, the PO it became and whether
-  // it may still change
+
+  // Returns one page of a purchase item's allocations, each with its supplier, where it stands and whether it may still
+  // change
   async findForItemTable(
     id: string,
     itemId: string,
     state: TableState,
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const [page, legs, ratios] = await Promise.all([
+    const [page, ratios] = await Promise.all([
       this.allocationsService.findForItemTable(purchase.id, itemId, state),
-      this.legsService.findByPurchaseId(purchase.id),
       this.purchaseItemsRepository.findDisplayUnitRatiosOrThrow(purchase.id, itemId),
     ]);
-    const legsById = _.keyBy(legs, 'id');
     return {
-      result: page.result.map((row) => {
-        const leg = legsById[row.purchaseSupplierId];
-        return PurchaseItemAllocationRowDto.fromRow(
+      result: page.result.map((row) =>
+        PurchaseItemAllocationRowDto.fromRow(
           row,
-          leg,
-          this.allocationsService.isEditable(purchase, leg),
+          this.allocationsService.isEditable(purchase, row),
           this.uomConversionsService.toDisplayUomQuantities(
-            _.pick(row, ['primaryUomQty', 'receivedPrimaryQty', 'invoicedPrimaryQty']),
+            {
+              primaryUomQty: row.primaryUomQty,
+              orderedPrimaryQty: Number(row.progress.ordered),
+              receivedPrimaryQty: Number(row.progress.received),
+              invoicedPrimaryQty: Number(row.progress.invoiced),
+            },
             ratios,
           ),
-        );
-      }),
+        ),
+      ),
       count: page.count,
     };
   }
 
-  // Removes an allocation while its leg is in sourcing, removing the leg with its last allocation
+  // Removes an allocation while its item is not released
   async delete(id: string, allocationId: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, allocationId);
-    const leg = await this.purchaseSuppliersRepository.findOnPurchaseOrThrow(
-      purchase.id,
-      allocation.purchaseSupplierId,
-    );
-    const supplier = await this.suppliersService.findByIdOrThrow(leg.supplierId);
-
-    const isLegRemoved = await this.database.runInTransaction(async () => {
-      const remainingCount = await this.allocationsService.remove(
-        this.contextOf(purchase, leg, allocation.purchaseItemId, supplier),
-        allocation,
-      );
-      return this.legsService.removeIfUnallocated(leg, remainingCount);
-    });
-    return {
-      success: true,
-      message: isLegRemoved
-        ? `Allocation removed from "${purchase.purchaseNumber}"; ${leg.supplierName} has no allocations left and was removed.`
-        : `Allocation removed from "${purchase.purchaseNumber}".`,
-    };
+    const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
+    const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
+    await this.allocationsService.remove(await this.contextOf(purchase, item, supplier), allocation);
+    return { success: true, message: `Allocation removed from "${purchase.purchaseNumber}".` };
   }
 
-  // Returns the supplier's leg on the purchase, opening it with its active enrollment at the site when there is none
-  private async findOrOpenLeg(purchase: PurchaseRow, supplierId: string): Promise<PurchaseSupplier> {
-    const leg = await this.legsService.findForSupplier(purchase.id, supplierId);
-    if (leg) return leg;
-    const snapshot = await this.supplierEnrollmentsService.findPurchasingSnapshot(supplierId, purchase.siteId);
-    return this.legsService.open(purchase, supplierId, snapshot);
-  }
-
-  // Gathers what an allocation change is checked against: the purchase, the leg and whether its invoice prices it, the
-  // purchase item and the supplier's currencies
-  private contextOf(
+  // Gathers what an allocation change is checked against: the purchase, the item and its release, the supplier, whether
+  // its invoice prices it at the purchase's site and its currencies; the supplier must be actively enrolled there
+  private async contextOf(
     purchase: PurchaseRow,
-    leg: PurchaseSupplier,
-    purchaseItemId: string,
+    item: Pick<PurchaseItemRow, 'id' | 'releasedAt'>,
     supplier: Supplier,
-  ): AllocationContext {
+  ): Promise<AllocationContext> {
+    const snapshot = this.supplierEnrollmentsService.requireActiveSnapshot(
+      await this.supplierEnrollmentsService.findPurchasingSnapshot(supplier.id, purchase.siteId),
+    );
     return {
       purchase,
-      leg: { ...leg, allowsUnpriced: this.legsService.allowsUnpriced(leg.type) },
-      purchaseItemId,
+      item,
+      supplierId: supplier.id,
+      allowsUnpriced: PurchaseOrdersDomainService.allowsUnpriced(snapshot.purchaseType),
       supplierCurrencies: supplier.currencyCodes,
     };
   }

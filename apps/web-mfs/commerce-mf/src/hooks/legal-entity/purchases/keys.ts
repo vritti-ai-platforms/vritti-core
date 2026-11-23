@@ -1,7 +1,9 @@
+import type { DirectReceiptOpenLinesParams } from '@/schemas/direct-receipts';
 import type { ReceiveWithInvoiceOpenLinesParams } from '@/schemas/receive-with-invoices';
 
 export const PURCHASES_KEY = ['commerce', 'le', 'purchases'] as const;
 export const PURCHASES_TABLE_KEY = [...PURCHASES_KEY, 'table'] as const;
+export const PURCHASE_ITEM_LIST_TABLE_KEY = [...PURCHASES_KEY, 'item-list', 'table'] as const;
 export const PURCHASE_SETTINGS_KEY = [...PURCHASES_KEY, 'settings'] as const;
 export const PURCHASE_KEY = (id: string) => [...PURCHASES_KEY, id] as const;
 export const PURCHASE_COUNTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'counts'] as const;
@@ -28,11 +30,13 @@ export const PURCHASE_ITEM_SITE_STOCK_KEY = (id: string, itemId: string) =>
 export const PURCHASE_QUOTATIONS_KEY = (id: string) => [...PURCHASE_KEY(id), 'quotations'] as const;
 export const PURCHASE_QUOTATIONS_TABLE_KEY = (id: string) => [...PURCHASE_QUOTATIONS_KEY(id), 'table'] as const;
 export const PURCHASE_SUPPLIERS_KEY = (id: string) => [...PURCHASE_KEY(id), 'suppliers'] as const;
-export const PURCHASE_SUPPLIERS_TABLE_KEY = (id: string) => [...PURCHASE_SUPPLIERS_KEY(id), 'table'] as const;
-export const PURCHASE_SUPPLIER_COUNTS_KEY = (id: string) => [...PURCHASE_SUPPLIERS_KEY(id), 'counts'] as const;
-export const PURCHASE_SUPPLIER_KEY = (id: string, legId: string) => [...PURCHASE_SUPPLIERS_KEY(id), legId] as const;
+export const PURCHASE_RELEASE_PREVIEW_KEY = (id: string, itemIds: string[]) =>
+  [...PURCHASE_ITEMS_KEY(id), 'release-preview', itemIds] as const;
 export const PURCHASE_DOCUMENTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'documents'] as const;
 export const RECEIVE_WITH_INVOICES_KEY = [...PURCHASES_KEY, 'receive-with-invoices'] as const;
 export const RECEIVE_WITH_INVOICE_KEY = (invoiceId: string) => [...RECEIVE_WITH_INVOICES_KEY, invoiceId] as const;
 export const RECEIVE_WITH_INVOICE_OPEN_LINES_KEY = (params: ReceiveWithInvoiceOpenLinesParams) =>
   [...RECEIVE_WITH_INVOICES_KEY, 'open-lines', params] as const;
+export const DIRECT_RECEIPTS_KEY = [...PURCHASES_KEY, 'direct-receipts'] as const;
+export const DIRECT_RECEIPT_OPEN_LINES_KEY = (params: DirectReceiptOpenLinesParams) =>
+  [...DIRECT_RECEIPTS_KEY, 'open-lines', params] as const;

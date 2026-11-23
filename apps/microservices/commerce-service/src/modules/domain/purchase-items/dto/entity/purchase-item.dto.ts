@@ -14,6 +14,8 @@ export class PurchaseItemDto {
   sourceId: string | null;
   neededBy: string | null;
   notes: string | null;
+  releasedAt: string | null;
+  releasedBy: string | null;
 
   static from(row: PurchaseItemRow): PurchaseItemDto {
     const dto = new PurchaseItemDto();
@@ -28,6 +30,8 @@ export class PurchaseItemDto {
     dto.sourceId = row.sourceId;
     dto.neededBy = row.neededBy;
     dto.notes = row.notes;
+    dto.releasedAt = row.releasedAt?.toISOString() ?? null;
+    dto.releasedBy = row.releasedBy;
     return dto;
   }
 }

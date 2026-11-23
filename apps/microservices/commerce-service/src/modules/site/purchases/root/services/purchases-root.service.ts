@@ -1,6 +1,6 @@
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
-import { PurchaseSuppliersDomainService } from '@domain/purchase-suppliers/services/purchase-suppliers.service';
+import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
 import type { PurchaseDto } from '@domain/purchases/dto/entity/purchase.dto';
 import { PurchaseActionsDto } from '@domain/purchases/dto/entity/purchase-actions.dto';
 import { PurchaseCountsDto } from '@domain/purchases/dto/entity/purchase-counts.dto';
@@ -12,16 +12,19 @@ import type { ClosePurchaseDto } from '@domain/purchases/dto/request/close-purch
 import type { CreatePurchaseDto } from '@domain/purchases/dto/request/create-purchase.dto';
 import type { DisablePurchaseQuotationsDto } from '@domain/purchases/dto/request/disable-purchase-quotations.dto';
 import type { EnablePurchaseQuotationsDto } from '@domain/purchases/dto/request/enable-purchase-quotations.dto';
-import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import {
+  type PurchaseBlockers,
+  type PurchaseRow,
+  PurchasesDomainRepository,
+} from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { NatsHeaders } from '@vritti/api-sdk/nats';
-import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type PurchaseLegStep, PurchaseLegStepValues } from '@/db/schema';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
-import { PurchasesLegsService } from '../../legs/services/purchases-legs.service';
 import { PurchasesQuotationsService } from '../../quotations/services/purchases-quotations.service';
 
 @Injectable()
@@ -32,11 +35,11 @@ export class PurchasesService {
     private readonly database: PrimaryDatabaseService,
     private readonly purchasesService: PurchasesDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
-    readonly _legsService: PurchaseSuppliersDomainService,
     private readonly itemsService: PurchaseItemsDomainService,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
+    private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
+    private readonly orderingService: PurchaseOrderingService,
     private readonly progressService: PurchaseProgressService,
-    private readonly purchaseLegsService: PurchasesLegsService,
     private readonly purchaseQuotationsService: PurchasesQuotationsService,
   ) {}
 
@@ -60,10 +63,10 @@ export class PurchasesService {
     return this.purchasesService.changeNotes(purchase, dto.notes);
   }
 
-  // Requires quotations on a purchase none of whose suppliers is submitted yet
+  // Requires quotations on a purchase none of whose items is released yet
   async enableQuotations(dto: EnablePurchaseQuotationsDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    const { blockers } = await this.purchaseLegsService.findBlockers(purchase);
+    const blockers = await this.findBlockers(purchase);
     return this.purchasesService.enableQuotations(purchase, dto.minQuotations, blockers, headers.userId || null);
   }
 
@@ -73,75 +76,44 @@ export class PurchasesService {
     return this.purchasesService.disableQuotations(purchase, dto.reason, headers.userId || null);
   }
 
-  // Changes how many posted quotations each item needs before its supplier is submitted
+  // Changes how many posted quotations each item needs before it is released
   async changeMinQuotations(dto: ChangePurchaseMinQuotationsDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     return this.purchasesService.changeMinQuotations(purchase, dto, headers.userId || null);
   }
 
-  // Starts every supplier still in sourcing, each to approval or its type's first fulfilment step
-  async submit(id: string, headers: NatsHeaders, leCurrencyCode: string): Promise<SuccessResponseDto> {
-    const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const { blockers, open } = await this.purchaseLegsService.findBlockers(purchase);
-    const legs = open.filter((leg) => leg.step === PurchaseLegStepValues.SOURCING);
-    const steps = await this.database.runInTransaction(async () => {
-      await this.purchasesService.submit(purchase, blockers);
-      const reached: PurchaseLegStep[] = [];
-      for (const leg of legs) {
-        reached.push(await this.purchaseLegsService.startLeg(purchase, leg, headers, leCurrencyCode));
-      }
-      return reached;
-    });
-    const awaitingApprovalCount = steps.filter((step) => step === PurchaseLegStepValues.APPROVAL).length;
-    this.logger.log(`purchases.submit — ${purchase.purchaseNumber}, legs: ${legs.length}`);
-    return {
-      success: true,
-      message: `${pluralize('supplier', legs.length, true)} on "${purchase.purchaseNumber}" submitted, ${awaitingApprovalCount} waiting for approval.`,
-    };
-  }
-
-  // Closes a purchase: suppliers with goods received close for receiving, the others are cancelled with their quantity
-  // dropped, and every item is lowered to what is allocated of it; it completes once its suppliers are done
-  async close(dto: ClosePurchaseDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
+  // Closes a purchase for receiving once something is received: what it still has on draft POs comes off them and what is
+  // open on sent ones is cancelled, allocations never ordered go and every item is lowered to what is ordered of it; it
+  // completes once what it received is invoiced
+  async close(dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    const { blockers, open: legs, fulfilment } = await this.purchaseLegsService.findBlockers(purchase);
+    const blockers = await this.findBlockers(purchase);
     this.purchasesRepository.assertClosable(blockers);
-    const reason = dto.reason ?? null;
+    const scheduleLines = await this.scheduleLinesService.findForPurchase(purchase.id);
     await this.database.runInTransaction(async () => {
-      for (const [index, leg] of legs.entries()) {
-        const { facts } = fulfilment[index];
-        if (facts.receivingClosed) continue;
-        if (facts.hasPostedDocument) {
-          await this.purchaseLegsService.closeForReceiving(purchase, leg, fulfilment[index], reason);
-          continue;
-        }
-        await this.purchaseLegsService.cancelLeg(purchase, leg, fulfilment[index], {
-          reason: reason ?? 'Purchase closed',
-          userId: headers.userId || null,
-        });
-        await this.itemsService.lowerBy(purchase.id, await this.allocationsService.removeForLeg(leg.id));
-      }
-      await this.itemsService.lowerToAllocated(purchase.id);
-      await this.progressService.completeIfDone(purchase);
+      await this.purchasesService.close(purchase, dto.reason ?? null, blockers);
+      const change = await this.orderingService.withdrawScheduleLines(scheduleLines);
+      await this.allocationsService.removeUnscheduled(purchase.id);
+      await this.itemsService.lowerToOrdered(purchase.id);
+      await this.progressService.completeIfDone({ ...purchase, receivingClosedAt: new Date() });
+      await this.progressService.notifyOrderLines(change.purchaseOrderItemIds);
     });
-    this.logger.log(`purchases.close — ${purchase.purchaseNumber}, legs: ${legs.length}`);
+    this.logger.log(`purchases.close — ${purchase.purchaseNumber}, schedule lines: ${scheduleLines.length}`);
     return { success: true, message: `Purchase "${purchase.purchaseNumber}" closed; nothing more is expected.` };
   }
 
-  // Cancels an open purchase with a reason, with every open supplier and the documents it ordered
-  async cancel(dto: CancelPurchaseDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
+  // Cancels an open purchase nothing of which is received or invoiced, with a reason: what it has on draft POs comes off
+  // them and what is open on sent ones is cancelled, leaving other purchases' lines on the same POs as they are
+  async cancel(dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    const { blockers, open: legs, fulfilment } = await this.purchaseLegsService.findBlockers(purchase);
+    const blockers = await this.findBlockers(purchase);
+    const scheduleLines = await this.scheduleLinesService.findForPurchase(purchase.id);
     await this.database.runInTransaction(async () => {
       await this.purchasesService.cancel(purchase, dto.reason, blockers);
-      for (const [index, leg] of legs.entries()) {
-        await this.purchaseLegsService.cancelLeg(purchase, leg, fulfilment[index], {
-          reason: dto.reason,
-          userId: headers.userId || null,
-        });
-      }
+      const change = await this.orderingService.withdrawScheduleLines(scheduleLines);
+      await this.progressService.notifyOrderLines(change.purchaseOrderItemIds);
     });
-    this.logger.log(`purchases.cancel — ${purchase.purchaseNumber}, legs cancelled: ${legs.length}`);
+    this.logger.log(`purchases.cancel — ${purchase.purchaseNumber}, schedule lines: ${scheduleLines.length}`);
     return { success: true, message: `Purchase "${purchase.purchaseNumber}" cancelled.` };
   }
 
@@ -150,7 +122,7 @@ export class PurchasesService {
     return this.purchasesService.findById(id);
   }
 
-  // Counts a purchase's item lines, suppliers and requested quotations
+  // Counts a purchase's item lines, the suppliers its items are allocated to and its requested quotations
   async findCounts(id: string): Promise<PurchaseCountsDto> {
     const [counts, quotationCount] = await Promise.all([
       this.purchasesRepository.findCountsOrThrow(id),
@@ -167,14 +139,27 @@ export class PurchasesService {
   // Returns the actions a purchase offers and why the others are blocked
   async findActions(id: string): Promise<PurchaseActionsDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const { blockers } = await this.purchaseLegsService.findBlockers(purchase);
+    const blockers = await this.findBlockers(purchase);
     return PurchaseActionsDto.from(this.purchasesService.availableActions(purchase, blockers), blockers);
   }
 
-  // Deletes an open purchase no supplier is added to
+  // Explains from its fulfilment what keeps each purchase-level action from running
+  async findBlockers(purchase: PurchaseRow): Promise<PurchaseBlockers> {
+    const facts = await this.purchasesRepository.findFulfilmentFacts(purchase.id);
+    return this.purchasesService.blockersOf(purchase, facts);
+  }
+
+  // Deletes an open purchase none of whose items is released or was ever put on a PO
   async delete(id: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const { blockers } = await this.purchaseLegsService.findBlockers(purchase);
+    const blockers = await this.findBlockers(purchase);
+    const scheduleLines = await this.scheduleLinesService.findForPurchase(purchase.id);
+    if (scheduleLines.length > 0) {
+      throw new ConflictException({
+        label: 'Cannot Delete Purchase',
+        detail: `Items of "${purchase.purchaseNumber}" were put on purchase orders; cancel it instead.`,
+      });
+    }
     await this.purchasesService.delete(purchase, blockers);
     this.logger.log(`purchases.delete — ${purchase.purchaseNumber}`);
     return { success: true, message: `Purchase "${purchase.purchaseNumber}" deleted.` };

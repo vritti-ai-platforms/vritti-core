@@ -3,7 +3,6 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import type React from 'react';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
-import { documentPurchases } from '@/components/purchases/purchaseDocuments';
 import type { PurchaseOrdersBinding } from './bindings';
 import { PurchaseOrderActions } from './PurchaseOrderActions';
 import {
@@ -40,7 +39,7 @@ export const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ bindin
             <PurchaseOrderStatusBadge status={purchaseOrder.status} />
             {tracksReceipts && <PurchaseOrderReceiptStatusBadge status={purchaseOrder.receiptStatus} />}
             {tracksReceipts && <PurchaseOrderInvoiceStatusBadge status={purchaseOrder.invoiceStatus} />}
-            <PartOfPurchaseChips purchases={documentPurchases(purchaseOrder)} />
+            <PartOfPurchaseChips purchases={purchaseOrder.purchases} />
           </div>
         }
         description={

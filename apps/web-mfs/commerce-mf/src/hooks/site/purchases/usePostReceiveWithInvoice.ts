@@ -29,7 +29,6 @@ export function usePostReceiveWithInvoice(
         Tables.supplierInvoices,
         Tables.supplierInvoiceLines,
         Tables.supplierInvoiceHolds,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

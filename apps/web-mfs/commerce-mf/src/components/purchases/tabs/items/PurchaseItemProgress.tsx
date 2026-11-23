@@ -38,7 +38,7 @@ export const PurchaseItemProgress: React.FC<PurchaseItemProgressProps> = ({ item
     ...item.suppliers.map((supplier) => {
       const segments = progressSegments(supplier, supplier.allocated);
       return {
-        key: supplier.legId,
+        key: supplier.supplierId,
         label: `${supplier.supplierName} · ${fmt.quantity(supplier.display.allocated).primary}`,
         tip: `${supplier.supplierName}: ${fmt.quantity(supplier.display.allocated).primary} allocated · ${fmt.quantity(supplier.display.ordered).primary} ordered · ${fmt.quantity(supplier.display.received).primary} received · ${fmt.quantity(supplier.display.invoiced).primary} invoiced`,
         weight: supplier.allocated,

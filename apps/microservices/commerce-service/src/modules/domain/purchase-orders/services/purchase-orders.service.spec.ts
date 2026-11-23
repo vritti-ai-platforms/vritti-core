@@ -5,7 +5,7 @@ import type {
   PurchaseOrderRow,
   PurchaseOrdersDomainRepository,
 } from '../repositories/purchase-orders.repository';
-import { PurchaseOrdersDomainService } from './purchase-orders.service';
+import { type PurchaseOrderEnrollmentSnapshot, PurchaseOrdersDomainService } from './purchase-orders.service';
 
 const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderLineCounters => ({
   purchaseOrderId: 'po-1',
@@ -119,6 +119,7 @@ const po = (overrides: Partial<PurchaseOrderRow> = {}): PurchaseOrderRow =>
     itemCount: 0,
     totalAmount: 1000n,
     hasPostedGoodsReceipt: false,
+    sendRequestedBy: null,
     ...overrides,
   }) as PurchaseOrderRow;
 
@@ -183,6 +184,188 @@ describe('PurchaseOrdersDomainService validations', () => {
     const service = serviceWith({ update: jest.fn() });
     await expect(service.updateTaxDate(po({ status: 'DELIVERY_COMPLETED' }), '2026-11-02')).rejects.toMatchObject(
       rejection('Cannot Change Tax Date', 'taxDate'),
+    );
+  });
+});
+
+const enrollment = (overrides: Partial<PurchaseOrderEnrollmentSnapshot> = {}): PurchaseOrderEnrollmentSnapshot => ({
+  purchaseType: 'STANDARD',
+  approvalEnabled: true,
+  approvalThreshold: 100_000n,
+  qualityCheckEnabled: false,
+  ...overrides,
+});
+
+describe('PurchaseOrdersDomainService.requiresApproval', () => {
+  const service = serviceWith({});
+  const amount = (total: bigint | null, currencyCodes = ['INR']) => ({ currencyCodes, total });
+
+  it('never applies while approval is off', () => {
+    expect(service.requiresApproval(enrollment({ approvalEnabled: false }), amount(1_000_000n), 'INR')).toBe(false);
+  });
+
+  it('skips approval below the threshold and needs it at or above', () => {
+    expect(service.requiresApproval(enrollment(), amount(99_999n), 'INR')).toBe(false);
+    expect(service.requiresApproval(enrollment(), amount(100_000n), 'INR')).toBe(true);
+  });
+
+  it('always needs approval without a threshold', () => {
+    expect(service.requiresApproval(enrollment({ approvalThreshold: null }), amount(1n), 'INR')).toBe(true);
+  });
+
+  it("always needs approval in another currency than the legal entity's", () => {
+    expect(service.requiresApproval(enrollment(), amount(1n, ['USD']), 'INR')).toBe(true);
+  });
+
+  it('needs approval while the total is unknown', () => {
+    expect(service.requiresApproval(enrollment(), amount(null), 'INR')).toBe(true);
+  });
+});
+
+describe('PurchaseOrdersDomainService approval workflow', () => {
+  const approvers = (userId: string | null, approverUserIds = ['user-2', 'user-3']) => ({ userId, approverUserIds });
+
+  it('waits for approval when the enrollment asks for it, copying the enrollment and who asked', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    const reached = await service.requestSend(
+      po({ totalAmount: 150_000n }),
+      enrollment({ purchaseType: 'ANNOUNCED', qualityCheckEnabled: true }),
+      'user-1',
+      'INR',
+    );
+    expect(reached).toBe('PENDING_APPROVAL');
+    expect(update).toHaveBeenCalledWith(
+      'po-1',
+      expect.objectContaining({
+        status: 'PENDING_APPROVAL',
+        purchaseType: 'ANNOUNCED',
+        approvalEnabled: true,
+        approvalThreshold: 100_000n,
+        qualityCheckEnabled: true,
+        sendRequestedBy: 'user-1',
+        sendRequestedAt: expect.any(Date),
+        rejectionReason: null,
+        rejectedBy: null,
+        rejectedAt: null,
+      }),
+    );
+  });
+
+  it('sends at once below the threshold or with approval off', async () => {
+    const service = serviceWith({ update: jest.fn() });
+    await expect(service.requestSend(po({ totalAmount: 99_999n }), enrollment(), 'user-1', 'INR')).resolves.toBe(
+      'SENT',
+    );
+    await expect(service.requestSend(po(), enrollment({ approvalEnabled: false }), 'user-1', 'INR')).resolves.toBe(
+      'SENT',
+    );
+  });
+
+  it('sends only a draft with a priced total', async () => {
+    const service = serviceWith({ update: jest.fn() });
+    await expect(service.requestSend(po({ totalAmount: 0n }), enrollment(), 'user-1', 'INR')).rejects.toMatchObject(
+      rejection('Cannot Send'),
+    );
+    await expect(service.requestSend(po({ status: 'APPROVED' }), enrollment(), 'user-1', 'INR')).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('approves as an approver who did not ask to send it', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.approve(po({ status: 'PENDING_APPROVAL', sendRequestedBy: 'user-1' }), approvers('user-2'));
+    expect(update).toHaveBeenCalledWith(
+      'po-1',
+      expect.objectContaining({ status: 'APPROVED', approvedBy: 'user-2', approvedAt: expect.any(Date) }),
+    );
+  });
+
+  it('refuses self-approval', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await expect(
+      service.approve(
+        po({ status: 'PENDING_APPROVAL', sendRequestedBy: 'user-2' }),
+        approvers('user-2', ['user-2', 'user-3']),
+      ),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: expect.objectContaining({ detail: expect.stringContaining('another approver') }),
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user who is not an approver', async () => {
+    const service = serviceWith({ update: jest.fn() });
+    await expect(
+      service.approve(po({ status: 'PENDING_APPROVAL', sendRequestedBy: 'user-1' }), approvers('user-9')),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: expect.objectContaining({ detail: expect.stringContaining('Only the approvers') }),
+    });
+    await expect(
+      service.reject(po({ status: 'PENDING_APPROVAL' }), approvers('user-9'), 'Too much'),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('approves only a PO waiting for approval', async () => {
+    const service = serviceWith({ update: jest.fn() });
+    await expect(service.approve(po({ status: 'DRAFT' }), approvers('user-2'))).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('rejects back to draft with the reason', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.reject(
+      po({ status: 'PENDING_APPROVAL', sendRequestedBy: 'user-2' }),
+      approvers('user-2'),
+      'Too much',
+    );
+    expect(update).toHaveBeenCalledWith('po-1', {
+      status: 'DRAFT',
+      rejectionReason: 'Too much',
+      rejectedBy: 'user-2',
+      rejectedAt: expect.any(Date),
+    });
+  });
+
+  it('sends an approved PO as it was approved', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.sendApproved(po({ status: 'APPROVED', totalAmount: 0n }));
+    expect(update).toHaveBeenCalledWith('po-1', { status: 'SENT' });
+    await expect(service.sendApproved(po({ status: 'PENDING_APPROVAL' }))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('moves an approved PO back to draft, dropping its approval', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.backToDraft(po({ status: 'APPROVED' }));
+    expect(update).toHaveBeenCalledWith('po-1', { status: 'DRAFT', approvedBy: null, approvedAt: null });
+    await expect(service.backToDraft(po({ status: 'PENDING_APPROVAL' }))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('refuses sending through a status change', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await expect(service.changeStatus(po(), 'SENT')).rejects.toMatchObject(rejection('Cannot Change Status', 'status'));
+    await expect(service.changeStatus(po({ status: 'PENDING_APPROVAL' }), 'APPROVED')).rejects.toMatchObject(
+      rejection('Cannot Change Status', 'status'),
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('locks the header while the PO waits for approval or is approved', async () => {
+    const service = serviceWith({ update: jest.fn() });
+    await expect(
+      service.changeExchangeRate(po({ status: 'PENDING_APPROVAL', currencyCode: 'USD' }), 80, 'INR'),
+    ).rejects.toMatchObject(rejection('Cannot Change Exchange Rate'));
+    await expect(service.setConversionRate(po({ status: 'APPROVED' }), 'USD', 80)).rejects.toMatchObject(
+      rejection('Cannot Change Conversion Rate'),
     );
   });
 });

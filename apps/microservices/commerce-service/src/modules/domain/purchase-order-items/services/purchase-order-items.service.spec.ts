@@ -5,15 +5,22 @@ import type {
   PurchaseOrderItemRow,
   PurchaseOrderItemsDomainRepository,
 } from '../repositories/purchase-order-items.repository';
-import { PurchaseOrderItemsDomainService, type PurchaseOrderLinesContext } from './purchase-order-items.service';
+import {
+  type OrderedPurchaseOrderLine,
+  PurchaseOrderItemsDomainService,
+  type PurchaseOrderLinesContext,
+} from './purchase-order-items.service';
+import type { PurchaseOrderScheduleLinesDomainService } from './purchase-order-schedule-lines.service';
 
 function setup(lines: Record<string, number | string>[] = []) {
   const addToCounters = jest.fn();
+  const cancelOpen = jest.fn();
   const repository = {
     addToCounters,
     findByPurchaseOrderId: jest.fn().mockResolvedValue(lines),
   } as unknown as PurchaseOrderItemsDomainRepository;
-  return { service: new PurchaseOrderItemsDomainService(repository), addToCounters };
+  const scheduleLines = { cancelOpen } as unknown as PurchaseOrderScheduleLinesDomainService;
+  return { service: new PurchaseOrderItemsDomainService(repository, scheduleLines), addToCounters, cancelOpen };
 }
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -46,7 +53,7 @@ describe('PurchaseOrderItemsDomainService counters', () => {
   });
 
   it('cancels what each line still had to receive when the order closes short', async () => {
-    const { service, addToCounters } = setup([
+    const { service, addToCounters, cancelOpen } = setup([
       { id: 'short', primaryUomQty: 100, freePrimaryQty: 10, cancelledPrimaryQty: 0, receivedPrimaryQty: 60.25 },
       { id: 'full', primaryUomQty: 50, freePrimaryQty: 0, cancelledPrimaryQty: 0, receivedPrimaryQty: 50 },
       { id: 'over', primaryUomQty: 20, freePrimaryQty: 0, cancelledPrimaryQty: 0, receivedPrimaryQty: 25 },
@@ -54,6 +61,11 @@ describe('PurchaseOrderItemsDomainService counters', () => {
     await expect(service.cancelRemaining('po-1')).resolves.toBe(1);
     expect(addToCounters).toHaveBeenCalledTimes(1);
     expect(addToCounters).toHaveBeenCalledWith('short', { cancelledPrimaryQty: 49.75 });
+    expect(cancelOpen).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'short' }),
+      expect.objectContaining({ id: 'full' }),
+      expect.objectContaining({ id: 'over' }),
+    ]);
   });
 });
 
@@ -100,8 +112,11 @@ const rejection = (label: string, field?: string) => ({
   response: expect.objectContaining(field ? { label, errors: [expect.objectContaining({ field })] } : { label }),
 });
 
-function serviceWith(repository: Record<string, jest.Mock>) {
-  return new PurchaseOrderItemsDomainService(repository as unknown as PurchaseOrderItemsDomainRepository);
+function serviceWith(repository: Record<string, jest.Mock>, scheduleLines: Record<string, jest.Mock> = {}) {
+  return new PurchaseOrderItemsDomainService(
+    repository as unknown as PurchaseOrderItemsDomainRepository,
+    scheduleLines as unknown as PurchaseOrderScheduleLinesDomainService,
+  );
 }
 
 describe('PurchaseOrderItemsDomainService validations', () => {
@@ -122,15 +137,15 @@ describe('PurchaseOrderItemsDomainService validations', () => {
     ).rejects.toMatchObject(rejection('Delivery Before Order Date', 'expectedDeliveryDate'));
   });
 
-  it('refuses an item already ordered in the same unit', async () => {
-    const service = serviceWith({ isOrderedInUnit: jest.fn().mockResolvedValue(true) });
+  it('refuses an item already ordered in the same unit at the same price and scheme', async () => {
+    const service = serviceWith({ isOrderedOnSameTerms: jest.fn().mockResolvedValue(true) });
     await expect(service.addItem(po(), addDto, newLine)).rejects.toMatchObject(
       rejection('Already Ordered', 'inventoryItemId'),
     );
   });
 
   it('refuses a price in a currency the supplier does not trade in, or without a rate for it', async () => {
-    const service = serviceWith({ isOrderedInUnit: jest.fn().mockResolvedValue(false) });
+    const service = serviceWith({ isOrderedOnSameTerms: jest.fn().mockResolvedValue(false) });
     const inEur: AddPurchaseOrderItemDto = { ...addDto, unitPrice: { currency: 'EUR', value: '1.00' } };
     await expect(service.addItem(po(), inEur, newLine)).rejects.toMatchObject(
       rejection('Currency Not Accepted', 'unitPrice'),
@@ -174,5 +189,159 @@ describe('PurchaseOrderItemsDomainService validations', () => {
     await expect(service.followPoTaxDate('po-1', '2026-11-02')).rejects.toMatchObject(
       rejection('Cannot Change Tax Date', 'taxDate'),
     );
+  });
+});
+
+describe('PurchaseOrderItemsDomainService schedule lines', () => {
+  const existingLine = {
+    id: 'poi-1',
+    inventoryItemId: 'item-1',
+    uomId: 'uom-1',
+    unitPrice: 1000n,
+    schemeBuyQty: null,
+    schemeFreeQty: null,
+    hasScheme: false,
+    uomQty: 10,
+    primaryUomQty: 100,
+    cancelledPrimaryQty: 0,
+  };
+
+  const ordered = (overrides: Partial<OrderedPurchaseOrderLine> = {}): OrderedPurchaseOrderLine => ({
+    inventoryItemId: 'item-1',
+    uomId: 'uom-1',
+    unitPrice: 1000n,
+    scheme: { buyQty: null, freeQty: null, hasScheme: false },
+    scheduleLines: [{ allocationId: 'alloc-2', deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50 }],
+    ...overrides,
+  });
+
+  function mergeSetup() {
+    const update = jest.fn().mockImplementation((id: string, data: object) => ({ ...existingLine, id, ...data }));
+    const create = jest.fn().mockImplementation((data: object) => ({ id: 'poi-new', ...data }));
+    const repository = {
+      findMany: jest.fn().mockResolvedValue([existingLine]),
+      findById: jest.fn().mockResolvedValue(existingLine),
+      create,
+      update,
+    };
+    const addForAllocations = jest.fn();
+    const scheduleLines = {
+      addForAllocations,
+      findByLineIds: jest.fn().mockResolvedValue([
+        { deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50, cancelledPrimaryQty: 0 },
+        { deliveryDate: '2026-11-08', uomQty: 10, primaryUomQty: 100, cancelledPrimaryQty: 0 },
+      ]),
+    };
+    return { service: serviceWith(repository, scheduleLines), create, update, addForAllocations };
+  }
+
+  it('merges a line on the same item, unit, price and scheme into the existing line, resynced from its schedule lines', async () => {
+    const { service, create, update, addForAllocations } = mergeSetup();
+    const lines = await service.addOrMergeLines(po(), [ordered()]);
+    expect(create).not.toHaveBeenCalled();
+    expect(addForAllocations).toHaveBeenCalledWith('poi-1', [
+      { allocationId: 'alloc-2', deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50 },
+    ]);
+    expect(update).toHaveBeenCalledWith(
+      'poi-1',
+      expect.objectContaining({
+        expectedDeliveryDate: '2026-11-03',
+        uomQty: 15,
+        primaryUomQty: 150,
+        totalPrice: 15000n,
+        primaryUomUnitPrice: 100n,
+        freePrimaryQty: 0,
+        cancelledPrimaryQty: 0,
+      }),
+    );
+    expect(lines).toHaveLength(1);
+  });
+
+  it('adds a new line when the price or scheme differs, at the sum of its schedule lines and their earliest date', async () => {
+    const { service, create, addForAllocations } = mergeSetup();
+    await service.addOrMergeLines(po(), [
+      ordered({
+        unitPrice: 900n,
+        scheduleLines: [
+          { allocationId: 'alloc-2', deliveryDate: '2026-11-09', uomQty: 2, primaryUomQty: 20 },
+          { allocationId: 'alloc-3', deliveryDate: '2026-11-04', uomQty: 3, primaryUomQty: 30 },
+        ],
+      }),
+      ordered({ scheme: { buyQty: 10, freeQty: 1, hasScheme: true } }),
+    ]);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ expectedDeliveryDate: '2026-11-04', uomQty: 5, primaryUomQty: 50, totalPrice: 4500n }),
+    );
+    expect(addForAllocations).toHaveBeenCalledTimes(2);
+  });
+
+  it('merges two new lines on the same terms within one call', async () => {
+    const { service, create, addForAllocations } = mergeSetup();
+    await service.addOrMergeLines(po(), [ordered({ uomId: 'uom-2' }), ordered({ uomId: 'uom-2' })]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(addForAllocations).toHaveBeenNthCalledWith(2, 'poi-new', expect.any(Array));
+  });
+
+  it('refuses a quantity change on a line that orders allocations, and a date change over several schedule lines', async () => {
+    const line = item({
+      uomQty: 10,
+      primaryUomQty: 100,
+      unitPrice: 1000n,
+      schemeBuyQty: null,
+      schemeFreeQty: null,
+      expectedDeliveryDate: '2026-11-05',
+    });
+    const service = serviceWith(
+      { findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(line), update: jest.fn() },
+      {
+        findByLineIds: jest.fn().mockResolvedValue([
+          { id: 'sl-1', purchaseItemAllocationId: 'alloc-1' },
+          { id: 'sl-2', purchaseItemAllocationId: null },
+        ]),
+      },
+    );
+    const changed = { primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] };
+    await expect(
+      service.updateItem(po(), { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20 }, changed),
+    ).rejects.toMatchObject(rejection('Quantity From Purchases', 'uomQty'));
+    const sameQty = { ...changed, primaryUomQty: 100 };
+    await expect(
+      service.updateItem(
+        po(),
+        { purchaseOrderId: 'po-1', itemId: 'poi-1', expectedDeliveryDate: '2026-11-06' },
+        sameQty,
+      ),
+    ).rejects.toMatchObject(rejection('Several Delivery Dates', 'expectedDeliveryDate'));
+  });
+
+  it('keeps the own schedule line of a manual line equal to the line', async () => {
+    const line = item({
+      uomQty: 10,
+      primaryUomQty: 100,
+      unitPrice: 1000n,
+      schemeBuyQty: null,
+      schemeFreeQty: null,
+      expectedDeliveryDate: '2026-11-05',
+    });
+    const updateToMatchLine = jest.fn();
+    const service = serviceWith(
+      { findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(line), update: jest.fn() },
+      {
+        findByLineIds: jest.fn().mockResolvedValue([{ id: 'sl-1', purchaseItemAllocationId: null }]),
+        updateToMatchLine,
+      },
+    );
+    await service.updateItem(
+      po(),
+      { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20, expectedDeliveryDate: '2026-11-07' },
+      { primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] },
+    );
+    expect(updateToMatchLine).toHaveBeenCalledWith('sl-1', {
+      deliveryDate: '2026-11-07',
+      uomQty: 20,
+      primaryUomQty: 200,
+    });
   });
 });

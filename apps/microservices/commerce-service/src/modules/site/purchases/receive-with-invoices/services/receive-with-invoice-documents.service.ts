@@ -5,16 +5,11 @@ import { GoodsReceiptItemsDomainService } from '@domain/goods-receipts/services/
 import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
-import type { AllocationWithLegRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
-import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
-import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import type { PurchaseSupplierRow } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
 import type {
   ReceiveWithInvoiceDto,
   ReceiveWithInvoiceLineDto,
 } from '@domain/purchases/dto/request/receive-with-invoice.dto';
-import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import type { SupplierInvoiceLineRow } from '@domain/supplier-invoices/repositories/supplier-invoice-lines.repository';
 import type { SupplierInvoiceRow } from '@domain/supplier-invoices/repositories/supplier-invoices.repository';
 import {
@@ -31,16 +26,13 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
   GoodsReceiptStatusValues,
   InboundDeliverySourceValues,
-  PurchaseOrderStatusValues,
-  type PurchaseSupplier,
-  PurchaseTypeValues,
+  type InventoryTracking,
   SupplierInvoiceLineTypeValues,
 } from '@/db/schema';
 import {
-  PurchaseLegDocumentsService,
-  type PurchaseOrdersPlan,
-  type PurchaseOrderTerms,
-} from '../../legs/services/purchase-leg-documents.service';
+  type DirectOrder,
+  PurchaseOrderingService,
+} from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 
 export interface ReceiveWithInvoiceLot {
   lotNumber: string;
@@ -51,34 +43,33 @@ export interface ReceiveWithInvoiceLot {
 
 export interface ReceiveWithInvoiceLinePlan {
   line: ReceiveWithInvoiceLineDto;
-  allocation: AllocationWithLegRow;
+  allocationId: string | null;
+  purchaseOrderItemId: string | null;
+  inventoryItemId: string;
+  uomId: string;
+  tracking: InventoryTracking;
+  primaryPerUnit: Decimal;
   locationId: string;
   lot: ReceiveWithInvoiceLot | null;
 }
 
-export interface ReceiveWithInvoicePurchasePlan {
-  purchase: PurchaseRow;
-  leg: PurchaseSupplierRow;
-  orders: { plan: PurchaseOrdersPlan; terms: PurchaseOrderTerms } | null;
+export interface ReceiveWithInvoicePlan {
+  siteId: string;
+  supplierId: string;
+  direct: DirectOrder | null;
   lines: ReceiveWithInvoiceLinePlan[];
 }
 
 export interface ReceiveWithInvoiceDocuments {
   lines: SupplierInvoiceLineRow[];
   receipts: GoodsReceiptRow[];
-}
-
-interface ReceivedQuantities {
-  invoicedPrimaryQty: Decimal;
-  freePrimaryQty: Decimal;
+  purchaseOrderIds: string[];
 }
 
 @Injectable()
 export class ReceiveWithInvoiceDocumentsService {
   constructor(
-    private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
-    private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
@@ -87,79 +78,81 @@ export class ReceiveWithInvoiceDocumentsService {
     private readonly receiptLinesService: GoodsReceiptLinesDomainService,
     private readonly invoicesService: SupplierInvoicesDomainService,
     private readonly invoiceLinesService: SupplierInvoiceLinesDomainService,
-    private readonly legDocumentsService: PurchaseLegDocumentsService,
+    private readonly orderingService: PurchaseOrderingService,
   ) {}
 
-  // Drafts what an invoice receives on one purchase, in the caller's transaction: the POs of a direct purchase's unordered
-  // allocations, a delivery created behind the invoice with one line per allocation, a draft receipt of it with one lot (or
-  // item line) per invoice line at its location, and the invoice line invoicing each of them
+  // Drafts what an invoice receives, in the caller's transaction: one confirmed PO in the invoice's currency at its prices
+  // for the direct purchases' allocations it receives, a delivery created behind the invoice with one line per PO line, a
+  // draft receipt of it with one lot (or item line) per invoice line at its location, and the invoice line invoicing each
   async build(
     invoice: InvoiceForLines,
     receiveWithInvoice: ReceiveWithInvoiceDto,
-    purchasePlan: ReceiveWithInvoicePurchasePlan,
-    isFirstPurchase: boolean,
+    plan: ReceiveWithInvoicePlan,
     leCurrencyCode: string,
   ): Promise<string> {
-    const { purchase, leg } = purchasePlan;
-    if (purchasePlan.orders) {
-      await this.legDocumentsService.createOrders(purchase, leg, purchasePlan.orders.plan, purchasePlan.orders.terms);
-    }
-    const allocations = await this.allocationsService.findWithLegs({
-      allocationIds: _.uniq(purchasePlan.lines.map((planned) => planned.allocation.id)),
-    });
-    const linesByAllocation = _.groupBy(purchasePlan.lines, (planned) => planned.allocation.id);
+    const lineByAllocation = plan.direct
+      ? (await this.orderingService.createDirectOrder(plan.direct)).lineByAllocation
+      : new Map<string, string>();
+    const lines = plan.lines.map((planned) => ({
+      ...planned,
+      purchaseOrderItemId: planned.purchaseOrderItemId ?? this.orderLineOf(planned, lineByAllocation),
+    }));
+    const linesByOrderLine = _.groupBy(lines, 'purchaseOrderItemId');
 
-    const delivery = await this.deliveriesService.createForPurchase({
-      purchaseId: purchase.id,
-      supplierId: leg.supplierId,
-      siteId: purchase.siteId,
-      source: InboundDeliverySourceValues.SUPPLIER_INVOICE,
-      expectedDeliveryDate: this.legDocumentsService.dateOf(receiveWithInvoice.receivedDate),
-      supplierDeliveryNoteNumber: isFirstPurchase ? receiveWithInvoice.supplierDeliveryNoteNumber : null,
-    });
+    const delivery = await this.deliveriesService.createBehindReceipt(
+      {
+        supplierId: plan.supplierId,
+        siteId: plan.siteId,
+        expectedDeliveryDate: this.orderingService.dateOf(receiveWithInvoice.receivedDate),
+        supplierDeliveryNoteNumber: receiveWithInvoice.supplierDeliveryNoteNumber,
+      },
+      InboundDeliverySourceValues.SUPPLIER_INVOICE,
+    );
     const deliveryLines = await this.deliveryLinesService.addForPurchase(
       delivery,
-      allocations.map((allocation) => ({
-        purchaseOrderItemId: this.orderLineOf(allocation),
-        quantity: this.receivedQtyOf(linesByAllocation[allocation.id]),
-        primaryUomQty: this.receivedPrimaryQtyOf(allocation, linesByAllocation[allocation.id]),
+      Object.entries(linesByOrderLine).map(([purchaseOrderItemId, planned]) => ({
+        purchaseOrderItemId,
+        quantity: this.receivedQtyOf(planned),
+        primaryUomQty: this.receivedPrimaryQtyOf(planned),
       })),
     );
     const receipt = await this.goodsReceiptsService.createDraft({
-      purchaseId: purchase.id,
-      supplierId: leg.supplierId,
+      supplierId: plan.supplierId,
       inboundDeliveryId: delivery.id,
-      siteId: purchase.siteId,
+      siteId: plan.siteId,
       legalEntityId: delivery.legalEntityId,
       receivedDate: receiveWithInvoice.receivedDate,
       notes: receiveWithInvoice.notes,
-      lines: deliveryLines.flatMap((deliveryLine) =>
-        allocations
-          .filter((allocation) => allocation.purchaseOrderItemId === deliveryLine.purchaseOrderItemId)
-          .map((allocation) => ({
-            purchaseOrderItemId: deliveryLine.purchaseOrderItemId,
-            inboundDeliveryLineId: deliveryLine.id,
-            inventoryItemId: allocation.inventoryItemId,
-            uomId: allocation.uomId,
-            receivedQty: deliveryLine.quantity,
-            receivedPrimaryQty: deliveryLine.primaryUomQty,
-          })),
-      ),
+      lines: deliveryLines.map((deliveryLine) => {
+        const [first] = linesByOrderLine[deliveryLine.purchaseOrderItemId];
+        return {
+          purchaseOrderItemId: deliveryLine.purchaseOrderItemId,
+          inboundDeliveryLineId: deliveryLine.id,
+          inventoryItemId: first.inventoryItemId,
+          uomId: first.uomId,
+          receivedQty: deliveryLine.quantity,
+          receivedPrimaryQty: deliveryLine.primaryUomQty,
+        };
+      }),
     });
-    await this.receiveLines(invoice, receipt.data.id, allocations, linesByAllocation, leCurrencyCode);
+    await this.receiveLines(invoice, receipt.data.id, lines, leCurrencyCode);
     return receipt.data.id;
   }
 
-  // Loads what an invoice created: its invoice lines and the receipts they invoice, oldest first
+  // Loads what an invoice created: its invoice lines, the receipts they invoice, oldest first, and the POs of their lines
   async findDocuments(supplierInvoiceId: string): Promise<ReceiveWithInvoiceDocuments> {
     const lines = await this.invoiceLinesService.findByInvoice(supplierInvoiceId);
     const receiptIds = _.uniq(lines.flatMap((line) => (line.goodsReceiptId ? [line.goodsReceiptId] : [])));
     const receipts = await this.goodsReceiptsService.findDetailsOrThrow(receiptIds);
-    return { lines, receipts };
+    const purchaseOrderIds = await this.purchaseOrdersService.findIdsOfLines(
+      lines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
+    );
+    return { lines, receipts, purchaseOrderIds };
   }
 
   // Removes what a draft invoice created, in the caller's transaction: its invoice lines (the invoice too unless it is
-  // kept), its draft receipts and the deliveries created behind them
+  // kept), its draft receipts, the deliveries created behind them and the direct purchases' POs it drafted once nothing
+  // else names them
   async remove(
     invoice: SupplierInvoiceRow,
     documents: ReceiveWithInvoiceDocuments,
@@ -179,77 +172,50 @@ export class ReceiveWithInvoiceDocumentsService {
         source: receipt.deliverySource,
       });
     }
+    await this.orderingService.removeEmptyDirectOrders(documents.purchaseOrderIds);
   }
 
-  // Deletes a direct purchase leg's confirmed POs that no delivery, receipt or invoice line names any more, freeing their
-  // allocations, in the caller's transaction
-  async removeEmptyOrders(leg: Pick<PurchaseSupplier, 'type' | 'purchaseId' | 'supplierId'>): Promise<void> {
-    if (leg.type !== PurchaseTypeValues.DIRECT_PURCHASE) return;
-    const orders = (await this.purchaseOrdersService.findForPurchase(leg.purchaseId)).filter(
-      (po) => po.supplierId === leg.supplierId && po.status === PurchaseOrderStatusValues.CONFIRMED,
-    );
-    if (orders.length === 0) return;
-    const deliveries = await this.deliveriesService.findForPurchase(leg.purchaseId);
-    const invoices = await this.invoicesService.findForPurchase(leg.purchaseId);
-    for (const po of orders) {
-      const isNamed =
-        po.hasPostedGoodsReceipt ||
-        deliveries.some((delivery) => delivery.poNumbers.includes(po.poNumber)) ||
-        invoices.some((invoice) => invoice.poNumbers.includes(po.poNumber));
-      if (isNamed) continue;
-      const lines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
-      await this.allocationsService.unlinkOrderLines(lines.map((line) => line.id));
-      await this.purchaseOrdersService.deleteForPurchase(po);
-    }
-  }
-
-  // Returns the PO line an allocation became; the invoice ordered every allocation it receives before it is read here
-  private orderLineOf(allocation: AllocationWithLegRow): string {
-    if (allocation.purchaseOrderItemId) return allocation.purchaseOrderItemId;
+  // Returns the PO line a direct purchase's allocation was just ordered on
+  private orderLineOf(planned: ReceiveWithInvoiceLinePlan, lineByAllocation: Map<string, string>): string {
+    const lineId = planned.allocationId ? lineByAllocation.get(planned.allocationId) : undefined;
+    if (lineId) return lineId;
     throw new ConflictException({
       label: 'Not Ordered',
-      detail: `"${allocation.inventoryItemName}" on "${allocation.purchaseNumber}" has no purchase order line to receive.`,
+      detail: 'An invoice line has no purchase order line to receive.',
     });
   }
 
-  // Puts each invoice line away on the allocation's receipt item, in a lot of its own when the item is lot-tracked, and
-  // adds the invoice line invoicing it, in the caller's transaction
+  // Puts each invoice line away on its PO line's receipt item, in a lot of its own when the item is lot-tracked, and adds
+  // the invoice line invoicing it, in the caller's transaction
   private async receiveLines(
     invoice: InvoiceForLines,
     goodsReceiptId: string,
-    allocations: AllocationWithLegRow[],
-    linesByAllocation: Record<string, ReceiveWithInvoiceLinePlan[]>,
+    lines: (ReceiveWithInvoiceLinePlan & { purchaseOrderItemId: string })[],
     leCurrencyCode: string,
   ): Promise<void> {
     const items = await this.goodsReceiptItemsService.findByReceiptId(goodsReceiptId);
     const invoiceLines: PreparedSupplierInvoiceLine[] = [];
-    for (const allocation of allocations) {
-      const item = items.find((receiptItem) => receiptItem.purchaseOrderItemId === allocation.purchaseOrderItemId);
+    for (const planned of lines) {
+      const item = items.find((receiptItem) => receiptItem.purchaseOrderItemId === planned.purchaseOrderItemId);
       if (!item) continue;
       const context = await this.goodsReceiptItemsService.findDraftContextOrThrow(goodsReceiptId, item.id);
-      for (const planned of linesByAllocation[allocation.id]) {
-        const lotId = planned.lot
-          ? (
-              await this.lotsService.addLot(
-                context,
-                { goodsReceiptId, itemId: item.id, ...planned.lot },
-                leCurrencyCode,
-              )
-            ).data.id
-          : null;
-        const quantities = this.primaryQuantitiesOf(allocation, planned.line);
-        await this.receiptLinesService.addLine(
-          context,
-          {
-            goodsReceiptId,
-            itemId: item.id,
-            goodsReceiptLotId: lotId,
-            locationId: planned.locationId,
-            quantity: new Decimal(planned.line.quantity).plus(planned.line.freeQty).toNumber(),
-          },
-          quantities.invoicedPrimaryQty.plus(quantities.freePrimaryQty).toNumber(),
-        );
-        const invoiceLine = await this.invoiceLinesService.prepare(
+      const lotId = planned.lot
+        ? (await this.lotsService.addLot(context, { goodsReceiptId, itemId: item.id, ...planned.lot }, leCurrencyCode))
+            .data.id
+        : null;
+      await this.receiptLinesService.addLine(
+        context,
+        {
+          goodsReceiptId,
+          itemId: item.id,
+          goodsReceiptLotId: lotId,
+          locationId: planned.locationId,
+          quantity: new Decimal(planned.line.quantity).plus(planned.line.freeQty).toNumber(),
+        },
+        this.receivedPrimaryQtyOf([planned]),
+      );
+      invoiceLines.push(
+        await this.invoiceLinesService.prepare(
           invoice,
           {
             lineType: SupplierInvoiceLineTypeValues.ITEM,
@@ -263,39 +229,28 @@ export class ReceiveWithInvoiceDocumentsService {
             taxAmount: planned.line.taxAmount,
           },
           { allowDraftReceipt: true },
-        );
-        invoiceLines.push(invoiceLine);
-      }
+        ),
+      );
     }
     await this.invoiceLinesService.createMany(invoice, invoiceLines);
   }
 
-  // Sums what the invoice lines of one allocation receive (invoiced and free) in the allocation's unit
+  // Sums what the invoice lines of one PO line receive (invoiced and free) in its unit
   private receivedQtyOf(lines: ReceiveWithInvoiceLinePlan[]): number {
     return lines
       .reduce((total, planned) => total.plus(planned.line.quantity).plus(planned.line.freeQty), new Decimal(0))
       .toNumber();
   }
 
-  // Sums what the invoice lines of one allocation receive in primary units, each part rounded as its invoice line invoices it
-  private receivedPrimaryQtyOf(allocation: AllocationWithLegRow, lines: ReceiveWithInvoiceLinePlan[]): number {
+  // Sums what invoice lines receive in primary units, each part rounded as its invoice line invoices it
+  private receivedPrimaryQtyOf(lines: ReceiveWithInvoiceLinePlan[]): number {
     return lines
       .reduce((total, planned) => {
-        const quantities = this.primaryQuantitiesOf(allocation, planned.line);
-        return total.plus(quantities.invoicedPrimaryQty).plus(quantities.freePrimaryQty);
+        const invoiced = planned.primaryPerUnit.times(planned.line.quantity).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+        const free = planned.primaryPerUnit.times(planned.line.freeQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+        return total.plus(invoiced).plus(free);
       }, new Decimal(0))
       .toNumber();
-  }
-
-  // Converts an invoice line's invoiced and free quantities to primary units by its PO line's ratio, as its invoice line does
-  private primaryQuantitiesOf(allocation: AllocationWithLegRow, line: ReceiveWithInvoiceLineDto): ReceivedQuantities {
-    const primaryPerUnit = new Decimal(allocation.orderedPrimaryUomQty ?? allocation.primaryUomQty).dividedBy(
-      allocation.orderedUomQty ?? allocation.uomQty,
-    );
-    return {
-      invoicedPrimaryQty: primaryPerUnit.times(line.quantity).toDecimalPlaces(3, Decimal.ROUND_HALF_UP),
-      freePrimaryQty: primaryPerUnit.times(line.freeQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP),
-    };
   }
 
   // Rejects removing an invoice whose receipts are already posted

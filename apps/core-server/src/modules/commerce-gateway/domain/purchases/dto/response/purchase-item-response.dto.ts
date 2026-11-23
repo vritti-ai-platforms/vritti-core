@@ -34,4 +34,14 @@ export class PurchaseItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When the item was released for ordering; null while it is not',
+    type: String,
+    nullable: true,
+  })
+  releasedAt: string | null;
+
+  @ApiPropertyOptional({ description: 'User who released it', type: String, nullable: true })
+  releasedBy: string | null;
 }

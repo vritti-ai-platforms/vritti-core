@@ -388,38 +388,6 @@ export const PurchaseQuotationChangeTypeValues = {
   MINIMUM_CHANGED: 'MINIMUM_CHANGED',
 } as const satisfies Record<PurchaseQuotationChangeType, PurchaseQuotationChangeType>;
 
-export const purchaseLegStepEnum = commerceSchema.enum('purchase_leg_step', [
-  'SOURCING',
-  'APPROVAL',
-  'PURCHASE_ORDER',
-  'INBOUND_DELIVERY',
-  'GOODS_RECEIPT',
-  'RECEIVE_WITH_INVOICE',
-  'SUPPLIER_INVOICE',
-  'APPROVE_INVOICE',
-  'CLOSED',
-]);
-export type PurchaseLegStep = (typeof purchaseLegStepEnum.enumValues)[number];
-export const PurchaseLegStepValues = {
-  SOURCING: 'SOURCING',
-  APPROVAL: 'APPROVAL',
-  PURCHASE_ORDER: 'PURCHASE_ORDER',
-  INBOUND_DELIVERY: 'INBOUND_DELIVERY',
-  GOODS_RECEIPT: 'GOODS_RECEIPT',
-  RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
-  APPROVE_INVOICE: 'APPROVE_INVOICE',
-  CLOSED: 'CLOSED',
-} as const satisfies Record<PurchaseLegStep, PurchaseLegStep>;
-
-export const purchaseLegStatusEnum = commerceSchema.enum('purchase_leg_status', ['OPEN', 'CLOSED', 'CANCELLED']);
-export type PurchaseLegStatus = (typeof purchaseLegStatusEnum.enumValues)[number];
-export const PurchaseLegStatusValues = {
-  OPEN: 'OPEN',
-  CLOSED: 'CLOSED',
-  CANCELLED: 'CANCELLED',
-} as const satisfies Record<PurchaseLegStatus, PurchaseLegStatus>;
-
 export const purchaseItemSourceEnum = commerceSchema.enum('purchase_item_source', ['MANUAL']);
 export type PurchaseItemSource = (typeof purchaseItemSourceEnum.enumValues)[number];
 export const PurchaseItemSourceValues = {

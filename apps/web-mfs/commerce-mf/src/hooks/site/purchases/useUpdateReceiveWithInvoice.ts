@@ -28,7 +28,6 @@ export function useUpdateReceiveWithInvoice(
         Tables.purchaseOrders,
         Tables.purchaseOrderItems,
         Tables.purchaseItemAllocations,
-        Tables.purchaseSuppliers,
         Tables.purchases,
         Tables.supplierItems,
         Tables.supplierSiteItems,

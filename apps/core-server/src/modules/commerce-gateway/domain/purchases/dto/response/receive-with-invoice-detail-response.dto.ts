@@ -15,28 +15,44 @@ export class ReceiveWithInvoiceGoodsReceiptResponseDto {
 }
 
 export class ReceiveWithInvoiceLineResponseDto {
-  @ApiProperty({ description: 'Allocation the line receives and invoices' })
-  allocationId: string;
+  @ApiPropertyOptional({
+    description: 'Direct purchase allocation the line receives and invoices; null for a line of an ordered PO',
+    type: String,
+    nullable: true,
+  })
+  allocationId: string | null;
 
-  @ApiProperty({ description: 'Purchase the allocation belongs to' })
-  purchaseId: string;
+  @ApiProperty({ description: 'Purchase order line the line receives and invoices' })
+  purchaseOrderItemId: string;
 
-  @ApiProperty({ description: 'Number of that purchase', example: 'PUR-202611-0001' })
-  purchaseNumber: string;
+  @ApiPropertyOptional({
+    description: 'Purchase the allocation belongs to; null for a line of an ordered PO',
+    type: String,
+    nullable: true,
+  })
+  purchaseId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Number of that purchase',
+    type: String,
+    nullable: true,
+    example: 'PUR-202611-0001',
+  })
+  purchaseNumber: string | null;
 
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
 
-  @ApiProperty({ description: "Symbol of the allocation's unit" })
+  @ApiProperty({ description: "Symbol of the order line's unit" })
   uomSymbol: string;
 
   @ApiProperty({ description: 'Whether a batch number and expiry are required' })
   isLotTracked: boolean;
 
-  @ApiProperty({ description: "Quantity invoiced, in the allocation's unit" })
+  @ApiProperty({ description: "Quantity invoiced, in the order line's unit" })
   quantity: number;
 
-  @ApiProperty({ description: "Quantity supplied free, in the allocation's unit" })
+  @ApiProperty({ description: "Quantity supplied free, in the order line's unit" })
   freeQty: number;
 
   @ApiProperty({ type: () => CurrencyAmountDto, description: 'Invoiced price per unit, in the invoice currency' })
