@@ -87,23 +87,24 @@ export class PurchasesItemsService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const ids = dto.items.map((item) => item.inventoryItemId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Each item can be sent only once.');
-    const rows = await this.inventoryItemsService.findPurchaseCandidatesByIds(
-      { siteId: purchase.siteId, purchaseId: purchase.id },
-      ids,
+    const facts = new Map(
+      (await this.inventoryItemSitesRepository.findPurchasingAtSite(ids, purchase.siteId)).map((row) => [
+        row.inventoryItemId,
+        row,
+      ]),
     );
+    const held = new Set(await this.purchaseItemsRepository.findOnPurchaseItemIds(purchase.id, ids));
 
     const errors: { field: string; message: string }[] = [];
-    const found = new Map(rows.map((row) => [row.id, row]));
-    const missing = ids.filter((id) => !found.has(id));
-    const held = new Set(await this.purchaseItemsRepository.findOnPurchaseItemIds(purchase.id, missing));
     const lines = dto.items.flatMap(({ inventoryItemId, primaryQty }) => {
       const field = `items.${inventoryItemId}`;
-      const row = found.get(inventoryItemId);
-      if (!row) {
-        errors.push({
-          field,
-          message: held.has(inventoryItemId) ? 'Already on this purchase' : 'Not carried at this site',
-        });
+      const row = facts.get(inventoryItemId);
+      if (held.has(inventoryItemId)) {
+        errors.push({ field, message: 'Already on this purchase' });
+        return [];
+      }
+      if (!row || row.siteItemStatus === null) {
+        errors.push({ field, message: 'Not carried at this site' });
         return [];
       }
       if (row.siteItemStatus !== SiteItemStatusValues.ACTIVE) {

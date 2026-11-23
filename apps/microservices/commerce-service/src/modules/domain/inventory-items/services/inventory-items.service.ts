@@ -15,7 +15,7 @@ import {
   type TableFilters,
   type TableState,
 } from '@vritti/api-sdk/data-table';
-import { and, asc, Column, desc, eq, inArray, is, not } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, Column, desc, eq, is, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
@@ -285,18 +285,6 @@ export class InventoryItemsDomainService {
       limit,
       offset,
     });
-  }
-
-  // Returns the purchase's candidates among the given items; an item it does not carry or already holds is left out
-  findPurchaseCandidatesByIds(scope: PurchaseCandidateScope, ids: string[]): Promise<PurchaseCandidateRow[]> {
-    return this.repository
-      .findPurchaseCandidates(scope, {
-        where: inArray(inventoryItems.id, ids),
-        orderBy: [asc(inventoryItems.name)],
-        limit: ids.length,
-        offset: 0,
-      })
-      .then((page) => page.result);
   }
 
   // Returns the UOMs each of the items can transact in, keyed by item
