@@ -18,6 +18,7 @@ import {
   PurchaseStatusValues,
   purchaseItems,
   purchases,
+  type SiteItemStatus,
   SiteItemStatusValues,
   type SiteStockLocation,
   StockAdjustmentStatusValues,
@@ -35,6 +36,13 @@ import {
 } from '@/db/schema';
 
 export type SiteItemCounts = { requested: number; carried: number; blocked: number };
+
+export type ItemPurchasingAtSite = {
+  inventoryItemId: string;
+  name: string;
+  uomAllowDecimal: boolean;
+  siteItemStatus: SiteItemStatus | null;
+};
 
 export type SiteItemUsage = {
   onHand: number;
@@ -177,6 +185,24 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         ),
       );
     return { requested: uniqueIds.length, ...row };
+  }
+
+  // Returns each of the items with how the site carries it (null where it does not) and whether its unit can be split
+  findPurchasingAtSite(inventoryItemIds: string[], siteId: string): Promise<ItemPurchasingAtSite[]> {
+    return this.db
+      .select({
+        inventoryItemId: inventoryItems.id,
+        name: inventoryItems.name,
+        uomAllowDecimal: uom.allowDecimal,
+        siteItemStatus: inventoryItemSites.status,
+      })
+      .from(inventoryItems)
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
+      .leftJoin(
+        inventoryItemSites,
+        and(eq(inventoryItemSites.inventoryItemId, inventoryItems.id), eq(inventoryItemSites.siteId, siteId)),
+      )
+      .where(inArray(inventoryItems.id, [...new Set(inventoryItemIds)]));
   }
 
   // Returns how the site carries the item and the stock it holds there by location, valued and placed against the site's

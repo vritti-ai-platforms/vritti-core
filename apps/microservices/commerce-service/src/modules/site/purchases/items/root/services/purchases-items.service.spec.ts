@@ -43,9 +43,18 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[] } = {}) 
     addMany: jest.fn().mockImplementation((_purchase, lines: unknown[]) => Promise.resolve(lines)),
   };
   const purchaseItemsRepository = { findOnPurchaseItemIds: jest.fn().mockResolvedValue(options.held ?? []) };
+  const inventoryItemSitesRepository = {
+    findPurchasingAtSite: jest.fn().mockResolvedValue(
+      rows.map((row) => ({
+        inventoryItemId: row.id,
+        name: row.name,
+        uomAllowDecimal: row.uomAllowDecimal,
+        siteItemStatus: row.siteItemStatus,
+      })),
+    ),
+  };
   const inventoryItemsService = {
     findPurchaseCandidatesForTable: jest.fn().mockResolvedValue({ result: rows, count: rows.length }),
-    findPurchaseCandidatesByIds: jest.fn().mockResolvedValue(rows),
     findAllowedUomIdsForItems: jest.fn().mockResolvedValue(new Map(rows.map((row) => [row.id, ['u-tab', 'u-strip']]))),
   };
   const uomConversionsService = {
@@ -58,7 +67,7 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[] } = {}) 
     itemsService as never,
     purchaseItemsRepository as never,
     none,
-    none,
+    inventoryItemSitesRepository as never,
     none,
     none,
     uomConversionsService as never,
