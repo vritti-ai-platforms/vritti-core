@@ -12,7 +12,15 @@ import { allocationLockTip, allocationState } from '../../purchaseState';
 interface PurchaseItemAllocationsProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItemTableRow, 'inventoryItemId' | 'inventoryItemName' | 'primaryUomSymbol'>;
+  item: Pick<
+    PurchaseItemTableRow,
+    | 'inventoryItemId'
+    | 'inventoryItemName'
+    | 'primaryUomSymbol'
+    | 'primaryQty'
+    | 'allocatedPrimaryQty'
+    | 'supplierItemsRequired'
+  >;
   allocations: PurchaseSourcingAllocation[];
   readOnly: boolean;
 }

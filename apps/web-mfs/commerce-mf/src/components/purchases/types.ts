@@ -4,6 +4,7 @@ import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/a
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { AxiosError } from 'axios';
 import type { ComponentType } from 'react';
+import type { SupplierPricing } from '@/schemas/suppliers';
 import type {
   CreateDirectReceiptPayload,
   CreatedDirectReceipt,
@@ -91,7 +92,7 @@ export interface PurchaseQuotationLink {
 
 export type PurchaseQuotationPath = (quotation: PurchaseQuotationLink) => string;
 
-export type PurchaseSupplierSelector = ComponentType<DistributiveOmit<SelectProps, 'optionsEndpoint'>>;
+export type PurchaseSupplierSelector = ComponentType<DistributiveOmit<SelectProps, 'optionsEndpoint'> & SupplierPricing>;
 export type PurchaseSupplierFilter = ComponentType<
   DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }
 >;
