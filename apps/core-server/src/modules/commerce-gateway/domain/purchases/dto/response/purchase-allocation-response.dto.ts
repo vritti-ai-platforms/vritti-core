@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { PURCHASE_ALLOCATION_STATES, type PurchaseAllocationState } from '../../constants/purchase.constants';
 
 export class PurchaseAllocationResponseDto {
   @ApiProperty({ description: 'Allocation ID' })
@@ -8,8 +9,11 @@ export class PurchaseAllocationResponseDto {
   @ApiProperty({ description: 'Item the allocation sources' })
   purchaseItemId: string;
 
-  @ApiProperty({ description: 'Leg the allocation belongs to' })
-  purchaseSupplierId: string;
+  @ApiProperty({ description: 'Supplier the allocation is with' })
+  supplierId: string;
+
+  @ApiProperty({ description: 'Supplier name' })
+  supplierName: string;
 
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
@@ -53,14 +57,28 @@ export class PurchaseAllocationResponseDto {
   @ApiProperty({ description: "Free quantity the scheme gives, in the item's primary unit" })
   freePrimaryQty: number;
 
-  @ApiPropertyOptional({ description: 'Purchase order line ordering it', type: String, nullable: true })
-  purchaseOrderItemId: string | null;
-
-  @ApiPropertyOptional({ description: 'Purchase order of that line', type: String, nullable: true })
-  purchaseOrderId: string | null;
-
   @ApiProperty({
-    description: "Confirmed order line quantity not yet on a non-cancelled delivery, in the allocation's unit",
+    description:
+      'Earliest stage the allocation still has quantity in: NOT_RELEASED, READY (released, to put on a PO), ON_DRAFT, PENDING_APPROVAL, ORDERED (not received), RECEIVED (not invoiced), INVOICED',
+    enum: PURCHASE_ALLOCATION_STATES,
   })
-  openForInboundDeliveryQty: number;
+  state: PurchaseAllocationState;
+
+  @ApiProperty({ type: [String], description: 'Numbers of the live purchase orders scheduling it, drafts included' })
+  poNumbers: string[];
+
+  @ApiProperty({ description: "Released quantity still to put on a PO, in the item's primary unit; 0 once closed" })
+  openToOrderPrimaryQty: number;
+
+  @ApiProperty({ description: 'Quantity on draft POs or POs waiting for approval, in the primary unit' })
+  onDraftPrimaryQty: number;
+
+  @ApiProperty({ description: 'Quantity ordered on sent POs, in the primary unit' })
+  orderedPrimaryQty: number;
+
+  @ApiProperty({ description: 'Quantity received, net of returns, in the primary unit' })
+  receivedPrimaryQty: number;
+
+  @ApiProperty({ description: 'Quantity invoiced, in the primary unit' })
+  invoicedPrimaryQty: number;
 }

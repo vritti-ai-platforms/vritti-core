@@ -43,9 +43,6 @@ export class PurchaseItemProgressDisplayResponseDto {
 }
 
 export class PurchaseItemSupplierProgressResponseDto {
-  @ApiProperty({ description: 'Purchase supplier (leg) ID' })
-  legId: string;
-
   @ApiProperty({ description: 'Supplier ID' })
   supplierId: string;
 
@@ -145,6 +142,16 @@ export class PurchaseItemTableRowResponseDto {
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
 
+  @ApiPropertyOptional({
+    description: 'When the item was released for ordering; null while it is not',
+    type: String,
+    nullable: true,
+  })
+  releasedAt: string | null;
+
+  @ApiPropertyOptional({ description: 'User who released it', type: String, nullable: true })
+  releasedBy: string | null;
+
   @ApiProperty({
     type: PurchaseItemProgressDisplayResponseDto,
     description: "Each primary-unit quantity in the item's display unit",
@@ -176,8 +183,14 @@ export class PurchaseItemFacetsResponseDto {
   @ApiProperty({ description: 'Items still to allocate that lack the required quotations' })
   NEEDS_QUOTATIONS: number;
 
-  @ApiProperty({ description: 'Items allocated but not ordered' })
+  @ApiProperty({ description: 'Items allocated but not released' })
   ALLOCATED: number;
+
+  @ApiProperty({ description: 'Released items with quantity still to put on a PO' })
+  READY: number;
+
+  @ApiProperty({ description: 'Items on a PO not sent yet: a draft or one waiting for approval' })
+  ON_DRAFT: number;
 
   @ApiProperty({ description: 'Items ordered but not on their way' })
   ORDERED: number;

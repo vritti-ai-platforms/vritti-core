@@ -18,6 +18,8 @@ import {
   type ReceiveWithInvoiceLineFormData,
   type ReceiveWithInvoiceLineFormValues,
   type ReceiveWithInvoiceOpenLine,
+  receiveWithInvoiceSourceId,
+  receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
 import { LocationSelector } from '@/selectors/location';
 import type { PurchasesBinding } from '../bindings';
@@ -32,7 +34,7 @@ interface ReceiveWithInvoiceLineDialogProps {
   onCancel: () => void;
 }
 
-// One line of the invoice: the open allocation it receives, how much (and how much free) in the allocation's unit, its
+// One line of the invoice: the open allocation or order line it receives, how much (and how much free) in its unit, its
 // unit price, discount and tax in the invoice currency, the batch it arrives in when the item is batch-tracked, and
 // where it is put when not at the invoice's default location
 export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialogProps> = ({
@@ -47,7 +49,10 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
   const fmt = useFormatters();
   const leCurrencyCode = useWorkspaceCurrency();
   const canSetMrp = usePermission(binding.mrpEditPermission).available;
-  const openLinesById = useMemo(() => new Map(openLines.map((open) => [open.allocationId, open])), [openLines]);
+  const openLinesById = useMemo(
+    () => new Map(openLines.map((open) => [receiveWithInvoiceSourceId(open), open])),
+    [openLines],
+  );
   const schema = useMemo(
     () => buildReceiveWithInvoiceLineSchema({ findOpenLine: (id) => openLinesById.get(id), mrpRequired: canSetMrp }),
     [openLinesById, canSetMrp],
@@ -56,27 +61,29 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
     resolver: zodResolver(schema),
     defaultValues: line ?? { freeQty: 0, lotNumber: '' },
   });
-  const allocationId = useWatch({ control: form.control, name: 'allocationId' });
-  const picked = allocationId ? openLinesById.get(allocationId) : undefined;
+  const sourceId = useWatch({ control: form.control, name: 'sourceId' });
+  const picked = sourceId ? openLinesById.get(sourceId) : undefined;
 
   const options = useMemo<SelectOption[]>(
     () =>
       openLines.map((open) => ({
-        value: open.allocationId,
+        value: receiveWithInvoiceSourceId(open),
         label: open.inventoryItemName,
         disabled: open.orderBlockedReason !== null,
         description:
           open.orderBlockedReason !== null
             ? `Purchasing blocked at this site: ${open.orderBlockedReason}`
-            : [open.purchaseNumber, `${fmt.number(open.openQty).primary} ${open.uomSymbol} left to receive`].join(
-                ' · ',
-              ),
+            : [
+                receiveWithInvoiceSourceLabel(open),
+                `${fmt.number(open.openQty).primary} ${open.uomSymbol} left to receive`,
+              ].join(' · '),
       })),
     [openLines, fmt],
   );
 
-  // A newly picked allocation starts at all that is left of it, at its sourced unit price when that is in the invoice currency
-  const handleAllocationSelect = (option: SelectOption | null) => {
+  // A newly picked open line starts at all that is left of it, at its sourced unit price when that is in the invoice
+  // currency
+  const handleSourceSelect = (option: SelectOption | null) => {
     const open = option ? openLinesById.get(String(option.value)) : undefined;
     if (!open || line) return;
     if (!form.getFieldState('quantity').isDirty) form.setValue('quantity', open.openQty);
@@ -88,29 +95,45 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
   const unit = picked ? ` (${picked.uomSymbol})` : '';
 
   return (
-    <Form form={form} onSubmit={onSave} onCancel={onCancel}>
+    <Form
+      form={form}
+      onSubmit={(data) => {
+        const open = openLinesById.get(data.sourceId);
+        if (!open) return onSave(data);
+        onSave({
+          ...data,
+          allocationId: open.allocationId ?? undefined,
+          purchaseOrderItemId: open.allocationId === null ? open.purchaseOrderItemId : undefined,
+        });
+      }}
+      onCancel={onCancel}
+    >
       <FormSection title="Item" contentClassName="block">
         <Select
-          name="allocationId"
+          name="sourceId"
           label="Item"
           placeholder="Select what the invoice brings"
           searchable
           options={options}
-          onOptionSelect={handleAllocationSelect}
-          description="The supplier's open allocations of purchases at this site that are received with the invoice"
+          onOptionSelect={handleSourceSelect}
+          description="The supplier's released direct purchase allocations and confirmed order lines at this site that are received with the invoice"
         />
       </FormSection>
 
       {picked && (
         <DetailSection wrap>
-          <DetailField className="px-4 py-2" label="Purchase" type="string" mono value={picked.purchaseNumber} />
+          {picked.allocationId === null ? (
+            <DetailField className="px-4 py-2" label="Purchase Order" type="string" mono value={picked.poNumber} />
+          ) : (
+            <DetailField className="px-4 py-2" label="Purchase" type="string" mono value={picked.purchaseNumber} />
+          )}
           <DetailField
             className="px-4 py-2"
             label="Type"
             type="string"
-            value={purchaseTypeConfig[picked.legType].label}
+            value={purchaseTypeConfig[picked.purchaseType].label}
           />
-          <DetailField className="px-4 py-2" label={`Allocated${unit}`} type="number" value={picked.allocatedQty} />
+          <DetailField className="px-4 py-2" label={`Ordered${unit}`} type="number" value={picked.orderedQty} />
           <DetailField className="px-4 py-2" label={`Received${unit}`} type="number" value={picked.receivedQty} />
           <DetailField className="px-4 py-2" label={`Left to Receive${unit}`} type="number" value={picked.openQty} />
           {picked.isPriced && (

@@ -19,9 +19,9 @@ interface CreatePurchaseSupplierInvoiceDialogProps {
   binding: PurchasesBinding;
   // The site invoiced at, where the session has none
   siteId?: string;
-  // The supplier of the leg being invoiced; picked in the dialog otherwise
+  // The supplier being invoiced, when known; picked in the dialog otherwise
   supplier?: { supplierId: string; supplierName: string };
-  // Only these purchases are invoiced; every open leg of the supplier at the site otherwise
+  // Only POs ordering for these purchases are invoiced; every PO of the supplier at the site otherwise
   purchaseIds?: string[];
   onSuccess: (invoice: SupplierInvoiceLink) => void;
   onCancel: () => void;

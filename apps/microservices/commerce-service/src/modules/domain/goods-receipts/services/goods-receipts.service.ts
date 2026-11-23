@@ -23,7 +23,6 @@ import { type GoodsReceiptRow, GoodsReceiptsDomainRepository } from '../reposito
 export const MIN_SHELF_LIFE_DAYS = 180;
 
 export interface GoodsReceiptDraft {
-  purchaseId?: string | null;
   supplierId: string;
   inboundDeliveryId: string;
   siteId: string;
@@ -83,7 +82,6 @@ export class GoodsReceiptsDomainService {
     const grNumber = await this.repository.generateGrNumber();
     const receipt = await this.repository.create({
       grNumber,
-      purchaseId: draft.purchaseId ?? null,
       supplierId: draft.supplierId,
       inboundDeliveryId: draft.inboundDeliveryId,
       siteId: draft.siteId,
@@ -175,7 +173,7 @@ export class GoodsReceiptsDomainService {
     return { edges, pageInfo: { hasNextPage: hasMore, endCursor: edges.at(-1)?.cursor ?? null } };
   }
 
-  // Returns the receipts a purchase created, with their deliveries and post readiness
+  // Returns the receipts with an item on a PO line scheduled for a purchase, with their deliveries and post readiness
   findForPurchase(purchaseId: string): Promise<GoodsReceiptRow[]> {
     return this.repository.findForPurchase(purchaseId);
   }

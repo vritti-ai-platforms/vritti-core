@@ -1,4 +1,5 @@
 import { INBOUND_DELIVERY_SOURCES } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
+import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const GOODS_RECEIPT_STATUSES = ['DRAFT', 'POSTED'] as const;
@@ -23,11 +24,11 @@ export class GoodsReceiptResponseDto {
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
 
-  @ApiPropertyOptional({ description: 'Purchase that created the receipt', type: String, nullable: true })
-  purchaseId: string | null;
-
-  @ApiPropertyOptional({ description: 'Number of that purchase', type: String, nullable: true })
-  purchaseNumber: string | null;
+  @ApiProperty({
+    type: [PurchaseReferenceResponseDto],
+    description: 'Purchases whose allocations are scheduled on the purchase order lines it counts',
+  })
+  purchases: PurchaseReferenceResponseDto[];
 
   @ApiPropertyOptional({
     description:

@@ -27,7 +27,6 @@ export function useDiscardReceiveWithInvoice(
         Tables.purchaseOrders,
         Tables.purchaseOrderItems,
         Tables.purchaseItemAllocations,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

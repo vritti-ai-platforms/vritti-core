@@ -1,15 +1,18 @@
 import type { CreateGoodsReceiptFromDeliveryDto } from '@domain/goods-receipts/dto/request/create-goods-receipt-from-delivery.dto';
 import type { UpdateGoodsReceiptDto } from '@domain/goods-receipts/dto/request/update-goods-receipt.dto';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
+import { GoodsReceiptItemsDomainService } from '@domain/goods-receipts/services/goods-receipt-items.service';
 import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InboundDeliverySourceValues } from '@/db/schema';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 
 @Injectable()
 export class GoodsReceiptsService {
@@ -18,10 +21,13 @@ export class GoodsReceiptsService {
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
+    private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
+    private readonly purchaseOrdersService: PurchaseOrdersDomainService,
+    private readonly orderingService: PurchaseOrderingService,
   ) {}
 
   // Creates a draft receipt of an inbound delivery that is not received or cancelled and has no draft receipt yet,
@@ -57,16 +63,35 @@ export class GoodsReceiptsService {
     return { success: true, message: `Goods receipt "${receipt.grNumber}" updated successfully.` };
   }
 
-  // Deletes a draft receipt that no purchase created
+  // Deletes a draft receipt with the delivery created behind it, and a PO a direct receipt drafted for it once nothing
+  // else names it, in one transaction; a Receive with Invoice receipt goes only with its supplier invoice
   async delete(id: string): Promise<SuccessResponseDto> {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(id, 'Cannot Delete');
-    this.purchasesRepository.assertNotPartOfPurchase(`Goods receipt "${receipt.grNumber}"`, [receipt.purchaseNumber]);
-    return this.goodsReceiptsService.delete(receipt);
+    this.assertNotReceiveWithInvoice(receipt);
+    const items = await this.goodsReceiptItemsService.findByReceiptId(receipt.id);
+    const purchaseOrderIds = await this.purchaseOrdersService.findIdsOfLines(
+      items.map((item) => item.purchaseOrderItemId),
+    );
+    return this.database.runInTransaction(async () => {
+      const result = await this.goodsReceiptsService.delete(receipt);
+      if (receipt.deliverySource === InboundDeliverySourceValues.GOODS_RECEIPT) {
+        await this.deliveriesService.deleteForPurchase({
+          id: receipt.inboundDeliveryId,
+          deliveryNumber: receipt.deliveryNumber,
+          source: receipt.deliverySource,
+        });
+      }
+      await this.orderingService.removeEmptyDirectOrders(purchaseOrderIds);
+      return result;
+    });
   }
 
   // Rejects a change to a Receive with Invoice receipt, which is edited, posted and discarded with its supplier invoice (409)
   private assertNotReceiveWithInvoice(receipt: GoodsReceiptRow): void {
     if (receipt.deliverySource !== InboundDeliverySourceValues.SUPPLIER_INVOICE) return;
-    this.purchasesRepository.assertNotPartOfPurchase(`Goods receipt "${receipt.grNumber}"`, [receipt.purchaseNumber]);
+    this.purchasesRepository.rejectChangeOutside(
+      `Goods receipt "${receipt.grNumber}"`,
+      'its supplier invoice in Receive with Invoice',
+    );
   }
 }

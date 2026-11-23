@@ -61,7 +61,6 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[] } = {}) 
     none,
     none,
     none,
-    none,
     uomConversionsService as never,
     inventoryItemsService as never,
   );

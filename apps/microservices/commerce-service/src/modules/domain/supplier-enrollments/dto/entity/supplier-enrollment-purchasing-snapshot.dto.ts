@@ -12,7 +12,7 @@ export class SupplierEnrollmentPurchasingSnapshotDto {
   qualityCheckEnabled: boolean;
   approverUserIds: string[];
 
-  // Maps the enrollment settings a purchase leg copies when it opens; the threshold stays in minor units
+  // Maps the enrollment settings a purchase order copies; the threshold stays in minor units
   static from(enrollment: SupplierEnrollmentPurchasingSnapshotRecord): SupplierEnrollmentPurchasingSnapshotDto {
     const dto = new SupplierEnrollmentPurchasingSnapshotDto();
     dto.enrollmentId = enrollment.id;

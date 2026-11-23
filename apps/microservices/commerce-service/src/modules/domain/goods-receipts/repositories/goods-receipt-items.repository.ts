@@ -19,9 +19,10 @@ import {
   inventoryItems,
   locations,
   type NewGoodsReceiptItem,
+  orderLinePurchases,
+  type PurchaseRef,
   purchaseOrderItems,
   purchaseOrders,
-  purchases,
   uom,
 } from '@/db/schema';
 import type { GoodsReceiptTreeNode } from '../dto/entity/goods-receipt-tree.dto';
@@ -29,6 +30,7 @@ import type { GoodsReceiptTreeNode } from '../dto/entity/goods-receipt-tree.dto'
 const itemUom = aliasedTable(uom, 'item_uom');
 const otherReceiptItems = aliasedTable(goodsReceiptItems, 'other_receipt_items');
 const otherReceipts = aliasedTable(goodsReceipts, 'other_receipts');
+const receiptItems = aliasedTable(goodsReceiptItems, 'receipt_items');
 
 export type GoodsReceiptItemRow = GoodsReceiptItem & {
   inventoryItemName: string | null;
@@ -71,7 +73,7 @@ export type GoodsReceiptItemContext = Pick<
   receiptStatus: GoodsReceiptStatus;
   tracking: InventoryTracking;
   deliverySource: InboundDeliverySource;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
 };
 
 @Injectable()
@@ -123,7 +125,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Loads what an item of the given receipt has its lots, lines and serials written against, with its receipt's status,
-  // delivery source and purchase
+  // delivery source and the purchases its receipt's PO lines are scheduled for
   async findContext(goodsReceiptId: string, itemId: string): Promise<GoodsReceiptItemContext | undefined> {
     const [context] = await this.db
       .select({
@@ -137,13 +139,17 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
         receiptStatus: goodsReceipts.status,
         tracking: inventoryItems.tracking,
         deliverySource: inboundDeliveries.source,
-        purchaseNumber: purchases.purchaseNumber,
+        purchases: orderLinePurchases.refs(
+          this.db
+            .select({ id: receiptItems.purchaseOrderItemId })
+            .from(receiptItems)
+            .where(eq(receiptItems.goodsReceiptId, goodsReceipts.id)),
+        ),
       })
       .from(goodsReceiptItems)
       .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId))
       .innerJoin(inboundDeliveries, eq(inboundDeliveries.id, goodsReceipts.inboundDeliveryId))
       .innerJoin(inventoryItems, eq(inventoryItems.id, goodsReceiptItems.inventoryItemId))
-      .leftJoin(purchases, eq(purchases.id, goodsReceipts.purchaseId))
       .where(and(eq(goodsReceiptItems.id, itemId), eq(goodsReceiptItems.goodsReceiptId, goodsReceiptId)))
       .limit(1);
     return context;

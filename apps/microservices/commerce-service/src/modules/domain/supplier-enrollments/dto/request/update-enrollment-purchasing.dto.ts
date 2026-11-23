@@ -19,7 +19,7 @@ export class UpdateEnrollmentPurchasingDto {
   @IsUUID('7', { each: true })
   approverUserIds: string[];
 
-  // Sourced total from which a leg needs approval; zero (or null) means every leg
+  // PO total from which a PO needs approval; zero (or null) means every PO
   @ValidateIf((_, value) => value !== null)
   @IsCurrency()
   approvalThreshold: CurrencyAmountDto | null;

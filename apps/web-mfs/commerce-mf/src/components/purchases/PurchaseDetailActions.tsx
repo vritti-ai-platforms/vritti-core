@@ -1,20 +1,34 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DropdownMenu } from '@vritti/quantum-ui/DropdownMenu';
-import { useConfirm } from '@vritti/quantum-ui/hooks';
-import { FileCheck, FileX, ListOrdered, MoreVertical, PackageCheck, Pencil, Send } from 'lucide-react';
+import {
+  ChevronDown,
+  FileCheck,
+  FileX,
+  ListOrdered,
+  MoreVertical,
+  PackageCheck,
+  Pencil,
+  ReceiptText,
+  Truck,
+} from 'lucide-react';
 import type React from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   type PurchaseAction,
   PurchaseActionValues,
   type PurchaseDetail,
+  PurchaseStatusValues,
   purchaseStatusConfig,
 } from '@/schemas/purchases';
+import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from './bindings';
+import { newDirectReceiptPath, purchasesPath } from './documentPaths';
 import { ChangePurchaseMinQuotationsDialog } from './forms/ChangePurchaseMinQuotationsDialog';
 import { ChangePurchaseNotesDialog } from './forms/ChangePurchaseNotesDialog';
 import { ClosePurchaseDialog } from './forms/ClosePurchaseDialog';
 import { DisablePurchaseQuotationsDialog } from './forms/DisablePurchaseQuotationsDialog';
 import { EnablePurchaseQuotationsDialog } from './forms/EnablePurchaseQuotationsDialog';
+import { receiveWithInvoiceSearch } from './receive-with-invoices/receiveWithInvoiceSearch';
 
 interface PurchaseDetailActionsProps {
   binding: PurchasesBinding;
@@ -22,27 +36,21 @@ interface PurchaseDetailActionsProps {
 }
 
 // The purchase's own actions: an Actions menu for its notes, whether it requires quotations, and closing it once goods
-// are received, beside Submit for the suppliers still in sourcing; each stays visible and says why when it can't run
+// are received, beside Receive for suppliers received directly or with their invoice at the purchase's site; each stays
+// visible and says why when it can't run. Items are released for ordering from the Items tab
 export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ binding, purchase }) => {
   const { permissions } = binding;
-  const confirm = useConfirm();
-  const submitMutation = binding.useSubmit();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const closeBlocker = actions.blockers.close;
-  const submitBlocker = actions.blockers.submit;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const can = (action: PurchaseAction) => actions.availableActions.includes(action);
-
-  // Confirms and starts every supplier still in sourcing — to approval or its first step
-  const handleSubmit = async () => {
-    const confirmed = await confirm({
-      title: 'Submit suppliers?',
-      description:
-        'Every supplier still in sourcing starts — each goes to approval where its settings ask for it, otherwise straight to its first step.',
-      confirmLabel: 'Submit',
-    });
-    if (confirmed) submitMutation.mutate(purchase.id);
-  };
+  const workspace = workspaceBase(pathname);
+  // A site receives at itself; the legal entity names the purchase's site
+  const receiveSiteId = binding.spansSites ? purchase.siteId : undefined;
+  const isReceiving = purchase.status === PurchaseStatusValues.OPEN && purchase.receivingClosedAt === null;
+  const receiveTip = purchase.receivingClosedAt === null ? closedTip : 'The purchase is closed for receiving.';
 
   return (
     <div className="flex items-center gap-2">
@@ -84,7 +92,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
             dialog: {
               title: 'Enable Quotations',
               description:
-                'Items are then allocated from posted quotation lines, and a supplier is submitted only once each of its items has enough quotations.',
+                'Items are then allocated from posted quotation lines, and an item is released only once it has enough quotations.',
               content: (close) => (
                 <EnablePurchaseQuotationsDialog
                   binding={binding}
@@ -106,7 +114,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
             disabledTip: closedTip,
             dialog: {
               title: 'Change Minimum Quotations',
-              description: 'How many posted quotations each item needs before its supplier is submitted.',
+              description: 'How many posted quotations each item needs before it is released.',
               content: (close) => (
                 <ChangePurchaseMinQuotationsDialog
                   binding={binding}
@@ -151,7 +159,7 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
             dialog: {
               title: `Close "${purchase.purchaseNumber}"?`,
               description:
-                'Suppliers with received goods stop receiving and stay open for their invoices; the others are cancelled, and what is not allocated is dropped.',
+                'What is still open on its purchase orders comes off them and nothing more is expected; allocations never ordered are dropped, and it completes once what it received is invoiced.',
               content: (close) => (
                 <ClosePurchaseDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
               ),
@@ -159,17 +167,41 @@ export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ bi
           },
         ]}
       />
-      <Button
-        size="sm"
-        permission={permissions.edit}
-        startAdornment={<Send className="size-4" />}
-        onClick={handleSubmit}
-        isLoading={submitMutation.isPending}
-        disabled={submitBlocker !== null}
-        disabledTip={submitBlocker ?? undefined}
-      >
-        Submit
-      </Button>
+      <DropdownMenu
+        align="end"
+        trigger={{
+          children: (
+            <Button size="sm" permission={permissions.receive} endAdornment={<ChevronDown className="size-4" />}>
+              Receive
+            </Button>
+          ),
+        }}
+        items={[
+          {
+            type: 'item',
+            id: 'direct-receipt',
+            icon: Truck,
+            label: 'Direct Receipt',
+            permission: permissions.receive,
+            disabled: !isReceiving,
+            disabledTip: receiveTip,
+            onClick: () => navigate(newDirectReceiptPath(workspace, { siteId: receiveSiteId })),
+          },
+          {
+            type: 'item',
+            id: 'receive-with-invoice',
+            icon: ReceiptText,
+            label: 'Receive with Invoice',
+            permission: permissions.receive,
+            disabled: !isReceiving,
+            disabledTip: receiveTip,
+            onClick: () =>
+              navigate(
+                `${purchasesPath(workspace)}/receive-with-invoices/new${receiveWithInvoiceSearch({ siteId: receiveSiteId })}`,
+              ),
+          },
+        ]}
+      />
     </div>
   );
 };

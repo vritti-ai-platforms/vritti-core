@@ -16,7 +16,9 @@ import {
 } from 'class-validator';
 
 export class CreatePurchaseSupplierInvoiceDto {
-  @ApiProperty({ description: 'Supplier invoicing its open legs at the site' })
+  @ApiProperty({
+    description: 'Supplier invoicing what its purchase orders invoiced on their own received at the site',
+  })
   @IsUUID('7')
   supplierId: string;
 
@@ -56,7 +58,8 @@ export class CreatePurchaseSupplierInvoiceDto {
 
   @ApiPropertyOptional({
     type: [String],
-    description: 'Purchases to invoice; every open leg of the supplier at the site when omitted',
+    description:
+      'Purchases to invoice; every purchase order of the supplier at the site with receipts to invoice when omitted',
   })
   @IsOptional()
   @IsArray()

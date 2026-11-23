@@ -1,18 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import Decimal from '@vritti/api-sdk/decimal';
+import { and, countDistinct, eq, getColumns, inArray, isNotNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import _ from '@vritti/api-sdk/lodash';
 import {
+  GoodsReceiptStatusValues,
+  goodsReceiptItems,
+  goodsReceipts,
   type NewPurchaseQuotationChange,
   type Purchase,
   PurchaseStatusValues,
+  purchaseItemAllocations,
   purchaseItemProgress,
   purchaseItems,
   purchaseNumberSeq,
+  purchaseOrderScheduleLines,
   purchaseQuotationChanges,
-  purchaseSuppliers,
   purchases,
+  SupplierInvoiceStatusValues,
+  supplierInvoiceLines,
+  supplierInvoices,
 } from '@/db/schema';
 import { PurchaseStatusLabels } from '../dto/entity/purchase.dto';
 
@@ -41,11 +48,39 @@ export type PurchaseState = Pick<Purchase, 'purchaseNumber' | 'status'>;
 
 export interface PurchaseBlockers {
   enableQuotations: string | null;
-  submit: string | null;
+  release: string | null;
   close: string | null;
   cancel: string | null;
   delete: string | null;
 }
+
+export interface PurchaseFulfilmentFacts {
+  itemCount: number;
+  unallocated: number;
+  releasedCount: number;
+  unreleasedCount: number;
+  toOrder: number;
+  onDraft: number;
+  openOnOrder: number;
+  received: number;
+  invoiced: number;
+  toInvoice: number;
+  inTransit: number;
+  hasDraftReceiptOrInvoice: boolean;
+}
+
+type PurchaseItemFulfilmentRow = {
+  primaryQty: number;
+  allocated: number;
+  isReleased: boolean;
+  toOrder: number;
+  onDraft: number;
+  ordered: number;
+  received: number;
+  invoiced: number;
+  inTransit: number;
+  hasDraftReceiptOrInvoice: boolean;
+};
 
 @Injectable()
 export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purchases> {
@@ -72,14 +107,43 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     return this.findAllWithSelect<PurchaseRow>({ select: this.selection(), where: inArray(purchases.id, ids) });
   }
 
-  // Counts a purchase's item lines and legs
+  // Counts a purchase's item lines and the distinct suppliers its items are allocated to
   findCounts(id: string): Promise<PurchaseCountsRow | undefined> {
+    const supplierCount = this.db
+      .select({ count: countDistinct(purchaseItemAllocations.supplierId) })
+      .from(purchaseItemAllocations)
+      .innerJoin(purchaseItems, eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId))
+      .where(eq(purchaseItems.purchaseId, purchases.id));
     return this.findById<PurchaseCountsRow>(id, {
       select: {
         itemCount: this.db.$count(purchaseItems, eq(purchaseItems.purchaseId, purchases.id)),
-        supplierCount: this.db.$count(purchaseSuppliers, eq(purchaseSuppliers.purchaseId, purchases.id)),
+        supplierCount: sql<number>`(${supplierCount})`.mapWith(Number),
       },
     });
+  }
+
+  // Sums in one query how far a purchase's items have got, in primary units: what is still to allocate, how many items are
+  // released, what its allocations hold beyond their schedule lines, what is on draft POs or waiting for approval, open on
+  // sent POs, received, invoiced, received and not invoiced and on its way, and whether a draft receipt or invoice is open
+  // on a PO line it is scheduled on
+  async findFulfilmentFacts(purchaseId: string): Promise<PurchaseFulfilmentFacts> {
+    const progress = purchaseItemProgress;
+    const rows = await this.db
+      .select({
+        primaryQty: purchaseItems.primaryQty,
+        allocated: progress.allocated(),
+        isReleased: sql<boolean>`${isNotNull(purchaseItems.releasedAt)}`,
+        toOrder: progress.toOrder(),
+        onDraft: progress.onDraft(),
+        ordered: progress.ordered(),
+        received: progress.received(),
+        invoiced: progress.invoiced(),
+        inTransit: progress.inTransit(),
+        hasDraftReceiptOrInvoice: this.hasDraftReceiptOrInvoice(purchaseId),
+      })
+      .from(purchaseItems)
+      .where(eq(purchaseItems.purchaseId, purchaseId));
+    return this.factsOf(rows as PurchaseItemFulfilmentRow[]);
   }
 
   // Loads a purchase's status with its item line count and progress
@@ -106,8 +170,8 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     });
   }
 
-  // Rejects closing a purchase that cannot close now: not open, nothing received, or a supplier with goods on their way or
-  // a draft open
+  // Rejects closing a purchase that cannot close now: not open, already closed for receiving, nothing received, or goods
+  // on their way or a draft open
   assertClosable(blockers: PurchaseBlockers): void {
     if (blockers.close) throw new ConflictException({ label: 'Cannot Close Purchase', detail: blockers.close });
   }
@@ -119,7 +183,7 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     return purchase;
   }
 
-  // Counts a purchase's item lines and legs, throwing when it is out of reach
+  // Counts a purchase's item lines and suppliers, throwing when it is out of reach
   async findCountsOrThrow(id: string): Promise<PurchaseCountsRow> {
     const counts = await this.findCounts(id);
     if (!counts) throw new NotFoundException('Purchase not found.');
@@ -147,14 +211,68 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     });
   }
 
-  // Rejects a change a manual feature would make to a document a purchase created or completes (409)
-  assertNotPartOfPurchase(document: string, purchaseNumbers: (string | null)[]): void {
-    const numbers = _.uniq(purchaseNumbers.filter((number): number is string => number !== null));
-    if (numbers.length === 0) return;
+  // Rejects a change to a document made with another one, which changes only with it (409)
+  rejectChangeOutside(document: string, owner: string): never {
     throw new ConflictException({
-      label: 'Belongs to a Purchase',
-      detail: `${document} belongs to purchase ${numbers.map((number) => `"${number}"`).join(', ')}; change it through the purchase.`,
+      label: 'Changes With Its Document',
+      detail: `${document} was made with ${owner}; change it there.`,
     });
+  }
+
+  // Totals each item's progress into the purchase's fulfilment facts
+  private factsOf(rows: PurchaseItemFulfilmentRow[]): PurchaseFulfilmentFacts {
+    const sum = (amount: (row: PurchaseItemFulfilmentRow) => Decimal.Value) =>
+      rows.reduce((total, row) => total.plus(amount(row)), new Decimal(0)).toNumber();
+    const positive = (value: Decimal) => Decimal.max(value, 0);
+    return {
+      itemCount: rows.length,
+      unallocated: sum((row) => positive(new Decimal(row.primaryQty).minus(row.allocated))),
+      releasedCount: rows.filter((row) => row.isReleased).length,
+      unreleasedCount: rows.filter((row) => !row.isReleased).length,
+      toOrder: sum((row) => row.toOrder),
+      onDraft: sum((row) => row.onDraft),
+      openOnOrder: sum((row) => positive(new Decimal(row.ordered).minus(row.received))),
+      received: sum((row) => row.received),
+      invoiced: sum((row) => row.invoiced),
+      toInvoice: sum((row) => positive(new Decimal(row.received).minus(row.invoiced))),
+      inTransit: sum((row) => row.inTransit),
+      hasDraftReceiptOrInvoice: rows.some((row) => row.hasDraftReceiptOrInvoice),
+    };
+  }
+
+  // Whether a draft goods receipt or a draft supplier invoice counts a PO line one of the purchase's allocations is
+  // scheduled on
+  private hasDraftReceiptOrInvoice(purchaseId: string): SQL<boolean> {
+    const scheduledLines = this.db
+      .select({ id: purchaseOrderScheduleLines.purchaseOrderItemId })
+      .from(purchaseOrderScheduleLines)
+      .innerJoin(
+        purchaseItemAllocations,
+        eq(purchaseItemAllocations.id, purchaseOrderScheduleLines.purchaseItemAllocationId),
+      )
+      .innerJoin(purchaseItems, eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId))
+      .where(eq(purchaseItems.purchaseId, purchaseId));
+    const draftReceipt = this.db
+      .select({ one: sql`1` })
+      .from(goodsReceiptItems)
+      .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId))
+      .where(
+        and(
+          eq(goodsReceipts.status, GoodsReceiptStatusValues.DRAFT),
+          inArray(goodsReceiptItems.purchaseOrderItemId, scheduledLines),
+        ),
+      );
+    const draftInvoice = this.db
+      .select({ one: sql`1` })
+      .from(supplierInvoiceLines)
+      .innerJoin(supplierInvoices, eq(supplierInvoices.id, supplierInvoiceLines.supplierInvoiceId))
+      .where(
+        and(
+          eq(supplierInvoices.status, SupplierInvoiceStatusValues.DRAFT),
+          inArray(supplierInvoiceLines.purchaseOrderItemId, scheduledLines),
+        ),
+      );
+    return sql<boolean>`(exists (${draftReceipt}) or exists (${draftInvoice}))`;
   }
 
   // Selects a purchase with its item line count

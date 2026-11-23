@@ -41,7 +41,7 @@ export class LePurchasesRootController {
     return this.service.changeNotes(dto);
   }
 
-  // Requires quotations on a purchase none of whose suppliers is submitted yet
+  // Requires quotations on a purchase none of whose items is released yet
   @MessagePattern({ cmd: 'le.purchases.enableQuotations' })
   enableQuotations(
     @Payload() dto: EnablePurchaseQuotationsDto,
@@ -61,7 +61,7 @@ export class LePurchasesRootController {
     return this.service.disableQuotations(dto, headers);
   }
 
-  // Changes how many posted quotations each item needs before its supplier is submitted
+  // Changes how many posted quotations each item needs before it is released
   @MessagePattern({ cmd: 'le.purchases.changeMinQuotations' })
   changeMinQuotations(
     @Payload() dto: ChangePurchaseMinQuotationsDto,
@@ -71,25 +71,18 @@ export class LePurchasesRootController {
     return this.service.changeMinQuotations(dto, headers);
   }
 
-  // Starts every leg of a purchase still in sourcing, routing approval against the legal entity's currency
-  @MessagePattern({ cmd: 'le.purchases.submit' })
-  submit(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.submit — id: ${data.id}`);
-    return this.service.submit(data.id, headers, headers.leCurrencyCode);
-  }
-
-  // Closes a purchase: suppliers with goods received stop expecting more, the others are cancelled
+  // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   @MessagePattern({ cmd: 'le.purchases.close' })
-  close(@Payload() dto: ClosePurchaseDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+  close(@Payload() dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.close — id: ${dto.id}`);
-    return this.service.close(dto, headers);
+    return this.service.close(dto);
   }
 
-  // Cancels a purchase with a reason, with its open suppliers and what they ordered
+  // Cancels a purchase with a reason, taking what it has on POs off them
   @MessagePattern({ cmd: 'le.purchases.cancel' })
-  cancel(@Payload() dto: CancelPurchaseDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+  cancel(@Payload() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.cancel — id: ${dto.id}`);
-    return this.service.cancel(dto, headers);
+    return this.service.cancel(dto);
   }
 
   // Returns one purchase
@@ -126,7 +119,7 @@ export class LePurchasesRootController {
     return this.service.findActions(data.id);
   }
 
-  // Deletes an open purchase no supplier is added to
+  // Deletes an open purchase none of whose items is released
   @MessagePattern({ cmd: 'le.purchases.delete' })
   delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.delete — id: ${data.id}`);

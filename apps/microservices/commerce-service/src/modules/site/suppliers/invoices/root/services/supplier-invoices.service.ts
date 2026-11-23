@@ -97,7 +97,7 @@ export class SupplierInvoicesService {
     await this.invoicesService.assertPostable(invoice, leCurrencyCode);
     await this.database.runInTransaction(async () => {
       await this.postDraft(invoice, leCurrencyCode, postedBy);
-      await this.purchaseProgressService.notifyInvoice(invoice);
+      await this.notifyPurchases(invoice.id);
     });
     return { success: true, message: `Invoice "${invoice.invoiceNumber}" posted.` };
   }
@@ -122,7 +122,7 @@ export class SupplierInvoicesService {
         await this.recostingService.revalue(invoice, leCurrencyCode, 'reverse');
       }
       await this.invoicesService.cancel(invoice);
-      await this.purchaseProgressService.notifyInvoice(invoice);
+      await this.notifyPurchases(invoice.id);
     });
     return { success: true, message: `Invoice "${invoice.invoiceNumber}" cancelled.` };
   }
@@ -148,9 +148,9 @@ export class SupplierInvoicesService {
   // Rejects a change to a draft Receive with Invoice, which is edited, posted and discarded with its receipts (409)
   assertNotReceiveWithInvoiceDraft(invoice: SupplierInvoiceRow): void {
     if (!invoice.isReceiveWithInvoice || invoice.status !== SupplierInvoiceStatusValues.DRAFT) return;
-    this.purchasesRepository.assertNotPartOfPurchase(
+    this.purchasesRepository.rejectChangeOutside(
       `Invoice "${invoice.invoiceNumber}"`,
-      invoice.purchases.map((purchase) => purchase.purchaseNumber),
+      'its goods in Receive with Invoice',
     );
   }
 
@@ -189,6 +189,12 @@ export class SupplierInvoicesService {
     const result = await change();
     await this.moveInvoicing(invoice.id, 'apply');
     return result;
+  }
+
+  // Tells the purchases scheduled on the PO lines an invoice invoices that it moved, in the caller's transaction
+  private async notifyPurchases(supplierInvoiceId: string): Promise<void> {
+    const moves = await this.invoicesService.findInvoicingMoves(supplierInvoiceId);
+    await this.purchaseProgressService.notifyOrderLines(moves.map((move) => move.purchaseOrderItemId));
   }
 
   // Moves the invoiced counters of the PO lines an invoice invoices, then those orders' statuses

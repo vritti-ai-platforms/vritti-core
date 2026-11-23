@@ -27,7 +27,6 @@ export function usePostGoodsReceipt(
         Tables.purchaseOrderItems,
         Tables.purchaseOrders,
         Tables.inboundDeliveries,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

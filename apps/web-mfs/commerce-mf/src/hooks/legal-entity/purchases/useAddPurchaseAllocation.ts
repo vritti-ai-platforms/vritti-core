@@ -17,7 +17,7 @@ export function useAddPurchaseAllocation(
     ...options,
     mutationFn: addPurchaseAllocation,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.purchaseItemAllocations, Tables.purchaseSuppliers]);
+      invalidateWrites(queryClient, [Tables.purchaseItemAllocations]);
       options?.onSuccess?.(...args);
     },
   });

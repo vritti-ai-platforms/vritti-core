@@ -9,11 +9,12 @@ import {
   goodsReceipts,
   InboundDeliverySourceValues,
   inboundDeliveries,
+  orderLinePurchases,
+  type PurchaseRef,
   parties,
   paymentTerms,
   purchaseOrderItems,
   purchaseOrders,
-  purchases,
   type SupplierInvoice,
   SupplierInvoiceStatusValues,
   supplierInvoiceHolds,
@@ -22,10 +23,7 @@ import {
   suppliers,
 } from '@/db/schema';
 
-export type SupplierInvoicePurchaseRef = {
-  id: string;
-  purchaseNumber: string;
-};
+export type SupplierInvoicePurchaseRef = PurchaseRef;
 
 export type SupplierInvoiceRow = SupplierInvoice & {
   supplierName: string | null;
@@ -94,12 +92,12 @@ export class SupplierInvoicesDomainRepository extends PrimaryBaseRepository<type
     return counts;
   }
 
-  // Returns the invoices with a line on a PO a purchase created, oldest first
+  // Returns the invoices with a line on a PO line scheduled for a purchase, oldest first
   findForPurchase(purchaseId: string): Promise<SupplierInvoiceRow[]> {
     return this.findAllWithSelect<SupplierInvoiceRow>({
       select: this.selection(),
       leftJoins: this.joins(),
-      where: exists(this.linesOnOrdersWhere(eq(purchaseOrders.purchaseId, purchaseId))),
+      where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(supplierInvoices.createdAt)],
     });
   }
@@ -186,19 +184,10 @@ export class SupplierInvoicesDomainRepository extends PrimaryBaseRepository<type
     await this.update(id, { openHoldCount });
   }
 
-  // Selects an invoice with its supplier's name and payment block, payment term, the numbers of the orders and the
-  // purchases its lines invoice, whether it is a Receive with Invoice (a line on a receipt of a delivery its invoice created) and its
-  // line count
+  // Selects an invoice with its supplier's name and payment block, payment term, the numbers of the orders its lines
+  // invoice and the purchases those lines are scheduled for, whether it is a Receive with Invoice (a line on a receipt of
+  // a delivery its invoice created) and its line count
   private selection() {
-    const purchaseRefs = this.db
-      .select({
-        refs: sql`jsonb_agg(distinct jsonb_build_object('id', ${purchases.id}, 'purchaseNumber', ${purchases.purchaseNumber}))`,
-      })
-      .from(supplierInvoiceLines)
-      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierInvoiceLines.purchaseOrderItemId))
-      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
-      .innerJoin(purchases, eq(purchases.id, purchaseOrders.purchaseId))
-      .where(eq(supplierInvoiceLines.supplierInvoiceId, supplierInvoices.id));
     const receiveWithInvoiceLine = this.db
       .select({ id: supplierInvoiceLines.id })
       .from(supplierInvoiceLines)
@@ -223,7 +212,7 @@ export class SupplierInvoicesDomainRepository extends PrimaryBaseRepository<type
       isSupplierPaymentBlocked: suppliers.paymentBlocked,
       paymentTermName: paymentTerms.name,
       poNumbers: sql<string[]>`coalesce((${poNumbers}), '{}')`,
-      purchases: sql<SupplierInvoicePurchaseRef[]>`coalesce((${purchaseRefs}), '[]'::jsonb)`,
+      purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
       isReceiveWithInvoice: sql<boolean>`${exists(receiveWithInvoiceLine)}`,
       lineCount: this.db.$count(supplierInvoiceLines, eq(supplierInvoiceLines.supplierInvoiceId, supplierInvoices.id)),
     };
@@ -252,6 +241,14 @@ export class SupplierInvoicesDomainRepository extends PrimaryBaseRepository<type
       scope.supplierId ? eq(supplierInvoices.supplierId, scope.supplierId) : undefined,
       scope.purchaseOrderId ? exists(this.linesOnOrdersWhere(eq(purchaseOrders.id, scope.purchaseOrderId))) : undefined,
     );
+  }
+
+  // Selects the PO lines the outer invoice's lines invoice
+  private ownOrderLineIds() {
+    return this.db
+      .select({ id: supplierInvoiceLines.purchaseOrderItemId })
+      .from(supplierInvoiceLines)
+      .where(eq(supplierInvoiceLines.supplierInvoiceId, supplierInvoices.id));
   }
 
   // Selects the outer invoice's lines whose purchase order matches the condition

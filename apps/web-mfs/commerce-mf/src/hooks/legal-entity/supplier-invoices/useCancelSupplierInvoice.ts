@@ -22,7 +22,6 @@ export function useCancelSupplierInvoice(
         Tables.inventoryItemCosts,
         Tables.inventoryItemQuantCosts,
         Tables.supplierInvoiceLines,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

@@ -5,32 +5,30 @@ import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { AxiosError } from 'axios';
 import type { ComponentType } from 'react';
 import type {
+  CreateDirectReceiptPayload,
+  CreatedDirectReceipt,
+  DirectReceiptOpenLine,
+  DirectReceiptOpenLinesQuery,
+} from '@/schemas/direct-receipts';
+import type {
   AddPurchaseAllocationPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
   BulkRemovePurchaseItemsPayload,
-  CancelPurchaseLegPayload,
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
   ChangePurchaseNotesPayload,
-  ClosePurchaseLegPayload,
   ClosePurchasePayload,
-  ConfirmPurchaseLegPurchaseOrderPayload,
   CreatedPurchase,
   CreatedPurchaseItems,
-  CreatedPurchaseLegGoodsReceipt,
-  CreatedPurchaseLegInboundDelivery,
-  CreatedPurchaseLegPurchaseOrders,
   CreatedPurchaseRecord,
   CreatedPurchaseSupplierInvoice,
-  CreatePurchaseLegGoodsReceiptPayload,
-  CreatePurchaseLegInboundDeliveryPayload,
-  CreatePurchaseLegPurchaseOrdersPayload,
   CreatePurchasePayload,
   CreatePurchaseSupplierInvoicePayload,
   DisablePurchaseQuotationsPayload,
   EnablePurchaseQuotationsPayload,
+  OrderListedPurchaseItemsPayload,
   PurchaseActions,
   PurchaseAllocationRef,
   PurchaseCounts,
@@ -41,21 +39,22 @@ import type {
   PurchaseItemCounts,
   PurchaseItemDocumentsTableResponse,
   PurchaseItemFacets,
+  PurchaseItemIdsPayload,
+  PurchaseItemListTableResponse,
   PurchaseItemProgressSummary,
   PurchaseItemQuotesTableResponse,
   PurchaseItemRef,
   PurchaseItemSiteStock,
   PurchaseItemsTableResponse,
   PurchaseItemView,
-  PurchaseLeg,
-  PurchaseLegCount,
-  PurchaseLegRef,
-  PurchaseLegsTableResponse,
   PurchaseProgressSummary,
   PurchaseQuotationsTableResponse,
+  PurchaseReleasePreview,
   PurchaseSupplierDocuments,
+  PurchaseSupplierSummary,
   PurchasesTableResponse,
-  RejectPurchaseLegPayload,
+  ReleaseListedPurchaseItemsPayload,
+  ReleasePurchaseItemsPayload,
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   UpdatePurchaseAllocationPayload,
@@ -115,9 +114,15 @@ export type UsePurchaseItemsTable = TableQuery<PurchaseItemsTableResponse>;
 export type UsePurchaseItemCandidatesTable = TableQuery<PurchaseItemCandidatesTableResponse>;
 export type UsePurchaseItemComparison = TableQuery<PurchaseItemComparisonTableResponse>;
 export type UsePurchaseQuotationsTable = TableQuery<PurchaseQuotationsTableResponse>;
-export type UsePurchaseSuppliersTable = TableQuery<PurchaseLegsTableResponse>;
 export type UsePurchaseItemFacets = (id: string) => { data: PurchaseItemFacets | undefined; isLoading: boolean };
-export type UsePurchaseSupplierCounts = (id: string) => { data: PurchaseLegCount[] | undefined; isLoading: boolean };
+export type UsePurchaseSuppliers = (id: string) => {
+  data: PurchaseSupplierSummary[] | undefined;
+  isLoading: boolean;
+};
+export type UsePurchaseReleasePreview = (
+  id: string,
+  itemIds: string[],
+) => { data: PurchaseReleasePreview | undefined; isLoading: boolean };
 export type UsePurchaseDocuments = (id: string) => {
   data: PurchaseSupplierDocuments[] | undefined;
   isLoading: boolean;
@@ -134,7 +139,6 @@ export type UsePurchaseItemSiteStock = ItemQuery<PurchaseItemSiteStock | null>;
 export type UsePurchaseItemAllocationsTable = ItemTableQuery<PurchaseItemAllocationsTableResponse>;
 export type UsePurchaseItemQuotesTable = ItemTableQuery<PurchaseItemQuotesTableResponse>;
 export type UsePurchaseItemDocumentsTable = ItemTableQuery<PurchaseItemDocumentsTableResponse>;
-export type UsePurchaseSupplier = (id: string, legId: string) => { data: PurchaseLeg | undefined; isLoading: boolean };
 
 export type UseCreatePurchase = Mutation<CreateResponse<CreatedPurchase>, CreatePurchasePayload>;
 export type UseChangePurchaseNotes = Mutation<SuccessResponse, ChangePurchaseNotesPayload>;
@@ -144,7 +148,6 @@ export type UseChangePurchaseMinQuotations = Mutation<SuccessResponse, ChangePur
 export type UseCancelPurchase = Mutation<SuccessResponse, CancelPurchasePayload>;
 export type UseClosePurchase = Mutation<SuccessResponse, ClosePurchasePayload>;
 export type UseDeletePurchase = Mutation<SuccessResponse, string>;
-export type UsePurchaseAction = Mutation<SuccessResponse, string>;
 
 export type UseAddPurchaseItem = Mutation<CreateResponse<CreatedPurchaseRecord>, AddPurchaseItemPayload>;
 export type UseBulkAddPurchaseItems = Mutation<CreateResponse<CreatedPurchaseItems>, BulkAddPurchaseItemsPayload>;
@@ -165,24 +168,17 @@ export type UseAddPurchaseAllocationsFromQuotation = Mutation<
 export type UseUpdatePurchaseAllocation = Mutation<SuccessResponse, UpdatePurchaseAllocationPayload>;
 export type UseRemovePurchaseAllocation = Mutation<SuccessResponse, PurchaseAllocationRef>;
 
-export type UsePurchaseLegAction = Mutation<SuccessResponse, PurchaseLegRef>;
-export type UseRejectPurchaseLeg = Mutation<SuccessResponse, RejectPurchaseLegPayload>;
+export type UseReleasePurchaseItems = Mutation<SuccessResponse, ReleasePurchaseItemsPayload>;
+export type UseUnreleasePurchaseItems = Mutation<SuccessResponse, PurchaseItemIdsPayload>;
 
-export type UseCreatePurchaseLegPurchaseOrders = Mutation<
-  CreateResponse<CreatedPurchaseLegPurchaseOrders>,
-  CreatePurchaseLegPurchaseOrdersPayload
->;
-export type UseConfirmPurchaseLegPurchaseOrder = Mutation<SuccessResponse, ConfirmPurchaseLegPurchaseOrderPayload>;
-export type UseCreatePurchaseLegInboundDelivery = Mutation<
-  CreateResponse<CreatedPurchaseLegInboundDelivery>,
-  CreatePurchaseLegInboundDeliveryPayload
->;
-export type UseCreatePurchaseLegGoodsReceipt = Mutation<
-  CreateResponse<CreatedPurchaseLegGoodsReceipt>,
-  CreatePurchaseLegGoodsReceiptPayload
->;
-export type UseClosePurchaseLeg = Mutation<SuccessResponse, ClosePurchaseLegPayload>;
-export type UseCancelPurchaseLeg = Mutation<SuccessResponse, CancelPurchaseLegPayload>;
+export type UsePurchaseItemListTable = () => {
+  data: PurchaseItemListTableResponse | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+};
+export type UseReleaseListedPurchaseItems = Mutation<SuccessResponse, ReleaseListedPurchaseItemsPayload>;
+export type UseOrderListedPurchaseItems = Mutation<SuccessResponse, OrderListedPurchaseItemsPayload>;
+
 export type UseCreatePurchaseSupplierInvoice = Mutation<
   CreateResponse<CreatedPurchaseSupplierInvoice>,
   CreatePurchaseSupplierInvoicePayload
@@ -199,3 +195,9 @@ export type UseCreateReceiveWithInvoice = Mutation<
 >;
 export type UseUpdateReceiveWithInvoice = Mutation<SuccessResponse, UpdateReceiveWithInvoiceVars>;
 export type UseReceiveWithInvoiceAction = Mutation<SuccessResponse, string>;
+
+export type UseDirectReceiptOpenLines = (query: DirectReceiptOpenLinesQuery) => {
+  data: DirectReceiptOpenLine[] | undefined;
+  isLoading: boolean;
+};
+export type UseCreateDirectReceipt = Mutation<CreateResponse<CreatedDirectReceipt>, CreateDirectReceiptPayload>;

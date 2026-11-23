@@ -16,7 +16,6 @@ export function useDeletePurchase(
       invalidateWrites(queryClient, [
         Tables.purchases,
         Tables.purchaseItems,
-        Tables.purchaseSuppliers,
         Tables.purchaseQuotationChanges,
         Tables.purchaseItemAllocations,
         Tables.supplierQuotations,

@@ -17,7 +17,7 @@ export class EnrollmentPurchasingDto {
   amountTolerance: CurrencyAmountDto;
 
   // Maps an enrollment's purchasing settings, its amounts in the legal entity's currency (no threshold reads as zero,
-  // every leg); the gateway names the approvers
+  // every PO); the gateway names the approvers
   static from(row: SupplierEnrollmentPurchasingRecord, leCurrencyCode: string): EnrollmentPurchasingDto {
     const dto = new EnrollmentPurchasingDto();
     dto.purchaseType = row.purchaseType;

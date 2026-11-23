@@ -1,37 +1,36 @@
+import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import type { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import type { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import type { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
-import type { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import type { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import type { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
 import type { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
-import type { CloseSupplierDto } from '@commerce/purchases/dto/request/close-supplier.dto';
-import type { CreateLegGoodsReceiptDto } from '@commerce/purchases/dto/request/create-leg-goods-receipt.dto';
-import type { CreateLegInboundDeliveryDto } from '@commerce/purchases/dto/request/create-leg-inbound-delivery.dto';
-import type { CreateLegPurchaseOrderDto } from '@commerce/purchases/dto/request/create-leg-purchase-order.dto';
 import type { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import type { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import type { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
+import type { DirectReceiptOpenLinesQueryDto } from '@commerce/purchases/dto/request/direct-receipt-open-lines-query.dto';
 import type { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import type { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
+import type { LeCreateDirectReceiptDto } from '@commerce/purchases/dto/request/le-create-direct-receipt.dto';
 import type { LeCreatePurchaseDto } from '@commerce/purchases/dto/request/le-create-purchase.dto';
 import type { LeCreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/le-create-purchase-supplier-invoice.dto';
 import type { LeCreateReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-create-receive-with-invoice.dto';
 import type { LeReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-receive-with-invoice.dto';
+import type { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import type { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
 import type { ReceiveWithInvoiceOpenLinesQueryDto } from '@commerce/purchases/dto/request/receive-with-invoice-open-lines-query.dto';
-import type { RejectPurchaseLegDto } from '@commerce/purchases/dto/request/reject-purchase-leg.dto';
+import type { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import type { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import type { RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import type { UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
 import type { UpdatePurchaseItemDto } from '@commerce/purchases/dto/request/update-purchase-item.dto';
 import type { UpdatePurchaseSettingsDto } from '@commerce/purchases/dto/request/update-purchase-settings.dto';
-import type { CreatedLegGoodsReceiptResponseDto } from '@commerce/purchases/dto/response/created-leg-goods-receipt-response.dto';
-import type { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/dto/response/created-leg-inbound-delivery-response.dto';
-import type { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import type { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import type {
   PurchaseActionsResponseDto,
   PurchaseCountsResponseDto,
@@ -39,6 +38,10 @@ import type {
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
 import type { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
+import type {
+  PurchaseItemListRowResponseDto,
+  PurchaseItemListTableResponseDto,
+} from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
 import type {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -53,30 +56,25 @@ import type {
   PurchaseItemSiteStockResponseDto,
   PurchaseItemViewResponseDto,
 } from '@commerce/purchases/dto/response/purchase-item-view-response.dto';
-import type { PurchaseLegResponseDto } from '@commerce/purchases/dto/response/purchase-leg-response.dto';
-import type {
-  PurchaseLegCountResponseDto,
-  PurchaseLegTableResponseDto,
-  PurchaseSupplierDocumentsResponseDto,
-} from '@commerce/purchases/dto/response/purchase-leg-table-response.dto';
 import type {
   PurchaseQuotationResponseDto,
   PurchaseQuotationTableResponseDto,
 } from '@commerce/purchases/dto/response/purchase-quotation-response.dto';
+import type { PurchaseReleasePreviewResponseDto } from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
 import type {
   PurchaseSettingsResponseDto,
   PurchaseSettingsRowResponseDto,
 } from '@commerce/purchases/dto/response/purchase-settings-response.dto';
+import type {
+  PurchaseSupplierDocumentsResponseDto,
+  PurchaseSupplierSummaryResponseDto,
+} from '@commerce/purchases/dto/response/purchase-supplier-response.dto';
 import type { PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
 import type { PurchaseTableRowResponseDto } from '@commerce/purchases/dto/response/purchase-table-row-response.dto';
 import type { ReceiveWithInvoiceDetailResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-detail-response.dto';
 import type { ReceiveWithInvoiceOpenLineResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-open-line-response.dto';
 import type { RequestedPurchaseQuotationResponseDto } from '@commerce/purchases/dto/response/requested-purchase-quotation-response.dto';
-import {
-  PurchaseNamesService,
-  type UnnamedPurchase,
-  type UnnamedPurchaseLeg,
-} from '@commerce/purchases/services/purchase-names.service';
+import { PurchaseNamesService, type UnnamedPurchase } from '@commerce/purchases/services/purchase-names.service';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
@@ -127,7 +125,7 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.quotations.request', { id, ...dto });
   }
 
-  // Allocates part of an item to a supplier, opening its leg on the first allocation
+  // Allocates part of an unreleased item to a supplier
   createAllocation(
     id: string,
     dto: CreatePurchaseAllocationDto,
@@ -149,39 +147,7 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.items.allocations.createFromQuotation', { id, ...dto });
   }
 
-  // Creates a leg's purchase orders, one per currency of its allocations, converted against the legal entity's currency
-  createLegPurchaseOrder(
-    id: string,
-    legId: string,
-    dto: CreateLegPurchaseOrderDto,
-  ): Promise<CreateResponseDto<CreatedLegPurchaseOrdersResponseDto>> {
-    this.logger.log(`le.purchases.legs.createPurchaseOrder — id: ${id}, legId: ${legId}, orderDate: ${dto.orderDate}`);
-    return this.nats.send('commerce', 'le.purchases.legs.createPurchaseOrder', { id, legId, ...dto });
-  }
-
-  // Creates an inbound delivery of a leg's confirmed purchase order lines
-  createLegInboundDelivery(
-    id: string,
-    legId: string,
-    dto: CreateLegInboundDeliveryDto,
-  ): Promise<CreateResponseDto<CreatedLegInboundDeliveryResponseDto>> {
-    this.logger.log(`le.purchases.legs.createInboundDelivery — id: ${id}, legId: ${legId}, lines: ${dto.lines.length}`);
-    return this.nats.send('commerce', 'le.purchases.legs.createInboundDelivery', { id, legId, ...dto });
-  }
-
-  // Creates a draft goods receipt of a leg, from one of its inbound deliveries or its open lines
-  createLegGoodsReceipt(
-    id: string,
-    legId: string,
-    dto: CreateLegGoodsReceiptDto,
-  ): Promise<CreateResponseDto<CreatedLegGoodsReceiptResponseDto>> {
-    this.logger.log(
-      `le.purchases.legs.createGoodsReceipt — id: ${id}, legId: ${legId}, inboundDeliveryId: ${dto.inboundDeliveryId ?? 'none'}`,
-    );
-    return this.nats.send('commerce', 'le.purchases.legs.createGoodsReceipt', { id, legId, ...dto });
-  }
-
-  // Drafts a supplier invoice for the received, uninvoiced goods of the supplier's open legs at one of the legal
+  // Drafts a supplier invoice for the received, uninvoiced goods of the supplier's POs invoiced on their own at one of the legal
   // entity's sites
   createSupplierInvoice(
     dto: LeCreatePurchaseSupplierInvoiceDto,
@@ -202,13 +168,21 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.receiveWithInvoices.create', dto);
   }
 
+  // Drafts a direct receipt at one of the legal entity's sites of what a supplier delivered against released allocations
+  createDirectReceipt(dto: LeCreateDirectReceiptDto): Promise<CreateResponseDto<CreatedGoodsReceiptResponseDto>> {
+    this.logger.log(
+      `le.purchases.directReceipts.create — site: ${dto.siteId}, supplierId: ${dto.supplierId}, lines: ${dto.lines.length}`,
+    );
+    return this.nats.send('commerce', 'le.purchases.directReceipts.create', dto);
+  }
+
   // Changes an open purchase's notes
   changeNotes(id: string, dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.changeNotes — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.changeNotes', { id, ...dto });
   }
 
-  // Requires quotations on a purchase none of whose suppliers is submitted yet
+  // Requires quotations on a purchase none of whose items is released yet
   enableQuotations(id: string, dto: EnablePurchaseQuotationsDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.enableQuotations — id: ${id}, minQuotations: ${dto.minQuotations}`);
     return this.nats.send('commerce', 'le.purchases.enableQuotations', { id, ...dto });
@@ -220,7 +194,7 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.disableQuotations', { id, ...dto });
   }
 
-  // Changes how many posted quotations each item needs before its supplier is submitted
+  // Changes how many posted quotations each item needs before it is released
   changeMinQuotations(id: string, dto: ChangePurchaseMinQuotationsDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.changeMinQuotations — id: ${id}, minQuotations: ${dto.minQuotations}`);
     return this.nats.send('commerce', 'le.purchases.changeMinQuotations', { id, ...dto });
@@ -250,58 +224,39 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.settings.update', { siteId, ...dto });
   }
 
-  // Cancels a purchase with a reason
+  // Cancels a purchase with a reason, taking what it has on POs off them
   cancel(id: string, dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.cancel — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.cancel', { id, ...dto });
   }
-
-  // Starts every leg still in sourcing, routing each to approval against the legal entity's currency
-  submit(id: string): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.submit — id: ${id}`);
-    return this.nats.send('commerce', 'le.purchases.submit', { id });
-  }
-  // Closes a purchase: suppliers with goods received stop expecting more, the others are cancelled
+  // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   close(id: string, dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.close — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.close', { id, ...dto });
   }
 
-  // Submits one supplier's leg still in sourcing, routing it to approval against the legal entity's currency
-  submitSupplier(id: string, legId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.legs.submitSupplier — id: ${id}, legId: ${legId}`);
-    return this.nats.send('commerce', 'le.purchases.legs.submitSupplier', { id, legId });
+  // Releases fully allocated items for ordering, joining their suppliers' open draft POs
+  releaseItems(id: string, dto: ReleasePurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchases.items.release — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'le.purchases.items.release', { id, ...dto });
   }
 
-  // Approves a leg waiting for approval
-  approveLeg(id: string, legId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.legs.approve — id: ${id}, legId: ${legId}`);
-    return this.nats.send('commerce', 'le.purchases.legs.approve', { id, legId });
+  // Takes released items back to allocating while nothing of them is past a draft PO
+  unreleaseItems(id: string, dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchases.items.unrelease — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'le.purchases.items.unrelease', { id, ...dto });
   }
 
-  // Rejects a leg waiting for approval, returning only that leg to sourcing
-  rejectLeg(id: string, legId: string, dto: RejectPurchaseLegDto): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.legs.reject — id: ${id}, legId: ${legId}`);
-    return this.nats.send('commerce', 'le.purchases.legs.reject', { id, legId, ...dto });
+  // Releases items across the legal entity's Open purchases from the item list, each purchase's items as one release
+  releaseListedItems(dto: ReleaseListedPurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchases.itemList.release — ${dto.purchaseItemIds.length} items`);
+    return this.nats.send('commerce', 'le.purchases.itemList.release', dto);
   }
 
-  // Confirms a sent purchase order of a leg
-  confirmLegPurchaseOrder(id: string, legId: string, purchaseOrderId: string): Promise<SuccessResponseDto> {
-    this.logger.log(
-      `le.purchases.legs.confirmPurchaseOrder — id: ${id}, legId: ${legId}, purchaseOrderId: ${purchaseOrderId}`,
-    );
-    return this.nats.send('commerce', 'le.purchases.legs.confirmPurchaseOrder', { id, legId, purchaseOrderId });
-  }
-
-  // Closes a supplier's leg, marking its open purchase orders delivery completed
-  closeSupplier(id: string, legId: string, dto: CloseSupplierDto): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.legs.closeSupplier — id: ${id}, legId: ${legId}`);
-    return this.nats.send('commerce', 'le.purchases.legs.closeSupplier', { id, legId, ...dto });
-  }
-  // Cancels a leg nothing is received or invoiced on, returning its quantity to sourcing or dropping it
-  cancelSupplier(id: string, legId: string, dto: CancelSupplierDto): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchases.legs.cancelSupplier — id: ${id}, legId: ${legId}`);
-    return this.nats.send('commerce', 'le.purchases.legs.cancelSupplier', { id, legId, ...dto });
+  // Puts released allocations picked on the item list onto their suppliers' open draft POs
+  orderListedItems(dto: OrderPurchaseAllocationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchases.itemList.order — ${dto.allocationIds.length} allocations`);
+    return this.nats.send('commerce', 'le.purchases.itemList.order', dto);
   }
 
   // Posts a draft Receive with Invoice's goods receipts and its supplier invoice in the legal entity's currency
@@ -328,14 +283,6 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.items.findById', { id, itemId });
   }
 
-  // Returns one supplier leg of a purchase with its approvers and rejecting user named
-  async findSupplierById(id: string, legId: string, orgId: string): Promise<PurchaseLegResponseDto> {
-    this.logger.log(`le.purchases.suppliers.findById — id: ${id}, legId: ${legId}`);
-    const leg = await this.nats.send<UnnamedPurchaseLeg>('commerce', 'le.purchases.suppliers.findById', { id, legId });
-    const [named] = await this.purchaseNames.withLegNames(orgId, [leg]);
-    return named;
-  }
-
   // Returns the purchases of the legal entity's site chosen in the context bar, with their site named
   async findForTable(userId: string, orgId: string): Promise<PurchaseTableResponseDto> {
     this.logger.log('le.purchases.table');
@@ -344,6 +291,17 @@ export class LePurchasesGatewayService {
       result: Omit<PurchaseTableRowResponseDto, 'siteName' | 'siteCode'>[];
       count: number;
     }>('commerce', 'le.purchases.table', state);
+    return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+  }
+
+  // Returns one page of the item list with server-stored table state, each row's site named
+  async findItemListTable(userId: string, orgId: string): Promise<PurchaseItemListTableResponseDto> {
+    this.logger.log('le.purchases.itemList.table');
+    const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-le-purchase-items');
+    const { result, count } = await this.nats.send<{
+      result: Omit<PurchaseItemListRowResponseDto, 'siteName' | 'siteCode'>[];
+      count: number;
+    }>('commerce', 'le.purchases.itemList.table', state);
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
   }
   // Returns one page of a purchase's items with how far each has got, with server-stored table state
@@ -435,21 +393,6 @@ export class LePurchasesGatewayService {
     return { result, count, state, activeViewId };
   }
 
-  // Returns one page of a purchase's supplier legs, approvers and rejecting user named, with server-stored table state
-  async findSuppliersTable(id: string, userId: string, orgId: string): Promise<PurchaseLegTableResponseDto> {
-    this.logger.log(`le.purchases.suppliers.table — id: ${id}`);
-    const { state, activeViewId } = await this.tableStateService.getTableState(
-      userId,
-      `commerce-le-purchase-${id}-suppliers`,
-    );
-    const { result, count } = await this.nats.send<{ result: UnnamedPurchaseLeg[]; count: number }>(
-      'commerce',
-      'le.purchases.suppliers.table',
-      { id, ...state },
-    );
-    return { result: await this.purchaseNames.withLegNames(orgId, result), count, state, activeViewId };
-  }
-
   // Returns one page of the quotations linked to a purchase, each owner named, with server-stored table state
   async findQuotationsTable(id: string, userId: string, orgId: string): Promise<PurchaseQuotationTableResponseDto> {
     this.logger.log(`le.purchases.quotations.table — id: ${id}`);
@@ -464,7 +407,7 @@ export class LePurchasesGatewayService {
     return { result: await this.ownerNames.resolve(orgId, result), count, state, activeViewId };
   }
 
-  // Counts a purchase's item lines, suppliers and requested quotations
+  // Counts a purchase's item lines, the suppliers its items are allocated to and its requested quotations
   findCounts(id: string): Promise<PurchaseCountsResponseDto> {
     this.logger.log(`le.purchases.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.findCounts', { id });
@@ -505,25 +448,40 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.items.findSiteStock', { id, itemId });
   }
 
-  // Counts a purchase's supplier legs and their lines by step and status
-  findSupplierCounts(id: string): Promise<PurchaseLegCountResponseDto[]> {
-    this.logger.log(`le.purchases.suppliers.findCounts — id: ${id}`);
-    return this.nats.send('commerce', 'le.purchases.suppliers.findCounts', { id });
+  // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back
+  findReleasePreview(id: string, dto: PurchaseItemIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
+    this.logger.log(`le.purchases.items.releasePreview — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'le.purchases.items.releasePreview', { id, ...dto });
   }
 
-  // Returns the documents of every supplier leg of a purchase
+  // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs
+  findSuppliers(id: string): Promise<PurchaseSupplierSummaryResponseDto[]> {
+    this.logger.log(`le.purchases.suppliers — id: ${id}`);
+    return this.nats.send('commerce', 'le.purchases.suppliers', { id });
+  }
+
+  // Returns the documents of each supplier on a purchase
   findDocuments(id: string): Promise<PurchaseSupplierDocumentsResponseDto[]> {
     this.logger.log(`le.purchases.suppliers.findDocuments — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.suppliers.findDocuments', { id });
   }
 
-  // Returns the supplier's allocations still open to receive and invoice at once at one of the legal entity's sites
+  // Returns the supplier's allocations and order lines still open to receive and invoice at once at one of the legal entity's sites
   findReceiveWithInvoiceOpenLines(
     siteId: string,
     query: ReceiveWithInvoiceOpenLinesQueryDto,
   ): Promise<ReceiveWithInvoiceOpenLineResponseDto[]> {
     this.logger.log(`le.purchases.receiveWithInvoices.openLines — site: ${siteId}, supplierId: ${query.supplierId}`);
     return this.nats.send('commerce', 'le.purchases.receiveWithInvoices.openLines', { ...query, siteId });
+  }
+
+  // Returns the supplier's released allocations a direct receipt may still receive at one of the legal entity's sites
+  findDirectReceiptOpenLines(
+    siteId: string,
+    query: DirectReceiptOpenLinesQueryDto,
+  ): Promise<DirectReceiptOpenLineResponseDto[]> {
+    this.logger.log(`le.purchases.directReceipts.openLines — site: ${siteId}, supplierId: ${query.supplierId}`);
+    return this.nats.send('commerce', 'le.purchases.directReceipts.openLines', { ...query, siteId });
   }
 
   // Returns every site of the legal entity with its purchasing rules; sites live in core, the rules in commerce
@@ -547,7 +505,7 @@ export class LePurchasesGatewayService {
     });
   }
 
-  // Deletes a purchase that is still open and Requesting with nothing beyond items
+  // Deletes an open purchase none of whose items is released
   delete(id: string): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.delete — id: ${id}`);
     return this.nats.send('commerce', 'le.purchases.delete', { id });
@@ -565,7 +523,7 @@ export class LePurchasesGatewayService {
     return this.nats.send('commerce', 'le.purchases.items.bulkDelete', { id, ...dto });
   }
 
-  // Removes an allocation, closing its leg when it was the last one
+  // Removes an allocation of an unreleased item
   deleteAllocation(id: string, allocationId: string): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchases.items.allocations.delete — id: ${id}, allocationId: ${allocationId}`);
     return this.nats.send('commerce', 'le.purchases.items.allocations.delete', { id, allocationId });

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, exists, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, exists, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   GoodsReceiptStatusValues,
@@ -8,13 +9,18 @@ import {
   goodsReceipts,
   inboundDeliveries,
   inboundDeliveryLines,
+  ORG_GUC,
+  orderLinePurchases,
   type PurchaseOrder,
   type PurchaseOrderItem,
+  type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
+  type PurchaseRef,
+  type PurchaseType,
   parties,
   purchaseOrderItems,
   purchaseOrderNumberSeq,
   purchaseOrders,
-  purchases,
   supplierInvoiceLines,
   supplierInvoices,
   suppliers,
@@ -42,10 +48,23 @@ export type PurchaseOrderCounts = {
 
 export type PurchaseOrderRow = PurchaseOrder & {
   supplierName: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   itemCount: number;
   hasPostedGoodsReceipt: boolean;
   latestExpectedDeliveryDate: string | null;
+};
+
+export interface OpenDraftKey {
+  siteId: string;
+  supplierId: string;
+  currencyCode: string;
+}
+
+export type PurchaseOrderSupplierFilter = {
+  supplierId: string;
+  siteId: string;
+  statuses: PurchaseOrderStatus[];
+  purchaseTypes: PurchaseType[];
 };
 
 @Injectable()
@@ -60,6 +79,86 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
     const nextNumber = await this.nextSequenceValue();
     return `PO-${yearMonth}-${String(nextNumber).padStart(4, '0')}`;
+  }
+
+  // Serializes the drafting of one supplier's open draft PO at a site in a currency until the surrounding transaction
+  // ends, so two releases cannot both find no draft and both make one
+  async lockOpenDraft(key: OpenDraftKey): Promise<void> {
+    const lockKey = sql`'po-draft:' || ${sql.raw(ORG_GUC)}::text || ${key.siteId} || ${key.supplierId} || ${key.currencyCode}`;
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+  }
+
+  // Loads the supplier's open draft PO at a site in a currency, at most one by the partial unique index, and locks its row
+  // until the surrounding transaction ends
+  async findOpenDraftForUpdate(key: OpenDraftKey): Promise<PurchaseOrder | undefined> {
+    const [row] = await this.db.select().from(purchaseOrders).where(this.openDraftOf(key)).limit(1).for('update');
+    return row;
+  }
+
+  // Loads the supplier's open draft PO at a site in a currency, if any
+  async findOpenDraft(key: OpenDraftKey): Promise<PurchaseOrder | undefined> {
+    const [row] = await this.db.select().from(purchaseOrders).where(this.openDraftOf(key)).limit(1);
+    return row;
+  }
+
+  // Whether an error is the database refusing a second open draft PO for the same supplier, site and currency
+  isOpenDraftConflict(error: unknown, depth = 0): boolean {
+    if (!error || typeof error !== 'object' || depth > 5) return false;
+    const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (candidate.code === '23505') return candidate.constraint === 'uq_purchase_orders_open_draft';
+    return this.isOpenDraftConflict(candidate.cause, depth + 1);
+  }
+
+  // Returns a supplier's POs at a site in the given statuses whose purchase type is one of the given, oldest first
+  findForSupplierAtSite(filter: PurchaseOrderSupplierFilter): Promise<PurchaseOrderRow[]> {
+    return this.findAllWithSelect<PurchaseOrderRow>({
+      select: this.selection(),
+      leftJoins: this.joins(),
+      where: and(
+        eq(purchaseOrders.supplierId, filter.supplierId),
+        eq(purchaseOrders.siteId, filter.siteId),
+        inArray(purchaseOrders.status, filter.statuses),
+        inArray(purchaseOrders.purchaseType, filter.purchaseTypes),
+      ),
+      orderBy: [asc(purchaseOrders.createdAt)],
+    });
+  }
+
+  // Returns which of the given POs no inbound delivery, goods receipt or supplier invoice line names any more
+  async findUnreferencedIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const ownLine = (column: AnyPgColumn) =>
+      this.db
+        .select({ one: sql`1` })
+        .from(purchaseOrderItems)
+        .where(and(eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id), eq(purchaseOrderItems.id, column)));
+    const rows = await this.db
+      .select({ id: purchaseOrders.id })
+      .from(purchaseOrders)
+      .where(
+        and(
+          inArray(purchaseOrders.id, ids),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(inboundDeliveryLines)
+              .where(exists(ownLine(inboundDeliveryLines.purchaseOrderItemId))),
+          ),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(goodsReceiptItems)
+              .where(exists(ownLine(goodsReceiptItems.purchaseOrderItemId))),
+          ),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(supplierInvoiceLines)
+              .where(exists(ownLine(supplierInvoiceLines.purchaseOrderItemId))),
+          ),
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 
   // Loads a PO with its supplier name, line count and receipt state
@@ -77,12 +176,12 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return counts;
   }
 
-  // Returns the POs a purchase created, oldest first
+  // Returns the POs with a line scheduled for a purchase, oldest first
   findForPurchase(purchaseId: string): Promise<PurchaseOrderRow[]> {
     return this.findAllWithSelect<PurchaseOrderRow>({
       select: this.selection(),
       leftJoins: this.joins(),
-      where: eq(purchaseOrders.purchaseId, purchaseId),
+      where: orderLinePurchases.include(this.ownLineIds(), purchaseId),
       orderBy: [asc(purchaseOrders.createdAt)],
     });
   }
@@ -154,7 +253,8 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return rows.map((row) => row.id);
   }
 
-  // Selects a PO with its supplier name, line count, posted-receipt lock and its latest line delivery date
+  // Selects a PO with its supplier name, the purchases its lines are scheduled for, line count, posted-receipt lock and
+  // its latest line delivery date
   private selection() {
     const postedGoodsReceiptItem = this.db
       .select({ id: goodsReceiptItems.id })
@@ -174,7 +274,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return {
       ...getColumns(purchaseOrders),
       supplierName: parties.displayName,
-      purchaseNumber: purchases.purchaseNumber,
+      purchases: orderLinePurchases.refs(this.ownLineIds()),
       itemCount: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id)),
       hasPostedGoodsReceipt: sql<boolean>`${exists(postedGoodsReceiptItem)}`,
       latestExpectedDeliveryDate: sql<string | null>`(${latestExpectedDeliveryDate})`,
@@ -208,12 +308,29 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     };
   }
 
-  // Joins the supplier and its party for the supplier name, and the purchase that created the PO
+  // Matches the supplier's open draft PO at a site in a currency
+  private openDraftOf(key: OpenDraftKey): SQL | undefined {
+    return and(
+      eq(purchaseOrders.siteId, key.siteId),
+      eq(purchaseOrders.supplierId, key.supplierId),
+      eq(purchaseOrders.currencyCode, key.currencyCode),
+      eq(purchaseOrders.status, PurchaseOrderStatusValues.DRAFT),
+    );
+  }
+
+  // Joins the supplier and its party for the supplier name
   private joins() {
     return [
       { table: suppliers, on: eq(suppliers.id, purchaseOrders.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
-      { table: purchases, on: eq(purchases.id, purchaseOrders.purchaseId) },
     ];
+  }
+
+  // Selects the ids of the outer PO's lines
+  private ownLineIds() {
+    return this.db
+      .select({ id: purchaseOrderItems.id })
+      .from(purchaseOrderItems)
+      .where(eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id));
   }
 }

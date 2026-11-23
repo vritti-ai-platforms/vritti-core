@@ -10,23 +10,19 @@ import type {
   UseBulkAddPurchaseItems,
   UseBulkRemovePurchaseItems,
   UseCancelPurchase,
-  UseCancelPurchaseLeg,
   UseChangePurchaseMinQuotations,
   UseChangePurchaseNotes,
   UseClosePurchase,
-  UseClosePurchaseLeg,
-  UseConfirmPurchaseLegPurchaseOrder,
+  UseCreateDirectReceipt,
   UseCreatePurchase,
-  UseCreatePurchaseLegGoodsReceipt,
-  UseCreatePurchaseLegInboundDelivery,
-  UseCreatePurchaseLegPurchaseOrders,
   UseCreatePurchaseSupplierInvoice,
   UseCreateReceiveWithInvoice,
   UseDeletePurchase,
+  UseDirectReceiptOpenLines,
   UseDisablePurchaseQuotations,
   UseEnablePurchaseQuotations,
+  UseOrderListedPurchaseItems,
   UsePurchase,
-  UsePurchaseAction,
   UsePurchaseActions,
   UsePurchaseCounts,
   UsePurchaseDocuments,
@@ -37,24 +33,25 @@ import type {
   UsePurchaseItemCounts,
   UsePurchaseItemDocumentsTable,
   UsePurchaseItemFacets,
+  UsePurchaseItemListTable,
   UsePurchaseItemProgress,
   UsePurchaseItemQuotesTable,
   UsePurchaseItemSiteStock,
   UsePurchaseItemsTable,
-  UsePurchaseLegAction,
   UsePurchaseProgress,
   UsePurchaseQuotationsTable,
-  UsePurchaseSupplier,
-  UsePurchaseSupplierCounts,
-  UsePurchaseSuppliersTable,
+  UsePurchaseReleasePreview,
+  UsePurchaseSuppliers,
   UsePurchasesTable,
   UseReceiveWithInvoice,
   UseReceiveWithInvoiceAction,
   UseReceiveWithInvoiceOpenLines,
-  UseRejectPurchaseLeg,
+  UseReleaseListedPurchaseItems,
+  UseReleasePurchaseItems,
   UseRemovePurchaseAllocation,
   UseRemovePurchaseItem,
   UseRequestPurchaseQuotation,
+  UseUnreleasePurchaseItems,
   UseUpdatePurchaseAllocation,
   UseUpdatePurchaseItem,
   UseUpdateReceiveWithInvoice,
@@ -67,7 +64,8 @@ export interface PurchaseQuotationsBinding {
   quotationPath?: PurchaseQuotationPath;
 }
 
-// A supplier invoice entered once with the goods it brings: its open allocations and the draft until it is posted
+// A supplier invoice entered once with the goods it brings: its open allocations and order lines, and the draft until it
+// is posted
 export interface ReceiveWithInvoicesBinding {
   useOpenLines: UseReceiveWithInvoiceOpenLines;
   useReceiveWithInvoice: UseReceiveWithInvoice;
@@ -77,7 +75,24 @@ export interface ReceiveWithInvoicesBinding {
   useDiscard: UseReceiveWithInvoiceAction;
 }
 
-export type PurchaseDetailTable = 'items' | 'comparison' | 'suppliers' | 'quotations';
+// What a supplier delivered against released allocations of purchases it is received directly for: its open lines and
+// the draft goods receipt it makes
+export interface DirectReceiptsBinding {
+  useOpenLines: UseDirectReceiptOpenLines;
+  useCreate: UseCreateDirectReceipt;
+}
+
+// The Purchase Items page across Open purchases: its saved-state slug, matching the gateway's, its query key, and the
+// release and order actions it runs on picked rows
+export interface PurchaseItemListBinding {
+  tableSlug: string;
+  tableKey: readonly unknown[];
+  useTable: UsePurchaseItemListTable;
+  useRelease: UseReleaseListedPurchaseItems;
+  useOrder: UseOrderListedPurchaseItems;
+}
+
+export type PurchaseDetailTable = 'items' | 'comparison' | 'quotations';
 export type PurchaseItemTable = 'allocations' | 'quotes' | 'documents';
 
 export interface PurchasesBinding {
@@ -97,7 +112,7 @@ export interface PurchasesBinding {
 
   tableKey: readonly unknown[];
   tableSlug: string;
-  // The saved-state slug of one purchase's table, matching the gateway's: items, comparison, suppliers or quotations
+  // The saved-state slug of one purchase's table, matching the gateway's: items, comparison or quotations
   purchaseTableSlug: (id: string, table: PurchaseDetailTable) => string;
   // The query keys of one purchase's tables, refreshed when their saved state changes
   purchaseTableKeys: Record<PurchaseDetailTable, (id: string) => readonly unknown[]>;
@@ -126,9 +141,8 @@ export interface PurchasesBinding {
   usePurchaseItemDocumentsTable: UsePurchaseItemDocumentsTable;
   usePurchaseItemComparison: UsePurchaseItemComparison;
   usePurchaseQuotationsTable: UsePurchaseQuotationsTable;
-  usePurchaseSuppliersTable: UsePurchaseSuppliersTable;
-  usePurchaseSupplier: UsePurchaseSupplier;
-  usePurchaseSupplierCounts: UsePurchaseSupplierCounts;
+  usePurchaseSuppliers: UsePurchaseSuppliers;
+  usePurchaseReleasePreview: UsePurchaseReleasePreview;
   usePurchaseDocuments: UsePurchaseDocuments;
 
   useCreate: UseCreatePurchase;
@@ -152,18 +166,11 @@ export interface PurchasesBinding {
   useAddAllocationsFromQuotation: UseAddPurchaseAllocationsFromQuotation;
   useUpdateAllocation: UseUpdatePurchaseAllocation;
   useRemoveAllocation: UseRemovePurchaseAllocation;
-  useSubmit: UsePurchaseAction;
+  useReleaseItems: UseReleasePurchaseItems;
+  useUnreleaseItems: UseUnreleasePurchaseItems;
 
-  useSubmitLeg: UsePurchaseLegAction;
-  useApproveLeg: UsePurchaseLegAction;
-  useRejectLeg: UseRejectPurchaseLeg;
-
-  useCreateLegPurchaseOrders: UseCreatePurchaseLegPurchaseOrders;
-  useConfirmLegPurchaseOrder: UseConfirmPurchaseLegPurchaseOrder;
-  useCreateLegInboundDelivery: UseCreatePurchaseLegInboundDelivery;
-  useCreateLegGoodsReceipt: UseCreatePurchaseLegGoodsReceipt;
-  useCloseSupplier: UseClosePurchaseLeg;
-  useCancelSupplier: UseCancelPurchaseLeg;
   useCreateSupplierInvoice: UseCreatePurchaseSupplierInvoice;
   receiveWithInvoices: ReceiveWithInvoicesBinding;
+  directReceipts: DirectReceiptsBinding;
+  itemList: PurchaseItemListBinding;
 }

@@ -55,7 +55,6 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
 // Why the item can't be removed, or null when it can
 function removeBlocker(canEditItems: boolean, purchase: PurchaseDetail, item: PurchaseItemView): string | null {
   if (!canEditItems) return `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
-  if (item.allocatedPrimaryQty > 0)
-    return 'Part of it is allocated; remove its allocations or cancel the supplier first.';
+  if (item.allocatedPrimaryQty > 0) return 'Part of it is allocated; remove its allocations first.';
   return null;
 }

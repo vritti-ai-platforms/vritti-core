@@ -234,7 +234,7 @@ export class SupplierEnrollmentsDomainService {
     );
   }
 
-  // Returns the settings a purchase leg copies from the supplier's enrollment at the site, or undefined when not enrolled
+  // Returns the settings a purchase order copies from the supplier's enrollment at the site, or undefined when not enrolled
   async findPurchasingSnapshot(
     supplierId: string,
     siteId: string,
@@ -255,6 +255,38 @@ export class SupplierEnrollmentsDomainService {
     const enrollment = await this.repository.findBySupplierAndSite(supplierId, siteId);
     if (!enrollment) throw new NotFoundException('Supplier is not enrolled for this site.');
     return enrollment;
+  }
+
+  // Returns why a supplier cannot be bought from at a site — not enrolled, inactive or blocked — or null when it can
+  purchasableProblemOf(snapshot: SupplierEnrollmentPurchasingSnapshotDto | undefined): string | null {
+    if (!snapshot) return 'Not enrolled at this site';
+    if (!snapshot.isActive || !snapshot.isSupplierActive) return 'Supplier inactive at this site';
+    if (snapshot.purchasingBlocked) return 'Supplier blocked from purchasing';
+    return null;
+  }
+
+  // Returns the enrollment of a supplier at a site, rejecting a supplier not actively enrolled there or blocked from
+  // purchasing
+  requireActiveSnapshot(
+    snapshot: SupplierEnrollmentPurchasingSnapshotDto | undefined,
+  ): SupplierEnrollmentPurchasingSnapshotDto {
+    if (!snapshot?.isActive || !snapshot.isSupplierActive) {
+      throw new BadRequestException({
+        label: 'Supplier Not Enrolled',
+        detail: snapshot
+          ? "The supplier's enrollment at this site is inactive. Activate it before buying from the supplier here."
+          : 'The supplier is not enrolled at this site. Enroll it before buying from it here.',
+        errors: [{ field: 'supplierId', message: 'Not enrolled at this site' }],
+      });
+    }
+    if (snapshot.purchasingBlocked) {
+      throw new BadRequestException({
+        label: 'Supplier Blocked',
+        detail: 'Purchasing from this supplier is blocked. Unblock the supplier before buying from it.',
+        errors: [{ field: 'supplierId', message: 'Blocked from purchasing' }],
+      });
+    }
+    return snapshot;
   }
 
   // Rejects buying from a supplier that is not enrolled, not active or purchasing-blocked at the site

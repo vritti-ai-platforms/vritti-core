@@ -1,39 +1,39 @@
+import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
-import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
-import { CloseSupplierDto } from '@commerce/purchases/dto/request/close-supplier.dto';
-import { CreateLegGoodsReceiptDto } from '@commerce/purchases/dto/request/create-leg-goods-receipt.dto';
-import { CreateLegInboundDeliveryDto } from '@commerce/purchases/dto/request/create-leg-inbound-delivery.dto';
-import { CreateLegPurchaseOrderDto } from '@commerce/purchases/dto/request/create-leg-purchase-order.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
+import { DirectReceiptOpenLinesQueryDto } from '@commerce/purchases/dto/request/direct-receipt-open-lines-query.dto';
+import { DirectReceiptSiteParamsDto } from '@commerce/purchases/dto/request/direct-receipt-site-params.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
+import { LeCreateDirectReceiptDto } from '@commerce/purchases/dto/request/le-create-direct-receipt.dto';
 import { LeCreatePurchaseDto } from '@commerce/purchases/dto/request/le-create-purchase.dto';
 import { LeCreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/le-create-purchase-supplier-invoice.dto';
 import { LeCreateReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-create-receive-with-invoice.dto';
 import { LeReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-receive-with-invoice.dto';
+import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
 import { PurchaseSettingsSiteParamsDto } from '@commerce/purchases/dto/request/purchase-settings-site-params.dto';
 import { ReceiveWithInvoiceOpenLinesQueryDto } from '@commerce/purchases/dto/request/receive-with-invoice-open-lines-query.dto';
 import { ReceiveWithInvoiceSiteParamsDto } from '@commerce/purchases/dto/request/receive-with-invoice-site-params.dto';
-import { RejectPurchaseLegDto } from '@commerce/purchases/dto/request/reject-purchase-leg.dto';
+import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import { RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
 import { UpdatePurchaseItemDto } from '@commerce/purchases/dto/request/update-purchase-item.dto';
 import { UpdatePurchaseSettingsDto } from '@commerce/purchases/dto/request/update-purchase-settings.dto';
-import type { CreatedLegGoodsReceiptResponseDto } from '@commerce/purchases/dto/response/created-leg-goods-receipt-response.dto';
-import type { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/dto/response/created-leg-inbound-delivery-response.dto';
-import type { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import type { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import type {
   PurchaseActionsResponseDto,
   PurchaseCountsResponseDto,
@@ -41,6 +41,7 @@ import type {
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
 import type { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
+import type { PurchaseItemListTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
 import type {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -55,14 +56,13 @@ import type {
   PurchaseItemSiteStockResponseDto,
   PurchaseItemViewResponseDto,
 } from '@commerce/purchases/dto/response/purchase-item-view-response.dto';
-import type { PurchaseLegResponseDto } from '@commerce/purchases/dto/response/purchase-leg-response.dto';
-import type {
-  PurchaseLegCountResponseDto,
-  PurchaseLegTableResponseDto,
-  PurchaseSupplierDocumentsResponseDto,
-} from '@commerce/purchases/dto/response/purchase-leg-table-response.dto';
 import type { PurchaseQuotationTableResponseDto } from '@commerce/purchases/dto/response/purchase-quotation-response.dto';
+import type { PurchaseReleasePreviewResponseDto } from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
 import type { PurchaseSettingsRowResponseDto } from '@commerce/purchases/dto/response/purchase-settings-response.dto';
+import type {
+  PurchaseSupplierDocumentsResponseDto,
+  PurchaseSupplierSummaryResponseDto,
+} from '@commerce/purchases/dto/response/purchase-supplier-response.dto';
 import type { PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
 import type { ReceiveWithInvoiceDetailResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-detail-response.dto';
 import type { ReceiveWithInvoiceOpenLineResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-open-line-response.dto';
@@ -90,23 +90,17 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { LegalEntityId, OrgId } from '@/security/decorators';
 import {
-  ApiApproveLeg,
   ApiBulkCreateItems,
   ApiBulkDeleteItems,
   ApiCancel,
-  ApiCancelSupplier,
   ApiChangeMinQuotations,
   ApiChangeNotes,
   ApiClose,
-  ApiCloseSupplier,
-  ApiConfirmLegPurchaseOrder,
   ApiCreate,
   ApiCreateAllocation,
   ApiCreateAllocationsFromQuotation,
+  ApiCreateDirectReceipt,
   ApiCreateItem,
-  ApiCreateLegGoodsReceipt,
-  ApiCreateLegInboundDelivery,
-  ApiCreateLegPurchaseOrder,
   ApiCreateReceiveWithInvoice,
   ApiCreateSupplierInvoice,
   ApiDelete,
@@ -118,6 +112,7 @@ import {
   ApiFindActions,
   ApiFindById,
   ApiFindCounts,
+  ApiFindDirectReceiptOpenLines,
   ApiFindDocuments,
   ApiFindItemById,
   ApiFindItemCounts,
@@ -127,23 +122,24 @@ import {
   ApiFindProgress,
   ApiFindReceiveWithInvoiceById,
   ApiFindReceiveWithInvoiceOpenLines,
+  ApiFindReleasePreview,
   ApiFindSettings,
-  ApiFindSupplierById,
-  ApiFindSupplierCounts,
+  ApiFindSuppliers,
   ApiGetItemAllocationsTable,
   ApiGetItemCandidatesTable,
   ApiGetItemComparisonTable,
   ApiGetItemDocumentsTable,
+  ApiGetItemListTable,
   ApiGetItemQuotesTable,
   ApiGetItemsTable,
   ApiGetQuotationsTable,
-  ApiGetSuppliersTable,
   ApiGetTable,
+  ApiOrderListedItems,
   ApiPostReceiveWithInvoice,
-  ApiRejectLeg,
+  ApiReleaseItems,
+  ApiReleaseListedItems,
   ApiRequestQuotation,
-  ApiSubmit,
-  ApiSubmitSupplier,
+  ApiUnreleaseItems,
   ApiUpdateAllocation,
   ApiUpdateItem,
   ApiUpdateReceiveWithInvoice,
@@ -236,49 +232,7 @@ export class LePurchasesGatewayController {
     return this.service.createAllocationsFromQuotation(id, dto);
   }
 
-  // Creates a leg's purchase orders, one per currency of its allocations
-  @Post(':id/legs/:legId/purchase-orders')
-  @RequirePermission(LE_PURCHASES.edit)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiCreateLegPurchaseOrder()
-  createLegPurchaseOrder(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: CreateLegPurchaseOrderDto,
-  ): Promise<CreateResponseDto<CreatedLegPurchaseOrdersResponseDto>> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/purchase-orders`);
-    return this.service.createLegPurchaseOrder(id, legId, dto);
-  }
-
-  // Creates an inbound delivery of a leg's confirmed purchase order lines
-  @Post(':id/legs/:legId/inbound-deliveries')
-  @RequirePermission(LE_PURCHASES.receive)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiCreateLegInboundDelivery()
-  createLegInboundDelivery(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: CreateLegInboundDeliveryDto,
-  ): Promise<CreateResponseDto<CreatedLegInboundDeliveryResponseDto>> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/inbound-deliveries`);
-    return this.service.createLegInboundDelivery(id, legId, dto);
-  }
-
-  // Creates a draft goods receipt of a leg
-  @Post(':id/legs/:legId/goods-receipts')
-  @RequirePermission(LE_PURCHASES.receive)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiCreateLegGoodsReceipt()
-  createLegGoodsReceipt(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: CreateLegGoodsReceiptDto,
-  ): Promise<CreateResponseDto<CreatedLegGoodsReceiptResponseDto>> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/goods-receipts`);
-    return this.service.createLegGoodsReceipt(id, legId, dto);
-  }
-
-  // Drafts a supplier invoice for the received goods of the supplier's open legs at one of the legal entity's sites
+  // Drafts a supplier invoice for the received goods of the supplier's POs invoiced on their own at one of the legal entity's sites
   @Post('supplier-invoices')
   @RequirePermission(LE_PURCHASES.invoice)
   @HttpCode(HttpStatus.CREATED)
@@ -302,6 +256,18 @@ export class LePurchasesGatewayController {
     return this.service.createReceiveWithInvoice(dto);
   }
 
+  // Drafts a direct receipt at one of the legal entity's sites of what a supplier delivered against released allocations
+  @Post('direct-receipts')
+  @RequirePermission(LE_PURCHASES.receive)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateDirectReceipt()
+  createDirectReceipt(
+    @Body() dto: LeCreateDirectReceiptDto,
+  ): Promise<CreateResponseDto<CreatedGoodsReceiptResponseDto>> {
+    this.logger.log('POST /commerce-api/le/purchases/direct-receipts');
+    return this.service.createDirectReceipt(dto);
+  }
+
   // Changes an open purchase's notes
   @Patch(':id/notes')
   @RequirePermission(LE_PURCHASES.edit)
@@ -314,7 +280,7 @@ export class LePurchasesGatewayController {
     return this.service.changeNotes(id, dto);
   }
 
-  // Requires quotations on a purchase none of whose suppliers is submitted yet
+  // Requires quotations on a purchase none of whose items is released yet
   @Post(':id/quotations/enable')
   @RequirePermission(LE_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
@@ -340,7 +306,7 @@ export class LePurchasesGatewayController {
     return this.service.disableQuotations(id, dto);
   }
 
-  // Changes how many posted quotations each item needs before its supplier is submitted
+  // Changes how many posted quotations each item needs before it is released
   @Patch(':id/quotations/minimum')
   @RequirePermission(LE_PURCHASES.edit)
   @ApiChangeMinQuotations()
@@ -411,17 +377,7 @@ export class LePurchasesGatewayController {
     this.logger.log(`POST /commerce-api/le/purchases/${id}/cancel`);
     return this.service.cancel(id, dto);
   }
-
-  // Starts every leg of a purchase still in sourcing
-  @Post(':id/submit')
-  @RequirePermission(LE_PURCHASES.edit)
-  @HttpCode(HttpStatus.OK)
-  @ApiSubmit()
-  submit(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/submit`);
-    return this.service.submit(id);
-  }
-  // Closes a purchase: suppliers with goods received stop expecting more, the others are cancelled
+  // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   @Post(':id/close')
   @RequirePermission(LE_PURCHASES.close)
   @HttpCode(HttpStatus.OK)
@@ -431,85 +387,50 @@ export class LePurchasesGatewayController {
     return this.service.close(id, dto);
   }
 
-  // Submits one supplier's leg of a purchase still in sourcing
-  @Post(':id/legs/:legId/submit')
+  // Releases fully allocated items for ordering, joining their suppliers' open draft POs
+  @Post(':id/items/release')
   @RequirePermission(LE_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
-  @ApiSubmitSupplier()
-  submitSupplier(
+  @ApiReleaseItems()
+  releaseItems(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
+    @Body() dto: ReleasePurchaseItemsDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/submit`);
-    return this.service.submitSupplier(id, legId);
+    this.logger.log(`POST /commerce-api/le/purchases/${id}/items/release — ${dto.itemIds.length} selected`);
+    return this.service.releaseItems(id, dto);
   }
 
-  // Approves a leg of a purchase waiting for approval
-  @Post(':id/legs/:legId/approve')
-  @RequirePermission(LE_PURCHASES.approve)
-  @HttpCode(HttpStatus.OK)
-  @ApiApproveLeg()
-  approveLeg(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/approve`);
-    return this.service.approveLeg(id, legId);
-  }
-
-  // Rejects a leg of a purchase back to sourcing
-  @Post(':id/legs/:legId/reject')
-  @RequirePermission(LE_PURCHASES.approve)
-  @HttpCode(HttpStatus.OK)
-  @ApiRejectLeg()
-  rejectLeg(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: RejectPurchaseLegDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/reject`);
-    return this.service.rejectLeg(id, legId, dto);
-  }
-
-  // Confirms a sent purchase order of a leg
-  @Post(':id/legs/:legId/purchase-orders/:purchaseOrderId/confirm')
+  // Takes released items back to allocating while nothing of them is past a draft PO
+  @Post(':id/items/unrelease')
   @RequirePermission(LE_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
-  @ApiConfirmLegPurchaseOrder()
-  confirmLegPurchaseOrder(
+  @ApiUnreleaseItems()
+  unreleaseItems(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Param('purchaseOrderId', new ParseUUIDPipe()) purchaseOrderId: string,
+    @Body() dto: PurchaseItemIdsDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/purchase-orders/${purchaseOrderId}/confirm`);
-    return this.service.confirmLegPurchaseOrder(id, legId, purchaseOrderId);
+    this.logger.log(`POST /commerce-api/le/purchases/${id}/items/unrelease — ${dto.itemIds.length} selected`);
+    return this.service.unreleaseItems(id, dto);
   }
 
-  // Closes a supplier's leg of a purchase
-  @Post(':id/legs/:legId/close')
-  @RequirePermission(LE_PURCHASES.close)
-  @HttpCode(HttpStatus.OK)
-  @ApiCloseSupplier()
-  closeSupplier(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: CloseSupplierDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/close`);
-    return this.service.closeSupplier(id, legId, dto);
-  }
-  // Cancels a supplier nothing is received or invoiced on, returning its quantity to sourcing or dropping it
-  @Post(':id/legs/:legId/cancel')
+  // Releases items across the legal entity's Open purchases from the item list, each purchase's items as one release
+  @Post('items/release')
   @RequirePermission(LE_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
-  @ApiCancelSupplier()
-  cancelSupplier(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @Body() dto: CancelSupplierDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/le/purchases/${id}/legs/${legId}/cancel`);
-    return this.service.cancelSupplier(id, legId, dto);
+  @ApiReleaseListedItems()
+  releaseListedItems(@Body() dto: ReleaseListedPurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchases/items/release — ${dto.purchaseItemIds.length} selected`);
+    return this.service.releaseListedItems(dto);
+  }
+
+  // Puts released allocations picked on the item list onto their suppliers' open draft POs
+  @Post('items/order')
+  @RequirePermission(LE_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiOrderListedItems()
+  orderListedItems(@Body() dto: OrderPurchaseAllocationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchases/items/order — ${dto.allocationIds.length} selected`);
+    return this.service.orderListedItems(dto);
   }
 
   // Posts a draft Receive with Invoice
@@ -553,19 +474,6 @@ export class LePurchasesGatewayController {
     return this.service.findItemById(id, itemId);
   }
 
-  // Returns one supplier leg of a purchase with its allocations, documents, progress, actions and blockers
-  @Get(':id/suppliers/:legId')
-  @RequirePermission(LE_PURCHASES.view)
-  @ApiFindSupplierById()
-  findSupplierById(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('legId', new ParseUUIDPipe()) legId: string,
-    @OrgId() orgId: string,
-  ): Promise<PurchaseLegResponseDto> {
-    this.logger.log(`GET /commerce-api/le/purchases/${id}/suppliers/${legId}`);
-    return this.service.findSupplierById(id, legId, orgId);
-  }
-
   // Returns the purchases of the legal entity's site chosen in the context bar for the data table
   @Get('table')
   @RequirePermission(LE_PURCHASES.view)
@@ -573,6 +481,16 @@ export class LePurchasesGatewayController {
   getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<PurchaseTableResponseDto> {
     this.logger.log('GET /commerce-api/le/purchases/table');
     return this.service.findForTable(userId, orgId);
+  }
+
+  // Returns one page of the item list: every allocation of the items on the legal entity's Open purchases, an item without one as
+  // its own row
+  @Get('items/table')
+  @RequirePermission(LE_PURCHASES.view)
+  @ApiGetItemListTable()
+  getItemListTable(@UserId() userId: string, @OrgId() orgId: string): Promise<PurchaseItemListTableResponseDto> {
+    this.logger.log('GET /commerce-api/le/purchases/items/table');
+    return this.service.findItemListTable(userId, orgId);
   }
   // Returns one page of a purchase's items with how far each has got
   @Get(':id/items/table')
@@ -648,19 +566,6 @@ export class LePurchasesGatewayController {
     return this.service.findItemDocumentsTable(id, itemId, userId);
   }
 
-  // Returns one page of a purchase's supplier legs
-  @Get(':id/suppliers/table')
-  @RequirePermission(LE_PURCHASES.view)
-  @ApiGetSuppliersTable()
-  getSuppliersTable(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @UserId() userId: string,
-    @OrgId() orgId: string,
-  ): Promise<PurchaseLegTableResponseDto> {
-    this.logger.log(`GET /commerce-api/le/purchases/${id}/suppliers/table`);
-    return this.service.findSuppliersTable(id, userId, orgId);
-  }
-
   // Returns one page of the quotations linked to a purchase
   @Get(':id/quotations/table')
   @RequirePermission(LE_PURCHASES.quotations.view)
@@ -674,7 +579,7 @@ export class LePurchasesGatewayController {
     return this.service.findQuotationsTable(id, userId, orgId);
   }
 
-  // Counts a purchase's item lines, suppliers and requested quotations
+  // Counts a purchase's item lines, the suppliers its items are allocated to and its requested quotations
   @Get(':id/counts')
   @RequirePermission(LE_PURCHASES.view)
   @ApiFindCounts()
@@ -745,16 +650,29 @@ export class LePurchasesGatewayController {
     return this.service.findItemSiteStock(id, itemId);
   }
 
-  // Counts a purchase's supplier legs and their lines by step and status
-  @Get(':id/suppliers/counts')
-  @RequirePermission(LE_PURCHASES.view)
-  @ApiFindSupplierCounts()
-  findSupplierCounts(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseLegCountResponseDto[]> {
-    this.logger.log(`GET /commerce-api/le/purchases/${id}/suppliers/counts`);
-    return this.service.findSupplierCounts(id);
+  // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back
+  @Post(':id/items/release-preview')
+  @RequirePermission(LE_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiFindReleasePreview()
+  findReleasePreview(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: PurchaseItemIdsDto,
+  ): Promise<PurchaseReleasePreviewResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchases/${id}/items/release-preview — ${dto.itemIds.length} selected`);
+    return this.service.findReleasePreview(id, dto);
   }
 
-  // Returns the documents of every supplier leg of a purchase
+  // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs
+  @Get(':id/suppliers')
+  @RequirePermission(LE_PURCHASES.view)
+  @ApiFindSuppliers()
+  findSuppliers(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseSupplierSummaryResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/purchases/${id}/suppliers`);
+    return this.service.findSuppliers(id);
+  }
+
+  // Returns the documents of each supplier on a purchase
   @Get(':id/documents')
   @RequirePermission(LE_PURCHASES.view)
   @ApiFindDocuments()
@@ -763,7 +681,7 @@ export class LePurchasesGatewayController {
     return this.service.findDocuments(id);
   }
 
-  // Returns the supplier's allocations open to receive and invoice at once at one of the legal entity's sites
+  // Returns the supplier's allocations and order lines open to receive and invoice at once at one of the legal entity's sites
   @Get('receive-with-invoices/open-lines/sites/:siteId')
   @RequirePermission(LE_PURCHASES.view)
   @ApiFindReceiveWithInvoiceOpenLines()
@@ -773,6 +691,18 @@ export class LePurchasesGatewayController {
   ): Promise<ReceiveWithInvoiceOpenLineResponseDto[]> {
     this.logger.log(`GET /commerce-api/le/purchases/receive-with-invoices/open-lines/sites/${siteId}`);
     return this.service.findReceiveWithInvoiceOpenLines(siteId, query);
+  }
+
+  // Returns the supplier's released allocations a direct receipt may still receive at one of the legal entity's sites
+  @Get('direct-receipts/open-lines/sites/:siteId')
+  @RequirePermission(LE_PURCHASES.view)
+  @ApiFindDirectReceiptOpenLines()
+  findDirectReceiptOpenLines(
+    @Param() { siteId }: DirectReceiptSiteParamsDto,
+    @Query() query: DirectReceiptOpenLinesQueryDto,
+  ): Promise<DirectReceiptOpenLineResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/purchases/direct-receipts/open-lines/sites/${siteId}`);
+    return this.service.findDirectReceiptOpenLines(siteId, query);
   }
 
   // Returns every site of the legal entity with its purchasing rules
@@ -787,7 +717,7 @@ export class LePurchasesGatewayController {
     return this.service.findSettings(orgId, legalEntityId);
   }
 
-  // Deletes a purchase that is still open and Requesting with nothing beyond items
+  // Deletes an open purchase none of whose items is released
   @Delete(':id')
   @RequirePermission(LE_PURCHASES.delete)
   @ApiDelete()

@@ -32,7 +32,7 @@ interface ReceiveWithInvoiceLinesTableProps {
   toolbarAction?: React.ReactNode;
 }
 
-// The invoice's lines: the item each receives and the purchase it belongs to, its batch, quantity and free goods in the
+// The invoice's lines: the item each receives and the purchase or PO it comes from, its batch, quantity and free goods in the
 // allocation's unit, and its amounts in the invoice currency
 export const ReceiveWithInvoiceLinesTable: React.FC<ReceiveWithInvoiceLinesTableProps> = ({
   lines,
@@ -53,7 +53,7 @@ export const ReceiveWithInvoiceLinesTable: React.FC<ReceiveWithInvoiceLinesTable
           <span className="flex flex-col">
             <span>{row.original.line.inventoryItemName}</span>
             <Typography variant="caption" intent="muted">
-              {row.original.line.purchaseNumber}
+              {row.original.line.reference}
             </Typography>
           </span>
         ),

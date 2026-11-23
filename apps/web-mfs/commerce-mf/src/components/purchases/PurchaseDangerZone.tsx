@@ -28,7 +28,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
     <div className="flex flex-col gap-4">
       <DangerZone
         title="Cancel Purchase"
-        description="Stop this purchase and cancel its open suppliers with their orders and planned deliveries. It stays on record, with the reason saved on it."
+        description="Stop this purchase: its lines come off draft purchase orders and what is open on sent ones is cancelled, leaving other purchases' lines as they are. It stays on record, with the reason saved on it."
         buttonText="Cancel Purchase"
         onClick={cancelDialog.open}
         disabled={cancelBlocker !== null}
@@ -38,7 +38,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
       />
       <DangerZone
         title="Delete Purchase"
-        description="Permanently remove this purchase and its items. Possible until a supplier is added; after that it can only be cancelled or closed."
+        description="Permanently remove this purchase and its items. Possible until an item is released; after that it can only be cancelled or closed."
         buttonText="Delete Purchase"
         confirm={{
           title: `Delete "${purchaseNumber}"?`,
@@ -58,7 +58,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
         icon={Ban}
         iconVariant="destructive"
         title={`Cancel "${purchaseNumber}"?`}
-        description="The purchase stops here and its open suppliers are cancelled. This cannot be undone."
+        description="The purchase stops here and what it has open on purchase orders is cancelled. This cannot be undone."
         content={(close) => (
           <CancelPurchaseDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
         )}

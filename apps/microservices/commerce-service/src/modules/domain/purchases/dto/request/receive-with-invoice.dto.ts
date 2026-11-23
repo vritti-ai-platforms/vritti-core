@@ -14,12 +14,20 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
 export class ReceiveWithInvoiceLineDto {
+  // A released allocation of a direct purchase, ordered on a confirmed PO the invoice drafts at its prices
+  @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.purchaseOrderItemId === undefined)
   @IsUUID('7')
-  allocationId: string;
+  allocationId?: string;
+
+  // A line of a confirmed PO of an order invoiced with the goods
+  @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.allocationId === undefined)
+  @IsUUID('7')
+  purchaseOrderItemId?: string;
 
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()

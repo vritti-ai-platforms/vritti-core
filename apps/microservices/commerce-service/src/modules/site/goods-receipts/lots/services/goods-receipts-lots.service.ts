@@ -41,6 +41,6 @@ export class GoodsReceiptsLotsService {
   // Rejects a change to an item of a Receive with Invoice receipt, which is edited with its supplier invoice (409)
   private assertNotReceiveWithInvoice(item: GoodsReceiptItemContext): void {
     if (item.deliverySource !== InboundDeliverySourceValues.SUPPLIER_INVOICE) return;
-    this.purchasesRepository.assertNotPartOfPurchase('This goods receipt', [item.purchaseNumber]);
+    this.purchasesRepository.rejectChangeOutside('This goods receipt', 'its supplier invoice in Receive with Invoice');
   }
 }

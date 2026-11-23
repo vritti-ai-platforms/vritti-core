@@ -27,7 +27,6 @@ export function useCreateReceiveWithInvoice(
         Tables.goodsReceiptItems,
         Tables.goodsReceiptLots,
         Tables.goodsReceiptLines,
-        Tables.purchaseSuppliers,
         Tables.purchases,
         Tables.purchaseOrders,
         Tables.purchaseOrderItems,

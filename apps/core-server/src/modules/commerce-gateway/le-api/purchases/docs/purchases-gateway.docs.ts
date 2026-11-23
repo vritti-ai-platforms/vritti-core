@@ -1,36 +1,34 @@
+import { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
-import { CancelSupplierDto } from '@commerce/purchases/dto/request/cancel-supplier.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
-import { CloseSupplierDto } from '@commerce/purchases/dto/request/close-supplier.dto';
-import { CreateLegGoodsReceiptDto } from '@commerce/purchases/dto/request/create-leg-goods-receipt.dto';
-import { CreateLegInboundDeliveryDto } from '@commerce/purchases/dto/request/create-leg-inbound-delivery.dto';
-import { CreateLegPurchaseOrderDto } from '@commerce/purchases/dto/request/create-leg-purchase-order.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
+import { LeCreateDirectReceiptDto } from '@commerce/purchases/dto/request/le-create-direct-receipt.dto';
 import { LeCreatePurchaseDto } from '@commerce/purchases/dto/request/le-create-purchase.dto';
 import { LeCreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/le-create-purchase-supplier-invoice.dto';
 import { LeCreateReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-create-receive-with-invoice.dto';
 import { LeReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-receive-with-invoice.dto';
-import { RejectPurchaseLegDto } from '@commerce/purchases/dto/request/reject-purchase-leg.dto';
+import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import { RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
 import { UpdatePurchaseItemDto } from '@commerce/purchases/dto/request/update-purchase-item.dto';
 import { UpdatePurchaseSettingsDto } from '@commerce/purchases/dto/request/update-purchase-settings.dto';
-import { CreatedLegGoodsReceiptResponseDto } from '@commerce/purchases/dto/response/created-leg-goods-receipt-response.dto';
-import { CreatedLegInboundDeliveryResponseDto } from '@commerce/purchases/dto/response/created-leg-inbound-delivery-response.dto';
-import { CreatedLegPurchaseOrdersResponseDto } from '@commerce/purchases/dto/response/created-leg-purchase-orders-response.dto';
 import { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
 import { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
 import { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import {
   PurchaseActionsResponseDto,
   PurchaseCountsResponseDto,
@@ -38,6 +36,7 @@ import {
   PurchaseProgressSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
 import { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
+import { PurchaseItemListTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
 import {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -52,14 +51,13 @@ import {
   PurchaseItemSiteStockResponseDto,
   PurchaseItemViewResponseDto,
 } from '@commerce/purchases/dto/response/purchase-item-view-response.dto';
-import { PurchaseLegResponseDto } from '@commerce/purchases/dto/response/purchase-leg-response.dto';
-import {
-  PurchaseLegCountResponseDto,
-  PurchaseLegTableResponseDto,
-  PurchaseSupplierDocumentsResponseDto,
-} from '@commerce/purchases/dto/response/purchase-leg-table-response.dto';
 import { PurchaseQuotationTableResponseDto } from '@commerce/purchases/dto/response/purchase-quotation-response.dto';
+import { PurchaseReleasePreviewResponseDto } from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
 import { PurchaseSettingsRowResponseDto } from '@commerce/purchases/dto/response/purchase-settings-response.dto';
+import {
+  PurchaseSupplierDocumentsResponseDto,
+  PurchaseSupplierSummaryResponseDto,
+} from '@commerce/purchases/dto/response/purchase-supplier-response.dto';
 import { PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
 import { ReceiveWithInvoiceDetailResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-detail-response.dto';
 import { ReceiveWithInvoiceOpenLineResponseDto } from '@commerce/purchases/dto/response/receive-with-invoice-open-line-response.dto';
@@ -73,7 +71,7 @@ export function ApiGetTable() {
     ApiOperation({
       summary: 'List purchases',
       description:
-        "Returns a page of the purchases of the legal entity's site chosen in the context bar, with their legs, using the user's saved table state.",
+        "Returns a page of the purchases of the legal entity's site chosen in the context bar, using the user's saved table state.",
     }),
     ApiResponse({ status: 200, description: 'Purchases retrieved.', type: PurchaseTableResponseDto }),
   );
@@ -124,8 +122,8 @@ export function ApiEnableQuotations() {
     ApiOperation({
       summary: 'Require quotations on a purchase',
       description:
-        'Requires each item to have the given number of posted quotations before its supplier is submitted. Only while no ' +
-        'supplier of the purchase has been submitted; the change is recorded with who made it.',
+        'Requires each item to have the given number of posted quotations before it is released. Only while no item of ' +
+        'the purchase is released; the change is recorded with who made it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: EnablePurchaseQuotationsDto }),
@@ -133,7 +131,7 @@ export function ApiEnableQuotations() {
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
     ApiResponse({
       status: 409,
-      description: 'The purchase is not open, already requires quotations, or a supplier was submitted.',
+      description: 'The purchase is not open, already requires quotations, or an item is released.',
     }),
   );
 }
@@ -157,7 +155,7 @@ export function ApiChangeMinQuotations() {
     ApiOperation({
       summary: 'Change the minimum quotations of a purchase',
       description:
-        'Changes how many posted quotations each item needs before its supplier is submitted; lowering it needs a reason. ' +
+        'Changes how many posted quotations each item needs before it is released; lowering it needs a reason. ' +
         'The change is recorded with who made it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
@@ -171,7 +169,11 @@ export function ApiChangeMinQuotations() {
 
 export function ApiCancel() {
   return applyDecorators(
-    ApiOperation({ summary: 'Cancel a purchase', description: 'Cancels the purchase with a reason.' }),
+    ApiOperation({
+      summary: 'Cancel a purchase',
+      description:
+        'Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and what is open on sent ones is cancelled.',
+    }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CancelPurchaseDto }),
     ApiResponse({ status: 200, description: 'Purchase cancelled.', type: SuccessResponseDto }),
@@ -185,14 +187,14 @@ export function ApiDelete() {
     ApiOperation({
       summary: 'Delete a purchase',
       description:
-        'Deletes the purchase and its items. Only possible while the purchase is open and Requesting with no quotations, allocations or suppliers; cancel it otherwise.',
+        'Deletes the purchase, its items and allocations. Only possible while the purchase is open and none of its items is released; cancel it otherwise.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Purchase deleted.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
     ApiResponse({
       status: 409,
-      description: 'The purchase is no longer Requesting or has quotations, allocations or suppliers.',
+      description: 'The purchase is no longer open, or an item is released.',
     }),
   );
 }
@@ -290,13 +292,13 @@ export function ApiCreateAllocation() {
   return applyDecorators(
     ApiOperation({
       summary: 'Allocate an item',
-      description: "Sources part of an item from an enrolled supplier; the supplier's first allocation opens its leg.",
+      description: 'Sources part of an unreleased item from an enrolled supplier, one allocation per supplier.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CreatePurchaseAllocationDto }),
     ApiResponse({ status: 201, description: 'Allocation created.', type: CreatedPurchaseAllocationResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase, item or supplier enrollment not found.' }),
-    ApiResponse({ status: 409, description: "The purchase or the supplier's leg is not in sourcing." }),
+    ApiResponse({ status: 409, description: 'The purchase is not open, or the item is released.' }),
   );
 }
 
@@ -310,7 +312,7 @@ export function ApiCreateAllocationsFromQuotation() {
     ApiBody({ type: CreatePurchaseAllocationsFromQuotationDto }),
     ApiResponse({ status: 201, description: 'Allocations created.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or quotation line not found.' }),
-    ApiResponse({ status: 409, description: 'The purchase is not in sourcing.' }),
+    ApiResponse({ status: 409, description: 'The purchase is not open, or an item is released.' }),
   );
 }
 
@@ -325,7 +327,7 @@ export function ApiUpdateAllocation() {
     ApiBody({ type: UpdatePurchaseAllocationDto }),
     ApiResponse({ status: 200, description: 'Allocation updated.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or allocation not found.' }),
-    ApiResponse({ status: 409, description: "The allocation's leg is not in sourcing." }),
+    ApiResponse({ status: 409, description: "The allocation's item is released." }),
   );
 }
 
@@ -333,167 +335,108 @@ export function ApiDeleteAllocation() {
   return applyDecorators(
     ApiOperation({
       summary: 'Remove an allocation',
-      description: "Removes an allocation; the supplier's leg closes with its last one.",
+      description: 'Removes an allocation of an unreleased item.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiParam({ name: 'allocationId', description: 'Allocation ID' }),
     ApiResponse({ status: 200, description: 'Allocation removed.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or allocation not found.' }),
-    ApiResponse({ status: 409, description: "The allocation's leg is not in sourcing." }),
+    ApiResponse({ status: 409, description: "The allocation's item is released." }),
   );
 }
 
-export function ApiSubmit() {
+export function ApiReleaseItems() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Submit the purchase',
-      description: 'Starts every leg still in sourcing — into approval when its enrollment requires it.',
+      summary: 'Release items for ordering',
+      description:
+        "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at the purchase's site in their currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiResponse({ status: 200, description: 'Purchase submitted.', type: SuccessResponseDto }),
+    ApiBody({ type: ReleasePurchaseItemsDto }),
+    ApiResponse({ status: 200, description: 'Items released.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No items, an item sent twice, or a rate missing for a new draft PO.' }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
+    ApiResponse({
+      status: 409,
+      description: 'The purchase is not open or closed for receiving, or an item cannot be released.',
+    }),
+  );
+}
+
+export function ApiUnreleaseItems() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Unrelease items',
+      description:
+        'Takes the selected released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: PurchaseItemIdsDto }),
+    ApiResponse({ status: 200, description: 'Items unreleased.', type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
+    ApiResponse({ status: 409, description: 'An item is on a purchase order past its draft.' }),
+  );
+}
+
+export function ApiFindReleasePreview() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Preview releasing items',
+      description:
+        'Returns, for the selected items, the draft POs the release joins or opens (per supplier and currency), the currencies that need an exchange rate, the items that wait for a direct receipt and what keeps each item from being released. A POST because it carries the item list; it changes nothing.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: PurchaseItemIdsDto }),
+    ApiResponse({ status: 200, description: 'Preview retrieved.', type: PurchaseReleasePreviewResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
+    ApiResponse({ status: 409, description: 'The purchase is not open or closed for receiving.' }),
+  );
+}
+
+export function ApiFindSuppliers() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Summarize a purchase's suppliers",
+      description:
+        "Returns one row per supplier the purchase's items are allocated to, by name: how many items, what they are sourced at in the legal entity's currency, how much is allocated, on a draft, ordered, received and invoiced in primary units, and the POs scheduling them.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Suppliers retrieved.', type: [PurchaseSupplierSummaryResponseDto] }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
-    ApiResponse({ status: 409, description: 'The purchase is not in sourcing or has nothing to submit.' }),
   );
 }
 
-export function ApiSubmitSupplier() {
+export function ApiCreateDirectReceipt() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Submit a supplier',
-      description: "Starts one supplier's leg still in sourcing, after a rejection or when it was opened later.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiResponse({ status: 200, description: 'Supplier submitted.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'The leg is not in sourcing.' }),
-  );
-}
-
-export function ApiApproveLeg() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Approve a leg',
-      description: "Approves a leg waiting for approval; only one of the enrollment's approvers who did not submit it.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiResponse({ status: 200, description: 'Leg approved.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'The leg is not waiting for approval, or the caller may not approve it.' }),
-  );
-}
-
-export function ApiRejectLeg() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Reject a leg',
-      description: 'Returns only this leg to sourcing with a reason; the other legs carry on.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiBody({ type: RejectPurchaseLegDto }),
-    ApiResponse({ status: 200, description: 'Leg rejected.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'The leg is not waiting for approval, or the caller may not reject it.' }),
-  );
-}
-
-export function ApiCreateLegPurchaseOrder() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Create purchase orders',
+      summary: 'Draft a direct receipt',
       description:
-        "Creates and sends one purchase order per currency of the leg's allocations, at their units, prices and schemes, with the payment term of the supplier's enrollment. Each line is expected on the given date, otherwise the order date plus the item's lead time.",
+        "Records what a supplier delivered at one of the legal entity's sites against released allocations of direct receipt purchases, across purchases: one confirmed purchase order per currency at the received quantities, an inbound delivery behind the receipt and a draft goods receipt, completed and posted in Goods Receipts. Discarding the receipt deletes that order.",
     }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiBody({ type: CreateLegPurchaseOrderDto }),
-    ApiResponse({ status: 201, description: 'Purchase orders created.', type: CreatedLegPurchaseOrdersResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: "An exchange rate is missing for a currency of the allocations other than the legal entity's.",
-    }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({
-      status: 409,
-      description: 'The leg does not order, is not in its purchase order step or already has its purchase orders.',
-    }),
-  );
-}
-
-export function ApiConfirmLegPurchaseOrder() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Confirm a leg's purchase order",
-      description: 'Confirms a sent purchase order of the leg, as confirming it on the purchase order page does.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiParam({ name: 'purchaseOrderId', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Purchase order confirmed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase, leg or purchase order not found.' }),
-    ApiResponse({ status: 409, description: 'The purchase order is not a sent order of the leg.' }),
-  );
-}
-
-export function ApiCreateLegInboundDelivery() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Create an inbound delivery',
-      description:
-        "Creates an announced inbound delivery of the leg's confirmed purchase order lines, each within its open quantity. An announced-type leg needs one before receiving.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiBody({ type: CreateLegInboundDeliveryDto }),
-    ApiResponse({ status: 201, description: 'Inbound delivery created.', type: CreatedLegInboundDeliveryResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: "A line is not one of the leg's confirmed lines or exceeds its open quantity.",
-    }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'The leg does not order or has nothing confirmed to deliver.' }),
-  );
-}
-
-export function ApiCreateLegGoodsReceipt() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Create a goods receipt',
-      description:
-        "Creates a draft goods receipt of the leg, completed in Goods Receipts: from the given inbound delivery, otherwise from an inbound delivery of the leg's open confirmed lines. A direct-receipt leg is ordered first, confirmed at its allocation prices.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiBody({ type: CreateLegGoodsReceiptDto }),
-    ApiResponse({ status: 201, description: 'Goods receipt created.', type: CreatedLegGoodsReceiptResponseDto }),
+    ApiBody({ type: LeCreateDirectReceiptDto }),
+    ApiResponse({ status: 201, description: 'Direct receipt drafted.', type: CreatedGoodsReceiptResponseDto }),
     ApiResponse({
       status: 400,
       description:
-        'An announced-type leg was received without an inbound delivery, or a direct-receipt allocation has no price.',
+        "A line is not an open allocation of the supplier, exceeds its open quantity or has no price, an exchange rate is missing, or the site is not one of the legal entity's.",
     }),
-    ApiResponse({ status: 404, description: 'Purchase, leg or delivery not found.' }),
-    ApiResponse({
-      status: 409,
-      description: 'The leg is not receiving, or the delivery is received, cancelled or already has a draft receipt.',
-    }),
+    ApiResponse({ status: 404, description: 'Site not found.' }),
+    ApiResponse({ status: 409, description: 'A purchase is no longer receiving.' }),
   );
 }
 
-export function ApiCloseSupplier() {
+export function ApiFindDirectReceiptOpenLines() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Close a supplier',
+      summary: 'List direct receipt open lines',
       description:
-        "Closes the supplier's leg, marking its open purchase orders delivery completed; the purchase completes when its last leg closes.",
+        "Returns the supplier's released allocations at one of the legal entity's sites a direct receipt may still receive, with what is open of each in its own and the primary unit — the direct receipt line picker.",
     }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Leg ID' }),
-    ApiBody({ type: CloseSupplierDto }),
-    ApiResponse({ status: 200, description: 'Supplier closed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'The leg is closed or has a draft receipt or draft invoice.' }),
+    ApiParam({ name: 'siteId', description: "One of the legal entity's sites" }),
+    ApiResponse({ status: 200, description: 'Open lines retrieved.', type: [DirectReceiptOpenLineResponseDto] }),
+    ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
+    ApiResponse({ status: 404, description: 'Site not found.' }),
   );
 }
 
@@ -502,7 +445,7 @@ export function ApiCreateSupplierInvoice() {
     ApiOperation({
       summary: 'Create a supplier invoice',
       description:
-        "Drafts a supplier invoice at one of the legal entity's sites with one line per posted receipt lot of the supplier's open legs still to invoice, at the order line price; only the given purchases when named. It is edited and posted in Supplier Invoices.",
+        "Drafts a supplier invoice at one of the legal entity's sites with one line per posted receipt lot of the supplier's purchase orders invoiced on their own still to invoice, at the order line price; only the given purchases when named. It is edited and posted in Supplier Invoices.",
     }),
     ApiBody({ type: LeCreatePurchaseSupplierInvoiceDto }),
     ApiResponse({
@@ -525,7 +468,7 @@ export function ApiFindReceiveWithInvoiceOpenLines() {
     ApiOperation({
       summary: 'List Receive with Invoice open lines',
       description:
-        "Returns the supplier's allocations on open Receive with Invoice legs at one of the legal entity's sites still to receive, in the allocation's unit — the Receive with Invoice line picker.",
+        "Returns what an invoice of the supplier at one of the legal entity's sites may still receive — its released direct purchase allocations not yet on a purchase order and the lines of its confirmed orders invoiced with the goods — each in its own unit: the Receive with Invoice line picker.",
     }),
     ApiParam({ name: 'siteId', description: "One of the legal entity's sites" }),
     ApiResponse({ status: 200, description: 'Open lines retrieved.', type: [ReceiveWithInvoiceOpenLineResponseDto] }),
@@ -539,7 +482,7 @@ export function ApiCreateReceiveWithInvoice() {
     ApiOperation({
       summary: 'Draft a Receive with Invoice',
       description:
-        "Enters the supplier's invoice once at one of the legal entity's sites: per purchase it touches, the leg's purchase order when needed, an inbound delivery and a draft goods receipt of the invoiced lines, and one draft invoice naming their lots.",
+        "Enters the supplier's invoice once at one of the legal entity's sites: the direct purchase allocations it receives go on one confirmed purchase order, ordered lines are received on their own, with an inbound delivery and a draft goods receipt of the invoiced lines and one draft invoice naming their lots.",
     }),
     ApiBody({ type: LeCreateReceiveWithInvoiceDto }),
     ApiResponse({
@@ -550,7 +493,7 @@ export function ApiCreateReceiveWithInvoice() {
     ApiResponse({
       status: 400,
       description:
-        "A line is not an open allocation of the supplier, exceeds its open quantity or misses its batch, or the exchange rate is missing, or the site is not one of the legal entity's.",
+        "A line names neither or both of allocationId and purchaseOrderItemId, is not open to the supplier, exceeds its open quantity or misses its batch, the exchange rate is missing, or the site is not one of the legal entity's.",
     }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
     ApiResponse({ status: 409, description: 'The supplier already has an invoice with this number.' }),
@@ -586,7 +529,7 @@ export function ApiUpdateReceiveWithInvoice() {
     ApiResponse({
       status: 400,
       description:
-        'A line is not an open allocation of the supplier, exceeds its open quantity or misses its batch, or the exchange rate is missing.',
+        'A line names neither or both of allocationId and purchaseOrderItemId, is not open to the supplier, exceeds its open quantity or misses its batch, or the exchange rate is missing.',
     }),
     ApiResponse({ status: 404, description: 'Receive with Invoice not found.' }),
     ApiResponse({
@@ -629,7 +572,7 @@ export function ApiClose() {
     ApiOperation({
       summary: 'Close a purchase',
       description:
-        'Suppliers with goods received stop expecting more and close once invoiced; suppliers with nothing received are cancelled with their quantity dropped, and every item is lowered to what is allocated of it.',
+        'Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders, what is open on sent ones is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: ClosePurchaseDto }),
@@ -637,24 +580,8 @@ export function ApiClose() {
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
     ApiResponse({
       status: 409,
-      description: 'Nothing is received yet, or a supplier has goods on their way or a draft open.',
+      description: 'Nothing is received yet, or goods are on their way or a draft receipt or invoice is open.',
     }),
-  );
-}
-
-export function ApiCancelSupplier() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Cancel a supplier',
-      description:
-        'Cancels a supplier leg nothing is received or invoiced on, with its purchase orders and planned deliveries; its quantity goes back to allocate or is dropped. The supplier is told outside the system.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Supplier leg ID' }),
-    ApiBody({ type: CancelSupplierDto }),
-    ApiResponse({ status: 200, description: 'Supplier cancelled.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
-    ApiResponse({ status: 409, description: 'Goods are received, on their way or a draft is open.' }),
   );
 }
 
@@ -669,20 +596,6 @@ export function ApiFindItemById() {
     ApiParam({ name: 'itemId', description: 'Purchase item ID' }),
     ApiResponse({ status: 200, description: 'Item retrieved.', type: PurchaseItemViewResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
-  );
-}
-
-export function ApiFindSupplierById() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Get a supplier leg',
-      description:
-        'Returns one supplier leg with its allocations, documents, progress, approvers, last rejection, the actions available to the caller and why it cannot be cancelled or closed.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiParam({ name: 'legId', description: 'Supplier leg ID' }),
-    ApiResponse({ status: 200, description: 'Supplier leg retrieved.', type: PurchaseLegResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase or leg not found.' }),
   );
 }
 
@@ -725,19 +638,6 @@ export function ApiGetItemComparisonTable() {
   );
 }
 
-export function ApiGetSuppliersTable() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Get a purchase's suppliers table",
-      description:
-        'Returns one page of the supplier legs with their documents, progress, line count, actions and blockers; allocations come with the leg on its own.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiResponse({ status: 200, description: 'Supplier legs retrieved.', type: PurchaseLegTableResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase not found.' }),
-  );
-}
-
 export function ApiGetQuotationsTable() {
   return applyDecorators(
     ApiOperation({
@@ -754,7 +654,8 @@ export function ApiFindCounts() {
   return applyDecorators(
     ApiOperation({
       summary: "Count a purchase's items, suppliers and quotations",
-      description: 'Counts its item lines, its supplier legs in any status and the quotations requested for it.',
+      description:
+        'Counts its item lines, the suppliers its items are allocated to and the quotations requested for it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Counts retrieved.', type: PurchaseCountsResponseDto }),
@@ -792,22 +693,10 @@ export function ApiFindItemFacets() {
     ApiOperation({
       summary: "Count a purchase's items by bucket",
       description:
-        'Counts the items still to allocate, short of quotations, allocated, ordered, on their way, received and invoiced.',
+        'Counts the items still to allocate, short of quotations, allocated but not released, ready to order, on a draft PO, ordered, on their way, received and invoiced.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Counts retrieved.', type: PurchaseItemFacetsResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase not found.' }),
-  );
-}
-
-export function ApiFindSupplierCounts() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Count a purchase's supplier legs by step",
-      description: 'Counts the supplier legs and their allocated lines by step and status.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiResponse({ status: 200, description: 'Counts retrieved.', type: [PurchaseLegCountResponseDto] }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
   );
 }
@@ -816,7 +705,8 @@ export function ApiFindDocuments() {
   return applyDecorators(
     ApiOperation({
       summary: "List a purchase's documents",
-      description: 'Returns the purchase orders, deliveries, receipts and invoices of every supplier leg.',
+      description:
+        "Returns, per supplier the purchase's items are allocated to, the purchase orders scheduling them and the deliveries, receipts and invoices on those orders.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Documents retrieved.', type: [PurchaseSupplierDocumentsResponseDto] }),
@@ -834,7 +724,7 @@ export function ApiGetItemAllocationsTable() {
     ApiOperation({
       summary: "Get a purchase item's allocations table",
       description:
-        "Returns one page of the item's allocations, each with its supplier and leg state, the purchase order it became and what of that PO line is received and invoiced, filtered and sorted by the saved table state.",
+        "Returns one page of the item's allocations, each with its supplier, its state (not released, ready, on a draft, pending approval, ordered, received, invoiced), the POs scheduling it and how much is on a draft, ordered, received and invoiced, filtered and sorted by the saved table state.",
     }),
     ...ITEM_PARAMS,
     ApiResponse({ status: 200, description: 'Allocations retrieved.', type: PurchaseItemAllocationTableResponseDto }),
@@ -927,5 +817,52 @@ export function ApiFindSettings() {
       description: 'Returns every site of the legal entity with its purchasing rules, the defaults where none are set.',
     }),
     ApiResponse({ status: 200, description: 'Purchasing rules retrieved.', type: [PurchaseSettingsRowResponseDto] }),
+  );
+}
+
+export function ApiGetItemListTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List purchase items across purchases',
+      description:
+        "Returns one page of the items on the legal entity's Open purchases, one row per allocation (an item without one as its own row, supplier null), each with its purchase, supplier, purchase type, where it stands with its PO numbers, its quantities (also in the item's display unit) and the item's stock at the purchase's site — filtered by the saved table state (bucket, supplier, category, search on item name, code or purchase number). The context bar's site filter narrows it to one site.",
+    }),
+    ApiResponse({ status: 200, description: 'Purchase items retrieved.', type: PurchaseItemListTableResponseDto }),
+  );
+}
+
+export function ApiReleaseListedItems() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Release items across purchases',
+      description:
+        "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at the purchase's site in their currency; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
+    }),
+    ApiBody({ type: ReleaseListedPurchaseItemsDto }),
+    ApiResponse({ status: 200, description: 'Items released.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No items, an item sent twice, or a rate missing for a new draft PO.' }),
+    ApiResponse({ status: 404, description: 'An item not found.' }),
+    ApiResponse({
+      status: 409,
+      description: 'A purchase is not open or closed for receiving, or an item cannot be released.',
+    }),
+  );
+}
+
+export function ApiOrderListedItems() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Put released allocations on draft POs',
+      description:
+        "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each purchase's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate). Refused whole when any allocation is not released, is not of a type that orders on purchase orders, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
+    }),
+    ApiBody({ type: OrderPurchaseAllocationsDto }),
+    ApiResponse({ status: 200, description: 'Allocations put on draft purchase orders.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'No allocations, one sent twice, or a rate missing for a new draft PO (Exchange Rate Required).',
+    }),
+    ApiResponse({ status: 404, description: 'An allocation not found.' }),
+    ApiResponse({ status: 409, description: 'An allocation cannot be put on a draft purchase order.' }),
   );
 }

@@ -1,4 +1,4 @@
-import type { GoodsReceiptStatus, InboundDeliverySource } from '@/db/schema';
+import type { GoodsReceiptStatus, InboundDeliverySource, PurchaseRef } from '@/db/schema';
 import type { GoodsReceiptRow } from '../../repositories/goods-receipts.repository';
 
 export class GoodsReceiptDto {
@@ -8,8 +8,7 @@ export class GoodsReceiptDto {
   siteId: string;
   supplierId: string;
   supplierName: string;
-  purchaseId: string | null;
-  purchaseNumber: string | null;
+  purchases: PurchaseRef[];
   receiveWithInvoiceInvoiceId: string | null;
   status: GoodsReceiptStatus;
   isPostable: boolean;
@@ -36,8 +35,7 @@ export class GoodsReceiptDto {
     dto.siteId = row.siteId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
-    dto.purchaseId = row.purchaseId;
-    dto.purchaseNumber = row.purchaseNumber;
+    dto.purchases = row.purchases;
     dto.receiveWithInvoiceInvoiceId = row.receiveWithInvoiceInvoiceId;
     dto.status = row.status;
     dto.isPostable = row.isPostable;

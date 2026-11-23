@@ -1,6 +1,6 @@
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
-import type { PurchaseLeg, PurchaseLegInvoice } from '@/schemas/purchases';
+import type { PurchaseSupplierInvoice } from '@/schemas/purchases';
 import { SupplierInvoiceStatusValues } from '@/schemas/supplier-invoices';
 
 // The purchases feature's root under a workspace
@@ -38,10 +38,19 @@ export function receiveWithInvoicePath(workspace: string, invoice: { id: string;
 export function purchaseInvoicePath(
   workspace: string,
   invoicePath: SupplierInvoicePath,
-  invoice: PurchaseLegInvoice,
-  supplier: Pick<PurchaseLeg, 'supplierId' | 'supplierName'>,
+  invoice: PurchaseSupplierInvoice,
+  supplier: { supplierId: string; supplierName: string },
 ): string {
   return invoice.isReceiveWithInvoice && invoice.status === SupplierInvoiceStatusValues.DRAFT
     ? receiveWithInvoicePath(workspace, invoice)
     : `${workspace}/${invoicePath({ ...invoice, ...supplier })}`;
+}
+
+// A new direct receipt's screen, from the workspace root, for a supplier and, at the legal entity, a site
+export function newDirectReceiptPath(workspace: string, prefill: { supplierId?: string; siteId?: string }): string {
+  const params = new URLSearchParams();
+  if (prefill.supplierId) params.set('supplierId', prefill.supplierId);
+  if (prefill.siteId) params.set('siteId', prefill.siteId);
+  const search = params.toString();
+  return `${purchasesPath(workspace)}/direct-receipts/new${search ? `?${search}` : ''}`;
 }

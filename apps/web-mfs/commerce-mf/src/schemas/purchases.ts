@@ -5,12 +5,7 @@ import { PRIMARY_UNIT_PLACEHOLDER } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptStatus } from './goods-receipts';
-import {
-  type InboundDeliverySource,
-  type InboundDeliveryStatus,
-  noteDatedByExpectedDay,
-  noteDateRefinement,
-} from './inbound-deliveries';
+import type { InboundDeliverySource, InboundDeliveryStatus } from './inbound-deliveries';
 import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
 import type { SiteStockData, SiteStockDisplay, SiteStockTableItemData } from './inventory-items';
 import {
@@ -36,18 +31,14 @@ export const PurchaseItemBucketValues = {
   NOT_ALLOCATED: 'NOT_ALLOCATED',
   NEEDS_QUOTATIONS: 'NEEDS_QUOTATIONS',
   ALLOCATED: 'ALLOCATED',
+  READY: 'READY',
+  ON_DRAFT: 'ON_DRAFT',
   ORDERED: 'ORDERED',
   IN_TRANSIT: 'IN_TRANSIT',
   RECEIVED: 'RECEIVED',
   INVOICED: 'INVOICED',
 } as const;
 export type PurchaseItemBucket = (typeof PurchaseItemBucketValues)[keyof typeof PurchaseItemBucketValues];
-
-export const CancelledQuantityValues = {
-  RETURN: 'RETURN',
-  DROP: 'DROP',
-} as const;
-export type CancelledQuantity = (typeof CancelledQuantityValues)[keyof typeof CancelledQuantityValues];
 
 export const PurchaseStatusValues = {
   OPEN: 'OPEN',
@@ -67,25 +58,30 @@ export const PurchaseTypeValues = {
 } as const;
 export type PurchaseType = (typeof PurchaseTypeValues)[keyof typeof PurchaseTypeValues];
 
-export const PurchaseLegStepValues = {
-  SOURCING: 'SOURCING',
-  APPROVAL: 'APPROVAL',
+// The documents a purchase type's flow walks through, in order
+export const PurchaseFlowStepValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
   SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
   APPROVE_INVOICE: 'APPROVE_INVOICE',
-  CLOSED: 'CLOSED',
 } as const;
-export type PurchaseLegStep = (typeof PurchaseLegStepValues)[keyof typeof PurchaseLegStepValues];
+export type PurchaseFlowStep = (typeof PurchaseFlowStepValues)[keyof typeof PurchaseFlowStepValues];
 
-export const PurchaseLegStatusValues = {
-  OPEN: 'OPEN',
-  CLOSED: 'CLOSED',
-  CANCELLED: 'CANCELLED',
+// Where an allocation stands: the earliest stage it still has quantity in
+export const PurchaseAllocationStateValues = {
+  NOT_ALLOCATED: 'NOT_ALLOCATED',
+  NOT_RELEASED: 'NOT_RELEASED',
+  READY: 'READY',
+  ON_DRAFT: 'ON_DRAFT',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  ORDERED: 'ORDERED',
+  RECEIVED: 'RECEIVED',
+  INVOICED: 'INVOICED',
 } as const;
-export type PurchaseLegStatus = (typeof PurchaseLegStatusValues)[keyof typeof PurchaseLegStatusValues];
+export type PurchaseAllocationState =
+  (typeof PurchaseAllocationStateValues)[keyof typeof PurchaseAllocationStateValues];
 
 export const PurchaseItemSourceValues = {
   MANUAL: 'MANUAL',
@@ -100,28 +96,12 @@ export const PurchaseActionValues = {
   EDIT_ITEMS: 'EDIT_ITEMS',
   REQUEST_QUOTATION: 'REQUEST_QUOTATION',
   EDIT_ALLOCATIONS: 'EDIT_ALLOCATIONS',
-  SUBMIT: 'SUBMIT',
+  RELEASE_ITEMS: 'RELEASE_ITEMS',
   CLOSE: 'CLOSE',
   CANCEL: 'CANCEL',
   DELETE: 'DELETE',
 } as const;
 export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof PurchaseActionValues];
-
-export const PurchaseLegActionValues = {
-  EDIT_ALLOCATIONS: 'EDIT_ALLOCATIONS',
-  SUBMIT: 'SUBMIT',
-  APPROVE: 'APPROVE',
-  REJECT: 'REJECT',
-  CREATE_PURCHASE_ORDER: 'CREATE_PURCHASE_ORDER',
-  CONFIRM_PURCHASE_ORDER: 'CONFIRM_PURCHASE_ORDER',
-  CREATE_INBOUND_DELIVERY: 'CREATE_INBOUND_DELIVERY',
-  CREATE_GOODS_RECEIPT: 'CREATE_GOODS_RECEIPT',
-  RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
-  CREATE_SUPPLIER_INVOICE: 'CREATE_SUPPLIER_INVOICE',
-  CLOSE_SUPPLIER: 'CLOSE_SUPPLIER',
-  CANCEL_SUPPLIER: 'CANCEL_SUPPLIER',
-} as const;
-export type PurchaseLegAction = (typeof PurchaseLegActionValues)[keyof typeof PurchaseLegActionValues];
 
 export const PurchaseFlowStepStateValues = {
   DONE: 'DONE',
@@ -143,7 +123,9 @@ export const purchaseSummaryConfig: Record<PurchaseSummary, { label: string; var
 export const purchaseItemBucketConfig: Record<PurchaseItemBucket, { label: string }> = {
   NOT_ALLOCATED: { label: 'Not allocated' },
   NEEDS_QUOTATIONS: { label: 'Needs quotations' },
-  ALLOCATED: { label: 'Allocated, not ordered' },
+  ALLOCATED: { label: 'Allocated, not released' },
+  READY: { label: 'Released, to order' },
+  ON_DRAFT: { label: 'On a draft PO' },
   ORDERED: { label: 'Ordered' },
   IN_TRANSIT: { label: 'In transit' },
   RECEIVED: { label: 'Received, not invoiced' },
@@ -156,72 +138,81 @@ export const purchaseStatusConfig: Record<PurchaseStatus, { label: string; varia
   CANCELLED: { label: 'Cancelled', variant: 'destructive' },
 };
 
-export const purchaseLegStepConfig: Record<PurchaseLegStep, { label: string }> = {
-  SOURCING: { label: 'Sourcing' },
-  APPROVAL: { label: 'Approval' },
+export const purchaseFlowStepConfig: Record<PurchaseFlowStep, { label: string }> = {
   PURCHASE_ORDER: { label: 'Purchase Order' },
   INBOUND_DELIVERY: { label: 'Inbound Delivery' },
   GOODS_RECEIPT: { label: 'Goods Receipt' },
   RECEIVE_WITH_INVOICE: { label: 'Receive with Invoice' },
   SUPPLIER_INVOICE: { label: 'Supplier Invoice' },
   APPROVE_INVOICE: { label: 'Approve Invoice' },
-  CLOSED: { label: 'Closed' },
 };
+
+export const purchaseAllocationStateConfig: Record<PurchaseAllocationState, { label: string; variant: BadgeVariant }> =
+  {
+    NOT_ALLOCATED: { label: 'Not allocated', variant: 'outline' },
+    NOT_RELEASED: { label: 'Not released', variant: 'outline' },
+    READY: { label: 'Ready', variant: 'secondary' },
+    ON_DRAFT: { label: 'On draft', variant: 'info' },
+    PENDING_APPROVAL: { label: 'Pending approval', variant: 'warning' },
+    ORDERED: { label: 'Ordered', variant: 'info' },
+    RECEIVED: { label: 'Received', variant: 'success' },
+    INVOICED: { label: 'Invoiced', variant: 'success' },
+  };
 
 export const purchaseTypeConfig: Record<
   PurchaseType,
-  { label: string; description: string; steps: PurchaseLegStep[] }
+  { label: string; description: string; steps: PurchaseFlowStep[] }
 > = {
   DIRECT_PURCHASE: {
     label: 'Direct Purchase',
     description: 'The supplier invoice arrives with the goods; the purchase order is created behind it.',
-    steps: [PurchaseLegStepValues.RECEIVE_WITH_INVOICE],
+    steps: [PurchaseFlowStepValues.RECEIVE_WITH_INVOICE],
   },
   DIRECT_RECEIPT: {
     label: 'Receive, Invoice Later',
     description: 'Goods arrive on a delivery challan and the supplier invoice follows later.',
-    steps: [PurchaseLegStepValues.GOODS_RECEIPT, PurchaseLegStepValues.SUPPLIER_INVOICE],
+    steps: [PurchaseFlowStepValues.GOODS_RECEIPT, PurchaseFlowStepValues.SUPPLIER_INVOICE],
   },
   ORDER_INVOICE_WITH_GOODS: {
     label: 'Order, Invoice with Goods',
     description: "You order; the supplier's invoice comes with the goods.",
-    steps: [PurchaseLegStepValues.PURCHASE_ORDER, PurchaseLegStepValues.RECEIVE_WITH_INVOICE],
+    steps: [PurchaseFlowStepValues.PURCHASE_ORDER, PurchaseFlowStepValues.RECEIVE_WITH_INVOICE],
   },
   STANDARD: {
     label: 'Order, Receive, Invoice',
     description: 'Standard three-way match.',
     steps: [
-      PurchaseLegStepValues.PURCHASE_ORDER,
-      PurchaseLegStepValues.GOODS_RECEIPT,
-      PurchaseLegStepValues.SUPPLIER_INVOICE,
+      PurchaseFlowStepValues.PURCHASE_ORDER,
+      PurchaseFlowStepValues.GOODS_RECEIPT,
+      PurchaseFlowStepValues.SUPPLIER_INVOICE,
     ],
   },
   ANNOUNCED: {
     label: 'Order with Inbound Delivery',
     description: 'Each shipment is recorded as an inbound delivery before it arrives.',
     steps: [
-      PurchaseLegStepValues.PURCHASE_ORDER,
-      PurchaseLegStepValues.INBOUND_DELIVERY,
-      PurchaseLegStepValues.GOODS_RECEIPT,
-      PurchaseLegStepValues.SUPPLIER_INVOICE,
+      PurchaseFlowStepValues.PURCHASE_ORDER,
+      PurchaseFlowStepValues.INBOUND_DELIVERY,
+      PurchaseFlowStepValues.GOODS_RECEIPT,
+      PurchaseFlowStepValues.SUPPLIER_INVOICE,
     ],
   },
   PREPAID: {
     label: 'Order, Invoice, Receive',
     description: 'Prepaid or imports — the supplier invoice comes before the goods.',
     steps: [
-      PurchaseLegStepValues.PURCHASE_ORDER,
-      PurchaseLegStepValues.SUPPLIER_INVOICE,
-      PurchaseLegStepValues.GOODS_RECEIPT,
+      PurchaseFlowStepValues.PURCHASE_ORDER,
+      PurchaseFlowStepValues.SUPPLIER_INVOICE,
+      PurchaseFlowStepValues.GOODS_RECEIPT,
     ],
   },
   SELF_INVOICING: {
     label: 'Order, Receive, Self-Invoice',
     description: 'The invoice is drafted from the receipt at purchase order prices.',
     steps: [
-      PurchaseLegStepValues.PURCHASE_ORDER,
-      PurchaseLegStepValues.GOODS_RECEIPT,
-      PurchaseLegStepValues.APPROVE_INVOICE,
+      PurchaseFlowStepValues.PURCHASE_ORDER,
+      PurchaseFlowStepValues.GOODS_RECEIPT,
+      PurchaseFlowStepValues.APPROVE_INVOICE,
     ],
   },
 };
@@ -246,7 +237,7 @@ export interface PurchaseProgress {
 
 export interface PurchaseBlockers {
   enableQuotations: string | null;
-  submit: string | null;
+  release: string | null;
   close: string | null;
   cancel: string | null;
   delete: string | null;
@@ -287,7 +278,8 @@ export interface PurchaseData {
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
-  submittedAt: string | null;
+  receivingClosedAt: string | null;
+  closeReason: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -307,12 +299,15 @@ export interface PurchaseItem {
   sourceId: string | null;
   neededBy: string | null;
   notes: string | null;
+  releasedAt: string | null;
+  releasedBy: string | null;
 }
 
 export interface PurchaseAllocation {
   id: string;
   purchaseItemId: string;
-  purchaseSupplierId: string;
+  supplierId: string;
+  supplierName: string;
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
@@ -326,21 +321,21 @@ export interface PurchaseAllocation {
   schemeFreeQty: number | null;
   hasScheme: boolean;
   freePrimaryQty: number;
-  purchaseOrderId: string | null;
-  purchaseOrderItemId: string | null;
-  openForInboundDeliveryQty: number;
+  state: PurchaseAllocationState;
+  // The POs its schedule lines are on
+  poNumbers: string[];
+  openToOrderPrimaryQty: number;
+  onDraftPrimaryQty: number;
+  orderedPrimaryQty: number;
+  receivedPrimaryQty: number;
+  invoicedPrimaryQty: number;
 }
 
 export interface PurchaseSourcingAllocation extends PurchaseAllocation {
-  supplierId: string;
-  supplierName: string;
-  legStep: PurchaseLegStep;
-  legStatus: PurchaseLegStatus;
   isEditable: boolean;
 }
 
 export interface PurchaseItemSupplierProgress {
-  legId: string;
   supplierId: string;
   supplierName: string;
   allocated: number;
@@ -380,6 +375,8 @@ export interface PurchaseItemTableRow {
   supplierItemsRequired: boolean;
   neededBy: string | null;
   notes: string | null;
+  releasedAt: string | null;
+  releasedBy: string | null;
   display: PurchaseItemProgressDisplay;
 }
 
@@ -415,6 +412,65 @@ export interface PurchaseItemCandidateRow extends Omit<SiteStockTableItemData, '
 
 export type PurchaseItemCandidatesTableResponse = TableResponse<PurchaseItemCandidateRow>;
 
+// One allocation of an item on an Open purchase as the item list shows it, or the item alone while it has none
+export interface PurchaseItemListRow {
+  // The allocation's id, else the purchase item's
+  id: string;
+  purchaseItemId: string;
+  allocationId: string | null;
+  purchaseId: string;
+  purchaseNumber: string;
+  siteId: string;
+  siteName: string;
+  siteCode: string;
+  neededBy: string | null;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  inventoryItemCode: string;
+  categoryName: string;
+  uomSymbol: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  purchaseType: PurchaseType | null;
+  currencyCode: string | null;
+  state: PurchaseAllocationState;
+  poNumbers: string[];
+  released: boolean;
+  fullyAllocated: boolean;
+  itemPrimaryQty: number;
+  allocatedPrimaryQty: number;
+  openToOrderPrimaryQty: number;
+  onDraftPrimaryQty: number;
+  orderedPrimaryQty: number;
+  inTransitPrimaryQty: number;
+  receivedPrimaryQty: number;
+  invoicedPrimaryQty: number;
+  display: Record<
+    | 'itemPrimaryQty'
+    | 'allocatedPrimaryQty'
+    | 'openToOrderPrimaryQty'
+    | 'onDraftPrimaryQty'
+    | 'orderedPrimaryQty'
+    | 'inTransitPrimaryQty'
+    | 'receivedPrimaryQty'
+    | 'invoicedPrimaryQty',
+    DisplayQuantity | null
+  >;
+  stock: SiteStockData;
+}
+
+export type PurchaseItemListTableResponse = TableResponse<PurchaseItemListRow>;
+
+export interface OrderListedPurchaseItemsPayload {
+  allocationIds: string[];
+  exchangeRates?: PurchaseExchangeRate[];
+}
+
+export interface ReleaseListedPurchaseItemsPayload {
+  purchaseItemIds: string[];
+  exchangeRates?: PurchaseExchangeRate[];
+}
+
 export interface BulkRemovePurchaseItemsPayload {
   id: string;
   // The purchase items to remove
@@ -433,14 +489,7 @@ export interface CreatedPurchaseItems {
 
 export type PurchaseItemFacets = Record<PurchaseItemBucket | 'ALL', number>;
 
-export interface PurchaseLegRejection {
-  reason: string;
-  actorId: string | null;
-  actorName: string | null;
-  at: string;
-}
-
-export interface PurchaseLegPurchaseOrder {
+export interface PurchaseSupplierPurchaseOrder {
   id: string;
   poNumber: string;
   status: PurchaseOrderStatus;
@@ -449,7 +498,7 @@ export interface PurchaseLegPurchaseOrder {
   currencyCode: string;
 }
 
-export interface PurchaseLegDelivery {
+export interface PurchaseSupplierDelivery {
   id: string;
   deliveryNumber: string;
   status: InboundDeliveryStatus;
@@ -458,14 +507,14 @@ export interface PurchaseLegDelivery {
   receiptDraftId: string | null;
 }
 
-export interface PurchaseLegReceipt {
+export interface PurchaseSupplierReceipt {
   id: string;
   grNumber: string;
   status: GoodsReceiptStatus;
   receivedDate: string;
 }
 
-export interface PurchaseLegInvoice {
+export interface PurchaseSupplierInvoice {
   id: string;
   invoiceNumber: string;
   status: SupplierInvoiceStatus;
@@ -473,18 +522,11 @@ export interface PurchaseLegInvoice {
   isReceiveWithInvoice: boolean;
 }
 
-export interface PurchaseLegDocuments {
-  purchaseOrders: PurchaseLegPurchaseOrder[];
-  deliveries: PurchaseLegDelivery[];
-  receipts: PurchaseLegReceipt[];
-  invoices: PurchaseLegInvoice[];
-}
-
-export interface PurchaseLegProgress {
-  duePrimaryQty: number;
-  orderedPrimaryQty: number;
-  receivedPrimaryQty: number;
-  invoicedPrimaryQty: number;
+export interface PurchaseSupplierDocumentList {
+  purchaseOrders: PurchaseSupplierPurchaseOrder[];
+  deliveries: PurchaseSupplierDelivery[];
+  receipts: PurchaseSupplierReceipt[];
+  invoices: PurchaseSupplierInvoice[];
 }
 
 export interface PurchaseRef {
@@ -492,52 +534,26 @@ export interface PurchaseRef {
   purchaseNumber: string;
 }
 
-export interface PurchaseLeg {
-  id: string;
+export interface PurchaseSupplierDocuments {
   supplierId: string;
   supplierName: string;
-  supplierEnrollmentId: string;
-  type: PurchaseType;
-  approvalEnabled: boolean;
-  approvalThreshold: CurrencyValue;
-  qualityCheckEnabled: boolean;
-  step: PurchaseLegStep;
-  status: PurchaseLegStatus;
-  approverUserIds: string[];
-  approverNames: string[];
-  approvedBy: string | null;
-  approvedByName: string | null;
-  approvedAt: string | null;
-  submittedAt: string | null;
+  documents: PurchaseSupplierDocumentList;
+}
+
+// One supplier a purchase's items are allocated to: what it sources and how far its allocations got, in the items'
+// primary units, with the POs they are on
+export interface PurchaseSupplierSummary {
+  supplierId: string;
+  supplierName: string;
+  itemCount: number;
   sourcedTotal: CurrencyValue;
   hasUnpricedAllocations: boolean;
-  rejection: PurchaseLegRejection | null;
-  closeReason: string | null;
-  receivingClosedAt: string | null;
-  cancelledAt: string | null;
-  cancelReason: string | null;
-  lineCount: number;
-  allocations: PurchaseAllocation[];
-  documents: PurchaseLegDocuments;
-  progress: PurchaseLegProgress;
-  availableActions: PurchaseLegAction[];
-  blockers: { cancel: string | null; close: string | null; order: string | null };
-}
-
-export type PurchaseLegsTableResponse = TableResponse<PurchaseLeg>;
-
-export interface PurchaseLegCount {
-  step: PurchaseLegStep;
-  status: PurchaseLegStatus;
-  count: number;
-  lineCount: number;
-}
-
-export interface PurchaseSupplierDocuments {
-  legId: string;
-  supplierId: string;
-  supplierName: string;
-  documents: PurchaseLegDocuments;
+  allocatedPrimaryQty: number;
+  onDraftPrimaryQty: number;
+  orderedPrimaryQty: number;
+  receivedPrimaryQty: number;
+  invoicedPrimaryQty: number;
+  purchaseOrders: PurchaseSupplierPurchaseOrder[];
 }
 
 export interface PurchaseQuotationItem {
@@ -611,11 +627,10 @@ export interface PurchaseItemProgressSummary {
 }
 
 export interface PurchaseItemAllocationRow extends PurchaseSourcingAllocation {
-  poNumber: string | null;
-  poStatus: PurchaseOrderStatus | null;
-  receivedPrimaryQty: number | null;
-  invoicedPrimaryQty: number | null;
-  display: Record<'primaryUomQty' | 'receivedPrimaryQty' | 'invoicedPrimaryQty', DisplayQuantity | null>;
+  display: Record<
+    'primaryUomQty' | 'orderedPrimaryQty' | 'receivedPrimaryQty' | 'invoicedPrimaryQty',
+    DisplayQuantity | null
+  >;
 }
 export type PurchaseItemAllocationsTableResponse = TableResponse<PurchaseItemAllocationRow>;
 
@@ -693,8 +708,8 @@ export interface PurchaseItemComparison {
 
 export type PurchaseItemComparisonTableResponse = TableResponse<PurchaseItemComparison>;
 
-export interface PurchaseLegFlowStep {
-  step: PurchaseLegStep;
+export interface PurchaseFlowChip {
+  step: PurchaseFlowStep;
   state: PurchaseFlowStepState;
 }
 
@@ -809,70 +824,45 @@ export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
   schemeFreeQty?: number | null;
 }
 
-export interface PurchaseLegRef {
-  id: string;
-  legId: string;
-}
-
-export interface RejectPurchaseLegPayload extends PurchaseLegRef {
-  reason: string;
-}
-
-export interface PurchaseLegExchangeRate {
+export interface PurchaseExchangeRate {
   currencyCode: string;
   rate: number;
 }
 
-export interface CreatePurchaseLegPurchaseOrdersPayload extends PurchaseLegRef {
-  orderDate: string;
-  exchangeRates?: PurchaseLegExchangeRate[];
-  expectedDeliveryDate?: string;
+export interface PurchaseItemIdsPayload {
+  id: string;
+  itemIds: string[];
 }
 
-export interface CreatedPurchaseLegPurchaseOrders {
-  purchaseOrderIds: string[];
+export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
+  // One rate per foreign currency a new draft PO is made in
+  exchangeRates?: PurchaseExchangeRate[];
 }
 
-export interface ConfirmPurchaseLegPurchaseOrderPayload extends PurchaseLegRef {
-  purchaseOrderId: string;
+// A draft PO a release joins (or makes, when new) for a supplier in a currency, with the items it takes
+export interface PurchaseReleaseDraft {
+  supplierId: string;
+  supplierName: string;
+  currencyCode: string;
+  purchaseOrderId: string | null;
+  poNumber: string | null;
+  isNew: boolean;
+  needsRate: boolean;
+  itemIds: string[];
 }
 
-export interface PurchaseLegInboundDeliveryLine {
-  purchaseOrderItemId: string;
-  quantity: number;
+export interface PurchaseReleaseBlocker {
+  itemId: string;
+  problems: string[];
 }
 
-export interface CreatePurchaseLegInboundDeliveryPayload extends PurchaseLegRef {
-  expectedDeliveryDate: string;
-  carrier?: string;
-  trackingNumber?: string;
-  supplierDeliveryNoteNumber?: string;
-  supplierDeliveryNoteDate?: string;
-  lines: PurchaseLegInboundDeliveryLine[];
-}
-
-export interface CreatedPurchaseLegInboundDelivery {
-  inboundDeliveryId: string;
-}
-
-export interface CreatePurchaseLegGoodsReceiptPayload extends PurchaseLegRef {
-  inboundDeliveryId?: string;
-  receivedDate: string;
-  supplierDeliveryNoteNumber?: string;
-  supplierDeliveryNoteDate?: string;
-}
-
-export interface CreatedPurchaseLegGoodsReceipt {
-  goodsReceiptId: string;
-}
-
-export interface ClosePurchaseLegPayload extends PurchaseLegRef {
-  reason?: string;
-}
-
-export interface CancelPurchaseLegPayload extends PurchaseLegRef {
-  quantity: CancelledQuantity;
-  reason: string;
+export interface PurchaseReleasePreview {
+  drafts: PurchaseReleaseDraft[];
+  // The currencies a new draft is made in that need a rate to the legal entity's currency
+  ratesNeeded: string[];
+  // Items of suppliers received directly: released, they wait for a direct receipt or a Receive with Invoice
+  waitingItemIds: string[];
+  blockers: PurchaseReleaseBlocker[];
 }
 
 export interface ClosePurchasePayload {
@@ -1003,87 +993,23 @@ export function requireForeignRate(
   ctx.addIssue({ code: 'custom', path: ['exchangeRate'], message: 'Exchange rate is required' });
 }
 
-// One rate per currency the leg's allocations are priced in other than the legal entity's
-export const purchaseLegPurchaseOrdersSchema = z.object({
-  orderDate: requiredDate('Order date is required'),
-  exchangeRates: z.array(
-    z.object({
-      currencyCode: z.string(),
-      rate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
-    }),
-  ),
-  expectedDeliveryDate: z.string().nullish(),
-});
+// One rate to the legal entity's currency per foreign currency a release or a receipt orders in
+export const purchaseExchangeRatesShape = z.array(
+  z.object({
+    currencyCode: z.string(),
+    rate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
+  }),
+);
 
-export type PurchaseLegPurchaseOrdersFormData = z.infer<typeof purchaseLegPurchaseOrdersSchema>;
+export const releasePurchaseItemsSchema = z.object({ exchangeRates: purchaseExchangeRatesShape });
 
-const deliveryNoteShape = {
-  supplierDeliveryNoteNumber: z.string().max(100, 'At most 100 characters'),
-  supplierDeliveryNoteDate: z.string().nullish(),
-};
-
-// `findOpenQty` resolves what is still open for inbound delivery of an order line, so no line delivers more than that
-export function buildPurchaseLegInboundDeliverySchema(
-  findOpenQty: (purchaseOrderItemId: string) => number | undefined,
-) {
-  return z
-    .object({
-      expectedDeliveryDate: requiredDate('Expected delivery date is required'),
-      carrier: z.string().max(100, 'At most 100 characters'),
-      trackingNumber: z.string().max(100, 'At most 100 characters'),
-      ...deliveryNoteShape,
-      lines: z
-        .array(
-          z.object({
-            purchaseOrderItemId: z.uuid('Purchase order line is required'),
-            quantity: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
-          }),
-        )
-        .min(1, 'Add at least one line')
-        .superRefine((lines, ctx) => {
-          lines.forEach((line, index) => {
-            const openQty = findOpenQty(line.purchaseOrderItemId);
-            if (openQty === undefined || line.quantity <= openQty) return;
-            ctx.addIssue({
-              code: 'custom',
-              path: [index, 'quantity'],
-              message: `Cannot exceed what is still open for inbound delivery (${openQty}).`,
-            });
-          });
-        }),
-    })
-    .refine(noteDatedByExpectedDay, noteDateRefinement);
-}
-
-export type PurchaseLegInboundDeliveryFormData = z.infer<ReturnType<typeof buildPurchaseLegInboundDeliverySchema>>;
-
-// An inbound-delivery leg receives only against one of its deliveries; the others may also receive without one
-export function buildPurchaseLegGoodsReceiptSchema({ deliveryRequired }: { deliveryRequired: boolean }) {
-  return z.object({
-    inboundDeliveryId: deliveryRequired ? z.uuid('Delivery is required') : z.uuid().optional(),
-    receivedDate: requiredDate('Received date is required'),
-    ...deliveryNoteShape,
-  });
-}
-
-export type PurchaseLegGoodsReceiptFormData = z.infer<ReturnType<typeof buildPurchaseLegGoodsReceiptSchema>>;
+export type ReleasePurchaseItemsFormData = z.infer<typeof releasePurchaseItemsSchema>;
 
 export const purchaseCloseReasonSchema = z.object({
   reason: z.string().max(1000, 'Reason must be at most 1000 characters'),
 });
 
 export type PurchaseCloseReasonFormData = z.infer<typeof purchaseCloseReasonSchema>;
-
-export const cancelPurchaseLegSchema = z.object({
-  quantity: z.enum(Object.values(CancelledQuantityValues) as [CancelledQuantity, ...CancelledQuantity[]]),
-  reason: z
-    .string({ error: 'Reason is required' })
-    .trim()
-    .min(1, 'Reason is required')
-    .max(1000, 'Reason must be at most 1000 characters'),
-});
-
-export type CancelPurchaseLegFormData = z.infer<typeof cancelPurchaseLegSchema>;
 
 // The supplier invoice header of a supplier; the exchange rate is asked only for a currency other than the legal entity's
 export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: string }) {

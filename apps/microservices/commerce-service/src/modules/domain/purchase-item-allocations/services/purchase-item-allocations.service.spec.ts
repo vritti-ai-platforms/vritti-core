@@ -13,9 +13,11 @@ const context = (overrides: Partial<AllocationContext> = {}): AllocationContext 
     purchaseNumber: 'PUR-202611-0001',
     status: 'OPEN',
     quotationsRequired: false,
+    receivingClosedAt: null,
   },
-  leg: { id: 'leg-1', step: 'SOURCING', status: 'OPEN', allowsUnpriced: false },
-  purchaseItemId: 'pi-1',
+  item: { id: 'pi-1', releasedAt: null },
+  supplierId: 'sup-1',
+  allowsUnpriced: false,
   supplierCurrencies: ['INR', 'USD'],
   ...overrides,
 });
@@ -24,7 +26,7 @@ const allocation = (overrides: Partial<PurchaseItemAllocation> = {}): PurchaseIt
   ({
     id: 'alloc-1',
     purchaseItemId: 'pi-1',
-    purchaseSupplierId: 'leg-1',
+    supplierId: 'sup-1',
     supplierQuotationItemId: 'sqi-1',
     uomId: 'uom-strip',
     uomQty: 10,
@@ -52,8 +54,7 @@ function setup(existing?: PurchaseItemAllocation) {
     create: jest.fn().mockImplementation((row) => Promise.resolve({ id: 'alloc-new', ...row })),
     update: jest.fn(),
     delete: jest.fn(),
-    countByLeg: jest.fn().mockResolvedValue(0),
-    findForItemAndLeg: jest.fn().mockResolvedValue(existing),
+    findForItemAndSupplier: jest.fn().mockResolvedValue(existing),
   };
   const service = new PurchaseItemAllocationsDomainService(
     repository as unknown as PurchaseItemAllocationsDomainRepository,
@@ -95,7 +96,7 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
     );
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        purchaseSupplierId: 'leg-1',
+        supplierId: 'sup-1',
         currencyCode: 'INR',
         unitPrice: 1250n,
         hasScheme: true,
@@ -104,13 +105,13 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
     );
   });
 
-  it('leaves the price out only for a leg its supplier invoice prices', async () => {
+  it('leaves the price out only for a supplier its invoice prices', async () => {
     const unpriced = { ...entered, unitPrice: undefined };
     const quantity = { uomQty: 18, primaryUomQty: 180 };
     await expect(setup().service.create(context(), unpriced, quantity, 'INR')).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Unit Price Required' }),
     });
-    const direct = context({ leg: { id: 'leg-1', step: 'SOURCING', status: 'OPEN', allowsUnpriced: true } });
+    const direct = context({ allowsUnpriced: true });
     const { service, repository } = setup();
     await service.create(direct, unpriced, quantity, 'INR');
     expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }));
@@ -125,7 +126,7 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Incomplete Scheme' }) });
   });
 
-  it('refuses a second allocation of the item to the same leg', async () => {
+  it('refuses a second allocation of the item to the same supplier', async () => {
     const { service } = setup(allocation());
     await expect(service.create(context(), entered, { uomQty: 18, primaryUomQty: 180 }, 'INR')).rejects.toBeInstanceOf(
       ConflictException,
@@ -134,9 +135,9 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
 });
 
 describe('PurchaseItemAllocationsDomainService locking', () => {
-  it('locks the allocations of a leg once it is submitted', async () => {
+  it('locks the allocations of an item once it is released', async () => {
     const { service, repository } = setup();
-    const approved = context({ leg: { id: 'leg-1', step: 'PURCHASE_ORDER', status: 'OPEN', allowsUnpriced: false } });
+    const approved = context({ item: { id: 'pi-1', releasedAt: new Date() } });
     await expect(service.remove(approved, allocation())).rejects.toBeInstanceOf(ConflictException);
     await expect(
       service.update(
@@ -149,10 +150,26 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
     expect(repository.delete).not.toHaveBeenCalled();
   });
 
-  it("keeps a leg in sourcing editable however far the purchase's other suppliers are", async () => {
+  it("keeps an unreleased item editable however far the purchase's other items are", async () => {
     const { service, repository } = setup();
-    await expect(service.remove(context(), allocation())).resolves.toBe(0);
+    await service.remove(context(), allocation());
     expect(repository.delete).toHaveBeenCalledWith('alloc-1');
+  });
+
+  it('refuses allocation changes once the purchase is closed for receiving', async () => {
+    const { service } = setup();
+    const closed = context({ purchase: { ...context().purchase, receivingClosedAt: new Date() } });
+    await expect(service.remove(closed, allocation())).rejects.toMatchObject({
+      response: expect.objectContaining({ detail: expect.stringMatching(/closed for receiving/) }),
+    });
+  });
+
+  it('reports editability from the purchase and the item release', () => {
+    const { service } = setup();
+    const { purchase } = context();
+    expect(service.isEditable(purchase, { releasedAt: null })).toBe(true);
+    expect(service.isEditable(purchase, { releasedAt: new Date() })).toBe(false);
+    expect(service.isEditable({ ...purchase, status: 'COMPLETED' }, { releasedAt: null })).toBe(false);
   });
 
   it('refuses allocation changes once the purchase is no longer open', async () => {
@@ -180,7 +197,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
 
   it('clears the price and the scheme with nulls, leaving the quotation line', async () => {
     const { service, repository } = setup();
-    const direct = context({ leg: { id: 'leg-1', step: 'SOURCING', status: 'OPEN', allowsUnpriced: true } });
+    const direct = context({ allowsUnpriced: true });
     await service.update(
       direct,
       allocation({ schemeBuyQty: 9, schemeFreeQty: 1, hasScheme: true }),
@@ -210,20 +227,10 @@ describe('PurchaseItemAllocationsDomainService sourcing totals', () => {
   });
 
   it('totals unit price × quantity in the allocations’ one currency', () => {
-    expect(service.summarize([priced(1250n, 3), priced(999n, 1.5)])).toEqual({
-      currencyCodes: ['INR'],
-      total: 5249n,
-      unpricedCount: 0,
-    });
     expect(service.sourcedTotal([priced(1250n, 2)], 'OMR')).toEqual({
       sourcedTotal: { currency: 'INR', value: '25.00' },
       hasUnpricedAllocations: false,
     });
-  });
-
-  it('has no total with an unpriced allocation or more than one currency', () => {
-    expect(service.summarize([priced(1250n, 3), priced(null, 1)]).total).toBeNull();
-    expect(service.summarize([priced(1250n, 3), priced(100n, 1, 'USD')]).total).toBeNull();
   });
 
   it('shows the priced allocations’ total and flags the unpriced ones, zero across currencies', () => {
@@ -238,11 +245,20 @@ describe('PurchaseItemAllocationsDomainService sourcing totals', () => {
     expect(service.sourcedTotal([priced(1250n, 2), priced(100n, 1, 'USD')], 'OMR').sourcedTotal.value).toBe('0.00');
   });
 
-  it('totals zero in the fallback currency for a leg without allocations', () => {
+  it('totals zero in the fallback currency for a supplier without allocations', () => {
     expect(service.sourcedTotal([], 'OMR')).toEqual({
       sourcedTotal: { currency: 'OMR', value: '0.000' },
       hasUnpricedAllocations: false,
     });
+  });
+});
+
+describe('PurchaseItemAllocationsDomainService.openToOrder', () => {
+  const { service } = setup();
+
+  it('is what the allocation holds beyond its live schedule lines, never below zero', () => {
+    expect(service.openToOrder({ primaryUomQty: 100, scheduledPrimaryQty: 30 }).toNumber()).toBe(70);
+    expect(service.openToOrder({ primaryUomQty: 100, scheduledPrimaryQty: 120 }).toNumber()).toBe(0);
   });
 });
 

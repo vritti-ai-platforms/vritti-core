@@ -13,10 +13,9 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
 import { purchaseItems } from './purchase-items';
-import { purchaseOrderItems } from './purchase-orders';
-import { purchaseSuppliers } from './purchase-suppliers';
 import { purchases } from './purchases';
 import { supplierQuotationItems } from './supplier-quotations';
+import { suppliers } from './suppliers';
 import { uom } from './uom';
 import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
@@ -28,9 +27,9 @@ export const purchaseItemAllocations = commerceSchema.table(
     purchaseItemId: uuid('purchase_item_id')
       .notNull()
       .references(() => purchaseItems.id, { onDelete: 'cascade' }),
-    purchaseSupplierId: uuid('purchase_supplier_id')
+    supplierId: uuid('supplier_id')
       .notNull()
-      .references(() => purchaseSuppliers.id, { onDelete: 'cascade' }),
+      .references(() => suppliers.id, { onDelete: 'restrict' }),
     supplierQuotationItemId: uuid('supplier_quotation_item_id').references(() => supplierQuotationItems.id, {
       onDelete: 'restrict',
     }),
@@ -45,9 +44,6 @@ export const purchaseItemAllocations = commerceSchema.table(
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
     hasScheme: boolean('has_scheme').notNull().default(false),
     freePrimaryQty: decimal('free_primary_qty', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
-    purchaseOrderItemId: uuid('purchase_order_item_id').references(() => purchaseOrderItems.id, {
-      onDelete: 'restrict',
-    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -55,9 +51,8 @@ export const purchaseItemAllocations = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    unique('uq_purchase_item_allocations_item_supplier').on(table.purchaseItemId, table.purchaseSupplierId),
-    unique('uq_purchase_item_allocations_po_item').on(table.purchaseOrderItemId),
-    index('idx_purchase_item_allocations_supplier').on(table.purchaseSupplierId),
+    unique('uq_purchase_item_allocations_item_supplier').on(table.purchaseItemId, table.supplierId),
+    index('idx_purchase_item_allocations_supplier').on(table.supplierId),
     index('idx_purchase_item_allocations_quotation_item').on(table.supplierQuotationItemId),
     check('purchase_item_allocations_qty_chk', sql`${table.uomQty} > 0 AND ${table.primaryUomQty} > 0`),
     check(

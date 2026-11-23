@@ -2,20 +2,23 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, asc, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
+  allocationRowBucketCondition,
   inventoryItems,
   type Purchase,
   type PurchaseItem,
   type PurchaseItemBucket,
   PurchaseItemBucketValues,
   PurchaseStatusValues,
+  purchaseItemAllocations,
   purchaseItemBucketCondition,
   purchaseItemDocuments,
   purchaseItemProgress,
   purchaseItems,
+  purchases,
 } from '@/db/schema';
 import { PurchaseItemDto } from '../dto/entity/purchase-item.dto';
 import type { PurchaseItemFacets } from '../dto/entity/purchase-item-table-row.dto';
@@ -23,6 +26,7 @@ import type { PurchaseItemFieldsDto } from '../dto/request/purchase-item-fields.
 import type { UpdatePurchaseItemDto } from '../dto/request/update-purchase-item.dto';
 import {
   type PurchaseItemDocumentRow,
+  type PurchaseItemListRow,
   type PurchaseItemRow,
   PurchaseItemsDomainRepository,
   type PurchaseItemTableRow,
@@ -40,6 +44,23 @@ export class PurchaseItemsDomainService {
   private static readonly SEARCH_FIELD_MAP: FieldMap = {
     inventoryItemName: { column: inventoryItems.name, type: 'string' },
     inventoryItemCode: { column: inventoryItems.sku, type: 'string' },
+  };
+
+  private static readonly ITEM_LIST_FIELD_MAP: FieldMap = {
+    bucket: {
+      expression: (value) => allocationRowBucketCondition(String(value) as PurchaseItemBucket),
+      type: 'string',
+    },
+    siteId: { column: purchases.siteId, type: 'string' },
+    supplierId: { column: purchaseItemAllocations.supplierId, type: 'string' },
+    categoryId: { column: inventoryItems.categoryId, type: 'string' },
+    neededBy: { column: purchaseItems.neededBy, type: 'string' },
+    inventoryItemName: { column: inventoryItems.name, type: 'string' },
+  };
+
+  private static readonly ITEM_LIST_SEARCH_FIELD_MAP: FieldMap = {
+    ...PurchaseItemsDomainService.SEARCH_FIELD_MAP,
+    purchaseNumber: { column: purchases.purchaseNumber, type: 'string' },
   };
 
   constructor(private readonly repository: PurchaseItemsDomainRepository) {}
@@ -99,11 +120,19 @@ export class PurchaseItemsDomainService {
     return items;
   }
 
-  // Changes a purchase item's quantity, never below what is already allocated, needed-by date or note; null clears the
-  // date or note; the quantity's field message names the allocated amount as {{qty:<primary>}} for the quantity field
-  // to show in the unit being entered
+  // Changes a purchase item's quantity, never below what is already allocated nor once it is released, needed-by date or
+  // note; null clears the date or note; the quantity's field message names the allocated amount as {{qty:<primary>}}
+  // for the quantity field to show in the unit being entered
   async update(purchase: ItemsPurchase, item: PurchaseItemRow, dto: UpdatePurchaseItemDto): Promise<void> {
     this.isPurchaseOpen(purchase);
+    const isQtyChange = dto.primaryQty !== undefined && !new Decimal(dto.primaryQty).eq(item.primaryQty);
+    if (isQtyChange && item.releasedAt !== null) {
+      throw new ConflictException({
+        label: 'Item Released',
+        detail: `${item.inventoryItemName} is released for ordering; unrelease it to change its quantity.`,
+        errors: [{ field: 'primaryQty', message: 'Released for ordering' }],
+      });
+    }
     if (dto.primaryQty !== undefined && new Decimal(dto.primaryQty).lt(item.allocatedPrimaryQty)) {
       throw new ConflictException({
         label: 'Below Allocated',
@@ -117,6 +146,22 @@ export class PurchaseItemsDomainService {
       notes: dto.notes,
     });
     this.logger.log(`Updated item ${item.id} on purchase ${purchase.purchaseNumber}`);
+  }
+
+  // Stamps the given items of an open purchase released for ordering by the user, in the caller's transaction; the caller
+  // has checked each one can be ordered
+  async release(purchase: ItemsPurchase, itemIds: string[], userId: string | null): Promise<void> {
+    this.isPurchaseOpen(purchase);
+    await this.repository.setReleased(purchase.id, itemIds, { at: new Date(), by: userId });
+    this.logger.log(`Released ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`);
+  }
+
+  // Clears the release of the given items of an open purchase, in the caller's transaction; the caller has taken them off
+  // their draft POs
+  async unrelease(purchase: ItemsPurchase, itemIds: string[]): Promise<void> {
+    this.isPurchaseOpen(purchase);
+    await this.repository.setReleased(purchase.id, itemIds, null);
+    this.logger.log(`Unreleased ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`);
   }
 
   // Returns one page of a purchase's items with how far each has got, filtered by the bucket the table is on
@@ -177,6 +222,32 @@ export class PurchaseItemsDomainService {
     });
   }
 
+  // Returns one page of the item list — the allocations of items on Open purchases, an item without one as its own row —
+  // narrowed by bucket, site, supplier and category and searched by item name, code or purchase number; soonest needed
+  // first unless the table sorts it
+  findItemListForTable(state: TableState): Promise<{ result: PurchaseItemListRow[]; count: number }> {
+    const fieldMap = PurchaseItemsDomainService.ITEM_LIST_FIELD_MAP;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
+    const { limit = 50, offset = 0 } = state.pagination;
+    return this.repository.findForItemList({
+      where: and(
+        FilterProcessor.buildWhere(state.filters, fieldMap),
+        FilterProcessor.buildSearch(state.search, PurchaseItemsDomainService.ITEM_LIST_SEARCH_FIELD_MAP),
+      ),
+      orderBy:
+        orderBy.length > 0
+          ? orderBy
+          : [
+              sql`${purchaseItems.neededBy} asc nulls last`,
+              asc(inventoryItems.name),
+              asc(purchases.purchaseNumber),
+              asc(purchaseItemAllocations.id),
+            ],
+      limit,
+      offset,
+    });
+  }
+
   // Counts a purchase's items in each bucket of the items table
   findFacets(purchase: QuotedPurchase, scope: QuotingScope): Promise<PurchaseItemFacets> {
     const quoting = { required: purchase.quotationsRequired, minimum: purchase.minQuotations, ...scope };
@@ -196,8 +267,8 @@ export class PurchaseItemsDomainService {
     return this.repository.findByPurchaseId(purchaseId);
   }
 
-  // Lowers the requested quantity of the given items by what a cancelled supplier had of them, removing an item left with
-  // nothing, in the caller's transaction
+  // Lowers the requested quantity of the given items by the given amounts, removing an item left with nothing, in the
+  // caller's transaction
   async lowerBy(purchaseId: string, drops: { itemId: string; primaryQty: number }[]): Promise<void> {
     const items = await this.repository.findDetailsOnPurchase(
       purchaseId,
@@ -216,25 +287,17 @@ export class PurchaseItemsDomainService {
     );
   }
 
-  // Lowers every item of a closing purchase to what is allocated of it, removing items with nothing allocated, in the
-  // caller's transaction
-  async lowerToAllocated(purchaseId: string): Promise<void> {
-    const short = (await this.repository.findByPurchaseId(purchaseId)).filter((item) =>
-      new Decimal(item.allocatedPrimaryQty).lt(item.primaryQty),
-    );
-    await this.repository.deleteByIds(
-      short.filter((item) => new Decimal(item.allocatedPrimaryQty).lte(0)).map((item) => item.id),
-    );
-    await this.repository.updateQuantities(
-      short
-        .filter((item) => new Decimal(item.allocatedPrimaryQty).gt(0))
-        .map((item) => ({ id: item.id, primaryQty: new Decimal(item.allocatedPrimaryQty).toNumber() })),
-    );
-  }
-
-  // Whether some item of a purchase still has quantity no supplier is allocated
-  hasUnallocated(purchaseId: string): Promise<boolean> {
-    return this.repository.hasUnallocated(purchaseId);
+  // Lowers every item of a closing purchase to what its allocations' schedule lines still hold on POs, removing an item
+  // nothing of which is ordered once none of its allocations is left, in the caller's transaction
+  async lowerToOrdered(purchaseId: string): Promise<void> {
+    const items = await this.repository.findOrderedQuantities(purchaseId);
+    const drops = items.flatMap((item) => {
+      const ordered = new Decimal(item.orderedPrimaryQty);
+      if (ordered.gte(item.primaryQty)) return [];
+      if (ordered.lte(0) && item.hasAllocations) return [];
+      return [{ itemId: item.id, primaryQty: new Decimal(item.primaryQty).minus(ordered).toNumber() }];
+    });
+    await this.lowerBy(purchaseId, drops);
   }
 
   // Returns the inventory items of a purchase still to allocate
@@ -248,7 +311,7 @@ export class PurchaseItemsDomainService {
     if (new Decimal(item.allocatedPrimaryQty).gt(0)) {
       throw new ConflictException({
         label: 'Item Allocated',
-        detail: `${item.inventoryItemName} is allocated to a supplier; lower its quantity or cancel that supplier instead.`,
+        detail: `${item.inventoryItemName} is allocated to a supplier; remove its allocations first.`,
       });
     }
     await this.repository.delete(item.id);

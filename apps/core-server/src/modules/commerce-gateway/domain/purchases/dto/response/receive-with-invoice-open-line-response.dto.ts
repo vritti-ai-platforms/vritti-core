@@ -3,20 +3,43 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { PURCHASE_TYPES, type PurchaseType } from '../../constants/purchase.constants';
 
 export class ReceiveWithInvoiceOpenLineResponseDto {
-  @ApiProperty({ description: 'Allocation still open to receive and invoice' })
-  allocationId: string;
+  @ApiPropertyOptional({
+    description: 'Released direct purchase allocation still open to receive and invoice; null for an order line',
+    type: String,
+    nullable: true,
+  })
+  allocationId: string | null;
 
-  @ApiProperty({ description: 'Purchase the allocation belongs to' })
-  purchaseId: string;
+  @ApiPropertyOptional({
+    description: 'Confirmed PO line of an order invoiced with the goods still open; null for an allocation',
+    type: String,
+    nullable: true,
+  })
+  purchaseOrderItemId: string | null;
 
-  @ApiProperty({ description: 'Number of that purchase', example: 'PUR-202611-0001' })
-  purchaseNumber: string;
+  @ApiPropertyOptional({ description: 'Purchase order of that line', type: String, nullable: true })
+  purchaseOrderId: string | null;
 
-  @ApiProperty({ description: 'Leg the allocation belongs to' })
-  purchaseSupplierId: string;
+  @ApiPropertyOptional({ description: 'Number of that purchase order', type: String, nullable: true })
+  poNumber: string | null;
 
-  @ApiProperty({ description: "The leg's purchase type", enum: PURCHASE_TYPES })
-  legType: PurchaseType;
+  @ApiPropertyOptional({
+    description: 'Purchase the allocation belongs to; null for an order line',
+    type: String,
+    nullable: true,
+  })
+  purchaseId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Number of that purchase',
+    type: String,
+    nullable: true,
+    example: 'PUR-202611-0001',
+  })
+  purchaseNumber: string | null;
+
+  @ApiProperty({ description: 'Purchase type of the allocation or purchase order', enum: PURCHASE_TYPES })
+  purchaseType: PurchaseType;
 
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;
@@ -27,7 +50,7 @@ export class ReceiveWithInvoiceOpenLineResponseDto {
   @ApiProperty({ description: 'Whether a batch number and expiry are required' })
   isLotTracked: boolean;
 
-  @ApiProperty({ description: "The allocation's unit" })
+  @ApiProperty({ description: "The allocation's or order line's unit" })
   uomId: string;
 
   @ApiProperty({ description: 'Symbol of that unit' })
@@ -36,34 +59,27 @@ export class ReceiveWithInvoiceOpenLineResponseDto {
   @ApiProperty({ description: "Symbol of the item's primary unit" })
   primaryUomSymbol: string;
 
-  @ApiProperty({ description: "Quantity allocated, in the allocation's unit" })
-  allocatedQty: number;
+  @ApiProperty({ description: 'Quantity allocated or due on the order line, in that unit' })
+  orderedQty: number;
 
-  @ApiProperty({ description: "Quantity already received, in the allocation's unit" })
+  @ApiProperty({ description: 'Quantity already received, in that unit' })
   receivedQty: number;
 
-  @ApiProperty({ description: "Quantity still open, in the allocation's unit" })
+  @ApiProperty({ description: 'Quantity still open, in that unit' })
   openQty: number;
 
   @ApiProperty({
     type: () => CurrencyAmountDto,
-    description: "The allocation's price per unit; zero when unpriced and the invoice sets it",
+    description: 'Price per unit; zero when an allocation is unpriced and the invoice sets it',
   })
   unitPrice: CurrencyAmountDto;
 
-  @ApiProperty({ description: 'Whether the allocation has a price' })
+  @ApiProperty({ description: 'Whether it has a price' })
   isPriced: boolean;
 
   @ApiPropertyOptional({
-    description: 'Purchase order line ordering it, for a leg that orders first',
-    type: String,
-    nullable: true,
-  })
-  purchaseOrderItemId: string | null;
-
-  @ApiPropertyOptional({
     description:
-      'Why it cannot be received: it has no purchase order line yet and the site has blocked buying the item; null when it can',
+      'Why it cannot be received: it is not on a purchase order yet and the site has blocked buying the item; null when it can',
     type: String,
     nullable: true,
     example: 'Recalled batch',

@@ -11,7 +11,6 @@ import { PurchaseItemAllocationsDomainModule } from '@domain/purchase-item-alloc
 import { PurchaseItemsDomainModule } from '@domain/purchase-items/purchase-items.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
-import { PurchaseSuppliersDomainModule } from '@domain/purchase-suppliers/purchase-suppliers.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SitePurchasingSettingsDomainModule } from '@domain/site-purchasing-settings/site-purchasing-settings.module';
 import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
@@ -22,16 +21,20 @@ import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SiteGoodsReceiptsModule } from '@/modules/site/goods-receipts/goods-receipts.module';
+import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
 import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/purchase-progress.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { SiteSuppliersModule } from '@/modules/site/suppliers/suppliers.module';
+import { PurchasesDirectReceiptsController } from './direct-receipts/purchases-direct-receipts.controller';
+import { PurchasesDirectReceiptsService } from './direct-receipts/services/purchases-direct-receipts.service';
+import { PurchasesItemListController } from './item-list/purchases-item-list.controller';
+import { PurchasesItemListService } from './item-list/services/purchases-item-list.service';
 import { PurchasesItemsAllocationsController } from './items/allocations/purchases-items-allocations.controller';
 import { PurchasesAllocationsService } from './items/allocations/services/purchases-allocations.service';
+import { PurchasesItemsReleaseController } from './items/release/purchases-items-release.controller';
+import { PurchasesItemsReleaseService } from './items/release/services/purchases-items-release.service';
 import { PurchasesItemsController } from './items/root/purchases-items.controller';
 import { PurchasesItemsService } from './items/root/services/purchases-items.service';
-import { PurchasesLegsController } from './legs/purchases-legs.controller';
-import { PurchaseLegDocumentsService } from './legs/services/purchase-leg-documents.service';
-import { PurchasesLegsService } from './legs/services/purchases-legs.service';
 import { PurchasesQuotationsController } from './quotations/purchases-quotations.controller';
 import { PurchasesQuotationsService } from './quotations/services/purchases-quotations.service';
 import { PurchasesReceiveWithInvoicesController } from './receive-with-invoices/purchases-receive-with-invoices.controller';
@@ -49,7 +52,6 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
   imports: [
     PurchasesDomainModule,
     PurchaseItemsDomainModule,
-    PurchaseSuppliersDomainModule,
     PurchaseItemAllocationsDomainModule,
     PurchaseOrdersDomainModule,
     PurchaseOrderItemsDomainModule,
@@ -69,6 +71,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     SupplierQuotationsDomainModule,
     UomConversionsDomainModule,
     SitePurchaseProgressModule,
+    SitePurchaseOrderingModule,
     SitePurchasingRulesModule,
     SitePurchasingSettingsDomainModule,
     SiteGoodsReceiptsModule,
@@ -78,9 +81,11 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     PurchasesRootController,
     PurchasesItemsController,
     PurchasesItemsAllocationsController,
+    PurchasesItemsReleaseController,
+    PurchasesItemListController,
     PurchasesQuotationsController,
     PurchasesSuppliersController,
-    PurchasesLegsController,
+    PurchasesDirectReceiptsController,
     PurchasesSupplierInvoicesController,
     PurchasesReceiveWithInvoicesController,
     PurchasesSettingsController,
@@ -88,16 +93,18 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
   providers: [
     // Root
     PurchasesService,
-    // Items: root and allocations
+    // Items: root, allocations and release
     PurchasesItemsService,
     PurchasesAllocationsService,
+    PurchasesItemsReleaseService,
+    // Item list across purchases
+    PurchasesItemListService,
     // Quotations
     PurchasesQuotationsService,
     // Suppliers
     PurchasesSuppliersService,
-    // Legs
-    PurchasesLegsService,
-    PurchaseLegDocumentsService,
+    // Direct receipts
+    PurchasesDirectReceiptsService,
     // Supplier invoices
     PurchasesSupplierInvoicesService,
     // Receive with Invoice
@@ -108,9 +115,11 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     PurchasesService,
     PurchasesItemsService,
     PurchasesAllocationsService,
+    PurchasesItemsReleaseService,
+    PurchasesItemListService,
     PurchasesQuotationsService,
     PurchasesSuppliersService,
-    PurchasesLegsService,
+    PurchasesDirectReceiptsService,
     PurchasesSupplierInvoicesService,
     PurchasesReceiveWithInvoicesService,
   ],

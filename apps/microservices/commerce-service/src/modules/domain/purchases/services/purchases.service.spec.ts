@@ -3,10 +3,11 @@ import { Logger } from '@nestjs/common';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import {
   type PurchaseBlockers,
+  type PurchaseFulfilmentFacts,
   type PurchaseRow,
   PurchasesDomainRepository,
 } from '../repositories/purchases.repository';
-import { type PurchaseLegFacts, PurchasesDomainService } from './purchases.service';
+import { PurchasesDomainService } from './purchases.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
@@ -17,21 +18,30 @@ const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
     status: 'OPEN',
     quotationsRequired: false,
     minQuotations: 1,
-    submittedAt: null,
+    receivingClosedAt: null,
     itemCount: 2,
     ...overrides,
   }) as PurchaseRow;
 
-const leg = (overrides: Partial<PurchaseLegFacts> = {}): PurchaseLegFacts => ({
-  supplierName: 'Akras',
-  isSourcing: false,
-  hasPostedDocument: false,
-  receivingClosed: false,
-  blockers: { cancel: null, close: 'Nothing is received from this supplier yet; cancel it instead.' },
+const facts = (overrides: Partial<PurchaseFulfilmentFacts> = {}): PurchaseFulfilmentFacts => ({
+  itemCount: 2,
+  unallocated: 0,
+  releasedCount: 0,
+  unreleasedCount: 2,
+  toOrder: 0,
+  onDraft: 0,
+  openOnOrder: 0,
+  received: 0,
+  invoiced: 0,
+  toInvoice: 0,
+  inTransit: 0,
+  hasDraftReceiptOrInvoice: false,
   ...overrides,
 });
 
-const free: PurchaseBlockers = { enableQuotations: null, submit: null, close: null, cancel: null, delete: null };
+const done = facts({ releasedCount: 2, unreleasedCount: 0, received: 10, invoiced: 10 });
+
+const free: PurchaseBlockers = { enableQuotations: null, release: null, close: null, cancel: null, delete: null };
 
 function setup() {
   const update = jest.fn();
@@ -50,7 +60,7 @@ function setup() {
 describe('PurchasesDomainService lifecycle', () => {
   it('changes the notes of an open purchase at any time and answers 409 once it is cancelled', async () => {
     const { service, update } = setup();
-    await service.changeNotes(purchase({ submittedAt: new Date() }), null);
+    await service.changeNotes(purchase({ receivingClosedAt: new Date() }), null);
     expect(update).toHaveBeenCalledWith('pur-1', { notes: null });
     await expect(service.changeNotes(purchase({ status: 'CANCELLED' }), 'x')).rejects.toBeInstanceOf(ConflictException);
   });
@@ -58,7 +68,7 @@ describe('PurchasesDomainService lifecycle', () => {
   it('requires quotations at the given minimum and records who did it, unless a blocker says why not', async () => {
     const { service, update, recordQuotationChange } = setup();
     await expect(
-      service.enableQuotations(purchase(), 2, { ...free, enableQuotations: '1 supplier already submitted' }, 'user-1'),
+      service.enableQuotations(purchase(), 2, { ...free, enableQuotations: '1 item already released' }, 'user-1'),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Cannot Enable Quotations' }) });
     await service.enableQuotations(purchase(), 2, free, 'user-1');
     expect(update).toHaveBeenCalledWith('pur-1', { quotationsRequired: true, minQuotations: 2 });
@@ -98,17 +108,6 @@ describe('PurchasesDomainService lifecycle', () => {
     expect(update).toHaveBeenCalledWith('pur-1', { minQuotations: 1 });
   });
 
-  it('stamps the first submit only', async () => {
-    const { service, update } = setup();
-    await service.submit(purchase(), free);
-    expect(update).toHaveBeenCalledWith('pur-1', expect.objectContaining({ submittedAt: expect.any(Date) }));
-    await service.submit(purchase({ submittedAt: new Date() }), free);
-    expect(update).toHaveBeenCalledTimes(1);
-    await expect(service.submit(purchase(), { ...free, submit: 'No supplier' })).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-  });
-
   it('cancels only when nothing blocks it', async () => {
     const { service, update } = setup();
     await expect(service.cancel(purchase(), 'x', { ...free, cancel: 'Goods are received' })).rejects.toMatchObject({
@@ -121,85 +120,102 @@ describe('PurchasesDomainService lifecycle', () => {
     );
   });
 
-  it('deletes only when no supplier is added', async () => {
+  it('closes for receiving with its reason only when nothing blocks it', async () => {
+    const { service, update } = setup();
+    await expect(service.close(purchase(), null, { ...free, close: 'Nothing is received' })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Cannot Close Purchase' }),
+    });
+    await service.close(purchase(), 'Short supply', free);
+    expect(update).toHaveBeenCalledWith('pur-1', { receivingClosedAt: expect.any(Date), closeReason: 'Short supply' });
+  });
+
+  it('deletes only when nothing is released', async () => {
     const { service, deleteRecord } = setup();
-    await expect(service.delete(purchase(), { ...free, delete: 'Suppliers are added' })).rejects.toBeInstanceOf(
+    await expect(service.delete(purchase(), { ...free, delete: 'Items are released' })).rejects.toBeInstanceOf(
       ConflictException,
     );
     await service.delete(purchase(), free);
     expect(deleteRecord).toHaveBeenCalledWith('pur-1', expect.anything());
   });
-
-  it('completes once every supplier is done and nothing is left to allocate', async () => {
-    const { service, update } = setup();
-    await expect(service.completeIfDone(purchase(), { allLegsDone: true, hasUnallocated: true })).resolves.toBe(false);
-    await expect(service.completeIfDone(purchase(), { allLegsDone: false, hasUnallocated: false })).resolves.toBe(
-      false,
-    );
-    await expect(service.completeIfDone(purchase(), { allLegsDone: true, hasUnallocated: false })).resolves.toBe(true);
-    expect(update).toHaveBeenCalledWith('pur-1', expect.objectContaining({ status: 'COMPLETED' }));
-  });
 });
 
+describe('PurchasesDomainService.completeIfDone', () => {
+  it('completes once something is received and nothing is left to allocate, order, receive or invoice', async () => {
+    const { service, update } = setup();
+    await expect(service.completeIfDone(purchase(), done)).resolves.toBe(true);
+    expect(update).toHaveBeenCalledWith('pur-1', expect.objectContaining({ status: 'COMPLETED' }));
+  });
+
+  it.each([
+    ['nothing received', { received: 0, invoiced: 0 }],
+    ['quantity still to allocate', { unallocated: 5 }],
+    ['quantity still to put on a PO', { toOrder: 5 }],
+    ['quantity on a draft PO', { onDraft: 5 }],
+    ['quantity open on a sent PO', { openOnOrder: 5 }],
+    ['goods on their way', { inTransit: 5 }],
+    ['received goods not invoiced', { toInvoice: 5 }],
+    ['a draft receipt or invoice', { hasDraftReceiptOrInvoice: true }],
+  ])('does not complete with %s', async (_, overrides) => {
+    const { service, update } = setup();
+    await expect(service.completeIfDone(purchase(), { ...done, ...overrides })).resolves.toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('ignores what is unallocated or unordered once the purchase is closed for receiving', async () => {
+    const { service } = setup();
+    const closed = purchase({ receivingClosedAt: new Date() });
+    await expect(service.completeIfDone(closed, { ...done, unallocated: 5, toOrder: 3 })).resolves.toBe(true);
+    await expect(service.completeIfDone(closed, { ...done, toInvoice: 3 })).resolves.toBe(false);
+  });
+
+  it('leaves a purchase that is not open alone', async () => {
+    const { service } = setup();
+    await expect(service.completeIfDone(purchase({ status: 'CANCELLED' }), done)).resolves.toBe(false);
+  });
+});
 describe('PurchasesDomainService.blockersOf', () => {
   const { service } = setup();
 
-  it('lets a purchase without suppliers be deleted and cancelled but not closed or submitted', () => {
-    const blockers = service.blockersOf(purchase(), { count: 0, closedCount: 0, submittedCount: 0, open: [] });
+  it('lets a purchase nothing of which is released be deleted and cancelled but not closed', () => {
+    const blockers = service.blockersOf(purchase(), facts());
     expect(blockers.delete).toBeNull();
     expect(blockers.cancel).toBeNull();
+    expect(blockers.release).toBeNull();
     expect(blockers.close).toMatch(/Nothing is received/);
-    expect(blockers.submit).toMatch(/No supplier is waiting/);
   });
 
-  it('offers submit while a supplier is in sourcing and blocks delete once suppliers exist', () => {
-    const blockers = service.blockersOf(purchase(), {
-      count: 1,
-      closedCount: 0,
-      submittedCount: 0,
-      open: [leg({ isSourcing: true })],
-    });
-    expect(blockers.submit).toBeNull();
-    expect(blockers.delete).toMatch(/Suppliers are added/);
+  it('blocks delete once an item is released and release once every item is', () => {
+    const blockers = service.blockersOf(purchase(), facts({ releasedCount: 2, unreleasedCount: 0 }));
+    expect(blockers.delete).toMatch(/released for ordering/);
+    expect(blockers.release).toMatch(/Every item is released/);
     expect(blockers.cancel).toBeNull();
   });
 
-  it('turns cancel into close once goods are received', () => {
-    const received = leg({ hasPostedDocument: true, blockers: { cancel: 'received', close: null } });
-    const blockers = service.blockersOf(purchase(), {
-      count: 2,
-      closedCount: 0,
-      submittedCount: 0,
-      open: [received, leg()],
-    });
-    expect(blockers.cancel).toMatch(/Goods are received from 1 supplier/);
+  it('turns cancel into close once goods are received or invoiced', () => {
+    const blockers = service.blockersOf(purchase(), facts({ releasedCount: 2, received: 4 }));
+    expect(blockers.cancel).toMatch(/Goods are received or invoiced/);
     expect(blockers.close).toBeNull();
   });
 
-  it('blocks close while a supplier has goods on their way, naming it', () => {
-    const onTheWay = leg({
-      supplierName: 'Jagdhamba',
-      hasPostedDocument: true,
-      blockers: { cancel: 'received', close: 'A delivery is on its way; receive or cancel it first.' },
-    });
-    const blockers = service.blockersOf(purchase(), { count: 1, closedCount: 0, submittedCount: 0, open: [onTheWay] });
-    expect(blockers.close).toBe('Jagdhamba: A delivery is on its way; receive or cancel it first.');
+  it('blocks cancel and close while goods are on their way or a draft receipt or invoice is open', () => {
+    const onTheWay = service.blockersOf(purchase(), facts({ inTransit: 3 }));
+    expect(onTheWay.cancel).toMatch(/A delivery is on its way/);
+    const received = service.blockersOf(purchase(), facts({ received: 4, inTransit: 3 }));
+    expect(received.close).toMatch(/A delivery is on its way/);
+    const draft = service.blockersOf(purchase(), facts({ received: 4, hasDraftReceiptOrInvoice: true }));
+    expect(draft.close).toMatch(/draft goods receipt or supplier invoice/);
   });
 
-  it('counts closed suppliers as received and skips those already closed for receiving', () => {
-    const waiting = leg({
-      hasPostedDocument: true,
-      receivingClosed: true,
-      blockers: { cancel: 'r', close: 'already' },
-    });
-    const blockers = service.blockersOf(purchase(), { count: 2, closedCount: 1, submittedCount: 0, open: [waiting] });
-    expect(blockers.cancel).toMatch(/Goods are received from 2 suppliers/);
-    expect(blockers.close).toBeNull();
+  it('blocks everything once the purchase is closed for receiving, and offers only notes', () => {
+    const closed = purchase({ receivingClosedAt: new Date() });
+    const blockers = service.blockersOf(closed, facts({ received: 4 }));
+    expect(Object.values(blockers).every((blocker) => blocker?.includes('closed for receiving'))).toBe(true);
+    expect(service.availableActions(closed, blockers)).toEqual(['CHANGE_NOTES']);
   });
 
   it('blocks everything once the purchase is cancelled, and offers no actions', () => {
     const cancelled = purchase({ status: 'CANCELLED' });
-    const blockers = service.blockersOf(cancelled, { count: 0, closedCount: 0, submittedCount: 0, open: [] });
+    const blockers = service.blockersOf(cancelled, facts());
     expect(Object.values(blockers).every((blocker) => blocker?.includes('cancelled'))).toBe(true);
     expect(service.availableActions(cancelled, blockers)).toEqual([]);
   });
@@ -210,7 +226,7 @@ describe('PurchasesDomainService.blockersOf', () => {
       'EDIT_ITEMS',
       'EDIT_ALLOCATIONS',
       'ENABLE_QUOTATIONS',
-      'SUBMIT',
+      'RELEASE_ITEMS',
       'CANCEL',
     ]);
   });
@@ -227,20 +243,13 @@ describe('PurchasesDomainService.blockersOf', () => {
     expect(service.availableActions(purchase(), free)).not.toContain('DISABLE_QUOTATIONS');
   });
 
-  it('lets quotations be required only before any supplier is submitted', () => {
-    expect(
-      service.blockersOf(purchase(), { count: 1, closedCount: 0, submittedCount: 0, open: [] }).enableQuotations,
-    ).toBeNull();
-    expect(
-      service.blockersOf(purchase(), { count: 1, closedCount: 0, submittedCount: 1, open: [] }).enableQuotations,
-    ).toMatch(/1 supplier already submitted/);
-    expect(
-      service.blockersOf(purchase({ quotationsRequired: true }), {
-        count: 0,
-        closedCount: 0,
-        submittedCount: 0,
-        open: [],
-      }).enableQuotations,
-    ).toBe('Quotations are already required.');
+  it('lets quotations be required only before any item is released', () => {
+    expect(service.blockersOf(purchase(), facts()).enableQuotations).toBeNull();
+    expect(service.blockersOf(purchase(), facts({ releasedCount: 1 })).enableQuotations).toMatch(
+      /1 item already released/,
+    );
+    expect(service.blockersOf(purchase({ quotationsRequired: true }), facts()).enableQuotations).toBe(
+      'Quotations are already required.',
+    );
   });
 });

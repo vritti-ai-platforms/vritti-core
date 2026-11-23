@@ -122,7 +122,6 @@ export const Tables = {
   purchaseOrderItems: 'purchaseOrderItems',
   purchaseOrders: 'purchaseOrders',
   purchaseQuotationChanges: 'purchaseQuotationChanges',
-  purchaseSuppliers: 'purchaseSuppliers',
   purchases: 'purchases',
   sitePurchasingSettings: 'sitePurchasingSettings',
   stockAdjustmentLineItems: 'stockAdjustmentLineItems',
@@ -714,7 +713,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.supplierItems,
   ],
   [Tables.purchaseQuotationChanges]: [],
-  [Tables.purchaseSuppliers]: [SITE_PURCHASES_KEY, LE_PURCHASES_KEY],
   [Tables.purchases]: [
     SITE_PURCHASES_KEY,
     LE_PURCHASES_KEY,

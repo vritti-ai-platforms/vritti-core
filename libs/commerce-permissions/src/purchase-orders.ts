@@ -4,6 +4,7 @@ export const LE_PURCHASE_ORDERS = {
   add: 'le.purchase-orders.add',
   edit: 'le.purchase-orders.edit',
   delete: 'le.purchase-orders.delete',
+  approve: 'le.purchase-orders.approve',
   invoices: {
     view: 'le.purchase-orders.invoices.view',
   },
@@ -15,6 +16,7 @@ export const SITE_PURCHASE_ORDERS = {
   add: 'site.purchase-orders.add',
   edit: 'site.purchase-orders.edit',
   delete: 'site.purchase-orders.delete',
+  approve: 'site.purchase-orders.approve',
   invoices: {
     view: 'site.purchase-orders.invoices.view',
   },

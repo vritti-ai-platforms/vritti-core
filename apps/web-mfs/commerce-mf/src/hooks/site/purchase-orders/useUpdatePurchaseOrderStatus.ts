@@ -5,7 +5,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { UpdatePurchaseOrderStatusPayload } from '@/schemas/purchase-orders';
 import { updatePurchaseOrderStatus } from '@/services/site/purchase-orders.service';
 
-// Moves a purchase order along its manual workflow
+// Confirms or cancels a purchase order
 export function useUpdatePurchaseOrderStatus(
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, UpdatePurchaseOrderStatusPayload>, 'mutationFn'>,
 ) {
@@ -19,7 +19,6 @@ export function useUpdatePurchaseOrderStatus(
         Tables.supplierItems,
         Tables.supplierSiteItems,
         Tables.supplierItemPrices,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

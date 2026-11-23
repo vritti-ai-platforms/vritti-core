@@ -1,5 +1,4 @@
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
-import { PurchaseSuppliersDomainRepository } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
 import type { RequestPurchaseQuotationDto } from '@domain/purchases/dto/request/request-purchase-quotation.dto';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
@@ -27,7 +26,6 @@ export class PurchasesQuotationsService {
   constructor(
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly itemsService: PurchaseItemsDomainService,
-    private readonly purchaseSuppliersRepository: PurchaseSuppliersDomainRepository,
     private readonly suppliersService: SuppliersDomainService,
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
@@ -50,7 +48,7 @@ export class PurchasesQuotationsService {
       });
     }
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
-    this.purchaseSuppliersRepository.requireActiveEnrollment(
+    this.supplierEnrollmentsService.requireActiveSnapshot(
       await this.supplierEnrollmentsService.findPurchasingSnapshot(supplier.id, purchase.siteId),
     );
     const items = (await this.itemsService.findByPurchaseId(purchase.id)).filter((item) =>

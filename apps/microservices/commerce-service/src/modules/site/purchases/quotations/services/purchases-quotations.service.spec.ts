@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 import type { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
-import { PurchaseSuppliersDomainRepository } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import type { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
@@ -44,9 +43,6 @@ function setup(
       ]),
     } as unknown as PurchaseItemsDomainService,
     {
-      requireActiveEnrollment: PurchaseSuppliersDomainRepository.prototype.requireActiveEnrollment,
-    } as unknown as PurchaseSuppliersDomainRepository,
-    {
       findByIdOrThrow: jest.fn().mockResolvedValue({ id: 'sup-1', currencyCode: 'INR', currencyCodes: ['INR'] }),
     } as unknown as SuppliersDomainService,
     {
@@ -61,6 +57,7 @@ function setup(
         qualityCheckEnabled: false,
         approverUserIds: [],
       }),
+      requireActiveSnapshot: SupplierEnrollmentsDomainService.prototype.requireActiveSnapshot,
     } as unknown as SupplierEnrollmentsDomainService,
     { findSiteUnits } as unknown as SupplierItemsDomainService,
     { createDraftForPurchase } as unknown as SupplierQuotationsDomainService,

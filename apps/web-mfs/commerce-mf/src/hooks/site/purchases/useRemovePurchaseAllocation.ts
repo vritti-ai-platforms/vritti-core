@@ -14,7 +14,7 @@ export function useRemovePurchaseAllocation(
     ...options,
     mutationFn: removePurchaseAllocation,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.purchaseItemAllocations, Tables.purchaseSuppliers]);
+      invalidateWrites(queryClient, [Tables.purchaseItemAllocations]);
       options?.onSuccess?.(...args);
     },
   });

@@ -1,3 +1,4 @@
+import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const INBOUND_DELIVERY_STATUSES = [
@@ -32,11 +33,11 @@ export class InboundDeliveryResponseDto {
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
 
-  @ApiPropertyOptional({ description: 'Purchase that created the delivery', type: String, nullable: true })
-  purchaseId: string | null;
-
-  @ApiPropertyOptional({ description: 'Number of that purchase', type: String, nullable: true })
-  purchaseNumber: string | null;
+  @ApiProperty({
+    type: [PurchaseReferenceResponseDto],
+    description: 'Purchases whose allocations are scheduled on the purchase order lines it carries',
+  })
+  purchases: PurchaseReferenceResponseDto[];
 
   @ApiProperty({ description: 'Delivery status', enum: INBOUND_DELIVERY_STATUSES })
   status: string;

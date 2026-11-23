@@ -9,38 +9,31 @@ import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   computeFreeQty,
-  type Purchase,
+  type PurchaseItem,
   type PurchaseItemAllocation,
-  PurchaseLegStatusValues,
-  PurchaseLegStepValues,
   PurchaseStatusValues,
-  type PurchaseSupplier,
   purchaseItemAllocations,
-  purchaseOrders,
-  purchaseSuppliers,
 } from '@/db/schema';
 import { PurchaseAllocationDto } from '../dto/entity/purchase-allocation.dto';
 import type { CreatePurchaseAllocationDto } from '../dto/request/create-purchase-allocation.dto';
 import type { UpdatePurchaseAllocationDto } from '../dto/request/update-purchase-allocation.dto';
-import type { AllocationPurchase } from '../repositories/purchase-item-allocations.repository';
 import {
-  type AllocationWithLegFilter,
-  type AllocationWithLegRow,
+  type AllocationPurchase,
+  type OrderingAllocationFilter,
+  type OrderingAllocationRow,
   type PurchaseAllocationRow,
   PurchaseItemAllocationsDomainRepository,
-  type PurchaseItemAllocationTableRow,
 } from '../repositories/purchase-item-allocations.repository';
 
-export type AllocationLeg = Pick<PurchaseSupplier, 'id' | 'step' | 'status'> & { allowsUnpriced: boolean };
+type EditablePurchase = Pick<AllocationPurchase, 'status' | 'receivingClosedAt'>;
 
-type EditablePurchase = Pick<Purchase, 'status'>;
-
-type EditableLeg = Pick<PurchaseSupplier, 'status' | 'step'>;
+type EditableItem = Pick<PurchaseItem, 'releasedAt'>;
 
 export interface AllocationContext {
   purchase: AllocationPurchase;
-  leg: AllocationLeg;
-  purchaseItemId: string;
+  item: Pick<PurchaseItem, 'id' | 'releasedAt'>;
+  supplierId: string;
+  allowsUnpriced: boolean;
   supplierCurrencies: string[];
 }
 
@@ -65,13 +58,7 @@ export interface QuotedAllocationTerms {
   schemeFreeQty: number | null;
 }
 
-export interface PurchaseAllocationSourcing {
-  currencyCodes: string[];
-  total: bigint | null;
-  unpricedCount: number;
-}
-
-export interface PurchaseLegSourcedTotal {
+export interface PurchaseSupplierSourcedTotal {
   sourcedTotal: CurrencyAmountDto;
   hasUnpricedAllocations: boolean;
 }
@@ -86,8 +73,8 @@ export class PurchaseItemAllocationsDomainService {
 
   constructor(private readonly repository: PurchaseItemAllocationsDomainRepository) {}
 
-  // Allocates part of a purchase item to a leg at an entered price and scheme; the price may be left out only for a leg
-  // its invoice prices, and is otherwise in one of the supplier's currencies
+  // Allocates part of an unreleased purchase item to a supplier at an entered price and scheme; the price may be left out
+  // only for a supplier its invoice prices, and is otherwise in one of the supplier's currencies
   async create(
     context: AllocationContext,
     dto: CreatePurchaseAllocationDto,
@@ -103,8 +90,8 @@ export class PurchaseItemAllocationsDomainService {
     const scheme = this.schemeOf(dto.schemeBuyQty ?? null, dto.schemeFreeQty ?? null);
 
     const allocation = await this.repository.create({
-      purchaseItemId: context.purchaseItemId,
-      purchaseSupplierId: context.leg.id,
+      purchaseItemId: context.item.id,
+      supplierId: context.supplierId,
       uomId: dto.uomId,
       ...quantity,
       currencyCode,
@@ -113,7 +100,7 @@ export class PurchaseItemAllocationsDomainService {
       freePrimaryQty: this.freePrimaryQty(quantity, scheme),
     });
     this.logger.log(
-      `Allocated item ${context.purchaseItemId} to leg ${context.leg.id} on ${context.purchase.purchaseNumber}`,
+      `Allocated item ${context.item.id} to supplier ${context.supplierId} on ${context.purchase.purchaseNumber}`,
     );
     return allocation;
   }
@@ -122,14 +109,12 @@ export class PurchaseItemAllocationsDomainService {
   // already allocated to the line's supplier
   async createFromQuotation(lines: QuotedAllocation[]): Promise<void> {
     for (const line of lines) this.assertEditable(line.context);
-    const existing = await this.repository.findForItemsOnLegs(
-      lines.map((line) => line.context.purchaseItemId),
-      lines.map((line) => line.context.leg.id),
+    const existing = await this.repository.findForItemsAndSuppliers(
+      lines.map((line) => line.context.item.id),
+      lines.map((line) => line.context.supplierId),
     );
-    const taken = new Set(
-      existing.map((allocation) => `${allocation.purchaseItemId}:${allocation.purchaseSupplierId}`),
-    );
-    if (lines.some((line) => taken.has(`${line.context.purchaseItemId}:${line.context.leg.id}`))) {
+    const taken = new Set(existing.map((allocation) => `${allocation.purchaseItemId}:${allocation.supplierId}`));
+    if (lines.some((line) => taken.has(`${line.context.item.id}:${line.context.supplierId}`))) {
       throw new ConflictException({
         label: 'Already Allocated',
         detail: 'An item is already allocated to the supplier. Edit that allocation instead.',
@@ -140,8 +125,8 @@ export class PurchaseItemAllocationsDomainService {
       lines.map(({ context, terms, quantity }) => {
         const scheme = this.schemeOf(terms.schemeBuyQty, terms.schemeFreeQty);
         return {
-          purchaseItemId: context.purchaseItemId,
-          purchaseSupplierId: context.leg.id,
+          purchaseItemId: context.item.id,
+          supplierId: context.supplierId,
           supplierQuotationItemId: terms.id,
           uomId: terms.uomId,
           ...quantity,
@@ -155,7 +140,7 @@ export class PurchaseItemAllocationsDomainService {
     this.logger.log(`Allocated ${lines.length} quotation lines on ${lines[0]?.context.purchase.purchaseNumber}`);
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its leg is in sourcing; on a purchase that requires
+  // Changes an allocation's unit, quantity, price or scheme while its item is not released; on a purchase that requires
   // quotations only the quantity changes, and an allocation whose terms change no longer follows its quotation line
   async update(
     context: AllocationContext,
@@ -196,11 +181,6 @@ export class PurchaseItemAllocationsDomainService {
     this.logger.log(`Updated allocation ${allocation.id} on ${context.purchase.purchaseNumber}`);
   }
 
-  // Points allocations at the PO lines they became, in the caller's transaction
-  async linkOrderLines(links: { allocationId: string; purchaseOrderItemId: string }[]): Promise<void> {
-    await this.repository.linkOrderLines(links);
-  }
-
   // Returns one allocation of a purchase
   async findById(purchaseId: string, allocationId: string): Promise<PurchaseAllocationDto> {
     return PurchaseAllocationDto.from(await this.repository.findOnPurchaseOrThrow(purchaseId, allocationId));
@@ -211,30 +191,21 @@ export class PurchaseItemAllocationsDomainService {
     return this.repository.findByPurchaseId(purchaseId);
   }
 
-  // Returns the allocations of a leg
-  findByLegId(purchaseSupplierId: string): Promise<PurchaseItemAllocation[]> {
-    return this.repository.findByLegId(purchaseSupplierId);
-  }
-
-  // Returns every allocation of the given legs with its item and unit names and its quotation number
-  findByLegIds(purchaseSupplierIds: string[]): Promise<PurchaseAllocationRow[]> {
-    return this.repository.findDetailByLegIds(purchaseSupplierIds);
-  }
-
-  // Returns every allocation of the given purchase items with its item and unit names and its quotation number
+  // Returns every allocation of the given purchase items with its supplier, item and unit names, quotation number and
+  // progress
   findByItemIds(purchaseItemIds: string[]): Promise<PurchaseAllocationRow[]> {
     return this.repository.findDetailByItemIds(purchaseItemIds);
   }
 
-  // Returns one page of a purchase item's allocations with the PO each became, narrowed and ordered by the table's state
+  // Returns one page of a purchase item's allocations with their supplier and progress, narrowed and ordered by the
+  // table's state
   findForItemTable(
     purchaseId: string,
     itemId: string,
     state: TableState,
-  ): Promise<{ result: PurchaseItemAllocationTableRow[]; count: number }> {
+  ): Promise<{ result: PurchaseAllocationRow[]; count: number }> {
     const fieldMap: FieldMap = {
-      supplierId: { column: purchaseSuppliers.supplierId, type: 'string' },
-      poStatus: { column: purchaseOrders.status, type: 'string' },
+      supplierId: { column: purchaseItemAllocations.supplierId, type: 'string' },
       uomQty: { column: purchaseItemAllocations.uomQty, type: 'number' },
       primaryUomQty: { column: purchaseItemAllocations.primaryUomQty, type: 'number' },
     };
@@ -248,33 +219,21 @@ export class PurchaseItemAllocationsDomainService {
     });
   }
 
-  // Returns allocations narrowed by the filter with their purchase, leg, item tracking and units
-  findWithLegs(filter: AllocationWithLegFilter): Promise<AllocationWithLegRow[]> {
-    return this.repository.findWithLegs(filter);
+  // Returns allocations narrowed by the filter with their purchase, the purchase type their supplier orders on at its
+  // site, item tracking, units and what their schedule lines hold
+  findForOrdering(filter: OrderingAllocationFilter): Promise<OrderingAllocationRow[]> {
+    return this.repository.findForOrdering(filter);
   }
 
-  // Sums a leg's allocations as Σ unit price × quantity in their one currency; the total is null when there are none,
-  // any is unpriced or they are in more than one currency
-  summarize(allocations: PricedAllocation[]): PurchaseAllocationSourcing {
-    const currencyCodes = _.uniq(allocations.map((allocation) => allocation.currencyCode));
-    const unpricedCount = allocations.filter((allocation) => allocation.unitPrice === null).length;
-    if (allocations.length === 0 || unpricedCount > 0 || currencyCodes.length > 1) {
-      return { currencyCodes, total: null, unpricedCount };
-    }
-    const total = allocations.reduce(
-      (sum, allocation) => sum.plus(new Decimal((allocation.unitPrice ?? 0n).toString()).times(allocation.uomQty)),
-      new Decimal(0),
-    );
-    return {
-      currencyCodes,
-      total: BigInt(total.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
-      unpricedCount,
-    };
+  // Returns what of an allocation is still to put on a PO in primary units: its quantity less what its schedule lines on
+  // POs not cancelled hold, never below zero
+  openToOrder(allocation: Pick<OrderingAllocationRow, 'primaryUomQty' | 'scheduledPrimaryQty'>): Decimal {
+    return Decimal.max(0, new Decimal(allocation.primaryUomQty).minus(allocation.scheduledPrimaryQty));
   }
 
-  // Returns a leg's sourced total as money: Σ unit price × quantity of its priced allocations in their currency (zero
-  // when they span currencies, zero in the fallback currency when it has none), and whether any is still unpriced
-  sourcedTotal(allocations: PricedAllocation[], fallbackCurrencyCode: string): PurchaseLegSourcedTotal {
+  // Returns a supplier's sourced total as money: Σ unit price × quantity of its priced allocations in their currency
+  // (zero when they span currencies, zero in the fallback currency when it has none), and whether any is still unpriced
+  sourcedTotal(allocations: PricedAllocation[], fallbackCurrencyCode: string): PurchaseSupplierSourcedTotal {
     const priced = allocations.filter(
       (allocation): allocation is PricedAllocation & { unitPrice: bigint } => allocation.unitPrice !== null,
     );
@@ -329,37 +288,24 @@ export class PurchaseItemAllocationsDomainService {
     };
   }
 
-  // Whether an allocation on the leg may change: the purchase is open and the leg is still open in SOURCING
-  isEditable(purchase: EditablePurchase, leg: EditableLeg): boolean {
-    return this.isPurchaseSourcing(purchase) && this.isLegSourcing(leg);
+  // Whether an allocation of the item may change: the purchase is open and still receiving and the item is not released
+  isEditable(purchase: EditablePurchase, item: EditableItem): boolean {
+    return this.isPurchaseSourcing(purchase) && item.releasedAt === null;
   }
 
-  // Removes an allocation while its leg is in sourcing, returning how many allocations the leg still has
-  async remove(context: AllocationContext, allocation: PurchaseItemAllocation): Promise<number> {
+  // Removes an allocation while its item is not released
+  async remove(context: AllocationContext, allocation: PurchaseItemAllocation): Promise<void> {
     this.assertEditable(context);
     await this.repository.delete(allocation.id);
     this.logger.log(`Removed allocation ${allocation.id} from ${context.purchase.purchaseNumber}`);
-    return this.repository.countByLeg(context.leg.id);
   }
 
-  // Removes every allocation of a cancelled leg, in the caller's transaction, returning how much of each purchase item it
-  // held in primary units
-  async removeForLeg(legId: string): Promise<{ itemId: string; primaryQty: number }[]> {
-    const allocations = await this.repository.findByLegId(legId);
-    await this.repository.unlinkOrderLines(
-      allocations.flatMap((allocation) => (allocation.purchaseOrderItemId ? [allocation.purchaseOrderItemId] : [])),
-    );
-    await this.repository.deleteByLegId(legId);
-    this.logger.log(`Removed ${pluralize('allocation', allocations.length, true)} of cancelled leg ${legId}`);
-    return allocations.map((allocation) => ({
-      itemId: allocation.purchaseItemId,
-      primaryQty: allocation.primaryUomQty,
-    }));
-  }
-
-  // Frees the allocations of PO lines about to be deleted, in the caller's transaction
-  async unlinkOrderLines(purchaseOrderItemIds: string[]): Promise<void> {
-    await this.repository.unlinkOrderLines(purchaseOrderItemIds);
+  // Removes the allocations of a closing purchase's items that were never put on a PO, in the caller's transaction,
+  // returning how many it removed
+  async removeUnscheduled(purchaseId: string): Promise<number> {
+    const removed = await this.repository.deleteUnscheduledForPurchase(purchaseId);
+    this.logger.log(`Removed ${pluralize('allocation', removed.length, true)} never ordered on purchase ${purchaseId}`);
+    return removed.length;
   }
 
   // Returns the unit price an update leaves: unchanged when not sent, cleared by null, otherwise the sent price
@@ -391,37 +337,34 @@ export class PurchaseItemAllocationsDomainService {
       .toNumber();
   }
 
-  // Rejects an allocation change unless the purchase is sourcing and the leg is still in SOURCING (409)
+  // Rejects an allocation change unless the purchase is open and still receiving and the item is not released (409)
   private assertEditable(context: AllocationContext): void {
-    const { purchase, leg } = context;
+    const { purchase, item } = context;
     if (!this.isPurchaseSourcing(purchase)) {
       throw new ConflictException({
         label: 'Allocations Locked',
-        detail: `"${purchase.purchaseNumber}" is ${purchase.status.toLowerCase()}, so its allocations cannot change.`,
+        detail:
+          purchase.status === PurchaseStatusValues.OPEN
+            ? `"${purchase.purchaseNumber}" is closed for receiving, so its allocations cannot change.`
+            : `"${purchase.purchaseNumber}" is ${purchase.status.toLowerCase()}, so its allocations cannot change.`,
       });
     }
-    if (!this.isLegSourcing(leg)) {
+    if (item.releasedAt !== null) {
       throw new ConflictException({
         label: 'Allocations Locked',
-        detail:
-          'This supplier is past sourcing, so its allocations are locked; they open again only if its approval is rejected.',
+        detail: 'This item is released for ordering, so its allocations are locked; unrelease it to change them.',
       });
     }
   }
 
-  // Whether the purchase is open, where its allocations may change
+  // Whether the purchase is open and still receiving, where its allocations may change
   private isPurchaseSourcing(purchase: EditablePurchase): boolean {
-    return purchase.status === PurchaseStatusValues.OPEN;
+    return purchase.status === PurchaseStatusValues.OPEN && purchase.receivingClosedAt === null;
   }
 
-  // Whether the leg is still open in SOURCING, before it is submitted
-  private isLegSourcing(leg: EditableLeg): boolean {
-    return leg.status === PurchaseLegStatusValues.OPEN && leg.step === PurchaseLegStepValues.SOURCING;
-  }
-
-  // Rejects a second allocation of the same purchase item to the same leg; the existing one is edited instead
+  // Rejects a second allocation of the same purchase item to the same supplier; the existing one is edited instead
   private async assertNotAllocated(context: AllocationContext, field: string): Promise<void> {
-    const existing = await this.repository.findForItemAndLeg(context.purchaseItemId, context.leg.id);
+    const existing = await this.repository.findForItemAndSupplier(context.item.id, context.supplierId);
     if (!existing) return;
     throw new ConflictException({
       label: 'Already Allocated',
@@ -440,9 +383,9 @@ export class PurchaseItemAllocationsDomainService {
     });
   }
 
-  // Rejects a missing unit price on a leg its invoice does not price
+  // Rejects a missing unit price for a supplier its invoice does not price
   private assertPriced(context: AllocationContext, unitPrice: bigint | null): void {
-    if (unitPrice !== null || context.leg.allowsUnpriced) return;
+    if (unitPrice !== null || context.allowsUnpriced) return;
     throw new BadRequestException({
       label: 'Unit Price Required',
       detail: 'Enter a unit price; only direct purchases may leave it to the supplier invoice.',

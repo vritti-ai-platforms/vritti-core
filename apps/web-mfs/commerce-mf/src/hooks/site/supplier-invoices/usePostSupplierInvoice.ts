@@ -23,7 +23,6 @@ export function usePostSupplierInvoice(
         Tables.inventoryItemQuantCosts,
         Tables.purchaseOrderItems,
         Tables.purchaseOrders,
-        Tables.purchaseSuppliers,
         Tables.purchases,
       ]);
       options?.onSuccess?.(...args);

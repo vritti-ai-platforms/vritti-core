@@ -5,12 +5,16 @@ import type React from 'react';
 import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { AddPurchaseItemsSkeleton } from '@/components/purchases/add-items/AddPurchaseItemsSkeleton';
+import { DirectReceiptSkeleton } from '@/components/purchases/direct-receipts/DirectReceiptSkeleton';
 import { PurchaseItemDetailSkeleton } from '@/components/purchases/item/PurchaseItemDetailSkeleton';
+import { PurchaseItemListSkeleton } from '@/components/purchases/item-list/PurchaseItemListSkeleton';
 import { PurchaseDetailSkeleton } from '@/components/purchases/PurchaseDetailSkeleton';
 import { ReceiveWithInvoiceSkeleton } from '@/components/purchases/receive-with-invoices/ReceiveWithInvoiceSkeleton';
 import { AddPurchaseItemsPage } from './AddPurchaseItemsPage';
+import { NewDirectReceiptPage } from './NewDirectReceiptPage';
 import { NewReceiveWithInvoicePage } from './NewReceiveWithInvoicePage';
 import { PurchaseDetailPage } from './PurchaseDetailPage';
+import { PurchaseItemListPage } from './PurchaseItemListPage';
 import { PurchaseItemPage } from './PurchaseItemPage';
 import { PurchasesPage } from './PurchasesPage';
 import { ReceiveWithInvoicePage } from './ReceiveWithInvoicePage';
@@ -31,6 +35,15 @@ function gated(permission: string, element: React.ReactNode, skeleton: React.Rea
 
 const routes: RouteObject[] = [
   { index: true, element: <PurchasesPage /> },
+  {
+    // Static `items` outranks a purchase's `:purchaseSlug`
+    path: 'items',
+    element: gated(SITE_PURCHASES.view, <PurchaseItemListPage />, <PurchaseItemListSkeleton />),
+  },
+  {
+    path: 'direct-receipts/new',
+    element: gated(SITE_PURCHASES.receive, <NewDirectReceiptPage />, <DirectReceiptSkeleton />),
+  },
   {
     path: 'receive-with-invoices/new',
     element: gated(SITE_PURCHASES.receive, <NewReceiveWithInvoicePage />, <ReceiveWithInvoiceSkeleton />),

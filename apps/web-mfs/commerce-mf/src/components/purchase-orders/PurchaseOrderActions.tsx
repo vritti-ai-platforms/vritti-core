@@ -1,18 +1,22 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { DropdownMenu, type MenuItem } from '@vritti/quantum-ui/DropdownMenu';
-import { useConfirm, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDialog, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import {
   Ban,
   CalendarClock,
+  CheckCircle2,
   Mail,
   MoreVertical,
   PackageX,
   Pencil,
   Printer,
+  RotateCcw,
   Send,
   Trash2,
   Truck,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -22,19 +26,38 @@ import {
   nextPurchaseOrderStatusAction,
   type PurchaseOrderDetail,
   type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
 import type { PurchaseOrdersBinding } from './bindings';
 import { ChangeConversionRateDialog } from './forms/ChangeConversionRateDialog';
 import { ChangeExchangeRateDialog } from './forms/ChangeExchangeRateDialog';
 import { ChangeSupplierDialog } from './forms/ChangeSupplierDialog';
+import { RejectPurchaseOrderDialog } from './forms/RejectPurchaseOrderDialog';
 import { SendEmailDialog } from './forms/SendEmailDialog';
 import { UpdateNotesDialog } from './forms/UpdateNotesDialog';
 import { UpdateTaxDateDialog } from './forms/UpdateTaxDateDialog';
 
-const OPEN_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'SENT', 'CONFIRMED'];
-const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = ['SENT', 'CONFIRMED'];
-const TAX_DATE_EDITABLE_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'SENT', 'CONFIRMED'];
+const OPEN_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatusValues.DRAFT,
+  PurchaseOrderStatusValues.SENT,
+  PurchaseOrderStatusValues.CONFIRMED,
+];
+const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatusValues.SENT,
+  PurchaseOrderStatusValues.CONFIRMED,
+];
+const TAX_DATE_EDITABLE_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatusValues.DRAFT,
+  PurchaseOrderStatusValues.SENT,
+  PurchaseOrderStatusValues.CONFIRMED,
+];
+const SENDABLE_STATUSES: PurchaseOrderStatus[] = [PurchaseOrderStatusValues.DRAFT, PurchaseOrderStatusValues.APPROVED];
+const IN_APPROVAL_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatusValues.PENDING_APPROVAL,
+  PurchaseOrderStatusValues.APPROVED,
+];
+const IN_APPROVAL_TIP = 'Move the purchase order back to draft before changing it.';
 
 interface PurchaseOrderActionsProps {
   binding: PurchaseOrdersBinding;
@@ -49,13 +72,17 @@ function openPdf(pdf: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-// The order's header actions: its next manual step and the Actions menu
+// The order's header actions: sending and its approval, its next manual step and the Actions menu
 export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ binding, purchaseOrder, hasLines }) => {
   const { permissions } = binding;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const leCurrencyCode = useWorkspaceCurrency();
+  const rejectDialog = useDialog();
   const updateStatusMutation = binding.useUpdateStatus();
+  const sendMutation = binding.useSend();
+  const approveMutation = binding.useApprove();
+  const backToDraftMutation = binding.useBackToDraft();
   const completeDeliveryMutation = binding.useCompleteDelivery();
   const deleteMutation = binding.useDelete();
   const downloadPdfMutation = binding.useDownloadPdf({ onSuccess: openPdf });
@@ -64,8 +91,9 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const nextAction = nextPurchaseOrderStatusAction[status];
   const isOpen = OPEN_STATUSES.includes(status);
   const isPricingLocked = purchaseOrder.hasPostedGoodsReceipt;
+  const isInApproval = IN_APPROVAL_STATUSES.includes(status);
   // A purchase's order keeps the supplier, currency and rates the purchase gave it
-  const purchaseLock = purchaseOrder.purchaseNumber ? purchaseLockTip(purchaseOrder.purchaseNumber) : undefined;
+  const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
 
   // Confirms and applies a manual status step
   const handleStatusChange = async (nextStatus: ManualPurchaseOrderStatus, label: string) => {
@@ -77,6 +105,39 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
     if (confirmed) updateStatusMutation.mutate({ id: purchaseOrder.id, status: nextStatus });
   };
 
+  // Confirms and sends the order: a draft goes for approval first when its supplier's settings ask for it
+  const handleSend = async () => {
+    const isApproved = status === PurchaseOrderStatusValues.APPROVED;
+    const confirmed = await confirm({
+      title: `Send "${poNumber}"?`,
+      description: isApproved
+        ? `"${poNumber}" was approved and goes to the supplier as it is.`
+        : `"${poNumber}" goes to the supplier, or waits for approval first when the supplier's settings at this site ask for it.`,
+      confirmLabel: 'Send',
+    });
+    if (confirmed) sendMutation.mutate(purchaseOrder.id);
+  };
+
+  // Confirms and approves the order so it can be sent
+  const handleApprove = async () => {
+    const confirmed = await confirm({
+      title: `Approve "${poNumber}"?`,
+      description: `"${poNumber}" can then be sent to ${purchaseOrder.supplierName} as it is.`,
+      confirmLabel: 'Approve',
+    });
+    if (confirmed) approveMutation.mutate(purchaseOrder.id);
+  };
+
+  // Confirms and moves the approved order back to draft so it can be changed
+  const handleBackToDraft = async () => {
+    const confirmed = await confirm({
+      title: `Move "${poNumber}" back to draft?`,
+      description: `Its approval is dropped; "${poNumber}" needs sending, and approving where required, again.`,
+      confirmLabel: 'Back to Draft',
+    });
+    if (confirmed) backToDraftMutation.mutate(purchaseOrder.id);
+  };
+
   // Confirms and cancels the order
   const handleCancelOrder = async () => {
     const confirmed = await confirm({
@@ -85,7 +146,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       confirmLabel: 'Cancel Order',
       variant: 'destructive',
     });
-    if (confirmed) updateStatusMutation.mutate({ id: purchaseOrder.id, status: 'CANCELLED' });
+    if (confirmed) updateStatusMutation.mutate({ id: purchaseOrder.id, status: PurchaseOrderStatusValues.CANCELLED });
   };
 
   // Confirms and marks the order delivery completed short of its ordered quantities
@@ -125,6 +186,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Update Notes',
       icon: Pencil,
       permission: permissions.edit,
+      disabled: isInApproval,
+      disabledTip: IN_APPROVAL_TIP,
       dialog: {
         title: 'Update Notes',
         description: 'Edit purchase order notes.',
@@ -156,7 +219,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Change Supplier',
       icon: Truck,
       permission: permissions.edit,
-      hidden: status !== 'DRAFT',
+      hidden: status !== PurchaseOrderStatusValues.DRAFT,
       dialog: purchaseLock
         ? { title: 'Change Supplier', description: purchaseLock }
         : hasLines
@@ -227,8 +290,12 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Send Email',
       icon: Mail,
       permission: permissions.edit,
-      hidden: status === 'CANCELLED',
-      disabled: !hasLines,
+      hidden: status === PurchaseOrderStatusValues.CANCELLED,
+      disabled: !hasLines || status === PurchaseOrderStatusValues.PENDING_APPROVAL,
+      disabledTip:
+        status === PurchaseOrderStatusValues.PENDING_APPROVAL
+          ? 'The purchase order is waiting for approval; email it once it is approved.'
+          : 'Add line items before emailing the purchase order.',
       dialog: {
         title: 'Send Purchase Order Email',
         description: 'Send this purchase order to the supplier. Leave recipient empty to use supplier email.',
@@ -243,7 +310,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Mark Delivery Completed',
       icon: PackageX,
       permission: permissions.edit,
-      hidden: status !== 'CONFIRMED',
+      hidden: status !== PurchaseOrderStatusValues.CONFIRMED,
       disabled: completeDeliveryMutation.isPending,
       onClick: handleCompleteDelivery,
     },
@@ -265,7 +332,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       icon: Trash2,
       variant: 'destructive',
       permission: permissions.delete,
-      hidden: status !== 'DRAFT',
+      hidden: status !== PurchaseOrderStatusValues.DRAFT,
       disabled: deleteMutation.isPending || !!purchaseLock,
       onClick: handleDelete,
     },
@@ -284,19 +351,87 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
         items={menuItems}
         align="end"
       />
-      {nextAction && (
+      {status === PurchaseOrderStatusValues.PENDING_APPROVAL && (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            permission={permissions.approve}
+            startAdornment={<XCircle className="size-4" />}
+            onClick={rejectDialog.open}
+            disabled={!purchaseOrder.canReject}
+            disabledTip="Only the supplier's approvers at this site can reject it."
+          >
+            Reject
+          </Button>
+          <Button
+            size="sm"
+            permission={permissions.approve}
+            startAdornment={<CheckCircle2 className="size-4" />}
+            onClick={handleApprove}
+            isLoading={approveMutation.isPending}
+            disabled={!purchaseOrder.canApprove}
+            disabledTip={
+              purchaseOrder.canReject
+                ? 'You asked to send it, so another approver has to approve it.'
+                : "Only the supplier's approvers at this site can approve it."
+            }
+          >
+            Approve
+          </Button>
+        </>
+      )}
+      {status === PurchaseOrderStatusValues.APPROVED && (
+        <Button
+          size="sm"
+          variant="outline"
+          permission={permissions.edit}
+          startAdornment={<RotateCcw className="size-4" />}
+          onClick={handleBackToDraft}
+          isLoading={backToDraftMutation.isPending}
+        >
+          Back to Draft
+        </Button>
+      )}
+      {SENDABLE_STATUSES.includes(status) && (
         <Button
           size="sm"
           permission={permissions.edit}
           startAdornment={<Send className="size-4" />}
-          onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
-          isLoading={updateStatusMutation.isPending}
+          onClick={handleSend}
+          isLoading={sendMutation.isPending}
           disabled={!hasLines}
           disabledTip="Add line items before sending the purchase order."
+        >
+          Send
+        </Button>
+      )}
+      {nextAction && (
+        <Button
+          size="sm"
+          permission={permissions.edit}
+          startAdornment={<CheckCircle2 className="size-4" />}
+          onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
+          isLoading={updateStatusMutation.isPending}
         >
           {nextAction.label}
         </Button>
       )}
+      <Dialog
+        handle={rejectDialog}
+        icon={XCircle}
+        iconVariant="destructive"
+        title={`Reject "${poNumber}"?`}
+        description="The purchase order goes back to draft with your reason, so it can be changed and sent again."
+        content={(close) => (
+          <RejectPurchaseOrderDialog
+            binding={binding}
+            purchaseOrder={purchaseOrder}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
     </div>
   );
 };

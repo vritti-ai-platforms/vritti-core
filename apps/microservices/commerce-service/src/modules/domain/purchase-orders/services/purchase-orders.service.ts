@@ -6,6 +6,7 @@ import { and, desc, inArray } from '@vritti/api-sdk/drizzle-orm';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
@@ -13,6 +14,7 @@ import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
+  ORDERING_PURCHASE_TYPES,
   type PurchaseOrder,
   type PurchaseOrderInvoiceStatus,
   PurchaseOrderInvoiceStatusValues,
@@ -20,8 +22,10 @@ import {
   PurchaseOrderReceiptStatusValues,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
+  type PurchaseType,
   parties,
   purchaseOrders,
+  UNPRICED_PURCHASE_TYPES,
 } from '@/db/schema';
 import { PurchaseOrderDto } from '../dto/entity/purchase-order.dto';
 import { PurchaseOrderCountsDto } from '../dto/entity/purchase-order-counts.dto';
@@ -30,14 +34,31 @@ import type { UpdatePurchaseOrderNotesDto } from '../dto/request/update-purchase
 import {
   type PurchaseOrderLineCounters,
   type PurchaseOrderRow,
+  type PurchaseOrderSupplierFilter,
   PurchaseOrdersDomainRepository,
 } from '../repositories/purchase-orders.repository';
+
+export type PurchaseOrderEnrollmentSnapshot = Pick<
+  PurchaseOrder,
+  'purchaseType' | 'approvalEnabled' | 'approvalThreshold' | 'qualityCheckEnabled'
+>;
 
 export interface PurchaseOrderCreateContext {
   siteId?: string;
   currencyCode: string;
   leCurrencyCode: string;
   paymentTermId: string;
+  enrollment: PurchaseOrderEnrollmentSnapshot;
+}
+
+export interface PurchaseOrderApprovalAmount {
+  currencyCodes: string[];
+  total: bigint | null;
+}
+
+export interface PurchaseOrderApprovers {
+  userId: string | null;
+  approverUserIds: string[];
 }
 
 export interface PurchaseOrderSupplier {
@@ -49,14 +70,14 @@ export interface PurchaseOrderSupplier {
 }
 
 export interface PurchaseOrderForPurchase {
-  purchaseId: string;
   siteId: string;
   supplierId: string;
   paymentTermId: string;
   currencyCode: string;
   exchangeRate: number;
   orderDate: string;
-  status: typeof PurchaseOrderStatusValues.SENT | typeof PurchaseOrderStatusValues.CONFIRMED;
+  status: typeof PurchaseOrderStatusValues.DRAFT | typeof PurchaseOrderStatusValues.CONFIRMED;
+  enrollment: PurchaseOrderEnrollmentSnapshot;
 }
 
 export interface PurchaseOrderStatuses {
@@ -94,15 +115,37 @@ export class PurchaseOrdersDomainService {
   ];
 
   private static readonly STATUS_TRANSITIONS: Record<PurchaseOrderStatus, PurchaseOrderStatus[]> = {
-    [PurchaseOrderStatusValues.DRAFT]: [PurchaseOrderStatusValues.SENT, PurchaseOrderStatusValues.CANCELLED],
+    [PurchaseOrderStatusValues.DRAFT]: [
+      PurchaseOrderStatusValues.PENDING_APPROVAL,
+      PurchaseOrderStatusValues.SENT,
+      PurchaseOrderStatusValues.CANCELLED,
+    ],
+    [PurchaseOrderStatusValues.PENDING_APPROVAL]: [
+      PurchaseOrderStatusValues.APPROVED,
+      PurchaseOrderStatusValues.DRAFT,
+      PurchaseOrderStatusValues.CANCELLED,
+    ],
+    [PurchaseOrderStatusValues.APPROVED]: [
+      PurchaseOrderStatusValues.SENT,
+      PurchaseOrderStatusValues.DRAFT,
+      PurchaseOrderStatusValues.CANCELLED,
+    ],
     [PurchaseOrderStatusValues.SENT]: [PurchaseOrderStatusValues.CONFIRMED, PurchaseOrderStatusValues.CANCELLED],
     [PurchaseOrderStatusValues.CONFIRMED]: [PurchaseOrderStatusValues.CANCELLED],
     [PurchaseOrderStatusValues.DELIVERY_COMPLETED]: [],
     [PurchaseOrderStatusValues.CANCELLED]: [],
-    [PurchaseOrderStatusValues.PENDING_APPROVAL]: [],
-    [PurchaseOrderStatusValues.APPROVED]: [],
     [PurchaseOrderStatusValues.REJECTED]: [],
   };
+
+  private static readonly MANUAL_STATUSES: PurchaseOrderStatus[] = [
+    PurchaseOrderStatusValues.CONFIRMED,
+    PurchaseOrderStatusValues.CANCELLED,
+  ];
+
+  private static readonly IN_APPROVAL_STATUSES: PurchaseOrderStatus[] = [
+    PurchaseOrderStatusValues.PENDING_APPROVAL,
+    PurchaseOrderStatusValues.APPROVED,
+  ];
 
   constructor(private readonly repository: PurchaseOrdersDomainRepository) {}
 
@@ -128,6 +171,7 @@ export class PurchaseOrdersDomainService {
       orderDate: dto.orderDate,
       taxDate: dto.taxDate,
       notes: dto.notes,
+      ...PurchaseOrdersDomainService.enrollmentSnapshot(context.enrollment),
     });
 
     this.logger.log(`Created PO ${poNumber} at site ${created.siteId}`);
@@ -138,22 +182,35 @@ export class PurchaseOrdersDomainService {
     };
   }
 
-  // Creates a purchase's PO, sent or confirmed, without lines yet, in the caller's transaction; the rate is resolved first
-  async createForPurchase(order: PurchaseOrderForPurchase): Promise<PurchaseOrder> {
+  // Creates a PO for purchase allocations, a draft to collect them or confirmed for what is received at once, without
+  // lines yet, in the caller's transaction; the rate is resolved first
+  async createForPurchase({ enrollment, ...order }: PurchaseOrderForPurchase): Promise<PurchaseOrder> {
     const poNumber = await this.repository.generatePoNumber();
     const created = await this.repository.create({
       ...order,
+      ...PurchaseOrdersDomainService.enrollmentSnapshot(enrollment),
       poNumber,
       taxDate: order.orderDate,
       notes: null,
     });
-    this.logger.log(`Created PO ${poNumber} (${order.status}) for purchase ${order.purchaseId}`);
+    this.logger.log(`Created PO ${poNumber} (${order.status}) at site ${created.siteId}`);
     return created;
+  }
+
+  // Copies the supplier's enrollment at the site onto a draft PO again as more allocations join it, in the caller's
+  // transaction
+  async refreshSnapshot(
+    po: Pick<PurchaseOrder, 'id' | 'poNumber'>,
+    enrollment: PurchaseOrderEnrollmentSnapshot,
+  ): Promise<void> {
+    await this.repository.update(po.id, PurchaseOrdersDomainService.enrollmentSnapshot(enrollment));
+    this.logger.log(`Refreshed the enrollment snapshot of PO ${po.poNumber}`);
   }
 
   // Updates the notes on a purchase order
   async updateNotes(dto: UpdatePurchaseOrderNotesDto): Promise<SuccessResponseDto> {
     const po = await this.findDetailOrThrow(dto.id);
+    this.assertNotInApproval(po, 'Cannot Update Notes');
     await this.repository.update(po.id, { notes: dto.notes ?? null });
     this.logger.log(`Updated PO ${po.poNumber} notes`);
     return { success: true, message: `Notes updated for purchase order "${po.poNumber}".` };
@@ -197,6 +254,7 @@ export class PurchaseOrdersDomainService {
     exchangeRate: number,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
+    this.assertNotInApproval(po, 'Cannot Change Exchange Rate');
     this.assertPricingUnlocked(po, 'Cannot Change Exchange Rate');
     if (po.currencyCode === leCurrencyCode) {
       throw new BadRequestException({
@@ -212,6 +270,7 @@ export class PurchaseOrdersDomainService {
 
   // Records 1 unit of another supplier currency in the PO currency; the caller converts its lines and syncs the total
   async setConversionRate(po: PurchaseOrderRow, currencyCode: string, rate: number): Promise<string> {
+    this.assertNotInApproval(po, 'Cannot Change Conversion Rate');
     this.assertPricingUnlocked(po, 'Cannot Change Conversion Rate');
     if (currencyCode === po.currencyCode) {
       throw new BadRequestException({
@@ -226,25 +285,117 @@ export class PurchaseOrdersDomainService {
     return stored;
   }
 
-  // Moves a PO along its workflow (send, confirm, cancel), in the caller's transaction; completing delivery goes through completeDelivery
+  // Confirms or cancels a PO, in the caller's transaction; sending and its approval go through requestSend, approve,
+  // reject, sendApproved and backToDraft, completing delivery through completeDelivery
   async changeStatus(po: PurchaseOrderRow, status: PurchaseOrderStatus): Promise<SuccessResponseDto> {
-    const allowedNext = PurchaseOrdersDomainService.STATUS_TRANSITIONS[po.status];
-    if (!allowedNext.includes(status)) {
+    if (!PurchaseOrdersDomainService.MANUAL_STATUSES.includes(status)) {
       throw new BadRequestException({
         label: 'Cannot Change Status',
-        detail: `A ${po.status} purchase order cannot move to ${status}.`,
+        detail: `Move "${po.poNumber}" to ${status} with its own action: Send, Approve, Reject or Back to Draft.`,
+        errors: [{ field: 'status', message: 'Use the matching action' }],
       });
     }
+    this.assertTransition(po, status, 'Cannot Change Status');
     if (status === PurchaseOrderStatusValues.CANCELLED) this.assertCancellable(po);
-    if (status === PurchaseOrderStatusValues.SENT && po.totalAmount <= 0n) {
-      throw new BadRequestException({
-        label: 'Cannot Mark as Sent',
-        detail: 'Add priced line items before marking the purchase order as sent.',
-      });
-    }
     await this.repository.update(po.id, { status });
     this.logger.log(`PO ${po.poNumber} status → ${status}`);
     return { success: true, message: `Purchase order "${po.poNumber}" status updated to ${status}.` };
+  }
+
+  // Asks to send a draft PO with a priced total, copying its supplier's enrollment again: it waits for approval when
+  // the enrollment's approval applies to it and is sent otherwise, clearing its last approval and rejection, in the
+  // caller's transaction; returns the status it reached
+  async requestSend(
+    po: PurchaseOrderRow,
+    enrollment: PurchaseOrderEnrollmentSnapshot,
+    userId: string | null,
+    leCurrencyCode: string,
+  ): Promise<PurchaseOrderStatus> {
+    this.assertInStatus(po, PurchaseOrderStatusValues.DRAFT, 'Cannot Send');
+    if (po.totalAmount <= 0n) {
+      throw new BadRequestException({
+        label: 'Cannot Send',
+        detail: `Add priced line items before sending "${po.poNumber}".`,
+      });
+    }
+    const amount = { currencyCodes: [po.currencyCode], total: po.totalAmount };
+    const status = this.requiresApproval(enrollment, amount, leCurrencyCode)
+      ? PurchaseOrderStatusValues.PENDING_APPROVAL
+      : PurchaseOrderStatusValues.SENT;
+    await this.repository.update(po.id, {
+      ...PurchaseOrdersDomainService.enrollmentSnapshot(enrollment),
+      status,
+      sendRequestedBy: userId,
+      sendRequestedAt: new Date(),
+      approvedBy: null,
+      approvedAt: null,
+      rejectionReason: null,
+      rejectedBy: null,
+      rejectedAt: null,
+    });
+    this.logger.log(`PO ${po.poNumber} send requested → ${status}`);
+    return status;
+  }
+
+  // Sends an approved PO to its supplier as it was approved, in the caller's transaction
+  async sendApproved(po: PurchaseOrderRow): Promise<void> {
+    this.assertInStatus(po, PurchaseOrderStatusValues.APPROVED, 'Cannot Send');
+    await this.repository.update(po.id, { status: PurchaseOrderStatusValues.SENT });
+    this.logger.log(`PO ${po.poNumber} approved → SENT`);
+  }
+
+  // Approves a PO waiting for approval as one of its supplier's enrollment approvers who did not ask to send it
+  async approve(po: PurchaseOrderRow, approvers: PurchaseOrderApprovers): Promise<SuccessResponseDto> {
+    this.assertInStatus(po, PurchaseOrderStatusValues.PENDING_APPROVAL, 'Cannot Approve');
+    if (!this.mayApprove(po, approvers)) {
+      throw new ForbiddenException({
+        label: 'Cannot Approve',
+        detail: this.isApprover(approvers)
+          ? `You asked to send "${po.poNumber}", so another approver has to approve it.`
+          : "Only the approvers on the supplier's enrollment at this site can approve it.",
+      });
+    }
+    await this.repository.update(po.id, {
+      status: PurchaseOrderStatusValues.APPROVED,
+      approvedBy: approvers.userId,
+      approvedAt: new Date(),
+    });
+    this.logger.log(`PO ${po.poNumber} approved`);
+    return { success: true, message: `Purchase order "${po.poNumber}" approved; it can be sent now.` };
+  }
+
+  // Sends a PO waiting for approval back to draft with the reason, as one of its supplier's enrollment approvers
+  async reject(po: PurchaseOrderRow, approvers: PurchaseOrderApprovers, reason: string): Promise<SuccessResponseDto> {
+    this.assertInStatus(po, PurchaseOrderStatusValues.PENDING_APPROVAL, 'Cannot Reject');
+    if (!this.isApprover(approvers)) {
+      throw new ForbiddenException({
+        label: 'Cannot Reject',
+        detail: "Only the approvers on the supplier's enrollment at this site can reject it.",
+      });
+    }
+    await this.repository.update(po.id, {
+      status: PurchaseOrderStatusValues.DRAFT,
+      rejectionReason: reason,
+      rejectedBy: approvers.userId,
+      rejectedAt: new Date(),
+    });
+    this.logger.log(`PO ${po.poNumber} rejected → DRAFT`);
+    return { success: true, message: `Purchase order "${po.poNumber}" rejected and moved back to draft.` };
+  }
+
+  // Moves an approved PO back to draft so it can be changed, dropping its approval
+  async backToDraft(po: PurchaseOrderRow): Promise<SuccessResponseDto> {
+    this.assertInStatus(po, PurchaseOrderStatusValues.APPROVED, 'Cannot Move Back to Draft');
+    await this.repository.update(po.id, {
+      status: PurchaseOrderStatusValues.DRAFT,
+      approvedBy: null,
+      approvedAt: null,
+    });
+    this.logger.log(`PO ${po.poNumber} approved → DRAFT`);
+    return {
+      success: true,
+      message: `Purchase order "${po.poNumber}" moved back to draft; it needs sending again.`,
+    };
   }
 
   // Marks a confirmed PO delivery completed, in the caller's transaction; the caller cancels what its lines still had to receive
@@ -325,9 +476,53 @@ export class PurchaseOrdersDomainService {
     });
   }
 
-  // Returns the POs a purchase created, with their suppliers, line counts and receipt state
+  // Returns the POs with a line scheduled for a purchase, with their suppliers, line counts and receipt state
   findForPurchase(purchaseId: string): Promise<PurchaseOrderRow[]> {
     return this.repository.findForPurchase(purchaseId);
+  }
+
+  // Returns a supplier's POs at a site in the given statuses whose purchase type is one of the given, oldest first
+  findForSupplierAtSite(filter: PurchaseOrderSupplierFilter): Promise<PurchaseOrderRow[]> {
+    return this.repository.findForSupplierAtSite(filter);
+  }
+
+  // Returns the POs the given lines belong to
+  findIdsOfLines(purchaseOrderItemIds: string[]): Promise<string[]> {
+    return this.repository.findIdsByItemIds(_.uniq(purchaseOrderItemIds));
+  }
+
+  // Rejects a second draft PO for a supplier at a site in a currency, naming the one already open (409)
+  assertNoOtherDraft(existing: Pick<PurchaseOrder, 'id' | 'poNumber'> | undefined, exceptId?: string): void {
+    if (!existing || existing.id === exceptId) return;
+    throw new ConflictException({
+      label: 'Draft Already Open',
+      detail: `"${existing.poNumber}" is already a draft for this supplier in this currency at this site; add the lines to it instead.`,
+      errors: [{ field: 'supplierId', message: `Draft ${existing.poNumber} is open` }],
+    });
+  }
+
+  // Approval applies when it is enabled and there is no threshold, an amount is in another currency than the legal
+  // entity's, the total is unknown, or the total reaches the threshold
+  requiresApproval(
+    enrollment: Pick<PurchaseOrderEnrollmentSnapshot, 'approvalEnabled' | 'approvalThreshold'>,
+    amount: PurchaseOrderApprovalAmount,
+    leCurrencyCode: string,
+  ): boolean {
+    if (!enrollment.approvalEnabled) return false;
+    if (enrollment.approvalThreshold === null) return true;
+    if (amount.currencyCodes.some((currencyCode) => currencyCode !== leCurrencyCode)) return true;
+    if (amount.total === null) return true;
+    return amount.total >= enrollment.approvalThreshold;
+  }
+
+  // Whether the user is one of the approvers and did not ask to send the PO
+  mayApprove(po: Pick<PurchaseOrder, 'sendRequestedBy'>, approvers: PurchaseOrderApprovers): boolean {
+    return this.isApprover(approvers) && approvers.userId !== po.sendRequestedBy;
+  }
+
+  // Whether the user is one of the supplier's enrollment approvers at the PO's site
+  isApprover(approvers: PurchaseOrderApprovers): boolean {
+    return approvers.userId !== null && approvers.approverUserIds.includes(approvers.userId);
   }
 
   // Derives a PO's receipt and invoicing statuses from its lines: due = ordered + free − cancelled; a line is received
@@ -403,17 +598,62 @@ export class PurchaseOrdersDomainService {
     return { success: true, message: `Purchase order "${po.poNumber}" deleted successfully.` };
   }
 
-  // Deletes a PO a purchase created while none of its receipts is posted, with its lines, in the caller's
-  // transaction; the caller has removed every delivery, receipt and invoice line of it
-  async deleteForPurchase(po: PurchaseOrderRow): Promise<void> {
-    if (po.purchaseId === null || po.hasPostedGoodsReceipt) {
+  // Deletes a confirmed PO a direct receipt or invoice drafted once nothing names it any more and none of its receipts is
+  // posted, with its lines and their schedule lines, in the caller's transaction
+  async deleteUnused(po: PurchaseOrderRow): Promise<void> {
+    if (po.hasPostedGoodsReceipt) {
       throw new ConflictException({
         label: 'Cannot Delete',
-        detail: `"${po.poNumber}" has a posted goods receipt or was not created by a purchase, so it stays.`,
+        detail: `"${po.poNumber}" has a posted goods receipt, so it stays.`,
       });
     }
     await this.repository.delete(po.id);
-    this.logger.log(`Deleted PO ${po.poNumber} (${po.id}) of purchase ${po.purchaseId}`);
+    this.logger.log(`Deleted PO ${po.poNumber} (${po.id}) its direct receipt drafted`);
+  }
+
+  // Whether a purchase type may stay unpriced until its supplier invoice prices it
+  static allowsUnpriced(type: PurchaseType): boolean {
+    return UNPRICED_PURCHASE_TYPES.includes(type);
+  }
+
+  // Whether a purchase type orders on a purchase order before anything arrives
+  static ordersFirst(type: PurchaseType): boolean {
+    return ORDERING_PURCHASE_TYPES.includes(type);
+  }
+
+  // Picks the purchasing settings a PO copies from its supplier's enrollment at the site
+  private static enrollmentSnapshot(enrollment: PurchaseOrderEnrollmentSnapshot): PurchaseOrderEnrollmentSnapshot {
+    return {
+      purchaseType: enrollment.purchaseType,
+      approvalEnabled: enrollment.approvalEnabled,
+      approvalThreshold: enrollment.approvalThreshold,
+      qualityCheckEnabled: enrollment.qualityCheckEnabled,
+    };
+  }
+
+  // Rejects a status the PO cannot move to from where it is
+  private assertTransition(po: Pick<PurchaseOrder, 'status'>, next: PurchaseOrderStatus, label: string): void {
+    if (PurchaseOrdersDomainService.STATUS_TRANSITIONS[po.status].includes(next)) return;
+    throw new BadRequestException({ label, detail: `A ${po.status} purchase order cannot move to ${next}.` });
+  }
+
+  // Rejects an approval action on a PO that is not in the status it needs (409)
+  private assertInStatus(
+    po: Pick<PurchaseOrder, 'poNumber' | 'status'>,
+    status: PurchaseOrderStatus,
+    label: string,
+  ): void {
+    if (po.status === status) return;
+    throw new ConflictException({ label, detail: `"${po.poNumber}" is ${po.status}, not ${status}.` });
+  }
+
+  // Rejects a header change while the PO waits for approval or is approved; it goes back to draft first
+  private assertNotInApproval(po: Pick<PurchaseOrder, 'poNumber' | 'status'>, label: string): void {
+    if (!PurchaseOrdersDomainService.IN_APPROVAL_STATUSES.includes(po.status)) return;
+    throw new BadRequestException({
+      label,
+      detail: `"${po.poNumber}" is waiting for approval or approved; it can be changed again once it is back in draft.`,
+    });
   }
 
   // Rejects cancelling a PO goods have been received against; its delivery is marked completed instead

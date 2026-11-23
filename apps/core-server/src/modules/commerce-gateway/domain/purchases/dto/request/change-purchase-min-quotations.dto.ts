@@ -3,7 +3,7 @@ import { Trim } from '@vritti/api-sdk/decorators';
 import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class ChangePurchaseMinQuotationsDto {
-  @ApiProperty({ description: 'Posted quotations each item needs before its supplier is submitted', example: 3 })
+  @ApiProperty({ description: 'Posted quotations each item needs before it is released', example: 3 })
   @IsInt()
   @Min(1)
   minQuotations: number;

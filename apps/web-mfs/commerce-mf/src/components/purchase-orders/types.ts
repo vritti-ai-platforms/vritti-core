@@ -16,7 +16,10 @@ import type {
   PurchaseOrderItemRef,
   PurchaseOrderItemsTableResponse,
   PurchaseOrderProblemsResponse,
+  PurchaseOrderScheduleLine,
+  PurchaseOrderScheduleLineRef,
   PurchaseOrdersTableResponse,
+  RejectPurchaseOrderPayload,
   SendPurchaseOrderEmailPayload,
   SetPurchaseOrderConversionRatePayload,
   UpdatePurchaseOrderItemPayload,
@@ -30,6 +33,7 @@ export interface PurchaseOrderPermissions {
   add: string;
   edit: string;
   delete: string;
+  approve: string;
 }
 
 type Mutation<TData, TVars> = (
@@ -62,16 +66,25 @@ export type UsePurchaseOrderInboundDeliveriesTable = (id: string) => {
   isLoading: boolean;
 };
 export type UsePurchaseOrderProblems = (id: string) => { data: PurchaseOrderProblemsResponse | undefined };
+export type UsePurchaseOrderScheduleLines = (
+  id: string,
+  itemId: string,
+) => { data: PurchaseOrderScheduleLine[] | undefined; isLoading: boolean };
 
 export type UseCreatePurchaseOrder = Mutation<CreateResponse<PurchaseOrderData>, CreatePurchaseOrderPayload>;
 export type UseAddPurchaseOrderItem = Mutation<CreateResponse<CreatedPurchaseOrderItem>, AddPurchaseOrderItemPayload>;
 export type UseUpdatePurchaseOrderItem = Mutation<SuccessResponse, UpdatePurchaseOrderItemPayload>;
 export type UseRemovePurchaseOrderItem = Mutation<SuccessResponse, PurchaseOrderItemRef>;
+export type UsePurchaseOrderScheduleLineAction = Mutation<SuccessResponse, PurchaseOrderScheduleLineRef>;
 export type UseUpdatePurchaseOrderNotes = Mutation<SuccessResponse, UpdatePurchaseOrderNotesPayload>;
 export type UseChangePurchaseOrderSupplier = Mutation<SuccessResponse, ChangePurchaseOrderSupplierPayload>;
 export type UseChangePurchaseOrderExchangeRate = Mutation<SuccessResponse, ChangePurchaseOrderExchangeRatePayload>;
 export type UseSetPurchaseOrderConversionRate = Mutation<SuccessResponse, SetPurchaseOrderConversionRatePayload>;
 export type UseUpdatePurchaseOrderStatus = Mutation<SuccessResponse, UpdatePurchaseOrderStatusPayload>;
+export type UseSendPurchaseOrder = Mutation<SuccessResponse, string>;
+export type UseApprovePurchaseOrder = Mutation<SuccessResponse, string>;
+export type UseRejectPurchaseOrder = Mutation<SuccessResponse, RejectPurchaseOrderPayload>;
+export type UseMovePurchaseOrderBackToDraft = Mutation<SuccessResponse, string>;
 export type UseUpdatePurchaseOrderTaxDate = Mutation<SuccessResponse, UpdatePurchaseOrderTaxDatePayload>;
 export type UseSendPurchaseOrderEmail = Mutation<SuccessResponse, SendPurchaseOrderEmailPayload>;
 export type UseCompletePurchaseOrderDelivery = Mutation<SuccessResponse, string>;

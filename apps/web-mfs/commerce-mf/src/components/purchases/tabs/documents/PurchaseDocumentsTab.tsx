@@ -1,6 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
+import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ExternalLink, FileStack } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -14,6 +15,7 @@ import type { PurchaseDetail, PurchaseSupplierDocuments } from '@/schemas/purcha
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../../bindings';
 import { goodsReceiptPath, inboundDeliveryPath, purchaseInvoicePath, purchaseOrderPath } from '../../documentPaths';
+import { PurchaseSupplierCard } from './PurchaseSupplierCard';
 
 interface PurchaseDocumentsTabProps {
   binding: PurchasesBinding;
@@ -90,11 +92,13 @@ function documentRows(
   ]);
 }
 
-// The documents of every supplier of the purchase in one list, each opening in its own feature
+// Each supplier of the purchase with the POs its allocations are on and how far it got, then every supplier's documents
+// in one list, each opening in its own feature
 export const PurchaseDocumentsTab: React.FC<PurchaseDocumentsTabProps> = ({ binding, purchase }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const documentsQuery = binding.usePurchaseDocuments(purchase.id);
+  const suppliersQuery = binding.usePurchaseSuppliers(purchase.id);
   const workspace = workspaceBase(pathname);
   const rows = useMemo(
     () => documentRows(documentsQuery.data ?? [], workspace, binding.invoicePath),
@@ -135,15 +139,24 @@ export const PurchaseDocumentsTab: React.FC<PurchaseDocumentsTabProps> = ({ bind
   });
 
   return (
-    <DataTable
-      table={documentsTable}
-      mode="tab"
-      permission={binding.permissions.view}
-      emptyStateConfig={{
-        icon: FileStack,
-        title: 'No documents yet',
-        description: 'Purchase orders, deliveries, receipts and invoices appear here as the suppliers move on.',
-      }}
-    />
+    <div className="flex flex-col gap-4">
+      {suppliersQuery.isLoading ? (
+        <Skeleton className="h-36 w-full rounded-xl" />
+      ) : (
+        (suppliersQuery.data ?? []).map((supplier) => (
+          <PurchaseSupplierCard key={supplier.supplierId} supplier={supplier} />
+        ))
+      )}
+      <DataTable
+        table={documentsTable}
+        mode="tab"
+        permission={binding.permissions.view}
+        emptyStateConfig={{
+          icon: FileStack,
+          title: 'No documents yet',
+          description: 'Purchase orders, deliveries, receipts and invoices appear here as released items are ordered.',
+        }}
+      />
+    </div>
   );
 };

@@ -1,20 +1,20 @@
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
-import Decimal from '@vritti/quantum-ui/decimal';
 import type { Formatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import {
+  type PurchaseAllocation,
+  PurchaseAllocationStateValues,
+  type PurchaseDetail,
+  type PurchaseFlowChip,
+  type PurchaseFlowStep,
   PurchaseFlowStepStateValues,
   type PurchaseItemProgressSummary,
   type PurchaseItemSupplierProgress,
-  type PurchaseLeg,
-  type PurchaseLegFlowStep,
-  PurchaseLegStatusValues,
-  type PurchaseLegStep,
-  PurchaseLegStepValues,
   type PurchaseProgress,
   type PurchaseProgressSegments,
-  purchaseLegStepConfig,
-  purchaseTypeConfig,
+  PurchaseStatusValues,
+  purchaseAllocationStateConfig,
+  purchaseStatusConfig,
 } from '@/schemas/purchases';
 
 export interface PurchaseBadgeState {
@@ -42,52 +42,28 @@ export function purchaseProgressCaption({ itemCount, segments }: PurchaseProgres
   return `${pluralize('item', itemCount, true)} · ${fmt.percent(segments.received + segments.invoiced).primary} received`;
 }
 
-// A supplier leg's badge: closed or cancelled, back in sourcing (rejected or not), awaiting approval, or its next step
-export function purchaseLegState(
-  { step, status }: Pick<PurchaseLeg, 'step' | 'status'>,
-  rejected = false,
-): PurchaseBadgeState {
-  if (status === PurchaseLegStatusValues.CANCELLED) return { label: 'Cancelled', variant: 'destructive' };
-  if (status === PurchaseLegStatusValues.CLOSED) return { label: 'Closed', variant: 'secondary' };
-  if (step === PurchaseLegStepValues.SOURCING && rejected) return { label: 'Rejected', variant: 'destructive' };
-  if (step === PurchaseLegStepValues.SOURCING) return { label: 'Sourcing', variant: 'outline' };
-  if (step === PurchaseLegStepValues.APPROVAL) return { label: 'Awaiting Approval', variant: 'warning' };
-  return { label: purchaseLegStepConfig[step].label, variant: 'success' };
-}
-
-// A leg's full flow — approval when enabled, its type's steps, then closed — with the steps behind it done and the one
-// it is at current; nothing has started while it is in sourcing, and a closed leg has every step done
-export function purchaseLegFlow(
-  leg: Pick<PurchaseLeg, 'type' | 'approvalEnabled' | 'step' | 'status'>,
-): PurchaseLegFlowStep[] {
-  const steps: PurchaseLegStep[] = [
-    ...(leg.approvalEnabled ? [PurchaseLegStepValues.APPROVAL] : []),
-    ...purchaseTypeConfig[leg.type].steps,
-    PurchaseLegStepValues.CLOSED,
-  ];
-  const currentIndex = leg.status === PurchaseLegStatusValues.CLOSED ? steps.length : steps.indexOf(leg.step);
-  const isOpen = leg.status === PurchaseLegStatusValues.OPEN;
-  return steps.map((step, index) => {
-    if (currentIndex >= 0 && index < currentIndex) return { step, state: PurchaseFlowStepStateValues.DONE };
-    if (isOpen && index === currentIndex) return { step, state: PurchaseFlowStepStateValues.CURRENT };
-    return { step, state: PurchaseFlowStepStateValues.UPCOMING };
-  });
-}
-
-// A plain step chain with nothing started, for a flow shown before any leg walks it
-export function upcomingFlow(steps: PurchaseLegStep[]): PurchaseLegFlowStep[] {
+// A plain step chain with nothing started, for a purchase type's flow
+export function upcomingFlow(steps: PurchaseFlowStep[]): PurchaseFlowChip[] {
   return steps.map((step) => ({ step, state: PurchaseFlowStepStateValues.UPCOMING }));
 }
 
-// Whether submitting a leg in sourcing sends it to approval: approval is enabled and there is no threshold, a line is
-// unpriced, the total is in another currency than the threshold, or it reaches the threshold
-export function legNeedsApproval(
-  leg: Pick<PurchaseLeg, 'approvalEnabled' | 'approvalThreshold' | 'sourcedTotal' | 'hasUnpricedAllocations'>,
-): boolean {
-  if (!leg.approvalEnabled) return false;
-  if (new Decimal(leg.approvalThreshold.value).isZero() || leg.hasUnpricedAllocations) return true;
-  if (leg.sourcedTotal.currency !== leg.approvalThreshold.currency) return true;
-  return new Decimal(leg.sourcedTotal.value).greaterThanOrEqualTo(leg.approvalThreshold.value);
+// An allocation's state chip: where it stands, naming the POs it is on once on one
+export function allocationState(allocation: Pick<PurchaseAllocation, 'state' | 'poNumbers'>): PurchaseBadgeState {
+  const { label, variant } = purchaseAllocationStateConfig[allocation.state];
+  const namesPo =
+    allocation.state === PurchaseAllocationStateValues.ON_DRAFT ||
+    allocation.state === PurchaseAllocationStateValues.ORDERED;
+  return {
+    label: namesPo && allocation.poNumbers.length > 0 ? `${label} ${allocation.poNumbers.join(', ')}` : label,
+    variant,
+  };
+}
+
+// Why an allocation can't change: its item is released, or the purchase is no longer open
+export function allocationLockTip(purchase: Pick<PurchaseDetail, 'status'>): string {
+  return purchase.status === PurchaseStatusValues.OPEN
+    ? 'The item is released — unrelease it to change its allocations.'
+    : `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
 }
 
 // How much of a quantity another covers, capped at 100
@@ -97,7 +73,7 @@ export function coveragePercent(part: number, whole: number): number {
 
 // How far a quantity has got as shares of a whole, each stage's share net of the stages ahead of it
 export function progressSegments(
-  quantities: Omit<PurchaseItemSupplierProgress, 'legId' | 'supplierId' | 'supplierName' | 'display'>,
+  quantities: Omit<PurchaseItemSupplierProgress, 'supplierId' | 'supplierName' | 'display'>,
   whole: number,
 ): PurchaseProgressSegments {
   const share = (qty: number) => coveragePercent(qty, whole);

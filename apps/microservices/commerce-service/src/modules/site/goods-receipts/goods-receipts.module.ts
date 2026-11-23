@@ -13,6 +13,7 @@ import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
+import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
 import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/purchase-progress.module';
 import { GoodsReceiptsItemsController } from './items/goods-receipts-items.controller';
 import { GoodsReceiptsItemsService } from './items/services/goods-receipts-items.service';
@@ -43,6 +44,7 @@ import { GoodsReceiptsService } from './root/services/goods-receipts-root.servic
     UomConversionsDomainModule,
     PurchasesDomainModule,
     SitePurchaseProgressModule,
+    SitePurchaseOrderingModule,
   ],
   controllers: [
     GoodsReceiptsRootController,

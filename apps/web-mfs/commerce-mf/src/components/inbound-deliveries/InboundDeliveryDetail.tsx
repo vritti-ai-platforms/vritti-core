@@ -3,7 +3,6 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import type React from 'react';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
-import { documentPurchases } from '@/components/purchases/purchaseDocuments';
 import type { InboundDeliveriesBinding } from './bindings';
 import { DeleteInboundDeliveryZone } from './DeleteInboundDeliveryZone';
 import { InboundDeliveryActions } from './InboundDeliveryActions';
@@ -30,7 +29,7 @@ export const InboundDeliveryDetail: React.FC<InboundDeliveryDetailProps> = ({ bi
         titleSlot={
           <div className="flex items-center gap-2">
             <InboundDeliveryStatusBadge status={delivery.status} />
-            <PartOfPurchaseChips purchases={documentPurchases(delivery)} />
+            <PartOfPurchaseChips purchases={delivery.purchases} />
           </div>
         }
         description={[delivery.supplierName, delivery.siteName].filter(Boolean).join(' · ')}

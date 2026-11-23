@@ -32,7 +32,7 @@ const context = (overrides: Partial<GoodsReceiptItemContext> = {}): GoodsReceipt
   receiptStatus: 'DRAFT',
   tracking: 'LOT',
   deliverySource: 'ANNOUNCED',
-  purchaseNumber: null,
+  purchases: [],
   ...overrides,
 });
 

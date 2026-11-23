@@ -24,11 +24,9 @@ import {
   type InboundDeliveryRow,
 } from '../repositories/inbound-deliveries.repository';
 
-export interface PurchaseDeliveryDraft {
-  purchaseId: string;
+export interface OrderDeliveryDraft {
   supplierId: string;
   siteId: string;
-  source: InboundDeliverySource;
   expectedDeliveryDate: string;
   carrier?: string | null;
   trackingNumber?: string | null;
@@ -107,30 +105,18 @@ export class InboundDeliveriesDomainService {
     };
   }
 
-  // Creates a purchase's delivery of one supplier at the purchase's site, without lines yet, in the caller's transaction;
-  // an ANNOUNCED one is planned, one created behind a receipt or invoice has already arrived
-  async createForPurchase(draft: PurchaseDeliveryDraft): Promise<InboundDelivery> {
-    this.assertDeliveryNoteDate(draft.source, draft.supplierDeliveryNoteDate, draft.expectedDeliveryDate);
-    await this.assertDeliveryNoteAvailable(draft.supplierId, draft.supplierDeliveryNoteNumber);
-    const deliveryNumber = await this.repository.generateDeliveryNumber();
-    const created = await this.repository.create({
-      purchaseId: draft.purchaseId,
-      supplierId: draft.supplierId,
-      siteId: draft.siteId,
-      source: draft.source,
-      status:
-        draft.source === InboundDeliverySourceValues.ANNOUNCED
-          ? InboundDeliveryStatusValues.PLANNED
-          : InboundDeliveryStatusValues.ARRIVED,
-      deliveryNumber,
-      expectedDeliveryDate: draft.expectedDeliveryDate,
-      carrier: draft.carrier ?? null,
-      trackingNumber: draft.trackingNumber ?? null,
-      supplierDeliveryNoteNumber: draft.supplierDeliveryNoteNumber ?? null,
-      supplierDeliveryNoteDate: draft.supplierDeliveryNoteDate ?? null,
-    });
-    this.logger.log(`Created ${draft.source} inbound delivery ${deliveryNumber} for purchase ${draft.purchaseId}`);
-    return created;
+  // Creates a planned delivery of one supplier at the given site, without lines yet, in the caller's transaction
+  createAnnounced(draft: OrderDeliveryDraft): Promise<InboundDelivery> {
+    return this.createAtSite(draft, InboundDeliverySourceValues.ANNOUNCED);
+  }
+
+  // Creates the delivery a receipt or invoice is entered behind, already arrived, of one supplier at the given site,
+  // without lines yet, in the caller's transaction
+  createBehindReceipt(
+    draft: OrderDeliveryDraft,
+    source: typeof InboundDeliverySourceValues.GOODS_RECEIPT | typeof InboundDeliverySourceValues.SUPPLIER_INVOICE,
+  ): Promise<InboundDelivery> {
+    return this.createAtSite(draft, source);
   }
 
   // Changes the expected date, carrier, tracking number, supplier's delivery note or notes of a delivery that is not yet
@@ -212,7 +198,8 @@ export class InboundDeliveriesDomainService {
     return delivery;
   }
 
-  // Returns the deliveries a purchase created, with their receipts and what may still happen to them
+  // Returns the deliveries with a line on a PO line scheduled for a purchase, with their receipts and what may still
+  // happen to them
   findForPurchase(purchaseId: string): Promise<InboundDeliveryRow[]> {
     return this.repository.findForPurchase(purchaseId);
   }
@@ -273,8 +260,8 @@ export class InboundDeliveriesDomainService {
     return { success: true, message: `Inbound delivery "${delivery.deliveryNumber}" deleted successfully.` };
   }
 
-  // Deletes a delivery a purchase created behind a receipt or invoice once no receipt names it, with its lines, in the
-  // caller's transaction
+  // Deletes a delivery created behind a receipt or invoice once no receipt names it, with its lines, in the caller's
+  // transaction
   async deleteForPurchase(delivery: Pick<InboundDeliveryRow, 'id' | 'deliveryNumber' | 'source'>): Promise<void> {
     if (delivery.source === InboundDeliverySourceValues.ANNOUNCED) {
       throw new ConflictException({
@@ -283,7 +270,32 @@ export class InboundDeliveriesDomainService {
       });
     }
     await this.repository.delete(delivery.id);
-    this.logger.log(`Deleted inbound delivery ${delivery.deliveryNumber} (${delivery.id}) of its purchase`);
+    this.logger.log(`Deleted inbound delivery ${delivery.deliveryNumber} (${delivery.id}) behind its receipt`);
+  }
+
+  // Creates a delivery of the source at the draft's site, in the caller's transaction; an ANNOUNCED one is planned, one
+  // created behind a receipt or invoice has already arrived
+  private async createAtSite(draft: OrderDeliveryDraft, source: InboundDeliverySource): Promise<InboundDelivery> {
+    this.assertDeliveryNoteDate(source, draft.supplierDeliveryNoteDate, draft.expectedDeliveryDate);
+    await this.assertDeliveryNoteAvailable(draft.supplierId, draft.supplierDeliveryNoteNumber);
+    const deliveryNumber = await this.repository.generateDeliveryNumber();
+    const created = await this.repository.create({
+      supplierId: draft.supplierId,
+      siteId: draft.siteId,
+      source,
+      status:
+        source === InboundDeliverySourceValues.ANNOUNCED
+          ? InboundDeliveryStatusValues.PLANNED
+          : InboundDeliveryStatusValues.ARRIVED,
+      deliveryNumber,
+      expectedDeliveryDate: draft.expectedDeliveryDate,
+      carrier: draft.carrier ?? null,
+      trackingNumber: draft.trackingNumber ?? null,
+      supplierDeliveryNoteNumber: draft.supplierDeliveryNoteNumber ?? null,
+      supplierDeliveryNoteDate: draft.supplierDeliveryNoteDate ?? null,
+    });
+    this.logger.log(`Created ${source} inbound delivery ${deliveryNumber} at site ${draft.siteId}`);
+    return created;
   }
 
   // Derives the status a delivery's posted receipts give it, keeping its status while no receipt is posted

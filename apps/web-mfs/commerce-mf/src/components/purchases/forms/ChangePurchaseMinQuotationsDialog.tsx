@@ -53,7 +53,7 @@ export const ChangePurchaseMinQuotationsDialog: React.FC<ChangePurchaseMinQuotat
         integer
         positive
         nonZero
-        description={`Currently ${purchase.minQuotations}; applies to suppliers submitted from now on`}
+        description={`Currently ${purchase.minQuotations}; applies to items released from now on`}
       />
       {isLowering && (
         <TextArea

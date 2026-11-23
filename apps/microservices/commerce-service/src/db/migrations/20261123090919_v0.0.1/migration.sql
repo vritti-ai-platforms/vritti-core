@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchase_item_allocations" ADD CONSTRAINT "uq_purchase_item_allocations_item_supplier" UNIQUE("purchase_item_id","supplier_id");--> statement-breakpoint
+CREATE INDEX "idx_purchase_item_allocations_supplier" ON "commerce"."purchase_item_allocations" ("supplier_id");

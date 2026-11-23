@@ -17,9 +17,7 @@ export const DeleteInboundDeliveryZone: React.FC<DeleteInboundDeliveryZoneProps>
   const deleteMutation = mutations.useDelete();
   const { deliveryNumber } = delivery;
   const purchaseLock =
-    delivery.purchaseNumber && delivery.source !== InboundDeliverySourceValues.ANNOUNCED
-      ? purchaseLockTip(delivery.purchaseNumber)
-      : undefined;
+    delivery.source !== InboundDeliverySourceValues.ANNOUNCED ? purchaseLockTip(delivery.purchases) : undefined;
 
   return (
     <DangerZone

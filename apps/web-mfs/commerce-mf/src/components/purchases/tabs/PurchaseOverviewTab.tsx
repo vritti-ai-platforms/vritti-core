@@ -2,7 +2,6 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
-import { sumBy } from '@vritti/quantum-ui/lodash';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SegmentedProgress, SegmentedProgressKey } from '@vritti/quantum-ui/SegmentedProgress';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
@@ -14,15 +13,10 @@ import {
   type PurchaseDetail,
   type PurchaseItemBucket,
   PurchaseItemBucketValues,
-  type PurchaseLegCount,
-  PurchaseLegStatusValues,
-  type PurchaseLegStep,
-  PurchaseLegStepValues,
   PurchaseStatusValues,
-  purchaseLegStepConfig,
 } from '@/schemas/purchases';
 import type { PurchaseDetailTable, PurchasesBinding } from '../bindings';
-import { PURCHASE_PROGRESS, purchaseLegState, purchaseProgressCaption } from '../purchaseState';
+import { coveragePercent, PURCHASE_PROGRESS, purchaseProgressCaption } from '../purchaseState';
 import { usePurchaseTabLink } from './usePurchaseTabLink';
 
 interface PurchaseOverviewTabProps {
@@ -38,62 +32,23 @@ interface TabLinkEntry {
   context: FilterCondition[];
 }
 
-type StandingEntry = TabLinkEntry & { lineCount: number };
-
 const ITEM_ATTENTION: { bucket: PurchaseItemBucket; label: string }[] = [
   { bucket: PurchaseItemBucketValues.NEEDS_QUOTATIONS, label: 'Items short of quotations' },
   { bucket: PurchaseItemBucketValues.NOT_ALLOCATED, label: 'Items not allocated to a supplier' },
-  { bucket: PurchaseItemBucketValues.ALLOCATED, label: 'Items allocated but not ordered' },
+  { bucket: PurchaseItemBucketValues.ALLOCATED, label: 'Items allocated but not released' },
+  { bucket: PurchaseItemBucketValues.READY, label: 'Items released, waiting to be ordered' },
+  { bucket: PurchaseItemBucketValues.ON_DRAFT, label: 'Items on draft purchase orders' },
   { bucket: PurchaseItemBucketValues.IN_TRANSIT, label: 'Items on their way' },
   { bucket: PurchaseItemBucketValues.RECEIVED, label: 'Items received but not invoiced' },
 ];
 
-// The open suppliers waiting at a step, counted
-function openAt(counts: PurchaseLegCount[], step: PurchaseLegStep): number {
-  return sumBy(
-    counts.filter((count) => count.status === PurchaseLegStatusValues.OPEN && count.step === step),
-    'count',
-  );
-}
-
-// The suppliers table narrowed to the open suppliers at a step
-function openAtStep(step: PurchaseLegStep): FilterCondition[] {
-  return [filter('status').equals(PurchaseLegStatusValues.OPEN), filter('step').equals(step)];
-}
-
-// Where the suppliers stand: the open ones by step in flow order, then the closed and the cancelled
-function supplierStanding(counts: PurchaseLegCount[]): StandingEntry[] {
-  const open = counts
-    .filter((count) => count.status === PurchaseLegStatusValues.OPEN)
-    .map((count) => ({
-      key: count.step,
-      label: purchaseLegStepConfig[count.step].label,
-      count: count.count,
-      lineCount: count.lineCount,
-      table: 'suppliers' as const,
-      context: openAtStep(count.step),
-    }));
-  const ended = [PurchaseLegStatusValues.CLOSED, PurchaseLegStatusValues.CANCELLED].map((status) => {
-    const atStatus = counts.filter((count) => count.status === status);
-    return {
-      key: status,
-      label: purchaseLegState({ status, step: PurchaseLegStepValues.CLOSED }).label,
-      count: sumBy(atStatus, 'count'),
-      lineCount: sumBy(atStatus, 'lineCount'),
-      table: 'suppliers' as const,
-      context: [filter('status').equals(status)],
-    };
-  });
-  return [...open, ...ended].filter((entry) => entry.count > 0);
-}
-
-// The purchase at a glance: its counts, how far its items have got, what needs someone's attention — each opening the
-// tab narrowed to it — where its suppliers stand, and its destructive actions
+// The purchase at a glance: its counts, how far its items have got, what needs someone's attention and how far each
+// supplier got — each opening the items narrowed to it
 export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ binding, purchase }) => {
   const fmt = useFormatters();
   const openTab = usePurchaseTabLink(binding, purchase.id);
   const { data: facets, isLoading: facetsLoading } = binding.usePurchaseItemFacets(purchase.id);
-  const { data: legCounts = [], isLoading: countsLoading } = binding.usePurchaseSupplierCounts(purchase.id);
+  const { data: suppliers = [], isLoading: suppliersLoading } = binding.usePurchaseSuppliers(purchase.id);
   const { data: counts } = binding.usePurchaseCounts(purchase.id);
   const { data: progress } = binding.usePurchaseProgress(purchase.id);
   const isOpen = purchase.status === PurchaseStatusValues.OPEN;
@@ -106,22 +61,7 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
       table: 'items' as const,
       context: [filter('bucket').equals(bucket)],
     })),
-    {
-      key: 'sourcing',
-      label: 'Suppliers to submit',
-      count: openAt(legCounts, PurchaseLegStepValues.SOURCING),
-      table: 'suppliers' as const,
-      context: openAtStep(PurchaseLegStepValues.SOURCING),
-    },
-    {
-      key: 'approval',
-      label: 'Suppliers awaiting approval',
-      count: openAt(legCounts, PurchaseLegStepValues.APPROVAL),
-      table: 'suppliers' as const,
-      context: openAtStep(PurchaseLegStepValues.APPROVAL),
-    },
   ].filter((entry) => entry.count > 0);
-  const standing = supplierStanding(legCounts);
 
   const kpis = [
     { label: 'Items', value: counts && fmt.number(counts.itemCount).primary },
@@ -187,7 +127,7 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
             <CardDescription>Opens the tab narrowed to what is waiting</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
-            {facetsLoading || countsLoading ? (
+            {facetsLoading ? (
               <Skeleton className="h-24 w-full" />
             ) : attention.length === 0 ? (
               <Typography variant="body2" intent="muted">
@@ -215,28 +155,30 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
         <Card>
           <CardHeader>
             <CardTitle>Suppliers</CardTitle>
-            <CardDescription>Where each supplier stands</CardDescription>
+            <CardDescription>How much of what each supplier was allocated is received</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
-            {countsLoading ? (
+            {suppliersLoading ? (
               <Skeleton className="h-24 w-full" />
-            ) : standing.length === 0 ? (
+            ) : suppliers.length === 0 ? (
               <Typography variant="body2" intent="muted">
                 A supplier joins the purchase with its first allocation.
               </Typography>
             ) : (
-              standing.map((entry) => (
+              suppliers.map((supplier) => (
                 <Button
-                  key={entry.key}
+                  key={supplier.supplierId}
                   variant="ghost"
                   className="justify-between"
                   endAdornment={<ArrowRight className="size-4" />}
-                  onClick={() => openTab(entry.table, entry.context)}
+                  onClick={() => openTab('items', [filter('supplierId').equals(supplier.supplierId)])}
                 >
                   <span className="flex w-full items-center justify-between gap-4">
-                    <span>{entry.label}</span>
+                    <span>{supplier.supplierName}</span>
                     <span className="font-mono text-muted-foreground">
-                      {`${fmt.number(entry.count).primary} · ${pluralize('line', entry.lineCount, true)}`}
+                      {`${pluralize('item', supplier.itemCount, true)} · ${
+                        fmt.percent(coveragePercent(supplier.receivedPrimaryQty, supplier.allocatedPrimaryQty)).primary
+                      } received`}
                     </span>
                   </span>
                 </Button>

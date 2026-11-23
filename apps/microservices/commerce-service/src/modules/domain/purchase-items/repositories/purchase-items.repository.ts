@@ -4,27 +4,45 @@ import { and, asc, count, eq, getColumns, inArray, type SQL, sql } from '@vritti
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  allocationRowProgress,
+  allocationScheduled,
   categories,
   type DisplayUnitRatios,
   displayUnitRatios,
   inventoryItemSites,
   inventoryItems,
+  itemOnHandAtSite,
+  itemStockAtSite,
   type NewPurchaseItem,
   type PurchaseItem,
   type PurchaseItemDocumentType,
   type PurchaseItemSupplierProgress,
+  PurchaseStatusValues,
+  type PurchaseType,
   parties,
   purchaseItemAllocations,
   purchaseItemDocuments,
   purchaseItemProgress,
   purchaseItems,
+  purchases,
+  type ReplenishmentMethod,
+  type SiteItemStatus,
   SiteItemStatusValues,
+  type SiteStockLocation,
+  type StockStatus,
   siteRequiresSupplierItems,
+  stockStatusSql,
+  supplierEnrollments,
   supplierQuotationItems,
   suppliers,
   taxClasses,
   uom,
 } from '@/db/schema';
+
+// The stock of an item list row's item at its purchase's site; its on hand is a lateral join, read once per row however
+// often the status reads it
+const listStock = itemStockAtSite(inventoryItems.id, purchases.siteId);
+const listOnHand = itemOnHandAtSite(inventoryItems.id, purchases.siteId);
 
 export type PurchaseItemRow = PurchaseItem & {
   inventoryItemName: string;
@@ -60,6 +78,13 @@ export type PurchaseItemViewRow = PurchaseItemRow & {
   displayUnitRatios: DisplayUnitRatios;
 };
 
+export type PurchaseItemOrderedRow = {
+  id: string;
+  primaryQty: number;
+  orderedPrimaryQty: number;
+  hasAllocations: boolean;
+};
+
 export type PurchaseItemCountsRow = { allocationCount: number; quoteCount: number; documentCount: number };
 
 export type PurchaseItemProgressRow = {
@@ -83,6 +108,47 @@ export type PurchaseItemDocumentRow = {
   supplierId: string;
   supplierName: string;
   primaryQty: number;
+};
+
+export type PurchaseItemListRow = {
+  purchaseItemId: string;
+  allocationId: string | null;
+  purchaseId: string;
+  purchaseNumber: string;
+  siteId: string;
+  neededBy: string | null;
+  releasedAt: Date | null;
+  receivingClosed: boolean;
+  itemPrimaryQty: number;
+  itemAllocatedPrimaryQty: number;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  inventoryItemCode: string;
+  categoryName: string;
+  primaryUomSymbol: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  purchaseType: PurchaseType | null;
+  currencyCode: string | null;
+  allocatedPrimaryQty: number | null;
+  scheduledPrimaryQty: number;
+  draftedPrimaryQty: number;
+  awaitingApprovalPrimaryQty: number;
+  orderedPrimaryQty: number;
+  inTransitPrimaryQty: number;
+  receivedPrimaryQty: number;
+  invoicedPrimaryQty: number;
+  poNumbers: string[];
+  displayUnitRatios: DisplayUnitRatios;
+  siteItemStatus: SiteItemStatus | null;
+  replenishment: ReplenishmentMethod | null;
+  reorderPoint: number | null;
+  safetyStock: number | null;
+  maxStock: number | null;
+  onHand: number;
+  stockValue: bigint;
+  stockStatus: StockStatus | null;
+  locations: SiteStockLocation[];
 };
 
 export interface QuotingScope {
@@ -141,6 +207,40 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
           rows.map((row) => row.id),
         ),
       );
+  }
+
+  // Stamps the given items of a purchase released by the user at the moment, or clears their release, in one statement
+  async setReleased(
+    purchaseId: string,
+    itemIds: string[],
+    release: { at: Date; by: string | null } | null,
+  ): Promise<void> {
+    if (itemIds.length === 0) return;
+    await this.db
+      .update(purchaseItems)
+      .set({ releasedAt: release?.at ?? null, releasedBy: release?.by ?? null })
+      .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)));
+  }
+
+  // Returns each item of a purchase with what its allocations' schedule lines on POs not cancelled hold, and whether any
+  // of its allocations is still on a schedule line, so a closing purchase can lower it to what is ordered
+  findOrderedQuantities(purchaseId: string): Promise<PurchaseItemOrderedRow[]> {
+    const scheduled = this.db
+      .select({ total: sql`coalesce(sum(${allocationScheduled(purchaseItemAllocations.id)}), 0)` })
+      .from(purchaseItemAllocations)
+      .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id));
+    return this.findAllWithSelect<PurchaseItemOrderedRow>({
+      select: {
+        id: purchaseItems.id,
+        primaryQty: purchaseItems.primaryQty,
+        orderedPrimaryQty: sql<number>`(${scheduled})`.mapWith(Number),
+        hasAllocations: sql<boolean>`exists (${this.db
+          .select({ one: sql`1` })
+          .from(purchaseItemAllocations)
+          .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))})`,
+      },
+      where: eq(purchaseItems.purchaseId, purchaseId),
+    });
   }
 
   // Deletes the given items in one statement
@@ -216,6 +316,103 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
+  // Returns one page of the item list: every allocation of the items on Open purchases the request reaches (RLS narrows a
+  // site to its own), an item without one as a row of its own, each with its purchase, supplier and the purchase type
+  // the supplier's enrollment at the purchase's site gives, how far it has got and the item's stock at that site,
+  // filtered and ordered by already-built clauses over those joins and allocationRowProgress
+  findForItemList(options: {
+    where?: SQL;
+    orderBy: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: PurchaseItemListRow[]; count: number }> {
+    const amount = (column: SQL.Aliased<number>) => sql<number>`${column}`.mapWith(Number);
+    return this.findAllAndCount<PurchaseItemListRow>({
+      select: {
+        purchaseItemId: purchaseItems.id,
+        allocationId: purchaseItemAllocations.id,
+        purchaseId: purchases.id,
+        purchaseNumber: purchases.purchaseNumber,
+        siteId: purchases.siteId,
+        neededBy: purchaseItems.neededBy,
+        releasedAt: purchaseItems.releasedAt,
+        receivingClosed: sql<boolean>`${purchases.receivingClosedAt} is not null`,
+        itemPrimaryQty: purchaseItems.primaryQty,
+        itemAllocatedPrimaryQty: purchaseItemProgress.allocated(),
+        inventoryItemId: inventoryItems.id,
+        inventoryItemName: inventoryItems.name,
+        inventoryItemCode: inventoryItems.sku,
+        categoryName: categories.name,
+        primaryUomSymbol: uom.symbol,
+        supplierId: purchaseItemAllocations.supplierId,
+        supplierName: parties.displayName,
+        purchaseType: supplierEnrollments.purchaseType,
+        currencyCode: purchaseItemAllocations.currencyCode,
+        allocatedPrimaryQty: purchaseItemAllocations.primaryUomQty,
+        scheduledPrimaryQty: amount(allocationRowProgress.scheduled),
+        draftedPrimaryQty: amount(allocationRowProgress.drafted),
+        awaitingApprovalPrimaryQty: amount(allocationRowProgress.awaitingApproval),
+        orderedPrimaryQty: amount(allocationRowProgress.ordered),
+        inTransitPrimaryQty: amount(allocationRowProgress.inTransit),
+        receivedPrimaryQty: amount(allocationRowProgress.received),
+        invoicedPrimaryQty: amount(allocationRowProgress.invoiced),
+        poNumbers: sql<string[]>`${allocationRowProgress.poNumbers}`,
+        displayUnitRatios: displayUnitRatios(),
+        siteItemStatus: inventoryItemSites.status,
+        replenishment: inventoryItemSites.replenishment,
+        reorderPoint: inventoryItemSites.reorderPoint,
+        safetyStock: inventoryItemSites.safetyStock,
+        maxStock: inventoryItemSites.maxStock,
+        onHand: sql<number>`${listOnHand.onHand}`.mapWith(Number),
+        stockValue: sql<bigint>`${listStock.value}`.mapWith(BigInt),
+        stockStatus: stockStatusSql(sql`${listOnHand.onHand}`),
+        locations: listStock.locations,
+      },
+      innerJoins: [
+        { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId) },
+        ...this.joins(),
+        { table: categories, on: eq(categories.id, inventoryItems.categoryId) },
+        { table: listOnHand, on: undefined, lateral: true },
+      ],
+      leftJoins: [
+        { table: purchaseItemAllocations, on: eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id) },
+        { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
+        { table: parties, on: eq(parties.id, suppliers.partyId) },
+        {
+          table: supplierEnrollments,
+          on: and(
+            eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
+            eq(supplierEnrollments.siteId, purchases.siteId),
+          ),
+        },
+        {
+          table: inventoryItemSites,
+          on: and(
+            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
+            eq(inventoryItemSites.siteId, purchases.siteId),
+          ),
+        },
+        { table: allocationRowProgress, on: undefined, lateral: true },
+      ],
+      where: and(eq(purchases.status, PurchaseStatusValues.OPEN), options.where),
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
+  // Loads the given purchase items wherever they are, throwing when the request cannot reach any of them
+  async findByIdsOrThrow(itemIds: string[]): Promise<PurchaseItemRow[]> {
+    const ids = [...new Set(itemIds)];
+    const items = await this.findAllWithSelect<PurchaseItemRow>({
+      select: this.selection(),
+      innerJoins: this.joins(),
+      where: inArray(purchaseItems.id, ids),
+    });
+    if (items.length < ids.length) throw new NotFoundException('Purchase item not found.');
+    return items;
+  }
+
   // Counts a purchase's items matching each of the given conditions, and all of them
   async countMatching<TKey extends string>(
     purchaseId: string,
@@ -234,16 +431,6 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .from(purchaseItems)
       .where(eq(purchaseItems.purchaseId, purchaseId));
     return row as Record<TKey | 'ALL', number>;
-  }
-
-  // Whether some item of a purchase requests more than its allocations cover
-  hasUnallocated(purchaseId: string): Promise<boolean> {
-    return this.exists(
-      and(
-        eq(purchaseItems.purchaseId, purchaseId),
-        sql`${purchaseItems.primaryQty} > (${this.allocatedTotal()})`,
-      ) as SQL,
-    );
   }
 
   // Returns the inventory items of a purchase whose allocations do not yet cover what it requests

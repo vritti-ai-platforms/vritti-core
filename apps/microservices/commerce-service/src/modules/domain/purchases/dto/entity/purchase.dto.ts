@@ -10,7 +10,7 @@ export const PurchaseActionValues = {
   EDIT_ITEMS: 'EDIT_ITEMS',
   REQUEST_QUOTATION: 'REQUEST_QUOTATION',
   EDIT_ALLOCATIONS: 'EDIT_ALLOCATIONS',
-  SUBMIT: 'SUBMIT',
+  RELEASE_ITEMS: 'RELEASE_ITEMS',
   CLOSE: 'CLOSE',
 } as const;
 
@@ -31,7 +31,8 @@ export class PurchaseDto {
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
-  submittedAt: string | null;
+  receivingClosedAt: string | null;
+  closeReason: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -48,7 +49,8 @@ export class PurchaseDto {
     dto.quotationsRequired = row.quotationsRequired;
     dto.minQuotations = row.minQuotations;
     dto.notes = row.notes;
-    dto.submittedAt = row.submittedAt?.toISOString() ?? null;
+    dto.receivingClosedAt = row.receivingClosedAt?.toISOString() ?? null;
+    dto.closeReason = row.closeReason;
     dto.completedAt = row.completedAt?.toISOString() ?? null;
     dto.cancelledAt = row.cancelledAt?.toISOString() ?? null;
     dto.cancelReason = row.cancelReason;

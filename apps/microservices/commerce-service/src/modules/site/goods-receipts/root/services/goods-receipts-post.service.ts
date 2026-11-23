@@ -65,12 +65,15 @@ export class GoodsReceiptsPostService {
 
   // Lands a draft receipt's accepted stock at its site at provisional PO cost, in that site's context, and moves the
   // counters and statuses of the PO lines and delivery it fulfils; its items must be enabled at the site and an existing
-  // lot must carry the same MRP. A purchase's receipt tells its purchase in the same transaction; a Receive with Invoice
+  // lot must carry the same MRP. The purchases its PO lines are scheduled for are told in the same transaction; a Receive with Invoice
   // receipt is posted only with its supplier invoice
   async post(id: string, leCurrencyCode: string, headers: NatsHeaders): Promise<GoodsReceiptDto> {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(id, 'Cannot Post');
     if (receipt.deliverySource === InboundDeliverySourceValues.SUPPLIER_INVOICE) {
-      this.purchasesRepository.assertNotPartOfPurchase(`Goods receipt "${receipt.grNumber}"`, [receipt.purchaseNumber]);
+      this.purchasesRepository.rejectChangeOutside(
+        `Goods receipt "${receipt.grNumber}"`,
+        'its supplier invoice in Receive with Invoice',
+      );
     }
     this.goodsReceiptsService.assertPostable(receipt);
 
@@ -78,9 +81,7 @@ export class GoodsReceiptsPostService {
       const landing = await this.prepareLanding(receipt, leCurrencyCode);
       await this.database.runInTransaction(async () => {
         await this.land(receipt, landing, leCurrencyCode);
-        if (receipt.purchaseId) {
-          await this.purchaseProgressService.notifyDocument(receipt.purchaseId, receipt.supplierId);
-        }
+        await this.purchaseProgressService.notifyOrderLines(landing.costs.map((cost) => cost.item.purchaseOrderItemId));
       });
     });
 

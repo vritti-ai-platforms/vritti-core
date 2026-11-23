@@ -1,6 +1,6 @@
 import type { GoodsReceiptLineRow } from '@domain/goods-receipt-lines/repositories/goods-receipt-lines.repository';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
-import type { AllocationWithLegRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
 import type { SupplierInvoiceHoldDto } from '@domain/supplier-invoices/dto/entity/supplier-invoice-hold.dto';
 import type { SupplierInvoiceLineRow } from '@domain/supplier-invoices/repositories/supplier-invoice-lines.repository';
 import type {
@@ -13,8 +13,15 @@ import { ReceiveWithInvoiceOpenLineDto } from './receive-with-invoice-open-line.
 
 export type ReceiveWithInvoiceStatus = 'DRAFT' | 'POSTED';
 
+export interface ReceiveWithInvoiceLineSource {
+  orderLine: PurchaseOrderItemRow;
+  allocationId: string | null;
+  purchase: { id: string; purchaseNumber: string } | null;
+}
+
 export class ReceiveWithInvoiceDetailLineDto {
-  allocationId: string;
+  allocationId: string | null;
+  purchaseOrderItemId: string;
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyAmountDto;
@@ -28,20 +35,22 @@ export class ReceiveWithInvoiceDetailLineDto {
   inventoryItemName: string;
   uomSymbol: string;
   isLotTracked: boolean;
-  purchaseId: string;
-  purchaseNumber: string;
+  purchaseId: string | null;
+  purchaseNumber: string | null;
 
-  // Shapes a Receive with Invoice line from its supplier invoice line, the allocation it receives and the receipt line it put away (with its
-  // batch); unset amounts are zero and the MRP is in the legal entity's currency
+  // Shapes a Receive with Invoice line from its supplier invoice line, the PO line it receives (with the direct purchase
+  // allocation it orders, when one) and the receipt line it put away (with its batch); unset amounts are zero and the MRP
+  // is in the legal entity's currency
   static from(
     line: SupplierInvoiceLineRow,
-    allocation: AllocationWithLegRow,
+    source: ReceiveWithInvoiceLineSource,
     receiptLine: GoodsReceiptLineRow | undefined,
     currencyCode: string,
     leCurrencyCode: string,
   ): ReceiveWithInvoiceDetailLineDto {
     const dto = new ReceiveWithInvoiceDetailLineDto();
-    dto.allocationId = allocation.id;
+    dto.allocationId = source.allocationId;
+    dto.purchaseOrderItemId = source.orderLine.id;
     dto.quantity = line.invoicedQty ?? 0;
     dto.freeQty = line.freeQty ?? 0;
     dto.unitPrice = CurrencyAmountDto.from(line.unitPrice, currencyCode);
@@ -52,11 +61,11 @@ export class ReceiveWithInvoiceDetailLineDto {
     dto.manufacturingDate = ReceiveWithInvoiceDetailLineDto.dateOf(receiptLine?.lotManufacturingDate ?? null);
     dto.mrp = CurrencyAmountDto.from(receiptLine?.lotMrp ?? 0n, leCurrencyCode);
     dto.locationId = receiptLine?.locationId ?? null;
-    dto.inventoryItemName = allocation.inventoryItemName;
-    dto.uomSymbol = allocation.uomSymbol;
-    dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(allocation);
-    dto.purchaseId = allocation.purchaseId;
-    dto.purchaseNumber = allocation.purchaseNumber;
+    dto.inventoryItemName = source.orderLine.inventoryItemName ?? '';
+    dto.uomSymbol = source.orderLine.orderUomSymbol;
+    dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(source.orderLine);
+    dto.purchaseId = source.purchase?.id ?? null;
+    dto.purchaseNumber = source.purchase?.purchaseNumber ?? null;
     return dto;
   }
 

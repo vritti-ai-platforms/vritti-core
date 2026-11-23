@@ -1,60 +1,99 @@
-import type { AllocationWithLegRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import type { OrderingAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
+import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import { InventoryTrackingValues, type PurchaseType } from '@/db/schema';
+import { type InventoryTracking, InventoryTrackingValues, type PurchaseType, PurchaseTypeValues } from '@/db/schema';
 
 export class ReceiveWithInvoiceOpenLineDto {
-  allocationId: string;
-  purchaseId: string;
-  purchaseNumber: string;
-  purchaseSupplierId: string;
-  legType: PurchaseType;
+  allocationId: string | null;
+  purchaseOrderItemId: string | null;
+  purchaseOrderId: string | null;
+  poNumber: string | null;
+  purchaseId: string | null;
+  purchaseNumber: string | null;
+  purchaseType: PurchaseType;
   inventoryItemId: string;
   inventoryItemName: string;
   isLotTracked: boolean;
   uomId: string;
   uomSymbol: string;
   primaryUomSymbol: string;
-  allocatedQty: number;
+  orderedQty: number;
   receivedQty: number;
   openQty: number;
   unitPrice: CurrencyAmountDto;
   isPriced: boolean;
-  purchaseOrderItemId: string | null;
-  // Why receiving it is refused: it has no purchase order line yet, so receiving would order an item the site has blocked
+  // Why receiving it is refused: it is not on a purchase order yet, so receiving would order an item the site has blocked
   // buying; null when it may be received
   orderBlockedReason: string | null;
 
-  // Shapes an allocation an invoice may receive, its quantities in the allocation's unit: open is what is allocated less what
-  // is received and what other draft invoices carry (given in primary units)
-  static from(row: AllocationWithLegRow, pendingPrimaryQty: number): ReceiveWithInvoiceOpenLineDto {
+  // Shapes a released direct purchase allocation an invoice may receive, its quantities in the allocation's unit: open is
+  // what is not yet on a PO (what other draft invoices drafted is already on theirs)
+  static fromAllocation(row: OrderingAllocationRow, openPrimaryQty: Decimal): ReceiveWithInvoiceOpenLineDto {
     const inUnit = (primaryQty: Decimal.Value) =>
       new Decimal(primaryQty).times(row.uomQty).dividedBy(row.primaryUomQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
-    const received = inUnit(row.receivedPrimaryQty ?? 0);
     const dto = new ReceiveWithInvoiceOpenLineDto();
     dto.allocationId = row.id;
+    dto.purchaseOrderItemId = null;
+    dto.purchaseOrderId = null;
+    dto.poNumber = null;
     dto.purchaseId = row.purchaseId;
     dto.purchaseNumber = row.purchaseNumber;
-    dto.purchaseSupplierId = row.purchaseSupplierId;
-    dto.legType = row.legType;
+    dto.purchaseType = row.purchaseType ?? PurchaseTypeValues.DIRECT_PURCHASE;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(row);
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
     dto.primaryUomSymbol = row.primaryUomSymbol;
-    dto.allocatedQty = row.uomQty;
-    dto.receivedQty = received.toNumber();
-    dto.openQty = Decimal.max(0, new Decimal(row.uomQty).minus(received).minus(inUnit(pendingPrimaryQty))).toNumber();
+    dto.orderedQty = row.uomQty;
+    dto.openQty = inUnit(openPrimaryQty).toNumber();
+    dto.receivedQty = Decimal.max(0, new Decimal(row.uomQty).minus(dto.openQty)).toNumber();
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice ?? 0n, row.currencyCode);
     dto.isPriced = row.unitPrice !== null;
-    dto.purchaseOrderItemId = row.purchaseOrderItemId;
-    dto.orderBlockedReason = row.purchaseOrderItemId === null ? row.purchasingBlockedReason : null;
+    dto.orderBlockedReason = row.purchasingBlockedReason;
     return dto;
   }
 
-  // Whether an allocation's item is received in lots, so its invoice lines carry a batch
-  static isLotTracked(row: Pick<AllocationWithLegRow, 'tracking'>): boolean {
+  // Shapes a confirmed PO line of an order invoiced with the goods an invoice may receive, its quantities in the line's
+  // unit: open is what it is due less what is received and what other draft invoices carry (given in primary units)
+  static fromOrderLine(
+    line: PurchaseOrderItemRow,
+    po: Pick<PurchaseOrderRow, 'id' | 'poNumber' | 'purchaseType'>,
+    pendingPrimaryQty: number,
+  ): ReceiveWithInvoiceOpenLineDto {
+    const inUnit = (primaryQty: Decimal.Value) =>
+      new Decimal(primaryQty)
+        .times(line.uomQty)
+        .dividedBy(line.primaryUomQty)
+        .toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+    const due = new Decimal(line.primaryUomQty).plus(line.freePrimaryQty).minus(line.cancelledPrimaryQty);
+    const dto = new ReceiveWithInvoiceOpenLineDto();
+    dto.allocationId = null;
+    dto.purchaseOrderItemId = line.id;
+    dto.purchaseOrderId = po.id;
+    dto.poNumber = po.poNumber;
+    dto.purchaseId = null;
+    dto.purchaseNumber = null;
+    dto.purchaseType = po.purchaseType;
+    dto.inventoryItemId = line.inventoryItemId;
+    dto.inventoryItemName = line.inventoryItemName ?? '';
+    dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(line);
+    dto.uomId = line.uomId;
+    dto.uomSymbol = line.orderUomSymbol;
+    dto.primaryUomSymbol = line.primaryUomSymbol;
+    dto.orderedQty = inUnit(due).toNumber();
+    dto.receivedQty = inUnit(line.receivedPrimaryQty).toNumber();
+    dto.openQty = Decimal.max(0, inUnit(due.minus(line.receivedPrimaryQty).minus(pendingPrimaryQty))).toNumber();
+    dto.unitPrice = CurrencyAmountDto.from(line.unitPrice, line.currencyCode);
+    dto.isPriced = true;
+    dto.orderBlockedReason = null;
+    return dto;
+  }
+
+  // Whether an item is received in lots, so its invoice lines carry a batch
+  static isLotTracked(row: { tracking: InventoryTracking }): boolean {
     return row.tracking === InventoryTrackingValues.LOT || row.tracking === InventoryTrackingValues.LOT_SERIAL;
   }
 }

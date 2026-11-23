@@ -2,22 +2,24 @@ import type { GoodsReceiptLineRow } from '@domain/goods-receipt-lines/repositori
 import { GoodsReceiptLinesDomainService } from '@domain/goods-receipt-lines/services/goods-receipt-lines.service';
 import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import { PaymentTermRulesDomainService } from '@domain/payment-term-rules/services/payment-term-rules.service';
 import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
-import type { AllocationWithLegRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import type { OrderingAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
+import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
+import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
+import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
+import { PurchaseTypeLabels } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
+import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import { PurchaseTypeLabels } from '@domain/purchase-suppliers/dto/entity/purchase-supplier.dto';
-import { PurchaseSuppliersDomainRepository } from '@domain/purchase-suppliers/repositories/purchase-suppliers.repository';
-import { PurchaseSuppliersDomainService } from '@domain/purchase-suppliers/services/purchase-suppliers.service';
 import type {
   ReceiveWithInvoiceDto,
   ReceiveWithInvoiceLineDto,
 } from '@domain/purchases/dto/request/receive-with-invoice.dto';
 import type { ReceiveWithInvoiceOpenLinesQueryDto } from '@domain/purchases/dto/request/receive-with-invoice-open-lines-query.dto';
 import type { UpdateReceiveWithInvoiceDto } from '@domain/purchases/dto/request/update-receive-with-invoice.dto';
-import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import type { CreateSupplierInvoiceDto } from '@domain/supplier-invoices/dto/request/create-supplier-invoice.dto';
 import type { UpdateSupplierInvoiceDto } from '@domain/supplier-invoices/dto/request/update-supplier-invoice.dto';
@@ -27,28 +29,28 @@ import type { InvoiceForLines } from '@domain/supplier-invoices/services/supplie
 import { SupplierInvoicesDomainService } from '@domain/supplier-invoices/services/supplier-invoices.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { NatsHeaders } from '@vritti/api-sdk/nats';
-import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  type InventoryTracking,
   InventoryTrackingValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
-  type PurchaseSupplier,
+  type PurchaseType,
   PurchaseTypeValues,
   SupplierInvoiceLineTypeValues,
   SupplierInvoiceStatusValues,
 } from '@/db/schema';
 import { GoodsReceiptsPostService } from '@/modules/site/goods-receipts/root/services/goods-receipts-post.service';
+import {
+  type DirectOrderLine,
+  PurchaseOrderingService,
+} from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { SupplierInvoicesService } from '@/modules/site/suppliers/invoices/root/services/supplier-invoices.service';
-import {
-  PurchaseLegDocumentsService,
-  type PurchaseSiteContext,
-} from '../../legs/services/purchase-leg-documents.service';
 import {
   ReceiveWithInvoiceDetailDto,
   ReceiveWithInvoiceDetailLineDto,
@@ -59,71 +61,91 @@ import {
   ReceiveWithInvoiceDocumentsService,
   type ReceiveWithInvoiceLinePlan,
   type ReceiveWithInvoiceLot,
-  type ReceiveWithInvoicePurchasePlan,
+  type ReceiveWithInvoicePlan,
 } from './receive-with-invoice-documents.service';
 
-export interface ReceiveWithInvoiceSite extends PurchaseSiteContext {
-  siteId?: string;
+export interface ReceiveWithInvoiceSite {
+  siteId: string;
+  leCurrencyCode: string;
+}
+
+interface ReceivedItem {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  tracking: InventoryTracking;
+  primaryPerUnit: Decimal;
+}
+
+interface ReceivableSources {
+  allocations: OrderingAllocationRow[];
+  orderLines: PurchaseOrderItemRow[];
+  orders: PurchaseOrderRow[];
 }
 
 @Injectable()
 export class PurchasesReceiveWithInvoicesService {
   private readonly logger = new Logger(PurchasesReceiveWithInvoicesService.name);
 
+  private static readonly DIRECT_TYPES: PurchaseType[] = [PurchaseTypeValues.DIRECT_PURCHASE];
+
+  private static readonly ORDERED_TYPES: PurchaseType[] = [PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS];
+
   constructor(
     private readonly database: PrimaryDatabaseService,
-    private readonly purchasesRepository: PurchasesDomainRepository,
-    private readonly legsService: PurchaseSuppliersDomainService,
-    private readonly purchaseSuppliersRepository: PurchaseSuppliersDomainRepository,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
+    private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
+    private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
     private readonly receiptLinesService: GoodsReceiptLinesDomainService,
     private readonly invoicesService: SupplierInvoicesDomainService,
     private readonly holdsService: SupplierInvoiceHoldsDomainService,
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly locationsService: LocationsDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
     private readonly supplierInvoicesService: SupplierInvoicesService,
     private readonly postService: GoodsReceiptsPostService,
     private readonly progressService: PurchaseProgressService,
-    private readonly legDocumentsService: PurchaseLegDocumentsService,
     private readonly invoiceDocumentsService: ReceiveWithInvoiceDocumentsService,
+    private readonly orderingService: PurchaseOrderingService,
   ) {}
 
-  // Drafts a supplier's invoice entered with its goods: per purchase it touches, a direct purchase's PO of the invoiced
-  // allocations not ordered yet, a delivery created behind the invoice and a draft receipt of it; and one draft invoice
-  // whose lines name what each receipt puts away, all in one transaction
+  // Drafts a supplier's invoice entered with its goods: one confirmed PO in its currency at its prices for the released
+  // direct purchase allocations it receives, across purchases, a delivery created behind the invoice for those and the
+  // confirmed PO lines of orders invoiced with the goods it receives, a draft receipt of it and one draft invoice whose
+  // lines name what the receipt puts away, all in one transaction
   async create(
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
   ): Promise<CreateResponseDto<{ supplierInvoiceId: string }>> {
-    const plans = await this.planReceiveWithInvoice(dto, site);
+    const plan = await this.planReceiveWithInvoice(dto, site);
     const invoiceId = await this.database.runInTransaction(async () => {
       const { data: invoice } = await this.supplierInvoicesService.create(this.invoiceHeaderOf(dto), {
         siteId: site.siteId,
         leCurrencyCode: site.leCurrencyCode,
       });
-      await this.buildDocuments(invoice, dto, plans, site.leCurrencyCode);
+      await this.buildDocuments(invoice, dto, plan, site.leCurrencyCode);
       return invoice.id;
     });
-    this.logger.log(`purchases.receiveWithInvoices.create — ${dto.invoiceNumber}, purchases: ${plans.length}`);
+    this.logger.log(`purchases.receiveWithInvoices.create — ${dto.invoiceNumber}, lines: ${plan.lines.length}`);
     return {
       success: true,
-      message: `Invoice "${dto.invoiceNumber}" drafted with its goods across ${pluralize('purchase', plans.length, true)}.`,
+      message: `Invoice "${dto.invoiceNumber}" drafted with its goods.`,
       data: { supplierInvoiceId: invoiceId },
     };
   }
 
-  // Replaces a draft Receive with Invoice: its header changes and its receipts, deliveries and invoice lines are drafted again
-  // from the invoice, in one transaction; the supplier and currency stay
-  async update(dto: UpdateReceiveWithInvoiceDto, site: PurchaseSiteContext): Promise<SuccessResponseDto> {
+  // Replaces a draft Receive with Invoice: its header changes and its receipt, delivery, direct PO and invoice lines are
+  // drafted again from the invoice, in one transaction; the supplier and currency stay
+  async update(dto: UpdateReceiveWithInvoiceDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const invoice = await this.findDraftReceiveWithInvoiceOrThrow(dto.invoiceId);
     this.assertSameSupplierAndCurrency(invoice, dto);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
-    const plans = await this.planReceiveWithInvoice(dto, { ...site, siteId: invoice.siteId });
+    const plan = await this.planReceiveWithInvoice(dto, { siteId: invoice.siteId, leCurrencyCode });
     const header: UpdateSupplierInvoiceDto = {
       id: invoice.id,
       invoiceNumber: dto.invoiceNumber,
@@ -132,32 +154,30 @@ export class PurchasesReceiveWithInvoicesService {
       notes: dto.notes,
       exchangeRate: this.purchaseOrdersService.resolveExchangeRateOrThrow(
         invoice.currencyCode,
-        site.leCurrencyCode,
+        leCurrencyCode,
         dto.exchangeRate,
       ),
     };
-    await this.invoicesService.assertUpdatable(invoice, header, site.leCurrencyCode);
+    await this.invoicesService.assertUpdatable(invoice, header, leCurrencyCode);
     const paymentTerm = await this.paymentTermsService.findByIdOrThrow(invoice.paymentTermId);
     const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, dto.invoiceDate);
-    const directLegs = await this.findLegsOf(invoice);
 
     await this.database.runInTransaction(async () => {
       await this.invoiceDocumentsService.remove(invoice, documents, true);
       await this.invoicesService.update(invoice, header, dueDate);
-      await this.buildDocuments({ ...invoice, invoiceNumber: dto.invoiceNumber }, dto, plans, site.leCurrencyCode);
-      for (const leg of [...directLegs, ...plans.map((plan) => plan.leg)]) {
-        await this.invoiceDocumentsService.removeEmptyOrders(leg);
-      }
+      await this.buildDocuments({ ...invoice, invoiceNumber: dto.invoiceNumber }, dto, plan, leCurrencyCode);
     });
-    this.logger.log(`purchases.receiveWithInvoices.update — ${dto.invoiceNumber}, purchases: ${plans.length}`);
+    this.logger.log(`purchases.receiveWithInvoices.update — ${dto.invoiceNumber}, lines: ${plan.lines.length}`);
     return { success: true, message: `Invoice "${dto.invoiceNumber}" updated.` };
   }
 
   // Posts a draft Receive with Invoice: posts each of its receipts (stock lands, PO counters move) and then posts its
-  // invoice (cost settles, holds are computed) in one transaction, in its site's context; holds never block posting
+  // invoice (cost settles, holds are computed) in one transaction, in its site's context; holds never block posting. The
+  // purchases its PO lines are scheduled for are told in the same transaction
   async post(invoiceId: string, leCurrencyCode: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const invoice = await this.findDraftReceiveWithInvoiceOrThrow(invoiceId);
-    const { receipts } = await this.invoiceDocumentsService.findDocuments(invoice.id);
+    const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
+    const { receipts } = documents;
     for (const receipt of receipts) this.goodsReceiptsService.assertPostable(receipt);
     const actorId = headers.userId || null;
 
@@ -170,42 +190,62 @@ export class PurchasesReceiveWithInvoicesService {
         const posted = await this.invoicesService.findDraftOrThrow(invoice.id, 'post');
         await this.invoicesService.assertPostable(posted, leCurrencyCode);
         await this.supplierInvoicesService.postDraft(posted, leCurrencyCode, actorId);
-        await this.progressService.notifyInvoice(invoice);
+        await this.progressService.notifyOrderLines(
+          documents.lines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
+        );
       }),
     );
     this.logger.log(`purchases.receiveWithInvoices.post — ${invoice.invoiceNumber}, receipts: ${receipts.length}`);
     return { success: true, message: `Invoice "${invoice.invoiceNumber}" posted with its goods.` };
   }
 
-  // Returns a Receive with Invoice with its lines (batch and location from its receipts), purchases, receipts and holds
+  // Returns a Receive with Invoice with its lines (batch and location from its receipts; the direct purchase allocation
+  // and purchase a line orders, when one), purchases, receipts and holds
   async findById(invoiceId: string, leCurrencyCode: string): Promise<ReceiveWithInvoiceDetailDto> {
     const invoice = await this.findReceiveWithInvoiceOrThrow(invoiceId);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
-    const allocations = await this.allocationsService.findWithLegs({
-      supplierId: invoice.supplierId,
-      siteId: invoice.siteId,
-    });
-    const receiptLines = await this.findReceiptLines(documents);
-    const { holds } = await this.invoicesService.findById(invoice.id, leCurrencyCode);
-    const lines = documents.lines
-      .filter((line) => line.lineType === SupplierInvoiceLineTypeValues.ITEM)
-      .flatMap((line) =>
-        allocations
-          .filter((allocation) => allocation.purchaseOrderItemId === line.purchaseOrderItemId)
-          .map((allocation) =>
-            ReceiveWithInvoiceDetailLineDto.from(
-              line,
-              allocation,
-              receiptLines.find(
-                (receiptLine) =>
-                  receiptLine.goodsReceiptItemId === line.goodsReceiptItemId &&
-                  receiptLine.goodsReceiptLotId === line.goodsReceiptLotId,
-              ),
-              invoice.currencyCode,
-              leCurrencyCode,
-            ),
+    const itemLines = documents.lines.filter((line) => line.lineType === SupplierInvoiceLineTypeValues.ITEM);
+    const orderLineIds = _.uniq(
+      itemLines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
+    );
+    const [orderLines, scheduleLines, receiptLines, { holds }] = await Promise.all([
+      this.purchaseOrderItemsService.findRowsByIds(orderLineIds),
+      this.scheduleLinesService.findByLineIds(orderLineIds),
+      this.findReceiptLines(documents),
+      this.invoicesService.findById(invoice.id, leCurrencyCode),
+    ]);
+    const allocationIds = _.uniq(
+      scheduleLines.flatMap((scheduleLine) =>
+        scheduleLine.purchaseItemAllocationId ? [scheduleLine.purchaseItemAllocationId] : [],
+      ),
+    );
+    const allocations =
+      allocationIds.length > 0 ? await this.allocationsService.findForOrdering({ allocationIds }) : [];
+    const lines = itemLines.flatMap((line) => {
+      const orderLine = orderLines.find((row) => row.id === line.purchaseOrderItemId);
+      if (!orderLine) return [];
+      const allocationId =
+        scheduleLines.find((scheduleLine) => scheduleLine.purchaseOrderItemId === orderLine.id)
+          ?.purchaseItemAllocationId ?? null;
+      const allocation = allocations.find((row) => row.id === allocationId);
+      return [
+        ReceiveWithInvoiceDetailLineDto.from(
+          line,
+          {
+            orderLine,
+            allocationId,
+            purchase: allocation ? { id: allocation.purchaseId, purchaseNumber: allocation.purchaseNumber } : null,
+          },
+          receiptLines.find(
+            (receiptLine) =>
+              receiptLine.goodsReceiptItemId === line.goodsReceiptItemId &&
+              receiptLine.goodsReceiptLotId === line.goodsReceiptLotId,
           ),
-      );
+          invoice.currencyCode,
+          leCurrencyCode,
+        ),
+      ];
+    });
     return ReceiveWithInvoiceDetailDto.from(invoice, {
       status:
         invoice.status === SupplierInvoiceStatusValues.POSTED
@@ -218,203 +258,248 @@ export class PurchasesReceiveWithInvoicesService {
     });
   }
 
-  // Returns the supplier's allocations at the site an invoice may still receive, with what is open of each: allocated less
-  // received less what other draft invoices carry (the excluded invoice's own lines count as open)
+  // Returns what an invoice of the supplier may still receive at a site: its released direct purchase allocations on
+  // open purchases with quantity not yet on a PO, and the confirmed PO lines of its orders invoiced with the goods with
+  // quantity not yet received nor on another draft invoice; the excluded invoice's own lines count as open
   async findOpenLines(
     query: ReceiveWithInvoiceOpenLinesQueryDto,
-    siteId?: string,
+    siteId: string,
   ): Promise<ReceiveWithInvoiceOpenLineDto[]> {
-    const allocations = (
-      await this.allocationsService.findWithLegs({
-        supplierId: query.supplierId,
-        siteId,
-        legTypes: PurchaseSuppliersDomainService.RECEIVE_WITH_INVOICE_TYPES,
-      })
-    ).filter((allocation) => this.receivableReason(allocation) === null);
-    const excludedDeliveryIds = query.excludeInvoiceId
-      ? (await this.invoiceDocumentsService.findDocuments(query.excludeInvoiceId)).receipts.map(
-          (receipt) => receipt.inboundDeliveryId,
-        )
-      : [];
+    const excluded = query.excludeInvoiceId
+      ? await this.invoiceDocumentsService.findDocuments(query.excludeInvoiceId)
+      : undefined;
+    const { allocations, orderLines, orders } = await this.findReceivable(query.supplierId, siteId);
+    const ownScheduled = await this.findScheduledOnInvoice(excluded);
+    const direct = allocations.flatMap((allocation) => {
+      if (allocation.purchaseStatus !== PurchaseStatusValues.OPEN || allocation.receivingClosedAt !== null) return [];
+      const open = this.allocationsService.openToOrder(allocation).plus(ownScheduled.get(allocation.id) ?? 0);
+      return open.gt(0) ? [ReceiveWithInvoiceOpenLineDto.fromAllocation(allocation, open)] : [];
+    });
     const pending = await this.deliveryLinesService.findPendingOnSupplierInvoices(
-      allocations.flatMap((allocation) => (allocation.purchaseOrderItemId ? [allocation.purchaseOrderItemId] : [])),
-      excludedDeliveryIds,
+      orderLines.map((line) => line.id),
+      excluded?.receipts.map((receipt) => receipt.inboundDeliveryId) ?? [],
     );
-    return allocations
-      .map((allocation) =>
-        ReceiveWithInvoiceOpenLineDto.from(
-          allocation,
-          allocation.purchaseOrderItemId ? (pending.get(allocation.purchaseOrderItemId) ?? 0) : 0,
-        ),
+    const ordersById = _.keyBy(orders, 'id');
+    const ordered = orderLines
+      .map((line) =>
+        ReceiveWithInvoiceOpenLineDto.fromOrderLine(line, ordersById[line.purchaseOrderId], pending.get(line.id) ?? 0),
       )
       .filter((line) => line.openQty > 0);
+    return [...direct, ...ordered];
   }
 
-  // Discards a draft Receive with Invoice: its invoice, draft receipts and the deliveries created behind them, and a direct
-  // purchase's PO it created once nothing else of it remains, in one transaction
+  // Discards a draft Receive with Invoice: its invoice, draft receipts, the deliveries created behind them and the direct
+  // purchases' PO it drafted, in one transaction
   async discard(invoiceId: string): Promise<SuccessResponseDto> {
     const invoice = await this.findDraftReceiveWithInvoiceOrThrow(invoiceId);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
-    const legs = await this.findLegsOf(invoice);
-    await this.database.runInTransaction(async () => {
-      await this.invoiceDocumentsService.remove(invoice, documents, false);
-      for (const leg of legs) await this.invoiceDocumentsService.removeEmptyOrders(leg);
-      await this.progressService.notifyInvoice(invoice);
-    });
+    await this.database.runInTransaction(() => this.invoiceDocumentsService.remove(invoice, documents, false));
     this.logger.log(`purchases.receiveWithInvoices.discard — ${invoice.invoiceNumber}`);
     return { success: true, message: `Invoice "${invoice.invoiceNumber}" discarded.` };
   }
 
-  // Checks an invoice and plans what it drafts per purchase: the supplier is purchasable at the site, a foreign invoice has a
-  // rate, every location is the site's, every line receives an open allocation of the supplier's legs that receive with
-  // their invoice, lot-tracked items carry a batch, and a direct purchase's unordered allocations are ordered in the invoice's
-  // currency at the invoice's prices
+  // Checks an invoice and plans what it drafts: the supplier is purchasable at the site, a foreign invoice has a rate,
+  // every location is the site's, every line receives a released direct purchase allocation of the supplier on an open
+  // purchase or a confirmed PO line of its orders invoiced with the goods in the invoice's currency, lot-tracked items
+  // carry a batch, and the allocations are ordered on one confirmed PO in the invoice's currency at its prices
   private async planReceiveWithInvoice(
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
-  ): Promise<ReceiveWithInvoicePurchasePlan[]> {
+  ): Promise<ReceiveWithInvoicePlan> {
     await this.supplierEnrollmentsService.assertPurchasable(dto.supplierId, site.siteId);
-    this.purchaseOrdersService.resolveExchangeRateOrThrow(dto.currencyCode, site.leCurrencyCode, dto.exchangeRate);
+    const exchangeRate = this.purchaseOrdersService.resolveExchangeRateOrThrow(
+      dto.currencyCode,
+      site.leCurrencyCode,
+      dto.exchangeRate,
+    );
     await this.assertLocationsAtSite(dto, site.siteId);
-    const allocations = await this.allocationsService.findWithLegs({
-      supplierId: dto.supplierId,
-      siteId: site.siteId,
-      allocationIds: _.uniq(dto.lines.map((line) => line.allocationId)),
-    });
-    const lines = dto.lines.map((line) => this.planLine(dto, line, allocations));
+    const sources = await this.findReceivable(dto.supplierId, site.siteId);
+    const lines = dto.lines.map((line) => this.planLine(dto, line, sources));
     this.assertNoRepeatedLines(lines);
 
-    const plans: ReceiveWithInvoicePurchasePlan[] = [];
-    for (const purchaseLines of Object.values(_.groupBy(lines, (planned) => planned.allocation.purchaseId))) {
-      const [{ allocation }] = purchaseLines;
-      const [purchase, leg] = await Promise.all([
-        this.purchasesRepository.findDetailOrThrow(allocation.purchaseId),
-        this.purchaseSuppliersRepository.findOnPurchaseOrThrow(allocation.purchaseId, allocation.purchaseSupplierId),
-      ]);
-      const unordered = _.uniqBy(
-        purchaseLines.filter((planned) => planned.allocation.purchaseOrderItemId === null),
-        (planned) => planned.allocation.id,
-      );
-      const terms = {
-        orderDate: this.legDocumentsService.dateOf(dto.receivedDate),
-        expectedDeliveryDate: this.legDocumentsService.dateOf(dto.receivedDate),
-        status: PurchaseOrderStatusValues.CONFIRMED,
-        currencyCode: dto.currencyCode,
-        exchangeRates: new Map(dto.exchangeRate === undefined ? [] : [[dto.currencyCode, dto.exchangeRate]]),
-        prices: new Map<string, CurrencyAmountDto>(
-          unordered.map((planned) => [planned.allocation.id, planned.line.unitPrice]),
-        ),
-      };
-      const orders =
-        unordered.length > 0
-          ? {
-              plan: await this.legDocumentsService.planOrders(
-                purchase,
-                leg,
-                unordered.map((planned) => planned.allocation),
-                terms,
-                site,
-              ),
-              terms,
-            }
-          : null;
-      plans.push({ purchase, leg, orders, lines: purchaseLines });
+    const direct = lines.filter((planned) => planned.allocationId !== null);
+    const directItemIds = _.uniq(direct.map((planned) => planned.inventoryItemId));
+    if (directItemIds.length > 0) {
+      await this.inventoryItemSitesRepository.canPurchaseAtSite(directItemIds, 'lines', site.siteId);
     }
-    return plans;
+    const directLines = Object.values(_.groupBy(direct, 'allocationId')).map((planned): DirectOrderLine => {
+      const allocation = sources.allocations.find((row) => row.id === planned[0].allocationId) as OrderingAllocationRow;
+      const uomQty = planned.reduce((total, entry) => total.plus(entry.line.quantity), new Decimal(0));
+      return {
+        allocation,
+        uomQty: uomQty.toNumber(),
+        primaryUomQty: planned[0].primaryPerUnit.times(uomQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
+        unitPrice: planned[0].line.unitPrice,
+      };
+    });
+    return {
+      siteId: site.siteId,
+      supplierId: dto.supplierId,
+      direct:
+        directLines.length > 0
+          ? {
+              siteId: site.siteId,
+              supplierId: dto.supplierId,
+              currencyCode: dto.currencyCode,
+              exchangeRate,
+              orderDate: this.orderingService.dateOf(dto.receivedDate),
+              lines: directLines,
+            }
+          : null,
+      lines,
+    };
   }
 
-  // Drafts each purchase's documents of an invoice, computes the invoice's holds and re-derives the leg of every purchase
-  // it touches, in the caller's transaction
+  // Drafts an invoice's documents and computes its holds, in the caller's transaction
   private async buildDocuments(
     invoice: InvoiceForLines,
     dto: ReceiveWithInvoiceDto,
-    plans: ReceiveWithInvoicePurchasePlan[],
+    plan: ReceiveWithInvoicePlan,
     leCurrencyCode: string,
   ): Promise<void> {
-    for (const [index, plan] of plans.entries()) {
-      await this.invoiceDocumentsService.build(invoice, dto, plan, index === 0, leCurrencyCode);
-    }
+    await this.invoiceDocumentsService.build(invoice, dto, plan, leCurrencyCode);
     await this.holdsService.sync(invoice.id, leCurrencyCode);
-    for (const plan of plans) await this.progressService.syncLegStep(plan.purchase, plan.leg);
   }
 
-  // Checks one invoice line against the allocation it receives and works out its batch and location
+  // Loads what the supplier may receive with an invoice at a site: its released direct purchase allocations and the lines
+  // of its confirmed POs of orders invoiced with the goods
+  private async findReceivable(supplierId: string, siteId: string): Promise<ReceivableSources> {
+    const [allocations, orders] = await Promise.all([
+      this.allocationsService.findForOrdering({
+        supplierId,
+        siteId,
+        released: true,
+        purchaseTypes: PurchasesReceiveWithInvoicesService.DIRECT_TYPES,
+      }),
+      this.purchaseOrdersService.findForSupplierAtSite({
+        supplierId,
+        siteId,
+        statuses: [PurchaseOrderStatusValues.CONFIRMED],
+        purchaseTypes: PurchasesReceiveWithInvoicesService.ORDERED_TYPES,
+      }),
+    ]);
+    const orderLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(orders.map((po) => po.id));
+    return { allocations, orderLines, orders };
+  }
+
+  // Sums, per allocation, what an invoice's own direct PO already schedules of it, so its edit counts it as open
+  private async findScheduledOnInvoice(
+    documents: ReceiveWithInvoiceDocuments | undefined,
+  ): Promise<Map<string, number>> {
+    if (!documents) return new Map();
+    const scheduleLines = await this.scheduleLinesService.findByLineIds(
+      documents.lines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
+    );
+    const scheduled = new Map<string, number>();
+    for (const scheduleLine of scheduleLines) {
+      if (!scheduleLine.purchaseItemAllocationId) continue;
+      const due = new Decimal(scheduleLine.primaryUomQty).minus(scheduleLine.cancelledPrimaryQty);
+      scheduled.set(
+        scheduleLine.purchaseItemAllocationId,
+        due.plus(scheduled.get(scheduleLine.purchaseItemAllocationId) ?? 0).toNumber(),
+      );
+    }
+    return scheduled;
+  }
+
+  // Checks one invoice line against the allocation or PO line it receives and works out its item, batch and location
   private planLine(
     dto: ReceiveWithInvoiceDto,
     line: ReceiveWithInvoiceLineDto,
-    allocations: AllocationWithLegRow[],
+    sources: ReceivableSources,
   ): ReceiveWithInvoiceLinePlan {
-    const allocation = allocations.find((candidate) => candidate.id === line.allocationId);
-    if (!allocation) {
-      throw new BadRequestException({
-        label: 'Allocation Not Found',
-        detail: "An invoice line names an allocation that is not one of this supplier's allocations at this site.",
-        errors: [{ field: 'lines', message: 'Unknown allocation' }],
-      });
-    }
-    const reason = this.receivableReason(allocation);
-    if (reason) {
-      throw new ConflictException({ label: 'Not Receivable with Invoice', detail: reason });
-    }
-    if (allocation.purchaseOrderCurrencyCode !== null && allocation.purchaseOrderCurrencyCode !== dto.currencyCode) {
-      throw new BadRequestException({
-        label: 'Different Currency',
-        detail: `"${allocation.inventoryItemName}" on "${allocation.purchaseNumber}" is ordered in ${allocation.purchaseOrderCurrencyCode}; this invoice is in ${dto.currencyCode}.`,
-        errors: [{ field: 'currencyCode', message: `Order in ${allocation.purchaseOrderCurrencyCode}` }],
-      });
-    }
+    const received = line.allocationId
+      ? this.receivedAllocation(line.allocationId, sources)
+      : this.receivedOrderLine(dto, line.purchaseOrderItemId ?? '', sources);
     return {
       line,
-      allocation,
+      allocationId: line.allocationId ?? null,
+      purchaseOrderItemId: line.allocationId ? null : (line.purchaseOrderItemId ?? null),
+      inventoryItemId: received.inventoryItemId,
+      uomId: received.uomId,
+      tracking: received.tracking,
+      primaryPerUnit: received.primaryPerUnit,
       locationId: line.locationId ?? dto.defaultLocationId,
-      lot: this.lotOf(allocation, line),
+      lot: this.lotOf(received, line),
     };
   }
 
-  // Explains why an allocation cannot be received with an invoice, or returns null when it can: its purchase and leg are
-  // open and fulfilling, its leg receives with its invoice, and an order invoiced with the goods is confirmed
-  private receivableReason(allocation: AllocationWithLegRow): string | null {
-    const name = `"${allocation.inventoryItemName}" on "${allocation.purchaseNumber}"`;
-    const leg = {
-      id: allocation.purchaseSupplierId,
-      type: allocation.legType,
-      step: allocation.legStep,
-      status: allocation.legStatus,
+  // Finds the released direct purchase allocation an invoice line receives, rejecting one that is not the supplier's at
+  // the site or whose purchase no longer receives
+  private receivedAllocation(allocationId: string, sources: ReceivableSources): ReceivedItem {
+    const allocation = sources.allocations.find((row) => row.id === allocationId);
+    if (!allocation) {
+      throw new BadRequestException({
+        label: 'Allocation Not Found',
+        detail:
+          'An invoice line names an allocation that is not a released direct purchase allocation of this supplier at this site.',
+        errors: [{ field: 'lines', message: 'Unknown allocation' }],
+      });
+    }
+    if (allocation.purchaseStatus !== PurchaseStatusValues.OPEN || allocation.receivingClosedAt !== null) {
+      throw new ConflictException({
+        label: 'Not Receivable with Invoice',
+        detail: `"${allocation.inventoryItemName}" on "${allocation.purchaseNumber}" is not open for receiving: the purchase is ${allocation.purchaseStatus === PurchaseStatusValues.OPEN ? 'closed for receiving' : allocation.purchaseStatus.toLowerCase()}.`,
+      });
+    }
+    return {
+      inventoryItemId: allocation.inventoryItemId,
+      inventoryItemName: allocation.inventoryItemName,
+      uomId: allocation.uomId,
+      tracking: allocation.tracking,
+      primaryPerUnit: new Decimal(allocation.primaryUomQty).dividedBy(allocation.uomQty),
     };
-    if (!PurchaseSuppliersDomainService.RECEIVE_WITH_INVOICE_TYPES.includes(allocation.legType)) {
-      return `${name} is with a supplier set to "${PurchaseTypeLabels[allocation.legType]}", which is not received with its invoice.`;
+  }
+
+  // Finds the confirmed PO line of an order invoiced with the goods an invoice line receives, rejecting one that is not
+  // the supplier's at the site or is ordered in another currency than the invoice
+  private receivedOrderLine(
+    dto: ReceiveWithInvoiceDto,
+    purchaseOrderItemId: string,
+    sources: ReceivableSources,
+  ): ReceivedItem {
+    const orderLine = sources.orderLines.find((row) => row.id === purchaseOrderItemId);
+    const po = sources.orders.find((row) => row.id === orderLine?.purchaseOrderId);
+    if (!orderLine || !po) {
+      throw new BadRequestException({
+        label: 'Order Line Not Found',
+        detail: `An invoice line names a purchase order line that is not on a confirmed order of this supplier at this site invoiced with its goods (${PurchaseTypeLabels.ORDER_INVOICE_WITH_GOODS}).`,
+        errors: [{ field: 'lines', message: 'Unknown order line' }],
+      });
     }
-    if (allocation.purchaseStatus !== PurchaseStatusValues.OPEN) {
-      return `${name} is not open for receiving: the purchase is ${allocation.purchaseStatus.toLowerCase()}.`;
+    if (po.currencyCode !== dto.currencyCode) {
+      throw new BadRequestException({
+        label: 'Different Currency',
+        detail: `"${po.poNumber}" is ordered in ${po.currencyCode}; this invoice is in ${dto.currencyCode}.`,
+        errors: [{ field: 'currencyCode', message: `Order in ${po.currencyCode}` }],
+      });
     }
-    if (!this.legsService.isFulfilling(leg)) {
-      return `${name} is not open for receiving: its supplier is ${this.legsService.describeState(leg)}.`;
-    }
-    const mustBeConfirmed = allocation.legType === PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS;
-    if (mustBeConfirmed && allocation.purchaseOrderStatus !== PurchaseOrderStatusValues.CONFIRMED) {
-      return `${name} is not on a confirmed purchase order yet. Order it and confirm the order first.`;
-    }
-    return null;
+    return {
+      inventoryItemId: orderLine.inventoryItemId,
+      inventoryItemName: orderLine.inventoryItemName ?? '',
+      uomId: orderLine.uomId,
+      tracking: orderLine.tracking,
+      primaryPerUnit: new Decimal(orderLine.primaryUomQty).dividedBy(orderLine.uomQty),
+    };
   }
 
   // Returns the batch a lot-tracked item's invoice line puts away, rejecting one without a batch number or expiry, or an
   // item tracked by serial, which an invoice does not capture
-  private lotOf(allocation: AllocationWithLegRow, line: ReceiveWithInvoiceLineDto): ReceiveWithInvoiceLot | null {
+  private lotOf(item: ReceivedItem, line: ReceiveWithInvoiceLineDto): ReceiveWithInvoiceLot | null {
     const isSerialTracked =
-      allocation.tracking === InventoryTrackingValues.SERIAL ||
-      allocation.tracking === InventoryTrackingValues.LOT_SERIAL;
+      item.tracking === InventoryTrackingValues.SERIAL || item.tracking === InventoryTrackingValues.LOT_SERIAL;
     if (isSerialTracked) {
       throw new BadRequestException({
         label: 'Serials Not Supported',
-        detail: `"${allocation.inventoryItemName}" is tracked by serial; receive it in Goods Receipts, where serials are scanned.`,
+        detail: `"${item.inventoryItemName}" is tracked by serial; receive it in Goods Receipts, where serials are scanned.`,
         errors: [{ field: 'lines', message: 'Serial-tracked item' }],
       });
     }
-    if (!ReceiveWithInvoiceOpenLineDto.isLotTracked(allocation)) return null;
+    if (!ReceiveWithInvoiceOpenLineDto.isLotTracked(item)) return null;
     if (!line.lotNumber || !line.expiryDate) {
       throw new BadRequestException({
         label: 'Batch Required',
-        detail: `"${allocation.inventoryItemName}" is tracked by lot; enter the batch number and expiry date of each line.`,
+        detail: `"${item.inventoryItemName}" is tracked by lot; enter the batch number and expiry date of each line.`,
         errors: [{ field: 'lines', message: 'Batch and expiry required' }],
       });
     }
@@ -426,14 +511,16 @@ export class PurchasesReceiveWithInvoicesService {
     };
   }
 
-  // Rejects an item without lots invoiced on two lines, or a batch invoiced twice for the same allocation
+  // Rejects an item without lots invoiced on two lines, or a batch invoiced twice for the same allocation or PO line
   private assertNoRepeatedLines(lines: ReceiveWithInvoiceLinePlan[]): void {
-    const keys = lines.map((planned) => `${planned.allocation.id}:${planned.lot?.lotNumber ?? ''}`);
+    const keys = lines.map(
+      (planned) => `${planned.allocationId ?? planned.purchaseOrderItemId}:${planned.lot?.lotNumber ?? ''}`,
+    );
     if (_.uniq(keys).length === keys.length) return;
     throw new BadRequestException({
       label: 'Repeated Line',
       detail:
-        'Each allocation is invoiced once, or once per batch for an item tracked by lot. Combine the repeated lines.',
+        'Each allocation or PO line is invoiced once, or once per batch for an item tracked by lot. Combine the repeated lines.',
       errors: [{ field: 'lines', message: 'Repeated allocation or batch' }],
     });
   }
@@ -473,14 +560,6 @@ export class PurchasesReceiveWithInvoicesService {
       exchangeRate: dto.exchangeRate,
       notes: dto.notes,
     };
-  }
-
-  // Loads the supplier's legs on the purchases an invoice names
-  private findLegsOf(invoice: SupplierInvoiceRow): Promise<PurchaseSupplier[]> {
-    return this.purchaseSuppliersRepository.findForSupplierOnPurchases(
-      invoice.purchases.map((purchase) => purchase.id),
-      invoice.supplierId,
-    );
   }
 
   // Loads the receipt lines of an invoice's receipt items, with their lots and locations

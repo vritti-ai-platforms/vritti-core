@@ -11,7 +11,7 @@ export class PurchasesSupplierInvoicesController {
 
   constructor(private readonly service: PurchasesSupplierInvoicesService) {}
 
-  // Drafts the supplier's invoice of what its open legs at the site received and did not invoice yet
+  // Drafts the supplier's invoice of what its POs invoiced on their own at the site received and did not invoice yet
   @MessagePattern({ cmd: 'site.purchases.supplierInvoices.create' })
   create(
     @Payload() dto: CreatePurchaseSupplierInvoiceDto,
