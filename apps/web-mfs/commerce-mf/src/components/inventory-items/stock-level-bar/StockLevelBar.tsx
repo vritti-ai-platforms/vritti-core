@@ -1,3 +1,4 @@
+import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
 import {
@@ -7,35 +8,59 @@ import {
   stockStatusConfig,
 } from '@/schemas/inventory-items';
 import { type ReplenishmentMethod, ReplenishmentMethodValues } from '@/schemas/site-items';
-import { LevelLabels } from './LevelLabels';
 import { LevelMarks } from './LevelMarks';
+import { LevelRuler } from './LevelRuler';
 import { OnHandBar } from './OnHandBar';
-import { StockZones } from './StockZones';
-import { barPosition, placeLevels, quantityLabels, stockZones } from './stockLevelLayout';
+import { type OnOrderSegment, OnOrderSegments } from './OnOrderSegments';
+import { OrderBracket } from './OrderBracket';
+import { barPosition, type LevelMark, levelMarks, placeLabels, type StockLevels, withUnit } from './stockLevelLayout';
 import { useElementWidths } from './useElementWidths';
+
+// A quantity about to be added to a purchase, drawn after what is already on order
+export interface AddingQuantity {
+  primaryQty: number;
+  // It, and where the stock lands with it, in the item's display unit
+  display: DisplayQuantity | null;
+  lands: DisplayQuantity | null;
+  // How far past the maximum the stock lands with it, in the item's display unit; null within the maximum or without one
+  overMax: DisplayQuantity | null;
+  // How much more reaches the maximum with it, never below 0, in the item's display unit; null without a maximum
+  toMax: DisplayQuantity | null;
+}
 
 interface StockLevelBarProps {
   onHand: number;
-  // Null while the site does not carry the item, which draws the empty track; manual replenishment draws the stock on
-  // hand alone
+  // Null while the site does not carry the item; manual replenishment draws no levels
   replenishment: ReplenishmentMethod | null;
-  // Null while not set; a maximum stock left null draws the empty track
   safetyStock: number | null;
   reorderPoint: number | null;
   maxStock: number | null;
-  // Colours the on-hand bar; left out for a preview of levels not saved yet, which draws it in the neutral colour
+  // Colours the on-hand bar; left out, it is drawn in the neutral colour
   status?: StockStatus;
+  // Levels being typed into a form rather than saved: the ones it still needs are shown faded on the ruler
+  preview?: boolean;
   uomSymbol: string;
   // Splits the on-hand bar into one segment per location holding the stock; left out, the bar is one piece
   locations?: SiteStockLocationData[];
-  // The stock on hand and levels in the item's display unit, as the server sent them; left out for levels being typed,
-  // which are labelled in the primary unit
+  // The stock, levels and what is on order in the item's display unit, as the server sent them; left out for levels
+  // being typed, which are labelled in the primary unit
   display?: SiteStockDisplay;
+  // Open on purchase orders and still only requested on open purchases, in the primary unit
+  onPo?: number;
+  requested?: number;
+  adding?: AddingQuantity;
+  // Shown while building a purchase that holds none of the item, so what is on purchases is on other ones
+  onOtherPurchases?: boolean;
+  // Leaves out the level labels, for narrow places; the notches still name their levels on hover
+  compact?: boolean;
 }
 
-// A bullet chart of the site's stock against its levels: the zones the levels mark out, the stock on hand run over
-// them, and a mark and label per level; with manual replenishment only the stock on hand, and an empty track while the
-// site does not carry the item or no maximum stock is set
+const TRACK = 'relative h-2.5 w-full rounded-full';
+
+// A gauge of the site's stock against its levels: the stock on hand from zero in its status colour, then what is on its
+// way — on purchase orders, only requested, and on the Add Items page what is being added — with the levels notched
+// across it, named on a ruler above, and a bracket below summing what is coming and where the stock lands. Manual
+// replenishment draws no levels; a site that does not carry the item draws an empty outline
 export const StockLevelBar: React.FC<StockLevelBarProps> = ({
   onHand,
   replenishment,
@@ -43,67 +68,107 @@ export const StockLevelBar: React.FC<StockLevelBarProps> = ({
   reorderPoint,
   maxStock,
   status,
+  preview = false,
   uomSymbol,
   locations,
   display,
+  onPo = 0,
+  requested = 0,
+  adding,
+  onOtherPurchases = false,
+  compact = false,
 }) => {
   const fmt = useFormatters();
   const { widths, measure } = useElementWidths();
 
-  const stockLevels = { safetyStock: safetyStock ?? 0, reorderPoint: reorderPoint ?? 0, maxStock: maxStock ?? 0 };
-  const labels = quantityLabels(fmt, { ...stockLevels, onHand }, uomSymbol, display);
-  const summary = `${labels.onHand.primary} on hand${status ? `, ${stockStatusConfig[status].label.toLowerCase()}` : ''}`;
-
-  if (replenishment === ReplenishmentMethodValues.MANUAL) {
+  if (replenishment === null && !preview) {
     return (
-      <div className="flex min-w-64 flex-col gap-1.5">
-        <div role="img" aria-label={summary} className="relative h-3.5 w-full rounded-sm bg-progress-track">
+      <div className="flex min-w-0 flex-col gap-1">
+        {!compact && <LevelRuler labels={[]} quantityOf={() => ''} note="Not carried at this site" measure={measure} />}
+        <div role="img" aria-label="Not carried at this site" className={`${TRACK} border border-dashed`} />
+      </div>
+    );
+  }
+
+  const manual = replenishment === ReplenishmentMethodValues.MANUAL;
+  const levels: StockLevels = manual
+    ? { safetyStock: null, reorderPoint: null, maxStock: null }
+    : { safetyStock, reorderPoint, maxStock };
+  const addingQty = adding?.primaryQty ?? 0;
+  const onOrder = onPo + requested;
+  const lands = onHand + onOrder + addingQty;
+  const position = barPosition(levels, lands);
+  const marks = levelMarks(levels, position);
+  const inDisplay = (qty: number, shown: DisplayQuantity | null | undefined): string =>
+    display ? String(fmt.quantity(shown).primary) : withUnit(fmt, qty, uomSymbol);
+  const levelQuantity = (mark: LevelMark) => inDisplay(mark.quantity, display?.[mark.keys[0]]);
+  // A level on the ruler as one figure in the item's display unit ("1.5 box", not "1 box + 5 strip"), so the labels stay
+  // short; the notch's tooltip keeps the full breakdown
+  const rulerQuantity = (mark: LevelMark) => {
+    const shown = display?.[mark.keys[0]];
+    return shown
+      ? `${fmt.number(shown.displayUomQty).primary} ${shown.displayUomSymbol}`
+      : withUnit(fmt, mark.quantity, uomSymbol);
+  };
+  const unset = preview && !manual ? [reorderPoint === null && 'Reorder', maxStock === null && 'Max'] : [];
+
+  const segments: OnOrderSegment[] = [
+    { kind: 'onPo' as const, qty: onPo, label: inDisplay(onPo, display?.onPo) },
+    { kind: 'requested' as const, qty: requested, label: inDisplay(requested, display?.requested) },
+    { kind: 'adding' as const, qty: addingQty, label: inDisplay(addingQty, adding?.display) },
+  ]
+    .filter((segment) => segment.qty > 0)
+    .map(({ kind, qty, label }) => ({ kind, width: position(qty), label, onOtherPurchases }));
+
+  const coming = [
+    onPo > 0 && `+${inDisplay(onPo, display?.onPo)} on PO`,
+    requested > 0 &&
+      `+${inDisplay(requested, display?.requested)} on ${onOtherPurchases ? 'other purchase' : 'purchase'}`,
+    addingQty > 0 && `+${inDisplay(addingQty, adding?.display)} on this purchase`,
+  ].filter((part): part is string => Boolean(part));
+  const landsLabel = adding ? inDisplay(lands, adding.lands) : inDisplay(lands, display?.withOrders);
+  // With nothing on hand and one thing coming, the stock lands at just that, so the bracket doesn't say it twice
+  const landsShown = onHand > 0 || coming.length > 1 ? landsLabel : undefined;
+
+  const onHandLabel = inDisplay(onHand, display?.onHand);
+  const summary = [
+    `${onHandLabel} on hand${status ? `, ${stockStatusConfig[status].label.toLowerCase()}` : ''}`,
+    coming.length > 0 && `${coming.join(', ')}, landing at ${landsLabel}`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {!compact && (
+        <LevelRuler
+          labels={placeLabels(marks, widths.bar ?? 0, widths)}
+          quantityOf={rulerQuantity}
+          unset={unset.filter((name): name is string => Boolean(name))}
+          note={manual ? 'No levels · replenished manually' : undefined}
+          measure={measure}
+        />
+      )}
+      <div ref={measure} data-measure="bar" role="img" aria-label={summary} className={`${TRACK} bg-progress-track`}>
+        <div className="absolute inset-0 flex gap-0.5 overflow-hidden rounded-full [&>*:last-child]:rounded-r-full">
           {onHand > 0 && (
             <OnHandBar
               onHand={onHand}
-              position={barPosition(0, onHand)}
+              width={position(onHand)}
+              position={position}
               status={status}
               uomSymbol={uomSymbol}
               locations={locations}
               locationDisplays={display?.locations}
             />
           )}
+          <OnOrderSegments segments={segments} />
         </div>
-        <div className="h-4" />
+        <LevelMarks marks={marks} onHand={onHand} uomSymbol={uomSymbol} quantityOf={levelQuantity} display={display} />
       </div>
-    );
-  }
-
-  if (replenishment === null || maxStock === null) {
-    return (
-      <div className="flex min-w-64 flex-col gap-1.5">
-        <div role="img" aria-label="No stock levels" className="h-3.5 w-full rounded-sm bg-progress-track" />
-        <div className="h-4" />
-      </div>
-    );
-  }
-
-  const position = barPosition(maxStock, onHand);
-  const levels = placeLevels(stockLevels, position, widths.bar ?? 0, widths);
-
-  return (
-    <div className="flex min-w-64 flex-col gap-1.5">
-      <LevelLabels levels={levels} row="above" labels={labels} measure={measure} />
-      <div ref={measure} data-measure="bar" role="img" aria-label={summary} className="relative h-3.5 w-full">
-        <StockZones zones={stockZones(stockLevels)} position={position} labels={labels} />
-        {onHand > 0 && (
-          <OnHandBar
-            onHand={onHand}
-            position={position}
-            status={status}
-            uomSymbol={uomSymbol}
-            locations={locations}
-            locationDisplays={display?.locations}
-          />
-        )}
-        <LevelMarks levels={levels} onHand={onHand} uomSymbol={uomSymbol} labels={labels} display={display} />
-      </div>
-      <LevelLabels levels={levels} row="below" labels={labels} measure={measure} />
+      {coming.length > 0 && (
+        <OrderBracket from={position(onHand)} to={position(lands)} coming={coming} lands={landsShown} />
+      )}
     </div>
   );
 };

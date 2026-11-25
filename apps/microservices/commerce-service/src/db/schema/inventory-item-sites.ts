@@ -1,4 +1,6 @@
-import { eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { FilterOperators } from '@vritti/api-sdk/conditions';
+import type { TableFilters } from '@vritti/api-sdk/data-table';
+import { and, eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
 import { ReplenishmentMethodValues, replenishmentMethodEnum, SiteItemStatusValues, siteItemStatusEnum } from './enums';
@@ -65,12 +67,14 @@ export const StockStatusValues = {
 export type StockStatus = (typeof StockStatusValues)[keyof typeof StockStatusValues];
 
 // The site stock table's status filter options: whether the site carries the item at all, whether its purchasing is
-// blocked, each stock status, and the band between the safety stock and the reorder point on its own
+// blocked, whether it needs ordering, each stock status, and the band between the safety stock and the reorder point on
+// its own
 export const StockStatusFilterValues = {
   AT_SITE: 'AT_SITE',
   NOT_AT_SITE: 'NOT_AT_SITE',
   BLOCKED: 'BLOCKED',
   NO_STOCK_LEVELS: 'NO_STOCK_LEVELS',
+  NEEDS_ORDERING: 'NEEDS_ORDERING',
   BETWEEN_SAFETY_STOCK_AND_REORDER: 'BETWEEN_SAFETY_STOCK_AND_REORDER',
   ...StockStatusValues,
 } as const;
@@ -94,7 +98,27 @@ export function stockStatusSql(onHand: SQL): SQL<StockStatus | null> {
 // Where the joined stock on hand sits against the site item read alongside it; null while none is joined
 export const siteStockStatus = stockStatusSql(siteStockOnHand);
 
-const STOCK_STATUS_FILTER_MATCHES: Record<Exclude<StockStatusFilter, SiteItemFilter>, string[]> = {
+// What is on order for a site item, in primary units: open on purchase orders, and still only requested on open purchases
+export type SiteOnOrderSql = { onPo: SQL<number>; requested: SQL<number> };
+
+// Whether the site item read alongside needs ordering, as SAP's reorder point planning reads it: replenished to a reorder
+// point, with the stock on hand and everything on order at or below the reorder point and short of the maximum. The
+// maximum is never below the reorder point, so it only needs checking where the two are equal — which keeps the on-order
+// subqueries to one run per row instead of two
+export function needsOrderingSql(onHand: SQL, onOrder: SiteOnOrderSql): SQL {
+  const site = inventoryItemSites;
+  const withOrders = sql`(${onHand} + ${onOrder.onPo} + ${onOrder.requested})`;
+  return sql`coalesce(${and(
+    eq(site.replenishment, ReplenishmentMethodValues.REORDER_POINT),
+    sql`${withOrders} <= ${site.reorderPoint}`,
+    or(sql`${site.reorderPoint} < ${site.maxStock}`, sql`${withOrders} < ${site.maxStock}`),
+  )}, false)`;
+}
+
+// How a stock query reads a site item's stock status and whether it needs ordering, for its status filter
+export type SiteStockStatusSql = { status: SQL; needsOrdering: SQL };
+
+const STOCK_STATUS_FILTER_MATCHES: Record<Exclude<StockStatusFilter, SiteItemFilter | StockFlowFilter>, string[]> = {
   [StockStatusFilterValues.AT_SITE]: Object.values(StockStatusValues),
   [StockStatusFilterValues.NOT_AT_SITE]: [StockStatusFilterValues.NOT_AT_SITE],
   [StockStatusFilterValues.OUT_OF_STOCK]: [StockStatusValues.OUT_OF_STOCK],
@@ -117,10 +141,14 @@ const SITE_ITEM_FILTER_MATCHES = {
 };
 type SiteItemFilter = keyof typeof SITE_ITEM_FILTER_MATCHES;
 
+// Filter options read from the stock and what is on order rather than from the stock status alone
+type StockFlowFilter = typeof StockStatusFilterValues.NEEDS_ORDERING;
+
 // The stock statuses the picked filter options stand for; an option that no longer exists stands for none
 function matchedStatuses(options: string[]): string[] {
   return options.flatMap(
-    (option) => STOCK_STATUS_FILTER_MATCHES[option as Exclude<StockStatusFilter, SiteItemFilter>] ?? [],
+    (option) =>
+      STOCK_STATUS_FILTER_MATCHES[option as Exclude<StockStatusFilter, SiteItemFilter | StockFlowFilter>] ?? [],
   );
 }
 
@@ -131,25 +159,48 @@ function matchedSiteItemConditions(options: string[]): SQL[] {
   );
 }
 
-// Whether the stock is one the picked status filter options stand for — the joined stock's status, or the one given,
-// and the joined site item itself for Blocked and No stock levels; an item the site does not carry reads as NOT_AT_SITE,
-// and options that no longer exist (a filter saved before the options changed) match every row
-export function siteStockStatusMatchesSql(options: string[], status: SQL = siteStockStatus): SQL {
+// Whether the stock is one the picked status filter options stand for — the query's stock status, the joined site item
+// itself for Blocked and No stock levels, and the query's needs-ordering check for Needs ordering; an item the site does
+// not carry reads as NOT_AT_SITE, and options that no longer exist (a filter saved before the options changed) match every
+// row
+export function siteStockStatusMatchesSql(options: string[], stock: SiteStockStatusSql): SQL {
   const statuses = matchedStatuses(options);
   const matches = [
     ...(statuses.length > 0
-      ? [inArray(sql`coalesce(${status}, ${StockStatusFilterValues.NOT_AT_SITE})`, statuses)]
+      ? [inArray(sql`coalesce(${stock.status}, ${StockStatusFilterValues.NOT_AT_SITE})`, statuses)]
       : []),
     ...matchedSiteItemConditions(options),
+    ...(options.includes(StockStatusFilterValues.NEEDS_ORDERING) ? [stock.needsOrdering] : []),
   ];
   if (matches.length === 0) return sql`true`;
   return or(...matches) as SQL;
+}
+
+// Whether the picked status filter options read what is on order (Needs Purchase) — the only time a stock query over a
+// whole site joins the site's on-order totals rather than reading them for the rows it shows
+export function stockStatusReadsOnOrder(options: string[]): boolean {
+  return options.includes(StockStatusFilterValues.NEEDS_ORDERING);
+}
+
+// The stock status condition among a table's filters: the options it picks, none without one, and whether it excludes
+// them
+export function stockStatusCondition(filters: TableFilters): { options: string[]; excludes: boolean } {
+  const condition = [...(filters.panel ?? []), ...(filters.context ?? [])].find(
+    (candidate) => candidate.field === 'stockStatus',
+  );
+  return {
+    options: condition ? [condition.value].flat().map(String) : [],
+    excludes:
+      condition?.operator === FilterOperators.IS_NOT_ANY_OF || condition?.operator === FilterOperators.NOT_EQUALS,
+  };
 }
 
 // Whether a site that does not carry the item is one the picked status filter options stand for; options that no
 // longer exist match every site, as they do in siteStockStatusMatchesSql
 export function notAtSiteMatches(options: string[]): boolean {
   const statuses = matchedStatuses(options);
-  if (statuses.length === 0 && !options.some((option) => option in SITE_ITEM_FILTER_MATCHES)) return true;
+  const known = (option: string) =>
+    option in SITE_ITEM_FILTER_MATCHES || option === StockStatusFilterValues.NEEDS_ORDERING;
+  if (statuses.length === 0 && !options.some(known)) return true;
   return statuses.includes(StockStatusFilterValues.NOT_AT_SITE);
 }

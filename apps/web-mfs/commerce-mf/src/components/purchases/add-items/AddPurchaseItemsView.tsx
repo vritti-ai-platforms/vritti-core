@@ -3,17 +3,21 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, getSelectionColumn, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { filter } from '@vritti/quantum-ui/filter';
-import { useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
+import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
-import { Typography } from '@vritti/quantum-ui/Typography';
 import type { AxiosError } from 'axios';
 import { ListPlus, PackageSearch } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
+import {
+  CandidateQuantitiesProvider,
+  quantityIssue,
+  quantityOf,
+  useCandidateQuantities,
+  useCandidateQuantitiesStore,
+} from '@/providers/purchases/CandidateQuantitiesProvider';
 import { purchasableStatusFilterOptions, StockStatusFilterValues } from '@/schemas/inventory-items';
 import type { PurchaseItemCandidateRow } from '@/schemas/purchases';
 import { SiteItemStatusValues } from '@/schemas/site-items';
@@ -21,7 +25,9 @@ import { CategoryFilter } from '@/selectors/category';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
 import { purchasePath } from '../documentPaths';
-import { type CandidateQuantities, CandidateQuantitiesContext, CandidateQuantityCell } from './CandidateQuantityCell';
+import { CandidateQuantityCell, type CandidateRowRef } from './CandidateQuantityCell';
+import { CandidateStockCell } from './CandidateStockCell';
+import { UpToMaxCaption } from './UpToMaxCaption';
 
 interface AddPurchaseItemsViewProps {
   binding: PurchasesBinding;
@@ -29,17 +35,103 @@ interface AddPurchaseItemsViewProps {
 
 type FieldError = { field: string; message: string };
 
-// Why a picked item's quantity cannot be added as it stands, or null when it can
-function quantityIssue(row: PurchaseItemCandidateRow, primaryQty: number | null): string | null {
-  if (primaryQty === null) return 'Quantity needed';
-  if (!row.uomAllowDecimal && !Number.isInteger(primaryQty)) return 'Whole units only';
-  return null;
+const ITEM_FIELD_PREFIX = 'items.';
+
+// The item's name and SKU, flagged where the site has blocked buying it
+const CandidateItemCell: React.FC<{ row: PurchaseItemCandidateRow }> = ({ row }) => (
+  <div className="flex flex-col items-center gap-1">
+    <span>{row.name}</span>
+    <StringCell value={row.sku} mono className="text-xs text-muted-foreground" />
+    {row.siteItemStatus === SiteItemStatusValues.BLOCKED && (
+      <Badge variant="destructive" title={row.blockedReason ?? undefined}>
+        Purchasing blocked
+      </Badge>
+    )}
+  </div>
+);
+
+// The quantity to add, with how much reaches the item's maximum — or how far past it the quantity goes — underneath
+const QuantityCell: React.FC<{ row: CandidateRowRef }> = ({ row }) => (
+  <div className="flex flex-col items-center gap-1">
+    <CandidateQuantityCell row={row} />
+    <UpToMaxCaption row={row} />
+  </div>
+);
+
+// One definition for every render: the cells read their quantities from the page's store, so nothing here changes
+const COLUMNS: ColumnDef<PurchaseItemCandidateRow>[] = [
+  getSelectionColumn<PurchaseItemCandidateRow>(),
+  {
+    accessorKey: 'name',
+    header: 'Item',
+    enableSorting: true,
+    size: 240,
+    cell: ({ row }) => <CandidateItemCell row={row.original} />,
+  },
+  { accessorKey: 'categoryName', header: 'Category', enableSorting: false, size: 130 },
+  {
+    id: 'stock',
+    header: 'Stock',
+    size: 420,
+    meta: { grow: true, label: 'Stock' },
+    enableSorting: false,
+    cell: ({ row }) => <CandidateStockCell row={row} />,
+  },
+  {
+    id: 'quantity',
+    header: 'Quantity',
+    size: 240,
+    meta: { label: 'Quantity' },
+    enableSorting: false,
+    cell: ({ row }) => <QuantityCell row={row} />,
+  },
+];
+
+// The server's reason for each row it refused, keyed by item, from a refused bulk add's field errors
+function refusedRows(error: AxiosError): Map<string, string> {
+  const errors = (error.response?.data as { errors?: FieldError[] } | undefined)?.errors ?? [];
+  return new Map(
+    errors.flatMap(({ field, message }) =>
+      field.startsWith(ITEM_FIELD_PREFIX) ? [[field.slice(ITEM_FIELD_PREFIX.length), message] as const] : [],
+    ),
+  );
 }
 
-// `…/purchases/<number~id>/items/add` — the items the purchase's site carries that the purchase does not hold yet, picked
-// by stock level and category, each starting at its suggested quantity up to the maximum, added in one go
-export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ binding }) => {
-  const fmt = useFormatters();
+interface AddSelectedItemsButtonProps {
+  binding: PurchasesBinding;
+  selected: PurchaseItemCandidateRow[];
+  isPending: boolean;
+  onAdd: () => void;
+}
+
+// Adds the selected items; besides the edited cell, the only part of the page that re-renders on every typed quantity,
+// to say whether each selected item has one it can be added with
+const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ binding, selected, isPending, onAdd }) => {
+  const entered = useCandidateQuantities((state) => state.entered);
+  const needQuantity = selected.filter((row) => quantityIssue(row, quantityOf({ entered }, row))).length;
+  const addTip =
+    selected.length === 0
+      ? 'Select the items to add'
+      : needQuantity > 0
+        ? `${pluralize('selected item', needQuantity, true)} need a valid quantity — fix it or untick the row`
+        : '';
+  return (
+    <Button
+      size="sm"
+      permission={binding.permissions.edit}
+      startAdornment={<ListPlus className="size-4" />}
+      isLoading={isPending}
+      disabled={addTip !== ''}
+      disabledTip={addTip}
+      onClick={onAdd}
+    >
+      {addTip === '' ? `Add ${pluralize('Item', selected.length, true)}` : 'Add Items'}
+    </Button>
+  );
+};
+
+// The page under its quantities provider: the candidates table, its filters and the Add button
+const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
@@ -47,121 +139,28 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
   const { data: purchase } = binding.usePurchase(purchaseSlug.id);
   const query = binding.usePurchaseItemCandidatesTable(purchase.id);
   const bulkAddMutation = binding.useBulkAddItems();
-  // Quantities the buyer entered, in each item's primary unit; null where they cleared one
-  const [entered, setEntered] = useState<ReadonlyMap<string, number | null>>(() => new Map());
-  const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({});
-  // Every row seen on any page, so a selection kept across pages can still be checked
-  const seen = useRef(new Map<string, PurchaseItemCandidateRow>());
-  for (const row of query.data?.result ?? []) seen.current.set(row.id, row);
-
-  const itemsPath = `${purchasePath(workspaceBase(pathname), purchase)}/items`;
-  // A row's quantity: the one entered (null where cleared), else its suggested quantity
-  const quantityOf = useCallback(
-    (row: PurchaseItemCandidateRow) => (entered.has(row.id) ? (entered.get(row.id) ?? null) : row.fillPrimaryQty),
-    [entered],
-  );
-
-  const columns = useMemo<ColumnDef<PurchaseItemCandidateRow>[]>(
-    () => [
-      getSelectionColumn<PurchaseItemCandidateRow>(),
-      {
-        accessorKey: 'name',
-        header: 'Item',
-        enableSorting: true,
-        size: 240,
-        cell: ({ row }) => (
-          <div className="flex flex-col items-center gap-1">
-            <span>{row.original.name}</span>
-            <StringCell value={row.original.sku} mono className="text-xs text-muted-foreground" />
-            {row.original.siteItemStatus === SiteItemStatusValues.BLOCKED && (
-              <Badge variant="destructive" title={row.original.blockedReason ?? undefined}>
-                Purchasing blocked
-              </Badge>
-            )}
-          </div>
-        ),
-      },
-      { accessorKey: 'categoryName', header: 'Category', enableSorting: false, size: 130 },
-      {
-        id: 'stock',
-        header: 'Stock',
-        size: 420,
-        meta: { grow: true, label: 'Stock' },
-        enableSorting: false,
-        cell: ({ row }) => <SiteStockCell stock={row.original} uomSymbol={row.original.uomSymbol} />,
-      },
-      {
-        id: 'upToMax',
-        header: 'Up to Max',
-        size: 170,
-        meta: { label: 'Up to Max' },
-        enableSorting: false,
-        cell: ({ row }) => {
-          const { display, onOrderPrimaryQty } = row.original;
-          return (
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="font-mono">{fmt.quantity(display.upToMax).primary}</span>
-              {onOrderPrimaryQty > 0 && (
-                <Typography variant="caption">
-                  {`On order ${fmt.quantity(display.onOrder).primary}: ${fmt.quantity(display.onPo).primary} on POs · ${fmt.quantity(display.requested).primary} requested`}
-                </Typography>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        id: 'quantity',
-        header: 'Quantity',
-        size: 240,
-        meta: { label: 'Quantity' },
-        enableSorting: false,
-        cell: ({ row }) => <CandidateQuantityCell row={row} />,
-      },
-    ],
-    [fmt],
-  );
-
-  const quantities = useMemo<CandidateQuantities>(
-    () => ({
-      quantityOf,
-      issueOf: (row) => rowErrors[row.id] ?? quantityIssue(row, quantityOf(row)),
-      enter: (inventoryItemId, primaryQty) => {
-        setEntered((previous) => new Map(previous).set(inventoryItemId, primaryQty));
-        setRowErrors(({ [inventoryItemId]: _cleared, ...rest }) => rest);
-      },
-    }),
-    [quantityOf, rowErrors],
-  );
+  const quantities = useCandidateQuantitiesStore();
 
   const candidatesTable = useDataTable({
-    columns,
+    columns: COLUMNS,
     slug: binding.itemCandidatesTableSlug,
     label: 'item',
     query,
     enableRowSelection: (row) => row.original.siteItemStatus === SiteItemStatusValues.ACTIVE,
     enableSorting: true,
     enableMultiSort: false,
-    defaultContext: [filter('stockStatus').isAnyOf([StockStatusFilterValues.REORDER])],
+    defaultContext: [filter('stockStatus').isAnyOf([StockStatusFilterValues.NEEDS_ORDERING])],
     resetOnOpen: ['stockStatus'],
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemCandidatesTableKey(purchase.id) }),
   });
   const { selection } = candidatesTable;
+  const itemsPath = `${purchasePath(workspaceBase(pathname), purchase)}/items`;
 
-  // The selected rows, from whichever page they were picked on
-  const selected = selection.ids.flatMap((id) => seen.current.get(id) ?? []);
-  const needQuantity = selected.filter((row) => quantityIssue(row, quantityOf(row))).length;
-  const addTip =
-    selected.length === 0
-      ? 'Select the items to add'
-      : needQuantity > 0
-        ? `${pluralize('selected item', needQuantity, true)} need a whole quantity — enter it or untick the row`
-        : '';
-
-  // Sends every selected item with its quantity — the button is enabled only when each has a whole one
+  // Sends every selected item (from whichever page it was picked on) with its quantity — the button is enabled only
+  // when each has one it can be added with
   function handleAdd() {
-    const items = selected.flatMap((row) => {
-      const primaryQty = quantityOf(row);
+    const items = selection.rows.flatMap((row) => {
+      const primaryQty = quantityOf(quantities.getState(), row);
       return primaryQty === null ? [] : [{ inventoryItemId: row.id, primaryQty }];
     });
     bulkAddMutation.mutate(
@@ -169,19 +168,9 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
       {
         onSuccess: () => {
           selection.clear();
-          setEntered(new Map());
-          setRowErrors({});
+          quantities.getState().reset();
         },
-        onError: (error: AxiosError) => {
-          const errors = (error.response?.data as { errors?: FieldError[] } | undefined)?.errors ?? [];
-          setRowErrors(
-            Object.fromEntries(
-              errors.flatMap(({ field, message }) =>
-                field.startsWith('items.') ? [[field.slice('items.'.length), message]] : [],
-              ),
-            ),
-          );
-        },
+        onError: (error: AxiosError) => quantities.getState().refuse(refusedRows(error)),
       },
     );
   }
@@ -197,53 +186,54 @@ export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ bind
           </Button>
         }
       />
-      <CandidateQuantitiesContext.Provider value={quantities}>
-        <DataTable
-          table={candidatesTable}
-          permission={binding.permissions.edit}
-          contextBar={
-            <>
-              <SelectFilter
-                key="stockStatus"
-                name="stockStatus"
-                label="Status"
-                placeholder="All"
-                multiple
-                options={purchasableStatusFilterOptions}
-                mode="context"
-              />
-              <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
-            </>
-          }
-          searchConfig={{
-            columns: [
-              { id: 'name', label: 'Name' },
-              { id: 'sku', label: 'SKU' },
-            ],
-            searchAll: true,
-          }}
-          toolbarActions={{
-            actions: (
-              <Button
-                size="sm"
-                permission={binding.permissions.edit}
-                startAdornment={<ListPlus className="size-4" />}
-                isLoading={bulkAddMutation.isPending}
-                disabled={addTip !== ''}
-                disabledTip={addTip}
-                onClick={handleAdd}
-              >
-                {addTip === '' ? `Add ${pluralize('Item', selected.length, true)}` : 'Add Items'}
-              </Button>
-            ),
-          }}
-          emptyStateConfig={{
-            icon: PackageSearch,
-            title: 'Nothing to add',
-            description: 'Every item this site carries at these stock levels is already on the purchase.',
-          }}
-        />
-      </CandidateQuantitiesContext.Provider>
+      <DataTable
+        table={candidatesTable}
+        permission={binding.permissions.edit}
+        contextBar={
+          <>
+            <SelectFilter
+              key="stockStatus"
+              name="stockStatus"
+              label="Status"
+              placeholder="All"
+              multiple
+              options={purchasableStatusFilterOptions}
+              mode="context"
+            />
+            <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
+          </>
+        }
+        searchConfig={{
+          columns: [
+            { id: 'name', label: 'Name' },
+            { id: 'sku', label: 'SKU' },
+          ],
+          searchAll: true,
+        }}
+        toolbarActions={{
+          actions: (
+            <AddSelectedItemsButton
+              binding={binding}
+              selected={selection.rows}
+              isPending={bulkAddMutation.isPending}
+              onAdd={handleAdd}
+            />
+          ),
+        }}
+        emptyStateConfig={{
+          icon: PackageSearch,
+          title: 'Nothing to add',
+          description: 'Every item this site carries at these stock levels is already on the purchase.',
+        }}
+      />
     </div>
   );
 };
+
+// `…/purchases/<number~id>/items/add` — the items the purchase's site carries that the purchase does not hold yet, picked
+// by stock level and category, each starting at its suggested quantity up to the maximum, added in one go
+export const AddPurchaseItemsView: React.FC<AddPurchaseItemsViewProps> = ({ binding }) => (
+  <CandidateQuantitiesProvider>
+    <AddPurchaseItemsContent binding={binding} />
+  </CandidateQuantitiesProvider>
+);

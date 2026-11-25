@@ -15,6 +15,8 @@ import { TipRow } from './TipRow';
 
 interface OnHandBarProps {
   onHand: number;
+  // The bar's share of the track, in percent
+  width: number;
   position: BarPosition;
   status?: StockStatus;
   uomSymbol: string;
@@ -68,10 +70,11 @@ function locationSegments(locations: SiteStockLocationData[], position: BarPosit
   ];
 }
 
-// The stock on hand, run over the zones in its status colour (neutral for an unsaved preview), split by the locations
-// holding it; hovering a segment shows its location, share and lots
+// The stock on hand, from zero in its status colour (neutral for an unsaved preview), split by the locations holding it;
+// hovering a segment shows its location, share and lots
 export const OnHandBar: React.FC<OnHandBarProps> = ({
   onHand,
+  width,
   position,
   status,
   uomSymbol,
@@ -85,13 +88,13 @@ export const OnHandBar: React.FC<OnHandBarProps> = ({
     if (!display) return withUnit(fmt, segment.quantity, uomSymbol);
     return fmt.quantity(segment.folded ? display.withSmaller : display.quantity).primary;
   };
-  const fill = status ? stockStatusConfig[status].fill : 'bg-foreground/70';
+  const fill = status ? stockStatusConfig[status].fill : 'bg-foreground/60';
   const segments = locationSegments(locations ?? [], position);
 
   return (
     <div
-      className="absolute inset-y-1 left-0 flex gap-0.5 overflow-hidden rounded-full bg-card motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out"
-      style={{ width: `${position(onHand)}%` }}
+      className="flex h-full shrink-0 gap-px overflow-hidden motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out"
+      style={{ width: `${width}%` }}
     >
       {segments.length === 0 && <span className={cn('h-full flex-1', fill)} />}
       {segments.map((segment) => (

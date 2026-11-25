@@ -403,13 +403,8 @@ export interface PurchaseItemProblem {
 export type PurchaseItemsTableResponse = TableResponse<PurchaseItemTableRow>;
 
 // An item the purchase's site carries that the purchase does not hold yet: its stock there as the site stock table shows
-// it, what is already on order (open POs and other Open purchases), how much reaches its maximum, and its units
-export interface PurchaseItemCandidateRow extends Omit<SiteStockTableItemData, 'display'> {
-  // The stock and levels in the item's display unit, with what is on order and up to the maximum
-  display: SiteStockDisplay & Record<'onPo' | 'requested' | 'onOrder' | 'upToMax', DisplayQuantity | null>;
-  onPoPrimaryQty: number;
-  requestedPrimaryQty: number;
-  onOrderPrimaryQty: number;
+// it — with what is already on order (open POs and other Open purchases) — how much reaches its maximum, and its units
+export interface PurchaseItemCandidateRow extends SiteStockTableItemData {
   // Maximum stock less on hand and on order, never below 0; null without stock levels
   upToMaxPrimaryQty: number | null;
   // The suggested quantity: up to the maximum in whole display units, at least one; null when none is needed or there
@@ -689,9 +684,12 @@ export type PurchaseItemDocument = PurchaseItemDocumentLine &
   );
 export type PurchaseItemDocumentsTableResponse = TableResponse<PurchaseItemDocument>;
 
+// The item's stock at the purchase's site; requestedPrimaryQty and the display's requested and withOrders are other
+// purchases' alone, with what this purchase still requests set apart
 export interface PurchaseItemSiteStock extends SiteStockData {
   status: SiteItemStatus;
   blockedReason: string | null;
+  thisPurchasePrimaryQty: number;
 }
 
 export interface PurchaseSettings {

@@ -21,7 +21,14 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { inventoryItems, SiteItemStatusValues, siteStockStatusMatchesSql, siteStockValue } from '@/db/schema';
+import {
+  inventoryItems,
+  SiteItemStatusValues,
+  siteStockStatusMatchesSql,
+  siteStockValue,
+  stockStatusCondition,
+  stockStatusReadsOnOrder,
+} from '@/db/schema';
 import { InventoryItemDto } from '../dto/entity/inventory-item.dto';
 import { LegalEntityInventoryItemCountsDto } from '../dto/entity/legal-entity-inventory-item-counts.dto';
 import { OrgInventoryItemCountsDto } from '../dto/entity/org-inventory-item-counts.dto';
@@ -34,7 +41,8 @@ import {
   InventoryItemsDomainRepository,
   type PurchaseCandidateRow,
   type PurchaseCandidateScope,
-  purchaseCandidateStockStatus,
+  purchaseCandidateStock,
+  siteStockTableStock,
   stockHeldUnderLocationsSql,
 } from '../repositories/inventory-items.repository';
 
@@ -67,7 +75,7 @@ export class InventoryItemsDomainService {
     ...InventoryItemsDomainService.FILTER_FIELD_MAP,
     stockStatus: {
       multiExpression: (values, operator) => {
-        const matches = siteStockStatusMatchesSql(values);
+        const matches = siteStockStatusMatchesSql(values, siteStockTableStock);
         return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
       },
       type: 'string',
@@ -98,7 +106,7 @@ export class InventoryItemsDomainService {
     ...InventoryItemsDomainService.FILTER_FIELD_MAP,
     stockStatus: {
       multiExpression: (values, operator) => {
-        const matches = siteStockStatusMatchesSql(values, purchaseCandidateStockStatus);
+        const matches = siteStockStatusMatchesSql(values, purchaseCandidateStock);
         return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
       },
       type: 'string',
@@ -236,6 +244,7 @@ export class InventoryItemsDomainService {
     const { limit = 20, offset = 0 } = state.pagination;
 
     const { result, count } = await this.repository.findForSiteStockTable({
+      withOnOrder: stockStatusReadsOnOrder(stockStatusCondition(state.filters).options),
       where: and(
         FilterProcessor.buildWhere(state.filters, filterFields),
         FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
@@ -260,6 +269,8 @@ export class InventoryItemsDomainService {
         stockStatus: row.stockStatus,
         locations: row.locations,
         displayUnitRatios: row.displayUnitRatios,
+        onPoPrimaryQty: row.onPoPrimaryQty,
+        requestedPrimaryQty: row.requestedPrimaryQty,
       })),
       count,
     };
@@ -277,6 +288,7 @@ export class InventoryItemsDomainService {
     });
     const { limit = 20, offset = 0 } = state.pagination;
     return this.repository.findPurchaseCandidates(scope, {
+      withOnOrder: stockStatusReadsOnOrder(stockStatusCondition(state.filters).options),
       where: and(
         FilterProcessor.buildWhere(state.filters, InventoryItemsDomainService.CANDIDATE_FILTER_FIELD_MAP),
         FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),

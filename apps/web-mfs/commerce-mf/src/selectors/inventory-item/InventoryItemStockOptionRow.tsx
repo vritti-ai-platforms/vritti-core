@@ -9,7 +9,15 @@ import { siteItemAdditionalsSchema } from '@/schemas/inventory-items';
 
 // An item picked for a site: its name — marked when the picker's supplier has it set up there — over its stock there
 // against its levels, drawn as the stock tables draw it; an item the site has blocked buying is shown disabled with why
-export function InventoryItemStockOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps) {
+export function InventoryItemStockOptionRow({
+  option,
+  selected,
+  onSelect,
+  onOtherPurchases = false,
+}: SingleSelectOptionRenderProps & {
+  // The picker lists only items a purchase doesn't hold yet, so what is on purchases is on other ones
+  onOtherPurchases?: boolean;
+}) {
   const stock = siteItemAdditionalsSchema.safeParse(option.additionals);
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -46,7 +54,14 @@ export function InventoryItemStockOptionRow({ option, selected, onSelect }: Sing
           <span className="truncate">Purchasing blocked: {stock.data.blockedReason}</span>
         </Typography>
       )}
-      {stock.success && <SiteStockCell stock={stock.data} uomSymbol={stock.data.uomSymbol} />}
+      {stock.success && (
+        <SiteStockCell
+          stock={stock.data}
+          uomSymbol={stock.data.uomSymbol}
+          compact
+          onOtherPurchases={onOtherPurchases}
+        />
+      )}
       <span className="absolute top-2.5 right-2 flex size-4 items-center justify-center">
         {selected && <Check className="size-4" />}
       </span>

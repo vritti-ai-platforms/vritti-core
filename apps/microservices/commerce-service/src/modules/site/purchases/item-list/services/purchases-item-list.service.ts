@@ -164,6 +164,8 @@ export class PurchasesItemListService {
       safetyStock: row.safetyStock,
       maxStock: row.maxStock,
       locations: row.locations,
+      onPoPrimaryQty: row.onPoPrimaryQty,
+      requestedPrimaryQty: row.requestedPrimaryQty,
       display: toSiteStockDisplay(row, toDisplay),
     };
     return PurchaseItemListRowDto.from(

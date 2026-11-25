@@ -4,6 +4,7 @@ import { and, asc, count, eq, getColumns, inArray, type SQL, sql } from '@vritti
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  allocationCoveredQty,
   allocationRowProgress,
   allocationScheduled,
   categories,
@@ -24,13 +25,18 @@ import {
   purchaseItemDocuments,
   purchaseItemProgress,
   purchaseItems,
+  purchaseStillRequesting,
   purchases,
   type ReplenishmentMethod,
   type SiteItemStatus,
   SiteItemStatusValues,
   type SiteStockLocation,
   type StockStatus,
+  siteOnOrder,
+  siteOnOrderByItem,
+  siteOnOrderJoin,
   siteRequiresSupplierItems,
+  stillRequestedQty,
   stockStatusSql,
   supplierEnrollments,
   supplierQuotationItems,
@@ -149,6 +155,8 @@ export type PurchaseItemListRow = {
   stockValue: bigint;
   stockStatus: StockStatus | null;
   locations: SiteStockLocation[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
 };
 
 export interface QuotingScope {
@@ -367,6 +375,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         stockValue: sql<bigint>`${listStock.value}`.mapWith(BigInt),
         stockStatus: stockStatusSql(sql`${listOnHand.onHand}`),
         locations: listStock.locations,
+        onPoPrimaryQty: siteOnOrder.onPo,
+        requestedPrimaryQty: siteOnOrder.requested,
       },
       innerJoins: [
         { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId) },
@@ -393,6 +403,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
           ),
         },
         { table: allocationRowProgress, on: undefined, lateral: true },
+        { table: siteOnOrderByItem, on: siteOnOrderJoin(inventoryItems.id, purchases.siteId) },
       ],
       where: and(eq(purchases.status, PurchaseStatusValues.OPEN), options.where),
       orderBy: options.orderBy,
@@ -517,6 +528,21 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
     if (!progress) throw new NotFoundException('Purchase item not found.');
     return progress;
+  }
+
+  // Returns what a purchase item still has requested at its purchase's site — its quantity not yet on a PO, while the
+  // purchase is Open and receiving, else 0 — the part of the site's requested quantity that is this purchase's
+  async findStillRequestedPrimaryQty(purchaseId: string, itemId: string): Promise<number> {
+    const [row] = await this.db
+      .select({
+        requested: sql<number>`case when ${purchaseStillRequesting} then ${stillRequestedQty} else 0 end`.mapWith(
+          Number,
+        ),
+      })
+      .from(purchaseItems)
+      .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+      .where(and(eq(purchaseItems.id, itemId), eq(purchaseItems.purchaseId, purchaseId)));
+    return row?.requested ?? 0;
   }
 
   // Returns how the item of a purchase item turns its primary unit into its display unit, throwing when the purchase item

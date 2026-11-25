@@ -24,12 +24,35 @@ export class SiteStockDisplayDto {
   maxStockGap: DisplayUomQuantityDto | null;
   // The locations in the order given, largest first
   locations: SiteStockLocationDisplayDto[];
+  // What is on order: open on purchase orders, still only requested on open purchases, and both together
+  onPo: DisplayUomQuantityDto;
+  requested: DisplayUomQuantityDto;
+  onOrder: DisplayUomQuantityDto;
+  // Where the stock lands once everything on order arrives
+  withOrders: DisplayUomQuantityDto;
+  // How much more reaches the maximum once everything on order arrives, never below 0; null without a maximum
+  upToMax: DisplayUomQuantityDto | null;
 }
 
-export type SiteStockDisplaySource = Record<SiteStockQuantityKey, number | null> & { locations?: SiteStockLocation[] };
+export type SiteStockDisplaySource = Record<SiteStockQuantityKey, number | null> & {
+  locations?: SiteStockLocation[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
+};
+
+// Where the stock lands once everything on order arrives, in primary units
+export function withOrdersOf(stock: SiteStockDisplaySource): Decimal {
+  return new Decimal(stock.onHand ?? 0).plus(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty);
+}
+
+// How much more reaches the maximum once everything on order arrives, never below 0; null without a maximum
+export function upToMaxOf(stock: SiteStockDisplaySource): number | null {
+  if (stock.maxStock === null) return null;
+  return Decimal.max(new Decimal(stock.maxStock).minus(withOrdersOf(stock)), 0).toNumber();
+}
 
 // An item's stock at a site in its display unit, through the item's conversion: the stock on hand and levels, how far
-// the stock is from each level, and each location's stock alone and with the smaller ones after it
+// the stock is from each level, each location's stock alone and with the smaller ones after it, and what is on order
 export function toSiteStockDisplay(
   stock: SiteStockDisplaySource,
   toDisplay: (primaryUomQty: number) => DisplayUomQuantityDto,
@@ -57,5 +80,10 @@ export function toSiteStockDisplay(
       quantity: toDisplay(location.quantity),
       withSmaller: toDisplay(withSmaller[index]),
     })),
+    onPo: toDisplay(stock.onPoPrimaryQty),
+    requested: toDisplay(stock.requestedPrimaryQty),
+    onOrder: toDisplay(new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty).toNumber()),
+    withOrders: toDisplay(withOrdersOf(stock).toNumber()),
+    upToMax: inDisplay(upToMaxOf(stock)),
   };
 }

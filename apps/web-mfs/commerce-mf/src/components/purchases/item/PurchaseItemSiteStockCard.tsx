@@ -1,9 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
+import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import type React from 'react';
+import { useMemo } from 'react';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
+import { addingQuantity } from '@/components/inventory-items/stock-level-bar/addingQuantity';
+import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
 import type { PurchaseDetail, PurchaseItemView } from '@/schemas/purchases';
 import { ReplenishmentMethodValues, replenishmentConfig } from '@/schemas/site-items';
 import type { PurchasesBinding } from '../bindings';
@@ -14,41 +18,41 @@ interface PurchaseItemSiteStockCardProps {
   item: PurchaseItemView;
 }
 
-// The item's stock at the purchase's site: on hand by location against the site's levels, how the site replenishes it
-// and, under a reorder point, how much more reaches the maximum once this purchase's open orders arrive
+// The item's stock at the purchase's site: on hand by location and what is on order there against the site's levels —
+// what this purchase still has requested of it drawn apart from other purchases — how the site replenishes it and,
+// under a reorder point, how much more reaches the maximum once everything on order arrives
 export const PurchaseItemSiteStockCard: React.FC<PurchaseItemSiteStockCardProps> = ({ binding, purchase, item }) => {
+  const fmt = useFormatters();
   const { data: stock, isLoading } = binding.usePurchaseItemSiteStock(purchase.id, item.id);
-  const { data: progress } = binding.usePurchaseItemProgress(purchase.id, item.id);
-  const onOrder = progress ? Math.max(0, progress.orderedPrimaryQty - progress.receivedPrimaryQty) : 0;
-  const upToMaximum =
-    stock?.replenishment === ReplenishmentMethodValues.REORDER_POINT && stock.maxStock !== null
-      ? Math.max(0, stock.maxStock - stock.onHand - onOrder)
-      : null;
+  const { data: units } = useInventoryItemUnits(item.inventoryItemId);
+  const thisPurchase = useMemo(
+    () => (stock && units ? addingQuantity(stock, stock.thisPurchasePrimaryQty, units) : undefined),
+    [stock, units],
+  );
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{`At ${purchase.siteName}`}</CardTitle>
-        <CardDescription>Stock on hand and the site's levels</CardDescription>
+        <CardDescription>Stock on hand, what is on order and the site's levels</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : stock ? (
           <>
-            <SiteStockCell stock={stock} uomSymbol={item.primaryUomSymbol} />
+            <SiteStockCell stock={stock} uomSymbol={item.primaryUomSymbol} adding={thisPurchase} onOtherPurchases />
             <div className="grid grid-cols-2 gap-4">
               <DetailField
                 label="Replenishment"
                 type="string"
                 value={stock.replenishment && replenishmentConfig[stock.replenishment].label}
               />
-              <DetailField label={`On Order Here ${item.primaryUomSymbol}`.trim()} type="number" value={onOrder} />
-              {upToMaximum !== null && (
+              {stock.replenishment === ReplenishmentMethodValues.REORDER_POINT && (
                 <DetailField
-                  label={`Up to Maximum ${item.primaryUomSymbol}`.trim()}
-                  type="number"
-                  value={upToMaximum}
+                  label="Up to Maximum"
+                  type="string"
+                  value={fmt.quantity(thisPurchase ? thisPurchase.toMax : stock.display.upToMax).primary}
                 />
               )}
             </div>

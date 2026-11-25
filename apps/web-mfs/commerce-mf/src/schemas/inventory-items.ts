@@ -174,13 +174,14 @@ export const StockStatusValues = {
 export type StockStatus = (typeof StockStatusValues)[keyof typeof StockStatusValues];
 
 // The site stock table's status filter options: whether the site carries an item at all, whether it has blocked
-// buying it, whether it keeps no stock levels (manual replenishment), each stock status, and the band between the
-// safety stock and the reorder point on its own
+// buying it, whether it keeps no stock levels (manual replenishment), whether it needs ordering, each stock status, and
+// the band between the safety stock and the reorder point on its own
 export const StockStatusFilterValues = {
   AT_SITE: 'AT_SITE',
   NOT_AT_SITE: 'NOT_AT_SITE',
   BLOCKED: 'BLOCKED',
   NO_STOCK_LEVELS: 'NO_STOCK_LEVELS',
+  NEEDS_ORDERING: 'NEEDS_ORDERING',
   BETWEEN_SAFETY_STOCK_AND_REORDER: 'BETWEEN_SAFETY_STOCK_AND_REORDER',
   ...StockStatusValues,
 } as const;
@@ -253,6 +254,13 @@ export const siteStockDisplaySchema = z.object({
       withSmaller: displayQuantitySchema,
     }),
   ),
+  // What is on order — open on purchase orders, still only requested on open purchases, both together — where the stock
+  // lands once it arrives, and how much more then reaches the maximum; null where the site does not carry the item
+  onPo: displayQuantitySchema.nullable(),
+  requested: displayQuantitySchema.nullable(),
+  onOrder: displayQuantitySchema.nullable(),
+  withOrders: displayQuantitySchema.nullable(),
+  upToMax: displayQuantitySchema.nullable(),
 });
 
 export type SiteStockDisplay = z.infer<typeof siteStockDisplaySchema>;
@@ -266,6 +274,9 @@ export interface SiteStockData {
   safetyStock: number | null;
   maxStock: number | null;
   locations: SiteStockLocationData[];
+  // Open on purchase orders at the site, and still only requested on its open purchases, in the primary unit
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
   display: SiteStockDisplay;
 }
 
@@ -298,6 +309,8 @@ export const siteItemAdditionalsSchema = itemUnitAdditionalsSchema.extend({
       earliestExpiry: z.string().nullable(),
     }),
   ),
+  onPoPrimaryQty: z.number(),
+  requestedPrimaryQty: z.number(),
   display: siteStockDisplaySchema,
 });
 export type SiteItemAdditionals = z.infer<typeof siteItemAdditionalsSchema>;
@@ -309,6 +322,7 @@ export const stockStatusFilterOptions = [
   { label: 'Not at Site', value: StockStatusFilterValues.NOT_AT_SITE },
   { label: 'Purchasing Blocked', value: StockStatusFilterValues.BLOCKED },
   { label: 'No Stock Levels', value: StockStatusFilterValues.NO_STOCK_LEVELS },
+  { label: 'Needs Purchase', value: StockStatusFilterValues.NEEDS_ORDERING },
   { label: stockStatusConfig.OUT_OF_STOCK.label, value: StockStatusFilterValues.OUT_OF_STOCK },
   { label: stockStatusConfig.BELOW_SAFETY_STOCK.label, value: StockStatusFilterValues.BELOW_SAFETY_STOCK },
   { label: 'Between Safety Stock and Reorder', value: StockStatusFilterValues.BETWEEN_SAFETY_STOCK_AND_REORDER },
@@ -348,6 +362,8 @@ export interface SiteStockTableItemData extends InventoryItemData {
   stockValue: CurrencyValue;
   stockStatus: StockStatus | null;
   locations: SiteStockLocationData[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
   display: SiteStockDisplay;
 }
 

@@ -63,6 +63,8 @@ export interface SiteItemRowData {
   stockValue: CurrencyValue;
   stockStatus: StockStatus | null;
   locations: SiteStockLocationData[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
   display: SiteStockDisplay;
 }
 

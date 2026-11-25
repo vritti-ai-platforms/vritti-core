@@ -13,17 +13,23 @@ import {
   inventoryItemQuants,
   inventoryItemSites,
   inventoryItems,
+  itemOnOrderAtSite,
   itemStockAtSite,
   type NewInventoryItemSite,
+  needsOrderingSql,
   PurchaseStatusValues,
   purchaseItems,
   purchases,
   type SiteItemStatus,
   SiteItemStatusValues,
   type SiteStockLocation,
+  type SiteStockStatusSql,
   StockAdjustmentStatusValues,
   type StockStatus,
   StockTransferStatusValues,
+  siteOnOrder,
+  siteOnOrderByItem,
+  siteOnOrderJoin,
   siteStockByItem,
   siteStockLocations,
   siteStockOnHand,
@@ -54,12 +60,25 @@ export type SiteItemUsage = {
 
 export type SiteItemStockRow = Omit<ItemSiteStockRow, 'matchesFilter'>;
 
+// What is on order for the site item read, at its own site, for the values shown; the Status filter reads the joined
+// siteOnOrderByItem
+const siteItemOnOrder = itemOnOrderAtSite(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId);
+
+// A site item's stock status and whether it needs ordering, from the stock joined beside it — what the item's sites
+// table's Status filter matches
+export const itemSiteStock: SiteStockStatusSql = {
+  status: siteStockStatus,
+  needsOrdering: needsOrderingSql(siteStockOnHand, siteOnOrder),
+};
+
 export type ItemSiteStockRow = InventoryItemSite & {
   onHand: number;
   stockValue: bigint;
   stockStatus: StockStatus;
   locations: SiteStockLocation[];
   displayUnitRatios: DisplayUnitRatios;
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
   matchesFilter: boolean;
 };
 
@@ -151,6 +170,8 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         stockStatus: sql<StockStatus>`${siteStockStatus}`,
         locations: siteStockLocations,
         displayUnitRatios: displayUnitRatios(),
+        onPoPrimaryQty: siteItemOnOrder.onPo,
+        requestedPrimaryQty: siteItemOnOrder.requested,
         matchesFilter: filter ? sql<boolean>`coalesce(${filter}, false)` : sql<boolean>`true`,
       })
       .from(inventoryItemSites)
@@ -162,6 +183,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
           eq(siteStockByItem.siteId, inventoryItemSites.siteId),
         ),
       )
+      .leftJoin(siteOnOrderByItem, siteOnOrderJoin(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId))
       .where(eq(inventoryItemSites.inventoryItemId, inventoryItemId));
   }
 
@@ -217,6 +239,8 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         stockStatus: sql<StockStatus>`${stockStatusSql(stock.onHand)}`,
         locations: stock.locations,
         displayUnitRatios: displayUnitRatios(),
+        onPoPrimaryQty: siteItemOnOrder.onPo,
+        requestedPrimaryQty: siteItemOnOrder.requested,
       })
       .from(inventoryItemSites)
       .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemSites.inventoryItemId))

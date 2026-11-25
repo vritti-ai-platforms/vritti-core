@@ -50,7 +50,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
         notes: data.notes.trim() || null,
       })}
     >
-      <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={item.inventoryItemId} />
+      <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={item.inventoryItemId} positive nonZero />
       <DatePicker name="neededBy" label="Needed By" />
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <DialogActions>

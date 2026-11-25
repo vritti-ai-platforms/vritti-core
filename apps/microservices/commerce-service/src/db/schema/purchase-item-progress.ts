@@ -23,10 +23,10 @@ import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import { parties } from './parties';
-import { purchaseItemAllocations } from './purchase-item-allocations';
+import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItems } from './purchase-items';
 import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
-import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
+import { CLOSED_PURCHASE_ORDER_STATUSES, purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierEnrollments } from './supplier-enrollments';
@@ -400,52 +400,107 @@ export const purchaseItemProgress = {
       )})`,
 };
 
-// What is already coming to a site for an item, in primary units, as correlated subqueries on the item and site columns
-// given — the receipts a purchase is netted against, as SAP MRP nets open POs and purchase requisitions:
-// - onPo: open PO lines at the site on POs not cancelled, rejected or delivered in full — ordered plus free, less
-//   cancelled, less what was received net of returns; goods on an inbound delivery are part of it, never extra
-// - requested: on the site's Open purchases still receiving, what each line still has to have ordered — its quantity
+// The lines of what is already coming to a site, in primary units — the receipts a purchase is netted against, as SAP MRP
+// nets open POs and purchase requisitions — each with the item and site it is for:
+// - onPo: open PO lines on POs not cancelled, rejected or delivered in full — ordered plus free, less cancelled, less what
+//   was received net of returns; goods on an inbound delivery are part of it, never extra
+// - requested: the lines of Open purchases still receiving, each with what it still has to have ordered — its quantity
 //   less what its allocations' schedule lines hold on POs not cancelled (drafts included), so nothing is counted twice
+const onOrderLine = (line: { inventoryItemId: SQL; siteId: SQL; onPo: SQL; requested: SQL }) => ({
+  inventoryItemId: sql<string>`${line.inventoryItemId}`.as('inventory_item_id'),
+  siteId: sql<string>`${line.siteId}`.as('site_id'),
+  onPo: sql<number>`${line.onPo}`.as('on_po'),
+  requested: sql<number>`${line.requested}`.as('requested'),
+});
+
+const openOnPoLines = () =>
+  new QueryBuilder()
+    .select(
+      onOrderLine({
+        inventoryItemId: sql`${purchaseOrderItems.inventoryItemId}`,
+        siteId: sql`${purchaseOrders.siteId}`,
+        onPo: sql`greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)`,
+        requested: sql`0`,
+      }),
+    )
+    .from(purchaseOrders)
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id))
+    .where(notInArray(purchaseOrders.status, CLOSED_PURCHASE_ORDER_STATUSES));
+
+// A purchase whose lines still count as requested at its site: Open and still receiving
+export const purchaseStillRequesting = and(
+  eq(purchases.status, PurchaseStatusValues.OPEN),
+  isNull(purchases.receivingClosedAt),
+) as SQL;
+
+// What the outer purchase item still has to have put on a PO: its quantity less what its allocations' schedule lines
+// hold on POs not cancelled (drafts included) with the free goods their schemes bring on it, in proportion, never below 0
+export const stillRequestedQty = sql<number>`greatest(${purchaseItems.primaryQty} - (${new QueryBuilder()
+  .select({
+    total: sql`coalesce(sum(${allocationScheduled(purchaseItemAllocations.id)} * (${allocationCoveredQty}) / ${purchaseItemAllocations.primaryUomQty}), 0)`,
+  })
+  .from(purchaseItemAllocations)
+  .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))}), 0)`;
+
+const requestedLines = () =>
+  new QueryBuilder()
+    .select(
+      onOrderLine({
+        inventoryItemId: sql`${purchaseItems.inventoryItemId}`,
+        siteId: sql`${purchases.siteId}`,
+        onPo: sql`0`,
+        requested: stillRequestedQty,
+      }),
+    )
+    .from(purchases)
+    .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .where(purchaseStillRequesting);
+
+// What is already coming to a site for one item, read per row of the outer query on the item and site columns given —
+// for the values a page shows, each row reading only its item's lines (every one it ever had); a filter over a whole
+// site reads siteOnOrderByItem instead
 export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
-  const openOnPo = new QueryBuilder()
-    .select({
-      total: sql`coalesce(sum(greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)), 0)`,
-    })
-    .from(purchaseOrderItems)
-    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
-    .where(
-      and(
-        eq(purchaseOrderItems.inventoryItemId, inventoryItemId),
-        eq(purchaseOrders.siteId, siteId),
-        notInArray(purchaseOrders.status, [
-          PurchaseOrderStatusValues.CANCELLED,
-          PurchaseOrderStatusValues.REJECTED,
-          PurchaseOrderStatusValues.DELIVERY_COMPLETED,
-        ]),
-      ),
-    );
-  const requested = new QueryBuilder()
-    .select({
-      total: sql`coalesce(sum(greatest(${purchaseItems.primaryQty} - (${new QueryBuilder()
-        .select({ total: sql`coalesce(sum(${allocationScheduled(purchaseItemAllocations.id)}), 0)` })
-        .from(purchaseItemAllocations)
-        .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))}), 0)), 0)`,
-    })
-    .from(purchaseItems)
-    .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
-    .where(
-      and(
-        eq(purchaseItems.inventoryItemId, inventoryItemId),
-        eq(purchases.siteId, siteId),
-        eq(purchases.status, PurchaseStatusValues.OPEN),
-        isNull(purchases.receivingClosedAt),
-      ),
-    );
+  const onPo = openOnPoLines().as('item_on_po_lines');
+  const requested = requestedLines().as('item_requested_lines');
   return {
-    onPo: sql<number>`(${openOnPo})`.mapWith(Number),
-    requested: sql<number>`(${requested})`.mapWith(Number),
+    onPo: sql<number>`(${new QueryBuilder()
+      .select({ total: sql`coalesce(sum(${onPo.onPo}), 0)` })
+      .from(onPo)
+      .where(and(eq(onPo.inventoryItemId, inventoryItemId), eq(onPo.siteId, siteId)))})`.mapWith(Number),
+    requested: sql<number>`(${new QueryBuilder()
+      .select({ total: sql`coalesce(sum(${requested.requested}), 0)` })
+      .from(requested)
+      .where(and(eq(requested.inventoryItemId, inventoryItemId), eq(requested.siteId, siteId)))})`.mapWith(Number),
   };
 }
+
+const siteOnOrderLines = unionAll(openOnPoLines(), requestedLines()).as('site_on_order_lines');
+
+// What is already coming to each site for each item, added up once over the open POs and purchases, so a filter or list
+// over a whole site costs what is open there rather than every line its items ever had. Join it on item and site
+// (siteOnOrderJoin) and read it through siteOnOrder; a left join nothing reads is dropped by the planner, so a query can
+// always carry it
+export const siteOnOrderByItem = new QueryBuilder()
+  .select({
+    inventoryItemId: siteOnOrderLines.inventoryItemId,
+    siteId: siteOnOrderLines.siteId,
+    onPo: sql<number>`sum(${siteOnOrderLines.onPo})`.as('on_po'),
+    requested: sql<number>`sum(${siteOnOrderLines.requested})`.as('requested'),
+  })
+  .from(siteOnOrderLines)
+  .groupBy(siteOnOrderLines.inventoryItemId, siteOnOrderLines.siteId)
+  .as('site_on_order');
+
+// The join condition that lines siteOnOrderByItem up with an item at a site
+export function siteOnOrderJoin(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn): SQL {
+  return and(eq(siteOnOrderByItem.inventoryItemId, inventoryItemId), eq(siteOnOrderByItem.siteId, siteId)) as SQL;
+}
+
+// The joined on-order quantities, 0 where nothing is on order
+export const siteOnOrder = {
+  onPo: sql<number>`coalesce(${siteOnOrderByItem.onPo}, 0)`.mapWith(Number),
+  requested: sql<number>`coalesce(${siteOnOrderByItem.requested}, 0)`.mapWith(Number),
+};
 
 export const PurchaseItemBucketValues = {
   NOT_ALLOCATED: 'NOT_ALLOCATED',

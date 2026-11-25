@@ -190,6 +190,8 @@ export class LeInventoryItemsGatewayService {
         stockValue: stock?.stockValue ?? CurrencyAmountDto.from(0n, leCurrencyCode),
         stockStatus: stock?.stockStatus ?? null,
         locations: stock?.locations ?? [],
+        onPoPrimaryQty: stock?.onPoPrimaryQty ?? 0,
+        requestedPrimaryQty: stock?.requestedPrimaryQty ?? 0,
         display: stock?.display ?? {
           onHand: null,
           safetyStock: null,
@@ -199,6 +201,11 @@ export class LeInventoryItemsGatewayService {
           reorderPointGap: null,
           maxStockGap: null,
           locations: [],
+          onPo: null,
+          requested: null,
+          onOrder: null,
+          withOrders: null,
+          upToMax: null,
         },
       };
     });
