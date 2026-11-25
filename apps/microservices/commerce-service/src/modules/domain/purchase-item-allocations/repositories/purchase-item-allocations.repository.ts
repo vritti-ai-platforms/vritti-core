@@ -13,10 +13,10 @@ import {
   notExists,
   type SQL,
   sql,
-  sum,
 } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  allocationCoveredQty,
   allocationProgress,
   allocationScheduled,
   type InventoryTracking,
@@ -37,6 +37,7 @@ import {
   supplierEnrollments,
   supplierQuotationItems,
   supplierQuotations,
+  supplierSoldUoms,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -49,6 +50,8 @@ export type PurchaseAllocationRow = PurchaseItemAllocation & {
   inventoryItemName: string;
   uomSymbol: string;
   quotationNumber: string | null;
+  // The units its supplier sells its item in; null where it has set up none
+  soldUomIds: string[] | null;
   releasedAt: Date | null;
   receivingClosed: boolean;
   progress: PurchaseAllocationProgress;
@@ -108,7 +111,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findAllWithSelect<PurchaseAllocationRow>({
       select: this.selection(),
       innerJoins: this.itemJoins(),
-      leftJoins: this.termJoins(),
+      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
       where: eq(purchaseItems.purchaseId, purchaseId),
       orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
@@ -121,7 +124,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findAllWithSelect<PurchaseAllocationRow>({
       select: this.selection(),
       innerJoins: this.itemJoins(),
-      leftJoins: this.termJoins(),
+      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
       where: inArray(purchaseItemAllocations.purchaseItemId, purchaseItemIds),
       orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
@@ -137,7 +140,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findAllAndCount<PurchaseAllocationRow>({
       select: this.selection(),
       innerJoins: this.itemJoins(),
-      leftJoins: this.termJoins(),
+      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
       where: and(
         eq(purchaseItems.purchaseId, purchaseId),
         eq(purchaseItemAllocations.purchaseItemId, itemId),
@@ -155,7 +158,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findById<PurchaseAllocationRow>(allocationId, {
       select: this.selection(),
       innerJoins: this.itemJoins(),
-      leftJoins: this.termJoins(),
+      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
   }
@@ -179,11 +182,11 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findOne({ purchaseItemId, supplierId });
   }
 
-  // Sums the primary quantities of a purchase item's allocations, leaving out the given one when named; free goods are
-  // not part of them
-  async sumPrimaryQtyForItem(purchaseItemId: string, excludeAllocationId?: string): Promise<string> {
+  // Sums what a purchase item's allocations cover, free goods included, in primary units, leaving out the given one when
+  // named
+  async sumCoveredQtyForItem(purchaseItemId: string, excludeAllocationId?: string): Promise<string> {
     const [row] = await this.db
-      .select({ total: sum(purchaseItemAllocations.primaryUomQty) })
+      .select({ total: sql<string>`sum(${allocationCoveredQty})` })
       .from(purchaseItemAllocations)
       .where(
         and(
@@ -294,7 +297,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   }
 
   // Selects an allocation with its supplier's name, item name, unit symbol, the number of the quotation it was awarded
-  // from, its item's release, whether its purchase stopped receiving, how far its schedule lines got and why the site
+  // from, the units its supplier sells the item in, its item's release, whether its purchase stopped receiving, how far its schedule lines got and why the site
   // has blocked buying its item
   private selection() {
     return {
@@ -304,6 +307,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       inventoryItemName: inventoryItems.name,
       uomSymbol: uom.symbol,
       quotationNumber: supplierQuotations.quotationNumber,
+      soldUomIds: supplierSoldUoms.soldUomIds,
       releasedAt: purchaseItems.releasedAt,
       receivingClosed: sql<boolean>`exists (${this.db
         .select({ one: sql`1` })
@@ -338,6 +342,17 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
     ];
+  }
+
+  // Joins the units the allocation's supplier sells its item in
+  private soldUomsJoin() {
+    return {
+      table: supplierSoldUoms,
+      on: and(
+        eq(supplierSoldUoms.soldSupplierId, purchaseItemAllocations.supplierId),
+        eq(supplierSoldUoms.soldInventoryItemId, inventoryItems.id),
+      ),
+    };
   }
 
   // Joins the quotation line the allocation was awarded from, when any

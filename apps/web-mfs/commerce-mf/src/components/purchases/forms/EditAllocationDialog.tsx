@@ -1,27 +1,30 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { type ItemUnits, NO_ITEM_UNITS } from '@/components/inventory-items/useItemUnits';
 import {
   buildUpdatePurchaseAllocationSchema,
   type PurchaseAllocation,
   type PurchaseDetail,
   type PurchaseItem,
-  toOrderingQty,
   type UpdatePurchaseAllocationFormData,
 } from '@/schemas/purchases';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
-import { allocationCaps, useAllocationUnits } from './useAllocationUnits';
+import { allocationCaps, allocationLimit, schemeInUnit } from './allocationCaps';
 
 interface EditAllocationDialogProps {
   binding: PurchasesBinding;
@@ -44,15 +47,26 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const otherPrimaryQty = item.allocatedPrimaryQty - allocation.primaryUomQty;
-  const units = useAllocationUnits({
-    inventoryItemId: item.inventoryItemId,
-    supplierId: allocation.supplierId,
-    supplierItemsRequired: item.supplierItemsRequired,
-    keptUomId: allocation.uomId,
-  });
+  // What the item's other allocations cover: its allocated total, free goods included, less this allocation's
+  const otherPrimaryQty = new Decimal(item.allocatedPrimaryQty)
+    .minus(allocation.primaryUomQty)
+    .minus(allocation.freePrimaryQty)
+    .toNumber();
+  // Where the site's rules require supplier items, only the units the supplier sells the item in, and the one the
+  // allocation is in though it no longer sells it so
+  const uomIds = useMemo(
+    () => (item.supplierItemsRequired ? [...allocation.soldUomIds, allocation.uomId] : undefined),
+    [item.supplierItemsRequired, allocation.soldUomIds, allocation.uomId],
+  );
+  // The item's units as the quantity field loads them
+  const [units, setUnits] = useState<ItemUnits>(NO_ITEM_UNITS);
   const form = useForm<UpdatePurchaseAllocationFormData>({
-    resolver: zodResolver(buildUpdatePurchaseAllocationSchema(units.rules)),
+    resolver: zodResolver(
+      buildUpdatePurchaseAllocationSchema(
+        { units: units.allowedUnits, primaryUnitId: units.primaryUnitId },
+        allocationLimit(units, item.primaryQty, otherPrimaryQty),
+      ),
+    ),
     defaultValues: {
       uomId: allocation.uomId,
       primaryQty: allocation.primaryUomQty,
@@ -72,23 +86,19 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
     primaryQty,
     neededPrimaryQty: item.primaryQty,
     otherPrimaryQty,
+    scheme: { hasScheme, schemeBuyQty, schemeFreeQty },
   });
 
-  // Falls back to the default unit should the allocation's own unit not be among the item's units
-  useEffect(() => {
-    if (!units.defaultUnitId || units.rules.units.length === 0) return;
-    if (units.rules.units.some((unit) => unit.id === uomId)) return;
-    form.setValue('uomId', units.defaultUnitId);
-  }, [form, units, uomId]);
-
-  // Orders in the unit the quantity now reads in, clearing a price that was per the old unit (a quoted price stays, its
-  // unit cannot change) and checking the quantity against it again once submitted
-  const handleAnchorUnitChange = (nextUomId: string) => {
-    if (nextUomId !== uomId && !purchase.quotationsRequired) {
-      form.setValue('unitPrice', undefined, { shouldDirty: true });
-    }
-    form.setValue('uomId', nextUomId, { shouldDirty: true });
-    if (form.formState.isSubmitted) void form.trigger('primaryQty');
+  // Orders in another unit: a price per the old unit is cleared and the scheme counted in the new one, cleared when it
+  // does not come to whole units there (a quoted price and scheme stay, their unit cannot change)
+  const handleUnitChange = (unit: QuantityUnit, previousUnit: QuantityUnit | undefined) => {
+    if (purchase.quotationsRequired) return;
+    form.setValue('unitPrice', undefined, { shouldDirty: true });
+    if (!hasScheme) return;
+    const moved = schemeInUnit({ buyQty: schemeBuyQty, freeQty: schemeFreeQty }, previousUnit, unit);
+    form.setValue('hasScheme', moved !== null, { shouldDirty: true });
+    form.setValue('schemeBuyQty', moved?.buyQty, { shouldDirty: true });
+    form.setValue('schemeFreeQty', moved?.freeQty, { shouldDirty: true });
   };
 
   return (
@@ -96,7 +106,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      fieldMapping={{ uomQty: 'primaryQty', uomId: 'primaryQty' }}
+      fieldMapping={{ uomId: 'primaryQty' }}
       transformSubmit={(data) => {
         const unitPrice = data.unitPrice?.value ? data.unitPrice : null;
         const schemeBuyQty = data.hasScheme ? (data.schemeBuyQty ?? null) : null;
@@ -106,7 +116,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
         return {
           id: purchase.id,
           allocationId: allocation.id,
-          uomQty: toOrderingQty(data.primaryQty, data.uomId, units.rules.units),
+          primaryQty: data.primaryQty,
           ...(data.uomId !== allocation.uomId ? { uomId: data.uomId } : {}),
           ...(isPriceChanged(unitPrice, allocation) ? { unitPrice } : {}),
           ...(isSchemeChanged ? { schemeBuyQty, schemeFreeQty } : {}),
@@ -118,26 +128,9 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
         neededPrimaryQty={item.primaryQty}
         allocatedPrimaryQty={otherPrimaryQty}
         primaryQty={primaryQty}
+        freePrimaryQty={caps.freePrimaryQty}
         unitId={uomId}
       />
-      <FormSection title="Quantity & Price" contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <AllocationQuantityField
-          name="primaryQty"
-          label="Quantity"
-          units={units}
-          caps={caps}
-          onAnchorUnitChange={handleAnchorUnitChange}
-        />
-        <CurrencyField
-          name="unitPrice"
-          label="Unit Price (optional)"
-          currencyCode={allocation.unitPrice.currency}
-          disabled={purchase.quotationsRequired}
-          description={
-            purchase.quotationsRequired ? 'Set by the quotation' : caps.anchor ? `Per ${caps.anchor.symbol}` : undefined
-          }
-        />
-      </FormSection>
       <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3">
           <Switch
@@ -154,6 +147,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
             <TextField
               name="schemeBuyQty"
               label="Buy"
+              description={caps.anchor ? `In ${caps.anchor.symbol}` : undefined}
               type="number"
               integer
               positive
@@ -176,6 +170,27 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           </>
         )}
       </FormSection>
+      <FormSection title="Quantity & Price" contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        <AllocationQuantityField
+          name="primaryQty"
+          label="Quantity"
+          form={form}
+          inventoryItemId={item.inventoryItemId}
+          uomIds={uomIds}
+          caps={caps}
+          onUnitsChange={setUnits}
+          onUnitChange={handleUnitChange}
+        />
+        <CurrencyField
+          name="unitPrice"
+          label="Unit Price (optional)"
+          currencyCode={allocation.unitPrice.currency}
+          disabled={purchase.quotationsRequired}
+          description={
+            purchase.quotationsRequired ? 'Set by the quotation' : caps.anchor ? `Per ${caps.anchor.symbol}` : undefined
+          }
+        />
+      </FormSection>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel
@@ -190,7 +205,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
 
 // Whether the price entered differs from the allocation's own, an empty price standing for no price
 function isPriceChanged(
-  unitPrice: { currency: string; value: string | number } | null,
+  unitPrice: { currency: CurrencyCode; value: string | number } | null,
   allocation: Pick<PurchaseAllocation, 'isPriced' | 'unitPrice'>,
 ): boolean {
   const current = allocation.isPriced ? allocation.unitPrice : null;

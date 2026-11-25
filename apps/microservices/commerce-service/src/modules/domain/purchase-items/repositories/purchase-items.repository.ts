@@ -602,10 +602,10 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return items;
   }
 
-  // Sums the allocated primary quantities of the outer purchase item
+  // Sums what the outer purchase item's allocations cover, free goods included, in primary units
   private allocatedTotal() {
     return this.db
-      .select({ total: sql`coalesce(sum(${purchaseItemAllocations.primaryUomQty}), 0)` })
+      .select({ total: sql`coalesce(sum(${allocationCoveredQty}), 0)` })
       .from(purchaseItemAllocations)
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id));
   }

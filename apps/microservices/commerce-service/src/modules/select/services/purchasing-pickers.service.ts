@@ -73,14 +73,14 @@ export class PurchasingPickersService {
   }
 
   // Returns supplier options, only those enrolled at a site with enrolledAtSiteId; there, those set up for the picker's
-  // items are marked and only they are kept where asked or where the site's rules require it, and with pricedItemId and
-  // pricedUomId each carries its price today for that item in that unit at the site
+  // items are marked and only they are kept where asked or where the site's rules require it; with pricedItemId each
+  // carries the units it sells that item in, and with pricedUomId too its price today for it in that unit at the site
   async findSuppliers(query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
     const {
       activeOnly,
       inventoryItemId,
       enrolledAtSiteId,
-      suppliedItemIds,
+      supplyingInventoryItemIds,
       forPurchaseId,
       onlySupplying,
       pricedItemId,
@@ -89,7 +89,7 @@ export class PurchasingPickersService {
     } = query;
     const picker = enrolledAtSiteId
       ? await this.purchasingRulesService.findSupplierPicker(enrolledAtSiteId, {
-          suppliedItemIds,
+          supplyingInventoryItemIds,
           forPurchaseId,
           onlySupplying,
         })
@@ -98,8 +98,9 @@ export class PurchasingPickersService {
       activeOnly,
       inventoryItemId,
       enrolledAtSiteId,
-      suppliedItemIds: picker?.itemIds,
+      supplyingInventoryItemIds: picker?.itemIds,
       onlySupplying: picker?.onlySupplying,
+      pricedItemId,
     });
     if (!pricedItemId || !pricedUomId || !enrolledAtSiteId) return result;
     return this.supplierPickerPricesService.withItemPrice(result, pricedItemId, pricedUomId, enrolledAtSiteId);

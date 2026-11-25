@@ -82,7 +82,11 @@ describe('SupplierItemPricesDomainService.findPricesInForceBySupplier', () => {
       { supplierId: 'sup-1' },
       { supplierId: 'sup-2', siteId: 'site-1', unitPrice: 800n },
     ]);
-    const prices = await service.findPricesInForceBySupplier('item-1', 'uom-strip', 'site-1', ['sup-1', 'sup-2', 'sup-3']);
+    const prices = await service.findPricesInForceBySupplier('item-1', 'uom-strip', 'site-1', [
+      'sup-1',
+      'sup-2',
+      'sup-3',
+    ]);
     expect(repository.findPricesInForceAtSite).toHaveBeenCalledTimes(1);
     expect(repository.findPricesInForceAtSite).toHaveBeenCalledWith(
       'item-1',

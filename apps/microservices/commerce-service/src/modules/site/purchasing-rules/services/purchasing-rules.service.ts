@@ -30,7 +30,7 @@ export interface SentOrder {
 }
 
 export interface SupplierPick {
-  suppliedItemIds?: string[];
+  supplyingInventoryItemIds?: string[];
   forPurchaseId?: string;
   onlySupplying?: boolean;
 }
@@ -96,7 +96,7 @@ export class PurchasingRulesService {
   // for every one of them
   async findSupplierPicker(siteId: string, pick: SupplierPick): Promise<SupplierPicker> {
     const itemIds =
-      pick.suppliedItemIds ??
+      pick.supplyingInventoryItemIds ??
       (pick.forPurchaseId ? await this.purchaseItemsService.findUnallocatedItemIds(pick.forPurchaseId) : []);
     if (itemIds.length === 0) return { itemIds, onlySupplying: false };
     if (pick.onlySupplying) return { itemIds, onlySupplying: true };

@@ -18,12 +18,12 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
 
   @ApiPropertyOptional({
     description:
-      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with suppliedItemIds, forPurchaseId or pricedItemId",
+      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with supplyingInventoryItemIds, forPurchaseId or pricedItemId",
   })
   @ValidateIf(
     (query: SuppliersSelectQueryDto) =>
       query.enrolledAtSiteId !== undefined ||
-      query.suppliedItemIds !== undefined ||
+      query.supplyingInventoryItemIds !== undefined ||
       query.forPurchaseId !== undefined ||
       query.pricedItemId !== undefined,
   )
@@ -40,11 +40,11 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
   @IsArray()
   @IsUUID('7', { each: true })
-  suppliedItemIds?: string[];
+  supplyingInventoryItemIds?: string[];
 
   @ApiPropertyOptional({
     description:
-      "With suppliedItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
+      "With supplyingInventoryItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
   })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)

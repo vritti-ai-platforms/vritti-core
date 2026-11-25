@@ -203,8 +203,8 @@ export class SupplierEnrollmentsDomainService {
     return this.repository.isEnrolled(supplierId, siteId);
   }
 
-  // Returns supplier options for a site picker with each supplier's enrollment status at the site; with suppliedItemIdss,
-  // each marked when it supplies the item there and, with onlySupplying, only those
+  // Returns supplier options for a site picker with each supplier's enrollment status at the site; with
+  // supplyingInventoryItemIds, each marked when it supplies the item there and, with onlySupplying, only those
   findSuppliersForSelect(
     legalEntityId: string,
     query: SupplierEnrollmentSelectQueryDto,

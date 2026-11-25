@@ -319,6 +319,8 @@ export interface PurchaseAllocation {
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
+  // The units its supplier sells the item in, as set up on its supplier items
+  soldUomIds: string[];
   uomId: string;
   uomSymbol: string;
   uomQty: number;
@@ -810,7 +812,8 @@ export interface AddPurchaseAllocationPayload {
   purchaseItemId: string;
   supplierId: string;
   uomId: string;
-  uomQty: number;
+  // In the item's primary unit; the server reads it in uomId, which must take it exactly
+  primaryQty: number;
   unitPrice?: CurrencyValue;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
@@ -824,14 +827,15 @@ export interface AddPurchaseAllocationsFromQuotationPayload {
 
 export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
   uomId?: string;
-  uomQty?: number;
+  // In the item's primary unit; the server reads it in uomId, which must take it exactly
+  primaryQty?: number;
   unitPrice?: CurrencyValue | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
 }
 
 export interface PurchaseExchangeRate {
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   rate: number;
 }
 
@@ -970,10 +974,64 @@ export const requestPurchaseQuotationSchema = z.object({
 
 export type RequestPurchaseQuotationFormData = z.infer<typeof requestPurchaseQuotationSchema>;
 
+// The units an allocation may be ordered in, and the item's primary unit
 export interface AllocationUnitRules {
   units: QuantityUnit[];
   primaryUnitId: string;
-  soldUomIds?: string[];
+}
+
+export interface AllocationLimit {
+  // What the item still needs beyond what its other allocations cover, free goods included, in the primary unit
+  leftPrimaryQty: number;
+  allowDecimal: boolean;
+}
+
+// A free-goods scheme as the allocation form holds it, its quantities in the unit the allocation is ordered in
+export interface AllocationSchemeInput {
+  hasScheme?: boolean | null;
+  schemeBuyQty?: number | null;
+  schemeFreeQty?: number | null;
+}
+
+// The most an allocation may pay for in a unit, as the server allows it: what its paid quantity and the free goods its
+// scheme brings reach what the item still needs with — rounded up to a whole unit for a pack, or to the whole buy block
+// a free block comes with, exact where the unit takes decimals — in that unit and in the primary unit
+export function allocationMax(
+  anchor: QuantityUnit,
+  primaryUnitId: string,
+  { leftPrimaryQty, allowDecimal }: AllocationLimit,
+  scheme: AllocationSchemeInput = {},
+): { qty: Decimal; primaryQty: number } {
+  const size = unitSize(anchor);
+  const exact = takesDecimals(anchor, primaryUnitId, allowDecimal);
+  const qty = paidQtyToCover(
+    Decimal.max(0, leftPrimaryQty).div(size),
+    scheme.schemeBuyQty,
+    scheme.schemeFreeQty,
+    scheme.hasScheme,
+    exact,
+  );
+  return { qty, primaryQty: qty.times(size).toDecimalPlaces(3).toNumber() };
+}
+
+// Rejects a quantity past what the item still needs, in the unit it is ordered in
+function enforceAllocationMax(
+  data: { uomId?: string; primaryQty?: number } & AllocationSchemeInput,
+  ctx: z.RefinementCtx,
+  { units, primaryUnitId }: AllocationUnitRules,
+  limit: AllocationLimit,
+) {
+  const anchor = units.find((unit) => unit.id === data.uomId);
+  if (data.primaryQty == null || !anchor) return;
+  const max = allocationMax(anchor, primaryUnitId, limit, data);
+  if (new Decimal(data.primaryQty).lte(max.primaryQty)) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: ['primaryQty'],
+    message: max.qty.isZero()
+      ? 'Nothing is left to allocate'
+      : `At most ${quantityPlaceholder(max.primaryQty)} — ${data.hasScheme ? 'with its free goods, that is ' : ''}what the item still needs`,
+  });
 }
 
 const purchaseAllocationShape = {
@@ -983,20 +1041,12 @@ const purchaseAllocationShape = {
   ...poSchemeShape,
 };
 
-// Expresses a primary quantity in the unit it is ordered in, to the 3 places the server keeps; the allocation schemas
-// refuse a unit outside the item's units, and the primary unit reads one to one
-export function toOrderingQty(primaryQty: number, uomId: string, units: QuantityUnit[]): number {
-  const unit = units.find((candidate) => candidate.id === uomId);
-  if (!unit) return primaryQty;
-  return new Decimal(primaryQty).div(unitSize(unit)).toDecimalPlaces(3).toNumber();
-}
-
-// Rejects an ordering unit the supplier does not sell the item in, and a quantity that is not a whole number of the pack
-// it is ordered in, naming the largest smaller unit that takes it whole
+// Rejects a unit it may not be ordered in, and a quantity that is not a whole number of the pack it is ordered in, naming
+// the largest smaller unit that takes it whole
 function enforceOrderingUnit(
   data: { uomId?: string; primaryQty?: number },
   ctx: z.RefinementCtx,
-  { units, primaryUnitId, soldUomIds }: AllocationUnitRules,
+  { units, primaryUnitId }: AllocationUnitRules,
 ) {
   if (data.primaryQty == null) return;
   const anchor = units.find((unit) => unit.id === data.uomId);
@@ -1004,20 +1054,11 @@ function enforceOrderingUnit(
     ctx.addIssue({ code: 'custom', path: ['primaryQty'], message: 'Unit is required' });
     return;
   }
-  const isSold = (unit: QuantityUnit) => !soldUomIds || soldUomIds.includes(unit.id);
-  if (!isSold(anchor)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['primaryQty'],
-      message: `The supplier does not sell this item in ${anchor.symbol}`,
-    });
-    return;
-  }
   const isPack = anchor.id !== primaryUnitId && anchor.isPack !== false;
   const isWholeIn = (unit: QuantityUnit) => new Decimal(data.primaryQty ?? 0).div(unitSize(unit)).isInteger();
   if (!isPack || isWholeIn(anchor)) return;
   const smaller = units
-    .filter((unit) => isSold(unit) && unitSize(unit).lt(unitSize(anchor)))
+    .filter((unit) => unitSize(unit).lt(unitSize(anchor)))
     .sort((a, b) => unitSize(b).cmp(unitSize(a)))
     .find((unit) => unit.id === primaryUnitId || (unit.isPack !== false && isWholeIn(unit)));
   ctx.addIssue({
@@ -1027,23 +1068,26 @@ function enforceOrderingUnit(
   });
 }
 
-// The add-allocation form; its quantity is held in the primary unit and ordered in the unit it reads in
-export function buildAddPurchaseAllocationSchema(rules: AllocationUnitRules) {
+// The add-allocation form; its quantity is held in the primary unit, ordered in the unit it reads in and no more than
+// the item still needs
+export function buildAddPurchaseAllocationSchema(rules: AllocationUnitRules, limit: AllocationLimit) {
   return z
     .object({ supplierId: z.uuid('Supplier is required'), ...purchaseAllocationShape })
     .superRefine((data, ctx) => {
       enforceSchemeRatio(data, ctx);
       enforceOrderingUnit(data, ctx, rules);
+      enforceAllocationMax(data, ctx, rules, limit);
     });
 }
 
 export type AddPurchaseAllocationFormData = z.infer<ReturnType<typeof buildAddPurchaseAllocationSchema>>;
 
 // The edit-allocation form, held and checked as the add form is
-export function buildUpdatePurchaseAllocationSchema(rules: AllocationUnitRules) {
+export function buildUpdatePurchaseAllocationSchema(rules: AllocationUnitRules, limit: AllocationLimit) {
   return z.object(purchaseAllocationShape).superRefine((data, ctx) => {
     enforceSchemeRatio(data, ctx);
     enforceOrderingUnit(data, ctx, rules);
+    enforceAllocationMax(data, ctx, rules, limit);
   });
 }
 

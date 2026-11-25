@@ -23,6 +23,7 @@ export class PurchaseAllocationDto {
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
+  soldUomIds: string[];
   uomId: string;
   uomSymbol: string;
   uomQty: number;
@@ -52,6 +53,7 @@ export class PurchaseAllocationDto {
     dto.inventoryItemName = row.inventoryItemName;
     dto.supplierQuotationItemId = row.supplierQuotationItemId;
     dto.quotationNumber = row.quotationNumber;
+    dto.soldUomIds = row.soldUomIds ?? [];
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
     dto.uomQty = row.uomQty;

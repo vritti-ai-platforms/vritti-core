@@ -53558,7 +53558,7 @@
             }
           },
           {
-            "name": "suppliedItemIds",
+            "name": "supplyingInventoryItemIds",
             "required": false,
             "in": "query",
             "description": "Marks the suppliers the legal entity set up any of these inventory items for (comma-separated); onlySupplying or the site's rules keep only them",
@@ -53573,7 +53573,7 @@
             "name": "onlySupplying",
             "required": false,
             "in": "query",
-            "description": "With suppliedItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
+            "description": "With supplyingInventoryItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
             "schema": {
               "type": "boolean"
             }
@@ -53799,7 +53799,7 @@
             }
           },
           {
-            "name": "suppliedItemIds",
+            "name": "supplyingInventoryItemIds",
             "required": false,
             "in": "query",
             "description": "Marks the suppliers the legal entity set up any of these inventory items for (comma-separated); onlySupplying or the site's rules keep only them",
@@ -53814,7 +53814,7 @@
             "name": "onlySupplying",
             "required": false,
             "in": "query",
-            "description": "With suppliedItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
+            "description": "With supplyingInventoryItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
             "schema": {
               "type": "boolean"
             }
@@ -67883,6 +67883,56 @@
             "items": {
               "$ref": "#/components/schemas/SiteStockLocationDisplayResponseDto"
             }
+          },
+          "onPo": {
+            "nullable": true,
+            "description": "Open on purchase orders and not yet received; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "requested": {
+            "nullable": true,
+            "description": "Still only requested on the site's open purchases; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "onOrder": {
+            "nullable": true,
+            "description": "On purchase orders and requested together; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "withOrders": {
+            "nullable": true,
+            "description": "Where the stock lands once everything on order arrives; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "upToMax": {
+            "nullable": true,
+            "description": "How much more reaches the maximum once everything on order arrives, never below 0; null without one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -67893,7 +67943,12 @@
           "safetyStockGap",
           "reorderPointGap",
           "maxStockGap",
-          "locations"
+          "locations",
+          "onPo",
+          "requested",
+          "onOrder",
+          "withOrders",
+          "upToMax"
         ]
       },
       "SiteItemRowResponseDto": {
@@ -67993,6 +68048,14 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "onPoPrimaryQty": {
+            "type": "number",
+            "description": "Open on purchase orders at the site and not yet received, in the primary unit"
+          },
+          "requestedPrimaryQty": {
+            "type": "number",
+            "description": "Still only requested on the site's open purchases, in the primary unit"
+          },
           "display": {
             "description": "On hand and the levels in the item's display unit; each null when not set or not carried",
             "allOf": [
@@ -68016,6 +68079,8 @@
           "stockValue",
           "stockStatus",
           "locations",
+          "onPoPrimaryQty",
+          "requestedPrimaryQty",
           "display"
         ]
       },
@@ -73973,10 +74038,10 @@
             "type": "string",
             "description": "Unit the quantity is bought in"
           },
-          "uomQty": {
+          "primaryQty": {
             "type": "number",
-            "description": "Quantity in that unit",
-            "example": 10
+            "description": "Quantity in the item's primary unit; the unit it is bought in must take it exactly",
+            "example": 150
           },
           "unitPrice": {
             "description": "Price per unit; may be left out for the direct purchase types, where the supplier invoice sets it",
@@ -73999,7 +74064,7 @@
           "purchaseItemId",
           "supplierId",
           "uomId",
-          "uomQty"
+          "primaryQty"
         ]
       },
       "CreatedPurchaseAllocationResponseDto": {
@@ -74414,10 +74479,10 @@
             "type": "string",
             "description": "Unit the quantity is bought in"
           },
-          "uomQty": {
+          "primaryQty": {
             "type": "number",
-            "description": "Quantity in that unit",
-            "example": 10
+            "description": "Quantity in the item's primary unit; the unit it is bought in must take it exactly",
+            "example": 150
           },
           "unitPrice": {
             "description": "Price per unit; null clears it for the direct purchase types",
@@ -75045,7 +75110,7 @@
           },
           "allocatedPrimaryQty": {
             "type": "number",
-            "description": "Quantity allocated to suppliers, in the item's primary unit"
+            "description": "What the item's allocations cover, in the item's primary unit: what is paid for and the free goods their schemes bring"
           },
           "source": {
             "type": "string",
@@ -75440,6 +75505,14 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "onPoPrimaryQty": {
+            "type": "number",
+            "description": "Open on purchase orders at the site and not yet received, in the primary unit"
+          },
+          "requestedPrimaryQty": {
+            "type": "number",
+            "description": "Still only requested on the site's open purchases, in the primary unit"
+          },
           "display": {
             "description": "On hand and the levels in the item's display unit",
             "allOf": [
@@ -75453,6 +75526,8 @@
           "onHand",
           "stockValue",
           "locations",
+          "onPoPrimaryQty",
+          "requestedPrimaryQty",
           "display"
         ]
       },
@@ -75881,7 +75956,7 @@
           },
           "allocatedPrimaryQty": {
             "type": "number",
-            "description": "Quantity allocated to suppliers"
+            "description": "What the item's allocations cover, in the primary unit: what is paid for and the free goods their schemes bring"
           },
           "orderedPrimaryQty": {
             "type": "number",
@@ -75995,134 +76070,6 @@
           "result",
           "count",
           "state"
-        ]
-      },
-      "PurchaseItemCandidateDisplayResponseDto": {
-        "type": "object",
-        "properties": {
-          "onHand": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "safetyStock": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "reorderPoint": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "maxStock": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "safetyStockGap": {
-            "nullable": true,
-            "description": "How far the stock on hand is from the safety stock, either way",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "reorderPointGap": {
-            "nullable": true,
-            "description": "How far the stock on hand is from the reorder point, either way",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "maxStockGap": {
-            "nullable": true,
-            "description": "How far the stock on hand is from the maximum stock, either way",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "locations": {
-            "description": "Each location holding the stock, largest first",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SiteStockLocationDisplayResponseDto"
-            }
-          },
-          "onPo": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "requested": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "onOrder": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          },
-          "upToMax": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "onHand",
-          "safetyStock",
-          "reorderPoint",
-          "maxStock",
-          "safetyStockGap",
-          "reorderPointGap",
-          "maxStockGap",
-          "locations",
-          "onPo",
-          "requested",
-          "onOrder",
-          "upToMax"
         ]
       },
       "InventoryItemUnitResponseDto": {
@@ -76341,25 +76288,21 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
-          "display": {
-            "description": "On hand, the levels, what is on order and up to the maximum in the item's display unit",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PurchaseItemCandidateDisplayResponseDto"
-              }
-            ]
-          },
           "onPoPrimaryQty": {
             "type": "number",
-            "description": "Open on POs at the site and not yet received, in the primary unit"
+            "description": "Open on purchase orders at the site and not yet received, in the primary unit"
           },
           "requestedPrimaryQty": {
             "type": "number",
-            "description": "Still to be ordered on the site's other Open purchases, in the primary unit"
+            "description": "Still only requested on the site's open purchases, in the primary unit"
           },
-          "onOrderPrimaryQty": {
-            "type": "number",
-            "description": "On PO plus requested, in the primary unit"
+          "display": {
+            "description": "On hand, the levels and what is on order in the item's display unit; a level not set is null",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SiteStockDisplayResponseDto"
+              }
+            ]
           },
           "upToMaxPrimaryQty": {
             "type": "object",
@@ -76403,10 +76346,9 @@
           "onHand",
           "stockValue",
           "locations",
-          "display",
           "onPoPrimaryQty",
           "requestedPrimaryQty",
-          "onOrderPrimaryQty",
+          "display",
           "units"
         ]
       },
@@ -76585,6 +76527,13 @@
             "description": "Number of that quotation",
             "nullable": true
           },
+          "soldUomIds": {
+            "description": "Units its supplier sells the item in, as set up on its supplier items",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "uomId": {
             "type": "string",
             "description": "Unit the quantity is bought in"
@@ -76682,6 +76631,7 @@
           "supplierId",
           "supplierName",
           "inventoryItemName",
+          "soldUomIds",
           "uomId",
           "uomSymbol",
           "uomQty",
@@ -76834,6 +76784,13 @@
             "description": "Number of that quotation",
             "nullable": true
           },
+          "soldUomIds": {
+            "description": "Units its supplier sells the item in, as set up on its supplier items",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "uomId": {
             "type": "string",
             "description": "Unit the quantity is bought in"
@@ -76939,6 +76896,7 @@
           "supplierId",
           "supplierName",
           "inventoryItemName",
+          "soldUomIds",
           "uomId",
           "uomSymbol",
           "uomQty",
@@ -77499,7 +77457,7 @@
           },
           "allocatedPrimaryQty": {
             "type": "number",
-            "description": "Quantity allocated to suppliers"
+            "description": "What the item's allocations cover, in the primary unit: what is paid for and the free goods their schemes bring"
           },
           "orderedPrimaryQty": {
             "type": "number",
@@ -77610,8 +77568,21 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "onPoPrimaryQty": {
+            "type": "number",
+            "description": "Open on purchase orders, in the primary unit"
+          },
+          "requestedPrimaryQty": {
+            "type": "number",
+            "description": "Still only requested on open purchases, in the primary unit"
+          },
           "display": {
             "$ref": "#/components/schemas/SiteStockDisplayResponseDto"
+          },
+          "thisPurchasePrimaryQty": {
+            "type": "number",
+            "description": "What this purchase still has requested of the item at the site, in primary units — its quantity not yet on a PO. requestedPrimaryQty and the display's requested and withOrders are other purchases' alone",
+            "example": 4
           }
         },
         "required": [
@@ -77627,7 +77598,10 @@
           "stockValue",
           "stockStatus",
           "locations",
-          "display"
+          "onPoPrimaryQty",
+          "requestedPrimaryQty",
+          "display",
+          "thisPurchasePrimaryQty"
         ]
       },
       "PurchaseReleaseDraftResponseDto": {

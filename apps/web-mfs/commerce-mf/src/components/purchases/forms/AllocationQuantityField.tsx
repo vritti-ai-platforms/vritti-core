@@ -1,60 +1,65 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { useFormatters } from '@vritti/quantum-ui/hooks';
-import { QuantityField, type QuantityFieldProps } from '@vritti/quantum-ui/QuantityField';
-import { forwardRef } from 'react';
-import type { AllocationCaps, AllocationUnits } from './useAllocationUnits';
+import type { QuantityFieldProps, QuantityUnit } from '@vritti/quantum-ui/QuantityField';
+import type React from 'react';
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
+import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityField';
+import type { ItemUnits } from '@/components/inventory-items/useItemUnits';
+import type { AllocationCaps } from './allocationCaps';
 
-type AllocationQuantityFieldProps = Pick<
+type AllocationQuantityFieldProps<TForm extends FieldValues> = Pick<
   QuantityFieldProps,
   'name' | 'label' | 'value' | 'onChange' | 'onBlur' | 'error'
 > & {
-  units: AllocationUnits;
+  // The allocation form, which keeps the unit the quantity is ordered in as uomId
+  form: UseFormReturn<TForm>;
+  inventoryItemId: string;
+  // The units the item may be bought in from the supplier; every unit of the item without them
+  uomIds: string[] | undefined;
+  // No supplier picked yet: the field and its shortcut wait
+  awaitingSupplier?: boolean;
   caps: AllocationCaps;
-  onAnchorUnitChange: (uomId: string) => void;
+  // The units the field loaded, which the form's rules and caps work with
+  onUnitsChange: (units: ItemUnits) => void;
+  // The unit picked in the field and the one it read in before, after the form holds it
+  onUnitChange?: (unit: QuantityUnit, previousUnit: QuantityUnit | undefined) => void;
+  ref?: React.Ref<HTMLElement>;
 };
 
-// An allocation's quantity in any of the item's units, held in its primary unit and read in the unit it is ordered in,
-// with the most of that unit the item still needs and a shortcut that fills exactly that
-export const AllocationQuantityField = forwardRef<HTMLElement, AllocationQuantityFieldProps>(
-  ({ units, caps, onAnchorUnitChange, onChange, ...props }, ref) => {
-    const fmt = useFormatters();
-    const { anchor, fillPrimaryQty } = caps;
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <QuantityField
-          ref={ref}
-          {...props}
-          onChange={onChange}
-          units={units.rules.units}
-          primaryUnitId={units.rules.primaryUnitId}
-          defaultUnitId={units.defaultUnitId}
-          anchorUnitId={anchor?.id}
-          onAnchorUnitChange={onAnchorUnitChange}
-          allowDecimal={units.allowDecimal}
-          cascade={units.cascade}
-          loading={units.loading}
-          disabled={units.awaitingSupplier}
-          description={anchor ? `Up to ${fmt.number(caps.maxQty).primary} ${anchor.symbol}` : undefined}
-        />
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="h-auto px-0"
-          onClick={() => onChange?.(fillPrimaryQty)}
-          disabled={units.awaitingSupplier || fillPrimaryQty === undefined}
-          disabledTip={
-            units.awaitingSupplier
-              ? 'Pick a supplier first.'
-              : anchor
-                ? 'Nothing is left to allocate.'
-                : "The item's units are loading."
-          }
-        >
-          Fill remaining
-        </Button>
-      </div>
-    );
-  },
+// An allocation's quantity in the units the item is bought in from the supplier, held in its primary unit and read in
+// the unit it is ordered in, marked with the most the item still needs (which the form's schema enforces) and a shortcut
+// that fills exactly that
+export const AllocationQuantityField = <TForm extends FieldValues>({
+  awaitingSupplier = false,
+  caps,
+  onChange,
+  ...props
+}: AllocationQuantityFieldProps<TForm>) => (
+  <div className="flex flex-col items-start gap-1">
+    <ItemQuantityField
+      {...props}
+      unitName={'uomId' as Path<TForm>}
+      disabled={awaitingSupplier}
+      onChange={onChange}
+      max={caps.maxPrimaryQty}
+      positive
+      nonZero
+    />
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="h-auto px-0"
+      onClick={() => onChange?.(caps.fillPrimaryQty)}
+      disabled={awaitingSupplier || caps.fillPrimaryQty === undefined}
+      disabledTip={
+        awaitingSupplier
+          ? 'Pick a supplier first.'
+          : caps.anchor
+            ? 'Nothing is left to allocate.'
+            : "The item's units are loading."
+      }
+    >
+      Fill remaining
+    </Button>
+  </div>
 );
-AllocationQuantityField.displayName = 'AllocationQuantityField';

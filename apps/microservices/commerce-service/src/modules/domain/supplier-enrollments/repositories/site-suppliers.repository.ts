@@ -12,6 +12,7 @@ import {
   partyBankAccounts,
   partyIdentifiers,
   partyTaxRegistrations,
+  paymentTermNames,
   paymentTerms,
   supplierEnrollments,
   supplierInvoices,
@@ -110,14 +111,17 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
     return row;
   }
 
-  // Paginated supplier options of the legal entity with each one's enrollment at the site and, with suppliedItemIds,
-  // whether it supplies the item there; a picked value resolves even when it no longer passes the picker's filters
+  // Paginated supplier options of the legal entity with each one's enrollment at the site and, with
+  // supplyingInventoryItemIds, whether it supplies the item there; a picked value resolves even when it no longer passes
+  // the picker's filters
   findForSiteSelect(
     legalEntityId: string,
     query: SupplierEnrollmentSelectQueryDto,
     { siteId, onlySupplying }: { siteId?: string; onlySupplying?: boolean } = {},
   ): Promise<SelectQueryResult> {
-    const supplies = query.suppliedItemIds?.length ? hasSupplierItem(suppliers.id, query.suppliedItemIds) : undefined;
+    const supplies = query.supplyingInventoryItemIds?.length
+      ? hasSupplierItem(suppliers.id, query.supplyingInventoryItemIds)
+      : undefined;
     const conditions: SQL[] = [eq(suppliers.legalEntityId, legalEntityId)];
     if (!query.values) {
       if (query.enrollmentStatus) {
@@ -146,6 +150,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
         'currencyCodes',
         'defaultPaymentTermId',
         'paymentTermId',
+        'paymentTermName',
         'purchasingBlocked',
       ],
       additionalExpressions: {
@@ -159,6 +164,12 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
       joins: [
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
         { table: supplierEnrollments, on: this.enrollmentAtSite(siteId), type: 'left' },
+        // The payment term in force at the site: the enrollment's, else the supplier's own default
+        {
+          table: paymentTermNames,
+          on: sql`${paymentTermNames.paymentTermNameId} = coalesce(${supplierEnrollments.paymentTermId}, ${suppliers.defaultPaymentTermId})`,
+          type: 'left',
+        },
       ],
       conditions,
     });

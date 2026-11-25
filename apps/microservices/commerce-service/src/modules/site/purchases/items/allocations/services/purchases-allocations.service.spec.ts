@@ -1,3 +1,4 @@
+import Decimal from '@vritti/api-sdk/decimal';
 import 'reflect-metadata';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
@@ -35,7 +36,7 @@ function setup(
 ) {
   const allocationsRepository = {
     findForItemAndSupplier: jest.fn().mockResolvedValue(undefined),
-    sumPrimaryQtyForItem: jest.fn().mockResolvedValue(options.otherPrimaryQty ?? '0'),
+    sumCoveredQtyForItem: jest.fn().mockResolvedValue(options.otherPrimaryQty ?? '0'),
     findDetailOnPurchase: jest.fn().mockResolvedValue({
       id: 'alloc-1',
       purchaseItemId: 'pi-1',
@@ -47,10 +48,17 @@ function setup(
       uomId: 'uom-strip',
       uomQty: 1,
       primaryUomQty: 10,
+      schemeBuyQty: null,
+      schemeFreeQty: null,
+      hasScheme: false,
+      freePrimaryQty: 0,
+      supplierQuotationItemId: null,
     }),
     create: jest.fn().mockResolvedValue({ id: 'alloc-1' }),
+    update: jest.fn(),
     delete: jest.fn(),
   };
+  const assertSourced = jest.fn();
   const findPurchasingSnapshot = jest.fn().mockResolvedValue({
     enrollmentId: 'enr-1',
     isActive: true,
@@ -90,17 +98,17 @@ function setup(
       findPurchasingSnapshot,
       requireActiveSnapshot: SupplierEnrollmentsDomainService.prototype.requireActiveSnapshot,
     } as unknown as SupplierEnrollmentsDomainService,
-    { assertSourced: jest.fn() } as unknown as PurchasingRulesService,
+    { assertSourced } as unknown as PurchasingRulesService,
     {} as SupplierQuotationsDomainService,
     {
-      toPrimaryUomQuantity: jest.fn((_itemId: string, _uomId: string, qty: number) => Promise.resolve(qty * 10)),
+      resolveFactors: jest.fn().mockResolvedValue({ get: () => new Decimal(10) }),
       findUnitRatios: jest.fn().mockResolvedValue([{ uomId: 'uom-strip', symbol: 'strip' }]),
     } as unknown as UomConversionsDomainService,
     Object.assign(Object.create(InventoryItemSitesDomainRepository.prototype), {
       countAtSite: jest.fn().mockResolvedValue({ requested: 1, carried: 1, blocked: options.itemBlocked ? 1 : 0 }),
     }) as InventoryItemSitesDomainRepository,
   );
-  return { service, allocationsRepository, findPurchasingSnapshot };
+  return { service, allocationsRepository, findPurchasingSnapshot, assertSourced };
 }
 
 const dto = {
@@ -108,7 +116,7 @@ const dto = {
   purchaseItemId: 'pi-1',
   supplierId: 'sup-1',
   uomId: 'uom-strip',
-  uomQty: 10,
+  primaryQty: 100,
   unitPrice: { currency: 'INR' as const, value: '1.00' },
 };
 
@@ -124,14 +132,22 @@ describe('PurchasesAllocationsService', () => {
 
   it('caps an allocation at the item’s need, rounded up to a whole strip', async () => {
     const { service, allocationsRepository } = setup({ otherPrimaryQty: '30' });
-    await service.create({ ...dto, uomQty: 7 });
+    await service.create({ ...dto, primaryQty: 70 });
     expect(allocationsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ primaryUomQty: 70 }));
-    await expect(setup({ otherPrimaryQty: '30' }).service.create({ ...dto, uomQty: 8 })).rejects.toMatchObject({
+    await expect(setup({ otherPrimaryQty: '30' }).service.create({ ...dto, primaryQty: 80 })).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'More Than Needed',
         detail: '"Paracetamol" needs 95 tab and 30 tab is already allocated, so at most 7 strip can be allocated.',
       }),
     });
+  });
+
+  it('refuses a quantity that is not an exact number of the unit it is ordered in', async () => {
+    const { service, allocationsRepository } = setup();
+    await expect(service.create({ ...dto, primaryQty: 70.005 })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Inexact Quantity' }),
+    });
+    expect(allocationsRepository.create).not.toHaveBeenCalled();
   });
 
   it('refuses an allocation to a supplier blocked from purchasing', async () => {
@@ -172,5 +188,34 @@ describe('PurchasesAllocationsService', () => {
     const result = await service.delete('pur-1', 'alloc-1');
     expect(allocationsRepository.delete).toHaveBeenCalledWith('alloc-1');
     expect(result.message).toBe('Allocation removed from "PUR-202611-0001".');
+  });
+});
+
+describe('PurchasesAllocationsService.update', () => {
+  it("checks a new unit against the site's supplier-item rule, as allocating does", async () => {
+    const { service, assertSourced, allocationsRepository } = setup();
+    await service.update({ id: 'pur-1', allocationId: 'alloc-1', uomId: 'uom-box', primaryQty: 10 });
+    expect(assertSourced).toHaveBeenCalledWith(
+      'sup-1',
+      'site-1',
+      [{ inventoryItemId: 'item-1', uomId: 'uom-box' }],
+      'uomId',
+    );
+    expect(allocationsRepository.update).toHaveBeenCalled();
+  });
+
+  it('refuses a new unit the rule refuses', async () => {
+    const { service, assertSourced, allocationsRepository } = setup();
+    assertSourced.mockRejectedValue(new Error('Not a supplier item'));
+    await expect(
+      service.update({ id: 'pur-1', allocationId: 'alloc-1', uomId: 'uom-box', primaryQty: 10 }),
+    ).rejects.toThrow('Not a supplier item');
+    expect(allocationsRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves the rule alone while the unit stays', async () => {
+    const { service, assertSourced } = setup();
+    await service.update({ id: 'pur-1', allocationId: 'alloc-1', primaryQty: 10 });
+    expect(assertSourced).not.toHaveBeenCalled();
   });
 });

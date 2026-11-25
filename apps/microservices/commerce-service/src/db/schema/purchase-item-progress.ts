@@ -349,9 +349,10 @@ const readyToOrder = () =>
     )})`;
 
 export const purchaseItemProgress = {
+  // What the item's allocations cover: what is paid for and what their schemes bring free
   allocated: () =>
     sql<number>`(${new QueryBuilder()
-      .select({ total: sql`coalesce(sum(${purchaseItemAllocations.primaryUomQty}), 0)` })
+      .select({ total: sql`coalesce(sum(${allocationCoveredQty}), 0)` })
       .from(purchaseItemAllocations)
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))})`.mapWith(Number),
   ordered: () => overScheduleLines((progress) => sql`${progress.ordered}`),

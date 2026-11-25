@@ -27,6 +27,7 @@ import {
   partyLicenses,
   partyRelationships,
   partyTaxRegistrations,
+  paymentTermNames,
   paymentTerms,
   purchaseOrders,
   type Supplier,
@@ -34,6 +35,7 @@ import {
   supplierItemPrices,
   supplierItems,
   supplierQuotations,
+  supplierSoldUoms,
   suppliers,
   TaxIdIdentifierTypes,
   taxJurisdictions,
@@ -56,9 +58,11 @@ export type SupplierSelectFilters = {
   activeOnly?: boolean;
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
-  suppliedItemIds?: string[];
-  // With suppliedItemIds, keep only the suppliers the legal entity set up any of the items for
+  supplyingInventoryItemIds?: string[];
+  // With supplyingInventoryItemIds, keep only the suppliers the legal entity set up any of the items for
   onlySupplying?: boolean;
+  // The item the picker prices: the units each supplier sells it in read through additionalKeys as soldUomIds
+  pricedItemId?: string;
 };
 
 export type SupplierWithParty = Supplier & { partyName: string; defaultPaymentTermName: string };
@@ -93,8 +97,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }
 
   // Paginated supplier options; activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item,
-  // enrolledAtSiteId those actively enrolled at the site; suppliedItemIds marks those set up for any of the items and,
-  // with onlySupplying, keeps only them
+  // enrolledAtSiteId those actively enrolled at the site; supplyingInventoryItemIds marks those set up for any of the
+  // items and, with onlySupplying, keeps only them
   override findForSelect(config: FindForSelectConfig, options?: SupplierSelectFilters): Promise<SelectQueryResult> {
     const conditions: SQL[] = [];
     if (options?.activeOnly) conditions.push(eq(suppliers.isActive, true));
@@ -131,13 +135,33 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       );
     }
     const supplies =
-      options?.suppliedItemIds?.length && options.enrolledAtSiteId
-        ? hasSupplierItem(suppliers.id, options.suppliedItemIds)
+      options?.supplyingInventoryItemIds?.length && options.enrolledAtSiteId
+        ? hasSupplierItem(suppliers.id, options.supplyingInventoryItemIds)
         : undefined;
     if (supplies && options?.onlySupplying) conditions.push(supplies);
     return super.findForSelect({
       ...config,
-      joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' }],
+      joins: [
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
+        // The supplier's own default payment term, read through additionalKeys as paymentTermName
+        {
+          table: paymentTermNames,
+          on: eq(paymentTermNames.paymentTermNameId, suppliers.defaultPaymentTermId),
+          type: 'left',
+        },
+        ...(options?.pricedItemId
+          ? [
+              {
+                table: supplierSoldUoms,
+                on: and(
+                  eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+                  eq(supplierSoldUoms.soldInventoryItemId, options.pricedItemId),
+                ) as SQL,
+                type: 'left' as const,
+              },
+            ]
+          : []),
+      ],
       conditions,
       additionalExpressions: supplies ? { suppliesItem: sql<boolean>`${supplies}` } : undefined,
     });

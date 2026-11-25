@@ -65,7 +65,7 @@ export class SiteSuppliersService {
     const picker = await this.purchasingRulesService.findSupplierPicker(siteId, query);
     const result = await this.supplierEnrollmentsService.findSuppliersForSelect(
       legalEntityId,
-      { ...query, suppliedItemIds: picker.itemIds },
+      { ...query, supplyingInventoryItemIds: picker.itemIds },
       { onlySupplying: picker.onlySupplying },
     );
     if (!pricedItemId || !pricedUomId) return result;

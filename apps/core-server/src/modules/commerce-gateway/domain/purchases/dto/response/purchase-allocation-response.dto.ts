@@ -24,6 +24,9 @@ export class PurchaseAllocationResponseDto {
   @ApiPropertyOptional({ description: 'Number of that quotation', type: String, nullable: true })
   quotationNumber: string | null;
 
+  @ApiProperty({ type: [String], description: 'Units its supplier sells the item in, as set up on its supplier items' })
+  soldUomIds: string[];
+
   @ApiProperty({ description: 'Unit the quantity is bought in' })
   uomId: string;
 

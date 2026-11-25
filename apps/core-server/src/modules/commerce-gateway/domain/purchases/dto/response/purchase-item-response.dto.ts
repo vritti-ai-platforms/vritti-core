@@ -20,7 +20,10 @@ export class PurchaseItemResponseDto {
   @ApiProperty({ description: "Quantity needed, in the item's primary unit" })
   primaryQty: number;
 
-  @ApiProperty({ description: "Quantity allocated to suppliers, in the item's primary unit" })
+  @ApiProperty({
+    description:
+      "What the item's allocations cover, in the item's primary unit: what is paid for and the free goods their schemes bring",
+  })
   allocatedPrimaryQty: number;
 
   @ApiProperty({ description: 'Where the item came from', enum: PURCHASE_ITEM_SOURCES })

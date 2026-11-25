@@ -18,9 +18,10 @@ export class SupplierEnrollmentSelectQueryDto extends SelectOptionsQueryDto {
   @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
   @IsArray()
   @IsUUID('7', { each: true })
-  suppliedItemIds?: string[];
+  supplyingInventoryItemIds?: string[];
 
-  // With suppliedItemIds, keeps only the suppliers the legal entity set up any of the items for, as the site's rules may already
+  // With supplyingInventoryItemIds, keeps only the suppliers the legal entity set up any of the items for, as the site's
+  // rules may already
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()

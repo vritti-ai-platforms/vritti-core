@@ -23,7 +23,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -76,11 +76,8 @@ export class PurchasesAllocationsService {
       [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId }],
       'supplierId',
     );
-    const [primaryUomQty, need] = await Promise.all([
-      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, dto.uomId, dto.uomQty),
-      this.needOf(item, dto.uomId),
-    ]);
-    const quantity: AllocationQuantity = { uomQty: dto.uomQty, primaryUomQty };
+    const need = await this.needOf(item, dto.uomId);
+    const quantity = this.quantityIn(need, dto.primaryQty);
     const context = await this.contextOf(purchase, item, supplier);
 
     const allocation = await this.allocationsService.create(context, dto, quantity, need, supplier.currencyCode);
@@ -164,8 +161,17 @@ export class PurchasesAllocationsService {
         });
       }
       const primaryPerUnit = factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
-      const quantity = this.allocationsService.quotedQuantity(toAllocate.toNumber(), primaryPerUnit);
-      allocatedByItemId.set(item.id, allocated.plus(quantity.primaryUomQty));
+      const quantity = this.allocationsService.quotedQuantity(toAllocate.toNumber(), primaryPerUnit, term);
+      allocatedByItemId.set(
+        item.id,
+        allocated.plus(
+          this.allocationsService.coveredPrimaryQty(quantity, {
+            schemeBuyQty: term.schemeBuyQty,
+            schemeFreeQty: term.schemeFreeQty,
+            hasScheme: term.schemeBuyQty !== null && term.schemeFreeQty !== null,
+          }),
+        ),
+      );
       return [{ term, item, supplier: suppliersById[term.supplierId], quantity }];
     });
     if (lines.length === 0) {
@@ -191,22 +197,27 @@ export class PurchasesAllocationsService {
   }
 
   // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
-  // further than the item still needs save rounding up to a whole unit; for an item the site has blocked buying, only
-  // without raising its quantity
+  // further than the item still needs save rounding up to a whole unit; a new unit must be one the supplier sells the item
+  // in where the site's rules require supplier items, and for an item the site has blocked buying only without raising
+  // its quantity
   async update(dto: UpdatePurchaseAllocationDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, dto.allocationId);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
-    const uomQty = dto.uomQty ?? allocation.uomQty;
-    const [primaryUomQty, need] = await Promise.all([
-      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, uomId, uomQty),
-      this.needOf(item, uomId),
-    ]);
-    const quantity: AllocationQuantity = { uomQty, primaryUomQty };
+    if (uomId !== allocation.uomId) {
+      await this.purchasingRulesService.assertSourced(
+        supplier.id,
+        purchase.siteId,
+        [{ inventoryItemId: item.inventoryItemId, uomId }],
+        'uomId',
+      );
+    }
+    const need = await this.needOf(item, uomId);
+    const quantity = this.quantityIn(need, dto.primaryQty ?? allocation.primaryUomQty);
     if (new Decimal(quantity.primaryUomQty).gt(allocation.primaryUomQty)) {
-      await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'uomQty', purchase.siteId);
+      await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'primaryQty', purchase.siteId);
     }
 
     await this.allocationsService.update(
@@ -265,20 +276,43 @@ export class PurchasesAllocationsService {
   }
 
   // Gathers what caps an allocation of the item in the unit: the item's need and one unit's primary quantity, with the
-  // names a refusal quotes
-  private async needOf(item: PurchaseItemRow, uomId: string): Promise<AllocationNeed> {
-    const [unitPrimaryQty, [unit]] = await Promise.all([
-      this.uomConversionsService.toPrimaryUomQuantity(item.inventoryItemId, uomId, 1),
+  // names a refusal quotes, and that quantity exactly for converting into the unit
+  private async needOf(item: PurchaseItemRow, uomId: string): Promise<AllocationNeed & { unitSize: Decimal }> {
+    const [factors, [unit]] = await Promise.all([
+      this.uomConversionsService.resolveFactors([{ inventoryItemId: item.inventoryItemId, uomId }]),
       this.uomConversionsService.findUnitRatios(item.inventoryItemId, item.primaryUomId, [uomId]),
     ]);
-    if (!unit) throw new NotFoundException('Unit not found.');
+    const unitSize = factors.get(item.inventoryItemId, uomId);
+    if (!unit || !unitSize) {
+      throw new BadRequestException({
+        label: 'Unit Not Convertible',
+        detail: `"${item.inventoryItemName}" has no conversion to ${item.primaryUomSymbol} for this unit.`,
+        errors: [{ field: 'uomId', message: `No conversion to ${item.primaryUomSymbol}` }],
+      });
+    }
     return {
       inventoryItemName: item.inventoryItemName,
       primaryQty: item.primaryQty,
       primaryUomSymbol: item.primaryUomSymbol,
-      unitPrimaryQty,
+      unitPrimaryQty: unitSize.toDecimalPlaces(3).toNumber(),
       uomSymbol: unit.symbol,
+      unitSize,
     };
+  }
+
+  // Expresses the quantity in the unit it is ordered in by the unit's exact size, refusing one that does not come to an
+  // exact number of that unit at the 3 places quantities keep
+  private quantityIn(need: AllocationNeed & { unitSize: Decimal }, primaryUomQty: number): AllocationQuantity {
+    const exact = new Decimal(primaryUomQty).dividedBy(need.unitSize);
+    const uomQty = exact.toDecimalPlaces(3);
+    if (!uomQty.eq(exact)) {
+      throw new BadRequestException({
+        label: 'Inexact Quantity',
+        detail: `${primaryUomQty} ${need.primaryUomSymbol} of "${need.inventoryItemName}" does not come to an exact number of ${need.uomSymbol}.`,
+        errors: [{ field: 'primaryQty', message: `Not an exact number of ${need.uomSymbol}` }],
+      });
+    }
+    return { uomQty: uomQty.toNumber(), primaryUomQty };
   }
 
   // Gathers what an allocation change is checked against: the purchase, the item and its release, the supplier, whether

@@ -12,6 +12,8 @@ interface AllocationPreviewProps {
   neededPrimaryQty: number;
   allocatedPrimaryQty: number;
   primaryQty: number | undefined;
+  // The free goods this allocation's scheme brings, which count toward the need with what is paid for
+  freePrimaryQty: number;
   // The unit the quantity is ordered in; the figures read in it, else in the item's display unit
   unitId: string | undefined;
 }
@@ -19,17 +21,19 @@ interface AllocationPreviewProps {
 const SEGMENTS = [
   { key: 'allocated', label: 'Already allocated' },
   { key: 'this', label: 'This allocation' },
+  { key: 'free', label: 'Free goods' },
 ];
 const TRACK_LABEL = 'Still to allocate';
 
-// A bar of the item's need: what its other allocations hold and what this allocation adds as it is typed (in the
-// primary unit), with the need and what is left to allocate after it (or how far past the need it goes) above it, all
-// in the unit the quantity is ordered in
+// A bar of the item's need: what its other allocations cover and what this allocation adds as it is typed — what is paid
+// for and the free goods its scheme brings (in the primary unit) — with the need and what is left to allocate after it
+// (or how far past the need it goes) above it, all in the unit the quantity is ordered in
 export const AllocationPreview: React.FC<AllocationPreviewProps> = ({
   inventoryItemId,
   neededPrimaryQty,
   allocatedPrimaryQty,
   primaryQty,
+  freePrimaryQty,
   unitId,
 }) => {
   const fmt = useFormatters();
@@ -53,10 +57,11 @@ export const AllocationPreview: React.FC<AllocationPreviewProps> = ({
     fmt.quantity(toDisplayQuantity(primaryQty.toNumber(), units, data.primaryUomId, readingUnitId, data.cascadeUnits))
       .primary;
   const thisPrimary = new Decimal(primaryQty ?? 0);
+  const free = new Decimal(freePrimaryQty);
   const needed = new Decimal(neededPrimaryQty);
   const allocated = new Decimal(allocatedPrimaryQty);
-  const left = needed.minus(allocated).minus(thisPrimary);
-  const scale = Decimal.max(needed, allocated.plus(thisPrimary));
+  const left = needed.minus(allocated).minus(thisPrimary).minus(free);
+  const scale = Decimal.max(needed, allocated.plus(thisPrimary).plus(free));
   const share = (qty: Decimal) => (scale.isZero() ? 0 : qty.div(scale).times(100).toNumber());
 
   const status = left.isZero()
@@ -79,6 +84,7 @@ export const AllocationPreview: React.FC<AllocationPreviewProps> = ({
         segments={[
           { ...SEGMENTS[0], value: share(allocated) },
           { ...SEGMENTS[1], value: share(thisPrimary) },
+          { ...SEGMENTS[2], value: share(free) },
         ]}
         trackLabel={TRACK_LABEL}
       />
@@ -86,6 +92,7 @@ export const AllocationPreview: React.FC<AllocationPreviewProps> = ({
         items={[
           { ...SEGMENTS[0], label: `${SEGMENTS[0].label} ${inDisplayUnit(allocated)}` },
           { ...SEGMENTS[1], label: `${SEGMENTS[1].label} ${thisPrimary.isZero() ? '—' : inDisplayUnit(thisPrimary)}` },
+          ...(free.isZero() ? [] : [{ ...SEGMENTS[2], label: `${SEGMENTS[2].label} ${inDisplayUnit(free)}` }]),
         ]}
         trackLabel={TRACK_LABEL}
       />

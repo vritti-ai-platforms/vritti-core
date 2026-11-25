@@ -512,6 +512,12 @@ export const supplierPriceAdditionalsSchema = z.object({
 });
 export type SupplierPriceAdditionals = z.infer<typeof supplierPriceAdditionalsSchema>;
 
+// The units a supplier sells the picker's item in, as a supplier picker asked with pricedItemId returns them in each
+// option's additionals — null when the legal entity set the item up for it in none
+export const supplierSoldUomsAdditionalsSchema = z.object({
+  soldUomIds: z.array(z.string()).nullable(),
+});
+
 export interface SupplierPricing {
   pricedItemId?: string;
   pricedUomId?: string;
