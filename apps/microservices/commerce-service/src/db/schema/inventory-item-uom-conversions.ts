@@ -1,4 +1,4 @@
-import { and, eq, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, type SQL, type SQLWrapper, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   alias,
   check,
@@ -44,6 +44,8 @@ export const inventoryItemUomConversions = commerceSchema.table(
     index('idx_iiuc_item').on(table.inventoryItemId),
     check('chk_iiuc_primary_uom_qty_positive', sql`${table.primaryUomQty} > 0`),
     check('chk_iiuc_uom_qty_positive', sql`${table.uomQty} > 0`),
+    // One of the unit comes to the primary unit exactly at the 3 places quantities keep
+    check('chk_iiuc_size_exact', sql`(${table.primaryUomQty}::bigint * 1000) % ${table.uomQty} = 0`),
     check(
       'inventory_item_uom_conversions_measures_chk',
       sql`(${table.weight} IS NULL OR ${table.weight} > 0)
@@ -55,6 +57,13 @@ export const inventoryItemUomConversions = commerceSchema.table(
     orgIsolationPolicy(),
   ],
 );
+
+// A conversion whose unit does not come to the item's primary unit exactly at the 3 places quantities keep, or to a
+// whole number of it where the primary unit takes no decimals
+export function inexactConversion(primaryAllowsDecimal: SQLWrapper | boolean): SQL {
+  const { primaryUomQty, uomQty } = inventoryItemUomConversions;
+  return sql`((${primaryUomQty}::bigint * 1000) % ${uomQty} <> 0 or (not ${primaryAllowsDecimal} and ${primaryUomQty} % ${uomQty} <> 0))`;
+}
 
 export type InventoryItemUomConversion = typeof inventoryItemUomConversions.$inferSelect;
 export type NewInventoryItemUomConversion = typeof inventoryItemUomConversions.$inferInsert;

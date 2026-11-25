@@ -155,6 +155,14 @@ export class InventoryItemsDomainService {
           detail: 'Primary UOM cannot be changed after the item has transaction history.',
         });
       }
+      const inexact = await this.repository.findInexactConversionSymbols(id, data.uomId);
+      if (inexact.length > 0) {
+        throw new BadRequestException({
+          label: 'Conversions Not Exact',
+          detail: `The item's ${pluralize('conversion', inexact.length)} to ${inexact.join(', ')} would not come to a whole number of the new primary unit, or to 3 decimals where it takes decimals. Update the ${pluralize('conversion', inexact.length)} first.`,
+          errors: [{ field: 'uomId', message: "Its conversions don't fit this unit" }],
+        });
+      }
     }
 
     if (displayUomId !== uomId && (displayUomId !== existing.displayUomId || uomId !== existing.uomId)) {

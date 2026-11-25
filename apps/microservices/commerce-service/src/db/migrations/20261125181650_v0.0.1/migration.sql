@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."inventory_item_uom_conversions" ADD CONSTRAINT "chk_iiuc_size_exact" CHECK (("primary_uom_qty"::bigint * 1000) % "uom_qty" = 0);
