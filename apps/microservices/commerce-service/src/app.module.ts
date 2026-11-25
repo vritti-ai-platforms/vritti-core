@@ -86,8 +86,10 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
           maxConnections: 20,
           applyRlsContext: async (client, ctx) => {
             const r = ctx as NatsHeaders;
-            // Only set the GUCs the workspace context carries — unset GUCs read as NULL in policies instead of failing uuid casts
-            const parts = ["set_config('app.org_id', $1, true)"];
+            // Only set the GUCs the workspace context carries — unset GUCs read as NULL in policies instead of failing uuid casts.
+            // JIT is off: the RLS subqueries inflate cost estimates past jit_above_cost, so short queries spent seconds
+            // compiling; a query that gains from it turns it back on with SET LOCAL jit = on in its transaction
+            const parts = ["set_config('app.org_id', $1, true)", "set_config('jit', 'off', true)"];
             const values: string[] = [r.orgId];
             if (r.siteId) {
               parts.push(`set_config('app.site_id', $${values.length + 1}, true)`);
