@@ -15,10 +15,13 @@ export class CreatePurchaseAllocationDto {
   @IsUUID('7')
   uomId: string;
 
-  @ApiProperty({ description: 'Quantity in that unit', example: 10 })
+  @ApiProperty({
+    description: "Quantity in the item's primary unit; the unit it is bought in must take it exactly",
+    example: 150,
+  })
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
-  uomQty: number;
+  primaryQty: number;
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,

@@ -189,8 +189,8 @@ export class SuppliersDomainService {
   }
 
   // Returns paginated supplier options; activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the
-  // item, enrolledAtSiteId those actively enrolled at the site; suppliedItemIds marks those set up for any of the items
-  // and, with onlySupplying, keeps only them
+  // item, enrolledAtSiteId those actively enrolled at the site; supplyingInventoryItemIds marks those set up for any of
+  // the items and, with onlySupplying, keeps only them
   findForSelect(query: SelectOptionsQueryDto, options?: SupplierSelectFilters): Promise<SelectQueryResult> {
     return this.repository.findForSelect(
       {

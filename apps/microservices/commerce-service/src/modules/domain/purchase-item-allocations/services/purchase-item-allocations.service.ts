@@ -12,6 +12,7 @@ import {
   type PurchaseItem,
   type PurchaseItemAllocation,
   PurchaseStatusValues,
+  paidQtyToCover,
   purchaseItemAllocations,
 } from '@/db/schema';
 import { PurchaseAllocationDto } from '../dto/entity/purchase-allocation.dto';
@@ -73,7 +74,7 @@ export interface PurchaseSupplierSourcedTotal {
 
 type PricedAllocation = Pick<PurchaseItemAllocation, 'currencyCode' | 'unitPrice' | 'uomQty'>;
 
-type AllocationScheme = Pick<PurchaseItemAllocation, 'schemeBuyQty' | 'schemeFreeQty' | 'hasScheme'>;
+export type AllocationScheme = Pick<PurchaseItemAllocation, 'schemeBuyQty' | 'schemeFreeQty' | 'hasScheme'>;
 
 @Injectable()
 export class PurchaseItemAllocationsDomainService {
@@ -93,12 +94,12 @@ export class PurchaseItemAllocationsDomainService {
   ): Promise<PurchaseItemAllocation> {
     this.assertEditable(context);
     await this.assertNotAllocated(context, 'purchaseItemId');
-    await this.assertWithinNeed(context, need, quantity);
+    const scheme = this.schemeOf(dto.schemeBuyQty ?? null, dto.schemeFreeQty ?? null);
+    await this.assertWithinNeed(context, need, quantity, scheme);
     const currencyCode = dto.unitPrice?.currency ?? defaultCurrencyCode;
     this.assertTradesIn(context, currencyCode);
     const unitPrice = dto.unitPrice ? majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice') : null;
     this.assertPriced(context, unitPrice);
-    const scheme = this.schemeOf(dto.schemeBuyQty ?? null, dto.schemeFreeQty ?? null);
 
     const allocation = await this.repository.create({
       purchaseItemId: context.item.id,
@@ -162,8 +163,13 @@ export class PurchaseItemAllocationsDomainService {
     need: AllocationNeed,
   ): Promise<void> {
     this.assertEditable(context);
-    if (new Decimal(quantity.primaryUomQty).gt(allocation.primaryUomQty)) {
-      await this.assertWithinNeed(context, need, quantity, allocation.id);
+    const scheme = this.schemeOf(
+      dto.schemeBuyQty === undefined ? allocation.schemeBuyQty : dto.schemeBuyQty,
+      dto.schemeFreeQty === undefined ? allocation.schemeFreeQty : dto.schemeFreeQty,
+    );
+    const covered = this.coveredPrimaryQty(quantity, scheme);
+    if (covered.gt(new Decimal(allocation.primaryUomQty).plus(allocation.freePrimaryQty))) {
+      await this.assertWithinNeed(context, need, quantity, scheme, allocation.id);
     }
     const isTermsChange =
       dto.uomId !== undefined ||
@@ -180,10 +186,6 @@ export class PurchaseItemAllocationsDomainService {
     this.assertTradesIn(context, currencyCode);
     const unitPrice = this.changedUnitPrice(allocation, dto);
     this.assertPriced(context, unitPrice);
-    const scheme = this.schemeOf(
-      dto.schemeBuyQty === undefined ? allocation.schemeBuyQty : dto.schemeBuyQty,
-      dto.schemeFreeQty === undefined ? allocation.schemeFreeQty : dto.schemeFreeQty,
-    );
 
     await this.repository.update(allocation.id, {
       supplierQuotationItemId: isTermsChange ? null : allocation.supplierQuotationItemId,
@@ -289,7 +291,11 @@ export class PurchaseItemAllocationsDomainService {
 
   // Converts the requested primary quantity to whole units of a quotation line: rounds up to the next whole unit and
   // returns the primary quantity those units hold
-  quotedQuantity(requestedPrimaryQty: number, primaryPerUnit: number): AllocationQuantity {
+  quotedQuantity(
+    requestedPrimaryQty: number,
+    primaryPerUnit: number,
+    terms: Pick<QuotedAllocationTerms, 'schemeBuyQty' | 'schemeFreeQty'>,
+  ): AllocationQuantity {
     if (primaryPerUnit <= 0) {
       throw new BadRequestException({
         label: 'Unit Too Small',
@@ -297,7 +303,13 @@ export class PurchaseItemAllocationsDomainService {
         errors: [{ field: 'supplierQuotationItemIds', message: 'Unit cannot be converted' }],
       });
     }
-    const uomQty = new Decimal(requestedPrimaryQty).dividedBy(primaryPerUnit).ceil();
+    const scheme = this.schemeOf(terms.schemeBuyQty, terms.schemeFreeQty);
+    const uomQty = paidQtyToCover(
+      new Decimal(requestedPrimaryQty).dividedBy(primaryPerUnit),
+      scheme.schemeBuyQty,
+      scheme.schemeFreeQty,
+      scheme.hasScheme,
+    );
     return {
       uomQty: uomQty.toNumber(),
       primaryUomQty: uomQty.times(primaryPerUnit).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
@@ -341,6 +353,11 @@ export class PurchaseItemAllocationsDomainService {
       });
     }
     return { schemeBuyQty: buyQty, schemeFreeQty: freeQty, hasScheme: buyQty !== null && freeQty !== null };
+  }
+
+  // What an allocation of the quantity covers under the scheme, in primary units: the paid quantity and the free goods
+  coveredPrimaryQty(quantity: AllocationQuantity, scheme: AllocationScheme): Decimal {
+    return new Decimal(quantity.primaryUomQty).plus(this.freePrimaryQty(quantity, scheme));
   }
 
   // Works out the free primary quantity the scheme earns on the allocated units
@@ -389,30 +406,40 @@ export class PurchaseItemAllocationsDomainService {
     });
   }
 
-  // Rejects an allocation that takes the item past its need, unless the item's other allocations fall short of it and
-  // the excess is less than one unit of the allocation, the rounding up to a whole unit that reaches it (409)
+  // Rejects an allocation whose paid and free quantity takes the item past its need, unless the item's other allocations
+  // fall short of it and one unit less would not reach it — the rounding up to a whole unit, or to the whole buy block a
+  // scheme's free goods come with, that reaches it (409)
   private async assertWithinNeed(
     context: AllocationContext,
     need: AllocationNeed,
     quantity: AllocationQuantity,
+    scheme: AllocationScheme,
     excludeAllocationId?: string,
   ): Promise<void> {
-    const others = new Decimal(await this.repository.sumPrimaryQtyForItem(context.item.id, excludeAllocationId));
-    const excess = others.plus(quantity.primaryUomQty).minus(need.primaryQty);
-    if (excess.lte(0)) return;
-    if (others.lt(need.primaryQty) && excess.lt(need.unitPrimaryQty)) return;
+    const others = new Decimal(await this.repository.sumCoveredQtyForItem(context.item.id, excludeAllocationId));
+    if (others.plus(this.coveredPrimaryQty(quantity, scheme)).lte(need.primaryQty)) return;
     const left = Decimal.max(0, new Decimal(need.primaryQty).minus(others));
-    const mostUnits = need.unitPrimaryQty > 0 ? left.dividedBy(need.unitPrimaryQty).ceil() : new Decimal(0);
+    const mostUnits =
+      need.unitPrimaryQty > 0
+        ? paidQtyToCover(
+            left.dividedBy(need.unitPrimaryQty),
+            scheme.schemeBuyQty,
+            scheme.schemeFreeQty,
+            scheme.hasScheme,
+          )
+        : new Decimal(0);
+    if (others.lt(need.primaryQty) && new Decimal(quantity.uomQty).lte(mostUnits)) return;
+    const withScheme = scheme.hasScheme ? ' with its free goods' : '';
     throw new ConflictException({
       label: 'More Than Needed',
       detail: `"${need.inventoryItemName}" needs ${need.primaryQty} ${need.primaryUomSymbol} and ${others.toString()} ${need.primaryUomSymbol} ${
         mostUnits.isZero()
           ? 'is already allocated, so nothing more can be allocated.'
-          : `is already allocated, so at most ${mostUnits.toString()} ${need.uomSymbol} can be allocated.`
+          : `is already allocated, so at most ${mostUnits.toString()} ${need.uomSymbol}${withScheme} can be allocated.`
       }`,
       errors: [
         {
-          field: 'uomQty',
+          field: 'primaryQty',
           message: mostUnits.isZero() ? 'Already fully allocated' : `At most ${mostUnits.toString()} ${need.uomSymbol}`,
         },
       ],

@@ -1,8 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
-import { type ColumnDef, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
+import {
+  type ColumnDef,
+  CurrencyCell,
+  DataTable,
+  NumberCell,
+  RowActions,
+  StringCell,
+  useDataTable,
+} from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Plus, Trash2, Truck } from 'lucide-react';
@@ -22,10 +31,17 @@ interface PurchaseItemAllocationsTabProps {
   allocateTip: string;
 }
 
+// A primary quantity of an allocation's item in the unit the allocation is ordered in, so a row reads in one unit
+function inAllocationUnit(allocation: PurchaseItemAllocationRow, primaryQty: number): number {
+  if (allocation.primaryUomQty === 0) return primaryQty;
+  return new Decimal(primaryQty).times(allocation.uomQty).div(allocation.primaryUomQty).toDecimalPlaces(3).toNumber();
+}
+
 // The item's allocations a page at a time, allocated to another supplier from the toolbar while the purchase is open, the
-// item is not released and the site has not blocked buying it: the supplier and where its allocation stands, the ordering
-// unit and quantity, the price and scheme, the POs it is on and what of it is ordered, received and invoiced; editable
-// until the item is released, even once the site blocks buying the item, so its quantity can still come down
+// item is not released and the site has not blocked buying it: the supplier and where its allocation stands, then the
+// allocation — its unit named once, the quantity, scheme, free goods and price in it — and its progress in that unit: the
+// POs it is on and what of it is ordered, received and invoiced; editable until the item is released, even once the site
+// blocks buying the item, so its quantity can still come down
 export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProps> = ({
   binding,
   purchase,
@@ -49,7 +65,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         header: 'Supplier',
         meta: { grow: true },
         cell: ({ row }) => (
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex flex-col items-center gap-1">
             <span>{row.original.supplierName}</span>
             <div className="flex items-center gap-1.5">
               <Badge variant={allocationState(row.original).variant}>{allocationState(row.original).label}</Badge>
@@ -59,80 +75,120 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         ),
       },
       {
-        accessorKey: 'uomQty',
-        header: 'Quantity',
-        enableSorting: true,
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-mono">{`${fmt.number(row.original.uomQty).primary} ${row.original.uomSymbol}`}</span>
-            <Typography variant="caption" intent="muted" className="font-mono">
-              {fmt.quantity(row.original.display.primaryUomQty).primary}
-            </Typography>
-          </div>
-        ),
+        id: 'allocation',
+        header: 'Allocation',
+        columns: [
+          {
+            accessorKey: 'uomSymbol',
+            header: 'Unit',
+            size: 80,
+            enableSorting: false,
+            cell: ({ row }) => <StringCell value={row.original.uomSymbol} mono />,
+          },
+          {
+            accessorKey: 'uomQty',
+            header: 'Quantity',
+            size: 110,
+            cell: ({ row }) => {
+              const allocation = row.original;
+              return (
+                <span className="flex flex-col items-center">
+                  <NumberCell value={allocation.uomQty} />
+                  {allocation.primaryUomQty !== allocation.uomQty && (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {fmt.quantity(allocation.display.primaryUomQty).primary}
+                    </span>
+                  )}
+                </span>
+              );
+            },
+          },
+          {
+            accessorKey: 'hasScheme',
+            header: 'Scheme',
+            size: 90,
+            enableSorting: false,
+            cell: ({ row }) =>
+              row.original.hasScheme ? (
+                <StringCell
+                  value={`${fmt.number(row.original.schemeBuyQty).primary}+${fmt.number(row.original.schemeFreeQty).primary}`}
+                  mono
+                />
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          },
+          {
+            accessorKey: 'freePrimaryQty',
+            header: 'Free',
+            size: 80,
+            enableSorting: false,
+            cell: ({ row }) =>
+              row.original.freePrimaryQty > 0 ? (
+                <NumberCell value={inAllocationUnit(row.original, row.original.freePrimaryQty)} />
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          },
+          {
+            accessorKey: 'unitPrice',
+            header: 'Unit Price',
+            size: 120,
+            cell: ({ row }) =>
+              row.original.isPriced ? (
+                <CurrencyCell value={row.original.unitPrice} />
+              ) : (
+                <Typography variant="caption" intent="muted">
+                  On the invoice
+                </Typography>
+              ),
+          },
+        ],
       },
       {
-        accessorKey: 'unitPrice',
-        header: 'Unit Price',
-        cell: ({ row }) =>
-          row.original.isPriced ? (
-            <span className="font-mono">{`${fmt.currency(row.original.unitPrice).primary} / ${row.original.uomSymbol}`}</span>
-          ) : (
-            <Typography variant="caption" intent="muted">
-              Priced on the supplier invoice
-            </Typography>
-          ),
-      },
-      {
-        accessorKey: 'hasScheme',
-        header: 'Scheme',
-        cell: ({ row }) =>
-          row.original.hasScheme ? (
-            <span className="font-mono">{`${fmt.number(row.original.schemeBuyQty).primary} + ${fmt.number(row.original.schemeFreeQty).primary}`}</span>
-          ) : (
-            <Typography variant="caption" intent="muted">
-              —
-            </Typography>
-          ),
-      },
-      {
-        id: 'purchaseOrders',
-        header: 'Purchase Orders',
-        cell: ({ row }) =>
-          row.original.poNumbers.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              {row.original.poNumbers.map((poNumber) => (
-                <Badge key={poNumber} variant="outline">
-                  {poNumber}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <Typography variant="caption" intent="muted">
-              Not on a PO
-            </Typography>
-          ),
-      },
-      {
-        id: 'orderedPrimaryQty',
-        header: 'Ordered',
-        cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.orderedPrimaryQty).primary}</span>
-        ),
-      },
-      {
-        accessorKey: 'receivedPrimaryQty',
-        header: 'Received',
-        cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.receivedPrimaryQty).primary}</span>
-        ),
-      },
-      {
-        accessorKey: 'invoicedPrimaryQty',
-        header: 'Invoiced',
-        cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.invoicedPrimaryQty).primary}</span>
-        ),
+        id: 'progress',
+        header: 'Progress',
+        columns: [
+          {
+            id: 'purchaseOrders',
+            header: 'Purchase Orders',
+            size: 150,
+            enableSorting: false,
+            cell: ({ row }) =>
+              row.original.poNumbers.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  {row.original.poNumbers.map((poNumber) => (
+                    <Badge key={poNumber} variant="outline">
+                      {poNumber}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <Typography variant="caption" intent="muted">
+                  Not on a PO
+                </Typography>
+              ),
+          },
+          {
+            id: 'orderedPrimaryQty',
+            header: 'Ordered',
+            size: 90,
+            enableSorting: false,
+            cell: ({ row }) => <NumberCell value={inAllocationUnit(row.original, row.original.orderedPrimaryQty)} />,
+          },
+          {
+            accessorKey: 'receivedPrimaryQty',
+            header: 'Received',
+            size: 90,
+            cell: ({ row }) => <NumberCell value={inAllocationUnit(row.original, row.original.receivedPrimaryQty)} />,
+          },
+          {
+            accessorKey: 'invoicedPrimaryQty',
+            header: 'Invoiced',
+            size: 90,
+            cell: ({ row }) => <NumberCell value={inAllocationUnit(row.original, row.original.invoicedPrimaryQty)} />,
+          },
+        ],
       },
       {
         id: 'actions',

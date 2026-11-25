@@ -15,7 +15,7 @@ function setup(
     supplierItemsRequired?: boolean;
     updateSupplierItemsFromOrders?: boolean;
     flaggedItemIds?: string[];
-    suppliedItemIds?: string[];
+    supplyingInventoryItemIds?: string[];
     unallocatedItemIds?: string[];
   } = {},
 ) {
@@ -34,7 +34,7 @@ function setup(
     {
       findOrCreateItemAtSite,
       assertSetUp,
-      findSetUpItemIds: jest.fn().mockResolvedValue(new Set(options.suppliedItemIds ?? [])),
+      findSetUpItemIds: jest.fn().mockResolvedValue(new Set(options.supplyingInventoryItemIds ?? [])),
     } as unknown as SupplierItemsDomainService,
     { recordOrderPrice } as unknown as SupplierItemPricesDomainService,
     {
@@ -86,10 +86,15 @@ describe('PurchasingRulesService.findSupplierPicker', () => {
 
   it('keeps only set-up suppliers when asked, or when every item falls under the rules', async () => {
     expect(
-      await setup().service.findSupplierPicker('site-1', { suppliedItemIds: ['item-1'], onlySupplying: true }),
+      await setup().service.findSupplierPicker('site-1', {
+        supplyingInventoryItemIds: ['item-1'],
+        onlySupplying: true,
+      }),
     ).toEqual({ itemIds: ['item-1'], onlySupplying: true });
     expect(
-      await setup({ flaggedItemIds: ['item-1'] }).service.findSupplierPicker('site-1', { suppliedItemIds: ['item-1'] }),
+      await setup({ flaggedItemIds: ['item-1'] }).service.findSupplierPicker('site-1', {
+        supplyingInventoryItemIds: ['item-1'],
+      }),
     ).toEqual({ itemIds: ['item-1'], onlySupplying: true });
   });
 
@@ -104,7 +109,7 @@ describe('PurchasingRulesService.findSupplierPicker', () => {
 
 describe('PurchasingRulesService.findUnsourcedItemIds', () => {
   it("returns the required items the legal entity has not set up as the supplier's items", async () => {
-    const { service } = setup({ supplierItemsRequired: true, suppliedItemIds: ['item-1'] });
+    const { service } = setup({ supplierItemsRequired: true, supplyingInventoryItemIds: ['item-1'] });
     expect(await service.findUnsourcedItemIds('sup-1', 'site-1', ['item-1', 'item-2'])).toEqual(new Set(['item-2']));
   });
 });

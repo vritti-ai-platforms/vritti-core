@@ -138,3 +138,15 @@ export function hasSupplierItem(
       ),
   );
 }
+
+// The units each supplier sells each item in, as the legal entity set them up, to join beside a supplier on an item and
+// read through a select's additionalKeys as soldUomIds
+export const supplierSoldUoms = new QueryBuilder()
+  .select({
+    soldSupplierId: sql<string>`${supplierItems.supplierId}`.as('sold_supplier_id'),
+    soldInventoryItemId: sql<string>`${supplierItems.inventoryItemId}`.as('sold_inventory_item_id'),
+    soldUomIds: sql<string[]>`array_agg(${supplierItems.uomId}::text)`.as('sold_uom_ids'),
+  })
+  .from(supplierItems)
+  .groupBy(supplierItems.supplierId, supplierItems.inventoryItemId)
+  .as('supplier_sold_uoms');

@@ -1,5 +1,4 @@
 import axios from '@vritti/quantum-ui/axios';
-import type { SelectOptionsResponse } from '@vritti/quantum-ui/Select';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   AddInventoryItemMrpFormData,
@@ -100,13 +99,4 @@ export function getInventoryItemUnits(inventoryItemId: string): Promise<Inventor
   return axios
     .get<InventoryItemUnitsData>(`commerce-api/select-api/inventory-items/${inventoryItemId}/units`)
     .then((r) => r.data);
-}
-
-// Fetches the ids of the units a supplier sells the item in, those its supplier items are set up in
-export function getInventoryItemSupplierUomIds(inventoryItemId: string, supplierId: string): Promise<string[]> {
-  return axios
-    .get<SelectOptionsResponse>('commerce-api/select-api/uom', {
-      params: { inventoryItemId, soldBySupplierId: supplierId, valueKey: 'id', labelKey: 'name', limit: 100 },
-    })
-    .then((r) => r.data.options.map((option) => String(option.value)));
 }

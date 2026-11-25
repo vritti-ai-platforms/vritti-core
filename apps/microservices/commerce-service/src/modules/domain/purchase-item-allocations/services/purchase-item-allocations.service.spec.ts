@@ -58,13 +58,13 @@ const entered = {
   purchaseItemId: 'pi-1',
   supplierId: 'sup-1',
   uomId: 'uom-strip',
-  uomQty: 18,
+  primaryQty: 180,
   unitPrice: { currency: 'INR' as const, value: '12.50' },
 };
 
 function setup(existing?: PurchaseItemAllocation, otherPrimaryQty = '0') {
   const repository = {
-    sumPrimaryQtyForItem: jest.fn().mockResolvedValue(otherPrimaryQty),
+    sumCoveredQtyForItem: jest.fn().mockResolvedValue(otherPrimaryQty),
     create: jest.fn().mockImplementation((row) => Promise.resolve({ id: 'alloc-new', ...row })),
     update: jest.fn(),
     delete: jest.fn(),
@@ -78,16 +78,25 @@ function setup(existing?: PurchaseItemAllocation, otherPrimaryQty = '0') {
 
 describe('PurchaseItemAllocationsDomainService.quotedQuantity', () => {
   const { service } = setup();
+  const noScheme = { schemeBuyQty: null, schemeFreeQty: null };
 
   it('rounds the requested primary quantity up to whole quotation units', () => {
-    expect(service.quotedQuantity(95, 10)).toEqual({ uomQty: 10, primaryUomQty: 100 });
-    expect(service.quotedQuantity(100, 10)).toEqual({ uomQty: 10, primaryUomQty: 100 });
-    expect(service.quotedQuantity(1, 12)).toEqual({ uomQty: 1, primaryUomQty: 12 });
+    expect(service.quotedQuantity(95, 10, noScheme)).toEqual({ uomQty: 10, primaryUomQty: 100 });
+    expect(service.quotedQuantity(100, 10, noScheme)).toEqual({ uomQty: 10, primaryUomQty: 100 });
+    expect(service.quotedQuantity(1, 12, noScheme)).toEqual({ uomQty: 1, primaryUomQty: 12 });
   });
 
   it('keeps fractional unit sizes exact', () => {
-    expect(service.quotedQuantity(0.7, 0.1)).toEqual({ uomQty: 7, primaryUomQty: 0.7 });
-    expect(service.quotedQuantity(1, 0.333)).toEqual({ uomQty: 4, primaryUomQty: 1.332 });
+    expect(service.quotedQuantity(0.7, 0.1, noScheme)).toEqual({ uomQty: 7, primaryUomQty: 0.7 });
+    expect(service.quotedQuantity(1, 0.333, noScheme)).toEqual({ uomQty: 4, primaryUomQty: 1.332 });
+  });
+
+  it("pays only for what the scheme's free goods do not cover", () => {
+    const tenPlusTwo = { schemeBuyQty: 10, schemeFreeQty: 2 };
+    expect(service.quotedQuantity(12, 1, tenPlusTwo)).toEqual({ uomQty: 10, primaryUomQty: 10 });
+    expect(service.quotedQuantity(11, 1, tenPlusTwo)).toEqual({ uomQty: 10, primaryUomQty: 10 });
+    expect(service.quotedQuantity(25, 1, tenPlusTwo)).toEqual({ uomQty: 21, primaryUomQty: 21 });
+    expect(service.quotedQuantity(5, 1, tenPlusTwo)).toEqual({ uomQty: 5, primaryUomQty: 5 });
   });
 });
 
@@ -206,7 +215,13 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
     await expect(
       service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null }, quantity, need()),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Quoted Terms' }) });
-    await service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', uomQty: 12 }, quantity, need());
+    await service.update(
+      quoted,
+      allocation(),
+      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 120 },
+      quantity,
+      need(),
+    );
     expect(repository.update).toHaveBeenCalledWith(
       'alloc-1',
       expect.objectContaining({ supplierQuotationItemId: 'sqi-1', uomQty: 12, unitPrice: 5_000n }),
@@ -247,7 +262,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
   it('allows an allocation within what the item still needs', async () => {
     const { result, repository } = create('30', 50);
     await expect(result).resolves.toBeDefined();
-    expect(repository.sumPrimaryQtyForItem).toHaveBeenCalledWith('pi-1', undefined);
+    expect(repository.sumCoveredQtyForItem).toHaveBeenCalledWith('pi-1', undefined);
   });
 
   it('allows an allocation that reaches the need exactly', async () => {
@@ -265,7 +280,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
       response: expect.objectContaining({
         label: 'More Than Needed',
         detail: '"Paracetamol" needs 95 tab and 30 tab is already allocated, so at most 7 strip can be allocated.',
-        errors: [{ field: 'uomQty', message: 'At most 7 strip' }],
+        errors: [{ field: 'primaryQty', message: 'At most 7 strip' }],
       }),
     });
     expect(repository.create).not.toHaveBeenCalled();
@@ -275,7 +290,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await expect(create('95', 10).result).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'More Than Needed',
-        errors: [{ field: 'uomQty', message: 'Already fully allocated' }],
+        errors: [{ field: 'primaryQty', message: 'Already fully allocated' }],
       }),
     });
     await expect(create('100', 1, need({ primaryQty: 95, unitPrimaryQty: 1 })).result).rejects.toBeInstanceOf(
@@ -288,19 +303,57 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await service.update(
       context(),
       allocation({ primaryUomQty: 50, uomQty: 5 }),
-      { id: 'pur-1', allocationId: 'alloc-1', uomQty: 6 },
+      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 60 },
       { uomQty: 6, primaryUomQty: 60 },
       need({ primaryQty: 100 }),
     );
-    expect(repository.sumPrimaryQtyForItem).toHaveBeenCalledWith('pi-1', 'alloc-1');
+    expect(repository.sumCoveredQtyForItem).toHaveBeenCalledWith('pi-1', 'alloc-1');
     expect(repository.update).toHaveBeenCalledWith('alloc-1', expect.objectContaining({ primaryUomQty: 60 }));
     await expect(
       service.update(
         context(),
         allocation({ primaryUomQty: 50, uomQty: 5 }),
-        { id: 'pur-1', allocationId: 'alloc-1', uomQty: 7 },
+        { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 70 },
         { uomQty: 7, primaryUomQty: 70 },
         need({ primaryQty: 100 }),
+      ),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'More Than Needed' }) });
+  });
+
+  it("counts the scheme's free goods toward the need, paying only for the rest", async () => {
+    const tab = need({ primaryQty: 12, unitPrimaryQty: 1, uomSymbol: 'tab' });
+    const scheme = { ...entered, uomId: 'uom-tab', schemeBuyQty: 10, schemeFreeQty: 2 };
+    const allocate = (uomQty: number, itemNeed = tab) => {
+      const { service } = setup();
+      return service.create(
+        context(),
+        { ...scheme, primaryQty: uomQty },
+        { uomQty, primaryUomQty: uomQty },
+        itemNeed,
+        'INR',
+      );
+    };
+    await expect(allocate(10)).resolves.toMatchObject({ primaryUomQty: 10, freePrimaryQty: 2 });
+    await expect(allocate(11)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'More Than Needed',
+        detail:
+          '"Paracetamol" needs 12 tab and 0 tab is already allocated, so at most 10 tab with its free goods can be allocated.',
+      }),
+    });
+    // Needing 11, 10 still pays for the free block that reaches it
+    await expect(allocate(10, need({ primaryQty: 11, unitPrimaryQty: 1, uomSymbol: 'tab' }))).resolves.toBeDefined();
+  });
+
+  it('checks a change of scheme that brings more free goods against the need', async () => {
+    const { service } = setup(undefined, '0');
+    await expect(
+      service.update(
+        context(),
+        allocation({ primaryUomQty: 10, uomQty: 10, uomId: 'uom-tab' }),
+        { id: 'pur-1', allocationId: 'alloc-1', schemeBuyQty: 5, schemeFreeQty: 5 },
+        { uomQty: 10, primaryUomQty: 10 },
+        need({ primaryQty: 12, unitPrimaryQty: 1, uomSymbol: 'tab' }),
       ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'More Than Needed' }) });
   });
@@ -310,11 +363,11 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await service.update(
       context(),
       allocation({ primaryUomQty: 50, uomQty: 5 }),
-      { id: 'pur-1', allocationId: 'alloc-1', uomQty: 4 },
+      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 40 },
       { uomQty: 4, primaryUomQty: 40 },
       need({ primaryQty: 100 }),
     );
-    expect(repository.sumPrimaryQtyForItem).not.toHaveBeenCalled();
+    expect(repository.sumCoveredQtyForItem).not.toHaveBeenCalled();
     expect(repository.update).toHaveBeenCalled();
   });
 });

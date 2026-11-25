@@ -63,7 +63,10 @@ export class PurchaseItemProgressResponseDto {
   @ApiProperty({ description: 'Quantity needed, in the primary unit' })
   primaryQty: number;
 
-  @ApiProperty({ description: 'Quantity allocated to suppliers' })
+  @ApiProperty({
+    description:
+      "What the item's allocations cover, in the primary unit: what is paid for and the free goods their schemes bring",
+  })
   allocatedPrimaryQty: number;
 
   @ApiProperty({ description: 'Quantity on live purchase orders, free goods included' })

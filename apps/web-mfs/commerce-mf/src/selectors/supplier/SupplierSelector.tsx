@@ -13,10 +13,11 @@ const DEFAULT_FIELD_KEYS = {
   valueKey: 'id',
   labelKey: 'displayName',
   descriptionKey: 'currencyCode',
-  additionalKeys: 'currencyCode,currencyCodes,purchasingBlocked',
+  additionalKeys: 'currencyCode,currencyCodes,paymentTermName,purchasingBlocked',
 } as const;
 
-// Currencies, then whether it supplies the picker's item at the site, then a purchasing block
+// Currencies, then the payment term in force, then whether it supplies the picker's item at the site, then a purchasing
+// block
 function defaultTransformDescription(value: string, option: SelectOption): string {
   const additionals = option.additionals ?? {};
   const currencyCode = Array.isArray(additionals.currencyCodes)
@@ -24,9 +25,10 @@ function defaultTransformDescription(value: string, option: SelectOption): strin
     : typeof additionals.currencyCode === 'string'
       ? additionals.currencyCode.trim()
       : '';
+  const paymentTerm = typeof additionals.paymentTermName === 'string' ? additionals.paymentTermName : '';
   const supplies = additionals.suppliesItem === true ? 'Supplies this item' : '';
   const blocked = additionals.purchasingBlocked === true ? 'Purchasing blocked' : '';
-  const parts = [currencyCode || value, supplies, blocked].filter(Boolean);
+  const parts = [currencyCode || value, paymentTerm, supplies, blocked].filter(Boolean);
   return parts.join(' · ');
 }
 

@@ -5,6 +5,7 @@ import {
   decimal,
   index,
   integer,
+  QueryBuilder,
   timestamp,
   unique,
   uniqueIndex,
@@ -40,6 +41,16 @@ export const paymentTerms = commerceSchema.table(
 
 export type PaymentTerm = typeof paymentTerms.$inferSelect;
 export type NewPaymentTerm = typeof paymentTerms.$inferInsert;
+
+// Each payment term's name under its own key, to join beside a row that names a term and read through a select's
+// additionalKeys as paymentTermName (a bare name column would clash with the row's own)
+export const paymentTermNames = new QueryBuilder()
+  .select({
+    paymentTermNameId: sql<string>`${paymentTerms.id}`.as('payment_term_name_id'),
+    paymentTermName: sql<string>`${paymentTerms.name}`.as('payment_term_name'),
+  })
+  .from(paymentTerms)
+  .as('payment_term_names');
 
 export const paymentTermRules = commerceSchema.table(
   'payment_term_rules',

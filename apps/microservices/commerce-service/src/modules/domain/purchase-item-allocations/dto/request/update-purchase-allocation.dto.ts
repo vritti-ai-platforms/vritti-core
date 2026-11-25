@@ -15,7 +15,8 @@ export class UpdatePurchaseAllocationDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
-  uomQty?: number;
+  // The quantity in the item's primary unit; the unit it is ordered in must take it exactly
+  primaryQty?: number;
 
   @IsOptional()
   @IsCurrency()
