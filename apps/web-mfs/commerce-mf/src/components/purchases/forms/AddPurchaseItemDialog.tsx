@@ -6,10 +6,12 @@ import { Form } from '@vritti/quantum-ui/Form';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityField';
-import { StockLevelsPreview } from '@/components/inventory-items/StockLevelsPreview';
+import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
+import { addingQuantity } from '@/components/inventory-items/stock-level-bar/addingQuantity';
+import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
 import { type SiteItemAdditionals, siteItemAdditionalsSchema } from '@/schemas/inventory-items';
 import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type PurchaseDetail } from '@/schemas/purchases';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
@@ -30,14 +32,21 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
   onCancel,
 }) => {
   // The picked item's stock at the purchase's site against its levels there, from the picker's option; with a reorder
-  // point the quantity starts at what tops it up to the maximum stock
+  // point the quantity starts at what tops it up to the maximum stock once what is already on order arrives
   const [stock, setStock] = useState<SiteItemAdditionals | null>(null);
   const form = useForm<AddPurchaseItemFormData>({
     resolver: (values, context, options) =>
       zodResolver(buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true }))(values, context, options),
     defaultValues: { notes: '' },
   });
-  const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
+  const [inventoryItemId, primaryQty] = useWatch({ control: form.control, name: ['inventoryItemId', 'primaryQty'] });
+  // The quantity being entered, drawn on the item's stock gauge after what is already on order; the item's units, which
+  // the quantity field loads too, turn it into the display unit
+  const { data: units } = useInventoryItemUnits(inventoryItemId);
+  const adding = useMemo(
+    () => (stock && units ? addingQuantity(stock, primaryQty, units) : undefined),
+    [stock, units, primaryQty],
+  );
   const addMutation = binding.useAddItem({ onSuccess });
 
   return (
@@ -70,26 +79,22 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
             form.resetField('primaryQty');
             return;
           }
-          const shortfall = new Decimal(parsed.data.maxStock).minus(parsed.data.onHand);
+          const shortfall = new Decimal(parsed.data.maxStock)
+            .minus(parsed.data.onHand)
+            .minus(parsed.data.onPoPrimaryQty)
+            .minus(parsed.data.requestedPrimaryQty);
           const toMax = parsed.data.allowDecimal ? shortfall : shortfall.ceil();
           if (toMax.gt(0)) form.setValue('primaryQty', toMax.toNumber(), { shouldValidate: true });
           else form.resetField('primaryQty');
         }}
       />
       {stock && (
-        <StockLevelsPreview
-          onHand={stock.onHand}
-          replenishment={stock.replenishment}
-          safetyStock={stock.safetyStock}
-          reorderPoint={stock.reorderPoint}
-          maxStock={stock.maxStock}
-          status={stock.stockStatus}
-          uomSymbol={stock.uomSymbol}
-          display={stock.display}
-        />
+        <div className="rounded-lg border bg-muted/30 px-4 pt-2 pb-1">
+          <SiteStockCell stock={stock} uomSymbol={stock.uomSymbol} adding={adding} onOtherPurchases />
+        </div>
       )}
       <div className="grid grid-cols-2 gap-4">
-        <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} />
+        <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} positive nonZero />
         <DatePicker name="neededBy" label="Needed By" />
       </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />

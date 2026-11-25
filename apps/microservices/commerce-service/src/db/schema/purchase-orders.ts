@@ -32,6 +32,13 @@ import {
   siteDocumentPolicies,
 } from './workspace-scope';
 
+// The statuses a PO is done with: nothing more on it is coming to the site
+export const CLOSED_PURCHASE_ORDER_STATUSES = [
+  PurchaseOrderStatusValues.CANCELLED,
+  PurchaseOrderStatusValues.REJECTED,
+  PurchaseOrderStatusValues.DELIVERY_COMPLETED,
+];
+
 export const purchaseOrders = commerceSchema.table(
   'purchase_orders',
   {
@@ -77,6 +84,11 @@ export const purchaseOrders = commerceSchema.table(
   (table) => [
     unique('uq_purchase_orders_org_po_number').on(table.organizationId, table.poNumber),
     index('idx_purchase_orders_site').on(table.organizationId, table.siteId),
+    index('idx_purchase_orders_site_open')
+      .on(table.organizationId, table.siteId)
+      .where(
+        sql`${table.status} not in (${sql.raw(CLOSED_PURCHASE_ORDER_STATUSES.map((status) => `'${status}'`).join(', '))})`,
+      ),
     index('idx_purchase_orders_supplier').on(table.supplierId),
     uniqueIndex('uq_purchase_orders_open_draft')
       .on(table.organizationId, table.siteId, table.supplierId, table.currencyCode)
@@ -146,7 +158,7 @@ export const purchaseOrderItems = commerceSchema.table(
       )
       .nullsNotDistinct(),
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
-    // What is on order for an item at a site (itemOnOrderAtSite) starts from the item's lines
+    // What is on order for one item across sites (siteOnOrderByItem narrowed to an item) starts from its lines
     index('idx_purchase_order_items_item').on(table.inventoryItemId),
     ...scopeFromOwnerPolicies({ owner: purchaseOrders, fk: table.purchaseOrderId, ownerIs: 'siteDocument' }),
   ],

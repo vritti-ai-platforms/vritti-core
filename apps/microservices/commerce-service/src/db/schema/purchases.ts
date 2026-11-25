@@ -11,7 +11,7 @@ import {
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
-import { purchaseStatusEnum } from './enums';
+import { PurchaseStatusValues, purchaseStatusEnum } from './enums';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const purchases = commerceSchema.table(
@@ -40,6 +40,11 @@ export const purchases = commerceSchema.table(
     unique('uq_purchases_org_purchase_number').on(table.organizationId, table.purchaseNumber),
     index('idx_purchases_site').on(table.organizationId, table.siteId),
     index('idx_purchases_status').on(table.organizationId, table.status),
+    index('idx_purchases_site_open')
+      .on(table.organizationId, table.siteId)
+      .where(
+        sql`${table.status} = ${sql.raw(`'${PurchaseStatusValues.OPEN}'`)} and ${table.receivingClosedAt} is null`,
+      ),
     check('purchases_min_quotations_chk', sql`${table.minQuotations} > 0`),
     ...siteDocumentPolicies(),
   ],

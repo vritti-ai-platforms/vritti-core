@@ -28,8 +28,8 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO } from 'date-fns';
-import { ReplenishmentMethodValues, SiteItemStatusValues } from '@/db/schema';
-import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
+import { SiteItemStatusValues } from '@/db/schema';
+import { toSiteStockDisplay, upToMaxOf } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchasesQuotationsService } from '../../../quotations/services/purchases-quotations.service';
 import type { PurchaseItemCandidateRowDto } from '../dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '../dto/entity/purchase-item-detail.dto';
@@ -242,8 +242,9 @@ export class PurchasesItemsService {
     return PurchaseItemProgressDto.from(progress, this.progressInDisplayUnit(progress));
   }
 
-  // Returns how the purchase's site carries the item and the stock it holds there, valued in the legal entity's currency;
-  // null while the site does not carry it
+  // Returns how the purchase's site carries the item and the stock it holds there, valued in the legal entity's currency,
+  // with what this purchase still has requested of it set apart from what other purchases do; null while the site does
+  // not carry it
   async findSiteStock(
     id: string,
     itemId: string,
@@ -251,16 +252,23 @@ export class PurchasesItemsService {
   ): Promise<PurchaseItemSiteStockDto | null> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId);
-    const stock = await this.inventoryItemSitesService.findStockAtSite(
-      item.inventoryItemId,
-      purchase.siteId,
-      leCurrencyCode,
-    );
+    const [stock, thisPurchasePrimaryQty] = await Promise.all([
+      this.inventoryItemSitesService.findStockAtSite(item.inventoryItemId, purchase.siteId, leCurrencyCode),
+      this.purchaseItemsRepository.findStillRequestedPrimaryQty(purchase.id, itemId),
+    ]);
     if (!stock) return null;
     const { displayUnitRatios, ...rest } = stock;
-    return {
+    const elsewhere = {
       ...rest,
-      display: toSiteStockDisplay(stock, (qty) =>
+      requestedPrimaryQty: Decimal.max(
+        new Decimal(stock.requestedPrimaryQty).minus(thisPurchasePrimaryQty),
+        0,
+      ).toNumber(),
+    };
+    return {
+      ...elsewhere,
+      thisPurchasePrimaryQty,
+      display: toSiteStockDisplay(elsewhere, (qty) =>
         this.uomConversionsService.toDisplayUomQuantity(qty, displayUnitRatios),
       ),
     };
@@ -291,9 +299,6 @@ export class PurchasesItemsService {
     units: UnitRatioDto[],
     leCurrencyCode: CurrencyCode,
   ): PurchaseItemCandidateRowDto {
-    const upToMax = this.upToMaxOf(row);
-    const onOrder = new Decimal(row.onPoPrimaryQty).plus(row.requestedPrimaryQty).toNumber();
-    const upToMaxPrimaryQty = upToMax === null ? null : Decimal.max(upToMax, 0).toNumber();
     const toDisplay = (qty: number) => this.uomConversionsService.toDisplayUomQuantity(qty, row.displayUnitRatios);
     return {
       ...InventoryItemDto.from(row),
@@ -308,36 +313,23 @@ export class PurchasesItemsService {
       stockValue: CurrencyAmountDto.from(row.stockValue, leCurrencyCode),
       stockStatus: row.stockStatus,
       locations: row.locations,
-      display: {
-        ...toSiteStockDisplay(row, toDisplay),
-        onPo: toDisplay(row.onPoPrimaryQty),
-        requested: toDisplay(row.requestedPrimaryQty),
-        onOrder: toDisplay(onOrder),
-        upToMax: upToMaxPrimaryQty === null ? null : toDisplay(upToMaxPrimaryQty),
-      },
       onPoPrimaryQty: row.onPoPrimaryQty,
       requestedPrimaryQty: row.requestedPrimaryQty,
-      onOrderPrimaryQty: onOrder,
-      upToMaxPrimaryQty,
+      display: toSiteStockDisplay(row, toDisplay),
+      upToMaxPrimaryQty: upToMaxOf(row),
       fillPrimaryQty: this.fillOf(row, units),
       units,
     };
   }
 
-  // Maximum stock less on hand and on order; null for an item without stock levels
-  private upToMaxOf(row: PurchaseCandidateRow): Decimal | null {
-    if (row.replenishment !== ReplenishmentMethodValues.REORDER_POINT || row.maxStock === null) return null;
-    return new Decimal(row.maxStock).minus(row.onHand).minus(row.onPoPrimaryQty).minus(row.requestedPrimaryQty);
-  }
-
   // What "Fill to max" adds: up to the maximum in whole display units, never past it, at least one display unit — whole
   // primary units when the item's unit cannot be split; null when nothing is needed or there are no levels
   private fillOf(row: PurchaseCandidateRow, units: UnitRatioDto[]): number | null {
-    const upToMax = this.upToMaxOf(row);
-    if (upToMax === null || upToMax.lte(0)) return null;
+    const upToMax = upToMaxOf(row);
+    if (upToMax === null || upToMax <= 0) return null;
     const display = units.find((unit) => unit.uomId === row.displayUomId);
     const perDisplayUnit = display ? new Decimal(display.primaryUomQty).div(display.uomQty) : new Decimal(1);
-    const fill = Decimal.max(upToMax.div(perDisplayUnit).floor(), 1).times(perDisplayUnit);
+    const fill = Decimal.max(new Decimal(upToMax).div(perDisplayUnit).floor(), 1).times(perDisplayUnit);
     return (row.uomAllowDecimal ? fill.toDecimalPlaces(3) : Decimal.max(fill.floor(), 1)).toNumber();
   }
 

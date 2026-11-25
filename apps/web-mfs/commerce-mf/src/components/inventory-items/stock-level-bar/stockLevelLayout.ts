@@ -1,48 +1,46 @@
 import type { Formatters } from '@vritti/quantum-ui/hooks';
-import { type SiteStockDisplay, type StockStatus, StockStatusValues } from '@/schemas/inventory-items';
 
-const SCALE_HEADROOM = 1.1;
-const LABEL_GAP_PX = 8;
+const SCALE_HEADROOM = 1.08;
+// How far past the reorder point the scale reaches while the maximum stock is still to be typed
+const UNSET_MAX_REACH = 1.6;
+const LABEL_GAP_PX = 10;
+
+export type LevelKey = 'safetyStock' | 'reorderPoint' | 'maxStock';
+
+export type StockLevels = Record<LevelKey, number | null>;
 
 export type LabelAnchor = 'start' | 'center' | 'end';
-export type LabelRow = 'above' | 'below';
 
-export interface StockLevels {
-  safetyStock: number;
-  reorderPoint: number;
-  maxStock: number;
-}
+export type BarPosition = (quantity: number) => number;
 
-export type LevelKey = keyof StockLevels;
-
-export type QuantityLabels = Record<LevelKey | 'onHand', ReturnType<Formatters['quantity']>>;
-
-export type ZoneStatus = Exclude<
-  StockStatus,
-  typeof StockStatusValues.OUT_OF_STOCK | typeof StockStatusValues.IN_STOCK
->;
-
-export interface StockZone {
-  status: ZoneStatus;
-  from: number;
-  to: number;
-  fromLevel?: LevelKey;
-  toLevel?: LevelKey;
-}
-
-export interface PlacedLevel {
-  key: LevelKey;
+// A notch on the bar: one level, or several set at the same quantity
+export interface LevelMark {
+  keys: LevelKey[];
+  // The short name on the ruler ("Reorder = Max") and the full one in the tooltip
   name: string;
   label: string;
   quantity: number;
   at: number;
-  anchor: LabelAnchor;
-  // Pixels the label moves off its anchor to stay within the bar — left near the right end, right near the left
-  shift: number;
-  row: LabelRow;
+  // The reorder point, the line orders are judged against
+  isKey: boolean;
 }
 
-export type BarPosition = (quantity: number) => number;
+export interface PlacedLabel extends LevelMark {
+  anchor: LabelAnchor;
+  // Pixels the label moves off its anchor to stay within the bar
+  shift: number;
+  // Left out where it would run into a label placed before it
+  hidden: boolean;
+}
+
+const LEVELS: { key: LevelKey; name: string; label: string }[] = [
+  { key: 'safetyStock', name: 'Safety', label: 'Safety stock' },
+  { key: 'reorderPoint', name: 'Reorder', label: 'Reorder point' },
+  { key: 'maxStock', name: 'Max', label: 'Maximum stock' },
+];
+
+// The ruler places the reorder point first, then the maximum, then the safety stock
+const LABEL_PRIORITY: LevelKey[] = ['reorderPoint', 'maxStock', 'safetyStock'];
 
 const ANCHOR_SHARE: Record<LabelAnchor, number> = { start: 0, center: 0.5, end: 1 };
 
@@ -51,85 +49,63 @@ export function withUnit(fmt: Formatters, quantity: number, uomSymbol: string): 
   return `${fmt.number(quantity).primary} ${uomSymbol}`;
 }
 
-// The label of the stock on hand and each level: in the item's display unit from the server's display values, else — for
-// levels still being typed — in its primary unit
-export function quantityLabels(
-  fmt: Formatters,
-  quantities: StockLevels & { onHand: number },
-  uomSymbol: string,
-  display?: SiteStockDisplay,
-): QuantityLabels {
-  const label = (key: keyof QuantityLabels) =>
-    display ? fmt.quantity(display[key]) : { primary: withUnit(fmt, quantities[key], uomSymbol) };
-  return {
-    onHand: label('onHand'),
-    safetyStock: label('safetyStock'),
-    reorderPoint: label('reorderPoint'),
-    maxStock: label('maxStock'),
-  };
+// The bar's scale: a little past the maximum stock, or past where the stock lands with what is on order when that is
+// higher; with no maximum yet, well past the reorder point
+export function barPosition(levels: StockLevels, extent: number): BarPosition {
+  const reach = levels.maxStock ?? (levels.reorderPoint ?? 0) * UNSET_MAX_REACH;
+  const scale = Math.max(reach, extent, 1) * SCALE_HEADROOM;
+  return (quantity) => Math.min((Math.max(quantity, 0) / scale) * 100, 100);
 }
 
-// The bar's scale: it runs a little past the maximum stock, or past the stock on hand when that is higher
-export function barPosition(maxStock: number, onHand: number): BarPosition {
-  const scale = Math.max(maxStock, onHand, 1) * SCALE_HEADROOM;
-  return (quantity) => Math.min((quantity / scale) * 100, 100);
+// The levels that are set, each at its notch; levels set at the same quantity share one notch, named together
+export function levelMarks(levels: StockLevels, position: BarPosition): LevelMark[] {
+  const marks: LevelMark[] = [];
+  for (const level of LEVELS) {
+    const quantity = levels[level.key];
+    if (quantity === null || quantity <= 0) continue;
+    const same = marks.find((mark) => mark.quantity === quantity);
+    if (same) {
+      same.keys.push(level.key);
+      same.name = `${same.name} = ${level.name}`;
+      same.label = `${same.label} and ${level.label.toLowerCase()}`;
+      same.isKey ||= level.key === 'reorderPoint';
+      continue;
+    }
+    marks.push({
+      keys: [level.key],
+      name: level.name,
+      label: level.label,
+      quantity,
+      at: position(quantity),
+      isKey: level.key === 'reorderPoint',
+    });
+  }
+  return marks;
 }
 
-// The zones the levels mark out along the bar, each named by the stock status it gives; empty zones are left out
-export function stockZones({ safetyStock, reorderPoint, maxStock }: StockLevels): StockZone[] {
-  const zones: StockZone[] = [
-    { status: StockStatusValues.BELOW_SAFETY_STOCK, from: 0, to: safetyStock, toLevel: 'safetyStock' },
-    {
-      status: StockStatusValues.REORDER,
-      from: safetyStock,
-      to: reorderPoint,
-      fromLevel: 'safetyStock',
-      toLevel: 'reorderPoint',
-    },
-    {
-      status: StockStatusValues.HEALTHY,
-      from: reorderPoint,
-      to: maxStock,
-      fromLevel: 'reorderPoint',
-      toLevel: 'maxStock',
-    },
-    { status: StockStatusValues.OVER_MAX, from: maxStock, to: Number.POSITIVE_INFINITY, fromLevel: 'maxStock' },
-  ];
-  return zones.filter((zone) => zone.to > zone.from);
-}
-
-// Where a label hangs from its mark: from its start near the left end, its end near the right end, else its middle
+// Where a label hangs from its notch: from its start near the left end, its end near the right end, else its middle
 function anchorAt(at: number): LabelAnchor {
-  if (at < 4) return 'start';
-  if (at > 96) return 'end';
+  if (at < 6) return 'start';
+  if (at > 88) return 'end';
   return 'center';
 }
 
-// The levels that are set, each at its mark and on the row its label fits: below the bar unless it would run into the
-// label before it there, then above; a label that would run past either end of the bar moves in just far enough. Label
-// widths are the rendered ones, keyed by level name
-export function placeLevels(
-  { safetyStock, reorderPoint, maxStock }: StockLevels,
-  position: BarPosition,
-  barWidth: number,
-  labelWidths: Record<string, number>,
-): PlacedLevel[] {
-  const lastRight: Record<LabelRow, number> = { above: Number.NEGATIVE_INFINITY, below: Number.NEGATIVE_INFINITY };
-  const levels: Pick<PlacedLevel, 'key' | 'name' | 'label' | 'quantity'>[] = [
-    { key: 'safetyStock', name: 'Safety', label: 'Safety stock', quantity: safetyStock },
-    { key: 'reorderPoint', name: 'Reorder', label: 'Reorder point', quantity: reorderPoint },
-    { key: 'maxStock', name: 'Max', label: 'Maximum stock', quantity: maxStock },
-  ];
-  return levels
-    .filter((level) => level.quantity > 0)
-    .map((level) => {
-      const at = position(level.quantity);
-      const anchor = anchorAt(at);
-      const width = labelWidths[level.name] ?? 0;
-      const natural = (at / 100) * barWidth - width * ANCHOR_SHARE[anchor];
-      const left = barWidth > 0 ? Math.max(0, Math.min(natural, barWidth - width)) : natural;
-      const row: LabelRow = left >= lastRight.below + LABEL_GAP_PX ? 'below' : 'above';
-      lastRight[row] = left + width;
-      return { ...level, at, anchor, shift: left - natural, row };
-    });
+// Each notch's label on the ruler, kept within the bar; placed by priority, a label that would run into one already
+// placed is hidden — its notch's tooltip still names it. Label widths are the rendered ones, keyed by name
+export function placeLabels(marks: LevelMark[], barWidth: number, labelWidths: Record<string, number>): PlacedLabel[] {
+  const placed: { left: number; right: number }[] = [];
+  const priority = (mark: LevelMark) => Math.min(...mark.keys.map((key) => LABEL_PRIORITY.indexOf(key)));
+  const byPriority = [...marks].sort((a, b) => priority(a) - priority(b));
+  const result = new Map<LevelMark, PlacedLabel>();
+  for (const mark of byPriority) {
+    const anchor = anchorAt(mark.at);
+    const width = labelWidths[mark.name] ?? 0;
+    const natural = (mark.at / 100) * barWidth - width * ANCHOR_SHARE[anchor];
+    const left = barWidth > 0 ? Math.max(0, Math.min(natural, barWidth - width)) : natural;
+    const right = left + width;
+    const hidden = placed.some((other) => left < other.right + LABEL_GAP_PX && right + LABEL_GAP_PX > other.left);
+    if (!hidden) placed.push({ left, right });
+    result.set(mark, { ...mark, anchor, shift: left - natural, hidden });
+  }
+  return marks.map((mark) => result.get(mark) as PlacedLabel);
 }

@@ -54,4 +54,39 @@ export class SiteStockDisplayResponseDto {
     description: 'Each location holding the stock, largest first',
   })
   locations: SiteStockLocationDisplayResponseDto[];
+
+  @ApiProperty({
+    type: DisplayUomQuantityResponseDto,
+    nullable: true,
+    description: 'Open on purchase orders and not yet received; null where the site does not carry the item',
+  })
+  onPo: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({
+    type: DisplayUomQuantityResponseDto,
+    nullable: true,
+    description: "Still only requested on the site's open purchases; null where the site does not carry the item",
+  })
+  requested: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({
+    type: DisplayUomQuantityResponseDto,
+    nullable: true,
+    description: 'On purchase orders and requested together; null where the site does not carry the item',
+  })
+  onOrder: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({
+    type: DisplayUomQuantityResponseDto,
+    nullable: true,
+    description: 'Where the stock lands once everything on order arrives; null where the site does not carry the item',
+  })
+  withOrders: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({
+    type: DisplayUomQuantityResponseDto,
+    nullable: true,
+    description: 'How much more reaches the maximum once everything on order arrives, never below 0; null without one',
+  })
+  upToMax: DisplayUomQuantityResponseDto | null;
 }

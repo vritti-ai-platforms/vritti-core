@@ -73,8 +73,15 @@ export class SiteStockTableRowDto extends SiteInventoryItemResponseDto {
     type: [SiteStockLocationResponseDto],
   })
   locations: SiteStockLocationResponseDto[];
+
+  @ApiProperty({ description: 'Open on purchase orders at the site and not yet received, in the primary unit' })
+  onPoPrimaryQty: number;
+
+  @ApiProperty({ description: "Still only requested on the site's open purchases, in the primary unit" })
+  requestedPrimaryQty: number;
+
   @ApiProperty({
-    description: "On hand and the levels in the item's display unit; a level not set is null",
+    description: "On hand, the levels and what is on order in the item's display unit; a level not set is null",
     type: SiteStockDisplayResponseDto,
   })
   display: SiteStockDisplayResponseDto;

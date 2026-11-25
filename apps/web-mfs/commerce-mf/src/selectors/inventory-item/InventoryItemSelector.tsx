@@ -1,12 +1,13 @@
 import { Select, SelectFilter, type SelectProps } from '@vritti/quantum-ui/Select';
 import { forwardRef, useState } from 'react';
-import { purchasableStatusFilterOptions } from '@/schemas/inventory-items';
+import { purchasableStatusFilterOptions, StockStatusFilterValues } from '@/schemas/inventory-items';
 import { CategoryFilter } from '@/selectors/category';
 import { InventoryItemStockOptionRow } from './InventoryItemStockOptionRow';
 
 export type InventoryItemSelectorProps = SelectProps & {
-  // Lists only the items this site carries, each with its stock and levels there, narrowed by category and status; the
-  // ones it has blocked buying come disabled
+  // Lists only the items this site carries, each with its stock and levels there, narrowed by category and status —
+  // starting at the ones that need a purchase, and never at no status at all; the ones it has blocked buying come
+  // disabled
   atSiteId?: string;
   // Lists only the items this site does not carry yet, the ones that can be added to it
   notAtSiteId?: string;
@@ -22,7 +23,7 @@ const DEFAULT_FIELD_KEYS = { valueKey: 'id', labelKey: 'name', groupIdKey: 'cate
 // Pre-configured Select for inventory item selection with async search, grouped by category
 export const InventoryItemSelector = forwardRef<HTMLButtonElement, InventoryItemSelectorProps>(
   ({ fieldKeys, atSiteId, notAtSiteId, notOnPurchaseId, supplierId, params, ...props }, ref) => {
-    const [stockStatus, setStockStatus] = useState<string[]>([]);
+    const [stockStatus, setStockStatus] = useState<string[]>([StockStatusFilterValues.NEEDS_ORDERING]);
     const [categoryIds, setCategoryIds] = useState<string[]>([]);
     return (
       <Select
@@ -33,7 +34,7 @@ export const InventoryItemSelector = forwardRef<HTMLButtonElement, InventoryItem
         optionsEndpoint="commerce-api/select-api/inventory-items"
         {...(atSiteId
           ? {
-              renderOption: (row) => <InventoryItemStockOptionRow {...row} />,
+              renderOption: (row) => <InventoryItemStockOptionRow {...row} onOtherPurchases={!!notOnPurchaseId} />,
               header: (
                 <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
                   <CategoryFilter
@@ -47,12 +48,16 @@ export const InventoryItemSelector = forwardRef<HTMLButtonElement, InventoryItem
                   <SelectFilter
                     name="stockStatus"
                     label="Status"
-                    placeholder="All"
                     multiple
+                    clearable={false}
                     mode="context"
                     options={purchasableStatusFilterOptions}
                     value={stockStatus}
-                    onChange={(result) => setStockStatus(result ? [result.value].flat().map(String) : [])}
+                    onChange={(result) => {
+                      // Unticking the last status keeps it: the picker always narrows by at least one
+                      const next = result ? [result.value].flat().map(String) : [];
+                      if (next.length > 0) setStockStatus(next);
+                    }}
                   />
                 </div>
               ),

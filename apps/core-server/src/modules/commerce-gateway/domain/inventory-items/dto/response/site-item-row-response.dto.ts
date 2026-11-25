@@ -72,6 +72,13 @@ export class SiteItemRowResponseDto {
 
   @ApiProperty({ type: [SiteStockLocationResponseDto], description: 'The locations holding the stock, largest first' })
   locations: SiteStockLocationResponseDto[];
+
+  @ApiProperty({ description: 'Open on purchase orders at the site and not yet received, in the primary unit' })
+  onPoPrimaryQty: number;
+
+  @ApiProperty({ description: "Still only requested on the site's open purchases, in the primary unit" })
+  requestedPrimaryQty: number;
+
   @ApiProperty({
     type: SiteStockDisplayResponseDto,
     description: "On hand and the levels in the item's display unit; each null when not set or not carried",
@@ -94,6 +101,9 @@ export class ItemSiteStockResponseDto {
   @ApiProperty({ type: () => CurrencyAmountDto }) stockValue: CurrencyAmountDto;
   @ApiProperty({ enum: STOCK_STATUSES }) stockStatus: StockStatus;
   @ApiProperty({ type: [SiteStockLocationResponseDto] }) locations: SiteStockLocationResponseDto[];
+  @ApiProperty({ description: 'Open on purchase orders, in the primary unit' }) onPoPrimaryQty: number;
+  @ApiProperty({ description: 'Still only requested on open purchases, in the primary unit' })
+  requestedPrimaryQty: number;
   @ApiProperty({ type: SiteStockDisplayResponseDto }) display: SiteStockDisplayResponseDto;
   @ApiProperty() matchesFilter: boolean;
 }

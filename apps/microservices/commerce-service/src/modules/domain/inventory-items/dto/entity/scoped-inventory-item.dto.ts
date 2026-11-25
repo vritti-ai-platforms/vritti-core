@@ -23,4 +23,6 @@ export type SiteStockTableItemDto = InventoryItemDto & {
   stockStatus: StockStatus | null;
   locations: SiteStockLocationDto[];
   displayUnitRatios: DisplayUnitRatios;
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
 };

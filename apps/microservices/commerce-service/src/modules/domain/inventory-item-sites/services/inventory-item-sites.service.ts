@@ -12,6 +12,7 @@ import {
   ReplenishmentMethodValues,
   SiteItemStatusValues,
   siteStockStatusMatchesSql,
+  stockStatusCondition,
 } from '@/db/schema';
 import type { ItemStockBySiteDto, SiteItemStockDto } from '../dto/entity/item-site-stock.dto';
 import type { BlockSiteItemDto } from '../dto/request/block-site-item.dto';
@@ -20,7 +21,7 @@ import type { BulkSiteItemsDto } from '../dto/request/bulk-site-items.dto';
 import type { ReplenishmentDto } from '../dto/request/replenishment.dto';
 import type { SetSupplierItemsRequiredDto } from '../dto/request/set-supplier-items-required.dto';
 import type { SiteItemRefDto } from '../dto/request/site-item-ref.dto';
-import { InventoryItemSitesDomainRepository } from '../repositories/inventory-item-sites.repository';
+import { InventoryItemSitesDomainRepository, itemSiteStock } from '../repositories/inventory-item-sites.repository';
 
 type Replenishment = Pick<InventoryItemSite, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
 
@@ -31,7 +32,7 @@ export class InventoryItemSitesDomainService {
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     stockStatus: {
       multiExpression: (values, operator) => {
-        const matches = siteStockStatusMatchesSql(values);
+        const matches = siteStockStatusMatchesSql(values, itemSiteStock);
         return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
       },
       type: 'string',
@@ -201,16 +202,10 @@ export class InventoryItemSitesDomainService {
       inventoryItemId,
       FilterProcessor.buildWhere(filters, InventoryItemSitesDomainService.FILTER_FIELD_MAP),
     );
-    const statusCondition = [...(filters.panel ?? []), ...(filters.context ?? [])].find(
-      (condition) => condition.field === 'stockStatus',
-    );
-    const options = statusCondition ? [statusCondition.value].flat().map(String) : [];
-    const excludesOptions =
-      statusCondition?.operator === FilterOperators.IS_NOT_ANY_OF ||
-      statusCondition?.operator === FilterOperators.NOT_EQUALS;
+    const { options, excludes } = stockStatusCondition(filters);
     return {
       rows: rows.map((row) => ({ ...row, stockValue: CurrencyAmountDto.from(row.stockValue, leCurrencyCode) })),
-      sitesNotCarryingMatch: options.length === 0 || excludesOptions !== notAtSiteMatches(options),
+      sitesNotCarryingMatch: options.length === 0 || excludes !== notAtSiteMatches(options),
     };
   }
 

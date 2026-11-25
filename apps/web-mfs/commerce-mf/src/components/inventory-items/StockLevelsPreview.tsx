@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
 import type { InventoryItemUnitsData } from '@/schemas/inventory-item-uom-conversions';
-import type { SiteStockDisplay, StockStatus } from '@/schemas/inventory-items';
+import type { SiteStockDisplay } from '@/schemas/inventory-items';
 import type { ReplenishmentFormData, ReplenishmentMethod } from '@/schemas/site-items';
 import { StockLevelBar } from './stock-level-bar/StockLevelBar';
 
@@ -15,17 +15,16 @@ interface StockLevelsPreviewProps {
   safetyStock: number | null;
   reorderPoint: number | null;
   maxStock: number | null;
-  // Colours the on-hand bar for levels already set; left out for levels still being typed
-  status?: StockStatus;
   uomSymbol: string;
-  // The stock on hand and levels in the item's display unit for levels already set; left out for levels being typed
+  // The stock on hand and levels in the item's display unit, once the item's units have loaded
   display?: SiteStockDisplay;
 }
 
-// An item's stock at a site against its stock levels, drawn on the same bar the stock tables show
-export const StockLevelsPreview: React.FC<StockLevelsPreviewProps> = (props) => (
+// The levels being typed into a form against the item's stock on hand, drawn on the same gauge the stock tables show,
+// with the levels the form still needs faded on its ruler
+const StockLevelsPreview: React.FC<StockLevelsPreviewProps> = (props) => (
   <div className="rounded-lg border bg-muted/30 px-4 pt-3 pb-2">
-    <StockLevelBar {...props} />
+    <StockLevelBar {...props} preview />
   </div>
 );
 
@@ -56,6 +55,11 @@ function previewDisplay(data: InventoryItemUnitsData, quantities: PreviewQuantit
     reorderPointGap: gap(quantities.reorderPoint),
     maxStockGap: gap(quantities.maxStock),
     locations: [],
+    onPo: null,
+    requested: null,
+    onOrder: null,
+    withOrders: null,
+    upToMax: null,
   };
 }
 

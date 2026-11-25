@@ -36,12 +36,17 @@ import {
   itemOnOrderAtSite,
   itemStockAtSite,
   locations,
+  needsOrderingSql,
   purchaseItems,
   purchaseOrderItems,
   type ReplenishmentMethod,
   type SiteItemStatus,
   type SiteStockLocation,
+  type SiteStockStatusSql,
   type StockStatus,
+  siteOnOrder,
+  siteOnOrderByItem,
+  siteOnOrderJoin,
   siteStockByItem,
   siteStockLocations,
   siteStockOnHand,
@@ -49,6 +54,7 @@ import {
   siteStockStatusMatchesSql,
   siteStockValue,
   stockAdjustments,
+  stockStatusReadsOnOrder,
   stockStatusSql,
   stockTransfers,
   supplierItemPrices,
@@ -86,14 +92,32 @@ export type PurchaseCandidateRow = TableRow & {
   requestedPrimaryQty: number;
 };
 
-// A candidate's stock and what is on order for it, at the site of the site item joined beside it; its on hand is a
-// lateral join, read once per row however often the status filter and columns use it
+// A candidate's stock at the site of the site item joined beside it; its on hand is a lateral join, read once per row
+// however often the status filter and columns use it
 const candidateStock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
 const candidateOnHand = itemOnHandAtSite(inventoryItems.id, inventoryItemSites.siteId);
-const candidateOnOrder = itemOnOrderAtSite(inventoryItems.id, inventoryItemSites.siteId);
 
-// A candidate's stock status at the purchase's site — what the candidate table's Status filter matches
-export const purchaseCandidateStockStatus = stockStatusSql(sql`${candidateOnHand.onHand}`);
+// What is on order for each item at the site of the site item joined beside it: per row for the values a page shows,
+// and the whole site's added up once (joined, nothing where no site item is) for the Needs Purchase filter
+const itemSiteOnOrder = itemOnOrderAtSite(inventoryItems.id, inventoryItemSites.siteId);
+const itemSiteOnOrderJoin = {
+  table: siteOnOrderByItem,
+  on: siteOnOrderJoin(inventoryItems.id, inventoryItemSites.siteId),
+};
+
+// A candidate's stock status at the purchase's site and whether it needs ordering — what the candidate table's Status
+// filter matches
+export const purchaseCandidateStock: SiteStockStatusSql = {
+  status: stockStatusSql(sql`${candidateOnHand.onHand}`),
+  needsOrdering: needsOrderingSql(sql`${candidateOnHand.onHand}`, siteOnOrder),
+};
+
+// A master item's stock status at the joined site and whether it needs ordering — what the site stock table's Status
+// filter matches
+export const siteStockTableStock: SiteStockStatusSql = {
+  status: siteStockStatus,
+  needsOrdering: needsOrderingSql(siteStockOnHand, siteOnOrder),
+};
 
 export type OrgInventoryItemCounts = {
   conversionCount: number;
@@ -129,6 +153,8 @@ export type SiteStockTableRow = TableRow & {
   stockStatus: StockStatus | null;
   locations: SiteStockLocation[];
   displayUnitRatios: DisplayUnitRatios;
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
 };
 
 // A UOM's family: the base unit it converts to, or itself when it is a base unit
@@ -245,7 +271,14 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     const stockStatus = stockStatusSql(stock.onHand);
     if (options?.atSiteId) {
       conditions.push(eq(inventoryItemSites.siteId, options.atSiteId));
-      if (options.stockStatus?.length) conditions.push(siteStockStatusMatchesSql(options.stockStatus, stockStatus));
+      if (options.stockStatus?.length) {
+        conditions.push(
+          siteStockStatusMatchesSql(options.stockStatus, {
+            status: stockStatus,
+            needsOrdering: needsOrderingSql(stock.onHand, siteOnOrder),
+          }),
+        );
+      }
     }
 
     const supplied = options?.supplier ? hasSupplierItem(options.supplier.supplierId, inventoryItems.id) : undefined;
@@ -287,6 +320,9 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
                 on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
                 type: 'inner' as const,
               },
+              ...(options.stockStatus && stockStatusReadsOnOrder(options.stockStatus)
+                ? [{ ...itemSiteOnOrderJoin, type: 'left' as const }]
+                : []),
             ]
           : []),
       ],
@@ -308,6 +344,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
               stockValue: stock.value,
               locations: stock.locations,
               displayUnitRatios: displayUnitRatios(),
+              onPoPrimaryQty: itemSiteOnOrder.onPo,
+              requestedPrimaryQty: itemSiteOnOrder.requested,
             }
           : {}),
         ...(options?.atSiteId && options.supplier && supplied
@@ -567,6 +605,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // Every master item with how the site carries it, when it does, the stock the site holds of it by location and its
   // stock status; RLS narrows the site items and quants to the request's site
   async findForSiteStockTable(options: {
+    // Whether the filter reads what is on order, which joins the site's on-order totals
+    withOnOrder: boolean;
     where?: SQL;
     orderBy: SQL[];
     limit: number;
@@ -587,6 +627,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         stockStatus: siteStockStatus,
         locations: siteStockLocations,
         displayUnitRatios: displayUnitRatios(),
+        onPoPrimaryQty: itemSiteOnOrder.onPo,
+        requestedPrimaryQty: itemSiteOnOrder.requested,
       },
       leftJoins: [
         {
@@ -594,6 +636,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
         },
         { table: siteStockByItem, on: eq(siteStockByItem.inventoryItemId, inventoryItems.id) },
+        ...(options.withOnOrder ? [itemSiteOnOrderJoin] : []),
       ],
       where: options.where,
       orderBy: options.orderBy,
@@ -606,7 +649,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // stock and levels there and what is already on order for it, filtered and ordered by already-built clauses
   findPurchaseCandidates(
     scope: PurchaseCandidateScope,
-    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+    options: { withOnOrder: boolean; where?: SQL; orderBy: SQL[]; limit: number; offset: number },
   ): Promise<{ result: PurchaseCandidateRow[]; count: number }> {
     return this.findAllAndCount<PurchaseCandidateRow>({
       select: {
@@ -619,16 +662,17 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         maxStock: inventoryItemSites.maxStock,
         onHand: sql<number>`${candidateOnHand.onHand}`.mapWith(Number),
         stockValue: sql<bigint>`${candidateStock.value}`.mapWith(BigInt),
-        stockStatus: purchaseCandidateStockStatus,
+        stockStatus: purchaseCandidateStock.status,
         locations: candidateStock.locations,
         displayUnitRatios: displayUnitRatios(),
-        onPoPrimaryQty: candidateOnOrder.onPo,
-        requestedPrimaryQty: candidateOnOrder.requested,
+        onPoPrimaryQty: itemSiteOnOrder.onPo,
+        requestedPrimaryQty: itemSiteOnOrder.requested,
       },
       innerJoins: [
         { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id) },
         { table: candidateOnHand, on: undefined, lateral: true },
       ],
+      leftJoins: options.withOnOrder ? [itemSiteOnOrderJoin] : [],
       where: and(this.candidateScope(scope), options.where),
       orderBy: options.orderBy,
       limit: options.limit,

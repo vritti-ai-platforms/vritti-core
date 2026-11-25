@@ -90,7 +90,7 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
     // 900 − 195 − 300 = 405 short → 40 whole strips = 400 tablets, never past the maximum
     await expect(fillOf(candidate({ onHand: 195 }))).resolves.toMatchObject({
       upToMaxPrimaryQty: 405,
-      onOrderPrimaryQty: 300,
+      onPoPrimaryQty: 300,
       fillPrimaryQty: 400,
     });
   });

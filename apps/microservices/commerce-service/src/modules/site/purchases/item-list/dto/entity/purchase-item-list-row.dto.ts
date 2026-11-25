@@ -43,6 +43,8 @@ export class PurchaseItemListStockDto {
   safetyStock: number | null;
   maxStock: number | null;
   locations: SiteStockLocation[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
   display: SiteStockDisplayDto;
 }
 

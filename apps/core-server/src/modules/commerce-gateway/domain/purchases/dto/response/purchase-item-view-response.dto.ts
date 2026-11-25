@@ -199,4 +199,11 @@ export class PurchaseItemDocumentTableResponseDto extends TableResponseDto<Purch
   declare activeViewId: string | null;
 }
 
-export class PurchaseItemSiteStockResponseDto extends OmitType(ItemSiteStockResponseDto, ['matchesFilter'] as const) {}
+export class PurchaseItemSiteStockResponseDto extends OmitType(ItemSiteStockResponseDto, ['matchesFilter'] as const) {
+  @ApiProperty({
+    description:
+      "What this purchase still has requested of the item at the site, in primary units — its quantity not yet on a PO. requestedPrimaryQty and the display's requested and withOrders are other purchases' alone",
+    example: 4,
+  })
+  thisPurchasePrimaryQty: number;
+}
