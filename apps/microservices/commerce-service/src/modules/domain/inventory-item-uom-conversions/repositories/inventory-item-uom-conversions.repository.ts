@@ -9,6 +9,9 @@ import {
   uom,
 } from '@/db/schema';
 
+// An item's primary unit: what its conversions are counted in, and whether it takes decimals
+export type PrimaryUnit = { id: string; symbol: string; allowDecimal: boolean };
+
 export type ConversionWithUom = InventoryItemUomConversion & {
   uomName: string;
   uomSymbol: string;
@@ -78,14 +81,15 @@ export class InventoryItemUomConversionsDomainRepository extends PrimaryBaseRepo
     return this.model.findFirst({ where: { inventoryItemId, uomId } });
   }
 
-  // Returns the primary UOM ID for a given inventory item
-  async findInventoryItemPrimaryUomId(inventoryItemId: string): Promise<string | undefined> {
+  // Returns the primary unit of a given inventory item, with its symbol and whether it takes decimals
+  async findInventoryItemPrimaryUom(inventoryItemId: string): Promise<PrimaryUnit | undefined> {
     const [row] = await this.db
-      .select({ uomId: inventoryItems.uomId })
+      .select({ id: uom.id, symbol: uom.symbol, allowDecimal: uom.allowDecimal })
       .from(inventoryItems)
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
       .where(eq(inventoryItems.id, inventoryItemId))
       .limit(1);
-    return row?.uomId;
+    return row;
   }
 
   // Returns the unit an inventory item is displayed in

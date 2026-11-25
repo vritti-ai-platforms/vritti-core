@@ -7,9 +7,9 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useUpdateInventoryItemUomConversion } from '@/hooks/organization/inventory-items';
 import {
+  buildUpdateInventoryItemUomConversionSchema,
   type InventoryItemUomConversionData,
   type UpdateInventoryItemUomConversionFormData,
-  updateInventoryItemUomConversionSchema,
 } from '@/schemas/inventory-item-uom-conversions';
 import { BASE_MEASURE_SYMBOLS, MeasureValues, pickMeasureFigures } from '@/schemas/measures';
 
@@ -17,6 +17,8 @@ interface EditUomConversionFormProps {
   inventoryItemId: string;
   conversion: InventoryItemUomConversionData;
   itemUomSymbol: string;
+  // Whether the item's primary unit takes decimals, so a unit may hold a fraction of it
+  itemUomAllowDecimal: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -25,12 +27,13 @@ export const EditUomConversionForm: React.FC<EditUomConversionFormProps> = ({
   inventoryItemId,
   conversion,
   itemUomSymbol,
+  itemUomAllowDecimal,
   onSuccess,
   onCancel,
 }) => {
   const uomSymbol = conversion.uomSymbol;
   const form = useForm<UpdateInventoryItemUomConversionFormData>({
-    resolver: zodResolver(updateInventoryItemUomConversionSchema),
+    resolver: zodResolver(buildUpdateInventoryItemUomConversionSchema(itemUomAllowDecimal)),
     defaultValues: {
       primaryUomQty: conversion.primaryUomQty,
       uomQty: conversion.uomQty,

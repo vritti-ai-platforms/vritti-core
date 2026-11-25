@@ -22,9 +22,15 @@ interface UomConversionsTabProps {
   inventoryItemId: string;
   itemUomId: string;
   itemUomSymbol: string;
+  itemUomAllowDecimal: boolean;
 }
 
-export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({ inventoryItemId, itemUomId, itemUomSymbol }) => {
+export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
+  inventoryItemId,
+  itemUomId,
+  itemUomSymbol,
+  itemUomAllowDecimal,
+}) => {
   const queryClient = useQueryClient();
   const addDialog = useDialog();
   const inventoryItemUomConversionsTableQuery = useInventoryItemUomConversionsTable(inventoryItemId);
@@ -89,6 +95,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({ inventoryI
                       inventoryItemId={inventoryItemId}
                       conversion={row.original}
                       itemUomSymbol={itemUomSymbol}
+                      itemUomAllowDecimal={itemUomAllowDecimal}
                       onSuccess={close}
                       onCancel={close}
                     />
@@ -120,7 +127,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({ inventoryI
         enableHiding: false,
       },
     ],
-    [inventoryItemId, itemUomSymbol, deleteMutation.mutate],
+    [inventoryItemId, itemUomSymbol, itemUomAllowDecimal, deleteMutation.mutate],
   );
 
   const inventoryItemUomConversionsTable = useDataTable({
@@ -179,6 +186,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({ inventoryI
             inventoryItemId={inventoryItemId}
             itemUomId={itemUomId}
             itemUomSymbol={itemUomSymbol}
+            itemUomAllowDecimal={itemUomAllowDecimal}
             onSuccess={close}
             onCancel={close}
           />

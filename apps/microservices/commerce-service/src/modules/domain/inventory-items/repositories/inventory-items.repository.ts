@@ -23,6 +23,7 @@ import {
   displayUnitRatios,
   hasSupplierItem,
   type InventoryItem,
+  inexactConversion,
   inventoryItemLedger,
   inventoryItemLocations,
   inventoryItemLots,
@@ -750,6 +751,19 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       stockTransfers: Number(transferResult[0]?.count ?? 0),
       purchaseOrderItems: Number(poResult[0]?.count ?? 0),
     };
+  }
+
+  // Returns the symbols of the item's units whose conversions would not come exactly to the given primary unit: to 3
+  // decimals, or to a whole number of it where it takes no decimals
+  async findInexactConversionSymbols(id: string, primaryUomId: string): Promise<string[]> {
+    const primaryUom = alias(uom, 'primary_uom');
+    const rows = await this.db
+      .select({ symbol: uom.symbol })
+      .from(inventoryItemUomConversions)
+      .innerJoin(uom, eq(uom.id, inventoryItemUomConversions.uomId))
+      .innerJoin(primaryUom, eq(primaryUom.id, primaryUomId))
+      .where(and(eq(inventoryItemUomConversions.inventoryItemId, id), inexactConversion(primaryUom.allowDecimal)));
+    return rows.map((row) => row.symbol);
   }
 
   // The items the purchase's site carries that the purchase does not hold yet, read with the joined site item

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -20,7 +21,10 @@ interface PackMeasures {
 }
 
 import { InventoryItemUomConversionDto } from '../dto/entity/inventory-item-uom-conversion.dto';
-import { InventoryItemUomConversionsDomainRepository } from '../repositories/inventory-item-uom-conversions.repository';
+import {
+  InventoryItemUomConversionsDomainRepository,
+  type PrimaryUnit,
+} from '../repositories/inventory-item-uom-conversions.repository';
 
 @Injectable()
 export class InventoryItemUomConversionsDomainService {
@@ -48,9 +52,9 @@ export class InventoryItemUomConversionsDomainService {
       });
     }
 
-    const inventoryItemPrimaryUomId = await this.repository.findInventoryItemPrimaryUomId(inventoryItemId);
-    if (!inventoryItemPrimaryUomId) throw new NotFoundException('Inventory item not found.');
-    if (inventoryItemPrimaryUomId === dto.uomId) {
+    const primaryUnit = await this.repository.findInventoryItemPrimaryUom(inventoryItemId);
+    if (!primaryUnit) throw new NotFoundException('Inventory item not found.');
+    if (primaryUnit.id === dto.uomId) {
       throw new ValidationException({
         detail:
           "An inventory item's primary UOM cannot have a per-inventory-item conversion (it would be 1:1 with itself).",
@@ -59,6 +63,7 @@ export class InventoryItemUomConversionsDomainService {
     }
 
     validateConversionPair(dto);
+    validateExactSize(dto, uomContext.symbol, primaryUnit);
 
     const existing = await this.repository.findByInventoryItemAndUom(inventoryItemId, dto.uomId);
     if (existing) {
@@ -99,6 +104,9 @@ export class InventoryItemUomConversionsDomainService {
     if (!existing) throw new NotFoundException('UOM conversion not found.');
 
     validateConversionPair(dto);
+    const primaryUnit = await this.repository.findInventoryItemPrimaryUom(existing.inventoryItemId);
+    if (!primaryUnit) throw new NotFoundException('Inventory item not found.');
+    validateExactSize(dto, existing.uomSymbol, primaryUnit);
 
     await this.repository.update(id, {
       primaryUomQty: dto.primaryUomQty,
@@ -190,4 +198,16 @@ function validateConversionPair(pair: ConversionPair): void {
       detail: 'One side of the ratio must be 1 (e.g. 1:10 or 50:1).',
     });
   }
+}
+
+// Validates that one of the unit comes to the primary unit exactly at the 3 places quantities keep, and to a whole
+// number of it where the primary unit takes no decimals (3 strip = 1 tab would hold a third of a tablet each)
+function validateExactSize(pair: ConversionPair, unitSymbol: string, primaryUnit: PrimaryUnit): void {
+  const size = new Decimal(pair.primaryUomQty).dividedBy(pair.uomQty);
+  if (primaryUnit.allowDecimal ? size.toDecimalPlaces(3).eq(size) : size.isInteger()) return;
+  const exactness = primaryUnit.allowDecimal ? 'an exact amount to 3 decimals' : 'a whole number';
+  throw new ValidationException({
+    detail: `1 ${unitSymbol} must come to ${exactness} of ${primaryUnit.symbol}; ${pair.uomQty} ${unitSymbol} = ${pair.primaryUomQty} ${primaryUnit.symbol} makes it ${size.toDecimalPlaces(6).toString()}.`,
+    errors: [{ field: 'uomQty', message: `1 ${unitSymbol} must be ${exactness} of ${primaryUnit.symbol}` }],
+  });
 }

@@ -12,7 +12,14 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import { inventoryItems, inventoryItemUomConversions, supplierItems, type Uom, uom } from '@/db/schema';
+import {
+  inexactConversion,
+  inventoryItems,
+  inventoryItemUomConversions,
+  supplierItems,
+  type Uom,
+  uom,
+} from '@/db/schema';
 
 export type UomWithBase = Uom & { baseUnitSymbol: string | null };
 
@@ -107,6 +114,17 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
   // Returns all derived units for a given base unit
   async findDerivedUnits(baseUnitId: string): Promise<Uom[]> {
     return this.db.select().from(uom).where(eq(uom.baseUnitId, baseUnitId)).orderBy(uom.name);
+  }
+
+  // Counts the items counted in the unit whose conversions would no longer come to it exactly were it to take no
+  // decimals: units that hold a fraction of it
+  async countItemsWithFractionalConversions(id: string): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(distinct ${inventoryItems.id})` })
+      .from(inventoryItemUomConversions)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
+      .where(and(eq(inventoryItems.uomId, id), inexactConversion(false)));
+    return Number(row?.count ?? 0);
   }
 
   // Returns a set of UOM IDs that have at least one reference (cannot be deleted)

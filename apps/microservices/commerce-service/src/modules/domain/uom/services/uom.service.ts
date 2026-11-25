@@ -72,6 +72,18 @@ export class UomDomainService {
     const existing = await this.uomRepository.findById(id);
     if (!existing) throw new NotFoundException('Unit of measure not found.');
     if (data.baseUnitId) await this.validateBaseUnitId(data.baseUnitId, id);
+    if (data.allowDecimal === false && existing.allowDecimal) {
+      const items = await this.uomRepository.countItemsWithFractionalConversions(id);
+      if (items > 0) {
+        throw new ConflictException({
+          label: 'Fractional Conversions',
+          detail: `${existing.symbol} must keep taking decimals while units hold a fraction of it, on ${pluralize('item', items, true)} counted in it. Update those conversions first.`,
+          errors: [
+            { field: 'allowDecimal', message: `${pluralize('item', items, true)} need decimals of ${existing.symbol}` },
+          ],
+        });
+      }
+    }
 
     if (data.symbol && data.symbol !== existing.symbol) {
       const dup = await this.uomRepository.findBySymbol(data.symbol);
