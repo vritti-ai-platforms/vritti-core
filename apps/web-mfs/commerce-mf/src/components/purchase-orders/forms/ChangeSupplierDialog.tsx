@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
@@ -42,7 +43,7 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
     const codes = option?.additionals?.currencyCodes;
     const defaultCode = option?.additionals?.currencyCode;
     const keepsCurrency = Array.isArray(codes) && codes.includes(purchaseOrder.currencyCode);
-    const nextCurrency = keepsCurrency || typeof defaultCode !== 'string' ? purchaseOrder.currencyCode : defaultCode;
+    const nextCurrency = keepsCurrency || !isCurrencyCode(defaultCode) ? purchaseOrder.currencyCode : defaultCode;
     const needsRate = nextCurrency !== purchaseOrder.currencyCode && nextCurrency !== leCurrencyCode;
     form.setValue('rateCurrency', needsRate ? nextCurrency : undefined);
     form.resetField('exchangeRate');

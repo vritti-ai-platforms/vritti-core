@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -16,7 +17,7 @@ interface SetListingPriceDialogProps {
   binding: CatalogsBinding;
   catalogId: string;
   listing: CatalogListingData;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   onSuccess: () => void;
   onCancel: () => void;
 }

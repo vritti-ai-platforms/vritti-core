@@ -1,5 +1,6 @@
 import type { ChartEmptyState } from '@vritti/quantum-ui/Chart';
 import type { ContextStateInstance } from '@vritti/quantum-ui/ContextBar';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { addMonths, format, parseISO, subMonths } from '@vritti/quantum-ui/date-fns';
 import type { LineChartSelection } from '@vritti/quantum-ui/LineChart';
 import type {
@@ -166,7 +167,7 @@ function selectPriceLines<TLine extends { id: string; label: string; windows: Pa
   };
 }
 
-export type ItemPriceHistorySelection = LineChartSelection<PriceHistoryLine> & { currency: string };
+export type ItemPriceHistorySelection = LineChartSelection<PriceHistoryLine> & { currency: CurrencyCode | null };
 
 // An inventory item's price history as a chart: a line per supplier item over the context's window
 export function selectItemPriceHistory(
@@ -174,11 +175,11 @@ export function selectItemPriceHistory(
   context: ContextStateInstance,
   today: string,
 ): ItemPriceHistorySelection {
-  return { ...selectPriceLines(data.lines, contextPriceRange(context, today), today), currency: data.currency ?? '' };
+  return { ...selectPriceLines(data.lines, contextPriceRange(context, today), today), currency: data.currency };
 }
 
 export type SitePriceLine = SitePriceHistory & { id: string; label: string };
-export type SitePriceHistorySelection = LineChartSelection<SitePriceLine> & { currency: string };
+export type SitePriceHistorySelection = LineChartSelection<SitePriceLine> & { currency: CurrencyCode | null };
 
 // A supplier item's price history as a chart: a line per site, by site name, over the context's window
 export function selectSitePriceHistory(
@@ -189,5 +190,5 @@ export function selectSitePriceHistory(
   const lines = data.sites
     .map((site) => ({ ...site, id: site.siteId, label: site.siteName }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  return { ...selectPriceLines(lines, contextPriceRange(context, today), today), currency: data.currency ?? '' };
+  return { ...selectPriceLines(lines, contextPriceRange(context, today), today), currency: data.currency };
 }

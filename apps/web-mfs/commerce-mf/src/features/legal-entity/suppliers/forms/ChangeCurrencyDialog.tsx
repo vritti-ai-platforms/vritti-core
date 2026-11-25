@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -11,8 +12,8 @@ import { CurrencySelector } from '@/selectors/currency';
 
 interface ChangeCurrencyDialogProps {
   supplierId: string;
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
   onSuccess: () => void;
   onCancel: () => void;
 }

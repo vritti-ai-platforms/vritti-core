@@ -1,14 +1,21 @@
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
-import { PRIMARY_UNIT_PLACEHOLDER, type QuantityUnit, unitSize } from '@vritti/quantum-ui/QuantityField';
+import {
+  PRIMARY_UNIT_PLACEHOLDER,
+  type QuantityUnit,
+  quantityPlaceholder,
+  takesDecimals,
+  unitSize,
+} from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { paidQtyToCover } from '@/utils/freeQty';
 import type { GoodsReceiptStatus } from './goods-receipts';
 import type { InboundDeliverySource, InboundDeliveryStatus } from './inbound-deliveries';
 import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
-import type { SiteStockData, SiteStockDisplay, SiteStockTableItemData } from './inventory-items';
+import type { SiteStockData, SiteStockTableItemData } from './inventory-items';
 import {
   enforceSchemeRatio,
   type PurchaseOrderInvoiceStatus,
@@ -433,7 +440,7 @@ export interface PurchaseItemListRow {
   supplierId: string | null;
   supplierName: string | null;
   purchaseType: PurchaseType | null;
-  currencyCode: string | null;
+  currencyCode: CurrencyCode | null;
   state: PurchaseAllocationState;
   poNumbers: string[];
   released: boolean;
@@ -496,7 +503,7 @@ export interface PurchaseSupplierPurchaseOrder {
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
   invoiceStatus: PurchaseOrderInvoiceStatus;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }
 
 export interface PurchaseSupplierDelivery {
@@ -583,7 +590,7 @@ export interface PurchaseQuotation {
   isPosted: boolean;
   validFrom: string;
   validTo: string | null;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   pricedItemCount: number;
   itemCount: number;
 }
@@ -844,7 +851,7 @@ export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
 export interface PurchaseReleaseDraft {
   supplierId: string;
   supplierName: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   purchaseOrderId: string | null;
   poNumber: string | null;
   isNew: boolean;
@@ -860,7 +867,7 @@ export interface PurchaseReleaseBlocker {
 export interface PurchaseReleasePreview {
   drafts: PurchaseReleaseDraft[];
   // The currencies a new draft is made in that need a rate to the legal entity's currency
-  ratesNeeded: string[];
+  ratesNeeded: CurrencyCode[];
   // Items of suppliers received directly: released, they wait for a direct receipt or a Receive with Invoice
   waitingItemIds: string[];
   blockers: PurchaseReleaseBlocker[];
@@ -877,7 +884,7 @@ export interface CreatePurchaseSupplierInvoicePayload {
   invoiceNumber: string;
   invoiceDate: string;
   taxDate?: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate?: number;
   purchaseIds?: string[];
 }
@@ -1048,9 +1055,9 @@ const requiredDate = (message: string) => z.string({ error: message }).min(1, me
 
 // Asks for the rate only when the amounts are in another currency than the legal entity's
 export function requireForeignRate(
-  data: { currencyCode: string; exchangeRate?: number },
+  data: { currencyCode: CurrencyCode; exchangeRate?: number },
   ctx: z.RefinementCtx,
-  leCurrencyCode: string,
+  leCurrencyCode: CurrencyCode,
 ) {
   if (data.currencyCode === leCurrencyCode || data.exchangeRate != null) return;
   ctx.addIssue({ code: 'custom', path: ['exchangeRate'], message: 'Exchange rate is required' });
@@ -1059,7 +1066,7 @@ export function requireForeignRate(
 // One rate to the legal entity's currency per foreign currency a release or a receipt orders in
 export const purchaseExchangeRatesShape = z.array(
   z.object({
-    currencyCode: z.string(),
+    currencyCode: zodCurrencyCode(),
     rate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
   }),
 );
@@ -1075,7 +1082,7 @@ export const purchaseCloseReasonSchema = z.object({
 export type PurchaseCloseReasonFormData = z.infer<typeof purchaseCloseReasonSchema>;
 
 // The supplier invoice header of a supplier; the exchange rate is asked only for a currency other than the legal entity's
-export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: string }) {
+export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
   return z
     .object({
       supplierId: z.uuid('Supplier is required'),
@@ -1086,7 +1093,7 @@ export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurre
         .max(100, 'Invoice number must be at most 100 characters'),
       invoiceDate: requiredDate('Invoice date is required'),
       taxDate: requiredDate('Tax date is required'),
-      currencyCode: z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required'),
+      currencyCode: zodCurrencyCode('Currency is required'),
       exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
     })
     .superRefine((data, ctx) => requireForeignRate(data, ctx, leCurrencyCode));

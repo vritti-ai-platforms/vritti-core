@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
 import { forwardRef } from 'react';
 
@@ -7,7 +8,7 @@ type MrpSource =
 
 export type InventoryItemMrpSelectorProps = SelectProps &
   MrpSource & {
-    currencyCode?: string;
+    currencyCode?: CurrencyCode;
     catalogId?: string;
   };
 

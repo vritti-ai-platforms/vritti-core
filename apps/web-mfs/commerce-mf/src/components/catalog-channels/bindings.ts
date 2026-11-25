@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type {
   CatalogChannelPermissions,
   UseCatalogChannels,
@@ -15,7 +16,7 @@ export interface CatalogChannelsBinding {
   itemsTableSlug: (channelId: string) => string;
   itemsKey: (channelId: string) => readonly unknown[];
   pricesTableSlug: (channelId: string) => string;
-  pricesKey: (channelId: string, currencyCode: string) => readonly unknown[];
+  pricesKey: (channelId: string, currencyCode: CurrencyCode) => readonly unknown[];
 
   useCatalogChannels: UseCatalogChannels;
   useChannelItems: UseChannelItems;

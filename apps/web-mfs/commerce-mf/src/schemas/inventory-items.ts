@@ -1,7 +1,7 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCodeField } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField, zodCurrencyCode } from '@vritti/quantum-ui/zod';
 import type { MeasureFigures } from './measures';
 import {
   type ReplenishmentMethod,
@@ -287,7 +287,7 @@ export const siteItemAdditionalsSchema = itemUnitAdditionalsSchema.extend({
   reorderPoint: z.number().nullable(),
   maxStock: z.number().nullable(),
   stockStatus: z.enum(StockStatusValues),
-  stockValue: z.object({ currency: z.string(), value: z.string() }),
+  stockValue: z.object({ currency: zodCurrencyCode(), value: z.string() }),
   locations: z.array(
     z.object({
       locationId: z.string(),

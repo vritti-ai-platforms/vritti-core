@@ -1,7 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import { type CurrencyCode, type CurrencyValue, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -135,7 +135,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     control: form.control,
     name: ['supplierId', 'currencyCode', 'exchangeRate', 'invoiceDate', 'lines'],
   });
-  const [supplierCurrencies, setSupplierCurrencies] = useState<string[]>([]);
+  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const lastSupplierIdRef = useRef<string | undefined>(pickedSupplierId);
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
   const locationParams = invoiceSiteId ? binding.locationParams?.(invoiceSiteId) : undefined;
@@ -184,12 +184,12 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   const handleSupplierSelect = (option: SelectOption | null) => {
     const codes = option?.additionals?.currencyCodes;
     const defaultCode = option?.additionals?.currencyCode;
-    setSupplierCurrencies(Array.isArray(codes) ? codes.map(String) : []);
+    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
     const nextSupplierId = option ? String(option.value) : undefined;
     const changed = nextSupplierId !== lastSupplierIdRef.current;
     lastSupplierIdRef.current = nextSupplierId;
     if (changed) replaceLines([]);
-    if (typeof defaultCode === 'string' && (changed || !form.getValues('currencyCode'))) {
+    if (isCurrencyCode(defaultCode) && (changed || !form.getValues('currencyCode'))) {
       form.setValue('currencyCode', defaultCode, { shouldValidate: true });
     }
   };

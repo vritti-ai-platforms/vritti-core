@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -45,7 +46,7 @@ export const CreatePurchaseSupplierInvoiceDialog: React.FC<CreatePurchaseSupplie
     resolver: zodResolver(schema),
     defaultValues: { supplierId: supplier?.supplierId, invoiceNumber: '', invoiceDate: today, taxDate: today },
   });
-  const [supplierCurrencies, setSupplierCurrencies] = useState<string[]>([]);
+  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const supplierNameRef = useRef(supplier?.supplierName ?? '');
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
   const invoiceDate = useWatch({ control: form.control, name: 'invoiceDate' });
@@ -70,8 +71,8 @@ export const CreatePurchaseSupplierInvoiceDialog: React.FC<CreatePurchaseSupplie
     const codes = option?.additionals?.currencyCodes;
     const defaultCode = option?.additionals?.currencyCode;
     supplierNameRef.current = option?.label ?? '';
-    setSupplierCurrencies(Array.isArray(codes) ? codes.map(String) : []);
-    if (typeof defaultCode === 'string') form.setValue('currencyCode', defaultCode, { shouldValidate: true });
+    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
+    if (isCurrencyCode(defaultCode)) form.setValue('currencyCode', defaultCode, { shouldValidate: true });
     else form.resetField('currencyCode');
   };
 

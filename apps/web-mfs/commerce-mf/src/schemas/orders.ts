@@ -1,3 +1,4 @@
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
 
@@ -33,7 +34,7 @@ export interface OrderData {
   deliveryCharge: string;
   discountAmount: string;
   totalAmount: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   // A payment landed after the order or its checkout was cancelled
   needsReview: boolean;
   placedAt: string;
@@ -71,7 +72,7 @@ export interface OrderPayment {
   id: string;
   gatewayCode: string;
   method: string | null;
-  amount: { currency: string; value: string };
+  amount: CurrencyValue;
   status: OrderPaymentStatus;
   providerOrderId: string | null;
   providerPaymentId: string | null;

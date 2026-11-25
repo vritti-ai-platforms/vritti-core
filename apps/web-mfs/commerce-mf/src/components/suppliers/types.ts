@@ -1,5 +1,6 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { ChartQueryOptions } from '@vritti/quantum-ui/Chart';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { SuccessResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
@@ -149,7 +150,10 @@ export type UseQuotationCounts = (
 export type QuotationPath = (quotation: Pick<SupplierQuotationData, 'id' | 'quotationNumber'>) => string;
 
 // The supplier's default currency and every currency it trades in, which a quotation is priced in one of
-export type UseSupplierCurrencies = (supplierId: string) => { currencyCode: string; currencyCodes: string[] };
+export type UseSupplierCurrencies = (supplierId: string) => {
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
+};
 export type AddQuotationItemVars = SupplierQuotationItemPayload & { inventoryItemId: string; uomId: string };
 export interface UpdateQuotationItemVars {
   itemId: string;

@@ -1,9 +1,9 @@
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { PurchaseRef } from './purchases';
 
 export const SupplierInvoiceStatusValues = {
@@ -80,7 +80,7 @@ export const supplierInvoiceHoldStatusConfig: Record<
   RESOLVED: { label: 'Resolved', variant: 'success' },
 };
 
-const currencyCodeField = z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required');
+const currencyCodeField = zodCurrencyCode('Currency is required');
 
 const invoiceHeaderFields = {
   invoiceNumber: z
@@ -99,7 +99,7 @@ export function buildCreateSupplierInvoiceSchema({
   leCurrencyCode,
 }: {
   requiresSite: boolean;
-  leCurrencyCode: string;
+  leCurrencyCode: CurrencyCode;
 }) {
   return z
     .object({
@@ -260,7 +260,7 @@ export interface SupplierInvoice {
   invoiceDate: string;
   taxDate: string;
   source: SupplierInvoiceSource;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate: number;
   paymentTermId: string;
   paymentTermName: string | null;
@@ -330,7 +330,7 @@ export interface CreateSupplierInvoicePayload {
   invoiceNumber: string;
   invoiceDate: string;
   taxDate: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate?: number;
   notes: string | null;
 }

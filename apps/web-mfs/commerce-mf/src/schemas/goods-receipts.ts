@@ -1,4 +1,4 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
@@ -115,7 +115,7 @@ export interface GoodsReceiptItemCostRow {
 
 export interface GoodsReceiptItemsCostData {
   rows: GoodsReceiptItemCostRow[];
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   grandTotal: CurrencyValue;
 }
 
@@ -132,7 +132,7 @@ export interface GoodsReceiptItemQuantRow {
 
 export interface GoodsReceiptItemQuantsData {
   rows: GoodsReceiptItemQuantRow[];
-  currencyCode: string | null;
+  currencyCode: CurrencyCode | null;
   grandTotal: CurrencyValue | null;
 }
 

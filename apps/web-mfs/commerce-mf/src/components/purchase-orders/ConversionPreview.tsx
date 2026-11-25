@@ -1,11 +1,11 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { TextField } from '@vritti/quantum-ui/TextField';
 
 interface ConversionPreviewProps {
   price: CurrencyValue | undefined;
-  poCurrencyCode: string;
+  poCurrencyCode: CurrencyCode;
   rate: number | undefined;
 }
 

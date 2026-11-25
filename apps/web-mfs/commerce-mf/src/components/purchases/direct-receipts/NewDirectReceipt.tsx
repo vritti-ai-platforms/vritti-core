@@ -1,6 +1,7 @@
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -122,12 +123,12 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
   const foreignCurrencies = uniq(
     lines
       .map((line) => openLinesById.get(line.allocationId)?.unitPrice.currency)
-      .filter((code): code is string => !!code && code !== leCurrencyCode),
+      .filter((code): code is CurrencyCode => !!code && code !== leCurrencyCode),
   );
   const currencyKey = foreignCurrencies.join(',');
   useEffect(() => {
     const values = form.getValues();
-    const codes = currencyKey ? currencyKey.split(',') : [];
+    const codes = currencyKey ? currencyKey.split(',').filter(isCurrencyCode) : [];
     // A new currency's rate starts empty, which only a reset (taking partial values) can hold
     form.reset(
       {

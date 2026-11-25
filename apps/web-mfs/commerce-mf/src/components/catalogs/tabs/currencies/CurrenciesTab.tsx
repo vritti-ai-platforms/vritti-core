@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
@@ -26,9 +27,9 @@ export const CurrenciesTab: React.FC<CurrenciesTabProps> = ({ binding, catalog }
   const removeMutation = binding.useRemoveCurrency();
 
   // This tab only renders on `…/<catalog>/currencies`, so the currency hangs straight off the URL
-  const openCurrency = (currencyCode: string) => navigate(currencyCode, { relative: 'path' });
+  const openCurrency = (currencyCode: CurrencyCode) => navigate(currencyCode, { relative: 'path' });
 
-  const handleRemove = async (currencyCode: string) => {
+  const handleRemove = async (currencyCode: CurrencyCode) => {
     const ok = await confirm({
       title: `Remove ${currencyCode}?`,
       description: 'This catalog stops offering that currency. Nothing already priced in it is touched.',

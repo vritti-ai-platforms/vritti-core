@@ -1,6 +1,6 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export type SupplierQuotationStatus = 'DRAFT' | 'POSTED';
 
@@ -16,7 +16,7 @@ export const supplierQuotationSchema = z
       .min(1, 'Quotation number is required')
       .max(100),
     quotationDate: z.string({ error: 'Quotation date is required' }).min(1, 'Quotation date is required'),
-    currencyCode: z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required'),
+    currencyCode: zodCurrencyCode('Currency is required'),
     validFrom: z.string({ error: 'Valid from is required' }).min(1, 'Valid from is required'),
     validTo: z.string().nullable().optional(),
     note: z.string().max(500, 'Note must be at most 500 characters'),
@@ -70,7 +70,7 @@ export interface SupplierQuotationData {
   quotationNumber: string;
   quotationDate: string;
   // One of the supplier's currencies; every line's price and MRP is in it
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   validFrom: string;
   validTo: string | null;
   note: string | null;

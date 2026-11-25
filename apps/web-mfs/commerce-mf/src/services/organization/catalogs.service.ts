@@ -1,5 +1,5 @@
 import axios from '@vritti/quantum-ui/axios';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   AddCatalogListingItem,
@@ -87,7 +87,7 @@ export function clearCatalogListingPrice({
 }: {
   catalogId: string;
   listingId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }): Promise<SuccessResponse> {
   return axios
     .delete<SuccessResponse>(`${BASE}/${catalogId}/listings/${listingId}/price`, { params: { currencyCode } })
@@ -105,7 +105,7 @@ export function addCatalogCurrency({
   currencyCode,
 }: {
   catalogId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/${catalogId}/currencies`, { currencyCode }).then((r) => r.data);
 }
@@ -115,7 +115,7 @@ export function removeCatalogCurrency({
   currencyCode,
 }: {
   catalogId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${catalogId}/currencies/${currencyCode}`).then((r) => r.data);
 }
@@ -126,7 +126,7 @@ export function getCatalogCurrencyListingsTable({
   currencyCode,
 }: {
   catalogId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }): Promise<CatalogListingsTableResponse> {
   return axios
     .get<CatalogListingsTableResponse>(`${BASE}/${catalogId}/currencies/${currencyCode}/listings/table`, {
@@ -164,7 +164,7 @@ export function bulkClearCatalogListingPrices({
 }: {
   catalogId: string;
   ids: string[];
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
 }): Promise<SuccessResponse> {
   return axios
     .delete<SuccessResponse>(`${BASE}/${catalogId}/listings/prices`, { data: { ids, currencyCodes } })

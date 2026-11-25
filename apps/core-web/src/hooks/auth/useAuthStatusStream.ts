@@ -2,7 +2,7 @@ import type { AuthStatusResponse } from '@services/user.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearToken, scheduleTokenRefresh, setToken } from '@vritti/quantum-ui/axios';
 import { setOrgCountryCode } from '@vritti/quantum-ui/country';
-import { setWorkspaceCurrency } from '@vritti/quantum-ui/currency';
+import { isCurrencyCode, setWorkspaceCurrency } from '@vritti/quantum-ui/currency';
 import { useSSE } from '@vritti/quantum-ui/hooks';
 import { setWorkspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { useEffect, useRef, useState } from 'react';
@@ -16,13 +16,14 @@ type AuthEvents = {
 function recordWorkspaceSettings({ org, sites = [], legalEntities = [], siteGroups = [] }: AuthStatusResponse) {
   for (const site of sites) {
     setWorkspaceTimeZone(site.id, site.timezone);
-    setWorkspaceCurrency(site.id, site.currencyCode);
+    if (isCurrencyCode(site.currencyCode)) setWorkspaceCurrency(site.id, site.currencyCode);
   }
   for (const le of legalEntities) {
-    setWorkspaceCurrency(le.id, le.currencyCode);
+    if (isCurrencyCode(le.currencyCode)) setWorkspaceCurrency(le.id, le.currencyCode);
   }
   if (!org) return;
   setOrgCountryCode(org.countryCode);
+  if (!isCurrencyCode(org.defaultCurrencyCode)) return;
   setWorkspaceCurrency(org.id, org.defaultCurrencyCode);
   for (const group of siteGroups) {
     setWorkspaceCurrency(group.id, org.defaultCurrencyCode);

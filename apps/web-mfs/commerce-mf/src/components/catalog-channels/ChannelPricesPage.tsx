@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@vritti/quantum-ui/Badge';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { type ColumnDef, CurrencyCell, DataTable, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
@@ -7,7 +8,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Package } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { VariantFacetsLine } from '@/components/VariantFacetsLine';
 import type { ChannelPriceData } from '@/schemas/catalog-channels';
 import { currencyName } from '@/selectors/currency';
@@ -17,10 +18,13 @@ interface ChannelPricesPageProps {
   binding: CatalogChannelsBinding;
 }
 
+interface ChannelCurrencyPricesProps extends ChannelPricesPageProps {
+  currencyCode: CurrencyCode;
+}
+
 // What one channel charges in one currency, and what it holds back from that currency
-export const ChannelPricesPage: React.FC<ChannelPricesPageProps> = ({ binding }) => {
+const ChannelCurrencyPrices: React.FC<ChannelCurrencyPricesProps> = ({ binding, currencyCode }) => {
   const { id: channelId } = useSlugParams('slug');
-  const { currencyCode = '' } = useParams();
   const queryClient = useQueryClient();
 
   const channelPricesQuery = binding.useChannelPrices(channelId, currencyCode);
@@ -157,4 +161,10 @@ export const ChannelPricesPage: React.FC<ChannelPricesPageProps> = ({ binding })
       />
     </div>
   );
+};
+
+export const ChannelPricesPage: React.FC<ChannelPricesPageProps> = ({ binding }) => {
+  const { currencyCode } = useParams();
+  if (!isCurrencyCode(currencyCode)) return <Navigate to=".." relative="path" replace />;
+  return <ChannelCurrencyPrices binding={binding} currencyCode={currencyCode} />;
 };

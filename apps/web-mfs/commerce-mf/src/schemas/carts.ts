@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodNumericField } from '@vritti/quantum-ui/zod';
@@ -36,7 +37,7 @@ export interface CartLineData {
 export type CartItemsTableResponse = TableResponse<CartLineData>;
 
 export interface CartLinesData {
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   items: CartLineData[];
   subtotal: CurrencyAmount;
   itemCount: number;

@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -16,7 +17,7 @@ interface BulkClearPriceDialogProps {
   catalogId: string;
   ids: string[];
   // Set where the view already is one currency — the picker then has nothing to ask
-  currencyCode?: string;
+  currencyCode?: CurrencyCode;
   onSuccess: () => void;
   onCancel: () => void;
 }

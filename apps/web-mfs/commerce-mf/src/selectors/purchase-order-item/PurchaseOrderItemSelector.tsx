@@ -1,3 +1,4 @@
+import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { formatCurrency } from '@vritti/quantum-ui/money';
 import { Select, type SelectOption, type SelectProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
@@ -23,7 +24,7 @@ function defaultTransformLabel(label: string, option: SelectOption): string {
   const baseLabel = label.replace(/\s-\s[^-]+$/, '');
   const uom = typeof option.additionals?.symbol === 'string' ? option.additionals.symbol.trim() : '';
   const rawPrice = option.additionals?.unitPrice;
-  const currencyCode = typeof option.additionals?.currencyCode === 'string' ? option.additionals.currencyCode : null;
+  const currencyCode = isCurrencyCode(option.additionals?.currencyCode) ? option.additionals.currencyCode : null;
   const unitPrice = rawPrice != null && currencyCode != null ? formatCurrency(String(rawPrice), currencyCode) : null;
   if (unitPrice && uom) return `${baseLabel} - ${unitPrice}/${uom}`;
   if (unitPrice) return `${baseLabel} - ${unitPrice}`;

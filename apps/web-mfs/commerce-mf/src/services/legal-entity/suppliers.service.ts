@@ -1,5 +1,5 @@
 import axios from '@vritti/quantum-ui/axios';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   AddSupplierSiteItemPayload,
@@ -23,8 +23,8 @@ import type {
 export interface CreateSupplierPayload {
   partyId: string;
   code: string;
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
   defaultPaymentTermId: string;
   notes?: string;
   purchasingBlocked: boolean;
@@ -249,7 +249,7 @@ export function bulkSetSupplierItemDefaultLeadTime({
 }
 
 export interface ChangeSupplierCurrencyPayload {
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   conversionRate?: number;
 }
 

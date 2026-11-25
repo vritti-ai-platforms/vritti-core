@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import { setChannelItemVisibility } from '@/services/legal-entity/catalog-channels.service';
 
-type Variables = { channelId: string; listingId: string; availableHere: boolean; currencyCode?: string };
+type Variables = { channelId: string; listingId: string; availableHere: boolean; currencyCode?: CurrencyCode };
 
 export function useSetChannelItemVisibility(options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
@@ -25,7 +26,7 @@ interface QuotationItemDialogProps {
   quotationId: string;
   // The site that owns the quotation, whose rules may require the supplier's items; null for a legal entity's
   siteId: string | null;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   // Edits this line; without it the dialog adds a line for an item and unit the quotation does not have yet
   item?: SupplierQuotationItemData;
   onSuccess: () => void;

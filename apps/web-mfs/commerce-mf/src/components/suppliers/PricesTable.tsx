@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { type ColumnDef, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
@@ -18,7 +19,7 @@ interface PricesTableProps {
   itemId: string;
   inventoryItemId: string;
   uomId: string;
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
   siteId?: string;
   addAction: React.ReactNode;
 }
