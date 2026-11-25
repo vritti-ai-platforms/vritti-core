@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -16,13 +17,13 @@ interface BulkSetPriceDialogProps {
   catalogId: string;
   ids: string[];
   // Set where the view already is one currency — the picker then has nothing to ask
-  currencyCode?: string;
+  currencyCode?: CurrencyCode;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
 interface PriceFormProps extends BulkSetPriceDialogProps {
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
 }
 
 // Fetched here rather than handed down: this picker is the only place the catalog's currencies are rendered

@@ -1,6 +1,6 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type PurchaseRef, type PurchaseType, requireForeignRate } from './purchases';
 import type { SupplierInvoiceHold } from './supplier-invoices';
 
@@ -80,7 +80,7 @@ export interface ReceiveWithInvoicePayload {
   invoiceNumber: string;
   invoiceDate: string;
   taxDate?: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate?: number;
   receivedDate: string;
   defaultLocationId: string;
@@ -118,7 +118,7 @@ export interface ReceiveWithInvoiceDetail {
   invoiceNumber: string;
   invoiceDate: string;
   taxDate: string | null;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate: number | null;
   receivedDate: string;
   defaultLocationId: string;
@@ -152,7 +152,7 @@ export interface UpdateReceiveWithInvoiceVars {
 }
 
 const requiredMoney = (message: string) =>
-  zodCurrencyField({ required: message }).pipe(z.object({ currency: z.string(), value: z.string() }));
+  zodCurrencyField({ required: message }).pipe(z.object({ currency: zodCurrencyCode(), value: z.string() }));
 
 const receiveWithInvoiceLineShape = {
   // The open line picked: an allocation's id, or a PO line's
@@ -210,7 +210,7 @@ export type ReceiveWithInvoiceLineFormValues = z.input<ReturnType<typeof buildRe
 export type ReceiveWithInvoiceLineFormData = z.output<ReturnType<typeof buildReceiveWithInvoiceLineSchema>>;
 
 // The supplier invoice header with its lines; the exchange rate is asked only for a currency other than the legal entity's
-export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: string }) {
+export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
   return z
     .object({
       supplierId: z.uuid('Supplier is required'),
@@ -221,7 +221,7 @@ export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCo
         .max(100, 'Invoice number must be at most 100 characters'),
       invoiceDate: z.string({ error: 'Invoice date is required' }).min(1, 'Invoice date is required'),
       taxDate: z.string({ error: 'Tax date is required' }).min(1, 'Tax date is required'),
-      currencyCode: z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required'),
+      currencyCode: zodCurrencyCode('Currency is required'),
       exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
       receivedDate: z.string({ error: 'Received date is required' }).min(1, 'Received date is required'),
       defaultLocationId: z.uuid('Default location is required'),

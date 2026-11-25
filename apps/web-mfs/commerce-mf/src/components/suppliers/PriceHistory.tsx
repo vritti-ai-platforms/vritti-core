@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ChartKey, useChart } from '@vritti/quantum-ui/Chart';
 import { ContextBar, type ContextStateInstance } from '@vritti/quantum-ui/ContextBar';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DateRangeFilter } from '@vritti/quantum-ui/DateRangePicker';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -19,7 +20,7 @@ interface PriceHistoryProps {
   prices: SupplierItemPricesBinding;
   supplierId: string;
   itemId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   siteId?: string;
 }
 

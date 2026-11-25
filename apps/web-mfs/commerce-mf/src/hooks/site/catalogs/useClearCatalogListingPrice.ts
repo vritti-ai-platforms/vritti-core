@@ -1,10 +1,11 @@
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import { clearCatalogListingPrice } from '@/services/site/catalogs.service';
 
-type Variables = { catalogId: string; listingId: string; currencyCode: string };
+type Variables = { catalogId: string; listingId: string; currencyCode: CurrencyCode };
 
 export function useClearCatalogListingPrice(
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, Variables>, 'mutationFn'>,

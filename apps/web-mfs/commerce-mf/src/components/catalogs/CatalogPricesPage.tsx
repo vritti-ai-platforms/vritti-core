@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import {
   type ColumnDef,
   CurrencyCell,
@@ -19,7 +20,7 @@ import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Boxes, Coins, Eraser, Tag } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { VariantFacetsLine } from '@/components/VariantFacetsLine';
 import type { CatalogListingData } from '@/schemas/catalogs';
 import { currencyName } from '@/selectors/currency';
@@ -32,14 +33,17 @@ interface CatalogPricesPageProps {
   binding: CatalogsBinding;
 }
 
+interface CatalogCurrencyPricesProps extends CatalogPricesPageProps {
+  currencyCode: CurrencyCode;
+}
+
 // The table holds one currency, and the backend resolved it to one row per listing: this workspace's own price when it
 // set one, otherwise the price it inherits from a wider workspace
 const resolvedPrice = (listing: CatalogListingData) => listing.prices[0];
 
 // What one catalog charges in one currency — the drill-in behind a card on the Prices tab
-export const CatalogPricesPage: React.FC<CatalogPricesPageProps> = ({ binding }) => {
+const CatalogCurrencyPrices: React.FC<CatalogCurrencyPricesProps> = ({ binding, currencyCode }) => {
   const { id: catalogId, name: catalogName } = useSlugParams('slug');
-  const { currencyCode = '' } = useParams();
   const queryClient = useQueryClient();
 
   const { data: currencies = [], isLoading: currenciesLoading } = binding.useCurrencies(catalogId);
@@ -299,4 +303,10 @@ export const CatalogPricesPage: React.FC<CatalogPricesPageProps> = ({ binding })
       />
     </>
   );
+};
+
+export const CatalogPricesPage: React.FC<CatalogPricesPageProps> = ({ binding }) => {
+  const { currencyCode } = useParams();
+  if (!isCurrencyCode(currencyCode)) return <Navigate to=".." relative="path" replace />;
+  return <CatalogCurrencyPrices binding={binding} currencyCode={currencyCode} />;
 };

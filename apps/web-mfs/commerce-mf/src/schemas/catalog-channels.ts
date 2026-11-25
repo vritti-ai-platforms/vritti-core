@@ -1,4 +1,4 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
 import type { VariantFacet } from './variant-facets';
@@ -110,7 +110,7 @@ export interface ChannelItemData {
   dimensions: VariantFacet[];
   mrp: CurrencyValue | null;
   availableHere: boolean;
-  availableCurrencyCodes: string[];
+  availableCurrencyCodes: CurrencyCode[];
 }
 
 export interface ChannelPriceData {

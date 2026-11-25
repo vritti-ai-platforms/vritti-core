@@ -1,4 +1,4 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 
 export interface ReceiveWithInvoiceTableLine {
@@ -33,7 +33,7 @@ function grossOf(line: ReceiveWithInvoiceTableLine): Decimal {
 }
 
 // A line's total as the invoice computes it: gross less discount plus tax, in the invoice currency
-export function receiveWithInvoiceLineTotal(line: ReceiveWithInvoiceTableLine, currency: string): CurrencyValue {
+export function receiveWithInvoiceLineTotal(line: ReceiveWithInvoiceTableLine, currency: CurrencyCode): CurrencyValue {
   return {
     currency,
     value: grossOf(line).minus(amountOf(line.discountAmount)).plus(amountOf(line.taxAmount)).toFixed(),
@@ -43,7 +43,7 @@ export function receiveWithInvoiceLineTotal(line: ReceiveWithInvoiceTableLine, c
 // The invoice's subtotal, discount, tax and total over its lines, in the invoice currency
 export function receiveWithInvoiceTotals(
   lines: ReceiveWithInvoiceTableLine[],
-  currency: string,
+  currency: CurrencyCode,
 ): ReceiveWithInvoiceTotals {
   const subtotal = lines.reduce((sum, line) => sum.plus(grossOf(line)), new Decimal(0));
   const discount = lines.reduce((sum, line) => sum.plus(amountOf(line.discountAmount)), new Decimal(0));
@@ -57,6 +57,9 @@ export function receiveWithInvoiceTotals(
 }
 
 // An entered amount carried in the invoice currency, or nothing when it is empty or zero
-export function invoiceAmount(amount: CurrencyValue | null | undefined, currency: string): CurrencyValue | undefined {
+export function invoiceAmount(
+  amount: CurrencyValue | null | undefined,
+  currency: CurrencyCode,
+): CurrencyValue | undefined {
   return amount?.value && !amountOf(amount).isZero() ? { currency, value: amount.value } : undefined;
 }

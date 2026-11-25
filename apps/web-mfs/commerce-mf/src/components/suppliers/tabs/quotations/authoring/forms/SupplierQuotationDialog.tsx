@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
@@ -19,8 +20,8 @@ interface SupplierQuotationDialogProps {
   authoring: SupplierQuotationAuthoring;
   supplierId: string;
   // The supplier's default currency and every currency it trades in
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
   // Edits this quotation's header; without it the dialog records a new draft
   quotation?: SupplierQuotationData;
   onSuccess: (quotation?: SupplierQuotationData) => void;

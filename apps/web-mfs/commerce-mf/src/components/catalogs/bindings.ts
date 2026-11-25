@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type {
   CatalogPermissions,
   UseAddCatalogCurrency,
@@ -28,7 +29,7 @@ export interface CatalogsBinding {
   listDescription: string;
   tableKey: readonly unknown[];
   listingsTableKey: (catalogId: string) => readonly unknown[];
-  currencyListingsTableKey: (catalogId: string, currencyCode: string) => readonly unknown[];
+  currencyListingsTableKey: (catalogId: string, currencyCode: CurrencyCode) => readonly unknown[];
   tableSlug: string;
   listingsTableSlug: (catalogId: string) => string;
   pricesTableSlug: (catalogId: string) => string;

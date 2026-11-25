@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Select, type SelectOption } from '@vritti/quantum-ui/Select';
 import { Typography } from '@vritti/quantum-ui/Typography';
@@ -69,7 +70,7 @@ export const VariantsStep: React.FC = () => {
         <Select
           label="Currency"
           value={currencyCode}
-          onChange={(value: unknown) => selectCurrency(String(value ?? ''))}
+          onChange={(value: unknown) => selectCurrency(isCurrencyCode(value) ? value : undefined)}
           options={currencies.map((currency) => ({ value: currency.currencyCode, label: currency.currencyCode }))}
           description="The currency you are pricing in. Only MRPs printed in it can be chosen."
         />

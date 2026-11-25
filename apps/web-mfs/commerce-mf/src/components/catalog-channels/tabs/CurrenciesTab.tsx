@@ -1,4 +1,5 @@
 import { Card } from '@vritti/quantum-ui/Card';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate } from '@vritti/quantum-ui/PermissionGate';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
@@ -20,7 +21,7 @@ export const CurrenciesTab: React.FC<CurrenciesTabProps> = ({ binding, channelId
   const navigate = useNavigate();
 
   // This tab only renders on `…/<channel>/currencies`, so the currency hangs straight off the URL
-  const openCurrency = (currencyCode: string) => navigate(currencyCode, { relative: 'path' });
+  const openCurrency = (currencyCode: CurrencyCode) => navigate(currencyCode, { relative: 'path' });
 
   // The tab wrapper stretches its direct child, so the scroller takes that height and the grid inside it starts at the
   // top — otherwise one row of cards is stretched down the whole viewport

@@ -1,6 +1,6 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField } from '@vritti/quantum-ui/zod';
 import type { VariantFacet } from './variant-facets';
 
 export const createCatalogSchema = z.object({
@@ -63,20 +63,20 @@ export const setCatalogListingPriceSchema = z.object({
 export type SetCatalogListingPriceFormData = z.infer<typeof setCatalogListingPriceSchema>;
 
 export const bulkSetListingPriceSchema = z.object({
-  currencyCode: z.string({ error: 'Currency is required' }).min(1, 'Currency is required'),
+  currencyCode: zodCurrencyCode('Currency is required'),
   price: zodCurrencyField({ positive: true }),
 });
 
 export type BulkSetListingPriceFormData = z.infer<typeof bulkSetListingPriceSchema>;
 
 export const bulkClearListingPricesSchema = z.object({
-  currencyCodes: z.array(z.string()).min(1, 'Choose at least one currency'),
+  currencyCodes: z.array(zodCurrencyCode()).min(1, 'Choose at least one currency'),
 });
 
 export type BulkClearListingPricesFormData = z.infer<typeof bulkClearListingPricesSchema>;
 
 export const addCatalogCurrencySchema = z.object({
-  currencyCode: z.string({ error: 'Currency is required' }).min(1, 'Currency is required'),
+  currencyCode: zodCurrencyCode('Currency is required'),
 });
 
 export type AddCatalogCurrencyFormData = z.infer<typeof addCatalogCurrencySchema>;
@@ -136,7 +136,7 @@ export interface CatalogListingData {
 }
 
 export interface CatalogCurrencyData {
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   pricedCount: number;
   listingCount: number;
 }

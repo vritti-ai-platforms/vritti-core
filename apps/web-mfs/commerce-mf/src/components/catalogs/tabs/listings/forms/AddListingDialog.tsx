@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
@@ -20,7 +21,7 @@ interface AddListingDialogProps {
 }
 
 interface AddListingFormProps extends AddListingDialogProps {
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
 }
 
 // One variant, listed here and now. The wizard does the same thing for a whole offering at once, so both

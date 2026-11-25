@@ -34,7 +34,7 @@ export const ItemSupplierPriceHistory: React.FC<ItemSupplierPriceHistoryProps> =
 }) => {
   const fmt = useFormatters();
   const { available: canSeeMrp } = usePermission(mrpPermission);
-  const currency = chart.view?.currency ?? '';
+  const currency = chart.view?.currency;
   const drawnSupplierCount = new Set(chart.view?.series.map((line) => line.supplierId)).size;
 
   return (
@@ -68,7 +68,7 @@ export const ItemSupplierPriceHistory: React.FC<ItemSupplierPriceHistoryProps> =
         dashAlternate
         showLegend={false}
         emptyState={emptyState}
-        valueFormatter={(value) => String(fmt.currency({ currency, value: String(value) }).primary)}
+        valueFormatter={(value) => String(fmt.currency(currency ? { currency, value: String(value) } : null).primary)}
         xAxisFormatter={(value) => String(fmt.date(new Date(Number(value)).toISOString().slice(0, 10)).primary)}
         footnote={
           drawnSupplierCount >= MAX_CHARTED_SUPPLIERS &&

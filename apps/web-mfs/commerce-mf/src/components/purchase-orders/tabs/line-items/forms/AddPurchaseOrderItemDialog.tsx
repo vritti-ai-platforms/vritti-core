@@ -1,6 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parse } from '@vritti/quantum-ui/date-fns';
@@ -44,7 +44,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
   const [allowDecimal, setAllowDecimal] = useState<boolean>(false);
   // The site's rules buy the picked item only in the units the legal entity set up as the supplier's items
   const [supplierUnitsOnly, setSupplierUnitsOnly] = useState<boolean>(false);
-  const [itemCurrency, setItemCurrency] = useState<string>(purchaseOrder.currencyCode);
+  const [itemCurrency, setItemCurrency] = useState<CurrencyCode>(purchaseOrder.currencyCode);
   const isForeign = itemCurrency !== purchaseOrder.currencyCode;
   const storedRate = purchaseOrder.conversionRates[itemCurrency];
 

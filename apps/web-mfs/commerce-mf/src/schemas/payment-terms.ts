@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
@@ -129,7 +130,7 @@ export type UpdatePaymentTermPayload = Partial<Omit<CreatePaymentTermPayload, 'b
 
 export interface PaymentScheduleQuery {
   amount: string;
-  currency: string;
+  currency: CurrencyCode;
   date: string;
 }
 

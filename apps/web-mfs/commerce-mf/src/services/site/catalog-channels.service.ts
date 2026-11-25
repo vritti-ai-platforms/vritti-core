@@ -1,4 +1,5 @@
 import axios from '@vritti/quantum-ui/axios';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   CatalogChannelCounts,
@@ -49,8 +50,8 @@ export function getChannelItems(channelId: string): Promise<ChannelItemsTableRes
     .then((r) => r.data);
 }
 
-export function getChannelCurrencies(channelId: string): Promise<string[]> {
-  return axios.get<string[]>(`${BASE}/${channelId}/currencies`, { showSuccessToast: false }).then((r) => r.data);
+export function getChannelCurrencies(channelId: string): Promise<CurrencyCode[]> {
+  return axios.get<CurrencyCode[]>(`${BASE}/${channelId}/currencies`, { showSuccessToast: false }).then((r) => r.data);
 }
 
 // Fetches how many listings and currencies a channel carries, one per tab
@@ -65,7 +66,7 @@ export function getChannelPrices({
   currencyCode,
 }: {
   channelId: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
 }): Promise<ChannelPricesTableResponse> {
   return axios
     .get<ChannelPricesTableResponse>(`${BASE}/${channelId}/currencies/${currencyCode}/prices/table`, {
@@ -84,7 +85,7 @@ export function setChannelItemVisibility({
   listingId: string;
   availableHere: boolean;
   // Omitted withdraws the item outright; a code withdraws it from that currency only
-  currencyCode?: string;
+  currencyCode?: CurrencyCode;
 }): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`${BASE}/${channelId}/listings/${listingId}`, { availableHere, currencyCode })

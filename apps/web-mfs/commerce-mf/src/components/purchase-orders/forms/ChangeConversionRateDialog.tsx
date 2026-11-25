@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -27,7 +28,7 @@ export const ChangeConversionRateDialog: React.FC<ChangeConversionRateDialogProp
   onSuccess,
   onCancel,
 }) => {
-  const currencies = Object.keys(purchaseOrder.conversionRates);
+  const currencies = Object.keys(purchaseOrder.conversionRates).filter(isCurrencyCode);
   const [first] = currencies;
   const form = useForm<SetPurchaseOrderConversionRateFormData>({
     resolver: zodResolver(setPurchaseOrderConversionRateSchema),
@@ -48,7 +49,7 @@ export const ChangeConversionRateDialog: React.FC<ChangeConversionRateDialogProp
         includeCodes={currencies}
         disabled={currencies.length < 2}
         onOptionSelect={(option) => {
-          const rate = option ? purchaseOrder.conversionRates[String(option.value)] : undefined;
+          const rate = option && isCurrencyCode(option.value) ? purchaseOrder.conversionRates[option.value] : undefined;
           if (rate) form.setValue('rate', Number(rate));
         }}
       />

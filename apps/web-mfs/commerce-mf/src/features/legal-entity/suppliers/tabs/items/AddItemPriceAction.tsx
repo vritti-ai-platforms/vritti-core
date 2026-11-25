@@ -1,5 +1,6 @@
 import { LE_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { CalendarClock, Plus } from 'lucide-react';
@@ -12,8 +13,8 @@ interface AddItemPriceActionProps {
   inventoryItemId: string;
   uomId: string;
   // The supplier's default currency, which new prices start in, and every currency a price may be in
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
 }
 
 // Adds a validity-dated price for the supplier item at one or more of its sites

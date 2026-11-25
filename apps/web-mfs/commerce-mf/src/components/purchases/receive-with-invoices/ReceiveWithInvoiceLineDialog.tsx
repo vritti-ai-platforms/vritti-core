@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DetailField, DetailSection } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
@@ -27,7 +28,7 @@ import type { PurchasesBinding } from '../bindings';
 interface ReceiveWithInvoiceLineDialogProps {
   binding: PurchasesBinding;
   openLines: ReceiveWithInvoiceOpenLine[];
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   siteId?: string;
   line?: ReceiveWithInvoiceLineFormValues;
   onSave: (line: ReceiveWithInvoiceLineFormData) => void;

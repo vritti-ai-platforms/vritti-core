@@ -1,17 +1,18 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { IdentifierType } from './party-identifiers';
 import type { PartyLicenseType } from './party-licenses';
 
-const currencyCodeField = z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required');
+const currencyCodeField = zodCurrencyCode('Currency is required');
 const currencyCodesField = z
   .array(currencyCodeField, { error: 'Select at least one currency' })
   .min(1, 'Select at least one currency');
 
 // The default currency is one of the supplier's currencies
 const defaultCurrencyListed = {
-  check: (data: { currencyCode: string; currencyCodes: string[] }) => data.currencyCodes.includes(data.currencyCode),
+  check: (data: { currencyCode: CurrencyCode; currencyCodes: CurrencyCode[] }) =>
+    data.currencyCodes.includes(data.currencyCode),
   params: { path: ['currencyCode'], message: 'Pick the default from the selected currencies' },
 };
 
@@ -81,7 +82,7 @@ export type SetSupplierItemDefaultLeadTimeFormData = z.infer<typeof setSupplierI
 export type CreateSupplierFormData = z.infer<typeof createSupplierSchema>;
 export const editSupplierFormSchema = updateSupplierSchema.extend({
   partyId: z.uuid(),
-  currencyCode: z.string(),
+  currencyCode: zodCurrencyCode(),
 });
 
 export type UpdateSupplierFormData = z.infer<typeof updateSupplierSchema>;
@@ -115,9 +116,9 @@ export interface SupplierData {
   partyType: 'COMPANY' | 'PERSON';
   code: string;
   // The default currency; new items, quotations and POs start in it
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   // Every currency the supplier trades in, the default included
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
   defaultPaymentTermId: string;
   defaultPaymentTermName: string;
   notes: string | null;
@@ -188,16 +189,16 @@ export interface SupplierSiteItemDetail extends SupplierSiteItemData {
   supplierId: string;
   supplierCode: string;
   // The supplier's default currency, which new prices start in, and every currency a price may be in
-  supplierCurrencyCode: string;
-  supplierCurrencyCodes: string[];
+  supplierCurrencyCode: CurrencyCode;
+  supplierCurrencyCodes: CurrencyCode[];
 }
 
 export interface SupplierItemDetail extends SupplierItemData {
   supplierId: string;
   supplierCode: string;
   // The supplier's default currency, which new prices start in, and every currency a price may be in
-  supplierCurrencyCode: string;
-  supplierCurrencyCodes: string[];
+  supplierCurrencyCode: CurrencyCode;
+  supplierCurrencyCodes: CurrencyCode[];
   // Price history: an item with any can neither be deleted nor change its unit
   priceCount: number;
   pricedSiteCount: number;
@@ -344,7 +345,7 @@ export type ItemSupplierPriceComparisonTableResponse = TableResponse<ItemSupplie
 
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
 export interface SupplierItemPriceHistory {
-  currency: string | null;
+  currency: CurrencyCode | null;
   sites: SitePriceHistory[];
 }
 
@@ -484,7 +485,7 @@ export interface PriceHistoryLine {
 }
 
 export interface InventoryItemPriceHistory {
-  currency: string | null;
+  currency: CurrencyCode | null;
   lines: PriceHistoryLine[];
 }
 
@@ -495,7 +496,7 @@ export const SupplierPriceLevelValues = {
 export type SupplierPriceLevel = (typeof SupplierPriceLevelValues)[keyof typeof SupplierPriceLevelValues];
 
 export const supplierItemPriceSchema = z.object({
-  unitPrice: z.object({ currency: z.string(), value: z.string() }),
+  unitPrice: z.object({ currency: zodCurrencyCode(), value: z.string() }),
   uomId: z.string(),
   uomSymbol: z.string(),
   level: z.enum(SupplierPriceLevelValues),

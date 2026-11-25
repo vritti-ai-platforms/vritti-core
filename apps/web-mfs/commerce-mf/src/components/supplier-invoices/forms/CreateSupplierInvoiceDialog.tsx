@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -58,7 +59,7 @@ export const CreateSupplierInvoiceDialog: React.FC<CreateSupplierInvoiceDialogPr
   });
   const createMutation = binding.useCreateInvoice({ onSuccess });
 
-  const [supplierCurrencies, setSupplierCurrencies] = useState<string[]>([]);
+  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const lastSupplierIdRef = useRef(initialSupplierId);
   const pickedSupplierId = useWatch({ control: form.control, name: 'supplierId' });
   const siteId = useWatch({ control: form.control, name: 'siteId' });
@@ -84,12 +85,12 @@ export const CreateSupplierInvoiceDialog: React.FC<CreateSupplierInvoiceDialogPr
   const handleSupplierSelect = (option: SelectOption | null) => {
     const codes = option?.additionals?.currencyCodes;
     const defaultCode = option?.additionals?.currencyCode;
-    setSupplierCurrencies(Array.isArray(codes) ? codes.map(String) : []);
+    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
     const nextSupplierId = option ? String(option.value) : undefined;
     const changed = nextSupplierId !== lastSupplierIdRef.current;
     lastSupplierIdRef.current = nextSupplierId;
     if (changed) form.resetField('siteId');
-    if (typeof defaultCode === 'string' && (changed || !form.getValues('currencyCode'))) {
+    if (isCurrencyCode(defaultCode) && (changed || !form.getValues('currencyCode'))) {
       form.setValue('currencyCode', defaultCode, { shouldValidate: true });
     } else if (!option) {
       form.resetField('currencyCode');

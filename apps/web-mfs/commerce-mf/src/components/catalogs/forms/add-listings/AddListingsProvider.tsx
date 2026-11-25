@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type React from 'react';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { CatalogsBinding } from '@/components/catalogs/bindings';
@@ -27,12 +28,12 @@ export interface AddListingsWizard {
   offeringId: string;
   offeringName: string;
   variantIds: string[];
-  currencyCode?: string;
+  currencyCode?: CurrencyCode;
   labels: Record<string, VariantLabel>;
 
   selectOffering: (offeringId: string, offeringName: string) => void;
   selectVariants: (variantIds: string[]) => void;
-  selectCurrency: (currencyCode: string) => void;
+  selectCurrency: (currencyCode: CurrencyCode | undefined) => void;
   rememberLabels: (entries: Record<string, VariantLabel>) => void;
   dropVariant: (offeringVariantId: string) => void;
   goNext: () => void;
@@ -62,7 +63,7 @@ export const AddListingsProvider: React.FC<AddListingsProviderProps> = ({
   const [offeringName, setOfferingName] = useState('');
   const [variantIds, setVariantIds] = useState<string[]>([]);
   // The one currency, when there is only one: a field with one option is a question with one answer
-  const [currencyCode, setCurrencyCode] = useState(currencies[0]?.currencyCode);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode | undefined>(currencies[0]?.currencyCode);
   const [labels, setLabels] = useState<Record<string, VariantLabel>>({});
 
   // A variant from the previous offering would be priced into a catalog its parent never reached

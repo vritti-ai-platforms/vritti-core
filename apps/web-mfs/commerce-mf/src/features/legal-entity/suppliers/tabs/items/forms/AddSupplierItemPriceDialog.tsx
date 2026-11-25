@@ -1,6 +1,7 @@
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -23,8 +24,8 @@ interface AddSupplierItemPriceDialogProps {
   inventoryItemId: string;
   uomId: string;
   // The supplier's default currency and every currency a price may be in
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
   onSuccess: () => void;
   onCancel: () => void;
 }

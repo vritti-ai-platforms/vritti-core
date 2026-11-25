@@ -1,6 +1,7 @@
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -31,7 +32,7 @@ interface EditSitePriceDialogProps {
   inventoryItemId: string;
   uomId: string;
   // Every currency the supplier trades in; the price starts in its own
-  currencyCodes: string[];
+  currencyCodes: CurrencyCode[];
   price: SupplierItemPriceRow;
   onSuccess: () => void;
   onCancel: () => void;

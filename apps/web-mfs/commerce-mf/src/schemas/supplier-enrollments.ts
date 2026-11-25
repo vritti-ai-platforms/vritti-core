@@ -1,7 +1,7 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { IdentifierType } from './party-identifiers';
 import { type PurchaseType, PurchaseTypeValues } from './purchases';
 import type { RegistrationType } from './tax-registrations';
@@ -76,8 +76,8 @@ interface SupplierEnrollmentRowBase extends SupplierEnrollmentKey {
   partyType: 'COMPANY' | 'PERSON';
   siteName: string;
   siteCode: string;
-  currencyCode: string;
-  currencyCodes: string[];
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
   defaultPaymentTermId: string;
   isSupplierActive: boolean;
   purchasingBlocked: boolean;
@@ -245,7 +245,7 @@ export const enrollmentPurchasingSchema = z
     priceTolerancePct: tolerancePctField('Price'),
     qtyTolerancePct: tolerancePctField('Quantity'),
     amountTolerance: z
-      .object({ currency: z.string(), value: z.string() }, { error: 'Amount tolerance is required' })
+      .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
       .refine((amount) => amount.value !== '', 'Amount tolerance is required')
       .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative'),
   })

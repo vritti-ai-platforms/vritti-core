@@ -1,5 +1,6 @@
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
@@ -38,7 +39,7 @@ function useListedActionErrors(rows: PurchaseItemListRow[], idField: 'itemIds' |
     resolver: zodResolver(releasePurchaseItemsSchema),
     defaultValues: { exchangeRates: [] },
   });
-  const [rateCurrencies, setRateCurrencies] = useState<string[]>([]);
+  const [rateCurrencies, setRateCurrencies] = useState<CurrencyCode[]>([]);
   const [refusals, setRefusals] = useState<FieldError[]>([]);
   const rowKey = (row: PurchaseItemListRow) => (idField === 'itemIds' ? row.purchaseItemId : row.allocationId);
 

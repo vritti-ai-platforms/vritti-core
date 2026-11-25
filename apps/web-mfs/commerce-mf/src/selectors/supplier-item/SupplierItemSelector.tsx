@@ -1,5 +1,6 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { cn } from '@vritti/quantum-ui/cn';
+import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { formatCurrency } from '@vritti/quantum-ui/money';
 import {
   Select,
@@ -35,7 +36,7 @@ const DEFAULT_FIELD_KEYS = {
 function optionParts(option: SelectOption) {
   const additionals = option.additionals ?? {};
   const rawPrice = additionals.unitPrice;
-  const currencyCode = typeof additionals.currencyCode === 'string' ? additionals.currencyCode : null;
+  const currencyCode = isCurrencyCode(additionals.currencyCode) ? additionals.currencyCode : null;
   return {
     name: option.label.replace(/\s-\s[^-]+$/, ''),
     uom: typeof additionals.symbol === 'string' ? additionals.symbol.trim() : '',

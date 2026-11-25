@@ -1,8 +1,8 @@
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
 import type { PurchaseRef, PurchaseType } from '@/schemas/purchases';
 import type { SupplierInvoiceHoldCode, SupplierInvoiceStatus } from '@/schemas/supplier-invoices';
@@ -91,9 +91,9 @@ export interface PurchaseOrderData {
   invoiceStatus: PurchaseOrderInvoiceStatus;
   paymentTermId: string;
   purchases: PurchaseRef[];
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate: number;
-  conversionRates: Record<string, string>;
+  conversionRates: Partial<Record<CurrencyCode, string>>;
   orderDate: string;
   taxDate: string;
   latestExpectedDeliveryDate: string | null;
@@ -152,7 +152,7 @@ export interface PurchaseOrderItemData {
   openToReceivePrimaryQty: number;
   openToInvoicePrimaryQty: number;
   primaryUomSymbol: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   unitPrice: CurrencyValue;
   primaryUomUnitPrice: CurrencyValue;
   totalPrice: CurrencyValue;
@@ -222,7 +222,7 @@ export interface PurchaseOrderProblemsResponse {
 export interface CreatePurchaseOrderPayload {
   supplierId: string;
   siteId?: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   exchangeRate: number;
   orderDate: string;
   taxDate: string;
@@ -312,7 +312,7 @@ export interface ChangePurchaseOrderExchangeRatePayload {
 
 export interface SetPurchaseOrderConversionRatePayload {
   id: string;
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   rate: number;
 }
 
@@ -331,7 +331,7 @@ export interface SendPurchaseOrderEmailPayload {
   email?: string | null;
 }
 
-const currencyCodeField = z.string({ error: 'Currency is required' }).regex(/^[A-Z]{3}$/, 'Currency is required');
+const currencyCodeField = zodCurrencyCode('Currency is required');
 
 const expectedDeliveryField = z
   .string({ error: 'Expected delivery is required' })
@@ -388,7 +388,7 @@ export function buildAddPurchaseOrderItemSchema(orderDate: string) {
       uomId: z.uuid('Unit is required'),
       uomQty: zodNumericField({ required: 'Quantity is required', positive: true }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required.' }),
-      rateCurrency: z.string().optional(),
+      rateCurrency: zodCurrencyCode().optional(),
       conversionRate: zodNumericField({ positive: true, nonZero: true }).optional(),
       expectedDeliveryDate: z.string().nullish(),
       ...poSchemeShape,
@@ -469,7 +469,7 @@ export type UpdatePurchaseOrderNotesFormData = z.infer<typeof updatePurchaseOrde
 export const changePurchaseOrderSupplierSchema = z
   .object({
     supplierId: z.uuid('Supplier is required'),
-    rateCurrency: z.string().optional(),
+    rateCurrency: zodCurrencyCode().optional(),
     exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
   })
   .superRefine((data, ctx) => {

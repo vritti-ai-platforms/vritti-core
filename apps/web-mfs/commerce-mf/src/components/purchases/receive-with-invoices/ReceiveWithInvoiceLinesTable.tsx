@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import {
   type ColumnDef,
   CurrencyCell,
@@ -21,7 +22,7 @@ interface ReceiveWithInvoiceLineRow {
 
 interface ReceiveWithInvoiceLinesTableProps {
   lines: ReceiveWithInvoiceTableLine[];
-  currencyCode: string;
+  currencyCode: CurrencyCode;
   isLoading: boolean;
   // Editing a draft: the line's dialog and its removal; a posted invoice's lines are read only
   editing?: {

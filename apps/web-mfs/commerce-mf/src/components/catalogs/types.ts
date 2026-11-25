@@ -1,5 +1,5 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type { CatalogChannelData } from '@/schemas/catalog-channels';
@@ -50,7 +50,7 @@ export type UseCatalogCurrencies = (catalogId: string) => {
 };
 export type UseCatalogCurrencyListingsTable = (
   catalogId: string,
-  currencyCode: string,
+  currencyCode: CurrencyCode,
 ) => { data: CatalogListingsTableResponse | undefined; isLoading: boolean };
 export type UseCatalogChannelsForCatalog = (catalogId: string) => {
   data: CatalogChannelData[] | undefined;
@@ -63,17 +63,20 @@ export type UseDeleteCatalog = Mutation<SuccessResponse, string>;
 export type UseAddCatalogListings = Mutation<CreateResponse<CatalogListingData[]>, AddCatalogListingsPayload>;
 export type UseDeleteCatalogListing = Mutation<SuccessResponse, ListingRef>;
 export type UseSetCatalogListingPrice = Mutation<SuccessResponse, SetCatalogListingPriceFormData & ListingRef>;
-export type UseClearCatalogListingPrice = Mutation<SuccessResponse, ListingRef & { currencyCode: string }>;
+export type UseClearCatalogListingPrice = Mutation<SuccessResponse, ListingRef & { currencyCode: CurrencyCode }>;
 export type BulkListingsRef = { catalogId: string; ids: string[] };
 export type UseBulkRemoveCatalogListings = Mutation<SuccessResponse, BulkListingsRef>;
 export type UseBulkSetCatalogListingPrice = Mutation<SuccessResponse, BulkListingsRef & { price: CurrencyValue }>;
-export type UseBulkClearCatalogListingPrices = Mutation<SuccessResponse, BulkListingsRef & { currencyCodes: string[] }>;
+export type UseBulkClearCatalogListingPrices = Mutation<
+  SuccessResponse,
+  BulkListingsRef & { currencyCodes: CurrencyCode[] }
+>;
 export type UseBulkSetCatalogListingAvailability = Mutation<
   SuccessResponse,
   BulkListingsRef & { channelIds: string[]; visible: boolean }
 >;
-export type UseAddCatalogCurrency = Mutation<SuccessResponse, { catalogId: string; currencyCode: string }>;
-export type UseRemoveCatalogCurrency = Mutation<SuccessResponse, { catalogId: string; currencyCode: string }>;
+export type UseAddCatalogCurrency = Mutation<SuccessResponse, { catalogId: string; currencyCode: CurrencyCode }>;
+export type UseRemoveCatalogCurrency = Mutation<SuccessResponse, { catalogId: string; currencyCode: CurrencyCode }>;
 export type UseSetCatalogListingChannelVisibility = Mutation<
   SuccessResponse,
   ListingRef & { channelId: string; visible: boolean }
