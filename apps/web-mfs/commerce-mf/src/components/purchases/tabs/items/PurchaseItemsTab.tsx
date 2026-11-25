@@ -17,6 +17,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
+import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Eye, ListPlus, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
@@ -282,7 +283,11 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
           ],
           searchAll: true,
         }}
-        filters={[<CategoryFilter key="categoryId" />, <binding.SupplierFilter key="supplierId" />]}
+        filters={[
+          <ValueFilter key="inventoryItemName" name="inventoryItemName" label="Item Name" fieldType="string" />,
+          <CategoryFilter key="categoryId" />,
+          <binding.SupplierFilter key="supplierId" />,
+        ]}
         toolbarActions={{
           actions: (
             <div className="flex items-center gap-2">
