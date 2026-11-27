@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { SUPPLIER_ENROLLMENT_STATUS_OPTIONS, type SupplierEnrollmentRow } from '@/schemas/supplier-enrollments';
 import type { SupplierEnrollmentBinding } from './bindings';
 import { EditEnrollmentDialog } from './forms/EditEnrollmentDialog';
-import { EnrollDialog } from './forms/EnrollDialog';
+import { EnrollDialog, enrollDialogClassName } from './forms/EnrollDialog';
 import { SupplierBlockIcons } from './SupplierBlockIcons';
 
 interface EnrollmentsTableProps {
@@ -164,6 +164,7 @@ export const EnrollmentsTable: React.FC<EnrollmentsTableProps> = ({ binding, mod
                   hidden: enrolled,
                   dialog: {
                     title: 'Enroll Supplier',
+                    className: enrollDialogClassName(binding),
                     description: `Choose the payment term, tax registration, bank account and order contact for ${counterpartLabel(enrollment, tableBinding.rows)}.`,
                     content: (close) => (
                       <EnrollDialog binding={binding} pair={pair} onSuccess={close} onCancel={close} />
@@ -178,6 +179,7 @@ export const EnrollmentsTable: React.FC<EnrollmentsTableProps> = ({ binding, mod
                   hidden: !enrolled,
                   dialog: {
                     title: 'Edit Enrollment',
+                    className: 'max-w-2xl',
                     description: 'Update the payment term, tax registration, bank account and order contact.',
                     content: (close) =>
                       enrollment.enrollmentStatus === 'ENROLLED' ? (
@@ -278,6 +280,7 @@ export const EnrollmentsTable: React.FC<EnrollmentsTableProps> = ({ binding, mod
       <Dialog
         handle={enrollDialog}
         icon={EmptyIcon}
+        className={enrollDialogClassName(binding)}
         title="Enroll Supplier"
         description={
           listsSites

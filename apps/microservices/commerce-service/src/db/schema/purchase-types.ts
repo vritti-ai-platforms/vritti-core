@@ -1,25 +1,103 @@
-import { type PurchaseType, PurchaseTypeValues } from './enums';
+import { type PurchaseType, PurchaseTypeValues, purchaseTypeEnum } from './enums';
 
-export const DIRECT_PURCHASE_TYPES: PurchaseType[] = [
-  PurchaseTypeValues.DIRECT_PURCHASE,
-  PurchaseTypeValues.DIRECT_RECEIPT,
-];
+export const PurchaseFlowStepValues = {
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+  INBOUND_DELIVERY: 'INBOUND_DELIVERY',
+  GOODS_RECEIPT: 'GOODS_RECEIPT',
+  RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
+  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SELF_INVOICE: 'SELF_INVOICE',
+} as const;
+export type PurchaseFlowStep = (typeof PurchaseFlowStepValues)[keyof typeof PurchaseFlowStepValues];
 
-export const UNPRICED_PURCHASE_TYPES: PurchaseType[] = DIRECT_PURCHASE_TYPES;
+export interface PurchaseTypeFlow {
+  steps: readonly PurchaseFlowStep[];
+  description: string;
+  // Whether a supplier may be set to it; a type whose flow is not built yet is kept only where it already is
+  available: boolean;
+}
 
-export const ORDERING_PURCHASE_TYPES: PurchaseType[] = [
-  PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS,
-  PurchaseTypeValues.STANDARD,
-  PurchaseTypeValues.ANNOUNCED,
-];
+const { PURCHASE_ORDER, INBOUND_DELIVERY, GOODS_RECEIPT, RECEIVE_WITH_INVOICE, SUPPLIER_INVOICE, SELF_INVOICE } =
+  PurchaseFlowStepValues;
 
-export const RECEIVE_WITH_INVOICE_PURCHASE_TYPES: PurchaseType[] = [
-  PurchaseTypeValues.DIRECT_PURCHASE,
-  PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS,
-];
+export const PURCHASE_TYPE_FLOWS: Record<PurchaseType, PurchaseTypeFlow> = {
+  [PurchaseTypeValues.STANDARD]: {
+    steps: [PURCHASE_ORDER, GOODS_RECEIPT, SUPPLIER_INVOICE],
+    description: 'Order on a purchase order, receive the goods, then match the supplier invoice to both.',
+    available: true,
+  },
+  [PurchaseTypeValues.ANNOUNCED]: {
+    steps: [PURCHASE_ORDER, INBOUND_DELIVERY, GOODS_RECEIPT, SUPPLIER_INVOICE],
+    description: 'Order on a purchase order; each shipment is announced as an inbound delivery before it arrives.',
+    available: true,
+  },
+  [PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS]: {
+    steps: [PURCHASE_ORDER, RECEIVE_WITH_INVOICE],
+    description: "Order on a purchase order; the supplier's invoice arrives with the goods and both post together.",
+    available: true,
+  },
+  [PurchaseTypeValues.DIRECT_RECEIPT]: {
+    steps: [GOODS_RECEIPT, SUPPLIER_INVOICE],
+    description:
+      'Goods arrive without an order and the supplier invoice follows; the purchase order is made behind the receipt.',
+    available: true,
+  },
+  [PurchaseTypeValues.DIRECT_PURCHASE]: {
+    steps: [RECEIVE_WITH_INVOICE],
+    description: 'Goods and their invoice arrive together without an order; the purchase order is made behind them.',
+    available: true,
+  },
+  [PurchaseTypeValues.PREPAID]: {
+    steps: [PURCHASE_ORDER, SUPPLIER_INVOICE, GOODS_RECEIPT],
+    description: 'Order on a purchase order and pay its invoice before the goods arrive, as for imports.',
+    available: false,
+  },
+  [PurchaseTypeValues.SELF_INVOICING]: {
+    steps: [PURCHASE_ORDER, GOODS_RECEIPT, SELF_INVOICE],
+    description: 'Order on a purchase order; the invoice is drafted from the receipt at the order prices.',
+    available: false,
+  },
+};
 
-export const SUPPLIER_INVOICE_PURCHASE_TYPES: PurchaseType[] = [
-  PurchaseTypeValues.DIRECT_RECEIPT,
-  PurchaseTypeValues.STANDARD,
-  PurchaseTypeValues.ANNOUNCED,
-];
+// The purchase types whose flow passes the test, in the enum's order
+export function purchaseTypesWhere(test: (steps: readonly PurchaseFlowStep[]) => boolean): PurchaseType[] {
+  return purchaseTypeEnum.enumValues.filter((type) => test(PURCHASE_TYPE_FLOWS[type].steps));
+}
+
+// Whether a purchase type orders on a purchase order before anything arrives
+export function ordersFirst(type: PurchaseType): boolean {
+  return PURCHASE_TYPE_FLOWS[type].steps[0] === PURCHASE_ORDER;
+}
+
+// Whether a purchase type may stay unpriced until the invoice that comes with or after its goods prices it
+export function allowsUnpriced(type: PurchaseType): boolean {
+  return !ordersFirst(type);
+}
+
+const SMALL_WORDS = new Set(['WITH', 'AND', 'OF', 'TO']);
+
+// A purchase type's name as people read it: its words, capitalised, small words kept lower
+export function purchaseTypeLabel(type: PurchaseType): string {
+  return type
+    .split('_')
+    .map((word, index) =>
+      index > 0 && SMALL_WORDS.has(word) ? word.toLowerCase() : word.charAt(0) + word.slice(1).toLowerCase(),
+    )
+    .join(' ');
+}
+
+export const DIRECT_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] !== PURCHASE_ORDER);
+
+export const RECEIVED_FIRST_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] === GOODS_RECEIPT);
+
+export const RECEIVED_WITH_INVOICE_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere(
+  (steps) => steps[0] === RECEIVE_WITH_INVOICE,
+);
+
+export const ORDERED_WITH_INVOICE_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere(
+  (steps) => steps[0] === PURCHASE_ORDER && steps.includes(RECEIVE_WITH_INVOICE),
+);
+
+export const SUPPLIER_INVOICE_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) =>
+  steps.includes(SUPPLIER_INVOICE),
+);

@@ -19,7 +19,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseStatusValues, type PurchaseType, PurchaseTypeValues } from '@/db/schema';
+import { PurchaseStatusValues, RECEIVED_FIRST_PURCHASE_TYPES } from '@/db/schema';
 import {
   type DirectOrderLine,
   PurchaseOrderingService,
@@ -38,8 +38,6 @@ interface PlannedDirectLine extends DirectOrderLine {
 @Injectable()
 export class PurchasesDirectReceiptsService {
   private readonly logger = new Logger(PurchasesDirectReceiptsService.name);
-
-  private static readonly RECEIVED_TYPES: PurchaseType[] = [PurchaseTypeValues.DIRECT_RECEIPT];
 
   constructor(
     private readonly database: PrimaryDatabaseService,
@@ -67,7 +65,7 @@ export class PurchasesDirectReceiptsService {
       siteId: site.siteId,
       allocationIds: dto.lines.map((line) => line.allocationId),
       released: true,
-      purchaseTypes: PurchasesDirectReceiptsService.RECEIVED_TYPES,
+      purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
     });
     const lines = await Promise.all(dto.lines.map((line) => this.planLine(line, allocations)));
     await this.inventoryItemSitesRepository.canPurchaseAtSite(
@@ -127,7 +125,7 @@ export class PurchasesDirectReceiptsService {
       supplierId: query.supplierId,
       siteId,
       released: true,
-      purchaseTypes: PurchasesDirectReceiptsService.RECEIVED_TYPES,
+      purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
     });
     return allocations.flatMap((allocation) => {
       if (!this.isReceiving(allocation)) return [];

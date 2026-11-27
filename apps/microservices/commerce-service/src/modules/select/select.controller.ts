@@ -24,6 +24,7 @@ import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/se
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { StorageTypesDomainService } from '@domain/storage-types/services/storage-types.service';
+import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classes.service';
 import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-components.service';
@@ -90,6 +91,7 @@ export class SelectController {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchasesService: PurchasesDomainService,
     private readonly costCategoriesService: CostCategoriesDomainService,
+    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly taxClassesService: TaxClassesDomainService,
@@ -350,6 +352,13 @@ export class SelectController {
     const { allowUnpublished, ...query } = data;
     this.logger.log('select.paymentTerms');
     return this.paymentTermsService.findForSelect(query, { allowUnpublished });
+  }
+
+  // Returns the purchase types a supplier may be set to, each with its flow's steps
+  @MessagePattern({ cmd: 'select.purchaseTypes' })
+  async purchaseTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.purchaseTypes');
+    return this.supplierEnrollmentsService.findPurchaseTypesForSelect(query);
   }
 
   // Returns paginated active storage type options for the select component

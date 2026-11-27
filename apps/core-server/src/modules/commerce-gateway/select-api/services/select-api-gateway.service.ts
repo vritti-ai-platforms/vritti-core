@@ -188,6 +188,12 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.paymentTerms', query);
   }
 
+  // Returns the purchase types a supplier may be set to, each with its flow's steps
+  selectPurchaseTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.purchaseTypes');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.purchaseTypes', query);
+  }
+
   // Returns storage type options for select dropdowns
   selectStorageTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.storageTypes');

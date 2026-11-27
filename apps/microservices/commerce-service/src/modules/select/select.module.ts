@@ -22,6 +22,7 @@ import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/pur
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { StorageTypesDomainModule } from '@domain/storage-types/storage-types.module';
+import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { TaxClassesDomainModule } from '@domain/tax-classes/tax-classes.module';
@@ -65,6 +66,7 @@ import { PurchasingPickersService } from './services/purchasing-pickers.service'
     PurchaseOrdersDomainModule,
     PurchasesDomainModule,
     CostCategoriesDomainModule,
+    SupplierEnrollmentsDomainModule,
     SupplierItemsDomainModule,
     SuppliersDomainModule,
     PaymentTermsDomainModule,

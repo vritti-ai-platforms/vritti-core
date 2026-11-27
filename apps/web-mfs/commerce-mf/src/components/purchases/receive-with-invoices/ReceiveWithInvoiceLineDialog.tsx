@@ -13,7 +13,7 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { purchaseTypeConfig } from '@/schemas/purchases';
+import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   buildReceiveWithInvoiceLineSchema,
   type ReceiveWithInvoiceLineFormData,
@@ -47,6 +47,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
   onSave,
   onCancel,
 }) => {
+  const { typeOf } = usePurchaseTypes();
   const fmt = useFormatters();
   const leCurrencyCode = useWorkspaceCurrency();
   const canSetMrp = usePermission(binding.mrpEditPermission).available;
@@ -128,12 +129,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
           ) : (
             <DetailField className="px-4 py-2" label="Purchase" type="string" mono value={picked.purchaseNumber} />
           )}
-          <DetailField
-            className="px-4 py-2"
-            label="Type"
-            type="string"
-            value={purchaseTypeConfig[picked.purchaseType].label}
-          />
+          <DetailField className="px-4 py-2" label="Type" type="string" value={typeOf(picked.purchaseType)?.label} />
           <DetailField className="px-4 py-2" label={`Ordered${unit}`} type="number" value={picked.orderedQty} />
           <DetailField className="px-4 py-2" label={`Received${unit}`} type="number" value={picked.receivedQty} />
           <DetailField className="px-4 py-2" label={`Left to Receive${unit}`} type="number" value={picked.openQty} />

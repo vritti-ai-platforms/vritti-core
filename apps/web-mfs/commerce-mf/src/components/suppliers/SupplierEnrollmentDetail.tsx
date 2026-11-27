@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { SupplierEnrollmentBinding } from './bindings';
 import { EditEnrollmentDialog } from './forms/EditEnrollmentDialog';
-import { EnrollDialog } from './forms/EnrollDialog';
+import { EnrollDialog, enrollDialogClassName } from './forms/EnrollDialog';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PurchasingTab } from './tabs/purchasing/PurchasingTab';
 import { QuotationsTab } from './tabs/quotations/QuotationsTab';
@@ -163,6 +163,7 @@ export const SupplierEnrollmentDetail: React.FC<SupplierEnrollmentDetailProps> =
       <Dialog
         handle={enrollDialog}
         icon={Truck}
+        className={enrollDialogClassName(binding)}
         title="Enroll Supplier"
         description={`Choose the payment term, tax registration, bank account and order contact for ${supplier.partyName}.`}
         content={(close) => <EnrollDialog binding={binding} pair={supplierRef} onSuccess={close} onCancel={close} />}
@@ -173,6 +174,7 @@ export const SupplierEnrollmentDetail: React.FC<SupplierEnrollmentDetailProps> =
           <Dialog
             handle={editDialog}
             icon={Truck}
+            className="max-w-2xl"
             title="Edit Enrollment"
             description="Update the payment term, tax registration, bank account and order contact."
             content={(close) => (

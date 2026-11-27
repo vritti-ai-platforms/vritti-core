@@ -20,13 +20,12 @@ function purchasing(overrides: Partial<UpdateEnrollmentPurchasingDto> = {}): Upd
   return {
     supplierId: 'sup-1',
     siteId: 'site-1',
-    purchaseType: 'STANDARD',
+    purchaseType: 'DIRECT_PURCHASE',
     approvalEnabled: true,
     approverUserIds: ['u-1', 'u-2', 'u-1'],
     approvalThreshold: { currency: 'INR', value: '5000.00' },
     qualityCheckEnabled: true,
     quarantineLocationId: 'loc-1',
-    defaultReceiptLocationId: null,
     priceTolerancePct: 2,
     qtyTolerancePct: 0,
     amountTolerance: { currency: 'INR', value: '10.50' },
@@ -36,20 +35,25 @@ function purchasing(overrides: Partial<UpdateEnrollmentPurchasingDto> = {}): Upd
 
 function setup(enrolled = true) {
   const update = jest.fn();
+  const create = jest.fn().mockResolvedValue({ id: 'enr-new', siteId: 'site-1' });
   const findApprovers = jest.fn().mockResolvedValue([
     { id: 'enr-1', approverUserIds: ['u-1'] },
     { id: 'enr-2', approverUserIds: [] },
   ]);
   const repository = {
     update,
+    create,
     findApprovers,
+    findSupplier: jest.fn().mockResolvedValue({ id: 'sup-1', partyId: 'party-1' }),
+    assertPicksUsable: jest.fn().mockResolvedValue(undefined),
+    assertNotEnrolled: jest.fn().mockResolvedValue(undefined),
     findBySupplierAndSite: jest.fn().mockResolvedValue(enrolled ? enrollment : undefined),
     findPurchasingSnapshot: jest
       .fn()
       .mockResolvedValue(enrolled ? { ...enrollment, purchasingBlocked: false } : undefined),
   } as unknown as SupplierEnrollmentsDomainRepository;
   const service = new SupplierEnrollmentsDomainService(repository, {} as SiteSuppliersDomainRepository);
-  return { service, update, findApprovers };
+  return { service, update, create, findApprovers };
 }
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -59,17 +63,35 @@ describe('SupplierEnrollmentsDomainService purchasing settings', () => {
     const { service, update } = setup();
     await expect(service.updatePurchasing(purchasing(), 'INR')).resolves.toMatchObject({ success: true });
     expect(update).toHaveBeenCalledWith('enr-1', {
-      purchaseType: 'STANDARD',
+      purchaseType: 'DIRECT_PURCHASE',
       approvalEnabled: true,
       approverUserIds: ['u-1', 'u-2'],
       approvalThreshold: 500000n,
       qualityCheckEnabled: true,
       quarantineLocationId: 'loc-1',
-      defaultReceiptLocationId: null,
       priceTolerancePct: 2,
       qtyTolerancePct: 0,
       amountTolerance: 1050n,
     });
+  });
+
+  it('keeps a purchase type not available any more while it is unchanged', async () => {
+    const { service, update } = setup();
+    await service.updatePurchasing(purchasing(), 'INR');
+    expect(update).toHaveBeenCalled();
+  });
+
+  it('rejects changing to a purchase type not available yet', async () => {
+    const { service, update } = setup();
+    await expect(service.updatePurchasing(purchasing({ purchaseType: 'SELF_INVOICING' }), 'INR')).rejects.toMatchObject(
+      {
+        response: expect.objectContaining({
+          label: 'Purchase Type Not Available',
+          errors: [expect.objectContaining({ field: 'purchaseType' })],
+        }),
+      },
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('accepts a zero threshold, which sends every leg to approval', async () => {
@@ -177,5 +199,80 @@ describe('SupplierEnrollmentsDomainService purchasing reads', () => {
     expect(findApprovers).toHaveBeenCalledWith(['enr-1', 'enr-2']);
     expect(approvers.get('enr-1')).toEqual(['u-1']);
     expect(approvers.get('enr-2')).toEqual([]);
+  });
+});
+
+describe('SupplierEnrollmentsDomainService enrolling', () => {
+  const picks = {
+    supplierId: 'sup-1',
+    paymentTermId: 'pt-1',
+    orderEmailCommunicationId: 'c-1',
+    orderPhoneCommunicationId: 'c-2',
+    isActive: true,
+  };
+
+  it('enrolls with the purchasing settings the legal entity sets', async () => {
+    const { service, create } = setup();
+    const { supplierId: _supplierId, siteId: _siteId, ...settings } = purchasing({ purchaseType: 'STANDARD' });
+    await service.create(picks, 'site-1', { settings, leCurrencyCode: 'INR' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteId: 'site-1',
+        purchaseType: 'STANDARD',
+        approverUserIds: ['u-1', 'u-2'],
+        approvalThreshold: 500000n,
+        amountTolerance: 1050n,
+      }),
+    );
+  });
+
+  it("leaves a site's own enrollment on the default purchasing", async () => {
+    const { service, create } = setup();
+    await service.create(picks);
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ purchaseType: expect.anything() }));
+  });
+
+  it('rejects enrolling under a purchase type not available yet', async () => {
+    const { service, create } = setup();
+    const { supplierId: _supplierId, siteId: _siteId, ...settings } = purchasing({ purchaseType: 'PREPAID' });
+    await expect(service.create(picks, 'site-1', { settings, leCurrencyCode: 'INR' })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Purchase Type Not Available' }),
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('SupplierEnrollmentsDomainService purchase types', () => {
+  it('offers the available types with their flow steps', () => {
+    const { service } = setup();
+    const { options, hasMore } = service.findPurchaseTypesForSelect({});
+    expect(hasMore).toBe(false);
+    expect(options.map((option) => option.value)).toEqual([
+      'DIRECT_PURCHASE',
+      'DIRECT_RECEIPT',
+      'ORDER_INVOICE_WITH_GOODS',
+      'STANDARD',
+      'ANNOUNCED',
+    ]);
+    expect(options.find((option) => option.value === 'STANDARD')).toMatchObject({
+      label: 'Standard',
+      additionals: { steps: ['PURCHASE_ORDER', 'GOODS_RECEIPT', 'SUPPLIER_INVOICE'], available: true },
+    });
+  });
+
+  it('resolves a type not available yet when asked for by value', () => {
+    const { service } = setup();
+    const { options } = service.findPurchaseTypesForSelect({ values: 'SELF_INVOICING' });
+    expect(options).toEqual([
+      expect.objectContaining({ value: 'SELF_INVOICING', additionals: expect.objectContaining({ available: false }) }),
+    ]);
+  });
+
+  it('filters by label', () => {
+    const { service } = setup();
+    expect(service.findPurchaseTypesForSelect({ search: 'direct' }).options.map((option) => option.value)).toEqual([
+      'DIRECT_PURCHASE',
+      'DIRECT_RECEIPT',
+    ]);
   });
 });

@@ -442,6 +442,19 @@ export function ApiPaymentTermsSelect() {
   );
 }
 
+export function ApiPurchaseTypesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get purchase type select options',
+      description:
+        "Returns the purchase types a supplier's enrollment may be set to, each with its description and, in additionals, the documents its flow goes through in order (steps) and whether it is available. A type whose flow is not built yet is left out unless asked for in values, so an enrollment already set to it still resolves.",
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Purchase type select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
 export function ApiStorageTypesSelect() {
   return applyDecorators(
     ApiOperation({

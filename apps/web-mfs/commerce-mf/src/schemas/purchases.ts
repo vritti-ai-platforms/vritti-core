@@ -73,9 +73,19 @@ export const PurchaseFlowStepValues = {
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
   SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
-  APPROVE_INVOICE: 'APPROVE_INVOICE',
+  SELF_INVOICE: 'SELF_INVOICE',
 } as const;
 export type PurchaseFlowStep = (typeof PurchaseFlowStepValues)[keyof typeof PurchaseFlowStepValues];
+
+// One purchase type as the server describes it: its name, what it is for, the documents its flow walks through in order
+// and whether a supplier may be set to it (a type whose flow is not built yet only stays where it already is)
+export interface PurchaseTypeOption {
+  value: PurchaseType;
+  label: string;
+  description: string;
+  steps: PurchaseFlowStep[];
+  available: boolean;
+}
 
 // Where an allocation stands: the earliest stage it still has quantity in
 export const PurchaseAllocationStateValues = {
@@ -152,7 +162,7 @@ export const purchaseFlowStepConfig: Record<PurchaseFlowStep, { label: string }>
   GOODS_RECEIPT: { label: 'Goods Receipt' },
   RECEIVE_WITH_INVOICE: { label: 'Receive with Invoice' },
   SUPPLIER_INVOICE: { label: 'Supplier Invoice' },
-  APPROVE_INVOICE: { label: 'Approve Invoice' },
+  SELF_INVOICE: { label: 'Self-Invoice' },
 };
 
 export const purchaseAllocationStateConfig: Record<PurchaseAllocationState, { label: string; variant: BadgeVariant }> =
@@ -166,64 +176,6 @@ export const purchaseAllocationStateConfig: Record<PurchaseAllocationState, { la
     RECEIVED: { label: 'Received', variant: 'success' },
     INVOICED: { label: 'Invoiced', variant: 'success' },
   };
-
-export const purchaseTypeConfig: Record<
-  PurchaseType,
-  { label: string; description: string; steps: PurchaseFlowStep[] }
-> = {
-  DIRECT_PURCHASE: {
-    label: 'Direct Purchase',
-    description: 'The supplier invoice arrives with the goods; the purchase order is created behind it.',
-    steps: [PurchaseFlowStepValues.RECEIVE_WITH_INVOICE],
-  },
-  DIRECT_RECEIPT: {
-    label: 'Receive, Invoice Later',
-    description: 'Goods arrive on a delivery challan and the supplier invoice follows later.',
-    steps: [PurchaseFlowStepValues.GOODS_RECEIPT, PurchaseFlowStepValues.SUPPLIER_INVOICE],
-  },
-  ORDER_INVOICE_WITH_GOODS: {
-    label: 'Order, Invoice with Goods',
-    description: "You order; the supplier's invoice comes with the goods.",
-    steps: [PurchaseFlowStepValues.PURCHASE_ORDER, PurchaseFlowStepValues.RECEIVE_WITH_INVOICE],
-  },
-  STANDARD: {
-    label: 'Order, Receive, Invoice',
-    description: 'Standard three-way match.',
-    steps: [
-      PurchaseFlowStepValues.PURCHASE_ORDER,
-      PurchaseFlowStepValues.GOODS_RECEIPT,
-      PurchaseFlowStepValues.SUPPLIER_INVOICE,
-    ],
-  },
-  ANNOUNCED: {
-    label: 'Order with Inbound Delivery',
-    description: 'Each shipment is recorded as an inbound delivery before it arrives.',
-    steps: [
-      PurchaseFlowStepValues.PURCHASE_ORDER,
-      PurchaseFlowStepValues.INBOUND_DELIVERY,
-      PurchaseFlowStepValues.GOODS_RECEIPT,
-      PurchaseFlowStepValues.SUPPLIER_INVOICE,
-    ],
-  },
-  PREPAID: {
-    label: 'Order, Invoice, Receive',
-    description: 'Prepaid or imports — the supplier invoice comes before the goods.',
-    steps: [
-      PurchaseFlowStepValues.PURCHASE_ORDER,
-      PurchaseFlowStepValues.SUPPLIER_INVOICE,
-      PurchaseFlowStepValues.GOODS_RECEIPT,
-    ],
-  },
-  SELF_INVOICING: {
-    label: 'Order, Receive, Self-Invoice',
-    description: 'The invoice is drafted from the receipt at purchase order prices.',
-    steps: [
-      PurchaseFlowStepValues.PURCHASE_ORDER,
-      PurchaseFlowStepValues.GOODS_RECEIPT,
-      PurchaseFlowStepValues.APPROVE_INVOICE,
-    ],
-  },
-};
 
 export const purchaseItemSourceConfig: Record<PurchaseItemSource, { label: string }> = {
   MANUAL: { label: 'Manual' },

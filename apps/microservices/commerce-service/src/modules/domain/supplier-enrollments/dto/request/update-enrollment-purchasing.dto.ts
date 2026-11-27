@@ -1,50 +1,10 @@
-import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsArray, IsBoolean, IsIn, IsNumber, IsUUID, Max, Min, ValidateIf } from 'class-validator';
-import { type PurchaseType, PurchaseTypeValues } from '@/db/schema';
+import { IsUUID } from 'class-validator';
+import { EnrollmentPurchasingSettingsDto } from './enrollment-purchasing-settings.dto';
 
-export class UpdateEnrollmentPurchasingDto {
+export class UpdateEnrollmentPurchasingDto extends EnrollmentPurchasingSettingsDto {
   @IsUUID('7')
   supplierId: string;
 
   @IsUUID('7')
   siteId: string;
-
-  @IsIn(Object.values(PurchaseTypeValues))
-  purchaseType: PurchaseType;
-
-  @IsBoolean()
-  approvalEnabled: boolean;
-
-  @IsArray()
-  @IsUUID('7', { each: true })
-  approverUserIds: string[];
-
-  // PO total from which a PO needs approval; zero (or null) means every PO
-  @ValidateIf((_, value) => value !== null)
-  @IsCurrency()
-  approvalThreshold: CurrencyAmountDto | null;
-
-  @IsBoolean()
-  qualityCheckEnabled: boolean;
-
-  @ValidateIf((_, value) => value !== null)
-  @IsUUID('7')
-  quarantineLocationId: string | null;
-
-  @ValidateIf((_, value) => value !== null)
-  @IsUUID('7')
-  defaultReceiptLocationId: string | null;
-
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(999.99)
-  priceTolerancePct: number;
-
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(999.99)
-  qtyTolerancePct: number;
-
-  @IsCurrency()
-  amountTolerance: CurrencyAmountDto;
 }

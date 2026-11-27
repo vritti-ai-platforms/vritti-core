@@ -30,12 +30,6 @@ export class EnrollmentPurchasingResponseDto {
   @ApiPropertyOptional({ description: 'Name of that location', type: String, nullable: true })
   quarantineLocationName: string | null;
 
-  @ApiPropertyOptional({ description: 'Location receipts land in by default', type: String, nullable: true })
-  defaultReceiptLocationId: string | null;
-
-  @ApiPropertyOptional({ description: 'Name of that location', type: String, nullable: true })
-  defaultReceiptLocationName: string | null;
-
   @ApiProperty({ description: 'Percent an invoice price may exceed the ordered price before it is held', example: 2 })
   priceTolerancePct: number;
 

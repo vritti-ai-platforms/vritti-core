@@ -22,12 +22,12 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
+import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   type PurchaseItemBucket,
   PurchaseItemBucketValues,
   type PurchaseItemListRow,
   purchaseItemBucketConfig,
-  purchaseTypeConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
 import { SiteFilter } from '@/selectors/site';
@@ -57,6 +57,7 @@ type ListedAction = 'release' | 'order';
 export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ binding }) => {
   const { permissions, SupplierFilter } = binding;
   const fmt = useFormatters();
+  const { typeOf } = usePurchaseTypes();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
@@ -126,7 +127,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
               <span>{row.original.supplierName}</span>
               {row.original.purchaseType && (
                 <Typography variant="caption" intent="muted">
-                  {purchaseTypeConfig[row.original.purchaseType].label}
+                  {typeOf(row.original.purchaseType)?.label}
                 </Typography>
               )}
             </div>
@@ -207,7 +208,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         ),
       },
     ],
-    [binding.spansSites, fmt, navigate, permissions.view, workspace],
+    [binding.spansSites, fmt, navigate, permissions.view, typeOf, workspace],
   );
 
   const itemListTable = useDataTable({

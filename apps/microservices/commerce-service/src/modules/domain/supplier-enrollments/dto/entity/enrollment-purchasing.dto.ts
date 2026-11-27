@@ -10,8 +10,6 @@ export class EnrollmentPurchasingDto {
   qualityCheckEnabled: boolean;
   quarantineLocationId: string | null;
   quarantineLocationName: string | null;
-  defaultReceiptLocationId: string | null;
-  defaultReceiptLocationName: string | null;
   priceTolerancePct: number;
   qtyTolerancePct: number;
   amountTolerance: CurrencyAmountDto;
@@ -27,8 +25,6 @@ export class EnrollmentPurchasingDto {
     dto.qualityCheckEnabled = row.qualityCheckEnabled;
     dto.quarantineLocationId = row.quarantineLocationId;
     dto.quarantineLocationName = row.quarantineLocationName;
-    dto.defaultReceiptLocationId = row.defaultReceiptLocationId;
-    dto.defaultReceiptLocationName = row.defaultReceiptLocationName;
     dto.priceTolerancePct = row.priceTolerancePct;
     dto.qtyTolerancePct = row.qtyTolerancePct;
     dto.amountTolerance = CurrencyAmountDto.from(row.amountTolerance, leCurrencyCode);

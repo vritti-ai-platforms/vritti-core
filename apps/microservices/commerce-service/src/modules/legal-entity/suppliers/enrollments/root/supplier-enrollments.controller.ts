@@ -22,12 +22,14 @@ export class SupplierEnrollmentsController {
     private readonly localService: LeSupplierEnrollmentsService,
   ) {}
 
-  // Enrolls a supplier at one of the LE's sites
+  // Enrolls a supplier at one of the LE's sites with how its purchases run there
   @MessagePattern({ cmd: 'le.suppliers.enrollments.create' })
-  create(@Payload() dto: LeCreateSupplierEnrollmentDto): Promise<CreateResponseDto<{ id: string }>> {
+  create(
+    @Payload() dto: LeCreateSupplierEnrollmentDto,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(`le.suppliers.enrollments.create — supplierId: ${dto.supplierId}, siteId: ${dto.siteId}`);
-    const { siteId, ...enrollment } = dto;
-    return this.service.create(enrollment, siteId);
+    return this.localService.create(dto, leCurrencyCode);
   }
 
   // Updates a supplier's enrollment picks and flags at one of the LE's sites

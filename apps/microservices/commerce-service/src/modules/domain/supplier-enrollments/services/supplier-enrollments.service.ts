@@ -5,10 +5,15 @@ import { and, asc, eq, isNotNull, isNull, or } from '@vritti/api-sdk/drizzle-orm
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { SelectQueryResult } from '@vritti/api-sdk/select';
+import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import {
+  type NewSupplierEnrollment,
+  PURCHASE_TYPE_FLOWS,
+  type PurchaseType,
   parties,
   paymentTerms,
+  purchaseTypeEnum,
+  purchaseTypeLabel,
   type Supplier,
   type SupplierEnrollment,
   supplierEnrollments,
@@ -22,6 +27,7 @@ import { SupplierEnrollmentPurchasingDetailDto } from '../dto/entity/supplier-en
 import { SupplierEnrollmentPurchasingSnapshotDto } from '../dto/entity/supplier-enrollment-purchasing-snapshot.dto';
 import { SupplierEnrollmentRowDto, SupplierEnrollmentStatusValues } from '../dto/entity/supplier-enrollment-row.dto';
 import type { CreateSupplierEnrollmentDto } from '../dto/request/create-supplier-enrollment.dto';
+import type { EnrollmentPurchasingSettingsDto } from '../dto/request/enrollment-purchasing-settings.dto';
 import type { SetSupplierEnrollmentActiveDto } from '../dto/request/set-supplier-enrollment-active.dto';
 import type { SupplierEnrolledSitesQueryDto } from '../dto/request/supplier-enrolled-sites-query.dto';
 import type { SupplierEnrollmentSelectQueryDto } from '../dto/request/supplier-enrollment-select-query.dto';
@@ -60,10 +66,19 @@ export class SupplierEnrollmentsDomainService {
     private readonly siteSuppliersRepository: SiteSuppliersDomainRepository,
   ) {}
 
-  // Enrolls a supplier at a site, optionally under one of its GSTIN/VAT registrations, validating every pick
-  async create(dto: CreateSupplierEnrollmentDto, siteId?: string): Promise<CreateResponseDto<{ id: string }>> {
+  // Enrolls a supplier at a site, optionally under one of its GSTIN/VAT registrations, validating every pick; the legal
+  // entity also sets how purchases from it run there, while a site's own enrollment starts on the defaults
+  async create(
+    dto: CreateSupplierEnrollmentDto,
+    siteId?: string,
+    purchasing?: { settings: EnrollmentPurchasingSettingsDto; leCurrencyCode: string },
+  ): Promise<CreateResponseDto<{ id: string }>> {
     const { supplierId, ...picks } = dto;
     const supplier = await this.findSupplierOrThrow(supplierId);
+    if (purchasing) SupplierEnrollmentsDomainService.assertPurchaseTypeAvailable(purchasing.settings.purchaseType);
+    const purchasingValues = purchasing
+      ? SupplierEnrollmentsDomainService.toPurchasingValues(purchasing.settings, purchasing.leCurrencyCode)
+      : {};
     await this.repository.assertPicksUsable(supplier.partyId, picks);
     await this.repository.assertNotEnrolled(supplierId, siteId);
 
@@ -76,6 +91,7 @@ export class SupplierEnrollmentsDomainService {
       orderRelationshipId: picks.orderRelationshipId ?? null,
       orderEmailCommunicationId: picks.orderEmailCommunicationId,
       orderPhoneCommunicationId: picks.orderPhoneCommunicationId,
+      ...purchasingValues,
       isActive: picks.isActive,
     });
     this.logger.log(`Enrolled supplier ${supplierId} at site ${entity.siteId}`);
@@ -100,44 +116,17 @@ export class SupplierEnrollmentsDomainService {
   }
 
   // Sets how purchases from the supplier run at the site, its amounts in the legal entity's currency; the caller has
-  // checked both locations are at that site
+  // checked both locations are at that site. A purchase type not available any more stays only while it is unchanged.
   async updatePurchasing(dto: UpdateEnrollmentPurchasingDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const { supplierId, siteId, ...settings } = dto;
     const enrollment = await this.findBySupplierAndSiteOrThrow(supplierId, siteId);
-    SupplierEnrollmentsDomainService.assertApprovers(settings.approvalEnabled, settings.approverUserIds);
-    SupplierEnrollmentsDomainService.assertQuarantineLocation(
-      settings.qualityCheckEnabled,
-      settings.quarantineLocationId,
+    if (settings.purchaseType !== enrollment.purchaseType) {
+      SupplierEnrollmentsDomainService.assertPurchaseTypeAvailable(settings.purchaseType);
+    }
+    await this.repository.update(
+      enrollment.id,
+      SupplierEnrollmentsDomainService.toPurchasingValues(settings, leCurrencyCode),
     );
-    const approvalThreshold = settings.approvalThreshold
-      ? SupplierEnrollmentsDomainService.toLegalEntityMinor(
-          settings.approvalThreshold,
-          leCurrencyCode,
-          'approvalThreshold',
-        )
-      : null;
-    const amountTolerance = SupplierEnrollmentsDomainService.toLegalEntityMinor(
-      settings.amountTolerance,
-      leCurrencyCode,
-      'amountTolerance',
-    );
-    SupplierEnrollmentsDomainService.assertTolerances(
-      settings.priceTolerancePct,
-      settings.qtyTolerancePct,
-      amountTolerance,
-    );
-    await this.repository.update(enrollment.id, {
-      purchaseType: settings.purchaseType,
-      approvalEnabled: settings.approvalEnabled,
-      approverUserIds: [...new Set(settings.approverUserIds)],
-      approvalThreshold,
-      qualityCheckEnabled: settings.qualityCheckEnabled,
-      quarantineLocationId: settings.quarantineLocationId,
-      defaultReceiptLocationId: settings.defaultReceiptLocationId,
-      priceTolerancePct: settings.priceTolerancePct,
-      qtyTolerancePct: settings.qtyTolerancePct,
-      amountTolerance,
-    });
     this.logger.log(`Updated purchasing of supplier ${supplierId} at site ${siteId} — ${settings.purchaseType}`);
     return { success: true, message: 'Purchasing settings updated.' };
   }
@@ -211,6 +200,23 @@ export class SupplierEnrollmentsDomainService {
     options: { siteId?: string; onlySupplying?: boolean } = {},
   ): Promise<SelectQueryResult> {
     return this.siteSuppliersRepository.findForSiteSelect(legalEntityId, query, options);
+  }
+
+  // Returns the purchase types a supplier may be set to, each with its flow's steps and whether it is available; a type
+  // not built yet is offered only when asked for by value, so an enrollment already set to it still reads
+  findPurchaseTypesForSelect(query: SelectOptionsQueryDto): SelectQueryResult {
+    const values = query.values?.split(',').filter(Boolean);
+    const search = query.search?.trim().toLowerCase();
+    const options = purchaseTypeEnum.enumValues
+      .filter((type) => (values ? values.includes(type) : PURCHASE_TYPE_FLOWS[type].available))
+      .map((type) => ({
+        value: type,
+        label: purchaseTypeLabel(type),
+        description: PURCHASE_TYPE_FLOWS[type].description,
+        additionals: { steps: [...PURCHASE_TYPE_FLOWS[type].steps], available: PURCHASE_TYPE_FLOWS[type].available },
+      }))
+      .filter((option) => !search || option.label.toLowerCase().includes(search));
+    return { options, hasMore: false, totalCount: options.length };
   }
 
   // Returns the sites a supplier (or any supplier of an inventory item) is enrolled at, only the active enrollments with
@@ -318,6 +324,67 @@ export class SupplierEnrollmentsDomainService {
     await this.repository.delete(enrollment.id);
     this.logger.log(`Unenrolled supplier ${supplierId} from site ${enrollment.siteId}`);
     return { success: true, message: 'Supplier unenrolled from this site.' };
+  }
+
+  // Rejects setting a supplier to a purchase type whose flow is not built yet
+  private static assertPurchaseTypeAvailable(purchaseType: PurchaseType): void {
+    if (PURCHASE_TYPE_FLOWS[purchaseType].available) return;
+    throw new BadRequestException({
+      label: 'Purchase Type Not Available',
+      detail: `${purchaseTypeLabel(purchaseType)} purchasing is not available yet; pick another purchase type.`,
+      errors: [{ field: 'purchaseType', message: 'Not available yet' }],
+    });
+  }
+
+  // Validates purchasing settings and turns them into the enrollment's columns, amounts in the legal entity's minor units
+  private static toPurchasingValues(
+    settings: EnrollmentPurchasingSettingsDto,
+    leCurrencyCode: string,
+  ): Pick<
+    NewSupplierEnrollment,
+    | 'purchaseType'
+    | 'approvalEnabled'
+    | 'approverUserIds'
+    | 'approvalThreshold'
+    | 'qualityCheckEnabled'
+    | 'quarantineLocationId'
+    | 'priceTolerancePct'
+    | 'qtyTolerancePct'
+    | 'amountTolerance'
+  > {
+    SupplierEnrollmentsDomainService.assertApprovers(settings.approvalEnabled, settings.approverUserIds);
+    SupplierEnrollmentsDomainService.assertQuarantineLocation(
+      settings.qualityCheckEnabled,
+      settings.quarantineLocationId,
+    );
+    const approvalThreshold = settings.approvalThreshold
+      ? SupplierEnrollmentsDomainService.toLegalEntityMinor(
+          settings.approvalThreshold,
+          leCurrencyCode,
+          'approvalThreshold',
+        )
+      : null;
+    const amountTolerance = SupplierEnrollmentsDomainService.toLegalEntityMinor(
+      settings.amountTolerance,
+      leCurrencyCode,
+      'amountTolerance',
+    );
+    SupplierEnrollmentsDomainService.assertTolerances(
+      settings.priceTolerancePct,
+      settings.qtyTolerancePct,
+      amountTolerance,
+    );
+    return {
+      purchaseType: settings.purchaseType,
+      approvalEnabled: settings.approvalEnabled,
+      approverUserIds: [...new Set(settings.approverUserIds)],
+      approvalThreshold,
+      qualityCheckEnabled: settings.qualityCheckEnabled,
+      quarantineLocationId: settings.quarantineLocationId,
+      priceTolerancePct: settings.priceTolerancePct,
+      qtyTolerancePct: settings.qtyTolerancePct,
+      amountTolerance,
+    };
   }
 
   // Rejects turning approval on without anyone to approve

@@ -11,7 +11,6 @@ import {
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemRow } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
-import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
@@ -28,7 +27,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO } from 'date-fns';
-import type { Supplier } from '@/db/schema';
+import { allowsUnpriced, type Supplier } from '@/db/schema';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
 
@@ -329,7 +328,7 @@ export class PurchasesAllocationsService {
       purchase,
       item,
       supplierId: supplier.id,
-      allowsUnpriced: PurchaseOrdersDomainService.allowsUnpriced(snapshot.purchaseType),
+      allowsUnpriced: allowsUnpriced(snapshot.purchaseType),
       supplierCurrencies: supplier.currencyCodes,
     };
   }

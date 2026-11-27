@@ -7,7 +7,6 @@ import {
 } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
-import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { PurchaseExchangeRateDto } from '@domain/purchases/dto/request/purchase-exchange-rate.dto';
 import type { PurchaseItemIdsDto } from '@domain/purchases/dto/request/purchase-item-ids.dto';
 import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
@@ -21,7 +20,7 @@ import { ConflictException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseOrderStatusValues, type PurchaseType } from '@/db/schema';
+import { allowsUnpriced, PurchaseOrderStatusValues } from '@/db/schema';
 import {
   type DraftOrderRef,
   type OrderingSite,
@@ -316,7 +315,7 @@ export class PurchasesItemsReleaseService {
         if (unsourcedOf.get(allocation.supplierId)?.has(item.inventoryItemId)) {
           add(item.id, `Not one of ${allocation.supplierName}'s items`);
         }
-        if (snapshot && allocation.unitPrice === null && !this.allowsUnpriced(snapshot.purchaseType)) {
+        if (snapshot && allocation.unitPrice === null && !allowsUnpriced(snapshot.purchaseType)) {
           add(item.id, `Unpriced for ${allocation.supplierName}`);
         }
       }
@@ -349,10 +348,5 @@ export class PurchasesItemsReleaseService {
       siteTimezone: site.siteTimezone,
       exchangeRates: new Map((exchangeRates ?? []).map((rate) => [rate.currencyCode, rate.rate])),
     };
-  }
-
-  // Whether a purchase type may stay unpriced until its supplier invoice prices it
-  private allowsUnpriced(purchaseType: PurchaseType): boolean {
-    return PurchaseOrdersDomainService.allowsUnpriced(purchaseType);
   }
 }

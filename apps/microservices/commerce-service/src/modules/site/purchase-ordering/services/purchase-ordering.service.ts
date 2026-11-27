@@ -38,6 +38,7 @@ import {
   type PurchaseOrderItem,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
+  ordersFirst as purchaseTypeOrdersFirst,
 } from '@/db/schema';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 
@@ -398,7 +399,7 @@ export class PurchaseOrderingService {
 
   // Whether a purchase type orders through draft POs rather than being received or invoiced first
   ordersFirst(purchaseType: OrderingAllocationRow['purchaseType']): boolean {
-    return purchaseType !== null && !DIRECT_PURCHASE_TYPES.includes(purchaseType);
+    return purchaseType !== null && purchaseTypeOrdersFirst(purchaseType);
   }
 
   // Rejects ordering in a currency other than the legal entity's without its rate, naming the currencies
