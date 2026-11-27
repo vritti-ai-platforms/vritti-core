@@ -47,7 +47,8 @@ export const RequestQuotationDialog: React.FC<RequestQuotationDialogProps> = ({
       <SupplierSelector
         name="supplierId"
         description="A supplier enrolled at the purchase's site; those set up for its items still to allocate are marked"
-        params={{ ...binding.supplierParams?.(purchase.siteId), forPurchaseId: purchase.id }}
+        siteId={purchase.siteId}
+        forPurchaseId={purchase.id}
         onOptionSelect={(option: SelectOption | null) => setSupplierName(option?.label ?? '')}
       />
       <DialogActions>

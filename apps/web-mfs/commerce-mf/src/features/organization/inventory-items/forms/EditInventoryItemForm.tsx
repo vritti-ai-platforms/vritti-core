@@ -91,7 +91,7 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
               name="displayUomId"
               label="Display Unit"
               placeholder="Select unit"
-              params={{ inventoryItemId: item.id }}
+              inventoryItemId={item.id}
               description="Unit used to display quantities"
             />
           </div>

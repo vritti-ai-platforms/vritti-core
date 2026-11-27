@@ -1,35 +1,38 @@
-import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { formatCurrency } from '@vritti/quantum-ui/money';
-import { Select, type SelectOption, type SelectProps } from '@vritti/quantum-ui/Select';
+import { Select, type SelectedOption, type SelectProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { forwardRef } from 'react';
+import type { PurchaseOrderItemSelectFields } from '@/schemas/purchase-orders';
+
+const ADDITIONAL_KEYS = 'symbol,inventoryItemId,uomId,unitPrice,currencyCode' as const;
+
+// A purchase order line picker's option: the line's item, unit and price
+export type PurchaseOrderItemOption = SelectedOption<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>;
 
 export type PurchaseOrderItemSelectorParams = {
   purchaseOrderId: string;
 };
 
-export type PurchaseOrderItemSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint' | 'params'> & {
+export type PurchaseOrderItemSelectorProps = DistributiveOmit<
+  SelectProps<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>,
+  'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
+> & {
   params: PurchaseOrderItemSelectorParams;
 };
 
-const DEFAULT_FIELD_KEYS = {
+const FIELD_KEYS = {
   valueKey: 'id',
   labelKey: 'name',
   descriptionKey: 'tracking',
   groupIdKey: 'categoryId',
-  additionalKeys: 'symbol,inventoryItemId,uomId,unitPrice,currencyCode',
+  additionalKeys: ADDITIONAL_KEYS,
 } as const;
 
-function defaultTransformLabel(label: string, option: SelectOption): string {
+function defaultTransformLabel(label: string, option: PurchaseOrderItemOption): string {
   const baseLabel = label.replace(/\s-\s[^-]+$/, '');
-  const uom = typeof option.additionals?.symbol === 'string' ? option.additionals.symbol.trim() : '';
-  const rawPrice = option.additionals?.unitPrice;
-  const currencyCode = isCurrencyCode(option.additionals?.currencyCode) ? option.additionals.currencyCode : null;
-  const unitPrice = rawPrice != null && currencyCode != null ? formatCurrency(String(rawPrice), currencyCode) : null;
-  if (unitPrice && uom) return `${baseLabel} - ${unitPrice}/${uom}`;
-  if (unitPrice) return `${baseLabel} - ${unitPrice}`;
-  if (uom) return `${baseLabel} (${uom})`;
-  return baseLabel;
+  const uom = option.additionals.symbol.trim();
+  const unitPrice = formatCurrency(option.additionals.unitPrice, option.additionals.currencyCode);
+  return uom ? `${baseLabel} - ${unitPrice}/${uom}` : `${baseLabel} - ${unitPrice}`;
 }
 
 // Humanises the `inventory_items.tracking` enum that the backend serves as the option description.
@@ -49,8 +52,8 @@ function defaultTransformDescription(value: string): string {
 }
 
 export const PurchaseOrderItemSelector = forwardRef<HTMLButtonElement, PurchaseOrderItemSelectorProps>(
-  ({ fieldKeys, params, ...props }, ref) => (
-    <Select
+  ({ params, ...props }, ref) => (
+    <Select<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>
       ref={ref}
       label="Purchase Order Item"
       placeholder="Select item from purchase order"
@@ -60,7 +63,7 @@ export const PurchaseOrderItemSelector = forwardRef<HTMLButtonElement, PurchaseO
       transformLabel={defaultTransformLabel}
       transformDescription={defaultTransformDescription}
       {...props}
-      fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
+      fieldKeys={FIELD_KEYS}
     />
   ),
 );

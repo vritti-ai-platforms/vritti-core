@@ -1,11 +1,10 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { Separator } from '@vritti/quantum-ui/Separator';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SupplierItemSelector } from '@/utils/RemoteSelectors';
+import { type SupplierItemOption, SupplierItemSelector } from '@/utils/RemoteSelectors';
 import { SwitcherCrumb, SwitcherTrigger } from './SwitcherCrumb';
 
 interface SupplierItemSwitcherProps {
@@ -23,9 +22,9 @@ const idOf = (segment: string) => segment.slice(segment.indexOf('~') + 1);
 const labelOf = (segment: string) => segment.slice(0, Math.max(segment.indexOf('~'), 0)) || segment;
 
 // The item's name with its unit, without the price the selector's list shows
-function itemLabel(label: string, option: SelectOption): string {
+function itemLabel(label: string, option: SupplierItemOption): string {
   const name = label.replace(/\s-\s[^-]+$/, '');
-  const uom = typeof option.additionals?.symbol === 'string' ? option.additionals.symbol.trim() : '';
+  const uom = option.additionals.symbol.trim();
   return uom ? `${name} (${uom})` : name;
 }
 

@@ -100,8 +100,6 @@ export interface PurchasesBinding {
   // The legal entity lists every site's purchases, narrowed by the context bar's site filter, and picks a site per purchase
   spansSites: boolean;
   SupplierSelector: PurchaseSupplierSelector;
-  // Narrows the supplier picker to the suppliers enrolled at the purchase's site where the session has no site
-  supplierParams?: (siteId: string) => Record<string, string>;
   SupplierFilter: PurchaseSupplierFilter;
   quotations: PurchaseQuotationsBinding;
   // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Billing at the LE

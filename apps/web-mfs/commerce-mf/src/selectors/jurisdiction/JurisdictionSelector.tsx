@@ -1,27 +1,41 @@
-import { Select, type SelectOption, type SelectProps } from '@vritti/quantum-ui/Select';
+import { Select, type SelectedOption, type SelectProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { forwardRef } from 'react';
-import { LEVEL_LABELS, LEVELS } from '@/schemas/tax-jurisdictions';
+import { LEVEL_LABELS, type TaxJurisdictionSelectFields } from '@/schemas/tax-jurisdictions';
 
-export type JurisdictionSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+const ADDITIONAL_KEYS = 'level' as const;
+
+// A jurisdiction picker's option: the jurisdiction's level
+export type JurisdictionOption = SelectedOption<TaxJurisdictionSelectFields, typeof ADDITIONAL_KEYS>;
+
+export type JurisdictionSelectorProps = DistributiveOmit<
+  SelectProps<TaxJurisdictionSelectFields, typeof ADDITIONAL_KEYS>,
+  'optionsEndpoint' | 'fieldKeys' | 'options'
+> & {
   country: string | undefined;
 };
 
+const FIELD_KEYS = {
+  valueKey: 'id',
+  labelKey: 'name',
+  descriptionKey: 'code',
+  additionalKeys: ADDITIONAL_KEYS,
+} as const;
+
 // The jurisdiction's code, then its level
-function describeJurisdiction(code: string, option: SelectOption): string {
-  const level = LEVELS.find((value) => value === option.additionals?.level);
-  return [code, level && LEVEL_LABELS[level]].filter(Boolean).join(' · ');
+function describeJurisdiction(code: string, option: JurisdictionOption): string {
+  return [code, LEVEL_LABELS[option.additionals.level]].filter(Boolean).join(' · ');
 }
 
 // Pre-configured Select over one country's tax jurisdictions; inert until the country is known
 export const JurisdictionSelector = forwardRef<HTMLButtonElement, JurisdictionSelectorProps>(
   ({ country, params, ...props }, ref) => (
-    <Select
+    <Select<TaxJurisdictionSelectFields, typeof ADDITIONAL_KEYS>
       ref={ref}
       label="Jurisdiction"
       placeholder={country ? 'Select jurisdiction' : 'Select a country first'}
       searchable
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: 'level' }}
+      fieldKeys={FIELD_KEYS}
       transformDescription={describeJurisdiction}
       {...props}
       disabled={!country || props.disabled}

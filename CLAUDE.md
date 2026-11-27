@@ -113,6 +113,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `frontend-service.md` — Axios service conventions
 - `value-formatting.md` — DetailField / DataTable cells / useFormatters for dates, currency, numbers
 - `money-handling.md` — money as `bigint` minor units + `{currency,value}` wire shape; never `Number(majorToMinor(...))`
+- `select-filter-conventions.md` — app-local selectors: typed additionals (field map + `as const` keys → `SelectedOption`), fixed-literal `mode` that decides the option and the inputs, named inputs instead of `params`
 - `pluralize.md` — use `pluralize` from `@vritti/quantum-ui/pluralize`; never hand-roll `${n === 1 ? '' : 's'}`
 - `comment-style.md` — Comment style rules
 - `export-conventions.md` — Export patterns

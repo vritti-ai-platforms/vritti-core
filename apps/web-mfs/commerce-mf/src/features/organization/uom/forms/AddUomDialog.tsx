@@ -9,7 +9,11 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useCreateUom, useUomTable } from '@/hooks/organization/uom';
-import { type UomFormData, uomFormResolver } from '@/schemas/uom';
+import { type UomFormData, type UomSelectFields, uomFormResolver } from '@/schemas/uom';
+
+type BaseUnitFields = Pick<UomSelectFields, 'symbol'>;
+
+type BaseUnitOption = SelectOption<BaseUnitFields>;
 
 interface AddUomDialogProps {
   dimensionId: string;
@@ -42,15 +46,16 @@ export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSucce
 
   const { data: uomsResponse } = useUomTable(dimensionId);
   const baseUnits = uomsResponse?.result?.filter((u) => u.baseUnitId === null) ?? [];
-  const baseOptions = baseUnits.map((u) => ({
-    value: u.id,
-    label: `${u.name} (${u.symbol})`,
-    additionals: { symbol: u.symbol },
-  }));
+  const baseOptions = baseUnits.map(
+    (u): BaseUnitOption => ({
+      value: u.id,
+      label: `${u.name} (${u.symbol})`,
+      additionals: { symbol: u.symbol },
+    }),
+  );
 
-  const handleBaseUnitSelect = (option: SelectOption | null) => {
-    const symbol = typeof option?.additionals?.symbol === 'string' ? option.additionals.symbol : null;
-    setBaseUnitSymbol(symbol);
+  const handleBaseUnitSelect = (option: BaseUnitOption | null) => {
+    setBaseUnitSymbol(option?.additionals.symbol ?? null);
   };
 
   return (
@@ -75,7 +80,7 @@ export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSucce
 
       {kind === 'derived' ? (
         <>
-          <Select
+          <Select<BaseUnitFields>
             name="baseUnitId"
             label="Base unit"
             placeholder="Select base unit"

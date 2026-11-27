@@ -5,7 +5,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Ban, Check } from 'lucide-react';
 import type React from 'react';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
-import { siteItemAdditionalsSchema } from '@/schemas/inventory-items';
+import type { InventoryItemOption } from './InventoryItemSelector';
 
 // An item picked for a site: its name — marked when the picker's supplier has it set up there — over its stock there
 // against its levels, drawn as the stock tables draw it; an item the site has blocked buying is shown disabled with why
@@ -14,11 +14,11 @@ export function InventoryItemStockOptionRow({
   selected,
   onSelect,
   onOtherPurchases = false,
-}: SingleSelectOptionRenderProps & {
+}: SingleSelectOptionRenderProps<InventoryItemOption> & {
   // The picker lists only items a purchase doesn't hold yet, so what is on purchases is on other ones
   onOtherPurchases?: boolean;
 }) {
-  const stock = siteItemAdditionalsSchema.safeParse(option.additionals);
+  const stock = 'siteItemStatus' in option.additionals ? option.additionals : null;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (option.disabled) return;
@@ -46,22 +46,15 @@ export function InventoryItemStockOptionRow({
     >
       <span className="flex items-center gap-2">
         <span className="truncate font-medium">{option.label || '—'}</span>
-        {option.additionals?.suppliedBySupplier === true && <Badge variant="secondary">Supplier item</Badge>}
+        {stock?.suppliedBySupplier && <Badge variant="secondary">Supplier item</Badge>}
       </span>
-      {option.disabled && stock.success && (
+      {option.disabled && stock && (
         <Typography variant="caption" intent="error" className="flex items-center gap-1.5">
           <Ban className="size-3.5 shrink-0" />
-          <span className="truncate">Purchasing blocked: {stock.data.blockedReason}</span>
+          <span className="truncate">Purchasing blocked: {stock.blockedReason}</span>
         </Typography>
       )}
-      {stock.success && (
-        <SiteStockCell
-          stock={stock.data}
-          uomSymbol={stock.data.uomSymbol}
-          compact
-          onOtherPurchases={onOtherPurchases}
-        />
-      )}
+      {stock && <SiteStockCell stock={stock} uomSymbol={stock.uomSymbol} compact onOtherPurchases={onOtherPurchases} />}
       <span className="absolute top-2.5 right-2 flex size-4 items-center justify-center">
         {selected && <Check className="size-4" />}
       </span>

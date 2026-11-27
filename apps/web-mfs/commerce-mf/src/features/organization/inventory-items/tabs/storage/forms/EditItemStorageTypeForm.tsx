@@ -44,7 +44,7 @@ export const EditItemStorageTypeForm: React.FC<EditItemStorageTypeFormProps> = (
       <DetailField label="Storage Type" type="string" value={row.storageTypeName} />
       <div className="grid grid-cols-2 gap-3">
         <TextField name="maxQuantity" label="Max per Location" type="number" positive />
-        <UomSelector name="uomId" label="Unit" placeholder="Select unit" params={{ inventoryItemId }} />
+        <UomSelector name="uomId" label="Unit" placeholder="Select unit" inventoryItemId={inventoryItemId} />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

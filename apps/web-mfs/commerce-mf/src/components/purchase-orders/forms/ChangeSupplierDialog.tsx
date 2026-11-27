@@ -1,9 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -13,6 +11,7 @@ import {
   changePurchaseOrderSupplierSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
+import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface ChangeSupplierDialogProps {
@@ -39,11 +38,11 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
   const changeSupplierMutation = binding.useChangeSupplier({ onSuccess });
 
   // The order keeps its currency when the new supplier trades in it, else takes the supplier's default
-  const handleSupplierSelect = (option: SelectOption | null) => {
-    const codes = option?.additionals?.currencyCodes;
-    const defaultCode = option?.additionals?.currencyCode;
-    const keepsCurrency = Array.isArray(codes) && codes.includes(purchaseOrder.currencyCode);
-    const nextCurrency = keepsCurrency || !isCurrencyCode(defaultCode) ? purchaseOrder.currencyCode : defaultCode;
+  const handleSupplierSelect = (option: SupplierPickerOption | null) => {
+    const nextCurrency =
+      !option || option.additionals.currencyCodes.includes(purchaseOrder.currencyCode)
+        ? purchaseOrder.currencyCode
+        : option.additionals.currencyCode;
     const needsRate = nextCurrency !== purchaseOrder.currencyCode && nextCurrency !== leCurrencyCode;
     form.setValue('rateCurrency', needsRate ? nextCurrency : undefined);
     form.resetField('exchangeRate');

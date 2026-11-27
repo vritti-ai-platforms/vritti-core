@@ -1,2 +1,2 @@
 export { QuantFilter, type QuantFilterProps } from './QuantFilter';
-export { QuantSelector, type QuantSelectorProps } from './QuantSelector';
+export { type QuantOption, QuantSelector, type QuantSelectorProps } from './QuantSelector';

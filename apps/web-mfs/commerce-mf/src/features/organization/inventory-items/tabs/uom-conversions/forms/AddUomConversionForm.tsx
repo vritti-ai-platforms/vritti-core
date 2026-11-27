@@ -1,7 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -13,7 +12,7 @@ import {
   type CreateInventoryItemUomConversionFormData,
 } from '@/schemas/inventory-item-uom-conversions';
 import { BASE_MEASURE_SYMBOLS, EMPTY_MEASURE_FIGURES, MeasureValues } from '@/schemas/measures';
-import { UomSelector } from '@/selectors/uom';
+import { type UomOption, UomSelector } from '@/selectors/uom';
 
 interface AddUomConversionFormProps {
   inventoryItemId: string;
@@ -46,8 +45,8 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
 
   const createMutation = useCreateInventoryItemUomConversion(inventoryItemId, { onSuccess });
 
-  function handleOptionSelect(option: SelectOption | null) {
-    setSelectedUomSymbol((option?.additionals?.symbol as string | undefined) ?? null);
+  function handleOptionSelect(option: UomOption | null) {
+    setSelectedUomSymbol(option?.additionals.symbol ?? null);
   }
 
   const showPreview = !!uomId && !!selectedUomSymbol;
@@ -58,8 +57,8 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         name="uomId"
         label="UOM"
         placeholder="Select unit of measure"
-        fieldKeys={{ valueKey: 'id', labelKey: 'name', groupIdKey: 'dimensionId', additionalKeys: 'symbol' }}
-        params={{ baseOnly: true, excludeIds: itemUomId }}
+        baseOnly
+        excludeId={itemUomId}
         onOptionSelect={handleOptionSelect}
       />
       <div className="flex flex-col gap-1">

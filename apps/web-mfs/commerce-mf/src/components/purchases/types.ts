@@ -1,5 +1,5 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import type { SelectFilterProps, SelectProps } from '@vritti/quantum-ui/Select';
+import type { SelectFilterProps } from '@vritti/quantum-ui/Select';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { AxiosError } from 'axios';
@@ -68,7 +68,7 @@ import type {
   ReceiveWithInvoicePayload,
   UpdateReceiveWithInvoiceVars,
 } from '@/schemas/receive-with-invoices';
-import type { SupplierPricing } from '@/schemas/suppliers';
+import type { SupplierPicker } from '@/selectors/supplier';
 
 export interface PurchasePermissions {
   view: string;
@@ -92,9 +92,7 @@ export interface PurchaseQuotationLink {
 
 export type PurchaseQuotationPath = (quotation: PurchaseQuotationLink) => string;
 
-export type PurchaseSupplierSelector = ComponentType<
-  DistributiveOmit<SelectProps, 'optionsEndpoint'> & SupplierPricing
->;
+export type PurchaseSupplierSelector = SupplierPicker;
 export type PurchaseSupplierFilter = ComponentType<
   DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }
 >;

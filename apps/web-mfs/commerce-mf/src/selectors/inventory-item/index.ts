@@ -1,2 +1,6 @@
 export { InventoryItemFilter, type InventoryItemFilterProps } from './InventoryItemFilter';
-export { InventoryItemSelector, type InventoryItemSelectorProps } from './InventoryItemSelector';
+export {
+  type InventoryItemOption,
+  InventoryItemSelector,
+  type InventoryItemSelectorProps,
+} from './InventoryItemSelector';

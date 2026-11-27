@@ -1,37 +1,36 @@
 import { cn } from '@vritti/quantum-ui/cn';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
-import type { SelectOption, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
+import type { SelectedOption, SelectOption, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
 import { Check } from 'lucide-react';
 import type React from 'react';
-import { SupplierPriceLevelValues, type SupplierPricing, supplierPriceAdditionalsSchema } from '@/schemas/suppliers';
+import { SupplierPriceLevelValues, type SupplierSelectFields } from '@/schemas/suppliers';
 
-// Each supplier's price today for the picker's item in its unit, and the units the supplier sells that item in
-export const SUPPLIER_PRICE_ADDITIONAL_KEYS = 'itemPrice,soldUomIds';
+// In priced mode: whether each supplier supplies the picker's item, its price today in the picker's unit, and the units
+// it sells the item in
+export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,itemPrice,soldUomIds';
 
-// What a supplier picker prices its options with once it names the item and the unit's symbol: the query params, the
-// additional keys to read beside its own, and the option row; its own keys and no params otherwise. The unit itself is
-// pricedUomId, or a header filter of that name that sends it
-export function supplierPricingProps(
-  { pricedItemId, pricedUomId, pricedUomSymbol }: SupplierPricing,
-  {
-    additionalKeys,
-    describe,
-  }: { additionalKeys: string; describe: (description: string, option: SelectOption) => string },
-): {
-  params: { pricedItemId?: string; pricedUomId?: string };
-  additionalKeys: string;
-  renderOption?: (row: SingleSelectOptionRenderProps) => React.ReactNode;
-} {
-  if (!pricedItemId || !pricedUomSymbol) return { params: {}, additionalKeys };
-  return {
-    params: { pricedItemId, ...(pricedUomId ? { pricedUomId } : {}) },
-    additionalKeys: [additionalKeys, SUPPLIER_PRICE_ADDITIONAL_KEYS].filter(Boolean).join(','),
-    renderOption: (row) => <SupplierPriceOptionRow {...row} describe={describe} uomSymbol={pricedUomSymbol} />,
-  };
+// A supplier picker's keys in priced mode: its own and the priced ones
+export type PricedSupplierKeys<TKeys extends string> = `${TKeys},${typeof PRICED_SUPPLIER_ADDITIONAL_KEYS}`;
+
+// A supplier picker's option in plain mode
+export type SupplierOption<TKeys extends string> = SelectedOption<SupplierSelectFields, TKeys>;
+
+// A supplier picker's option in priced mode
+export type PricedSupplierOption<TKeys extends string> = SelectedOption<
+  SupplierSelectFields,
+  PricedSupplierKeys<TKeys>
+>;
+
+// The query params a priced picker lists its suppliers for an item with — the item they may supply and price it for,
+// and the unit when given; a header filter named pricedUomId sends the unit otherwise
+export function pricedSupplierParams(pricedItemId: string, pricedUomId: string | undefined) {
+  return { pricedItemId, supplyingInventoryItemIds: pricedItemId, ...(pricedUomId ? { pricedUomId } : {}) };
 }
 
-type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps & {
-  describe: (description: string, option: SelectOption) => string;
+type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps<
+  SelectOption<Pick<SupplierSelectFields, 'suppliesItem' | 'itemPrice'>>
+> & {
+  description: string;
   uomSymbol: string;
 };
 
@@ -42,13 +41,11 @@ export function SupplierPriceOptionRow({
   option,
   selected,
   onSelect,
-  describe,
+  description,
   uomSymbol,
 }: SupplierPriceOptionRowProps) {
   const fmt = useFormatters();
-  const parsed = supplierPriceAdditionalsSchema.safeParse(option.additionals);
-  const price = parsed.success ? parsed.data.itemPrice : null;
-  const description = describe(option.description ?? '', option);
+  const price = option.additionals.itemPrice;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (option.disabled) return;
@@ -98,7 +95,7 @@ export function SupplierPriceOptionRow({
           </>
         ) : (
           <span className="text-xs italic text-muted-foreground">
-            {option.additionals?.suppliesItem === false ? "Doesn't supply this item" : `No price per ${uomSymbol}`}
+            {!option.additionals.suppliesItem ? "Doesn't supply this item" : `No price per ${uomSymbol}`}
           </span>
         )}
       </span>

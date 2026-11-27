@@ -1,10 +1,9 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
@@ -17,8 +16,10 @@ import {
   type CreateSupplierBillingFormData,
   type SupplierBilling,
 } from '@/schemas/supplier-billing';
+import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { CurrencySelector } from '@/selectors/currency';
 import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
+import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { SupplierBillingCreateBinding } from '../bindings';
 
 interface CreateSupplierBillingDialogProps {
@@ -82,16 +83,14 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
 
   // The supplier offers its own currencies, starting from its default; picking another one clears the site, where the
   // new supplier may not be enrolled
-  const handleSupplierSelect = (option: SelectOption | null) => {
-    const codes = option?.additionals?.currencyCodes;
-    const defaultCode = option?.additionals?.currencyCode;
-    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
+  const handleSupplierSelect = (option: SupplierPickerOption | null) => {
+    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
     const nextSupplierId = option ? String(option.value) : undefined;
     const changed = nextSupplierId !== lastSupplierIdRef.current;
     lastSupplierIdRef.current = nextSupplierId;
     if (changed) form.resetField('siteId');
-    if (isCurrencyCode(defaultCode) && (changed || !form.getValues('currencyCode'))) {
-      form.setValue('currencyCode', defaultCode, { shouldValidate: true });
+    if (option && (changed || !form.getValues('currencyCode'))) {
+      form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     } else if (!option) {
       form.resetField('currencyCode');
     }

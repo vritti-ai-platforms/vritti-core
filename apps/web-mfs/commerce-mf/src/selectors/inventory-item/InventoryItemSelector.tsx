@@ -1,10 +1,19 @@
-import { Select, SelectFilter, type SelectProps } from '@vritti/quantum-ui/Select';
+import { Select, SelectFilter, type SelectOption, type SelectProps } from '@vritti/quantum-ui/Select';
+import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { forwardRef, useState } from 'react';
-import { purchasableStatusFilterOptions, StockStatusFilterValues } from '@/schemas/inventory-items';
+import {
+  type InventoryItemSelectFields,
+  purchasableStatusFilterOptions,
+  StockStatusFilterValues,
+} from '@/schemas/inventory-items';
 import { CategoryFilter } from '@/selectors/category';
 import { InventoryItemStockOptionRow } from './InventoryItemStockOptionRow';
 
-export type InventoryItemSelectorProps = SelectProps & {
+// An inventory item picker's option: the item's primary unit, and its stock at the site when the picker lists a site's
+// items
+export type InventoryItemOption = SelectOption<InventoryItemSelectFields>;
+
+export type InventoryItemSelectorProps = DistributiveOmit<SelectProps<InventoryItemSelectFields>, 'options'> & {
   // Lists only the items this site carries, each with its stock and levels there, narrowed by category and status —
   // starting at the ones that need a purchase, and never at no status at all; the ones it has blocked buying come
   // disabled
@@ -26,7 +35,7 @@ export const InventoryItemSelector = forwardRef<HTMLButtonElement, InventoryItem
     const [stockStatus, setStockStatus] = useState<string[]>([StockStatusFilterValues.NEEDS_ORDERING]);
     const [categoryIds, setCategoryIds] = useState<string[]>([]);
     return (
-      <Select
+      <Select<InventoryItemSelectFields>
         ref={ref}
         label="Inventory Item"
         placeholder="Select inventory item"

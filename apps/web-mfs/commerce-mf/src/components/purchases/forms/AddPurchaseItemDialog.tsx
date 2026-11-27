@@ -12,7 +12,7 @@ import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityFiel
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import { addingQuantity } from '@/components/inventory-items/stock-level-bar/addingQuantity';
 import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
-import { type SiteItemAdditionals, siteItemAdditionalsSchema } from '@/schemas/inventory-items';
+import type { SiteInventoryItemFields } from '@/schemas/inventory-items';
 import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type PurchaseDetail } from '@/schemas/purchases';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import type { PurchasesBinding } from '../bindings';
@@ -33,7 +33,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
 }) => {
   // The picked item's stock at the purchase's site against its levels there, from the picker's option; with a reorder
   // point the quantity starts at what tops it up to the maximum stock once what is already on order arrives
-  const [stock, setStock] = useState<SiteItemAdditionals | null>(null);
+  const [stock, setStock] = useState<SiteInventoryItemFields | null>(null);
   const form = useForm<AddPurchaseItemFormData>({
     resolver: (values, context, options) =>
       zodResolver(buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true }))(values, context, options),
@@ -69,21 +69,21 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
         atSiteId={purchase.siteId}
         notOnPurchaseId={purchase.id}
         onOptionSelect={(option) => {
-          const parsed = siteItemAdditionalsSchema.safeParse(option.additionals);
-          if (!parsed.success) {
+          const site = 'siteItemStatus' in option.additionals ? option.additionals : null;
+          if (!site) {
             setStock(null);
             return;
           }
-          setStock(parsed.data);
-          if (parsed.data.maxStock === null) {
+          setStock(site);
+          if (site.maxStock === null) {
             form.resetField('primaryQty');
             return;
           }
-          const shortfall = new Decimal(parsed.data.maxStock)
-            .minus(parsed.data.onHand)
-            .minus(parsed.data.onPoPrimaryQty)
-            .minus(parsed.data.requestedPrimaryQty);
-          const toMax = parsed.data.allowDecimal ? shortfall : shortfall.ceil();
+          const shortfall = new Decimal(site.maxStock)
+            .minus(site.onHand)
+            .minus(site.onPoPrimaryQty)
+            .minus(site.requestedPrimaryQty);
+          const toMax = site.allowDecimal ? shortfall : shortfall.ceil();
           if (toMax.gt(0)) form.setValue('primaryQty', toMax.toNumber(), { shouldValidate: true });
           else form.resetField('primaryQty');
         }}

@@ -107,6 +107,11 @@ export interface TaxJurisdictionCountData {
   count: number;
 }
 
+// What a jurisdiction picker's options carry, as select-api/tax-jurisdictions returns them
+export interface TaxJurisdictionSelectFields {
+  level: TaxJurisdictionLevel;
+}
+
 export type TaxJurisdictionChildrenTableResponse = TableResponse<TaxJurisdictionData>;
 
 export type TaxJurisdictionCreateResponse = CreateResponse<TaxJurisdictionData>;

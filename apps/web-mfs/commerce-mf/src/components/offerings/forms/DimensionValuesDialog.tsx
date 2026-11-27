@@ -118,7 +118,7 @@ export const DimensionValuesDialog: React.FC<DimensionValuesDialogProps> = ({
               name="templateId"
               placeholder="Pick a template"
               onOptionSelect={(option) => {
-                const values = (option?.additionals?.values as DimensionTemplateValueOption[] | undefined) ?? [];
+                const values = option?.additionals.values ?? [];
                 setOffered(values);
                 setPicked(values.filter((value) => !presentCodes.has(value.code)).map((value) => value.code));
               }}

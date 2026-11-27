@@ -2,7 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
-import type { SelectOption, SelectValue } from '@vritti/quantum-ui/Select';
+import type { SelectValue } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { Trash2 } from 'lucide-react';
@@ -14,7 +14,10 @@ import {
   buildAddInboundDeliveryLinesSchema,
   type DeliverablePurchaseOrderLine,
 } from '@/schemas/inbound-deliveries';
-import { DeliverablePurchaseOrderItemSelector } from '@/selectors/deliverable-purchase-order-item';
+import {
+  type DeliverablePurchaseOrderItemOption,
+  DeliverablePurchaseOrderItemSelector,
+} from '@/selectors/deliverable-purchase-order-item';
 import type { InboundDeliveryMutationsBinding } from '../../../bindings';
 
 interface AddInboundDeliveryLinesDialogProps {
@@ -25,18 +28,18 @@ interface AddInboundDeliveryLinesDialogProps {
 }
 
 // Reads what a picked purchase order line still has to deliver from its option
-function toDeliverableLine(option: SelectOption): DeliverablePurchaseOrderLine {
-  const additionals = option.additionals ?? {};
+function toDeliverableLine(option: DeliverablePurchaseOrderItemOption): DeliverablePurchaseOrderLine {
+  const { additionals } = option;
   return {
     purchaseOrderItemId: String(option.value),
     inventoryItemName: option.label,
-    poNumber: String(additionals.poNumber ?? option.description ?? ''),
-    uomSymbol: String(additionals.uomSymbol ?? ''),
-    allowDecimal: additionals.allowDecimal === true,
-    uomQty: Number(additionals.uomQty ?? 0),
-    primaryUomQty: Number(additionals.primaryUomQty ?? 0),
-    deliverableQty: Number(additionals.deliverableQty ?? 0),
-    deliverablePrimaryQty: Number(additionals.deliverablePrimaryQty ?? 0),
+    poNumber: additionals.poNumber,
+    uomSymbol: additionals.uomSymbol,
+    allowDecimal: additionals.allowDecimal,
+    uomQty: Number(additionals.uomQty),
+    primaryUomQty: Number(additionals.primaryUomQty),
+    deliverableQty: additionals.deliverableQty,
+    deliverablePrimaryQty: Number(additionals.deliverablePrimaryQty),
   };
 }
 
@@ -65,7 +68,7 @@ export const AddInboundDeliveryLinesDialog: React.FC<AddInboundDeliveryLinesDial
   const pickerError = linesError?.message ?? linesError?.root?.message;
 
   // Remembers the counts of the options the picker reports as selected
-  const handleOptionsSelect = (options: SelectOption[]) => {
+  const handleOptionsSelect = (options: DeliverablePurchaseOrderItemOption[]) => {
     for (const option of options) {
       pickedLinesRef.current.set(String(option.value), toDeliverableLine(option));
     }

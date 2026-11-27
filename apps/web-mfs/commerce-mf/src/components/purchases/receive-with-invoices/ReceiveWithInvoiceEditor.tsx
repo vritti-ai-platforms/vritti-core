@@ -1,7 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
-import { type CurrencyCode, type CurrencyValue, isCurrencyCode } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -10,7 +10,6 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useConfirm, useDialog, useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -31,8 +30,10 @@ import {
   receiveWithInvoiceSourceId,
   receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
+import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { CurrencySelector } from '@/selectors/currency';
 import { LocationSelector } from '@/selectors/location';
+import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchasesBinding } from '../bindings';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
 import { ReceiveWithInvoiceLineDialog } from './ReceiveWithInvoiceLineDialog';
@@ -181,16 +182,14 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
 
   // The supplier offers its own currencies, starting from its default; another supplier starts the lines over, since
   // they are picked from its allocations
-  const handleSupplierSelect = (option: SelectOption | null) => {
-    const codes = option?.additionals?.currencyCodes;
-    const defaultCode = option?.additionals?.currencyCode;
-    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
+  const handleSupplierSelect = (option: SupplierPickerOption | null) => {
+    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
     const nextSupplierId = option ? String(option.value) : undefined;
     const changed = nextSupplierId !== lastSupplierIdRef.current;
     lastSupplierIdRef.current = nextSupplierId;
     if (changed) replaceLines([]);
-    if (isCurrencyCode(defaultCode) && (changed || !form.getValues('currencyCode'))) {
-      form.setValue('currencyCode', defaultCode, { shouldValidate: true });
+    if (option && (changed || !form.getValues('currencyCode'))) {
+      form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     }
   };
 
@@ -254,7 +253,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       <FormSection title="Supplier & Site">
         <SupplierSelector
           name="supplierId"
-          params={invoiceSiteId ? binding.supplierParams?.(invoiceSiteId) : undefined}
+          siteId={invoiceSiteId}
           onOptionSelect={handleSupplierSelect}
           disabled={!!invoice}
           disabledTip="A saved invoice keeps its supplier; discard it to invoice another"
