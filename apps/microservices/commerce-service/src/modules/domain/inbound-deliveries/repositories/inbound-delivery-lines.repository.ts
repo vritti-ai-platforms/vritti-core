@@ -115,7 +115,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   }
 
   // Sums, per PO line, what deliveries created behind invoices and not yet received carry, leaving out the given deliveries
-  findPendingOnSupplierInvoices(
+  findPendingOnSupplierBilling(
     purchaseOrderItemIds: string[],
     excludeDeliveryIds: string[],
   ): Promise<{ purchaseOrderItemId: string; primaryUomQty: number }[]> {
@@ -129,7 +129,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
       .where(
         and(
           inArray(inboundDeliveryLines.purchaseOrderItemId, purchaseOrderItemIds),
-          eq(inboundDeliveries.source, InboundDeliverySourceValues.SUPPLIER_INVOICE),
+          eq(inboundDeliveries.source, InboundDeliverySourceValues.SUPPLIER_BILLING),
           notInArray(inboundDeliveries.status, [
             InboundDeliveryStatusValues.RECEIVED,
             InboundDeliveryStatusValues.CANCELLED,

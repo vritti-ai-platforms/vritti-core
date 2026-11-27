@@ -3,27 +3,27 @@ import { type ColumnDef, DataTable, useDataTable } from '@vritti/quantum-ui/Data
 import { ShieldCheck } from 'lucide-react';
 import { useMemo } from 'react';
 import {
-  SUPPLIER_INVOICE_HOLD_LABELS,
-  type SupplierInvoiceHold,
-  supplierInvoiceHoldStatusConfig,
-} from '@/schemas/supplier-invoices';
+  SUPPLIER_BILLING_HOLD_LABELS,
+  type SupplierBillingHold,
+  supplierBillingHoldStatusConfig,
+} from '@/schemas/supplier-billing';
 
 // The holds the posted invoice raised on its payment; they are released in the supplier's invoices
-export const ReceiveWithInvoiceHoldsTable = ({ holds }: { holds: SupplierInvoiceHold[] }) => {
-  const columns = useMemo<ColumnDef<SupplierInvoiceHold>[]>(
+export const ReceiveWithInvoiceHoldsTable = ({ holds }: { holds: SupplierBillingHold[] }) => {
+  const columns = useMemo<ColumnDef<SupplierBillingHold>[]>(
     () => [
       {
         accessorKey: 'code',
         header: 'Hold',
-        cell: ({ row }) => SUPPLIER_INVOICE_HOLD_LABELS[row.original.code],
+        cell: ({ row }) => SUPPLIER_BILLING_HOLD_LABELS[row.original.code],
       },
       { accessorKey: 'detail', header: 'Detail', meta: { grow: true } },
       {
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => (
-          <Badge variant={supplierInvoiceHoldStatusConfig[row.original.status].variant}>
-            {supplierInvoiceHoldStatusConfig[row.original.status].label}
+          <Badge variant={supplierBillingHoldStatusConfig[row.original.status].variant}>
+            {supplierBillingHoldStatusConfig[row.original.status].label}
           </Badge>
         ),
       },

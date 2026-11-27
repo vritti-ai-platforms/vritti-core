@@ -6,8 +6,8 @@ import { ExternalLink, FileStack } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { SupplierInvoiceStatusBadge } from '@/components/supplier-invoices/SupplierInvoiceStatusBadge';
-import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
+import { SupplierBillingStatusBadge } from '@/components/supplier-billing/SupplierBillingStatusBadge';
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import { goodsReceiptStatusConfig } from '@/schemas/goods-receipts';
 import { inboundDeliveryStatusConfig } from '@/schemas/inbound-deliveries';
 import { purchaseOrderStatusConfig } from '@/schemas/purchase-orders';
@@ -35,7 +35,7 @@ interface DocumentRow {
 function documentRows(
   groups: PurchaseSupplierDocuments[],
   workspace: string,
-  invoicePath: SupplierInvoicePath,
+  invoicePath: SupplierBillingPath,
 ): DocumentRow[] {
   return groups.flatMap(({ supplierId, supplierName, documents }) => [
     ...documents.purchaseOrders.map((order) => ({
@@ -76,12 +76,12 @@ function documentRows(
     })),
     ...documents.invoices.map((invoice) => ({
       id: invoice.id,
-      number: invoice.invoiceNumber,
+      number: invoice.documentNumber,
       type: invoice.isReceiveWithInvoice ? 'Receive with Invoice' : 'Supplier Invoice',
       supplierName,
       status: (
         <span className="flex items-center gap-1.5">
-          <SupplierInvoiceStatusBadge status={invoice.status} />
+          <SupplierBillingStatusBadge status={invoice.status} />
           {invoice.openHoldCount > 0 && (
             <Badge variant="warning">{pluralize('hold', invoice.openHoldCount, true)}</Badge>
           )}

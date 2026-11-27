@@ -4,7 +4,7 @@ import { PurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/ent
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import { SupplierInvoicesDomainService } from '@domain/supplier-invoices/services/supplier-invoices.service';
+import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
@@ -23,7 +23,7 @@ export class PurchasesSuppliersService {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
-    private readonly invoicesService: SupplierInvoicesDomainService,
+    private readonly invoicesService: SupplierBillingDomainService,
   ) {}
 
   // Returns one row per supplier a purchase's items are allocated to: how many items, what they are sourced at, how far

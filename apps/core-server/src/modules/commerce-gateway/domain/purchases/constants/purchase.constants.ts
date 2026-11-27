@@ -37,7 +37,7 @@ export const PURCHASE_ITEM_DOCUMENT_TYPES = [
   'PURCHASE_ORDER',
   'INBOUND_DELIVERY',
   'GOODS_RECEIPT',
-  'SUPPLIER_INVOICE',
+  'SUPPLIER_BILLING',
 ] as const;
 export type PurchaseItemDocumentType = (typeof PURCHASE_ITEM_DOCUMENT_TYPES)[number];
 

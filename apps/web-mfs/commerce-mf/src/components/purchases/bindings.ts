@@ -1,4 +1,4 @@
-import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type {
   PurchasePermissions,
   PurchaseQuotationPath,
@@ -15,7 +15,7 @@ import type {
   UseClosePurchase,
   UseCreateDirectReceipt,
   UseCreatePurchase,
-  UseCreatePurchaseSupplierInvoice,
+  UseCreatePurchaseSupplierBilling,
   UseCreateReceiveWithInvoice,
   UseDeletePurchase,
   UseDirectReceiptOpenLines,
@@ -104,8 +104,8 @@ export interface PurchasesBinding {
   supplierParams?: (siteId: string) => Record<string, string>;
   SupplierFilter: PurchaseSupplierFilter;
   quotations: PurchaseQuotationsBinding;
-  // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Invoices at the LE
-  invoicePath: SupplierInvoicePath;
+  // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Billing at the LE
+  invoicePath: SupplierBillingPath;
   mrpEditPermission: string;
   // Narrows a location picker to the invoice's site where the session has no site
   locationParams?: (siteId: string) => Record<string, string>;
@@ -169,7 +169,7 @@ export interface PurchasesBinding {
   useReleaseItems: UseReleasePurchaseItems;
   useUnreleaseItems: UseUnreleasePurchaseItems;
 
-  useCreateSupplierInvoice: UseCreatePurchaseSupplierInvoice;
+  useCreateSupplierBilling: UseCreatePurchaseSupplierBilling;
   receiveWithInvoices: ReceiveWithInvoicesBinding;
   directReceipts: DirectReceiptsBinding;
   itemList: PurchaseItemListBinding;

@@ -23,7 +23,7 @@ import {
   useClosePurchase,
   useCreateDirectReceipt,
   useCreatePurchase,
-  useCreatePurchaseSupplierInvoice,
+  useCreatePurchaseSupplierBilling,
   useCreateReceiveWithInvoice,
   useDeletePurchase,
   useDirectReceiptOpenLines,
@@ -83,7 +83,7 @@ export const binding: PurchasesBinding = {
   },
   // A site's invoices live under their supplier
   invoicePath: (invoice) =>
-    `suppliers/${buildSlug(invoice.supplierName, invoice.supplierId)}/invoices/${buildSlug(invoice.invoiceNumber, invoice.id)}`,
+    `suppliers/${buildSlug(invoice.supplierName, invoice.supplierId)}/billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
 
   tableKey: PURCHASES_TABLE_KEY,
@@ -148,7 +148,7 @@ export const binding: PurchasesBinding = {
   useReleaseItems: useReleasePurchaseItems,
   useUnreleaseItems: useUnreleasePurchaseItems,
 
-  useCreateSupplierInvoice: useCreatePurchaseSupplierInvoice,
+  useCreateSupplierBilling: useCreatePurchaseSupplierBilling,
   receiveWithInvoices: {
     useOpenLines: useReceiveWithInvoiceOpenLines,
     useReceiveWithInvoice,

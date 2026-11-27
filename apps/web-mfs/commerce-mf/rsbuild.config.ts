@@ -98,7 +98,7 @@ export default defineConfig({
         './Le/PurchaseOrders': './src/features/legal-entity/purchase-orders/index.tsx',
         './Le/Purchases': './src/features/legal-entity/purchases/index.tsx',
         './Le/Suppliers': './src/features/legal-entity/suppliers/index.tsx',
-        './Le/SupplierInvoices': './src/features/legal-entity/supplier-invoices/index.tsx',
+        './Le/SupplierBilling': './src/features/legal-entity/supplier-billing/index.tsx',
         './Le/TaxRegistrations': './src/features/legal-entity/tax-registrations/index.tsx',
         './Site/Carts': './src/features/site/carts/index.tsx',
         './Site/Catalogs': './src/features/site/catalogs/index.tsx',

@@ -22,8 +22,8 @@ import { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto
 import { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
 import { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
-import { PurchaseOrderInvoiceSummaryResponseDto } from '@commerce/supplier-invoices/dto/response/purchase-order-invoice-summary-response.dto';
-import { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
+import { PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
+import { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiProduces, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -448,7 +448,7 @@ export function ApiDelete() {
   );
 }
 
-export function ApiFindForTablePurchaseOrderInvoices() {
+export function ApiFindForTablePurchaseOrderBilling() {
   return applyDecorators(
     ApiOperation({
       summary: 'List the invoices for a purchase order',
@@ -456,11 +456,11 @@ export function ApiFindForTablePurchaseOrderInvoices() {
         "Returns a page of the invoices with a line invoicing the order, with their open hold counts, using the user's saved table state.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Supplier invoices retrieved.', type: SupplierInvoiceTableResponseDto }),
+    ApiResponse({ status: 200, description: 'Supplier invoices retrieved.', type: SupplierBillingTableResponseDto }),
   );
 }
 
-export function ApiFindPurchaseOrderInvoicesSummary() {
+export function ApiFindPurchaseOrderBillingSummary() {
   return applyDecorators(
     ApiOperation({
       summary: "Summarize a purchase order's invoices",
@@ -468,7 +468,7 @@ export function ApiFindPurchaseOrderInvoicesSummary() {
         "Counts the live invoices with a line on the order and the held ones, and the invoiced quantity posted against the order's lines as a share of what is due.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Summary retrieved.', type: PurchaseOrderInvoiceSummaryResponseDto }),
+    ApiResponse({ status: 200, description: 'Summary retrieved.', type: PurchaseOrderBillingSummaryResponseDto }),
   );
 }
 

@@ -11,7 +11,7 @@ import { LePurchasesQuotationsController } from './quotations/purchases-quotatio
 import { LePurchasesReceiveWithInvoicesController } from './receive-with-invoices/purchases-receive-with-invoices.controller';
 import { LePurchasesRootController } from './root/purchases-root.controller';
 import { LePurchasesSettingsController } from './settings/purchases-settings.controller';
-import { LePurchasesSupplierInvoicesController } from './supplier-invoices/purchases-supplier-invoices.controller';
+import { LePurchasesSupplierBillingController } from './supplier-billing/purchases-supplier-billing.controller';
 import { LePurchasesSuppliersController } from './suppliers/purchases-suppliers.controller';
 
 @Module({
@@ -25,7 +25,7 @@ import { LePurchasesSuppliersController } from './suppliers/purchases-suppliers.
     LePurchasesQuotationsController,
     LePurchasesSuppliersController,
     LePurchasesDirectReceiptsController,
-    LePurchasesSupplierInvoicesController,
+    LePurchasesSupplierBillingController,
     LePurchasesReceiveWithInvoicesController,
     LePurchasesSettingsController,
   ],

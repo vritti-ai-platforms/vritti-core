@@ -23,9 +23,9 @@ import type {
   CreatedPurchase,
   CreatedPurchaseItems,
   CreatedPurchaseRecord,
-  CreatedPurchaseSupplierInvoice,
+  CreatedPurchaseSupplierBilling,
   CreatePurchasePayload,
-  CreatePurchaseSupplierInvoicePayload,
+  CreatePurchaseSupplierBillingPayload,
   DisablePurchaseQuotationsPayload,
   EnablePurchaseQuotationsPayload,
   OrderListedPurchaseItemsPayload,
@@ -182,9 +182,9 @@ export type UsePurchaseItemListTable = () => {
 export type UseReleaseListedPurchaseItems = Mutation<SuccessResponse, ReleaseListedPurchaseItemsPayload>;
 export type UseOrderListedPurchaseItems = Mutation<SuccessResponse, OrderListedPurchaseItemsPayload>;
 
-export type UseCreatePurchaseSupplierInvoice = Mutation<
-  CreateResponse<CreatedPurchaseSupplierInvoice>,
-  CreatePurchaseSupplierInvoicePayload
+export type UseCreatePurchaseSupplierBilling = Mutation<
+  CreateResponse<CreatedPurchaseSupplierBilling>,
+  CreatePurchaseSupplierBillingPayload
 >;
 
 export type UseReceiveWithInvoiceOpenLines = (query: ReceiveWithInvoiceOpenLinesQuery) => {

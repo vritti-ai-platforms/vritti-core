@@ -9,17 +9,17 @@ import {
   type InboundDeliveryStatus,
 } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
 import {
-  PURCHASE_ORDER_INVOICE_STATUSES,
+  PURCHASE_ORDER_BILLING_STATUSES,
   PURCHASE_ORDER_RECEIPT_STATUSES,
   PURCHASE_ORDER_STATUSES,
-  type PurchaseOrderInvoiceStatus,
+  type PurchaseOrderBillingStatus,
   type PurchaseOrderReceiptStatus,
   type PurchaseOrderStatus,
 } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import {
-  SUPPLIER_INVOICE_STATUSES,
-  type SupplierInvoiceStatus,
-} from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
+  SUPPLIER_BILLING_STATUSES,
+  type SupplierBillingStatus,
+} from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -36,8 +36,8 @@ export class PurchaseSupplierOrderResponseDto {
   @ApiProperty({ description: 'How much of the order is received', enum: PURCHASE_ORDER_RECEIPT_STATUSES })
   receiptStatus: PurchaseOrderReceiptStatus;
 
-  @ApiProperty({ description: 'How much of what was received is invoiced', enum: PURCHASE_ORDER_INVOICE_STATUSES })
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  @ApiProperty({ description: 'How much of what was received is invoiced', enum: PURCHASE_ORDER_BILLING_STATUSES })
+  invoiceStatus: PurchaseOrderBillingStatus;
 
   @ApiProperty({ description: 'PO currency code (ISO 4217)', example: 'INR' })
   currencyCode: string;
@@ -55,7 +55,7 @@ export class PurchaseSupplierDeliveryResponseDto {
 
   @ApiProperty({
     description:
-      'ANNOUNCED by the create inbound delivery action, GOODS_RECEIPT behind a goods receipt, SUPPLIER_INVOICE by a Receive with Invoice',
+      'ANNOUNCED by the create inbound delivery action, GOODS_RECEIPT behind a goods receipt, SUPPLIER_BILLING by a Receive with Invoice',
     enum: INBOUND_DELIVERY_SOURCES,
   })
   source: InboundDeliverySource;
@@ -81,15 +81,15 @@ export class PurchaseSupplierReceiptResponseDto {
   receivedDate: string;
 }
 
-export class PurchaseSupplierInvoiceResponseDto {
+export class PurchaseSupplierBillingResponseDto {
   @ApiProperty({ description: 'Supplier invoice ID' })
   id: string;
 
   @ApiProperty({ description: "The supplier's invoice number" })
-  invoiceNumber: string;
+  documentNumber: string;
 
-  @ApiProperty({ description: 'Invoice status', enum: SUPPLIER_INVOICE_STATUSES })
-  status: SupplierInvoiceStatus;
+  @ApiProperty({ description: 'Invoice status', enum: SUPPLIER_BILLING_STATUSES })
+  status: SupplierBillingStatus;
 
   @ApiProperty({ description: 'Open holds that block payment' })
   openHoldCount: number;
@@ -111,8 +111,8 @@ export class PurchaseSupplierDocumentListResponseDto {
   @ApiProperty({ type: [PurchaseSupplierReceiptResponseDto], description: 'Goods receipts on those orders' })
   receipts: PurchaseSupplierReceiptResponseDto[];
 
-  @ApiProperty({ type: [PurchaseSupplierInvoiceResponseDto], description: 'Supplier invoices of those orders' })
-  invoices: PurchaseSupplierInvoiceResponseDto[];
+  @ApiProperty({ type: [PurchaseSupplierBillingResponseDto], description: 'Supplier invoices of those orders' })
+  invoices: PurchaseSupplierBillingResponseDto[];
 }
 
 export class PurchaseSupplierDocumentsResponseDto {

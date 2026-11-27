@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export const PURCHASE_ORDER_PROBLEM_SOURCES = ['GOODS_RECEIPT', 'SUPPLIER_INVOICE'] as const;
+export const PURCHASE_ORDER_PROBLEM_SOURCES = ['GOODS_RECEIPT', 'SUPPLIER_BILLING'] as const;
 export type PurchaseOrderProblemSource = (typeof PURCHASE_ORDER_PROBLEM_SOURCES)[number];
 
 export const PURCHASE_ORDER_PROBLEM_DOCUMENT_STATUSES = ['DRAFT', 'POSTED'] as const;

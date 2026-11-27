@@ -50,7 +50,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
   const handlePost = async () => {
     const confirmed = await confirm({
       title: `Post ${receipt.grNumber}?`,
-      description: `The goods land in stock at their locations and the received quantities of ${receipt.poNumbers.join(', ')} move. The receipt can no longer be edited.`,
+      description: `The goods land in stock at their locations and the received quantities of ${receipt.poNumbers.join(', ')} move; what came in on a self-invoiced order is drafted into our self-invoice. The receipt can no longer be edited.`,
       confirmLabel: 'Post',
     });
     if (confirmed) postMutation.mutate();
@@ -68,7 +68,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
         }
         description={receipt.siteName ? `${receipt.supplierName} · ${receipt.siteName}` : receipt.supplierName}
         actions={
-          isDraft && (
+          isDraft ? (
             <div className="flex items-center gap-2">
               {receiveWithInvoiceInvoiceId && (
                 <Button
@@ -109,6 +109,31 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
                 Post
               </Button>
             </div>
+          ) : (
+            receipt.selfInvoices.length > 0 && (
+              <div className="flex items-center gap-2">
+                {receipt.selfInvoices.map((invoice) => (
+                  <Button
+                    key={invoice.id}
+                    size="sm"
+                    variant="outline"
+                    permission={permissions.view}
+                    startAdornment={<ReceiptText className="size-4" />}
+                    onClick={() =>
+                      navigate(
+                        `${workspaceBase(pathname)}/${binding.selfInvoicePath({
+                          ...invoice,
+                          supplierId: receipt.supplierId,
+                          supplierName: receipt.supplierName,
+                        })}`,
+                      )
+                    }
+                  >
+                    {`Self-Invoice ${invoice.documentNumber}`}
+                  </Button>
+                ))}
+              </div>
+            )
           )
         }
       />

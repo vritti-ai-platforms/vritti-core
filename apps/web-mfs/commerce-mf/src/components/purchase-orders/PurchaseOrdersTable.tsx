@@ -19,7 +19,7 @@ import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   type PurchaseOrderData,
-  purchaseOrderInvoiceStatusConfig,
+  purchaseOrderBillingStatusConfig,
   purchaseOrderReceiptStatusConfig,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
@@ -27,7 +27,7 @@ import { SiteFilter } from '@/selectors/site';
 import type { PurchaseOrdersBinding } from './bindings';
 import { CreatePurchaseOrderDialog } from './forms/CreatePurchaseOrderDialog';
 import {
-  PurchaseOrderInvoiceStatusBadge,
+  PurchaseOrderBillingStatusBadge,
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from './PurchaseOrderStatusBadge';
@@ -41,7 +41,7 @@ const RECEIPT_STATUS_OPTIONS = Object.entries(purchaseOrderReceiptStatusConfig).
   label,
   value,
 }));
-const INVOICE_STATUS_OPTIONS = Object.entries(purchaseOrderInvoiceStatusConfig).map(([value, { label }]) => ({
+const INVOICE_STATUS_OPTIONS = Object.entries(purchaseOrderBillingStatusConfig).map(([value, { label }]) => ({
   label,
   value,
 }));
@@ -101,7 +101,7 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
       {
         accessorKey: 'invoiceStatus',
         header: 'Invoice',
-        cell: ({ row }) => <PurchaseOrderInvoiceStatusBadge status={row.original.invoiceStatus} />,
+        cell: ({ row }) => <PurchaseOrderBillingStatusBadge status={row.original.invoiceStatus} />,
       },
       {
         accessorKey: 'totalAmount',

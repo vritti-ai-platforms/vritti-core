@@ -24,15 +24,15 @@ export {
   SITE_INVENTORY_ITEMS,
 } from './inventory-items';
 export { SITE_LOCATIONS } from './locations';
-export { ORG_STORAGE_TYPES } from './storage-types';
 export { LE_OFFERINGS, ORG_OFFERINGS, SITE_OFFERINGS } from './offerings';
+export { SITE_ORDERS } from './orders';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
-export { SITE_ORDERS } from './orders';
 export { LE_PURCHASE_ORDERS, SITE_PURCHASE_ORDERS } from './purchase-orders';
 export { LE_PURCHASES, SITE_PURCHASES } from './purchases';
-export { LE_SUPPLIER_INVOICES } from './supplier-invoices';
+export { ORG_STORAGE_TYPES } from './storage-types';
+export { LE_SUPPLIER_BILLING } from './supplier-billing';
 export { LE_SUPPLIERS, SITE_SUPPLIERS } from './suppliers';
 export { ORG_TAX_CLASSES } from './tax-classes';
 export { ORG_TAX_COMPONENTS } from './tax-components';

@@ -2,13 +2,13 @@ import { GoodsReceiptsDomainModule } from '@domain/goods-receipts/goods-receipts
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
-import { SupplierInvoicesDomainModule } from '@domain/supplier-invoices/supplier-invoices.module';
+import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { Module } from '@nestjs/common';
 import { SitePurchaseOrdersModule } from '@/modules/site/purchase-orders/purchase-orders.module';
 import { LePurchaseOrdersApprovalController } from './approval/purchase-orders-approval.controller';
+import { LePurchaseOrdersBillingController } from './billing/root/purchase-orders-billing.controller';
 import { LePurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
 import { LePurchaseOrdersInboundDeliveriesController } from './inbound-deliveries/purchase-orders-inbound-deliveries.controller';
-import { LePurchaseOrdersInvoicesController } from './invoices/root/purchase-orders-invoices.controller';
 import { LePurchaseOrdersItemsController } from './items/purchase-orders-items.controller';
 import { LePurchaseOrdersReceiptsController } from './receipts/purchase-orders-receipts.controller';
 import { LePurchaseOrdersRootController } from './root/purchase-orders-root.controller';
@@ -21,7 +21,7 @@ import { LePurchaseOrdersScheduleLinesController } from './schedule-lines/purcha
     PurchaseOrderItemsDomainModule,
     GoodsReceiptsDomainModule,
     InboundDeliveriesDomainModule,
-    SupplierInvoicesDomainModule,
+    SupplierBillingDomainModule,
   ],
   controllers: [
     LePurchaseOrdersRootController,
@@ -31,7 +31,7 @@ import { LePurchaseOrdersScheduleLinesController } from './schedule-lines/purcha
     LePurchaseOrdersReceiptsController,
     LePurchaseOrdersGoodsReceiptsController,
     LePurchaseOrdersInboundDeliveriesController,
-    LePurchaseOrdersInvoicesController,
+    LePurchaseOrdersBillingController,
   ],
 })
 export class LePurchaseOrdersModule {}

@@ -26,8 +26,8 @@ export const PurchaseOrderStatusValues = {
 export const PURCHASE_ORDER_RECEIPT_STATUSES = ['NOT_RECEIVED', 'PARTIAL', 'RECEIVED'] as const;
 export type PurchaseOrderReceiptStatus = (typeof PURCHASE_ORDER_RECEIPT_STATUSES)[number];
 
-export const PURCHASE_ORDER_INVOICE_STATUSES = ['NOTHING_TO_INVOICE', 'TO_INVOICE', 'PARTIAL', 'INVOICED'] as const;
-export type PurchaseOrderInvoiceStatus = (typeof PURCHASE_ORDER_INVOICE_STATUSES)[number];
+export const PURCHASE_ORDER_BILLING_STATUSES = ['NOTHING_TO_INVOICE', 'TO_INVOICE', 'PARTIAL', 'INVOICED'] as const;
+export type PurchaseOrderBillingStatus = (typeof PURCHASE_ORDER_BILLING_STATUSES)[number];
 
 export class PurchaseOrderResponseDto {
   @ApiProperty({ description: 'Purchase order ID' })
@@ -59,9 +59,9 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({
     description: 'How much of what was received posted supplier invoices cover',
-    enum: PURCHASE_ORDER_INVOICE_STATUSES,
+    enum: PURCHASE_ORDER_BILLING_STATUSES,
   })
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
 
   @ApiProperty({ description: "Payment term, from the supplier's enrollment at the order's site" })
   paymentTermId: string;

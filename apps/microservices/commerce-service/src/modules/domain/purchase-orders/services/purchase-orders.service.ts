@@ -15,8 +15,8 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   type PurchaseOrder,
-  type PurchaseOrderInvoiceStatus,
-  PurchaseOrderInvoiceStatusValues,
+  type PurchaseOrderBillingStatus,
+  PurchaseOrderBillingStatusValues,
   type PurchaseOrderReceiptStatus,
   PurchaseOrderReceiptStatusValues,
   type PurchaseOrderStatus,
@@ -79,7 +79,7 @@ export interface PurchaseOrderForPurchase {
 
 export interface PurchaseOrderStatuses {
   receiptStatus: PurchaseOrderReceiptStatus;
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
 }
 
 @Injectable()
@@ -547,13 +547,13 @@ export class PurchaseOrdersDomainService {
         : PurchaseOrderReceiptStatusValues.PARTIAL;
     }
 
-    let invoiceStatus: PurchaseOrderInvoiceStatus = openToInvoice.gt(0)
-      ? PurchaseOrderInvoiceStatusValues.TO_INVOICE
-      : PurchaseOrderInvoiceStatusValues.NOTHING_TO_INVOICE;
+    let invoiceStatus: PurchaseOrderBillingStatus = openToInvoice.gt(0)
+      ? PurchaseOrderBillingStatusValues.TO_INVOICE
+      : PurchaseOrderBillingStatusValues.NOTHING_TO_INVOICE;
     if (invoiced.gt(0)) {
       invoiceStatus = lines.every((line) => new Decimal(line.invoicedPrimaryQty).gte(due(line)))
-        ? PurchaseOrderInvoiceStatusValues.INVOICED
-        : PurchaseOrderInvoiceStatusValues.PARTIAL;
+        ? PurchaseOrderBillingStatusValues.INVOICED
+        : PurchaseOrderBillingStatusValues.PARTIAL;
     }
     return { receiptStatus, invoiceStatus };
   }

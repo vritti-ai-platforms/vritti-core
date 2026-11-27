@@ -23,8 +23,8 @@ import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders
 import type { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import type { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
 import type { PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
-import type { PurchaseOrderInvoiceSummaryResponseDto } from '@commerce/supplier-invoices/dto/response/purchase-order-invoice-summary-response.dto';
-import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
+import type { PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
+import type { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import {
   Body,
   Controller,
@@ -61,15 +61,15 @@ import {
   ApiDelete,
   ApiDownloadPdf,
   ApiFindById,
-  ApiFindForTablePurchaseOrderInvoices,
+  ApiFindForTablePurchaseOrderBilling,
   ApiFindGoodsReceiptTable,
   ApiFindInboundDeliveryTable,
   ApiFindItemDefaults,
   ApiFindItemIds,
   ApiFindItemsTable,
   ApiFindProblems,
+  ApiFindPurchaseOrderBillingSummary,
   ApiFindPurchaseOrderCounts,
-  ApiFindPurchaseOrderInvoicesSummary,
   ApiFindScheduleLines,
   ApiGetTable,
   ApiReceive,
@@ -333,15 +333,15 @@ export class PurchaseOrdersGatewayController {
   }
 
   // Returns the invoices with a line invoicing the purchase order for the data table
-  @Get(':id/invoices/table')
-  @RequirePermission(SITE_PURCHASE_ORDERS.invoices.view)
-  @ApiFindForTablePurchaseOrderInvoices()
+  @Get(':id/billing/table')
+  @RequirePermission(SITE_PURCHASE_ORDERS.billing.view)
+  @ApiFindForTablePurchaseOrderBilling()
   getInvoicesTable(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UserId() userId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierInvoiceTableResponseDto> {
-    this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/invoices/table`);
+  ): Promise<SupplierBillingTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/billing/table`);
     return this.service.findInvoicesTable(id, userId, orgId);
   }
 
@@ -401,11 +401,11 @@ export class PurchaseOrdersGatewayController {
   }
 
   // Rolls the purchase order's invoices up into counts and the share of the due quantity invoiced
-  @Get(':id/invoices/summary')
-  @RequirePermission(SITE_PURCHASE_ORDERS.invoices.view)
-  @ApiFindPurchaseOrderInvoicesSummary()
-  getInvoicesSummary(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderInvoiceSummaryResponseDto> {
-    this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/invoices/summary`);
+  @Get(':id/billing/summary')
+  @RequirePermission(SITE_PURCHASE_ORDERS.billing.view)
+  @ApiFindPurchaseOrderBillingSummary()
+  getInvoicesSummary(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderBillingSummaryResponseDto> {
+    this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/billing/summary`);
     return this.service.findInvoicesSummary(id);
   }
 

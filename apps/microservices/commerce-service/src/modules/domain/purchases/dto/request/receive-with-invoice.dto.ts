@@ -81,11 +81,11 @@ export class ReceiveWithInvoiceDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  invoiceNumber: string;
+  documentNumber: string;
 
   @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'invoiceDate must be YYYY-MM-DD' })
-  invoiceDate: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'documentDate must be YYYY-MM-DD' })
+  documentDate: string;
 
   @IsOptional()
   @IsDateString({ strict: true })

@@ -19,13 +19,13 @@ import type {
 } from '@domain/purchases/dto/request/receive-with-invoice.dto';
 import type { ReceiveWithInvoiceOpenLinesQueryDto } from '@domain/purchases/dto/request/receive-with-invoice-open-lines-query.dto';
 import type { UpdateReceiveWithInvoiceDto } from '@domain/purchases/dto/request/update-receive-with-invoice.dto';
+import type { CreateSupplierBillingDto } from '@domain/supplier-billing/dto/request/create-supplier-billing.dto';
+import type { UpdateSupplierBillingDto } from '@domain/supplier-billing/dto/request/update-supplier-billing.dto';
+import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
+import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
+import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
+import type { InvoiceForLines } from '@domain/supplier-billing/services/supplier-billing-lines.service';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
-import type { CreateSupplierInvoiceDto } from '@domain/supplier-invoices/dto/request/create-supplier-invoice.dto';
-import type { UpdateSupplierInvoiceDto } from '@domain/supplier-invoices/dto/request/update-supplier-invoice.dto';
-import type { SupplierInvoiceRow } from '@domain/supplier-invoices/repositories/supplier-invoices.repository';
-import { SupplierInvoiceHoldsDomainService } from '@domain/supplier-invoices/services/supplier-invoice-holds.service';
-import type { InvoiceForLines } from '@domain/supplier-invoices/services/supplier-invoice-lines.service';
-import { SupplierInvoicesDomainService } from '@domain/supplier-invoices/services/supplier-invoices.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -42,8 +42,8 @@ import {
   PurchaseTypeValues,
   purchaseTypeLabel,
   RECEIVED_WITH_INVOICE_PURCHASE_TYPES,
-  SupplierInvoiceLineTypeValues,
-  SupplierInvoiceStatusValues,
+  SupplierBillingLineTypeValues,
+  SupplierBillingStatusValues,
 } from '@/db/schema';
 import { GoodsReceiptsPostService } from '@/modules/site/goods-receipts/root/services/goods-receipts-post.service';
 import {
@@ -51,7 +51,7 @@ import {
   PurchaseOrderingService,
 } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
-import { SupplierInvoicesService } from '@/modules/site/suppliers/invoices/root/services/supplier-invoices.service';
+import { SupplierBillingService } from '@/modules/site/suppliers/billing/root/services/supplier-billing.service';
 import {
   ReceiveWithInvoiceDetailDto,
   ReceiveWithInvoiceDetailLineDto,
@@ -97,14 +97,14 @@ export class PurchasesReceiveWithInvoicesService {
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
     private readonly receiptLinesService: GoodsReceiptLinesDomainService,
-    private readonly invoicesService: SupplierInvoicesDomainService,
-    private readonly holdsService: SupplierInvoiceHoldsDomainService,
+    private readonly invoicesService: SupplierBillingDomainService,
+    private readonly holdsService: SupplierBillingHoldsDomainService,
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly locationsService: LocationsDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
-    private readonly supplierInvoicesService: SupplierInvoicesService,
+    private readonly supplierBillingService: SupplierBillingService,
     private readonly postService: GoodsReceiptsPostService,
     private readonly progressService: PurchaseProgressService,
     private readonly invoiceDocumentsService: ReceiveWithInvoiceDocumentsService,
@@ -118,21 +118,21 @@ export class PurchasesReceiveWithInvoicesService {
   async create(
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
-  ): Promise<CreateResponseDto<{ supplierInvoiceId: string }>> {
+  ): Promise<CreateResponseDto<{ supplierBillingId: string }>> {
     const plan = await this.planReceiveWithInvoice(dto, site);
     const invoiceId = await this.database.runInTransaction(async () => {
-      const { data: invoice } = await this.supplierInvoicesService.create(this.invoiceHeaderOf(dto), {
+      const { data: invoice } = await this.supplierBillingService.create(this.invoiceHeaderOf(dto), {
         siteId: site.siteId,
         leCurrencyCode: site.leCurrencyCode,
       });
       await this.buildDocuments(invoice, dto, plan, site.leCurrencyCode);
       return invoice.id;
     });
-    this.logger.log(`purchases.receiveWithInvoices.create — ${dto.invoiceNumber}, lines: ${plan.lines.length}`);
+    this.logger.log(`purchases.receiveWithInvoices.create — ${dto.documentNumber}, lines: ${plan.lines.length}`);
     return {
       success: true,
-      message: `Invoice "${dto.invoiceNumber}" drafted with its goods.`,
-      data: { supplierInvoiceId: invoiceId },
+      message: `Invoice "${dto.documentNumber}" drafted with its goods.`,
+      data: { supplierBillingId: invoiceId },
     };
   }
 
@@ -143,11 +143,11 @@ export class PurchasesReceiveWithInvoicesService {
     this.assertSameSupplierAndCurrency(invoice, dto);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
     const plan = await this.planReceiveWithInvoice(dto, { siteId: invoice.siteId, leCurrencyCode });
-    const header: UpdateSupplierInvoiceDto = {
+    const header: UpdateSupplierBillingDto = {
       id: invoice.id,
-      invoiceNumber: dto.invoiceNumber,
-      invoiceDate: dto.invoiceDate,
-      taxDate: dto.taxDate ?? dto.invoiceDate,
+      documentNumber: dto.documentNumber,
+      documentDate: dto.documentDate,
+      taxDate: dto.taxDate ?? dto.documentDate,
       notes: dto.notes,
       exchangeRate: this.purchaseOrdersService.resolveExchangeRateOrThrow(
         invoice.currencyCode,
@@ -157,15 +157,15 @@ export class PurchasesReceiveWithInvoicesService {
     };
     await this.invoicesService.assertUpdatable(invoice, header, leCurrencyCode);
     const paymentTerm = await this.paymentTermsService.findByIdOrThrow(invoice.paymentTermId);
-    const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, dto.invoiceDate);
+    const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, dto.documentDate);
 
     await this.database.runInTransaction(async () => {
       await this.invoiceDocumentsService.remove(invoice, documents, true);
       await this.invoicesService.update(invoice, header, dueDate);
-      await this.buildDocuments({ ...invoice, invoiceNumber: dto.invoiceNumber }, dto, plan, leCurrencyCode);
+      await this.buildDocuments({ ...invoice, documentNumber: dto.documentNumber }, dto, plan, leCurrencyCode);
     });
-    this.logger.log(`purchases.receiveWithInvoices.update — ${dto.invoiceNumber}, lines: ${plan.lines.length}`);
-    return { success: true, message: `Invoice "${dto.invoiceNumber}" updated.` };
+    this.logger.log(`purchases.receiveWithInvoices.update — ${dto.documentNumber}, lines: ${plan.lines.length}`);
+    return { success: true, message: `Invoice "${dto.documentNumber}" updated.` };
   }
 
   // Posts a draft Receive with Invoice: posts each of its receipts (stock lands, PO counters move) and then posts its
@@ -186,14 +186,14 @@ export class PurchasesReceiveWithInvoicesService {
         }
         const posted = await this.invoicesService.findDraftOrThrow(invoice.id, 'post');
         await this.invoicesService.assertPostable(posted, leCurrencyCode);
-        await this.supplierInvoicesService.postDraft(posted, leCurrencyCode, actorId);
+        await this.supplierBillingService.postDraft(posted, leCurrencyCode, actorId);
         await this.progressService.notifyOrderLines(
           documents.lines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
         );
       }),
     );
-    this.logger.log(`purchases.receiveWithInvoices.post — ${invoice.invoiceNumber}, receipts: ${receipts.length}`);
-    return { success: true, message: `Invoice "${invoice.invoiceNumber}" posted with its goods.` };
+    this.logger.log(`purchases.receiveWithInvoices.post — ${invoice.documentNumber}, receipts: ${receipts.length}`);
+    return { success: true, message: `Invoice "${invoice.documentNumber}" posted with its goods.` };
   }
 
   // Returns a Receive with Invoice with its lines (batch and location from its receipts; the direct purchase allocation
@@ -201,7 +201,7 @@ export class PurchasesReceiveWithInvoicesService {
   async findById(invoiceId: string, leCurrencyCode: string): Promise<ReceiveWithInvoiceDetailDto> {
     const invoice = await this.findReceiveWithInvoiceOrThrow(invoiceId);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
-    const itemLines = documents.lines.filter((line) => line.lineType === SupplierInvoiceLineTypeValues.ITEM);
+    const itemLines = documents.lines.filter((line) => line.lineType === SupplierBillingLineTypeValues.ITEM);
     const orderLineIds = _.uniq(
       itemLines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
     );
@@ -245,9 +245,9 @@ export class PurchasesReceiveWithInvoicesService {
     });
     return ReceiveWithInvoiceDetailDto.from(invoice, {
       status:
-        invoice.status === SupplierInvoiceStatusValues.POSTED
-          ? SupplierInvoiceStatusValues.POSTED
-          : SupplierInvoiceStatusValues.DRAFT,
+        invoice.status === SupplierBillingStatusValues.POSTED
+          ? SupplierBillingStatusValues.POSTED
+          : SupplierBillingStatusValues.DRAFT,
       leCurrencyCode,
       receipts: documents.receipts,
       lines,
@@ -272,7 +272,7 @@ export class PurchasesReceiveWithInvoicesService {
       const open = this.allocationsService.openToOrder(allocation).plus(ownScheduled.get(allocation.id) ?? 0);
       return open.gt(0) ? [ReceiveWithInvoiceOpenLineDto.fromAllocation(allocation, open)] : [];
     });
-    const pending = await this.deliveryLinesService.findPendingOnSupplierInvoices(
+    const pending = await this.deliveryLinesService.findPendingOnSupplierBilling(
       orderLines.map((line) => line.id),
       excluded?.receipts.map((receipt) => receipt.inboundDeliveryId) ?? [],
     );
@@ -291,8 +291,8 @@ export class PurchasesReceiveWithInvoicesService {
     const invoice = await this.findDraftReceiveWithInvoiceOrThrow(invoiceId);
     const documents = await this.invoiceDocumentsService.findDocuments(invoice.id);
     await this.database.runInTransaction(() => this.invoiceDocumentsService.remove(invoice, documents, false));
-    this.logger.log(`purchases.receiveWithInvoices.discard — ${invoice.invoiceNumber}`);
-    return { success: true, message: `Invoice "${invoice.invoiceNumber}" discarded.` };
+    this.logger.log(`purchases.receiveWithInvoices.discard — ${invoice.documentNumber}`);
+    return { success: true, message: `Invoice "${invoice.documentNumber}" discarded.` };
   }
 
   // Checks an invoice and plans what it drafts: the supplier is purchasable at the site, a foreign invoice has a rate,
@@ -535,11 +535,11 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Rejects changing the supplier or currency of a drafted invoice; a different one is a new invoice
-  private assertSameSupplierAndCurrency(invoice: SupplierInvoiceRow, dto: ReceiveWithInvoiceDto): void {
+  private assertSameSupplierAndCurrency(invoice: SupplierBillingRow, dto: ReceiveWithInvoiceDto): void {
     if (invoice.supplierId === dto.supplierId && invoice.currencyCode === dto.currencyCode) return;
     throw new BadRequestException({
       label: 'Supplier and Currency Fixed',
-      detail: `Invoice "${invoice.invoiceNumber}" stays with its supplier in ${invoice.currencyCode}. Discard it and enter a new invoice instead.`,
+      detail: `Invoice "${invoice.documentNumber}" stays with its supplier in ${invoice.currencyCode}. Discard it and enter a new invoice instead.`,
       errors: [
         { field: invoice.supplierId === dto.supplierId ? 'currencyCode' : 'supplierId', message: 'Cannot change' },
       ],
@@ -547,11 +547,11 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Returns the supplier invoice header a Receive with Invoice enters
-  private invoiceHeaderOf(dto: ReceiveWithInvoiceDto): CreateSupplierInvoiceDto {
+  private invoiceHeaderOf(dto: ReceiveWithInvoiceDto): CreateSupplierBillingDto {
     return {
       supplierId: dto.supplierId,
-      invoiceNumber: dto.invoiceNumber,
-      invoiceDate: dto.invoiceDate,
+      documentNumber: dto.documentNumber,
+      documentDate: dto.documentDate,
       taxDate: dto.taxDate,
       currencyCode: dto.currencyCode,
       exchangeRate: dto.exchangeRate,
@@ -568,19 +568,19 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Loads a Receive with Invoice, throwing when the invoice is out of reach, cancelled or not received with its invoice
-  private async findReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierInvoiceRow> {
+  private async findReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierBillingRow> {
     const invoice = await this.invoicesService.findDetailOrThrow(invoiceId);
-    if (invoice.isReceiveWithInvoice && invoice.status !== SupplierInvoiceStatusValues.CANCELLED) return invoice;
+    if (invoice.isReceiveWithInvoice && invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;
     throw new NotFoundException('Receive with Invoice not found.');
   }
 
   // Loads a draft Receive with Invoice, the only state it changes, posts or is discarded in
-  private async findDraftReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierInvoiceRow> {
+  private async findDraftReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierBillingRow> {
     const invoice = await this.findReceiveWithInvoiceOrThrow(invoiceId);
-    if (invoice.status === SupplierInvoiceStatusValues.DRAFT) return invoice;
+    if (invoice.status === SupplierBillingStatusValues.DRAFT) return invoice;
     throw new ConflictException({
       label: 'Invoice Posted',
-      detail: `Invoice "${invoice.invoiceNumber}" is posted with its goods; change it in Supplier Invoices.`,
+      detail: `Invoice "${invoice.documentNumber}" is posted with its goods; change it in Supplier Invoices.`,
     });
   }
 }

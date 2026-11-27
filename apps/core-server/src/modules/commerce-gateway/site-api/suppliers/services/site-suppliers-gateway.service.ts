@@ -1,3 +1,20 @@
+import type { CreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/create-supplier-billing.dto';
+import type { InvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-billing/dto/request/invoiceable-goods-receipts-query.dto';
+import type { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
+import type { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
+import type { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
+import type { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
+import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
+import type {
+  SupplierBillingDetailResponseDto,
+  SupplierBillingResponseDto,
+} from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
+import type { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
+import {
+  SupplierBillingDocumentsService,
+  type SupplierBillingPdf,
+} from '@commerce/supplier-billing/services/supplier-billing-documents.service';
 import type { CreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/create-supplier-enrollment.dto';
 import type { UpdateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/update-supplier-enrollment.dto';
 import type { CreatedSupplierEnrollmentResponseDto } from '@commerce/supplier-enrollments/dto/response/created-supplier-enrollment-response.dto';
@@ -5,18 +22,6 @@ import type { SupplierEnrollmentCountsResponseDto } from '@commerce/supplier-enr
 import type { SupplierEnrollmentDetailResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-detail-response.dto';
 import type { SupplierEnrollmentRowResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-row-response.dto';
 import type { SupplierEnrollmentTableResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-table-response.dto';
-import type { CreateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/create-supplier-invoice.dto';
-import type { InvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-invoices/dto/request/invoiceable-goods-receipts-query.dto';
-import type { ReleaseSupplierInvoiceHoldDto } from '@commerce/supplier-invoices/dto/request/release-supplier-invoice-hold.dto';
-import type { SupplierInvoiceLineDto } from '@commerce/supplier-invoices/dto/request/supplier-invoice-line.dto';
-import type { UpdateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/update-supplier-invoice.dto';
-import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-invoices/dto/response/invoiceable-goods-receipt-response.dto';
-import type { SupplierInvoiceCountsResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-counts-response.dto';
-import type {
-  SupplierInvoiceDetailResponseDto,
-  SupplierInvoiceResponseDto,
-} from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
-import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
 import type { UpdateSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/update-supplier-site-item.dto';
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import type { SupplierSiteItemRowResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-row-response.dto';
@@ -35,6 +40,7 @@ export class SiteSuppliersGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
+    private readonly billingDocuments: SupplierBillingDocumentsService,
   ) {}
 
   // Enrolls a supplier at the session site
@@ -46,16 +52,16 @@ export class SiteSuppliersGatewayService {
   // Records a draft invoice of the supplier at this site; payment term and due date come from its enrollment
   createInvoice(
     supplierId: string,
-    dto: CreateSupplierInvoiceDto,
-  ): Promise<CreateResponseDto<SupplierInvoiceResponseDto>> {
-    this.logger.log(`site.suppliers.invoices.create — supplierId: ${supplierId}, number: ${dto.invoiceNumber}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.create', { ...dto, supplierId });
+    dto: CreateSupplierBillingDto,
+  ): Promise<CreateResponseDto<SupplierBillingResponseDto>> {
+    this.logger.log(`site.suppliers.billing.create — supplierId: ${supplierId}, number: ${dto.documentNumber}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.create', { ...dto, supplierId });
   }
 
   // Adds an item line invoicing a received lot, or a charge line, to an invoice
-  createInvoiceLine(supplierInvoiceId: string, dto: SupplierInvoiceLineDto): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.lines.create — invoiceId: ${supplierInvoiceId}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.lines.create', { ...dto, supplierInvoiceId });
+  createInvoiceLine(supplierBillingId: string, dto: SupplierBillingLineDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.create — invoiceId: ${supplierBillingId}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.lines.create', { ...dto, supplierBillingId });
   }
 
   // Updates a supplier's enrollment picks and flags at the session site
@@ -71,15 +77,15 @@ export class SiteSuppliersGatewayService {
   }
 
   // Updates an invoice's header
-  updateInvoice(id: string, dto: UpdateSupplierInvoiceDto): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.update — id: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.update', { ...dto, id });
+  updateInvoice(id: string, dto: UpdateSupplierBillingDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.update — id: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.update', { ...dto, id });
   }
 
   // Updates a line of an invoice
-  updateInvoiceLine(supplierInvoiceId: string, id: string, dto: SupplierInvoiceLineDto): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.lines.update — id: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.lines.update', { ...dto, id, supplierInvoiceId });
+  updateInvoiceLine(supplierBillingId: string, id: string, dto: SupplierBillingLineDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.update — id: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.lines.update', { ...dto, id, supplierBillingId });
   }
 
   // Activates or deactivates a supplier's own enrollment at the session site
@@ -90,18 +96,31 @@ export class SiteSuppliersGatewayService {
 
   // Posts a draft invoice, setting the final cost of the stock it invoices
   postInvoice(id: string): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.post — id: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.post', { id });
+    this.logger.log(`site.suppliers.billing.post — id: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.post', { id });
   }
 
   // Releases an open hold of an invoice with a reason
   releaseInvoiceHold(
-    supplierInvoiceId: string,
+    supplierBillingId: string,
     id: string,
-    dto: ReleaseSupplierInvoiceHoldDto,
+    dto: ReleaseSupplierBillingHoldDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.holds.release — invoiceId: ${supplierInvoiceId}, hold: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.holds.release', { ...dto, supplierInvoiceId, id });
+    this.logger.log(`site.suppliers.billing.holds.release — invoiceId: ${supplierBillingId}, hold: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.holds.release', { ...dto, supplierBillingId, id });
+  }
+
+  // Emails a posted self-invoice with its PDF to the supplier
+  async sendInvoiceEmail(
+    supplierId: string,
+    id: string,
+    dto: SendSupplierBillingEmailDto,
+    orgId: string,
+  ): Promise<SuccessResponseDto> {
+    const invoice = await this.findInvoiceById(supplierId, id, orgId);
+    const recipient = await this.billingDocuments.email(invoice, dto.email);
+    this.logger.log(`site.suppliers.billing.sendEmail — id: ${id}, recipient: ${recipient}`);
+    return { success: true, message: `Self-invoice "${invoice.documentNumber}" emailed to ${recipient}.` };
   }
 
   // Returns a supplier's enrollment at the session site, enrolled or not, with the site's name
@@ -121,11 +140,11 @@ export class SiteSuppliersGatewayService {
   }
 
   // Returns one of the supplier's invoices with its lines and holds
-  async findInvoiceById(supplierId: string, id: string, orgId: string): Promise<SupplierInvoiceDetailResponseDto> {
-    this.logger.log(`site.suppliers.invoices.findById — supplierId: ${supplierId}, id: ${id}`);
-    const invoice = await this.nats.send<Omit<SupplierInvoiceDetailResponseDto, 'siteName' | 'siteCode'>>(
+  async findInvoiceById(supplierId: string, id: string, orgId: string): Promise<SupplierBillingDetailResponseDto> {
+    this.logger.log(`site.suppliers.billing.findById — supplierId: ${supplierId}, id: ${id}`);
+    const invoice = await this.nats.send<Omit<SupplierBillingDetailResponseDto, 'siteName' | 'siteCode'>>(
       'commerce',
-      'site.suppliers.invoices.findById',
+      'site.suppliers.billing.findById',
       { supplierId, id },
     );
     const [named] = await this.ownerNames.withSiteNames(orgId, [invoice]);
@@ -164,16 +183,16 @@ export class SiteSuppliersGatewayService {
   }
 
   // Returns the supplier's invoices at this site for the data table
-  async findInvoicesTable(supplierId: string, userId: string, orgId: string): Promise<SupplierInvoiceTableResponseDto> {
-    this.logger.log(`site.suppliers.invoices.table — supplierId: ${supplierId}`);
+  async findInvoicesTable(supplierId: string, userId: string, orgId: string): Promise<SupplierBillingTableResponseDto> {
+    this.logger.log(`site.suppliers.billing.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-site-supplier-${supplierId}-invoices`,
     );
     const { result, count } = await this.nats.send<{
-      result: Omit<SupplierInvoiceResponseDto, 'siteName' | 'siteCode'>[];
+      result: Omit<SupplierBillingResponseDto, 'siteName' | 'siteCode'>[];
       count: number;
-    }>('commerce', 'site.suppliers.invoices.table', { supplierId, ...state });
+    }>('commerce', 'site.suppliers.billing.table', { supplierId, ...state });
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
   }
 
@@ -183,15 +202,15 @@ export class SiteSuppliersGatewayService {
     query: InvoiceableGoodsReceiptsQueryDto,
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
     this.logger.log(
-      `site.suppliers.invoices.invoiceableGoodsReceipts — supplierId: ${supplierId}, purchaseOrderId: ${query.purchaseOrderId}`,
+      `site.suppliers.billing.invoiceableGoodsReceipts — supplierId: ${supplierId}, purchaseOrderId: ${query.purchaseOrderId}`,
     );
-    return this.nats.send('commerce', 'site.suppliers.invoices.invoiceableGoodsReceipts', { ...query, supplierId });
+    return this.nats.send('commerce', 'site.suppliers.billing.invoiceableGoodsReceipts', { ...query, supplierId });
   }
 
   // Counts the lines and holds of one of the supplier's invoices, one per tab of its detail page
-  findInvoiceCounts(supplierId: string, id: string): Promise<SupplierInvoiceCountsResponseDto> {
-    this.logger.log(`site.suppliers.invoices.findCounts — supplierId: ${supplierId}, id: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.findCounts', { supplierId, id });
+  findInvoiceCounts(supplierId: string, id: string): Promise<SupplierBillingCountsResponseDto> {
+    this.logger.log(`site.suppliers.billing.findCounts — supplierId: ${supplierId}, id: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.findCounts', { supplierId, id });
   }
 
   // Counts a supplier's items, quotations and invoices at this site
@@ -206,6 +225,12 @@ export class SiteSuppliersGatewayService {
     return this.nats.send('commerce', 'site.suppliers.siteItems.findCounts', { supplierItemId });
   }
 
+  // Renders a posted self-invoice as a PDF
+  async downloadInvoicePdf(supplierId: string, id: string, orgId: string): Promise<SupplierBillingPdf> {
+    this.logger.log(`site.suppliers.billing.downloadPdf — id: ${id}`);
+    return this.billingDocuments.renderPdf(await this.findInvoiceById(supplierId, id, orgId));
+  }
+
   // Removes a supplier's enrollment at the session site
   async delete(supplierId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.suppliers.delete — supplierId: ${supplierId}`);
@@ -213,8 +238,8 @@ export class SiteSuppliersGatewayService {
   }
 
   // Removes a line from an invoice
-  deleteInvoiceLine(supplierInvoiceId: string, id: string): Promise<SuccessResponseDto> {
-    this.logger.log(`site.suppliers.invoices.lines.delete — id: ${id}`);
-    return this.nats.send('commerce', 'site.suppliers.invoices.lines.delete', { supplierInvoiceId, id });
+  deleteInvoiceLine(supplierBillingId: string, id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.delete — id: ${id}`);
+    return this.nats.send('commerce', 'site.suppliers.billing.lines.delete', { supplierBillingId, id });
   }
 }

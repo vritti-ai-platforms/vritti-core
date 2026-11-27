@@ -119,12 +119,12 @@ export class ReceiveWithInvoiceDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  invoiceNumber: string;
+  documentNumber: string;
 
   @ApiProperty({ description: 'Date on the invoice (YYYY-MM-DD); the due date follows from it', example: '2026-11-11' })
   @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'invoiceDate must be YYYY-MM-DD' })
-  invoiceDate: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'documentDate must be YYYY-MM-DD' })
+  documentDate: string;
 
   @ApiPropertyOptional({
     description: 'Date tax is determined on (YYYY-MM-DD); the invoice date when omitted',

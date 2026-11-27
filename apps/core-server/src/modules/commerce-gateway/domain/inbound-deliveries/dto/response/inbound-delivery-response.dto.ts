@@ -11,7 +11,7 @@ export const INBOUND_DELIVERY_STATUSES = [
 ] as const;
 export type InboundDeliveryStatus = (typeof INBOUND_DELIVERY_STATUSES)[number];
 
-export const INBOUND_DELIVERY_SOURCES = ['ANNOUNCED', 'GOODS_RECEIPT', 'SUPPLIER_INVOICE'] as const;
+export const INBOUND_DELIVERY_SOURCES = ['ANNOUNCED', 'GOODS_RECEIPT', 'SUPPLIER_BILLING'] as const;
 export type InboundDeliverySource = (typeof INBOUND_DELIVERY_SOURCES)[number];
 
 export class InboundDeliveryResponseDto {
@@ -44,7 +44,7 @@ export class InboundDeliveryResponseDto {
 
   @ApiProperty({
     description:
-      'ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it, read-only here',
+      'ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it, read-only here',
     enum: INBOUND_DELIVERY_SOURCES,
   })
   source: string;

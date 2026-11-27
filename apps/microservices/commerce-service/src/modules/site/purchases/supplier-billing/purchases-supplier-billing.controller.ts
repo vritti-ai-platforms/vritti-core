@@ -1,0 +1,25 @@
+import { CreatePurchaseSupplierBillingDto } from '@domain/purchases/dto/request/create-purchase-supplier-billing.dto';
+import { Controller, Logger } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
+import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import { PurchasesSupplierBillingService } from './services/purchases-supplier-billing.service';
+
+@Controller()
+export class PurchasesSupplierBillingController {
+  private readonly logger = new Logger(PurchasesSupplierBillingController.name);
+
+  constructor(private readonly service: PurchasesSupplierBillingService) {}
+
+  // Drafts the supplier's invoice of what its POs invoiced on their own at the site received and did not invoice yet
+  @MessagePattern({ cmd: 'site.purchases.supplierBilling.create' })
+  create(
+    @Payload() dto: CreatePurchaseSupplierBillingDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CreateResponseDto<{ supplierBillingId: string }>> {
+    this.logger.log(
+      `site.purchases.supplierBilling.create — supplier: ${dto.supplierId}, invoice: ${dto.documentNumber}`,
+    );
+    return this.service.create(dto, { leCurrencyCode: headers.leCurrencyCode });
+  }
+}

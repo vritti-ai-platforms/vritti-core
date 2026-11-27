@@ -85,9 +85,9 @@ export const SITE_SUPPLIERS = {
     remove: 'site.suppliers.quotations.remove',
   },
   // The supplier's invoices for this site, entered and edited from the supplier
-  invoices: {
-    view: 'site.suppliers.invoices.view',
-    add: 'site.suppliers.invoices.add',
-    edit: 'site.suppliers.invoices.edit',
+  billing: {
+    view: 'site.suppliers.billing.view',
+    add: 'site.suppliers.billing.add',
+    edit: 'site.suppliers.billing.edit',
   },
 } as const;

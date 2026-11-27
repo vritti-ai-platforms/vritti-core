@@ -1,9 +1,9 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import {
-  type PurchaseOrderInvoiceStatus,
+  type PurchaseOrderBillingStatus,
   type PurchaseOrderReceiptStatus,
   type PurchaseOrderStatus,
-  purchaseOrderInvoiceStatusConfig,
+  purchaseOrderBillingStatusConfig,
   purchaseOrderReceiptStatusConfig,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
@@ -21,7 +21,7 @@ export const PurchaseOrderReceiptStatusBadge = ({ status }: { status: PurchaseOr
 };
 
 // How much of what the order received has been invoiced
-export const PurchaseOrderInvoiceStatusBadge = ({ status }: { status: PurchaseOrderInvoiceStatus }) => {
-  const { label, variant } = purchaseOrderInvoiceStatusConfig[status];
+export const PurchaseOrderBillingStatusBadge = ({ status }: { status: PurchaseOrderBillingStatus }) => {
+  const { label, variant } = purchaseOrderBillingStatusConfig[status];
   return <Badge variant={variant}>{label}</Badge>;
 };

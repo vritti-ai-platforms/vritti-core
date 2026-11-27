@@ -16,7 +16,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import {
   PurchaseOrderStatusValues,
-  purchaseOrderInvoiceStatusEnum,
+  purchaseOrderBillingStatusEnum,
   purchaseOrderReceiptStatusEnum,
   purchaseOrderStatusEnum,
   purchaseTypeEnum,
@@ -51,7 +51,7 @@ export const purchaseOrders = commerceSchema.table(
     poNumber: varchar('po_number', { length: 50 }).notNull(),
     status: purchaseOrderStatusEnum('status').notNull().default('DRAFT'),
     receiptStatus: purchaseOrderReceiptStatusEnum('receipt_status').notNull().default('NOT_RECEIVED'),
-    invoiceStatus: purchaseOrderInvoiceStatusEnum('invoice_status').notNull().default('NOTHING_TO_INVOICE'),
+    invoiceStatus: purchaseOrderBillingStatusEnum('invoice_status').notNull().default('NOTHING_TO_INVOICE'),
     paymentTermId: uuid('payment_term_id')
       .notNull()
       .references(() => paymentTerms.id, { onDelete: 'restrict' }),

@@ -1,5 +1,6 @@
 import { LE_GOODS_RECEIPTS } from '@vritti/commerce-permissions/goods-receipts';
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
+import { buildSlug } from '@vritti/quantum-ui/slug';
 import type { GoodsReceiptsBinding } from '@/components/goods-receipts/bindings';
 import {
   GOODS_RECEIPT_LINE_ITEMS_TABLE_KEY,
@@ -38,6 +39,7 @@ import {
 export const binding: GoodsReceiptsBinding = {
   permissions: LE_GOODS_RECEIPTS,
   mrpEditPermission: LE_INVENTORY_ITEMS.mrp.edit,
+  selfInvoicePath: (invoice) => `supplier-billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   spansSites: true,
 
   tableKey: GOODS_RECEIPTS_TABLE_KEY,

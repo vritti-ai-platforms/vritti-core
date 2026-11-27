@@ -1,3 +1,16 @@
+import { CreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/create-supplier-billing.dto';
+import { InvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-billing/dto/request/invoiceable-goods-receipts-query.dto';
+import { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
+import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
+import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
+import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
+import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
+import type {
+  SupplierBillingDetailResponseDto,
+  SupplierBillingResponseDto,
+} from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
+import type { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import { CreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/create-supplier-enrollment.dto';
 import { SetSupplierEnrollmentActiveDto } from '@commerce/supplier-enrollments/dto/request/set-supplier-enrollment-active.dto';
 import { UpdateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/update-supplier-enrollment.dto';
@@ -5,18 +18,6 @@ import type { CreatedSupplierEnrollmentResponseDto } from '@commerce/supplier-en
 import type { SupplierEnrollmentCountsResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-counts-response.dto';
 import type { SupplierEnrollmentDetailResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-detail-response.dto';
 import type { SupplierEnrollmentTableResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-table-response.dto';
-import { CreateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/create-supplier-invoice.dto';
-import { InvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-invoices/dto/request/invoiceable-goods-receipts-query.dto';
-import { ReleaseSupplierInvoiceHoldDto } from '@commerce/supplier-invoices/dto/request/release-supplier-invoice-hold.dto';
-import { SupplierInvoiceLineDto } from '@commerce/supplier-invoices/dto/request/supplier-invoice-line.dto';
-import { UpdateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/update-supplier-invoice.dto';
-import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-invoices/dto/response/invoiceable-goods-receipt-response.dto';
-import type { SupplierInvoiceCountsResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-counts-response.dto';
-import type {
-  SupplierInvoiceDetailResponseDto,
-  SupplierInvoiceResponseDto,
-} from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
-import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
 import { UpdateSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/update-supplier-site-item.dto';
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import type { SupplierSiteItemRowResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-row-response.dto';
@@ -34,28 +35,32 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SITE_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import type { FastifyReply } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
-  ApiCreateSiteSupplierInvoice,
-  ApiCreateSiteSupplierInvoiceLine,
-  ApiDeleteSiteSupplierInvoiceLine,
-  ApiFindForTableSiteSupplierInvoices,
+  ApiCreateSiteSupplierBilling,
+  ApiCreateSiteSupplierBillingLine,
+  ApiDeleteSiteSupplierBillingLine,
+  ApiDownloadSiteSupplierBillingPdf,
+  ApiFindForTableSiteSupplierBilling,
+  ApiFindSiteSupplierBillingableGoodsReceipts,
+  ApiFindSiteSupplierBillingById,
+  ApiFindSiteSupplierBillingCounts,
   ApiFindSiteSupplierCounts,
-  ApiFindSiteSupplierInvoiceableGoodsReceipts,
-  ApiFindSiteSupplierInvoiceById,
-  ApiFindSiteSupplierInvoiceCounts,
   ApiFindSiteSupplierSiteItemCounts,
-  ApiPostSiteSupplierInvoice,
-  ApiReleaseSiteSupplierInvoiceHold,
-  ApiUpdateSiteSupplierInvoice,
-  ApiUpdateSiteSupplierInvoiceLine,
+  ApiPostSiteSupplierBilling,
+  ApiReleaseSiteSupplierBillingHold,
+  ApiSendSiteSupplierBillingEmail,
+  ApiUpdateSiteSupplierBilling,
+  ApiUpdateSiteSupplierBillingLine,
 } from './docs/site-suppliers-gateway.docs';
 import { SiteSuppliersGatewayService } from './services/site-suppliers-gateway.service';
 
@@ -79,29 +84,29 @@ export class SiteSuppliersGatewayController {
   }
 
   // Records a draft invoice of the supplier at this site
-  @Post(':id/invoices')
+  @Post(':id/billing')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(SITE_SUPPLIERS.invoices.add)
-  @ApiCreateSiteSupplierInvoice()
+  @RequirePermission(SITE_SUPPLIERS.billing.add)
+  @ApiCreateSiteSupplierBilling()
   createInvoice(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: CreateSupplierInvoiceDto,
-  ): Promise<CreateResponseDto<SupplierInvoiceResponseDto>> {
-    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/invoices`);
+    @Body() dto: CreateSupplierBillingDto,
+  ): Promise<CreateResponseDto<SupplierBillingResponseDto>> {
+    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/billing`);
     return this.siteSuppliersGatewayService.createInvoice(supplierId, dto);
   }
 
   // Adds an item line invoicing a received lot, or a charge line, to an invoice
-  @Post(':id/invoices/:invoiceId/lines')
+  @Post(':id/billing/:invoiceId/lines')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiCreateSiteSupplierInvoiceLine()
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiCreateSiteSupplierBillingLine()
   createInvoiceLine(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
-    @Body() dto: SupplierInvoiceLineDto,
+    @Body() dto: SupplierBillingLineDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/lines`);
+    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/lines`);
     return this.siteSuppliersGatewayService.createInvoiceLine(invoiceId, dto);
   }
 
@@ -129,29 +134,29 @@ export class SiteSuppliersGatewayController {
   }
 
   // Updates an invoice's header
-  @Patch(':id/invoices/:invoiceId')
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiUpdateSiteSupplierInvoice()
+  @Patch(':id/billing/:invoiceId')
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiUpdateSiteSupplierBilling()
   updateInvoice(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
-    @Body() dto: UpdateSupplierInvoiceDto,
+    @Body() dto: UpdateSupplierBillingDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}`);
+    this.logger.log(`PATCH /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}`);
     return this.siteSuppliersGatewayService.updateInvoice(invoiceId, dto);
   }
 
   // Updates a line of an invoice
-  @Patch(':id/invoices/:invoiceId/lines/:lineId')
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiUpdateSiteSupplierInvoiceLine()
+  @Patch(':id/billing/:invoiceId/lines/:lineId')
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiUpdateSiteSupplierBillingLine()
   updateInvoiceLine(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
     @Param('lineId', new ParseUUIDPipe()) lineId: string,
-    @Body() dto: SupplierInvoiceLineDto,
+    @Body() dto: SupplierBillingLineDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/lines/${lineId}`);
+    this.logger.log(`PATCH /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/lines/${lineId}`);
     return this.siteSuppliersGatewayService.updateInvoiceLine(invoiceId, lineId, dto);
   }
 
@@ -167,31 +172,46 @@ export class SiteSuppliersGatewayController {
   }
 
   // Posts a draft invoice, setting the final cost of the stock it invoices
-  @Post(':id/invoices/:invoiceId/post')
+  @Post(':id/billing/:invoiceId/post')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiPostSiteSupplierInvoice()
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiPostSiteSupplierBilling()
   postInvoice(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/post`);
+    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/post`);
     return this.siteSuppliersGatewayService.postInvoice(invoiceId);
   }
 
   // Releases an open hold of an invoice with a reason
-  @Post(':id/invoices/:invoiceId/holds/:holdId/release')
+  @Post(':id/billing/:invoiceId/holds/:holdId/release')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiReleaseSiteSupplierInvoiceHold()
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiReleaseSiteSupplierBillingHold()
   releaseInvoiceHold(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
     @Param('holdId', new ParseUUIDPipe()) holdId: string,
-    @Body() dto: ReleaseSupplierInvoiceHoldDto,
+    @Body() dto: ReleaseSupplierBillingHoldDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/holds/${holdId}/release`);
+    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/holds/${holdId}/release`);
     return this.siteSuppliersGatewayService.releaseInvoiceHold(invoiceId, holdId, dto);
+  }
+
+  // Emails a posted self-invoice with its PDF to the supplier
+  @Post(':id/billing/:invoiceId/send-email')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiSendSiteSupplierBillingEmail()
+  sendInvoiceEmail(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
+    @Body() dto: SendSupplierBillingEmailDto,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/send-email`);
+    return this.siteSuppliersGatewayService.sendInvoiceEmail(supplierId, invoiceId, dto, orgId);
   }
 
   // Returns a supplier's enrollment at the session site with its commercial identity, enrolled or not
@@ -217,15 +237,15 @@ export class SiteSuppliersGatewayController {
   }
 
   // Returns one of the supplier's invoices with its lines and holds
-  @Get(':id/invoices/:invoiceId')
-  @RequirePermission(SITE_SUPPLIERS.invoices.view)
-  @ApiFindSiteSupplierInvoiceById()
+  @Get(':id/billing/:invoiceId')
+  @RequirePermission(SITE_SUPPLIERS.billing.view)
+  @ApiFindSiteSupplierBillingById()
   findInvoiceById(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierInvoiceDetailResponseDto> {
-    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}`);
+  ): Promise<SupplierBillingDetailResponseDto> {
+    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}`);
     return this.siteSuppliersGatewayService.findInvoiceById(supplierId, invoiceId, orgId);
   }
 
@@ -249,39 +269,39 @@ export class SiteSuppliersGatewayController {
   }
 
   // Returns the supplier's invoices at this site for the data table
-  @Get(':id/invoices/table')
-  @RequirePermission(SITE_SUPPLIERS.invoices.view)
-  @ApiFindForTableSiteSupplierInvoices()
+  @Get(':id/billing/table')
+  @RequirePermission(SITE_SUPPLIERS.billing.view)
+  @ApiFindForTableSiteSupplierBilling()
   getInvoicesTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @UserId() userId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierInvoiceTableResponseDto> {
-    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/invoices/table`);
+  ): Promise<SupplierBillingTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/billing/table`);
     return this.siteSuppliersGatewayService.findInvoicesTable(supplierId, userId, orgId);
   }
 
   // Returns the supplier's posted receipt lots at this site still to invoice, for an invoice's line picker
-  @Get(':id/invoices/invoiceable-goods-receipts')
-  @RequirePermission(SITE_SUPPLIERS.invoices.view)
-  @ApiFindSiteSupplierInvoiceableGoodsReceipts()
+  @Get(':id/billing/invoiceable-goods-receipts')
+  @RequirePermission(SITE_SUPPLIERS.billing.view)
+  @ApiFindSiteSupplierBillingableGoodsReceipts()
   getInvoiceableGoodsReceipts(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Query() query: InvoiceableGoodsReceiptsQueryDto,
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
-    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/invoices/invoiceable-goods-receipts`);
+    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/billing/invoiceable-goods-receipts`);
     return this.siteSuppliersGatewayService.findInvoiceableGoodsReceipts(supplierId, query);
   }
 
   // Counts the lines and holds of one of the supplier's invoices, one per tab of its detail page
-  @Get(':id/invoices/:invoiceId/counts')
-  @RequirePermission(SITE_SUPPLIERS.invoices.view)
-  @ApiFindSiteSupplierInvoiceCounts()
+  @Get(':id/billing/:invoiceId/counts')
+  @RequirePermission(SITE_SUPPLIERS.billing.view)
+  @ApiFindSiteSupplierBillingCounts()
   findInvoiceCounts(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
-  ): Promise<SupplierInvoiceCountsResponseDto> {
-    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/counts`);
+  ): Promise<SupplierBillingCountsResponseDto> {
+    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/counts`);
     return this.siteSuppliersGatewayService.findInvoiceCounts(supplierId, invoiceId);
   }
 
@@ -306,6 +326,28 @@ export class SiteSuppliersGatewayController {
     return this.siteSuppliersGatewayService.findSiteItemCounts(itemId);
   }
 
+  // Streams a posted self-invoice as a PDF
+  @Get(':id/billing/:invoiceId/pdf')
+  @RequirePermission(SITE_SUPPLIERS.billing.view)
+  @ApiDownloadSiteSupplierBillingPdf()
+  async downloadInvoicePdf(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
+    @OrgId() orgId: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    this.logger.log(`GET /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/pdf`);
+    const { buffer, filename } = await this.siteSuppliersGatewayService.downloadInvoicePdf(
+      supplierId,
+      invoiceId,
+      orgId,
+    );
+    void reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `inline; filename="${filename}"`)
+      .send(buffer);
+  }
+
   // Removes a supplier's enrollment at the session site
   @Delete(':id')
   @RequirePermission(SITE_SUPPLIERS.unenroll)
@@ -315,15 +357,15 @@ export class SiteSuppliersGatewayController {
   }
 
   // Removes a line from an invoice
-  @Delete(':id/invoices/:invoiceId/lines/:lineId')
-  @RequirePermission(SITE_SUPPLIERS.invoices.edit)
-  @ApiDeleteSiteSupplierInvoiceLine()
+  @Delete(':id/billing/:invoiceId/lines/:lineId')
+  @RequirePermission(SITE_SUPPLIERS.billing.edit)
+  @ApiDeleteSiteSupplierBillingLine()
   deleteInvoiceLine(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('invoiceId', new ParseUUIDPipe()) invoiceId: string,
     @Param('lineId', new ParseUUIDPipe()) lineId: string,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/site/suppliers/${supplierId}/invoices/${invoiceId}/lines/${lineId}`);
+    this.logger.log(`DELETE /commerce-api/site/suppliers/${supplierId}/billing/${invoiceId}/lines/${lineId}`);
     return this.siteSuppliersGatewayService.deleteInvoiceLine(invoiceId, lineId);
   }
 }

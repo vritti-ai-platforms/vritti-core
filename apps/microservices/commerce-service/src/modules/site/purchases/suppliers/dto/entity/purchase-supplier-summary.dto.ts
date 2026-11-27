@@ -1,23 +1,23 @@
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
 import type { InboundDeliveryRow } from '@domain/inbound-deliveries/repositories/inbound-deliveries.repository';
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
-import type { SupplierInvoiceRow } from '@domain/supplier-invoices/repositories/supplier-invoices.repository';
+import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
   GoodsReceiptStatus,
   InboundDeliverySource,
   InboundDeliveryStatus,
-  PurchaseOrderInvoiceStatus,
+  PurchaseOrderBillingStatus,
   PurchaseOrderReceiptStatus,
   PurchaseOrderStatus,
-  SupplierInvoiceStatus,
+  SupplierBillingStatus,
 } from '@/db/schema';
 
 export interface PurchaseSupplierDocumentRows {
   purchaseOrders: PurchaseOrderRow[];
   deliveries: InboundDeliveryRow[];
   receipts: GoodsReceiptRow[];
-  invoices: SupplierInvoiceRow[];
+  invoices: SupplierBillingRow[];
 }
 
 export class PurchaseSupplierOrderDto {
@@ -25,7 +25,7 @@ export class PurchaseSupplierOrderDto {
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
   currencyCode: string;
 }
 
@@ -45,10 +45,10 @@ export class PurchaseSupplierReceiptDto {
   receivedDate: string;
 }
 
-export class PurchaseSupplierInvoiceDto {
+export class PurchaseSupplierBillingDto {
   id: string;
-  invoiceNumber: string;
-  status: SupplierInvoiceStatus;
+  documentNumber: string;
+  status: SupplierBillingStatus;
   openHoldCount: number;
   isReceiveWithInvoice: boolean;
 }
@@ -57,7 +57,7 @@ export class PurchaseSupplierDocumentListDto {
   purchaseOrders: PurchaseSupplierOrderDto[];
   deliveries: PurchaseSupplierDeliveryDto[];
   receipts: PurchaseSupplierReceiptDto[];
-  invoices: PurchaseSupplierInvoiceDto[];
+  invoices: PurchaseSupplierBillingDto[];
 
   // Shapes a supplier's documents on a purchase as the chips its group links to their features
   static from(documents: PurchaseSupplierDocumentRows): PurchaseSupplierDocumentListDto {
@@ -86,7 +86,7 @@ export class PurchaseSupplierDocumentListDto {
     }));
     dto.invoices = documents.invoices.map((invoice) => ({
       id: invoice.id,
-      invoiceNumber: invoice.invoiceNumber,
+      documentNumber: invoice.documentNumber,
       status: invoice.status,
       openHoldCount: invoice.openHoldCount,
       isReceiveWithInvoice: invoice.isReceiveWithInvoice,

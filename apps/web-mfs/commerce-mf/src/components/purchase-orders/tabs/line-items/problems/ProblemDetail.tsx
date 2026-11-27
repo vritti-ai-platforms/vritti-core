@@ -4,10 +4,10 @@ import { StringCell } from '@vritti/quantum-ui/DataTable';
 import { ArrowUpRight } from 'lucide-react';
 import type React from 'react';
 import { GoodsReceiptStatusBadge } from '@/components/goods-receipts/GoodsReceiptStatusBadge';
-import { SupplierInvoiceStatusBadge } from '@/components/supplier-invoices/SupplierInvoiceStatusBadge';
+import { SupplierBillingStatusBadge } from '@/components/supplier-billing/SupplierBillingStatusBadge';
 import { goodsReceiptItemFlagLabels } from '@/schemas/goods-receipts';
 import type { PurchaseOrderProblem } from '@/schemas/purchase-orders';
-import { SUPPLIER_INVOICE_HOLD_LABELS } from '@/schemas/supplier-invoices';
+import { SUPPLIER_BILLING_HOLD_LABELS } from '@/schemas/supplier-billing';
 
 interface ProblemDetailProps {
   problem: PurchaseOrderProblem;
@@ -23,7 +23,7 @@ export const ProblemDetail: React.FC<ProblemDetailProps> = ({ problem, onOpen })
       <span className="flex items-center gap-1.5 font-medium text-foreground">
         {problem.source === 'GOODS_RECEIPT'
           ? goodsReceiptItemFlagLabels[problem.code]
-          : SUPPLIER_INVOICE_HOLD_LABELS[problem.code]}
+          : SUPPLIER_BILLING_HOLD_LABELS[problem.code]}
         {problem.blocksPayment && <Badge variant="warning">Blocks payment</Badge>}
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
@@ -40,7 +40,7 @@ export const ProblemDetail: React.FC<ProblemDetailProps> = ({ problem, onOpen })
         {problem.source === 'GOODS_RECEIPT' ? (
           <GoodsReceiptStatusBadge status={problem.documentStatus} />
         ) : (
-          <SupplierInvoiceStatusBadge status={problem.documentStatus} />
+          <SupplierBillingStatusBadge status={problem.documentStatus} />
         )}
       </span>
     </div>

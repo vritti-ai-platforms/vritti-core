@@ -227,19 +227,19 @@ export const PurchaseOrderReceiptStatusValues = {
   RECEIVED: 'RECEIVED',
 } as const satisfies Record<PurchaseOrderReceiptStatus, PurchaseOrderReceiptStatus>;
 
-export const purchaseOrderInvoiceStatusEnum = commerceSchema.enum('purchase_order_invoice_status', [
+export const purchaseOrderBillingStatusEnum = commerceSchema.enum('purchase_order_invoice_status', [
   'NOTHING_TO_INVOICE',
   'TO_INVOICE',
   'PARTIAL',
   'INVOICED',
 ]);
-export type PurchaseOrderInvoiceStatus = (typeof purchaseOrderInvoiceStatusEnum.enumValues)[number];
-export const PurchaseOrderInvoiceStatusValues = {
+export type PurchaseOrderBillingStatus = (typeof purchaseOrderBillingStatusEnum.enumValues)[number];
+export const PurchaseOrderBillingStatusValues = {
   NOTHING_TO_INVOICE: 'NOTHING_TO_INVOICE',
   TO_INVOICE: 'TO_INVOICE',
   PARTIAL: 'PARTIAL',
   INVOICED: 'INVOICED',
-} as const satisfies Record<PurchaseOrderInvoiceStatus, PurchaseOrderInvoiceStatus>;
+} as const satisfies Record<PurchaseOrderBillingStatus, PurchaseOrderBillingStatus>;
 
 export const goodsReceiptStatusEnum = commerceSchema.enum('goods_receipt_status', ['DRAFT', 'POSTED']);
 export const GoodsReceiptStatusValues = {
@@ -269,54 +269,68 @@ export type InboundDeliveryStatus = (typeof inboundDeliveryStatusEnum.enumValues
 export const inboundDeliverySourceEnum = commerceSchema.enum('inbound_delivery_source', [
   'ANNOUNCED',
   'GOODS_RECEIPT',
-  'SUPPLIER_INVOICE',
+  'SUPPLIER_BILLING',
 ]);
 export const InboundDeliverySourceValues = {
   ANNOUNCED: 'ANNOUNCED' as const,
   GOODS_RECEIPT: 'GOODS_RECEIPT' as const,
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE' as const,
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING' as const,
 };
 export type InboundDeliverySource = (typeof inboundDeliverySourceEnum.enumValues)[number];
 
-export const supplierInvoiceStatusEnum = commerceSchema.enum('supplier_invoice_status', [
+export const supplierBillingDocumentTypeEnum = commerceSchema.enum('supplier_billing_document_type', [
+  'INVOICE',
+  'CREDIT_NOTE',
+  'DEBIT_NOTE',
+  'DOWN_PAYMENT_REQUEST',
+]);
+export type SupplierBillingDocumentType = (typeof supplierBillingDocumentTypeEnum.enumValues)[number];
+export const SupplierBillingDocumentTypeValues = {
+  INVOICE: 'INVOICE',
+  CREDIT_NOTE: 'CREDIT_NOTE',
+  DEBIT_NOTE: 'DEBIT_NOTE',
+  DOWN_PAYMENT_REQUEST: 'DOWN_PAYMENT_REQUEST',
+} as const satisfies Record<SupplierBillingDocumentType, SupplierBillingDocumentType>;
+
+export const supplierBillingStatusEnum = commerceSchema.enum('supplier_billing_status', [
   'DRAFT',
   'POSTED',
   'CANCELLED',
 ]);
-export const SupplierInvoiceStatusValues = {
+export const SupplierBillingStatusValues = {
   DRAFT: 'DRAFT' as const,
   POSTED: 'POSTED' as const,
   CANCELLED: 'CANCELLED' as const,
 };
-export type SupplierInvoiceStatus = (typeof supplierInvoiceStatusEnum.enumValues)[number];
+export type SupplierBillingStatus = (typeof supplierBillingStatusEnum.enumValues)[number];
 
-export const supplierInvoiceSourceEnum = commerceSchema.enum('supplier_invoice_source', ['ENTERED', 'SELF_INVOICED']);
-export type SupplierInvoiceSource = (typeof supplierInvoiceSourceEnum.enumValues)[number];
-export const SupplierInvoiceSourceValues = {
+export const supplierBillingSourceEnum = commerceSchema.enum('supplier_billing_source', ['ENTERED', 'SELF_INVOICED']);
+export type SupplierBillingSource = (typeof supplierBillingSourceEnum.enumValues)[number];
+export const SupplierBillingSourceValues = {
   ENTERED: 'ENTERED',
   SELF_INVOICED: 'SELF_INVOICED',
-} as const satisfies Record<SupplierInvoiceSource, SupplierInvoiceSource>;
+} as const satisfies Record<SupplierBillingSource, SupplierBillingSource>;
 
-export const supplierInvoicePaymentStatusEnum = commerceSchema.enum('supplier_invoice_payment_status', [
+export const supplierBillingPaymentStatusEnum = commerceSchema.enum('supplier_billing_payment_status', [
   'UNPAID',
   'PARTIAL',
   'PAID',
 ]);
-export type SupplierInvoicePaymentStatus = (typeof supplierInvoicePaymentStatusEnum.enumValues)[number];
-export const SupplierInvoicePaymentStatusValues = {
+export type SupplierBillingPaymentStatus = (typeof supplierBillingPaymentStatusEnum.enumValues)[number];
+export const SupplierBillingPaymentStatusValues = {
   UNPAID: 'UNPAID',
   PARTIAL: 'PARTIAL',
   PAID: 'PAID',
-} as const satisfies Record<SupplierInvoicePaymentStatus, SupplierInvoicePaymentStatus>;
+} as const satisfies Record<SupplierBillingPaymentStatus, SupplierBillingPaymentStatus>;
 
-export const supplierInvoiceLineTypeEnum = commerceSchema.enum('supplier_invoice_line_type', ['ITEM', 'CHARGE']);
-export type SupplierInvoiceLineType = (typeof supplierInvoiceLineTypeEnum.enumValues)[number];
-export const SupplierInvoiceLineTypeValues = {
+export const supplierBillingLineTypeEnum = commerceSchema.enum('supplier_billing_line_type', ['ITEM', 'CHARGE']);
+export type SupplierBillingLineType = (typeof supplierBillingLineTypeEnum.enumValues)[number];
+export const SupplierBillingLineTypeValues = {
   ITEM: 'ITEM',
   CHARGE: 'CHARGE',
-} as const satisfies Record<SupplierInvoiceLineType, SupplierInvoiceLineType>;
+} as const satisfies Record<SupplierBillingLineType, SupplierBillingLineType>;
 
-export const supplierInvoiceHoldCodeEnum = commerceSchema.enum('supplier_invoice_hold_code', [
+export const supplierBillingHoldCodeEnum = commerceSchema.enum('supplier_billing_hold_code', [
   'PRICE_DIFFERS',
   'QTY_NOT_RECEIVED',
   'INVOICED_MORE_THAN_ORDERED',
@@ -325,8 +339,8 @@ export const supplierInvoiceHoldCodeEnum = commerceSchema.enum('supplier_invoice
   'QTY_NOT_RELEASED',
   'SHORT_EXPIRY',
 ]);
-export type SupplierInvoiceHoldCode = (typeof supplierInvoiceHoldCodeEnum.enumValues)[number];
-export const SupplierInvoiceHoldCodeValues = {
+export type SupplierBillingHoldCode = (typeof supplierBillingHoldCodeEnum.enumValues)[number];
+export const SupplierBillingHoldCodeValues = {
   PRICE_DIFFERS: 'PRICE_DIFFERS',
   QTY_NOT_RECEIVED: 'QTY_NOT_RECEIVED',
   INVOICED_MORE_THAN_ORDERED: 'INVOICED_MORE_THAN_ORDERED',
@@ -334,19 +348,19 @@ export const SupplierInvoiceHoldCodeValues = {
   RATE_DIFFERS: 'RATE_DIFFERS',
   QTY_NOT_RELEASED: 'QTY_NOT_RELEASED',
   SHORT_EXPIRY: 'SHORT_EXPIRY',
-} as const satisfies Record<SupplierInvoiceHoldCode, SupplierInvoiceHoldCode>;
+} as const satisfies Record<SupplierBillingHoldCode, SupplierBillingHoldCode>;
 
-export const supplierInvoiceHoldStatusEnum = commerceSchema.enum('supplier_invoice_hold_status', [
+export const supplierBillingHoldStatusEnum = commerceSchema.enum('supplier_billing_hold_status', [
   'OPEN',
   'RELEASED',
   'RESOLVED',
 ]);
-export type SupplierInvoiceHoldStatus = (typeof supplierInvoiceHoldStatusEnum.enumValues)[number];
-export const SupplierInvoiceHoldStatusValues = {
+export type SupplierBillingHoldStatus = (typeof supplierBillingHoldStatusEnum.enumValues)[number];
+export const SupplierBillingHoldStatusValues = {
   OPEN: 'OPEN',
   RELEASED: 'RELEASED',
   RESOLVED: 'RESOLVED',
-} as const satisfies Record<SupplierInvoiceHoldStatus, SupplierInvoiceHoldStatus>;
+} as const satisfies Record<SupplierBillingHoldStatus, SupplierBillingHoldStatus>;
 
 export const purchaseTypeEnum = commerceSchema.enum('purchase_type', [
   'DIRECT_PURCHASE',
@@ -478,7 +492,7 @@ export const costSourceTypeEnum = commerceSchema.enum('cost_source_type', [
   'STOCK_ADJUSTMENT',
   'STOCK_TRANSFER',
   'MANUAL_ADJUSTMENT',
-  'SUPPLIER_INVOICE',
+  'SUPPLIER_BILLING',
 ]);
 export type CostSourceType = (typeof costSourceTypeEnum.enumValues)[number];
 export const CostSourceTypeValues = {
@@ -486,7 +500,7 @@ export const CostSourceTypeValues = {
   STOCK_ADJUSTMENT: 'STOCK_ADJUSTMENT',
   STOCK_TRANSFER: 'STOCK_TRANSFER',
   MANUAL_ADJUSTMENT: 'MANUAL_ADJUSTMENT',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING',
 } as const satisfies Record<CostSourceType, CostSourceType>;
 
 export const costDistributionMethodEnum = commerceSchema.enum('cost_distribution_method', [

@@ -6,7 +6,7 @@ import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips'
 import type { PurchaseOrdersBinding } from './bindings';
 import { PurchaseOrderActions } from './PurchaseOrderActions';
 import {
-  PurchaseOrderInvoiceStatusBadge,
+  PurchaseOrderBillingStatusBadge,
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from './PurchaseOrderStatusBadge';
@@ -38,7 +38,7 @@ export const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ bindin
           <div className="flex items-center gap-2">
             <PurchaseOrderStatusBadge status={purchaseOrder.status} />
             {tracksReceipts && <PurchaseOrderReceiptStatusBadge status={purchaseOrder.receiptStatus} />}
-            {tracksReceipts && <PurchaseOrderInvoiceStatusBadge status={purchaseOrder.invoiceStatus} />}
+            {tracksReceipts && <PurchaseOrderBillingStatusBadge status={purchaseOrder.invoiceStatus} />}
             <PartOfPurchaseChips purchases={purchaseOrder.purchases} />
           </div>
         }
@@ -85,8 +85,8 @@ export const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ bindin
           ...(invoices
             ? [
                 {
-                  value: 'invoices',
-                  label: 'Invoices',
+                  value: 'billing',
+                  label: 'Billing',
                   count: counts?.invoiceCount,
                   countLoading: countsLoading,
                   permission: invoices.permission,

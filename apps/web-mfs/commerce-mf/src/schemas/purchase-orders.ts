@@ -5,7 +5,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
 import type { PurchaseRef, PurchaseType } from '@/schemas/purchases';
-import type { SupplierInvoiceHoldCode, SupplierInvoiceStatus } from '@/schemas/supplier-invoices';
+import type { SupplierBillingHoldCode, SupplierBillingStatus } from '@/schemas/supplier-billing';
 
 export const PurchaseOrderStatusValues = {
   PENDING_APPROVAL: 'PENDING_APPROVAL',
@@ -21,7 +21,7 @@ export type PurchaseOrderStatus = (typeof PurchaseOrderStatusValues)[keyof typeo
 
 export type PurchaseOrderReceiptStatus = 'NOT_RECEIVED' | 'PARTIAL' | 'RECEIVED';
 
-export type PurchaseOrderInvoiceStatus = 'NOTHING_TO_INVOICE' | 'TO_INVOICE' | 'PARTIAL' | 'INVOICED';
+export type PurchaseOrderBillingStatus = 'NOTHING_TO_INVOICE' | 'TO_INVOICE' | 'PARTIAL' | 'INVOICED';
 
 export type ManualPurchaseOrderStatus = Extract<PurchaseOrderStatus, 'CONFIRMED' | 'CANCELLED'>;
 
@@ -48,8 +48,8 @@ export const purchaseOrderReceiptStatusConfig: Record<
   RECEIVED: { label: 'Received', variant: 'success' },
 };
 
-export const purchaseOrderInvoiceStatusConfig: Record<
-  PurchaseOrderInvoiceStatus,
+export const purchaseOrderBillingStatusConfig: Record<
+  PurchaseOrderBillingStatus,
   { label: string; variant: BadgeProps['variant'] }
 > = {
   NOTHING_TO_INVOICE: { label: 'Nothing to Invoice', variant: 'outline' },
@@ -88,7 +88,7 @@ export interface PurchaseOrderData {
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
   paymentTermId: string;
   purchases: PurchaseRef[];
   currencyCode: CurrencyCode;
@@ -188,7 +188,7 @@ interface PurchaseOrderProblemBase {
 
 export const PurchaseOrderProblemSourceValues = {
   GOODS_RECEIPT: 'GOODS_RECEIPT',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING',
 } as const;
 export type PurchaseOrderProblemSource =
   (typeof PurchaseOrderProblemSourceValues)[keyof typeof PurchaseOrderProblemSourceValues];
@@ -201,10 +201,10 @@ export interface PurchaseOrderReceivingProblem extends PurchaseOrderProblemBase 
 }
 
 export interface PurchaseOrderInvoicingProblem extends PurchaseOrderProblemBase {
-  source: typeof PurchaseOrderProblemSourceValues.SUPPLIER_INVOICE;
-  code: SupplierInvoiceHoldCode;
+  source: typeof PurchaseOrderProblemSourceValues.SUPPLIER_BILLING;
+  code: SupplierBillingHoldCode;
   holdId: string;
-  documentStatus: Exclude<SupplierInvoiceStatus, 'CANCELLED'>;
+  documentStatus: Exclude<SupplierBillingStatus, 'CANCELLED'>;
 }
 
 export type PurchaseOrderProblem = PurchaseOrderReceivingProblem | PurchaseOrderInvoicingProblem;

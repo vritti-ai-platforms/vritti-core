@@ -1,7 +1,7 @@
 import { buildSlug } from '@vritti/quantum-ui/slug';
-import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
-import type { PurchaseSupplierInvoice } from '@/schemas/purchases';
-import { SupplierInvoiceStatusValues } from '@/schemas/supplier-invoices';
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
+import type { PurchaseSupplierBilling } from '@/schemas/purchases';
+import { SupplierBillingStatusValues } from '@/schemas/supplier-billing';
 
 // The purchases feature's root under a workspace
 export function purchasesPath(workspace: string): string {
@@ -29,19 +29,19 @@ export function goodsReceiptPath(workspace: string, receipt: { id: string; grNum
 }
 
 // A Receive with Invoice's screen, from the workspace root; an invoice only known by its id opens by it
-export function receiveWithInvoicePath(workspace: string, invoice: { id: string; invoiceNumber?: string }): string {
-  return `${purchasesPath(workspace)}/receive-with-invoices/${invoice.invoiceNumber ? buildSlug(invoice.invoiceNumber, invoice.id) : invoice.id}`;
+export function receiveWithInvoicePath(workspace: string, invoice: { id: string; documentNumber?: string }): string {
+  return `${purchasesPath(workspace)}/receive-with-invoices/${invoice.documentNumber ? buildSlug(invoice.documentNumber, invoice.id) : invoice.id}`;
 }
 
 // A supplier invoice of a purchase's supplier: a draft Receive with Invoice opens on its screen, where it is edited until
 // posted; any other invoice where the workspace keeps its invoices
 export function purchaseInvoicePath(
   workspace: string,
-  invoicePath: SupplierInvoicePath,
-  invoice: PurchaseSupplierInvoice,
+  invoicePath: SupplierBillingPath,
+  invoice: PurchaseSupplierBilling,
   supplier: { supplierId: string; supplierName: string },
 ): string {
-  return invoice.isReceiveWithInvoice && invoice.status === SupplierInvoiceStatusValues.DRAFT
+  return invoice.isReceiveWithInvoice && invoice.status === SupplierBillingStatusValues.DRAFT
     ? receiveWithInvoicePath(workspace, invoice)
     : `${workspace}/${invoicePath({ ...invoice, ...supplier })}`;
 }

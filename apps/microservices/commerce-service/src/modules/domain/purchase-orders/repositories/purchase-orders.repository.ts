@@ -21,8 +21,8 @@ import {
   purchaseOrderItems,
   purchaseOrderNumberSeq,
   purchaseOrders,
-  supplierInvoiceLines,
-  supplierInvoices,
+  supplierBilling,
+  supplierBillingLines,
   suppliers,
 } from '@/db/schema';
 
@@ -153,8 +153,8 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
           notExists(
             this.db
               .select({ one: sql`1` })
-              .from(supplierInvoiceLines)
-              .where(exists(ownLine(supplierInvoiceLines.purchaseOrderItemId))),
+              .from(supplierBillingLines)
+              .where(exists(ownLine(supplierBillingLines.purchaseOrderItemId))),
           ),
         ),
       );
@@ -296,15 +296,15 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, goodsReceiptItems.purchaseOrderItemId))
       .where(and(eq(goodsReceiptItems.goodsReceiptId, goodsReceipts.id), ownLines));
     const invoiceLine = this.db
-      .select({ id: supplierInvoiceLines.id })
-      .from(supplierInvoiceLines)
-      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierInvoiceLines.purchaseOrderItemId))
-      .where(and(eq(supplierInvoiceLines.supplierInvoiceId, supplierInvoices.id), ownLines));
+      .select({ id: supplierBillingLines.id })
+      .from(supplierBillingLines)
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
+      .where(and(eq(supplierBillingLines.supplierBillingId, supplierBilling.id), ownLines));
     return {
       itemCount: this.db.$count(purchaseOrderItems, ownLines),
       inboundDeliveryCount: this.db.$count(inboundDeliveries, exists(deliveryLine)),
       goodsReceiptCount: this.db.$count(goodsReceipts, exists(receiptItem)),
-      invoiceCount: this.db.$count(supplierInvoices, exists(invoiceLine)),
+      invoiceCount: this.db.$count(supplierBilling, exists(invoiceLine)),
     };
   }
 

@@ -35,6 +35,7 @@ import {
   InventoryTrackingValues,
 } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
+import { SelfBillingService } from '@/modules/site/suppliers/billing/self-billing/services/self-billing.service';
 
 export interface ReceiptLanding {
   costs: GoodsReceiptItemCost[];
@@ -61,15 +62,17 @@ export class GoodsReceiptsPostService {
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseProgressService: PurchaseProgressService,
+    private readonly selfBillingService: SelfBillingService,
   ) {}
 
   // Lands a draft receipt's accepted stock at its site at provisional PO cost, in that site's context, and moves the
   // counters and statuses of the PO lines and delivery it fulfils; its items must be enabled at the site and an existing
-  // lot must carry the same MRP. The purchases its PO lines are scheduled for are told in the same transaction; a Receive with Invoice
-  // receipt is posted only with its supplier invoice
+  // lot must carry the same MRP. The purchases its PO lines are scheduled for are told, and what it received on
+  // self-invoiced orders is drafted into our self-invoice, in the same transaction; a Receive with Invoice receipt is
+  // posted only with its supplier invoice
   async post(id: string, leCurrencyCode: string, headers: NatsHeaders): Promise<GoodsReceiptDto> {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(id, 'Cannot Post');
-    if (receipt.deliverySource === InboundDeliverySourceValues.SUPPLIER_INVOICE) {
+    if (receipt.deliverySource === InboundDeliverySourceValues.SUPPLIER_BILLING) {
       this.purchasesRepository.rejectChangeOutside(
         `Goods receipt "${receipt.grNumber}"`,
         'its supplier invoice in Receive with Invoice',
@@ -82,6 +85,7 @@ export class GoodsReceiptsPostService {
       await this.database.runInTransaction(async () => {
         await this.land(receipt, landing, leCurrencyCode);
         await this.purchaseProgressService.notifyOrderLines(landing.costs.map((cost) => cost.item.purchaseOrderItemId));
+        await this.selfBillingService.draftForReceipt(receipt.id, { siteId: receipt.siteId, leCurrencyCode });
       });
     });
 

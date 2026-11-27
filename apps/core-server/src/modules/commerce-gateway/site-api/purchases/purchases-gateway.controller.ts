@@ -10,7 +10,7 @@ import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purcha
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
-import { CreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/create-purchase-supplier-invoice.dto';
+import { CreatePurchaseSupplierBillingDto } from '@commerce/purchases/dto/request/create-purchase-supplier-billing.dto';
 import { DirectReceiptOpenLinesQueryDto } from '@commerce/purchases/dto/request/direct-receipt-open-lines-query.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
@@ -27,7 +27,7 @@ import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/d
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
-import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import type { CreatedPurchaseSupplierBillingResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-billing-response.dto';
 import type { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import type {
   PurchaseActionsResponseDto,
@@ -97,7 +97,7 @@ import {
   ApiCreateDirectReceipt,
   ApiCreateItem,
   ApiCreateReceiveWithInvoice,
-  ApiCreateSupplierInvoice,
+  ApiCreateSupplierBilling,
   ApiDelete,
   ApiDeleteAllocation,
   ApiDeleteItem,
@@ -227,15 +227,15 @@ export class PurchasesGatewayController {
   }
 
   // Drafts a supplier invoice for the received goods of the supplier's POs invoiced on their own
-  @Post('supplier-invoices')
+  @Post('supplier-billing')
   @RequirePermission(SITE_PURCHASES.invoice)
   @HttpCode(HttpStatus.CREATED)
-  @ApiCreateSupplierInvoice()
-  createSupplierInvoice(
-    @Body() dto: CreatePurchaseSupplierInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
-    this.logger.log('POST /commerce-api/site/purchases/supplier-invoices');
-    return this.service.createSupplierInvoice(dto);
+  @ApiCreateSupplierBilling()
+  createSupplierBilling(
+    @Body() dto: CreatePurchaseSupplierBillingDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
+    this.logger.log('POST /commerce-api/site/purchases/supplier-billing');
+    return this.service.createSupplierBilling(dto);
   }
 
   // Drafts a Receive with Invoice
@@ -245,7 +245,7 @@ export class PurchasesGatewayController {
   @ApiCreateReceiveWithInvoice()
   createReceiveWithInvoice(
     @Body() dto: ReceiveWithInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
     this.logger.log('POST /commerce-api/site/purchases/receive-with-invoices');
     return this.service.createReceiveWithInvoice(dto);
   }

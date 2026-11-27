@@ -51,9 +51,9 @@ function enteredAmount(amount: CurrencyValue): CurrencyValue | undefined {
 function draftFormValues(invoice: ReceiveWithInvoiceDetail): ReceiveWithInvoiceFormValues {
   return {
     supplierId: invoice.supplierId,
-    invoiceNumber: invoice.invoiceNumber,
-    invoiceDate: invoice.invoiceDate,
-    taxDate: invoice.taxDate ?? invoice.invoiceDate,
+    documentNumber: invoice.documentNumber,
+    documentDate: invoice.documentDate,
+    taxDate: invoice.taxDate ?? invoice.documentDate,
     currencyCode: invoice.currencyCode,
     exchangeRate: invoice.exchangeRate ?? undefined,
     receivedDate: invoice.receivedDate,
@@ -113,8 +113,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       ? draftFormValues(invoice)
       : {
           supplierId,
-          invoiceNumber: '',
-          invoiceDate: today,
+          documentNumber: '',
+          documentDate: today,
           taxDate: today,
           receivedDate: new Date().toISOString(),
           supplierDeliveryNoteNumber: '',
@@ -131,9 +131,9 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     control: form.control,
     name: 'lines',
   });
-  const [pickedSupplierId, currencyCode, exchangeRate, invoiceDate, lines] = useWatch({
+  const [pickedSupplierId, currencyCode, exchangeRate, documentDate, lines] = useWatch({
     control: form.control,
-    name: ['supplierId', 'currencyCode', 'exchangeRate', 'invoiceDate', 'lines'],
+    name: ['supplierId', 'currencyCode', 'exchangeRate', 'documentDate', 'lines'],
   });
   const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const lastSupplierIdRef = useRef<string | undefined>(pickedSupplierId);
@@ -143,7 +143,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   const openLinesQuery = receiveWithInvoices.useOpenLines({
     supplierId: pickedSupplierId,
     siteId: invoiceSiteId,
-    excludeInvoiceId: invoice?.supplierInvoiceId,
+    excludeInvoiceId: invoice?.supplierBillingId,
   });
   const openLines = openLinesQuery.data ?? [];
   // Each line shows the item and the purchase or PO of the open line it receives
@@ -165,7 +165,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
 
   const createMutation = receiveWithInvoices.useCreate({
     onSuccess: (response, variables) =>
-      navigate(`../${buildSlug(variables.invoiceNumber, response.data.supplierInvoiceId)}`, {
+      navigate(`../${buildSlug(variables.documentNumber, response.data.supplierBillingId)}`, {
         relative: 'path',
         replace: true,
       }),
@@ -176,8 +176,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
 
   // The tax date follows the invoice date until it is picked
   useEffect(() => {
-    if (invoiceDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', invoiceDate);
-  }, [invoiceDate, form]);
+    if (documentDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', documentDate);
+  }, [documentDate, form]);
 
   // The supplier offers its own currencies, starting from its default; another supplier starts the lines over, since
   // they are picked from its allocations
@@ -198,8 +198,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   const toPayload = (data: ReceiveWithInvoiceFormData): ReceiveWithInvoicePayload => ({
     siteId: invoice ? undefined : siteId,
     supplierId: data.supplierId,
-    invoiceNumber: data.invoiceNumber,
-    invoiceDate: data.invoiceDate,
+    documentNumber: data.documentNumber,
+    documentDate: data.documentDate,
     taxDate: data.taxDate,
     currencyCode: data.currencyCode,
     exchangeRate: data.currencyCode === leCurrencyCode ? undefined : data.exchangeRate,
@@ -226,26 +226,26 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   // Confirms and posts the saved draft: its receipts land in stock and its invoice settles their cost
   const handlePost = async (draft: ReceiveWithInvoiceDetail) => {
     const confirmed = await confirm({
-      title: `Post ${draft.invoiceNumber}?`,
+      title: `Post ${draft.documentNumber}?`,
       description:
         'The goods land in stock at their locations, the purchases move on, and the invoice is posted. Holds it ' +
         'raises do not stop posting but keep it from being paid until released. This cannot be undone.',
       confirmLabel: 'Post',
     });
-    if (confirmed) postMutation.mutate(draft.supplierInvoiceId);
+    if (confirmed) postMutation.mutate(draft.supplierBillingId);
   };
 
   // Confirms and discards the draft with the receipts and deliveries it created
   const handleDiscard = async (draft: ReceiveWithInvoiceDetail) => {
     const confirmed = await confirm({
-      title: `Discard ${draft.invoiceNumber}?`,
+      title: `Discard ${draft.documentNumber}?`,
       description:
         'The draft invoice, its draft receipts and their deliveries are deleted, and an order it created is removed ' +
         'when nothing else uses it. The allocations stay open. This cannot be undone.',
       confirmLabel: 'Discard',
       variant: 'destructive',
     });
-    if (confirmed) discardMutation.mutate(draft.supplierInvoiceId);
+    if (confirmed) discardMutation.mutate(draft.supplierBillingId);
   };
 
   const saveMutation = invoice ? updateMutation : createMutation;
@@ -267,8 +267,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
         />
       </FormSection>
       <FormSection title="Invoice">
-        <TextField name="invoiceNumber" label="Invoice Number" placeholder="As printed by the supplier" />
-        <DatePicker name="invoiceDate" label="Invoice Date" />
+        <TextField name="documentNumber" label="Invoice Number" placeholder="As printed by the supplier" />
+        <DatePicker name="documentDate" label="Invoice Date" />
         <DatePicker name="taxDate" label="Tax Date" description="Follows the invoice date until changed" />
         <CurrencySelector
           name="currencyCode"
@@ -350,7 +350,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={invoice ? invoice.invoiceNumber : 'New Receive with Invoice'}
+        title={invoice ? invoice.documentNumber : 'New Receive with Invoice'}
         titleSlot={
           invoice && (
             <div className="flex items-center gap-2">
@@ -413,7 +413,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
           id={FORM_ID}
           form={form}
           mutation={updateMutation}
-          transformSubmit={(data) => ({ invoiceId: invoice.supplierInvoiceId, data: toPayload(data) })}
+          transformSubmit={(data) => ({ invoiceId: invoice.supplierBillingId, data: toPayload(data) })}
           className="flex flex-col gap-6"
         >
           {fields}

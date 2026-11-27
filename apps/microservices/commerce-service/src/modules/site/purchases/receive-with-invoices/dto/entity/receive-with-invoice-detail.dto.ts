@@ -1,12 +1,12 @@
 import type { GoodsReceiptLineRow } from '@domain/goods-receipt-lines/repositories/goods-receipt-lines.repository';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
-import type { SupplierInvoiceHoldDto } from '@domain/supplier-invoices/dto/entity/supplier-invoice-hold.dto';
-import type { SupplierInvoiceLineRow } from '@domain/supplier-invoices/repositories/supplier-invoice-lines.repository';
+import type { SupplierBillingHoldDto } from '@domain/supplier-billing/dto/entity/supplier-billing-hold.dto';
 import type {
-  SupplierInvoicePurchaseRef,
-  SupplierInvoiceRow,
-} from '@domain/supplier-invoices/repositories/supplier-invoices.repository';
+  SupplierBillingPurchaseRef,
+  SupplierBillingRow,
+} from '@domain/supplier-billing/repositories/supplier-billing.repository';
+import type { SupplierBillingLineRow } from '@domain/supplier-billing/repositories/supplier-billing-lines.repository';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { formatISO, parseISO } from 'date-fns';
 import { ReceiveWithInvoiceOpenLineDto } from './receive-with-invoice-open-line.dto';
@@ -42,7 +42,7 @@ export class ReceiveWithInvoiceDetailLineDto {
   // allocation it orders, when one) and the receipt line it put away (with its batch); unset amounts are zero and the MRP
   // is in the legal entity's currency
   static from(
-    line: SupplierInvoiceLineRow,
+    line: SupplierBillingLineRow,
     source: ReceiveWithInvoiceLineSource,
     receiptLine: GoodsReceiptLineRow | undefined,
     currencyCode: string,
@@ -80,17 +80,17 @@ export interface ReceiveWithInvoiceDetails {
   leCurrencyCode: string;
   receipts: GoodsReceiptRow[];
   lines: ReceiveWithInvoiceDetailLineDto[];
-  holds: SupplierInvoiceHoldDto[];
+  holds: SupplierBillingHoldDto[];
 }
 
 export class ReceiveWithInvoiceDetailDto {
-  supplierInvoiceId: string;
+  supplierBillingId: string;
   siteId: string;
   status: ReceiveWithInvoiceStatus;
   supplierId: string;
   supplierName: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  documentNumber: string;
+  documentDate: string;
   taxDate: string | null;
   currencyCode: string;
   exchangeRate: number | null;
@@ -99,27 +99,27 @@ export class ReceiveWithInvoiceDetailDto {
   supplierDeliveryNoteNumber: string | null;
   notes: string | null;
   lines: ReceiveWithInvoiceDetailLineDto[];
-  purchases: SupplierInvoicePurchaseRef[];
+  purchases: SupplierBillingPurchaseRef[];
   goodsReceipts: { id: string; grNumber: string }[];
-  holds: SupplierInvoiceHoldDto[];
+  holds: SupplierBillingHoldDto[];
 
   // Shapes a Receive with Invoice from its invoice and receipts: the received date and delivery note are the first receipt's,
   // the default location the first line's; a tax date equal to the invoice date and the rate of an invoice in the legal
   // entity's currency read as unset
-  static from(invoice: SupplierInvoiceRow, details: ReceiveWithInvoiceDetails): ReceiveWithInvoiceDetailDto {
+  static from(invoice: SupplierBillingRow, details: ReceiveWithInvoiceDetails): ReceiveWithInvoiceDetailDto {
     const [firstReceipt] = details.receipts;
     const dto = new ReceiveWithInvoiceDetailDto();
-    dto.supplierInvoiceId = invoice.id;
+    dto.supplierBillingId = invoice.id;
     dto.siteId = invoice.siteId;
     dto.status = details.status;
     dto.supplierId = invoice.supplierId;
     dto.supplierName = invoice.supplierName ?? '';
-    dto.invoiceNumber = invoice.invoiceNumber;
-    dto.invoiceDate = invoice.invoiceDate;
-    dto.taxDate = invoice.taxDate === invoice.invoiceDate ? null : invoice.taxDate;
+    dto.documentNumber = invoice.documentNumber;
+    dto.documentDate = invoice.documentDate;
+    dto.taxDate = invoice.taxDate === invoice.documentDate ? null : invoice.taxDate;
     dto.currencyCode = invoice.currencyCode;
     dto.exchangeRate = invoice.currencyCode === details.leCurrencyCode ? null : invoice.exchangeRate;
-    dto.receivedDate = firstReceipt?.receivedDate ?? invoice.invoiceDate;
+    dto.receivedDate = firstReceipt?.receivedDate ?? invoice.documentDate;
     dto.defaultLocationId = details.lines[0]?.locationId ?? null;
     dto.supplierDeliveryNoteNumber = firstReceipt?.supplierDeliveryNoteNumber ?? null;
     dto.notes = invoice.notes;

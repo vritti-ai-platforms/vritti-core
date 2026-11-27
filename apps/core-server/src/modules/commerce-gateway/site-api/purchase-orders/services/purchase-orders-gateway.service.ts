@@ -40,9 +40,9 @@ import {
   PurchaseNamesService,
   type UnnamedPurchaseOrderDetail,
 } from '@commerce/purchases/services/purchase-names.service';
-import type { PurchaseOrderInvoiceSummaryResponseDto } from '@commerce/supplier-invoices/dto/response/purchase-order-invoice-summary-response.dto';
-import type { SupplierInvoiceResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
-import type { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
+import type { PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
+import type { SupplierBillingResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
+import type { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
@@ -255,16 +255,16 @@ export class PurchaseOrdersGatewayService {
     purchaseOrderId: string,
     userId: string,
     orgId: string,
-  ): Promise<SupplierInvoiceTableResponseDto> {
-    this.logger.log(`site.purchaseOrders.invoices.table — purchaseOrderId: ${purchaseOrderId}`);
+  ): Promise<SupplierBillingTableResponseDto> {
+    this.logger.log(`site.purchaseOrders.billing.table — purchaseOrderId: ${purchaseOrderId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-site-purchase-order-${purchaseOrderId}-invoices`,
     );
     const { result, count } = await this.nats.send<{
-      result: Omit<SupplierInvoiceResponseDto, 'siteName' | 'siteCode'>[];
+      result: Omit<SupplierBillingResponseDto, 'siteName' | 'siteCode'>[];
       count: number;
-    }>('commerce', 'site.purchaseOrders.invoices.table', { purchaseOrderId, ...state });
+    }>('commerce', 'site.purchaseOrders.billing.table', { purchaseOrderId, ...state });
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
   }
 
@@ -296,9 +296,9 @@ export class PurchaseOrdersGatewayService {
   }
 
   // Rolls a purchase order's invoices up into counts and the share of the due quantity invoiced
-  findInvoicesSummary(purchaseOrderId: string): Promise<PurchaseOrderInvoiceSummaryResponseDto> {
-    this.logger.log(`site.purchaseOrders.invoices.summary — purchaseOrderId: ${purchaseOrderId}`);
-    return this.nats.send('commerce', 'site.purchaseOrders.invoices.summary', { purchaseOrderId });
+  findInvoicesSummary(purchaseOrderId: string): Promise<PurchaseOrderBillingSummaryResponseDto> {
+    this.logger.log(`site.purchaseOrders.billing.summary — purchaseOrderId: ${purchaseOrderId}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.billing.summary', { purchaseOrderId });
   }
 
   // Counts a purchase order's lines and the deliveries, receipts and invoices on them, one per tab of its detail page

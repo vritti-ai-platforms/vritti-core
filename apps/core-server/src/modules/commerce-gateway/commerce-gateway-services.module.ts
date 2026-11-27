@@ -7,6 +7,7 @@ import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
+import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
 import { LeAttributeTemplatesGatewayService } from './le-api/attribute-templates/services/attribute-templates-gateway.service';
 import { LeCartsGatewayService } from './le-api/carts/services/carts-gateway.service';
 import { LeCatalogChannelsGatewayService } from './le-api/catalog-channels/services/catalog-channels-gateway.service';
@@ -19,7 +20,7 @@ import { LeInventoryItemsGatewayService } from './le-api/inventory-items/service
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
 import { LePurchasesGatewayService } from './le-api/purchases/services/purchases-gateway.service';
-import { SupplierInvoicesGatewayService } from './le-api/supplier-invoices/services/supplier-invoices-gateway.service';
+import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SupplierItemPricesGatewayService } from './le-api/suppliers/item-prices/services/supplier-item-prices-gateway.service';
 import { SupplierQuotationsGatewayService } from './le-api/suppliers/services/supplier-quotations-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
@@ -95,6 +96,7 @@ const services = [
   PurchaseOrdersGatewayService,
   LePurchaseOrdersGatewayService,
   PurchaseOrderDocumentsService,
+  SupplierBillingDocumentsService,
   PurchasesGatewayService,
   LePurchasesGatewayService,
   PurchaseNamesService,
@@ -103,7 +105,7 @@ const services = [
   SiteSuppliersGatewayService,
   SiteSupplierQuotationsGatewayService,
   SupplierQuotationsGatewayService,
-  SupplierInvoicesGatewayService,
+  SupplierBillingGatewayService,
   SupplierItemPricesGatewayService,
   SiteSupplierSiteItemPricesGatewayService,
   SuppliersGatewayService,

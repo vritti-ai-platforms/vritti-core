@@ -19,7 +19,7 @@ import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/i
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
 import { LePurchasesModule } from './modules/legal-entity/purchases/purchases.module';
-import { LeSupplierInvoicesModule } from './modules/legal-entity/supplier-invoices/supplier-invoices.module';
+import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { LeTaxRegistrationsModule } from './modules/legal-entity/tax-registrations/tax-registrations.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
@@ -154,7 +154,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     LeInventoryItemsModule,
     LeTaxRegistrationsModule,
     LeSuppliersModule,
-    LeSupplierInvoicesModule,
+    LeSupplierBillingModule,
     LePurchaseOrdersModule,
     LePurchasesModule,
     LeGoodsReceiptsModule,

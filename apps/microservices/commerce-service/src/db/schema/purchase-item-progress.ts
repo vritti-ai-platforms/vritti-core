@@ -17,7 +17,7 @@ import {
   InboundDeliveryStatusValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
-  SupplierInvoiceLineTypeValues,
+  SupplierBillingLineTypeValues,
 } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
@@ -29,8 +29,8 @@ import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
 import { CLOSED_PURCHASE_ORDER_STATUSES, purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
+import { supplierBilling, supplierBillingLines } from './supplier-billing';
 import { supplierEnrollments } from './supplier-enrollments';
-import { supplierInvoiceLines, supplierInvoices } from './supplier-invoices';
 import { supplierQuotationItems, supplierQuotationSites, supplierQuotations } from './supplier-quotations';
 import { suppliers } from './suppliers';
 
@@ -590,7 +590,7 @@ export const PurchaseItemDocumentTypeValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING',
 } as const;
 export type PurchaseItemDocumentType =
   (typeof PurchaseItemDocumentTypeValues)[keyof typeof PurchaseItemDocumentTypeValues];
@@ -673,24 +673,24 @@ export const purchaseItemDocuments = unionAll(
     .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId)),
   new QueryBuilder()
     .select(
-      documentLines(PurchaseItemDocumentTypeValues.SUPPLIER_INVOICE, {
-        id: sql`${supplierInvoiceLines.id}`,
-        documentId: sql`${supplierInvoices.id}`,
-        documentNumber: sql`${supplierInvoices.invoiceNumber}`,
-        status: sql`${supplierInvoices.status}`,
-        date: sql`${supplierInvoices.invoiceDate}`,
-        supplierId: sql`${supplierInvoices.supplierId}`,
-        primaryQty: sql`coalesce(${supplierInvoiceLines.invoicedPrimaryQty}, 0)`,
+      documentLines(PurchaseItemDocumentTypeValues.SUPPLIER_BILLING, {
+        id: sql`${supplierBillingLines.id}`,
+        documentId: sql`${supplierBilling.id}`,
+        documentNumber: sql`${supplierBilling.documentNumber}`,
+        status: sql`${supplierBilling.status}`,
+        date: sql`${supplierBilling.documentDate}`,
+        supplierId: sql`${supplierBilling.supplierId}`,
+        primaryQty: sql`coalesce(${supplierBillingLines.invoicedPrimaryQty}, 0)`,
       }),
     )
     .from(purchaseItemAllocations)
     .innerJoin(purchaseOrderScheduleLines, scheduledAllocation)
     .innerJoin(
-      supplierInvoiceLines,
+      supplierBillingLines,
       and(
-        eq(supplierInvoiceLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
-        eq(supplierInvoiceLines.lineType, SupplierInvoiceLineTypeValues.ITEM),
+        eq(supplierBillingLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
+        eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
       ),
     )
-    .innerJoin(supplierInvoices, eq(supplierInvoices.id, supplierInvoiceLines.supplierInvoiceId)),
+    .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId)),
 ).as('purchase_item_documents');

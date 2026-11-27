@@ -113,7 +113,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
       } else if (invoices) {
         const invoice = {
           id: problem.documentId,
-          invoiceNumber: problem.documentNumber,
+          documentNumber: problem.documentNumber,
           supplierId: purchaseOrder.supplierId,
           supplierName: purchaseOrder.supplierName,
         };

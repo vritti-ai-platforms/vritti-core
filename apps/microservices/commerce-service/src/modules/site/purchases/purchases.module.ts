@@ -13,8 +13,8 @@ import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/pur
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SitePurchasingSettingsDomainModule } from '@domain/site-purchasing-settings/site-purchasing-settings.module';
+import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
-import { SupplierInvoicesDomainModule } from '@domain/supplier-invoices/supplier-invoices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
@@ -43,8 +43,8 @@ import { ReceiveWithInvoiceDocumentsService } from './receive-with-invoices/serv
 import { PurchasesRootController } from './root/purchases-root.controller';
 import { PurchasesService } from './root/services/purchases-root.service';
 import { PurchasesSettingsController } from './settings/purchases-settings.controller';
-import { PurchasesSupplierInvoicesController } from './supplier-invoices/purchases-supplier-invoices.controller';
-import { PurchasesSupplierInvoicesService } from './supplier-invoices/services/purchases-supplier-invoices.service';
+import { PurchasesSupplierBillingController } from './supplier-billing/purchases-supplier-billing.controller';
+import { PurchasesSupplierBillingService } from './supplier-billing/services/purchases-supplier-billing.service';
 import { PurchasesSuppliersController } from './suppliers/purchases-suppliers.controller';
 import { PurchasesSuppliersService } from './suppliers/services/purchases-suppliers.service';
 
@@ -59,7 +59,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     GoodsReceiptsDomainModule,
     GoodsReceiptLotsDomainModule,
     GoodsReceiptLinesDomainModule,
-    SupplierInvoicesDomainModule,
+    SupplierBillingDomainModule,
     InventoryItemSitesDomainModule,
     InventoryItemsDomainModule,
     LocationsDomainModule,
@@ -86,7 +86,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     PurchasesQuotationsController,
     PurchasesSuppliersController,
     PurchasesDirectReceiptsController,
-    PurchasesSupplierInvoicesController,
+    PurchasesSupplierBillingController,
     PurchasesReceiveWithInvoicesController,
     PurchasesSettingsController,
   ],
@@ -106,7 +106,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     // Direct receipts
     PurchasesDirectReceiptsService,
     // Supplier invoices
-    PurchasesSupplierInvoicesService,
+    PurchasesSupplierBillingService,
     // Receive with Invoice
     PurchasesReceiveWithInvoicesService,
     ReceiveWithInvoiceDocumentsService,
@@ -120,7 +120,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     PurchasesQuotationsService,
     PurchasesSuppliersService,
     PurchasesDirectReceiptsService,
-    PurchasesSupplierInvoicesService,
+    PurchasesSupplierBillingService,
     PurchasesReceiveWithInvoicesService,
   ],
 })
