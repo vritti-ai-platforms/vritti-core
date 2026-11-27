@@ -8,7 +8,7 @@ import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useUpdateInventoryItem } from '@/hooks/organization/inventory-items';
 import {
   type InventoryItemData,
@@ -47,6 +47,10 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
   });
 
   const updateMutation = useUpdateInventoryItem({ onSuccess });
+  const [uomId, displayUomId] = useWatch({ control: form.control, name: ['uomId', 'displayUomId'] });
+  // The item's saved units read a sample only while its primary unit stays the one they are in
+  // Quantities read in one unit while the display unit is the unit of measure, so there is nothing to break down
+  const isSingleUnit = displayUomId === uomId;
 
   return (
     <Form
@@ -94,7 +98,9 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
           <Switch
             name="cascadeUnits"
             label="Break Down Through Every Pack"
-            description="Show quantities as 9 box + 5 strip + 2 tab instead of 9 box + 52 tab"
+            disabled={isSingleUnit}
+            disabledTip="Quantities read in one unit while the display unit is the unit of measure."
+            description="Read quantities through every pack, not just whole display units and the rest in the unit of measure"
           />
         </FormSection>
 

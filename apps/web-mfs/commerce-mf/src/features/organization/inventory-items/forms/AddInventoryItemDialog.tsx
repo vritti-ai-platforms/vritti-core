@@ -88,7 +88,7 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
           <Switch
             name="cascadeUnits"
             label="Break Down Through Every Pack"
-            description="Show quantities as 9 box + 5 strip + 2 tab instead of 9 box + 52 tab"
+            description="Read quantities through every pack, not just whole display units and the rest in the unit of measure"
           />
         </FormSection>
 
