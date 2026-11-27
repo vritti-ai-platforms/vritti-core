@@ -72,9 +72,9 @@ export class PurchasesDomainService {
     return purchase;
   }
 
-  // Changes an open purchase's notes; a null note clears them
+  // Changes the notes of an open or closed purchase; a null note clears them
   async changeNotes(purchase: PurchaseRow, notes: string | null): Promise<SuccessResponseDto> {
-    this.repository.assertOpen(purchase, 'Cannot Change Notes');
+    if (purchase.status !== PurchaseStatusValues.CLOSED) this.repository.assertOpen(purchase, 'Cannot Change Notes');
     await this.repository.update(purchase.id, { notes });
     this.logger.log(`Changed the notes of purchase ${purchase.purchaseNumber}`);
     return { success: true, message: `Notes of "${purchase.purchaseNumber}" changed.` };
@@ -182,18 +182,23 @@ export class PurchasesDomainService {
   // transaction; the caller takes what is still open off its POs, and it completes once what it received is invoiced
   async close(purchase: PurchaseRow, reason: string | null, blockers: PurchaseBlockers): Promise<void> {
     if (blockers.close) throw new ConflictException({ label: 'Cannot Close Purchase', detail: blockers.close });
-    await this.repository.update(purchase.id, { receivingClosedAt: new Date(), closeReason: reason });
+    await this.repository.update(purchase.id, {
+      status: PurchaseStatusValues.CLOSED,
+      receivingClosedAt: new Date(),
+      closeReason: reason,
+    });
     this.logger.log(`Closed purchase ${purchase.purchaseNumber} for receiving`);
   }
 
-  // Completes an open purchase once something is received and nothing is left to allocate, put on a PO, on a draft PO,
+  // Completes an open or closed purchase once something is received and nothing is left to allocate, put on a PO, on a draft PO,
   // open on a sent PO, on its way, in a draft receipt or invoice or to invoice — what is unallocated or unordered no
   // longer counts once it is closed for receiving — in the caller's transaction; returns whether it did
   async completeIfDone(
     purchase: PurchaseState & Pick<Purchase, 'id' | 'receivingClosedAt'>,
     facts: PurchaseFulfilmentFacts,
   ): Promise<boolean> {
-    if (purchase.status !== PurchaseStatusValues.OPEN || !this.isDone(purchase, facts)) return false;
+    const isLive = purchase.status === PurchaseStatusValues.OPEN || purchase.status === PurchaseStatusValues.CLOSED;
+    if (!isLive || !this.isDone(purchase, facts)) return false;
     await this.repository.update(purchase.id, { status: PurchaseStatusValues.COMPLETED, completedAt: new Date() });
     this.logger.log(`Completed purchase ${purchase.purchaseNumber}`);
     return true;
@@ -242,7 +247,7 @@ export class PurchasesDomainService {
   // received and nothing is on its way or in a draft; release while an item is not released; requiring quotations before
   // any item is released. Once closed for receiving only completing is left
   blockersOf(purchase: ActionPurchase, facts: PurchaseFulfilmentFacts): PurchaseBlockers {
-    if (purchase.status !== PurchaseStatusValues.OPEN) {
+    if (purchase.status !== PurchaseStatusValues.OPEN && purchase.status !== PurchaseStatusValues.CLOSED) {
       const state = `"${purchase.purchaseNumber}" is ${PurchaseStatusLabels[purchase.status].toLowerCase()}.`;
       return { enableQuotations: state, release: state, close: state, cancel: state, delete: state };
     }
@@ -273,8 +278,8 @@ export class PurchasesDomainService {
   // Lists the actions an open purchase offers: notes at any time; items, allocations and quotations while it is still
   // receiving; the rest unless something blocks them
   availableActions(purchase: ActionPurchase, blockers: PurchaseBlockers): PurchaseAction[] {
+    if (purchase.status === PurchaseStatusValues.CLOSED) return [PurchaseActionValues.CHANGE_NOTES];
     if (purchase.status !== PurchaseStatusValues.OPEN) return [];
-    if (purchase.receivingClosedAt) return [PurchaseActionValues.CHANGE_NOTES];
     const actions: PurchaseAction[] = [
       PurchaseActionValues.CHANGE_NOTES,
       PurchaseActionValues.EDIT_ITEMS,

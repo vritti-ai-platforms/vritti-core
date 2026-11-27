@@ -382,10 +382,11 @@ export const PurchaseTypeValues = {
   SELF_INVOICING: 'SELF_INVOICING',
 } as const satisfies Record<PurchaseType, PurchaseType>;
 
-export const purchaseStatusEnum = commerceSchema.enum('purchase_status', ['OPEN', 'COMPLETED', 'CANCELLED']);
+export const purchaseStatusEnum = commerceSchema.enum('purchase_status', ['OPEN', 'CLOSED', 'COMPLETED', 'CANCELLED']);
 export type PurchaseStatus = (typeof purchaseStatusEnum.enumValues)[number];
 export const PurchaseStatusValues = {
   OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',
 } as const satisfies Record<PurchaseStatus, PurchaseStatus>;

@@ -27703,7 +27703,7 @@
         ]
       }
     },
-    "/commerce-api/site/purchase-orders/{id}/invoices/table": {
+    "/commerce-api/site/purchase-orders/{id}/billing/table": {
       "get": {
         "description": "Returns a page of the invoices with a line invoicing the order, with their open hold counts, using the user's saved table state.",
         "operationId": "PurchaseOrdersGatewayController_getInvoicesTable",
@@ -27724,7 +27724,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingTableResponseDto"
                 }
               }
             }
@@ -27966,7 +27966,7 @@
         ]
       }
     },
-    "/commerce-api/site/purchase-orders/{id}/invoices/summary": {
+    "/commerce-api/site/purchase-orders/{id}/billing/summary": {
       "get": {
         "description": "Counts the live invoices with a line on the order and the held ones, and the invoiced quantity posted against the order's lines as a share of what is due.",
         "operationId": "PurchaseOrdersGatewayController_getInvoicesSummary",
@@ -27987,7 +27987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PurchaseOrderInvoiceSummaryResponseDto"
+                  "$ref": "#/components/schemas/PurchaseOrderBillingSummaryResponseDto"
                 }
               }
             }
@@ -28476,17 +28476,17 @@
         ]
       }
     },
-    "/commerce-api/site/purchases/supplier-invoices": {
+    "/commerce-api/site/purchases/supplier-billing": {
       "post": {
         "description": "Drafts a supplier invoice at the site with one line per posted receipt lot of the supplier's purchase orders invoiced on their own still to invoice, at the order line price; only the given purchases when named. It is edited and posted in Supplier Invoices.",
-        "operationId": "PurchasesGatewayController_createSupplierInvoice",
+        "operationId": "PurchasesGatewayController_createSupplierBilling",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreatePurchaseSupplierInvoiceDto"
+                "$ref": "#/components/schemas/CreatePurchaseSupplierBillingDto"
               }
             }
           }
@@ -28497,7 +28497,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedPurchaseSupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreatedPurchaseSupplierBillingResponseDto"
                 }
               }
             }
@@ -28541,7 +28541,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedPurchaseSupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreatedPurchaseSupplierBillingResponseDto"
                 }
               }
             }
@@ -31779,7 +31779,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices": {
+    "/commerce-api/site/suppliers/{id}/billing": {
       "post": {
         "description": "Records a draft invoice of the supplier at the session site. The currency defaults to the supplier's and must be one of its currencies; the rate is 1 in the legal entity's currency and required otherwise. Payment term and due date come from the supplier's enrollment at the site.",
         "operationId": "SiteSuppliersGatewayController_createInvoice",
@@ -31799,7 +31799,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSupplierInvoiceDto"
+                "$ref": "#/components/schemas/CreateSupplierBillingDto"
               }
             }
           }
@@ -31810,7 +31810,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingResponseDto"
                 }
               }
             }
@@ -31836,7 +31836,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}/lines": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/lines": {
       "post": {
         "description": "Adds an ITEM line invoicing a posted receipt lot of an order line, or a CHARGE line for a landed cost, and recomputes the holds. On a posted invoice the stock is re-costed and the order's invoiced quantities move in the same transaction.",
         "operationId": "SiteSuppliersGatewayController_createInvoiceLine",
@@ -31865,7 +31865,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SupplierInvoiceLineDto"
+                "$ref": "#/components/schemas/SupplierBillingLineDto"
               }
             }
           }
@@ -32038,7 +32038,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}": {
       "patch": {
         "description": "Updates the header of a draft or posted invoice; a new invoice date moves the due date, a posted invoice is re-costed and the holds are recomputed.",
         "operationId": "SiteSuppliersGatewayController_updateInvoice",
@@ -32067,7 +32067,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSupplierInvoiceDto"
+                "$ref": "#/components/schemas/UpdateSupplierBillingDto"
               }
             }
           }
@@ -32129,7 +32129,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceDetailResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingDetailResponseDto"
                 }
               }
             }
@@ -32149,7 +32149,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}/lines/{lineId}": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/lines/{lineId}": {
       "patch": {
         "description": "Replaces the fields of a line with the same checks as adding one and recomputes the holds.",
         "operationId": "SiteSuppliersGatewayController_updateInvoiceLine",
@@ -32187,7 +32187,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SupplierInvoiceLineDto"
+                "$ref": "#/components/schemas/SupplierBillingLineDto"
               }
             }
           }
@@ -32322,7 +32322,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}/post": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/post": {
       "post": {
         "description": "Posts a draft: sets the final cost of the stock it invoices, spreads its charges as landed cost, recomputes the holds and moves the order lines' invoiced quantities and the orders' invoice status.",
         "operationId": "SiteSuppliersGatewayController_postInvoice",
@@ -32375,7 +32375,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}/holds/{holdId}/release": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/holds/{holdId}/release": {
       "post": {
         "description": "Releases an open hold with a reason; it stays released unless its detail changes when the holds are recomputed.",
         "operationId": "SiteSuppliersGatewayController_releaseInvoiceHold",
@@ -32413,7 +32413,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReleaseSupplierInvoiceHoldDto"
+                "$ref": "#/components/schemas/ReleaseSupplierBillingHoldDto"
               }
             }
           }
@@ -32442,6 +32442,66 @@
           }
         ],
         "summary": "Release a supplier invoice hold",
+        "tags": [
+          "Commerce - Site Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/send-email": {
+      "post": {
+        "description": "Emails a posted self-invoice with its PDF to the given address or the supplier's.",
+        "operationId": "SiteSuppliersGatewayController_sendInvoiceEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "description": "Self-invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSupplierBillingEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Self-invoice emailed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a posted self-invoice, or no address to send it to and the supplier has none."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Email a self-invoice to the supplier",
         "tags": [
           "Commerce - Site Suppliers"
         ]
@@ -32530,7 +32590,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/table": {
+    "/commerce-api/site/suppliers/{id}/billing/table": {
       "get": {
         "description": "Returns a page of the supplier's invoices at the session site with the purchase orders their lines invoice and their open hold counts, using the user's saved table state.",
         "operationId": "SiteSuppliersGatewayController_getInvoicesTable",
@@ -32551,7 +32611,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingTableResponseDto"
                 }
               }
             }
@@ -32568,7 +32628,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/invoiceable-goods-receipts": {
+    "/commerce-api/site/suppliers/{id}/billing/invoiceable-goods-receipts": {
       "get": {
         "description": "Returns the posted receipt lots (or receipt items without lots) of the supplier's purchase orders at the session site with primary quantity left to invoice, oldest receipt first — the invoice line picker.",
         "operationId": "SiteSuppliersGatewayController_getInvoiceableGoodsReceipts",
@@ -32627,7 +32687,7 @@
         ]
       }
     },
-    "/commerce-api/site/suppliers/{id}/invoices/{invoiceId}/counts": {
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/counts": {
       "get": {
         "description": "One count per tab of the invoice's detail page, so each tab can show how many rows it lists.",
         "operationId": "SiteSuppliersGatewayController_findInvoiceCounts",
@@ -32657,7 +32717,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceCountsResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingCountsResponseDto"
                 }
               }
             }
@@ -32763,6 +32823,49 @@
           }
         ],
         "summary": "Count a supplier item's prices the site reads",
+        "tags": [
+          "Commerce - Site Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/site/suppliers/{id}/billing/{invoiceId}/pdf": {
+      "get": {
+        "description": "Streams a posted self-invoice as an A4 PDF.",
+        "operationId": "SiteSuppliersGatewayController_downloadInvoicePdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "description": "Self-invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF streamed."
+          },
+          "400": {
+            "description": "Not a posted self-invoice."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download a self-invoice PDF",
         "tags": [
           "Commerce - Site Suppliers"
         ]
@@ -33587,17 +33690,17 @@
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices": {
+    "/commerce-api/le/supplier-billing": {
       "post": {
         "description": "Records a draft invoice of a supplier at one of the legal entity's sites. The currency defaults to the supplier's and must be one of its currencies; the rate is 1 in the legal entity's currency and required otherwise. Payment term and due date come from the supplier's enrollment at the site.",
-        "operationId": "SupplierInvoicesGatewayController_create",
+        "operationId": "SupplierBillingGatewayController_create",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeCreateSupplierInvoiceDto"
+                "$ref": "#/components/schemas/LeCreateSupplierBillingDto"
               }
             }
           }
@@ -33608,7 +33711,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingResponseDto"
                 }
               }
             }
@@ -33630,14 +33733,14 @@
         ],
         "summary": "Create a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/lines": {
+    "/commerce-api/le/supplier-billing/{id}/lines": {
       "post": {
         "description": "Adds an ITEM line invoicing a posted receipt lot of an order line, or a CHARGE line for a landed cost, and recomputes the holds. On a posted invoice the stock is re-costed and the order's invoiced quantities move in the same transaction.",
-        "operationId": "SupplierInvoicesGatewayController_createLine",
+        "operationId": "SupplierBillingGatewayController_createLine",
         "parameters": [
           {
             "name": "id",
@@ -33654,7 +33757,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SupplierInvoiceLineDto"
+                "$ref": "#/components/schemas/SupplierBillingLineDto"
               }
             }
           }
@@ -33687,14 +33790,14 @@
         ],
         "summary": "Add a line to a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}": {
+    "/commerce-api/le/supplier-billing/{id}": {
       "patch": {
         "description": "Updates the header of a draft or posted invoice; a new invoice date moves the due date, a posted invoice is re-costed and the holds are recomputed.",
-        "operationId": "SupplierInvoicesGatewayController_update",
+        "operationId": "SupplierBillingGatewayController_update",
         "parameters": [
           {
             "name": "id",
@@ -33711,7 +33814,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSupplierInvoiceDto"
+                "$ref": "#/components/schemas/UpdateSupplierBillingDto"
               }
             }
           }
@@ -33741,12 +33844,12 @@
         ],
         "summary": "Update a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       },
       "get": {
         "description": "Returns the invoice with its item and charge lines, the receipt lot each item line invoices and every hold.",
-        "operationId": "SupplierInvoicesGatewayController_findById",
+        "operationId": "SupplierBillingGatewayController_findById",
         "parameters": [
           {
             "name": "id",
@@ -33764,7 +33867,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceDetailResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingDetailResponseDto"
                 }
               }
             }
@@ -33780,12 +33883,12 @@
         ],
         "summary": "Get a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       },
       "delete": {
         "description": "Deletes a draft invoice with its lines.",
-        "operationId": "SupplierInvoicesGatewayController_delete",
+        "operationId": "SupplierBillingGatewayController_delete",
         "parameters": [
           {
             "name": "id",
@@ -33822,14 +33925,14 @@
         ],
         "summary": "Delete a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/lines/{lineId}": {
+    "/commerce-api/le/supplier-billing/{id}/lines/{lineId}": {
       "patch": {
         "description": "Replaces the fields of a line with the same checks as adding one and recomputes the holds.",
-        "operationId": "SupplierInvoicesGatewayController_updateLine",
+        "operationId": "SupplierBillingGatewayController_updateLine",
         "parameters": [
           {
             "name": "id",
@@ -33855,7 +33958,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SupplierInvoiceLineDto"
+                "$ref": "#/components/schemas/SupplierBillingLineDto"
               }
             }
           }
@@ -33888,12 +33991,12 @@
         ],
         "summary": "Update a supplier invoice line",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       },
       "delete": {
         "description": "Removes a line and recomputes the holds.",
-        "operationId": "SupplierInvoicesGatewayController_deleteLine",
+        "operationId": "SupplierBillingGatewayController_deleteLine",
         "parameters": [
           {
             "name": "id",
@@ -33939,14 +34042,14 @@
         ],
         "summary": "Remove a supplier invoice line",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/post": {
+    "/commerce-api/le/supplier-billing/{id}/post": {
       "post": {
         "description": "Posts a draft: sets the final cost of the stock it invoices, spreads its charges as landed cost, recomputes the holds and moves the order lines' invoiced quantities and the orders' invoice status.",
-        "operationId": "SupplierInvoicesGatewayController_post",
+        "operationId": "SupplierBillingGatewayController_post",
         "parameters": [
           {
             "name": "id",
@@ -33983,14 +34086,14 @@
         ],
         "summary": "Post a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/cancel": {
+    "/commerce-api/le/supplier-billing/{id}/cancel": {
       "post": {
         "description": "Cancels a draft or posted invoice; a posted invoice's costing, landed charges and the order lines' invoiced quantities are reversed.",
-        "operationId": "SupplierInvoicesGatewayController_cancel",
+        "operationId": "SupplierBillingGatewayController_cancel",
         "parameters": [
           {
             "name": "id",
@@ -34024,14 +34127,14 @@
         ],
         "summary": "Cancel a supplier invoice",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/holds/{holdId}/release": {
+    "/commerce-api/le/supplier-billing/{id}/holds/{holdId}/release": {
       "post": {
         "description": "Releases an open hold with a reason; it stays released unless its detail changes when the holds are recomputed.",
-        "operationId": "SupplierInvoicesGatewayController_releaseHold",
+        "operationId": "SupplierBillingGatewayController_releaseHold",
         "parameters": [
           {
             "name": "id",
@@ -34057,7 +34160,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReleaseSupplierInvoiceHoldDto"
+                "$ref": "#/components/schemas/ReleaseSupplierBillingHoldDto"
               }
             }
           }
@@ -34087,14 +34190,65 @@
         ],
         "summary": "Release a supplier invoice hold",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/table": {
+    "/commerce-api/le/supplier-billing/{id}/send-email": {
+      "post": {
+        "description": "Emails a posted self-invoice with its PDF to the given address or the supplier's.",
+        "operationId": "SupplierBillingGatewayController_sendEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Self-invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSupplierBillingEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Self-invoice emailed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a posted self-invoice, or no address to send it to and the supplier has none."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Email a self-invoice to the supplier",
+        "tags": [
+          "Commerce - Supplier Billing"
+        ]
+      }
+    },
+    "/commerce-api/le/supplier-billing/table": {
       "get": {
         "description": "Returns a page of the legal entity's supplier invoices with the purchase orders their lines invoice and their open hold counts, using the user's saved table state; the sites picked in the table's context bar (`filters.context`) narrow it.",
-        "operationId": "SupplierInvoicesGatewayController_findForTable",
+        "operationId": "SupplierBillingGatewayController_findForTable",
         "parameters": [],
         "responses": {
           "200": {
@@ -34102,7 +34256,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingTableResponseDto"
                 }
               }
             }
@@ -34115,14 +34269,14 @@
         ],
         "summary": "List supplier invoices for the data table",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/invoiceable-goods-receipts/sites/{siteId}": {
+    "/commerce-api/le/supplier-billing/invoiceable-goods-receipts/sites/{siteId}": {
       "get": {
         "description": "Returns the posted receipt lots (or receipt items without lots) of the supplier's purchase orders at one of the legal entity's sites with primary quantity left to invoice, oldest receipt first — the invoice line picker.",
-        "operationId": "SupplierInvoicesGatewayController_findInvoiceableGoodsReceipts",
+        "operationId": "SupplierBillingGatewayController_findInvoiceableGoodsReceipts",
         "parameters": [
           {
             "name": "purchaseOrderId",
@@ -34187,14 +34341,14 @@
         ],
         "summary": "List a supplier's receipts still to invoice at a site",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
         ]
       }
     },
-    "/commerce-api/le/supplier-invoices/{id}/counts": {
+    "/commerce-api/le/supplier-billing/{id}/counts": {
       "get": {
         "description": "One count per tab of the invoice's detail page, so each tab can show how many rows it lists.",
-        "operationId": "SupplierInvoicesGatewayController_findCounts",
+        "operationId": "SupplierBillingGatewayController_findCounts",
         "parameters": [
           {
             "name": "id",
@@ -34212,7 +34366,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceCountsResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingCountsResponseDto"
                 }
               }
             }
@@ -34228,7 +34382,41 @@
         ],
         "summary": "Count a supplier invoice's lines and holds",
         "tags": [
-          "Commerce - Supplier Invoices"
+          "Commerce - Supplier Billing"
+        ]
+      }
+    },
+    "/commerce-api/le/supplier-billing/{id}/pdf": {
+      "get": {
+        "description": "Streams a posted self-invoice as an A4 PDF.",
+        "operationId": "SupplierBillingGatewayController_downloadPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Self-invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF streamed."
+          },
+          "400": {
+            "description": "Not a posted self-invoice."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download a self-invoice PDF",
+        "tags": [
+          "Commerce - Supplier Billing"
         ]
       }
     },
@@ -35381,7 +35569,7 @@
         ]
       }
     },
-    "/commerce-api/le/purchase-orders/{id}/invoices/table": {
+    "/commerce-api/le/purchase-orders/{id}/billing/table": {
       "get": {
         "description": "Returns a page of the invoices with a line invoicing the order, with their open hold counts, using the user's saved table state.",
         "operationId": "LePurchaseOrdersGatewayController_getInvoicesTable",
@@ -35402,7 +35590,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierBillingTableResponseDto"
                 }
               }
             }
@@ -35644,7 +35832,7 @@
         ]
       }
     },
-    "/commerce-api/le/purchase-orders/{id}/invoices/summary": {
+    "/commerce-api/le/purchase-orders/{id}/billing/summary": {
       "get": {
         "description": "Counts the live invoices with a line on the order and the held ones, and the invoiced quantity posted against the order's lines as a share of what is due.",
         "operationId": "LePurchaseOrdersGatewayController_getInvoicesSummary",
@@ -35665,7 +35853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PurchaseOrderInvoiceSummaryResponseDto"
+                  "$ref": "#/components/schemas/PurchaseOrderBillingSummaryResponseDto"
                 }
               }
             }
@@ -36157,17 +36345,17 @@
         ]
       }
     },
-    "/commerce-api/le/purchases/supplier-invoices": {
+    "/commerce-api/le/purchases/supplier-billing": {
       "post": {
         "description": "Drafts a supplier invoice at one of the legal entity's sites with one line per posted receipt lot of the supplier's purchase orders invoiced on their own still to invoice, at the order line price; only the given purchases when named. It is edited and posted in Supplier Invoices.",
-        "operationId": "LePurchasesGatewayController_createSupplierInvoice",
+        "operationId": "LePurchasesGatewayController_createSupplierBilling",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeCreatePurchaseSupplierInvoiceDto"
+                "$ref": "#/components/schemas/LeCreatePurchaseSupplierBillingDto"
               }
             }
           }
@@ -36178,7 +36366,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedPurchaseSupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreatedPurchaseSupplierBillingResponseDto"
                 }
               }
             }
@@ -36225,7 +36413,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedPurchaseSupplierInvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreatedPurchaseSupplierBillingResponseDto"
                 }
               }
             }
@@ -68910,6 +69098,31 @@
           "purchaseNumber"
         ]
       },
+      "GoodsReceiptSelfInvoiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": "string",
+            "description": "Our self-invoice number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "POSTED",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "documentNumber",
+          "status"
+        ]
+      },
       "GoodsReceiptResponseDto": {
         "type": "object",
         "properties": {
@@ -68950,6 +69163,13 @@
             "description": "Supplier invoice of the Receive with Invoice the receipt belongs to; it is edited only through that invoice",
             "nullable": true
           },
+          "selfInvoices": {
+            "description": "Our self-invoices billing what the receipt took in on self-invoiced orders, cancelled ones left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoodsReceiptSelfInvoiceResponseDto"
+            }
+          },
           "status": {
             "type": "string",
             "description": "Receipt status",
@@ -68977,11 +69197,11 @@
           },
           "deliverySource": {
             "type": "string",
-            "description": "Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it",
+            "description": "Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it",
             "enum": [
               "ANNOUNCED",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "carrier": {
@@ -69043,6 +69263,7 @@
           "supplierId",
           "supplierName",
           "purchases",
+          "selfInvoices",
           "status",
           "isPostable",
           "itemCount",
@@ -69784,11 +70005,11 @@
           },
           "source": {
             "type": "string",
-            "description": "ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it, read-only here",
+            "description": "ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it, read-only here",
             "enum": [
               "ANNOUNCED",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "expectedDeliveryDate": {
@@ -73478,7 +73699,7 @@
           "state"
         ]
       },
-      "SupplierInvoiceResponseDto": {
+      "SupplierBillingResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -73527,13 +73748,38 @@
             "type": "boolean",
             "description": "Whether it is a Receive with Invoice, edited, posted and discarded only through its purchases"
           },
-          "invoiceNumber": {
+          "documentType": {
             "type": "string",
-            "description": "The supplier's invoice number"
+            "description": "Invoice and credit note are the supplier's; a debit note is ours against their invoice; a down payment request asks for an advance on a PO",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE",
+              "DOWN_PAYMENT_REQUEST"
+            ]
           },
-          "invoiceDate": {
+          "correctsBillingId": {
             "type": "string",
-            "description": "Date on the invoice (YYYY-MM-DD)"
+            "description": "The invoice a credit or debit note corrects",
+            "nullable": true
+          },
+          "settlesBillingId": {
+            "type": "string",
+            "description": "The debit note a credit note settles",
+            "nullable": true
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "description": "The PO a down payment request is for",
+            "nullable": true
+          },
+          "documentNumber": {
+            "type": "string",
+            "description": "The document's number: the supplier's, or ours on a debit note"
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "Date on the document (YYYY-MM-DD)"
           },
           "taxDate": {
             "type": "string",
@@ -73677,8 +73923,9 @@
           "poNumbers",
           "purchases",
           "isReceiveWithInvoice",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentType",
+          "documentNumber",
+          "documentDate",
           "taxDate",
           "source",
           "currencyCode",
@@ -73702,13 +73949,13 @@
           "updatedAt"
         ]
       },
-      "SupplierInvoiceTableResponseDto": {
+      "SupplierBillingTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierInvoiceResponseDto"
+              "$ref": "#/components/schemas/SupplierBillingResponseDto"
             }
           },
           "count": {
@@ -73872,7 +74119,7 @@
             "description": "Kind of document that raised the problem",
             "enum": [
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "code": {
@@ -73973,7 +74220,7 @@
           "lines"
         ]
       },
-      "PurchaseOrderInvoiceSummaryResponseDto": {
+      "PurchaseOrderBillingSummaryResponseDto": {
         "type": "object",
         "properties": {
           "invoiceCount": {
@@ -74260,19 +74507,19 @@
           }
         }
       },
-      "CreatePurchaseSupplierInvoiceDto": {
+      "CreatePurchaseSupplierBillingDto": {
         "type": "object",
         "properties": {
           "supplierId": {
             "type": "string",
             "description": "Supplier invoicing what its purchase orders invoiced on their own received at the site"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-11"
@@ -74302,21 +74549,21 @@
         },
         "required": [
           "supplierId",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode"
         ]
       },
-      "CreatedPurchaseSupplierInvoiceResponseDto": {
+      "CreatedPurchaseSupplierBillingResponseDto": {
         "type": "object",
         "properties": {
-          "supplierInvoiceId": {
+          "supplierBillingId": {
             "type": "string",
             "description": "The draft supplier invoice created"
           }
         },
         "required": [
-          "supplierInvoiceId"
+          "supplierBillingId"
         ]
       },
       "ReceiveWithInvoiceLineDto": {
@@ -74404,12 +74651,12 @@
             "type": "string",
             "description": "Supplier whose invoice it is"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-11"
@@ -74459,8 +74706,8 @@
         },
         "required": [
           "supplierId",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode",
           "receivedDate",
           "defaultLocationId",
@@ -74795,6 +75042,7 @@
             "description": "Purchase status",
             "enum": [
               "OPEN",
+              "CLOSED",
               "COMPLETED",
               "CANCELLED"
             ]
@@ -75003,18 +75251,18 @@
           "grNumber"
         ]
       },
-      "SupplierInvoiceHoldResponseDto": {
+      "SupplierBillingHoldResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "description": "Hold ID"
           },
-          "supplierInvoiceId": {
+          "supplierBillingId": {
             "type": "string",
             "description": "Invoice ID"
           },
-          "supplierInvoiceLineId": {
+          "supplierBillingLineId": {
             "type": "string",
             "description": "Line the hold is on; null for a header hold",
             "nullable": true
@@ -75076,7 +75324,7 @@
         },
         "required": [
           "id",
-          "supplierInvoiceId",
+          "supplierBillingId",
           "code",
           "detail",
           "blocksPayment",
@@ -75088,7 +75336,7 @@
       "ReceiveWithInvoiceDetailResponseDto": {
         "type": "object",
         "properties": {
-          "supplierInvoiceId": {
+          "supplierBillingId": {
             "type": "string",
             "description": "Supplier invoice ID of the Receive with Invoice"
           },
@@ -75112,11 +75360,11 @@
             "type": "string",
             "description": "Supplier name"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD)"
           },
@@ -75178,18 +75426,18 @@
             "description": "Holds computed when the Receive with Invoice was posted",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierInvoiceHoldResponseDto"
+              "$ref": "#/components/schemas/SupplierBillingHoldResponseDto"
             }
           }
         },
         "required": [
-          "supplierInvoiceId",
+          "supplierBillingId",
           "status",
           "siteId",
           "supplierId",
           "supplierName",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode",
           "receivedDate",
           "defaultLocationId",
@@ -75440,6 +75688,7 @@
             "description": "Purchase status",
             "enum": [
               "OPEN",
+              "CLOSED",
               "COMPLETED",
               "CANCELLED"
             ]
@@ -77221,7 +77470,7 @@
               "PURCHASE_ORDER",
               "INBOUND_DELIVERY",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "documentId": {
@@ -78036,11 +78285,11 @@
           },
           "source": {
             "type": "string",
-            "description": "ANNOUNCED by the create inbound delivery action, GOODS_RECEIPT behind a goods receipt, SUPPLIER_INVOICE by a Receive with Invoice",
+            "description": "ANNOUNCED by the create inbound delivery action, GOODS_RECEIPT behind a goods receipt, SUPPLIER_BILLING by a Receive with Invoice",
             "enum": [
               "ANNOUNCED",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "expectedDeliveryDate": {
@@ -78093,14 +78342,14 @@
           "receivedDate"
         ]
       },
-      "PurchaseSupplierInvoiceResponseDto": {
+      "PurchaseSupplierBillingResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "description": "Supplier invoice ID"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number"
           },
@@ -78124,7 +78373,7 @@
         },
         "required": [
           "id",
-          "invoiceNumber",
+          "documentNumber",
           "status",
           "openHoldCount",
           "isReceiveWithInvoice"
@@ -78158,7 +78407,7 @@
             "description": "Supplier invoices of those orders",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PurchaseSupplierInvoiceResponseDto"
+              "$ref": "#/components/schemas/PurchaseSupplierBillingResponseDto"
             }
           }
         },
@@ -79487,15 +79736,15 @@
           "isActive"
         ]
       },
-      "CreateSupplierInvoiceDto": {
+      "CreateSupplierBillingDto": {
         "type": "object",
         "properties": {
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-07"
@@ -79522,11 +79771,11 @@
           }
         },
         "required": [
-          "invoiceNumber",
-          "invoiceDate"
+          "documentNumber",
+          "documentDate"
         ]
       },
-      "SupplierInvoiceLineDto": {
+      "SupplierBillingLineDto": {
         "type": "object",
         "properties": {
           "lineType": {
@@ -79652,14 +79901,14 @@
           }
         }
       },
-      "UpdateSupplierInvoiceDto": {
+      "UpdateSupplierBillingDto": {
         "type": "object",
         "properties": {
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); a new date moves the due date",
             "example": "2026-11-07"
@@ -79694,7 +79943,7 @@
           "isActive"
         ]
       },
-      "ReleaseSupplierInvoiceHoldDto": {
+      "ReleaseSupplierBillingHoldDto": {
         "type": "object",
         "properties": {
           "reason": {
@@ -79707,14 +79956,23 @@
           "reason"
         ]
       },
-      "SupplierInvoiceLineResponseDto": {
+      "SendSupplierBillingEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "object",
+            "description": "Address to send the self-invoice to; defaults to the supplier's email"
+          }
+        }
+      },
+      "SupplierBillingLineResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "description": "Line ID"
           },
-          "supplierInvoiceId": {
+          "supplierBillingId": {
             "type": "string",
             "description": "Invoice ID"
           },
@@ -79883,13 +80141,13 @@
             "description": "The line's holds, every status",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierInvoiceHoldResponseDto"
+              "$ref": "#/components/schemas/SupplierBillingHoldResponseDto"
             }
           }
         },
         "required": [
           "id",
-          "supplierInvoiceId",
+          "supplierBillingId",
           "lineType",
           "mrp",
           "unitPrice",
@@ -79900,7 +80158,7 @@
           "holds"
         ]
       },
-      "SupplierInvoiceDetailResponseDto": {
+      "SupplierBillingDetailResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -79949,13 +80207,38 @@
             "type": "boolean",
             "description": "Whether it is a Receive with Invoice, edited, posted and discarded only through its purchases"
           },
-          "invoiceNumber": {
+          "documentType": {
             "type": "string",
-            "description": "The supplier's invoice number"
+            "description": "Invoice and credit note are the supplier's; a debit note is ours against their invoice; a down payment request asks for an advance on a PO",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "DEBIT_NOTE",
+              "DOWN_PAYMENT_REQUEST"
+            ]
           },
-          "invoiceDate": {
+          "correctsBillingId": {
             "type": "string",
-            "description": "Date on the invoice (YYYY-MM-DD)"
+            "description": "The invoice a credit or debit note corrects",
+            "nullable": true
+          },
+          "settlesBillingId": {
+            "type": "string",
+            "description": "The debit note a credit note settles",
+            "nullable": true
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "description": "The PO a down payment request is for",
+            "nullable": true
+          },
+          "documentNumber": {
+            "type": "string",
+            "description": "The document's number: the supplier's, or ours on a debit note"
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "Date on the document (YYYY-MM-DD)"
           },
           "taxDate": {
             "type": "string",
@@ -80091,14 +80374,14 @@
             "description": "Item and charge lines in entry order",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierInvoiceLineResponseDto"
+              "$ref": "#/components/schemas/SupplierBillingLineResponseDto"
             }
           },
           "holds": {
             "description": "Every hold of the invoice and its lines",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierInvoiceHoldResponseDto"
+              "$ref": "#/components/schemas/SupplierBillingHoldResponseDto"
             }
           }
         },
@@ -80113,8 +80396,9 @@
           "poNumbers",
           "purchases",
           "isReceiveWithInvoice",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentType",
+          "documentNumber",
+          "documentDate",
           "taxDate",
           "source",
           "currencyCode",
@@ -80312,7 +80596,7 @@
           "display"
         ]
       },
-      "SupplierInvoiceCountsResponseDto": {
+      "SupplierBillingCountsResponseDto": {
         "type": "object",
         "properties": {
           "lineCount": {
@@ -80584,15 +80868,15 @@
           "siteId"
         ]
       },
-      "LeCreateSupplierInvoiceDto": {
+      "LeCreateSupplierBillingDto": {
         "type": "object",
         "properties": {
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-07"
@@ -80627,8 +80911,8 @@
           }
         },
         "required": [
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "supplierId",
           "siteId"
         ]
@@ -81210,19 +81494,19 @@
           "siteId"
         ]
       },
-      "LeCreatePurchaseSupplierInvoiceDto": {
+      "LeCreatePurchaseSupplierBillingDto": {
         "type": "object",
         "properties": {
           "supplierId": {
             "type": "string",
             "description": "Supplier invoicing what its purchase orders invoiced on their own received at the site"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-11"
@@ -81256,8 +81540,8 @@
         },
         "required": [
           "supplierId",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode",
           "siteId"
         ]
@@ -81269,12 +81553,12 @@
             "type": "string",
             "description": "Supplier whose invoice it is"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-11"
@@ -81328,8 +81612,8 @@
         },
         "required": [
           "supplierId",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode",
           "receivedDate",
           "defaultLocationId",
@@ -81393,12 +81677,12 @@
             "type": "string",
             "description": "Supplier whose invoice it is"
           },
-          "invoiceNumber": {
+          "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
             "example": "SBD/INV/2611/0042"
           },
-          "invoiceDate": {
+          "documentDate": {
             "type": "string",
             "description": "Date on the invoice (YYYY-MM-DD); the due date follows from it",
             "example": "2026-11-11"
@@ -81448,8 +81732,8 @@
         },
         "required": [
           "supplierId",
-          "invoiceNumber",
-          "invoiceDate",
+          "documentNumber",
+          "documentDate",
           "currencyCode",
           "receivedDate",
           "defaultLocationId",
@@ -81538,6 +81822,13 @@
             "description": "Supplier invoice of the Receive with Invoice the receipt belongs to; it is edited only through that invoice",
             "nullable": true
           },
+          "selfInvoices": {
+            "description": "Our self-invoices billing what the receipt took in on self-invoiced orders, cancelled ones left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoodsReceiptSelfInvoiceResponseDto"
+            }
+          },
           "status": {
             "type": "string",
             "description": "Receipt status",
@@ -81565,11 +81856,11 @@
           },
           "deliverySource": {
             "type": "string",
-            "description": "Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it",
+            "description": "Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it",
             "enum": [
               "ANNOUNCED",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "carrier": {
@@ -81639,6 +81930,7 @@
           "supplierId",
           "supplierName",
           "purchases",
+          "selfInvoices",
           "status",
           "isPostable",
           "itemCount",
@@ -81787,11 +82079,11 @@
           },
           "source": {
             "type": "string",
-            "description": "ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it, read-only here",
+            "description": "ANNOUNCED when entered ahead of arrival (every manual delivery); GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it, read-only here",
             "enum": [
               "ANNOUNCED",
               "GOODS_RECEIPT",
-              "SUPPLIER_INVOICE"
+              "SUPPLIER_BILLING"
             ]
           },
           "expectedDeliveryDate": {

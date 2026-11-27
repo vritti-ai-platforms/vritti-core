@@ -82,10 +82,10 @@ export function purchaseProgress(row: Pick<PurchaseTableRow, 'itemCount' | 'prog
   return { itemCount: row.itemCount, segments: progressSegments(row.progress.items) };
 }
 
-// Sums up where an open purchase stands from its progress: everything received, some received, something ordered,
-// something allocated, or nothing yet; null once it is completed or cancelled
+// Sums up where an open or closed purchase stands from its progress: everything received, some received, something
+// ordered, something allocated, or nothing yet; null once it is completed or cancelled
 export function purchaseSummary(status: PurchaseStatus, segments: PurchaseProgressSegments): PurchaseSummary | null {
-  if (status !== PurchaseStatusValues.OPEN) return null;
+  if (status !== PurchaseStatusValues.OPEN && status !== PurchaseStatusValues.CLOSED) return null;
   const received = segments.received + segments.invoiced;
   if (received >= 100) return PurchaseSummaryValues.RECEIVED;
   if (received > 0) return PurchaseSummaryValues.PARTIALLY_RECEIVED;

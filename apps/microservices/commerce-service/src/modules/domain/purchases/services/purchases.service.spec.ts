@@ -58,9 +58,9 @@ function setup() {
 }
 
 describe('PurchasesDomainService lifecycle', () => {
-  it('changes the notes of an open purchase at any time and answers 409 once it is cancelled', async () => {
+  it('changes the notes of an open or closed purchase and answers 409 once it is cancelled', async () => {
     const { service, update } = setup();
-    await service.changeNotes(purchase({ receivingClosedAt: new Date() }), null);
+    await service.changeNotes(purchase({ status: 'CLOSED', receivingClosedAt: new Date() }), null);
     expect(update).toHaveBeenCalledWith('pur-1', { notes: null });
     await expect(service.changeNotes(purchase({ status: 'CANCELLED' }), 'x')).rejects.toBeInstanceOf(ConflictException);
   });
@@ -126,7 +126,11 @@ describe('PurchasesDomainService lifecycle', () => {
       response: expect.objectContaining({ label: 'Cannot Close Purchase' }),
     });
     await service.close(purchase(), 'Short supply', free);
-    expect(update).toHaveBeenCalledWith('pur-1', { receivingClosedAt: expect.any(Date), closeReason: 'Short supply' });
+    expect(update).toHaveBeenCalledWith('pur-1', {
+      status: 'CLOSED',
+      receivingClosedAt: expect.any(Date),
+      closeReason: 'Short supply',
+    });
   });
 
   it('deletes only when nothing is released', async () => {
@@ -163,7 +167,7 @@ describe('PurchasesDomainService.completeIfDone', () => {
 
   it('ignores what is unallocated or unordered once the purchase is closed for receiving', async () => {
     const { service } = setup();
-    const closed = purchase({ receivingClosedAt: new Date() });
+    const closed = purchase({ status: 'CLOSED', receivingClosedAt: new Date() });
     await expect(service.completeIfDone(closed, { ...done, unallocated: 5, toOrder: 3 })).resolves.toBe(true);
     await expect(service.completeIfDone(closed, { ...done, toInvoice: 3 })).resolves.toBe(false);
   });
@@ -207,10 +211,17 @@ describe('PurchasesDomainService.blockersOf', () => {
   });
 
   it('blocks everything once the purchase is closed for receiving, and offers only notes', () => {
-    const closed = purchase({ receivingClosedAt: new Date() });
+    const closed = purchase({ status: 'CLOSED', receivingClosedAt: new Date() });
     const blockers = service.blockersOf(closed, facts({ received: 4 }));
     expect(Object.values(blockers).every((blocker) => blocker?.includes('closed for receiving'))).toBe(true);
     expect(service.availableActions(closed, blockers)).toEqual(['CHANGE_NOTES']);
+  });
+
+  it('completes a closed purchase once what it received is invoiced', async () => {
+    const { service, update } = setup();
+    const closed = purchase({ status: 'CLOSED', receivingClosedAt: new Date() });
+    await expect(service.completeIfDone(closed, facts({ received: 4, invoiced: 4 }))).resolves.toBe(true);
+    expect(update).toHaveBeenCalledWith('pur-1', { status: 'COMPLETED', completedAt: expect.any(Date) });
   });
 
   it('blocks everything once the purchase is cancelled, and offers no actions', () => {

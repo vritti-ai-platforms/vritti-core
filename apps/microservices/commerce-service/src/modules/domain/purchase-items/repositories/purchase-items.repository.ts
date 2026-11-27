@@ -405,7 +405,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: allocationRowProgress, on: undefined, lateral: true },
         { table: siteOnOrderByItem, on: siteOnOrderJoin(inventoryItems.id, purchases.siteId) },
       ],
-      where: and(eq(purchases.status, PurchaseStatusValues.OPEN), options.where),
+      where: and(inArray(purchases.status, [PurchaseStatusValues.OPEN, PurchaseStatusValues.CLOSED]), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
