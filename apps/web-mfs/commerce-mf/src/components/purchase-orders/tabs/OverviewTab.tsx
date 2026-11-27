@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
+import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
-import { purchaseTypeConfig } from '@/schemas/purchases';
 import {
   PurchaseOrderInvoiceStatusBadge,
   PurchaseOrderReceiptStatusBadge,
@@ -19,6 +19,7 @@ interface OverviewTabProps {
 // The order's header: who it is with, how far it is received and invoiced, when, its total and, in another currency than
 // the legal entity's, its rate; who asked to send and approved it, and why it was last rejected while back in draft
 export const OverviewTab: React.FC<OverviewTabProps> = ({ purchaseOrder, showSite }) => {
+  const { typeOf } = usePurchaseTypes();
   const leCurrencyCode = useWorkspaceCurrency();
   const timeZone = useWorkspaceTimeZone(purchaseOrder.siteId) ?? undefined;
   const isForeignCurrency = purchaseOrder.currencyCode !== leCurrencyCode;
@@ -80,11 +81,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ purchaseOrder, showSit
               value={rate}
             />
           ))}
-          <DetailField
-            label="Purchase Type"
-            type="string"
-            value={purchaseTypeConfig[purchaseOrder.purchaseType].label}
-          />
+          <DetailField label="Purchase Type" type="string" value={typeOf(purchaseOrder.purchaseType)?.label} />
           {purchaseOrder.sendRequestedAt && (
             <>
               <DetailField label="Send Requested By" type="string" value={purchaseOrder.sendRequestedByName} />

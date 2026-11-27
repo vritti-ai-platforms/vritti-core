@@ -162,12 +162,55 @@ const enrollmentFields = {
   ...orderCommunicationFields,
 };
 
-export const createSupplierEnrollmentSchema = z.object({
-  supplierId: z.uuid('Supplier is required'),
-  siteId: z.uuid('Site is required'),
-  ...enrollmentFields,
-  isActive: z.boolean(),
-});
+// A tolerance percentage — zero or more
+function tolerancePctField(label: string) {
+  return zodNumericField({ required: `${label} tolerance is required`, min: 0, minMessage: 'Cannot be negative' });
+}
+
+const purchasingFields = {
+  purchaseType: z.enum(PurchaseTypeValues, { error: 'Purchase type is required' }),
+  approvalEnabled: z.boolean(),
+  approverUserIds: z.array(z.uuid()),
+  approvalThreshold: zodCurrencyField({ optional: true }),
+  qualityCheckEnabled: z.boolean(),
+  quarantineLocationId: z.uuid().optional(),
+  priceTolerancePct: tolerancePctField('Price'),
+  qtyTolerancePct: tolerancePctField('Quantity'),
+  amountTolerance: z
+    .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
+    .refine((amount) => amount.value !== '', 'Amount tolerance is required')
+    .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative'),
+};
+
+// Approval needs someone to approve, and quality check a location for receipts to wait in
+function refinePurchasing(
+  data: {
+    approvalEnabled: boolean;
+    approverUserIds: string[];
+    qualityCheckEnabled: boolean;
+    quarantineLocationId?: string;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (data.approvalEnabled && data.approverUserIds.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['approverUserIds'], message: 'Pick at least one approver' });
+  }
+  if (data.qualityCheckEnabled && !data.quarantineLocationId) {
+    ctx.addIssue({ code: 'custom', path: ['quarantineLocationId'], message: 'Quarantine location is required' });
+  }
+}
+
+// Enrolling also sets how purchases run, though only the legal entity sends it; a site enrollment starts on the
+// defaults the form starts on
+export const createSupplierEnrollmentSchema = z
+  .object({
+    supplierId: z.uuid('Supplier is required'),
+    siteId: z.uuid('Site is required'),
+    ...enrollmentFields,
+    isActive: z.boolean(),
+    ...purchasingFields,
+  })
+  .superRefine(refinePurchasing);
 
 export const updateSupplierEnrollmentSchema = z.object(enrollmentFields);
 
@@ -182,6 +225,8 @@ export interface CreateSupplierEnrollmentPayload extends SupplierEnrollmentKey {
   orderEmailCommunicationId: string;
   orderPhoneCommunicationId: string;
   isActive: boolean;
+  // Sent by the legal entity alone
+  purchasing?: UpdateEnrollmentPurchasingPayload;
 }
 
 export interface UpdateSupplierEnrollmentPayload {
@@ -210,8 +255,6 @@ export interface EnrollmentPurchasing {
   qualityCheckEnabled: boolean;
   quarantineLocationId: string | null;
   quarantineLocationName: string | null;
-  defaultReceiptLocationId: string | null;
-  defaultReceiptLocationName: string | null;
   priceTolerancePct: number;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
@@ -219,43 +262,34 @@ export interface EnrollmentPurchasing {
 
 export type LeSupplierEnrollmentDetail = SupplierEnrollmentDetail & { purchasing: EnrollmentPurchasing | null };
 
-export type UpdateEnrollmentPurchasingPayload = Omit<
-  EnrollmentPurchasing,
-  'approverNames' | 'quarantineLocationName' | 'defaultReceiptLocationName'
->;
+export type UpdateEnrollmentPurchasingPayload = Omit<EnrollmentPurchasing, 'approverNames' | 'quarantineLocationName'>;
 
 export interface UpdateEnrollmentPurchasingVars extends SupplierEnrollmentKey {
   data: UpdateEnrollmentPurchasingPayload;
 }
 
-// A tolerance percentage — zero or more
-function tolerancePctField(label: string) {
-  return zodNumericField({ required: `${label} tolerance is required`, min: 0, minMessage: 'Cannot be negative' });
-}
-
-export const enrollmentPurchasingSchema = z
-  .object({
-    purchaseType: z.enum(PurchaseTypeValues, { error: 'Purchase type is required' }),
-    approvalEnabled: z.boolean(),
-    approverUserIds: z.array(z.uuid()),
-    approvalThreshold: zodCurrencyField({ optional: true }),
-    qualityCheckEnabled: z.boolean(),
-    quarantineLocationId: z.uuid().optional(),
-    defaultReceiptLocationId: z.uuid().optional(),
-    priceTolerancePct: tolerancePctField('Price'),
-    qtyTolerancePct: tolerancePctField('Quantity'),
-    amountTolerance: z
-      .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
-      .refine((amount) => amount.value !== '', 'Amount tolerance is required')
-      .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative'),
-  })
-  .superRefine((data, ctx) => {
-    if (data.approvalEnabled && data.approverUserIds.length === 0) {
-      ctx.addIssue({ code: 'custom', path: ['approverUserIds'], message: 'Pick at least one approver' });
-    }
-    if (data.qualityCheckEnabled && !data.quarantineLocationId) {
-      ctx.addIssue({ code: 'custom', path: ['quarantineLocationId'], message: 'Quarantine location is required' });
-    }
-  });
+export const enrollmentPurchasingSchema = z.object(purchasingFields).superRefine(refinePurchasing);
 
 export type EnrollmentPurchasingFormData = z.infer<typeof enrollmentPurchasingSchema>;
+
+// The purchasing settings a form holds, as the server takes them: approvers and a threshold only while approval is on,
+// a quarantine only while quality check is on, and no threshold as zero — every purchase order
+export function toPurchasingPayload(
+  data: EnrollmentPurchasingFormData,
+  leCurrencyCode: CurrencyCode,
+): UpdateEnrollmentPurchasingPayload {
+  return {
+    purchaseType: data.purchaseType,
+    approvalEnabled: data.approvalEnabled,
+    approverUserIds: data.approvalEnabled ? data.approverUserIds : [],
+    approvalThreshold:
+      data.approvalEnabled && data.approvalThreshold?.value
+        ? data.approvalThreshold
+        : { currency: leCurrencyCode, value: '0' },
+    qualityCheckEnabled: data.qualityCheckEnabled,
+    quarantineLocationId: data.qualityCheckEnabled ? (data.quarantineLocationId ?? null) : null,
+    priceTolerancePct: data.priceTolerancePct,
+    qtyTolerancePct: data.qtyTolerancePct,
+    amountTolerance: data.amountTolerance,
+  };
+}

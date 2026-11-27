@@ -1,4 +1,4 @@
-import { CreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/create-supplier-enrollment.dto';
+import { LeCreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/le-create-supplier-enrollment.dto';
 import { SetSupplierEnrollmentActiveDto } from '@commerce/supplier-enrollments/dto/request/set-supplier-enrollment-active.dto';
 import { SupplierEnrollmentSiteParamsDto } from '@commerce/supplier-enrollments/dto/request/supplier-enrollment-site-params.dto';
 import { UpdateEnrollmentPurchasingDto } from '@commerce/supplier-enrollments/dto/request/update-enrollment-purchasing.dto';
@@ -72,13 +72,13 @@ export class SuppliersGatewayController {
     return this.suppliersGatewayService.create(dto);
   }
 
-  // Enrolls the supplier at one of the LE's sites
+  // Enrolls the supplier at one of the LE's sites with how its purchases run there
   @Post(':id/enrollments')
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(LE_SUPPLIERS.sites.enroll)
   createEnrollment(
     @Param('id') supplierId: string,
-    @Body() dto: CreateSupplierEnrollmentDto,
+    @Body() dto: LeCreateSupplierEnrollmentDto,
   ): Promise<CreateResponseDto<CreatedSupplierEnrollmentResponseDto>> {
     this.logger.log(`POST /commerce-api/le/suppliers/${supplierId}/enrollments`);
     return this.suppliersGatewayService.createEnrollment(supplierId, dto);

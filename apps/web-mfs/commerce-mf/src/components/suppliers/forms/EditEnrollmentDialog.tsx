@@ -16,7 +16,6 @@ import { PartyCommunicationSelector } from '@/selectors/party-communication';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 import type { SupplierEnrollmentBinding } from '../bindings';
 import { NoTaxIdentityAlert } from '../NoTaxIdentityAlert';
-import { TaxIdField } from '../TaxIdField';
 
 interface EditEnrollmentDialogProps {
   binding: SupplierEnrollmentBinding;
@@ -67,31 +66,41 @@ export const EditEnrollmentDialog: React.FC<EditEnrollmentDialogProps> = ({
         },
       })}
     >
-      <FormSection title="Enrollment" contentClassName="block">
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6">
+        <FormSection title="Enrollment" contentClassName="flex flex-col gap-4">
           <NoTaxIdentityAlert partyTaxId={party?.partyTaxId} hasSalesTaxRegistration={hasSalesTaxRegistration} />
-          <PaymentTermSelector name="paymentTermId" />
-          <Select
-            name="partyTaxRegistrationId"
-            label="Tax Registration"
-            placeholder="Select the registration the site is invoiced under"
-            description="Leave empty if the supplier is unregistered"
-            searchable
-            clearable
-            disabled={!partyId}
-            optionsEndpoint={partyId ? 'commerce-api/select-api/party-tax-registrations' : undefined}
-            params={partyId ? { partyId, salesTaxOnly: true } : undefined}
-          />
-          <TaxIdField taxId={party?.partyTaxId} taxIdType={party?.partyTaxIdType} />
-          <Select
-            name="partyBankAccountId"
-            label="Bank Account"
-            placeholder="Select a bank account"
-            searchable
-            disabled={!partyId}
-            optionsEndpoint={partyId ? 'commerce-api/select-api/party-bank-accounts' : undefined}
-            params={partyId ? { partyId } : undefined}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <PaymentTermSelector name="paymentTermId" />
+            <Select
+              name="partyBankAccountId"
+              label="Bank Account"
+              placeholder="Select a bank account"
+              searchable
+              disabled={!partyId}
+              optionsEndpoint={partyId ? 'commerce-api/select-api/party-bank-accounts' : undefined}
+              params={partyId ? { partyId } : undefined}
+            />
+            <div className="sm:col-span-2">
+              <Select
+                name="partyTaxRegistrationId"
+                label="Tax Registration"
+                placeholder="Select the registration the site is invoiced under"
+                description="Leave empty if the supplier is unregistered"
+                searchable
+                clearable
+                disabled={!partyId}
+                optionsEndpoint={partyId ? 'commerce-api/select-api/party-tax-registrations' : undefined}
+                params={partyId ? { partyId, salesTaxOnly: true } : undefined}
+              />
+            </div>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Ordering"
+          description="Who the site's purchase orders go to, and where"
+          contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3"
+        >
           <Select
             name="orderRelationshipId"
             label="Order Contact"
@@ -103,8 +112,8 @@ export const EditEnrollmentDialog: React.FC<EditEnrollmentDialogProps> = ({
           />
           <PartyCommunicationSelector name="orderEmailCommunicationId" partyId={partyId} channel="EMAIL" />
           <PartyCommunicationSelector name="orderPhoneCommunicationId" partyId={partyId} channel="PHONE" />
-        </div>
-      </FormSection>
+        </FormSection>
+      </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

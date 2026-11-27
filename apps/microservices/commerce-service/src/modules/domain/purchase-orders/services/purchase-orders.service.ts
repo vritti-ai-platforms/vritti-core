@@ -14,7 +14,6 @@ import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
-  ORDERING_PURCHASE_TYPES,
   type PurchaseOrder,
   type PurchaseOrderInvoiceStatus,
   PurchaseOrderInvoiceStatusValues,
@@ -22,10 +21,8 @@ import {
   PurchaseOrderReceiptStatusValues,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
-  type PurchaseType,
   parties,
   purchaseOrders,
-  UNPRICED_PURCHASE_TYPES,
 } from '@/db/schema';
 import { PurchaseOrderDto } from '../dto/entity/purchase-order.dto';
 import { PurchaseOrderCountsDto } from '../dto/entity/purchase-order-counts.dto';
@@ -609,16 +606,6 @@ export class PurchaseOrdersDomainService {
     }
     await this.repository.delete(po.id);
     this.logger.log(`Deleted PO ${po.poNumber} (${po.id}) its direct receipt drafted`);
-  }
-
-  // Whether a purchase type may stay unpriced until its supplier invoice prices it
-  static allowsUnpriced(type: PurchaseType): boolean {
-    return UNPRICED_PURCHASE_TYPES.includes(type);
-  }
-
-  // Whether a purchase type orders on a purchase order before anything arrives
-  static ordersFirst(type: PurchaseType): boolean {
-    return ORDERING_PURCHASE_TYPES.includes(type);
   }
 
   // Picks the purchasing settings a PO copies from its supplier's enrollment at the site

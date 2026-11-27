@@ -44,9 +44,6 @@ export const supplierEnrollments = commerceSchema.table(
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
     qualityCheckEnabled: boolean('quality_check_enabled').notNull().default(false),
     quarantineLocationId: uuid('quarantine_location_id').references(() => locations.id, { onDelete: 'restrict' }),
-    defaultReceiptLocationId: uuid('default_receipt_location_id').references(() => locations.id, {
-      onDelete: 'set null',
-    }),
     priceTolerancePct: decimal('price_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     qtyTolerancePct: decimal('qty_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     amountTolerance: bigint('amount_tolerance', { mode: 'bigint' }).notNull().default(0n),

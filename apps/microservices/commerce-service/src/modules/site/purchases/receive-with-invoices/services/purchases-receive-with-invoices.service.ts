@@ -11,7 +11,6 @@ import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allo
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
-import { PurchaseTypeLabels } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type {
@@ -37,10 +36,12 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import {
   type InventoryTracking,
   InventoryTrackingValues,
+  ORDERED_WITH_INVOICE_PURCHASE_TYPES,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
-  type PurchaseType,
   PurchaseTypeValues,
+  purchaseTypeLabel,
+  RECEIVED_WITH_INVOICE_PURCHASE_TYPES,
   SupplierInvoiceLineTypeValues,
   SupplierInvoiceStatusValues,
 } from '@/db/schema';
@@ -86,10 +87,6 @@ interface ReceivableSources {
 @Injectable()
 export class PurchasesReceiveWithInvoicesService {
   private readonly logger = new Logger(PurchasesReceiveWithInvoicesService.name);
-
-  private static readonly DIRECT_TYPES: PurchaseType[] = [PurchaseTypeValues.DIRECT_PURCHASE];
-
-  private static readonly ORDERED_TYPES: PurchaseType[] = [PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS];
 
   constructor(
     private readonly database: PrimaryDatabaseService,
@@ -369,13 +366,13 @@ export class PurchasesReceiveWithInvoicesService {
         supplierId,
         siteId,
         released: true,
-        purchaseTypes: PurchasesReceiveWithInvoicesService.DIRECT_TYPES,
+        purchaseTypes: RECEIVED_WITH_INVOICE_PURCHASE_TYPES,
       }),
       this.purchaseOrdersService.findForSupplierAtSite({
         supplierId,
         siteId,
         statuses: [PurchaseOrderStatusValues.CONFIRMED],
-        purchaseTypes: PurchasesReceiveWithInvoicesService.ORDERED_TYPES,
+        purchaseTypes: ORDERED_WITH_INVOICE_PURCHASE_TYPES,
       }),
     ]);
     const orderLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(orders.map((po) => po.id));
@@ -463,7 +460,7 @@ export class PurchasesReceiveWithInvoicesService {
     if (!orderLine || !po) {
       throw new BadRequestException({
         label: 'Order Line Not Found',
-        detail: `An invoice line names a purchase order line that is not on a confirmed order of this supplier at this site invoiced with its goods (${PurchaseTypeLabels.ORDER_INVOICE_WITH_GOODS}).`,
+        detail: `An invoice line names a purchase order line that is not on a confirmed order of this supplier at this site invoiced with its goods (${purchaseTypeLabel(PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS)}).`,
         errors: [{ field: 'lines', message: 'Unknown order line' }],
       });
     }

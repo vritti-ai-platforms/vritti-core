@@ -8,16 +8,6 @@ import type {
 } from '@/db/schema';
 import type { PurchaseOrderRow } from '../../repositories/purchase-orders.repository';
 
-export const PurchaseTypeLabels: Record<PurchaseType, string> = {
-  DIRECT_PURCHASE: 'Direct Purchase',
-  DIRECT_RECEIPT: 'Receive, Invoice Later',
-  ORDER_INVOICE_WITH_GOODS: 'Order, Invoice with Goods',
-  STANDARD: 'Order, Receive, Invoice',
-  ANNOUNCED: 'Order with Inbound Delivery',
-  PREPAID: 'Order, Invoice, Receive',
-  SELF_INVOICING: 'Order, Receive, Self-Invoice',
-};
-
 export class PurchaseOrderDto {
   id: string;
   legalEntityId: string;

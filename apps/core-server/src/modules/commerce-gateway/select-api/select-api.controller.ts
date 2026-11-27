@@ -49,6 +49,7 @@ import {
   ApiPurchaseOrderItemsSelect,
   ApiPurchaseOrdersSelect,
   ApiPurchasesSelect,
+  ApiPurchaseTypesSelect,
   ApiReceivableInboundDeliveriesSelect,
   ApiSiteSuppliersSelect,
   ApiStorageTypesSelect,
@@ -240,6 +241,14 @@ export class SelectApiController {
   selectPurchaseOrders(@Query() query: PurchaseOrderSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/purchase-orders');
     return this.service.selectPurchaseOrders(query);
+  }
+
+  // Returns the purchase types a supplier may be set to, each with its flow's steps
+  @Get('purchase-types')
+  @ApiPurchaseTypesSelect()
+  selectPurchaseTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/purchase-types');
+    return this.service.selectPurchaseTypes(query);
   }
 
   // Returns purchase options of the workspace's sites for select dropdowns

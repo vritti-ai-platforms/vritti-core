@@ -1,4 +1,4 @@
-import type { CreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/create-supplier-enrollment.dto';
+import type { LeCreateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/le-create-supplier-enrollment.dto';
 import type { UpdateEnrollmentPurchasingDto } from '@commerce/supplier-enrollments/dto/request/update-enrollment-purchasing.dto';
 import type { UpdateSupplierEnrollmentDto } from '@commerce/supplier-enrollments/dto/request/update-supplier-enrollment.dto';
 import type { CreatedSupplierEnrollmentResponseDto } from '@commerce/supplier-enrollments/dto/response/created-supplier-enrollment-response.dto';
@@ -74,10 +74,10 @@ export class SuppliersGatewayService {
     return this.nats.send('commerce', 'le.suppliers.addItem', { supplierId, ...dto });
   }
 
-  // Enrolls the supplier at one of the LE's sites
+  // Enrolls the supplier at one of the LE's sites with how its purchases run there
   async createEnrollment(
     supplierId: string,
-    dto: CreateSupplierEnrollmentDto,
+    dto: LeCreateSupplierEnrollmentDto,
   ): Promise<CreateResponseDto<CreatedSupplierEnrollmentResponseDto>> {
     if (!dto.siteId) {
       throw new BadRequestException({

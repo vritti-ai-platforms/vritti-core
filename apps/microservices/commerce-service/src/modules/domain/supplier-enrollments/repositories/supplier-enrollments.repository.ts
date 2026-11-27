@@ -35,7 +35,6 @@ const orderContactPhone = alias(partyCommunications, 'order_contact_phone');
 export const orderEmail = alias(partyCommunications, 'order_email');
 export const orderPhone = alias(partyCommunications, 'order_phone');
 const quarantineLocation = alias(locations, 'quarantine_location');
-const defaultReceiptLocation = alias(locations, 'default_receipt_location');
 
 const orderContactJoins = [
   { table: orderRel, on: eq(orderRel.id, supplierEnrollments.orderRelationshipId) },
@@ -153,13 +152,11 @@ export type SupplierEnrollmentPurchasingRecord = Pick<
   | 'approvalThreshold'
   | 'qualityCheckEnabled'
   | 'quarantineLocationId'
-  | 'defaultReceiptLocationId'
   | 'priceTolerancePct'
   | 'qtyTolerancePct'
   | 'amountTolerance'
 > & {
   quarantineLocationName: string | null;
-  defaultReceiptLocationName: string | null;
 };
 
 export type SupplierEnrollmentPurchasingSnapshotRecord = SupplierEnrollment & { purchasingBlocked: boolean };
@@ -242,7 +239,7 @@ export class SupplierEnrollmentsDomainRepository extends PrimaryBaseRepository<t
     return enrollment;
   }
 
-  // Loads an enrollment's purchasing settings with the names of its quarantine and default receipt locations
+  // Loads an enrollment's purchasing settings with the name of its quarantine location
   findPurchasing(id: string): Promise<SupplierEnrollmentPurchasingRecord | undefined> {
     return this.findById<SupplierEnrollmentPurchasingRecord>(id, {
       select: {
@@ -253,18 +250,12 @@ export class SupplierEnrollmentsDomainRepository extends PrimaryBaseRepository<t
         qualityCheckEnabled: supplierEnrollments.qualityCheckEnabled,
         quarantineLocationId: supplierEnrollments.quarantineLocationId,
         quarantineLocationName: quarantineLocation.name,
-        defaultReceiptLocationId: supplierEnrollments.defaultReceiptLocationId,
-        defaultReceiptLocationName: defaultReceiptLocation.name,
         priceTolerancePct: supplierEnrollments.priceTolerancePct,
         qtyTolerancePct: supplierEnrollments.qtyTolerancePct,
         amountTolerance: supplierEnrollments.amountTolerance,
       },
       leftJoins: [
         { table: quarantineLocation, on: eq(quarantineLocation.id, supplierEnrollments.quarantineLocationId) },
-        {
-          table: defaultReceiptLocation,
-          on: eq(defaultReceiptLocation.id, supplierEnrollments.defaultReceiptLocationId),
-        },
       ],
     });
   }
