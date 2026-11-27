@@ -18,6 +18,7 @@ export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof Purchase
 
 export const PurchaseStatusLabels: Record<PurchaseStatus, string> = {
   OPEN: 'Open',
+  CLOSED: 'Closed',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 };

@@ -46,6 +46,10 @@ export const purchases = commerceSchema.table(
         sql`${table.status} = ${sql.raw(`'${PurchaseStatusValues.OPEN}'`)} and ${table.receivingClosedAt} is null`,
       ),
     check('purchases_min_quotations_chk', sql`${table.minQuotations} > 0`),
+    check(
+      'purchases_closed_chk',
+      sql`${table.status}::text <> ${sql.raw(`'${PurchaseStatusValues.CLOSED}'`)} or ${table.receivingClosedAt} is not null`,
+    ),
     ...siteDocumentPolicies(),
   ],
 );

@@ -50,6 +50,7 @@ export type PurchaseItemBucket = (typeof PurchaseItemBucketValues)[keyof typeof 
 
 export const PurchaseStatusValues = {
   OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',
 } as const;
@@ -152,6 +153,7 @@ export const purchaseItemBucketConfig: Record<PurchaseItemBucket, { label: strin
 
 export const purchaseStatusConfig: Record<PurchaseStatus, { label: string; variant: BadgeVariant }> = {
   OPEN: { label: 'Open', variant: 'outline' },
+  CLOSED: { label: 'Closed', variant: 'info' },
   COMPLETED: { label: 'Completed', variant: 'success' },
   CANCELLED: { label: 'Cancelled', variant: 'destructive' },
 };

@@ -1,4 +1,4 @@
-export const PURCHASE_STATUSES = ['OPEN', 'COMPLETED', 'CANCELLED'] as const;
+export const PURCHASE_STATUSES = ['OPEN', 'CLOSED', 'COMPLETED', 'CANCELLED'] as const;
 export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
 
 export const PURCHASE_TYPES = [
