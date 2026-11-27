@@ -1,1 +1,5 @@
-export { DimensionTemplateSelector, type DimensionTemplateSelectorProps } from './DimensionTemplateSelector';
+export {
+  type DimensionTemplateOption,
+  DimensionTemplateSelector,
+  type DimensionTemplateSelectorProps,
+} from './DimensionTemplateSelector';

@@ -87,9 +87,9 @@ export const AddOfferingDialog: React.FC<AddOfferingDialogProps> = ({ useCreate,
             <CategorySelector
               name="categoryId"
               clearable
-              fieldKeys={{ valueKey: 'id', labelKey: 'name', additionalKeys: 'defaultTaxClassId' }}
+              fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
               onOptionSelect={(option) => {
-                const fromCategory = option?.additionals?.defaultTaxClassId as string | undefined;
+                const fromCategory = option?.additionals.defaultTaxClassId;
                 if (fromCategory) {
                   form.setValue('taxClassId', fromCategory, { shouldValidate: true, shouldDirty: true });
                 }

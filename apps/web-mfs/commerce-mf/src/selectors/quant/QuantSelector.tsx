@@ -1,16 +1,27 @@
 import { cn } from '@vritti/quantum-ui/cn';
-import { Select, type SelectProps, type SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
+import {
+  Select,
+  type SelectOption,
+  type SelectProps,
+  type SingleSelectOptionRenderProps,
+} from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { Check } from 'lucide-react';
 import type React from 'react';
 import { forwardRef } from 'react';
+import type { QuantSelectFields } from '@/schemas/inventory-item-quants';
 
-export type QuantSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+// A quant picker's option: the quantity on hand, and its unit when the picker narrows to one item
+export type QuantOption = SelectOption<QuantSelectFields>;
+
+export type QuantSelectorProps = DistributiveOmit<
+  SelectProps<QuantSelectFields>,
+  'optionsEndpoint' | 'fieldKeys' | 'options'
+>;
 
 // Custom option row: label=lotNumber (or inventoryItemName), description=locationPath (or lotNumber), qty+symbol on the right
-function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps) {
-  const qty = option.additionals?.quantity;
-  const symbol = option.additionals?.symbol as string | null | undefined;
+function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps<QuantOption>) {
+  const { quantity: qty, symbol } = option.additionals;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -52,7 +63,7 @@ function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRender
 
 // Pre-configured Select for quant selection; pass params={{ inventoryItemId }} to scope to a specific item
 export const QuantSelector = forwardRef<HTMLButtonElement, QuantSelectorProps>((props, ref) => (
-  <Select
+  <Select<QuantSelectFields>
     ref={ref}
     label="Quant"
     placeholder="Select quant"

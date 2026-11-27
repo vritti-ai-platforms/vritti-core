@@ -1,10 +1,9 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -13,7 +12,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierBillingLink } from '@/components/supplier-billing/types';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
+import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { CurrencySelector } from '@/selectors/currency';
+import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchasesBinding } from '../bindings';
 
 interface CreatePurchaseSupplierBillingDialogProps {
@@ -67,12 +68,10 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
   }, [documentDate, form]);
 
   // The supplier offers its own currencies, starting from its default
-  const handleSupplierSelect = (option: SelectOption | null) => {
-    const codes = option?.additionals?.currencyCodes;
-    const defaultCode = option?.additionals?.currencyCode;
+  const handleSupplierSelect = (option: SupplierPickerOption | null) => {
     supplierNameRef.current = option?.label ?? '';
-    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
-    if (isCurrencyCode(defaultCode)) form.setValue('currencyCode', defaultCode, { shouldValidate: true });
+    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
+    if (option) form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     else form.resetField('currencyCode');
   };
 
@@ -95,7 +94,7 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
       <FormSection title="Supplier" contentClassName="block">
         <SupplierSelector
           name="supplierId"
-          params={siteId ? binding.supplierParams?.(siteId) : undefined}
+          siteId={siteId}
           onOptionSelect={handleSupplierSelect}
           disabled={!!supplier}
           disabledTip="The invoice is from this supplier"

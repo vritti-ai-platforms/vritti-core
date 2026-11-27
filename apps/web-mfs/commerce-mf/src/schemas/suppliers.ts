@@ -3,6 +3,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { IdentifierType } from './party-identifiers';
 import type { PartyLicenseType } from './party-licenses';
+import type { SupplierEnrollmentStatus } from './supplier-enrollments';
 
 const currencyCodeField = zodCurrencyCode('Currency is required');
 const currencyCodesField = z
@@ -505,21 +506,51 @@ export const supplierItemPriceSchema = z.object({
 });
 export type SupplierItemPrice = z.infer<typeof supplierItemPriceSchema>;
 
-// A supplier's price today for the picker's item in the picker's unit at the site, as a supplier picker asked with
-// pricedItemId and pricedUomId returns it in each option's additionals — null when it has none in that unit
-export const supplierPriceAdditionalsSchema = z.object({
-  itemPrice: supplierItemPriceSchema.nullable(),
-});
-export type SupplierPriceAdditionals = z.infer<typeof supplierPriceAdditionalsSchema>;
-
-// The units a supplier sells the picker's item in, as a supplier picker asked with pricedItemId returns them in each
-// option's additionals — null when the legal entity set the item up for it in none
-export const supplierSoldUomsAdditionalsSchema = z.object({
-  soldUomIds: z.array(z.string()).nullable(),
-});
-
-export interface SupplierPricing {
-  pricedItemId?: string;
-  pricedUomId?: string;
-  pricedUomSymbol?: string;
+// What a supplier picker's options carry, as select-api/suppliers and select-api/site-suppliers return them: the site
+// picker's enrollment fields, and in priced mode whether it supplies the picker's item, its price today in the picker's
+// unit (null when it has none there) and the units it sells the item in (null when set up in none)
+export interface SupplierSelectFields {
+  code: string;
+  currencyCode: CurrencyCode;
+  currencyCodes: CurrencyCode[];
+  defaultPaymentTermId: string;
+  paymentTermId: string | null;
+  paymentTermName: string | null;
+  purchasingBlocked: boolean;
+  enrollmentStatus: SupplierEnrollmentStatus;
+  isActive: boolean;
+  suppliesItem: boolean;
+  itemPrice: SupplierItemPrice | null;
+  soldUomIds: string[] | null;
 }
+
+// A supplier's currencies with its default first — the one a currency field lands on when the list changes
+export function currenciesDefaultFirst(
+  supplier: Pick<SupplierSelectFields, 'currencyCode' | 'currencyCodes'>,
+): CurrencyCode[] {
+  return [supplier.currencyCode, ...supplier.currencyCodes.filter((code) => code !== supplier.currencyCode)];
+}
+
+// What a supplier item picker's options carry, as select-api/supplier-items returns them: the item and the unit it is
+// sold in, and the price in force at the site (an order's, as of its date and in its currency) — its minor units, scheme
+// and tax treatment all null when it has none there
+export interface SupplierItemSelectFields {
+  inventoryItemId: string;
+  uomId: string;
+  symbol: string;
+  allowDecimal: boolean;
+  minOrderQuantity: number | null;
+  unitPrice: string | null;
+  currencyCode: CurrencyCode | null;
+  schemeBuyQty: string | null;
+  schemeFreeQty: string | null;
+  hasScheme: boolean;
+  taxInclusive: boolean | null;
+}
+
+// A supplier picker's mode: plain lists the suppliers; priced lists them for an item — whether each supplies it, its
+// price today in the picker's unit (pricedUomId, or a header filter of that name) and the units it sells it in
+export const SupplierPickerModeValues = {
+  PLAIN: 'plain',
+  PRICED: 'priced',
+} as const;

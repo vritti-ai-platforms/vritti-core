@@ -64,11 +64,10 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
                 valueKey: 'id',
                 labelKey: 'name',
                 descriptionKey: 'path',
-                additionalKeys: 'defaultTaxClassId',
               }}
               onOptionSelect={(option) => {
-                const defaultTaxClassId = option?.additionals?.defaultTaxClassId;
-                if (typeof defaultTaxClassId === 'string' && !form.getFieldState('taxClassId').isDirty) {
+                const defaultTaxClassId = option?.additionals.defaultTaxClassId;
+                if (defaultTaxClassId && !form.getFieldState('taxClassId').isDirty) {
                   form.setValue('taxClassId', defaultTaxClassId, { shouldValidate: true });
                 }
               }}

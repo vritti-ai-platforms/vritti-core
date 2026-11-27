@@ -55,11 +55,11 @@ export const AddDimensionFromTemplateDialog: React.FC<AddDimensionFromTemplateDi
         <DimensionTemplateSelector
           name="templateId"
           onOptionSelect={(option) => {
-            const values = (option?.additionals?.values as DimensionTemplateValueOption[] | undefined) ?? [];
+            const values = option?.additionals.values ?? [];
             setOffered(values);
-            form.setValue('code', (option?.additionals?.code as string) ?? '');
+            form.setValue('code', option?.additionals.code ?? '');
             form.setValue('name', option?.label ?? '');
-            form.setValue('description', (option?.additionals?.description as string | null) ?? null);
+            form.setValue('description', option?.additionals.description ?? null);
             // Every value starts ticked: copying the whole template is the common case, narrowing it the exception
             form.setValue(
               'valueCodes',

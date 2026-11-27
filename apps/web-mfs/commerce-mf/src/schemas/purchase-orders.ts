@@ -175,6 +175,30 @@ export interface PurchaseOrderItemData {
   >;
 }
 
+// What a purchase order picker's options carry, as select-api/purchase-orders returns them
+export interface PurchaseOrderSelectFields {
+  currencyCode: CurrencyCode;
+  exchangeRate: number;
+}
+
+// What a purchase order line picker's options carry, as select-api/purchase-order-items returns them: the line's item,
+// unit and price in minor units of its currency, and its quantities (decimal strings, primary unit but orderedQty)
+export interface PurchaseOrderItemSelectFields {
+  inventoryItemId: string;
+  uomId: string;
+  symbol: string;
+  unitPrice: string;
+  currencyCode: CurrencyCode;
+  orderedQty: string;
+  primaryUomQty: string;
+  freePrimaryQty: string;
+  receivedPrimaryQty: string;
+  invoicedPrimaryQty: string;
+  cancelledPrimaryQty: string;
+  uomSymbol: string;
+  allowDecimal: boolean;
+}
+
 export type PurchaseOrdersTableResponse = TableResponse<PurchaseOrderData>;
 export type PurchaseOrderItemsTableResponse = TableResponse<PurchaseOrderItemData>;
 

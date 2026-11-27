@@ -1,4 +1,5 @@
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
+import type { DimensionTemplateValueOption } from '@/schemas/offerings';
 
 export const createDimensionTemplateSchema = z.object({
   code: zodCodeField({ max: 50 }),
@@ -66,4 +67,12 @@ export interface UpdateDimensionTemplateData {
 export interface UpsertDimensionTemplateValuesData {
   templateId: string;
   values: { code: string; value: string }[];
+}
+
+// What a dimension template picker's options carry, as select-api/dimension-templates returns them: the template's code and
+// description, and its values in order
+export interface DimensionTemplateSelectFields {
+  code: string;
+  description: string | null;
+  values: DimensionTemplateValueOption[];
 }

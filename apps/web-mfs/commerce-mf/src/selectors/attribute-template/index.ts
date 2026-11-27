@@ -1,1 +1,5 @@
-export { AttributeTemplateSelector, type AttributeTemplateSelectorProps } from './AttributeTemplateSelector';
+export {
+  type AttributeTemplateOption,
+  AttributeTemplateSelector,
+  type AttributeTemplateSelectorProps,
+} from './AttributeTemplateSelector';

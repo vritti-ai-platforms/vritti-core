@@ -44,7 +44,7 @@ export const AddItemStorageTypeForm: React.FC<AddItemStorageTypeFormProps> = ({
       />
       <div className="grid grid-cols-2 gap-3">
         <TextField name="maxQuantity" label="Max per Location" type="number" positive />
-        <UomSelector name="uomId" label="Unit" placeholder="Select unit" params={{ inventoryItemId }} />
+        <UomSelector name="uomId" label="Unit" placeholder="Select unit" inventoryItemId={inventoryItemId} />
       </div>
       <p className="text-sm text-muted-foreground">
         How much of this item fills one location of the type. Smaller amounts use a matching share of its capacity.

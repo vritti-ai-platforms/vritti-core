@@ -77,9 +77,9 @@ export const AddOpeningLineForm = ({
         <UomSelector
           name="uomId"
           label="Unit"
-          params={{ inventoryItemId }}
+          inventoryItemId={inventoryItemId}
           disabled={isItem}
-          onOptionSelect={(option) => setAllowDecimal(option?.additionals?.allowDecimal !== false)}
+          onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
         />
       </div>
 

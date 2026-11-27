@@ -1,4 +1,5 @@
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
+import type { AttributeTemplateValueOption } from '@/schemas/offerings';
 
 export const createAttributeTemplateSchema = z.object({
   code: zodCodeField({ max: 50 }),
@@ -66,4 +67,12 @@ export interface UpdateAttributeTemplateData {
 export interface UpsertAttributeTemplateValuesData {
   templateId: string;
   values: { code: string; value: string }[];
+}
+
+// What a attribute template picker's options carry, as select-api/attribute-templates returns them: the template's code and
+// description, and its values in order
+export interface AttributeTemplateSelectFields {
+  code: string;
+  description: string | null;
+  values: AttributeTemplateValueOption[];
 }

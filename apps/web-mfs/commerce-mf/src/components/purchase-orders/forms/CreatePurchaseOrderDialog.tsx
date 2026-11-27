@@ -1,10 +1,9 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
@@ -13,8 +12,10 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { buildCreatePurchaseOrderSchema, type CreatePurchaseOrderFormData } from '@/schemas/purchase-orders';
+import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { CurrencySelector } from '@/selectors/currency';
 import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
+import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface CreatePurchaseOrderDialogProps {
@@ -64,11 +65,9 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   }, [orderDate, form]);
 
   // A new supplier offers its own currencies, starting from its default, and may not be enrolled at the site picked
-  const handleSupplierSelect = (option: SelectOption | null) => {
-    const codes = option?.additionals?.currencyCodes;
-    const defaultCode = option?.additionals?.currencyCode;
-    setSupplierCurrencies(Array.isArray(codes) ? codes.filter(isCurrencyCode) : []);
-    if (isCurrencyCode(defaultCode)) form.setValue('currencyCode', defaultCode, { shouldValidate: true });
+  const handleSupplierSelect = (option: SupplierPickerOption | null) => {
+    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
+    if (option) form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     else form.resetField('currencyCode');
     form.resetField('siteId');
   };

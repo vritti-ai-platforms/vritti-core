@@ -107,6 +107,12 @@ export const createAttributeFromTemplateSchema = z.object({
   valueCodes: z.array(z.string()).min(1, 'Pick at least one value'),
 });
 
+// What an offering variant picker's options carry, as select-api/offering-variants returns them: the variant's dimension
+// values joined, null when it has none
+export interface OfferingVariantSelectFields {
+  facets: string | null;
+}
+
 export interface DimensionTemplateValueOption {
   code: string;
   value: string;

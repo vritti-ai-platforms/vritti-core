@@ -1,10 +1,9 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { cn } from '@vritti/quantum-ui/cn';
-import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { formatCurrency } from '@vritti/quantum-ui/money';
 import {
   Select,
-  type SelectOption,
+  type SelectedOption,
   type SelectProps,
   type SingleSelectOptionRenderProps,
 } from '@vritti/quantum-ui/Select';
@@ -12,6 +11,7 @@ import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { Check, Gift } from 'lucide-react';
 import type React from 'react';
 import { forwardRef } from 'react';
+import type { SupplierItemSelectFields } from '@/schemas/suppliers';
 
 export type SupplierItemSelectorParams = {
   supplierId?: string;
@@ -19,37 +19,41 @@ export type SupplierItemSelectorParams = {
   excludeOnGoodsReceiptId?: string;
 };
 
-export type SupplierItemSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint' | 'params'> & {
+const ADDITIONAL_KEYS =
+  'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,allowDecimal,inventoryItemId,uomId,minOrderQuantity' as const;
+
+// A supplier item picker's option: the item and unit it sells, its minimum order and the price in force for it
+export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>;
+
+export type SupplierItemSelectorProps = DistributiveOmit<
+  SelectProps<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>,
+  'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
+> & {
   params?: SupplierItemSelectorParams;
 };
 
-const DEFAULT_FIELD_KEYS = {
+const FIELD_KEYS = {
   valueKey: 'id',
   labelKey: 'name',
   descriptionKey: 'tracking',
   groupIdKey: 'categoryId',
-  additionalKeys:
-    'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,allowDecimal,inventoryItemId,uomId,minOrderQuantity',
+  additionalKeys: ADDITIONAL_KEYS,
 } as const;
 
 // The parts of an option the label and the row are built from; the price is absent when none is in force
-function optionParts(option: SelectOption) {
-  const additionals = option.additionals ?? {};
-  const rawPrice = additionals.unitPrice;
-  const currencyCode = isCurrencyCode(additionals.currencyCode) ? additionals.currencyCode : null;
+function optionParts(option: SupplierItemOption) {
+  const { unitPrice, currencyCode, symbol, hasScheme, schemeBuyQty, schemeFreeQty } = option.additionals;
   return {
     name: option.label.replace(/\s-\s[^-]+$/, ''),
-    uom: typeof additionals.symbol === 'string' ? additionals.symbol.trim() : '',
-    price: rawPrice != null && currencyCode != null ? formatCurrency(String(rawPrice), currencyCode) : null,
+    uom: symbol.trim(),
+    price: unitPrice != null && currencyCode != null ? formatCurrency(unitPrice, currencyCode) : null,
     scheme:
-      additionals.hasScheme === true && additionals.schemeBuyQty != null && additionals.schemeFreeQty != null
-        ? `${additionals.schemeBuyQty} + ${additionals.schemeFreeQty} free`
-        : null,
+      hasScheme && schemeBuyQty != null && schemeFreeQty != null ? `${schemeBuyQty} + ${schemeFreeQty} free` : null,
   };
 }
 
 // The closed field's text: "Item (uom) · price"
-function defaultTransformLabel(_label: string, option: SelectOption): string {
+function defaultTransformLabel(_label: string, option: SupplierItemOption): string {
   const { name, uom, price } = optionParts(option);
   const item = uom ? `${name} (${uom})` : name;
   return price ? `${item} · ${price}` : item;
@@ -72,7 +76,7 @@ function defaultTransformDescription(value: string): string {
 }
 
 // Item name over its unit, tracking and scheme; the price per unit on the right, or "No price" when none is in force
-function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps) {
+function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps<SupplierItemOption>) {
   const { name, uom, price, scheme } = optionParts(option);
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -130,8 +134,8 @@ function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptio
 }
 
 export const SupplierItemSelector = forwardRef<HTMLButtonElement, SupplierItemSelectorProps>(
-  ({ fieldKeys, params, ...props }, ref) => (
-    <Select
+  ({ params, ...props }, ref) => (
+    <Select<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>
       ref={ref}
       label="Supplier Item"
       placeholder="Select supplier item"
@@ -142,7 +146,7 @@ export const SupplierItemSelector = forwardRef<HTMLButtonElement, SupplierItemSe
       transformDescription={defaultTransformDescription}
       renderOption={(rowProps) => <SupplierItemOptionRow {...rowProps} />}
       {...props}
-      fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
+      fieldKeys={FIELD_KEYS}
     />
   ),
 );

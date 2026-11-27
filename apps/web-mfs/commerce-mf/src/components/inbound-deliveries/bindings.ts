@@ -1,6 +1,7 @@
-import type { SelectFilterProps, SelectProps } from '@vritti/quantum-ui/Select';
+import type { SelectFilterProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { ComponentType } from 'react';
+import type { SupplierPicker } from '@/selectors/supplier';
 import type {
   InboundDeliveryWritePermissions,
   UseAddInboundDeliveryLines,
@@ -18,7 +19,7 @@ import type {
 
 export interface InboundDeliveryMutationsBinding {
   permissions: InboundDeliveryWritePermissions;
-  SupplierSelector: ComponentType<DistributiveOmit<SelectProps, 'optionsEndpoint'>>;
+  SupplierSelector: SupplierPicker;
 
   useCreate: UseCreateInboundDelivery;
   useUpdate: UseUpdateInboundDelivery;

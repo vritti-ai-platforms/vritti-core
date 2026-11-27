@@ -63,8 +63,9 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
             label="Unit of Measure"
             placeholder={inventoryItemId ? 'Select unit' : 'Select inventory item first'}
             disabled={!inventoryItemId}
-            params={inventoryItemId ? { inventoryItemId, supplierId } : undefined}
-            onOptionSelect={(option) => setAllowDecimal(option?.additionals?.allowDecimal !== false)}
+            inventoryItemId={inventoryItemId}
+            newForSupplierId={supplierId}
+            onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
             description="The unit the supplier sells and prices it in"
           />
           <TextField

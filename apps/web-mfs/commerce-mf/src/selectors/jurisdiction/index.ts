@@ -1,2 +1,2 @@
 export { JurisdictionFilter, type JurisdictionFilterProps } from './JurisdictionFilter';
-export { JurisdictionSelector, type JurisdictionSelectorProps } from './JurisdictionSelector';
+export { type JurisdictionOption, JurisdictionSelector, type JurisdictionSelectorProps } from './JurisdictionSelector';

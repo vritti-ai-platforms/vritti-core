@@ -53,10 +53,7 @@ export const CreateGoodsReceiptDialog: React.FC<CreateGoodsReceiptDialogProps> =
     >
       <ReceivableInboundDeliverySelector
         name="inboundDeliveryId"
-        onOptionSelect={(option) => {
-          const optionSiteId = option?.additionals?.siteId;
-          setSiteId(typeof optionSiteId === 'string' ? optionSiteId : undefined);
-        }}
+        onOptionSelect={(option) => setSiteId(option?.additionals.siteId)}
         description="Announced deliveries that are still open, have no draft receipt and carry lines of confirmed orders"
       />
       <DatePicker name="receivedDate" label="Received Date" />

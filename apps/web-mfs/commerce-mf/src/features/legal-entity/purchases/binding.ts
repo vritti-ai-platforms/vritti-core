@@ -73,7 +73,6 @@ export const binding: PurchasesBinding = {
   permissions: LE_PURCHASES,
   spansSites: true,
   SupplierSelector,
-  supplierParams: (siteId) => ({ enrolledAtSiteId: siteId }),
   SupplierFilter,
   quotations: {
     draftLabel: 'Draft',

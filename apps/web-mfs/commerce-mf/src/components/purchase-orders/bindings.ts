@@ -1,8 +1,9 @@
-import type { SelectFilterProps, SelectProps } from '@vritti/quantum-ui/Select';
+import type { SelectFilterProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { ComponentType } from 'react';
 import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
+import type { SupplierPicker } from '@/selectors/supplier';
 import type {
   PurchaseOrderPermissions,
   UseAddPurchaseOrderItem,
@@ -37,7 +38,7 @@ import type {
 } from './types';
 
 export interface PurchaseOrderSuppliersBinding {
-  Selector: ComponentType<DistributiveOmit<SelectProps, 'optionsEndpoint'>>;
+  Selector: SupplierPicker;
   Filter: ComponentType<DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }>;
 }
 

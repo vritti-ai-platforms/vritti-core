@@ -11,6 +11,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierQuotationAuthoring } from '@/components/suppliers/bindings';
+import { supplierItemsRequired } from '@/schemas/inventory-items';
 import {
   type AddSupplierQuotationItemFormData,
   addSupplierQuotationItemSchema,
@@ -93,7 +94,7 @@ export const QuotationItemDialog: React.FC<QuotationItemDialogProps> = ({
                 if (item) return;
                 form.resetField('uomId');
                 setUnitLabel(undefined);
-                setSupplierUnitsOnly(option?.additionals?.supplierItemsRequired === true);
+                setSupplierUnitsOnly(supplierItemsRequired(option?.additionals));
               }}
             />
           </div>
@@ -102,11 +103,8 @@ export const QuotationItemDialog: React.FC<QuotationItemDialogProps> = ({
             label="Unit"
             placeholder={inventoryItemId ? 'Select unit' : 'Select an item first'}
             disabled={!inventoryItemId || !!item}
-            params={
-              inventoryItemId
-                ? { inventoryItemId, ...(supplierUnitsOnly ? { soldBySupplierId: supplierId } : {}) }
-                : undefined
-            }
+            inventoryItemId={inventoryItemId}
+            soldBySupplierId={supplierUnitsOnly ? supplierId : undefined}
             onOptionSelect={(option) => setUnitLabel(option?.label)}
           />
           <TextField name="supplierItemCode" label="Supplier Code (optional)" placeholder="Supplier's code for it" />

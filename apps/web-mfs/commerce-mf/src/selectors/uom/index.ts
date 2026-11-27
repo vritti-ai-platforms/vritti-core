@@ -1,2 +1,2 @@
 export { UomFilter, type UomFilterProps } from './UomFilter';
-export { UomSelector, type UomSelectorProps } from './UomSelector';
+export { type ItemUomOption, type UomOption, UomSelector, type UomSelectorProps } from './UomSelector';

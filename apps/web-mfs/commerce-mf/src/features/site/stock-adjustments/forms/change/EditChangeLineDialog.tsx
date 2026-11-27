@@ -74,8 +74,8 @@ export const EditChangeLineForm = ({
             <UomSelector
               name="uomId"
               label="Unit"
-              params={{ inventoryItemId }}
-              onOptionSelect={(option) => setAllowDecimal(option?.additionals?.allowDecimal !== false)}
+              inventoryItemId={inventoryItemId}
+              onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
             />
           </div>
           {isCorrection && (

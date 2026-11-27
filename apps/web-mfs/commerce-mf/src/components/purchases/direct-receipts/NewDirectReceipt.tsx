@@ -240,11 +240,7 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
         className="flex flex-col gap-6"
       >
         <FormSection title="Supplier">
-          <SupplierSelector
-            name="supplierId"
-            params={siteId ? binding.supplierParams?.(siteId) : undefined}
-            onOptionSelect={handleSupplierSelect}
-          />
+          <SupplierSelector name="supplierId" siteId={siteId} onOptionSelect={handleSupplierSelect} />
           <DateTimePicker name="receivedDate" label="Received" />
         </FormSection>
         <FormSection title="Delivery Note">

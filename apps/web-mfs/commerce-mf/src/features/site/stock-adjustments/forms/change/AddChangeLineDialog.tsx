@@ -74,10 +74,7 @@ const AddChangeLineForm = ({
         label="Quant (Lot @ Location)"
         placeholder="Pick the quant"
         params={{ inventoryItemId }}
-        onOptionSelect={(option) => {
-          const qty = option?.additionals?.quantity;
-          setAvailableQty(qty != null ? Number(qty) : null);
-        }}
+        onOptionSelect={(option) => setAvailableQty(option?.additionals.quantity ?? null)}
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField
@@ -92,16 +89,15 @@ const AddChangeLineForm = ({
         <UomSelector
           name="uomId"
           label="Unit"
-          params={{ inventoryItemId }}
+          mode="itemUnits"
+          inventoryItemId={inventoryItemId}
           disabled={isItem}
           onOptionSelect={(option) => {
-            const p = option?.additionals?.primaryUomQty;
-            const u = option?.additionals?.uomQty;
             setUomPair({
-              primaryUomQty: p != null ? Number(p) : 1,
-              uomQty: u != null && Number(u) !== 0 ? Number(u) : 1,
+              primaryUomQty: option?.additionals.primaryUomQty ?? 1,
+              uomQty: option?.additionals.uomQty || 1,
             });
-            setAllowDecimal(option?.additionals?.allowDecimal !== false);
+            setAllowDecimal(option?.additionals.allowDecimal ?? true);
           }}
         />
       </div>

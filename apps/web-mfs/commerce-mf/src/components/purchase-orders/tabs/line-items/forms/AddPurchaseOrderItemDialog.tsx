@@ -5,7 +5,6 @@ import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parse } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -13,12 +12,13 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { supplierItemsRequired } from '@/schemas/inventory-items';
 import {
   type AddPurchaseOrderItemFormData,
   buildAddPurchaseOrderItemSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
-import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { type InventoryItemOption, InventoryItemSelector } from '@/selectors/inventory-item';
 import { UomSelector } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
@@ -91,10 +91,10 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 
   // A new item starts from the supplier's unit for it, its primary unit's decimals until a unit is picked, and only the
   // supplier's units where the site's rules require supplier items
-  const handleItemSelect = (option: SelectOption | null) => {
+  const handleItemSelect = (option: InventoryItemOption | null) => {
     form.resetField('uomId');
-    setAllowDecimal(option?.additionals?.allowDecimal === true);
-    setSupplierUnitsOnly(option?.additionals?.supplierItemsRequired === true);
+    setAllowDecimal(option?.additionals.allowDecimal === true);
+    setSupplierUnitsOnly(supplierItemsRequired(option?.additionals));
   };
 
   return (
@@ -130,13 +130,10 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
         <UomSelector
           name="uomId"
           label="Unit"
-          params={
-            inventoryItemId
-              ? { inventoryItemId, ...(supplierUnitsOnly ? { soldBySupplierId: purchaseOrder.supplierId } : {}) }
-              : undefined
-          }
+          inventoryItemId={inventoryItemId}
+          soldBySupplierId={supplierUnitsOnly ? purchaseOrder.supplierId : undefined}
           disabled={!inventoryItemId}
-          onOptionSelect={(option) => setAllowDecimal(option?.additionals?.allowDecimal === true)}
+          onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal === true)}
         />
       </FormSection>
 

@@ -1,17 +1,22 @@
 import { loadRemote } from '@module-federation/enhanced/runtime';
-import type { SelectProps, SingleSelectAnchorProps } from '@vritti/quantum-ui/Select';
+import type { SelectedOption, SelectProps, SingleSelectAnchorProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { type ComponentType, lazy, Suspense } from 'react';
+import { type ComponentType, lazy, type ReactElement, Suspense } from 'react';
 
-const IDLE_ANCHOR: SingleSelectAnchorProps = { selectedOption: undefined, open: false, disabled: true };
+const IDLE_ANCHOR: SingleSelectAnchorProps<never> = { selectedOption: undefined, open: false, disabled: true };
+
+// What every remote selector takes, whatever its options carry: an anchor to stand in while it loads
+interface RemoteSelectorProps {
+  anchor?: (props: SingleSelectAnchorProps<never>) => ReactElement;
+}
 
 // What a remote selector shows while it loads, or when its MF cannot be reached: the caller's own anchor, unselected
-function AnchorOnly({ anchor }: SelectProps) {
+function AnchorOnly({ anchor }: RemoteSelectorProps) {
   return anchor ? anchor(IDLE_ANCHOR) : null;
 }
 
 // A selector owned by an MF, loaded from the module it exposes so the host never keeps its own copy
-function remoteSelector<P extends SelectProps>(moduleId: string, exportName: string): ComponentType<P> {
+function remoteSelector<P extends RemoteSelectorProps>(moduleId: string, exportName: string): ComponentType<P> {
   const Remote = lazy(async (): Promise<{ default: ComponentType<P> }> => {
     try {
       const exposed = await loadRemote<Record<string, ComponentType<P>>>(moduleId);
@@ -59,8 +64,21 @@ export const SupplierSelector = remoteSelector<
   DistributiveOmit<SelectProps, 'optionsEndpoint'> & { activeOnly?: boolean }
 >('commerce/Selectors/Supplier', 'SupplierSelector');
 
+// What the commerce supplier item picker's options carry, as far as the host reads them: the unit the item is sold in
+interface SupplierItemSelectFields {
+  symbol: string;
+}
+
+// A supplier item picker's option as the host reads it
+export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, 'symbol'>;
+
 export const SupplierItemSelector = remoteSelector<
-  DistributiveOmit<SelectProps, 'optionsEndpoint' | 'params'> & { params?: { supplierId?: string } }
+  DistributiveOmit<
+    SelectProps<SupplierItemSelectFields, 'symbol'>,
+    'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
+  > & {
+    params?: { supplierId?: string };
+  }
 >('commerce/Selectors/SupplierItem', 'SupplierItemSelector');
 
 export const SiteSupplierSelector = remoteSelector<

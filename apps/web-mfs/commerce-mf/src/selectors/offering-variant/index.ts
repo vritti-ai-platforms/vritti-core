@@ -1,1 +1,5 @@
-export { OfferingVariantSelector, type OfferingVariantSelectorProps } from './OfferingVariantSelector';
+export {
+  type OfferingVariantOption,
+  OfferingVariantSelector,
+  type OfferingVariantSelectorProps,
+} from './OfferingVariantSelector';

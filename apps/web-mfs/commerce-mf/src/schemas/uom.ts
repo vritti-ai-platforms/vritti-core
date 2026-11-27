@@ -73,6 +73,23 @@ export interface UpdateUomData {
   allowDecimal?: boolean;
 }
 
+// What a unit picker's options carry, as select-api/uom returns them; for an item's units (inventoryItemId without
+// supplierId) also each unit's size against the item's primary unit — primaryUomQty of it per uomQty of the unit, 1:1 for
+// the primary unit itself
+export interface UomSelectFields {
+  symbol: string;
+  allowDecimal: boolean;
+  primaryUomQty: number;
+  uomQty: number;
+}
+
+// A unit picker's mode: units lists the units; itemUnits lists an item's units, each with its size against the item's
+// primary unit (primaryUomQty of the primary unit per uomQty of this one)
+export const UomPickerModeValues = {
+  UNITS: 'units',
+  ITEM_UNITS: 'itemUnits',
+} as const;
+
 export interface UomData {
   id: string;
   name: string;

@@ -1,14 +1,9 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCodeField, zodCurrencyCode } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField } from '@vritti/quantum-ui/zod';
 import type { MeasureFigures } from './measures';
-import {
-  type ReplenishmentMethod,
-  ReplenishmentMethodValues,
-  type SiteItemStatus,
-  SiteItemStatusValues,
-} from './site-items';
+import type { ReplenishmentMethod, SiteItemStatus } from './site-items';
 
 const INVENTORY_ITEM_TYPES = ['RAW_MATERIAL', 'SEMI_FINISHED', 'FINISHED_GOOD', 'PACKAGING', 'CONSUMABLE'] as const;
 
@@ -281,39 +276,41 @@ export interface SiteStockData {
 }
 
 // An item's primary unit, as the inventory item picker returns it in every option's additionals
-export const itemUnitAdditionalsSchema = z.object({
-  uomSymbol: z.string(),
+export interface InventoryItemUnitFields {
+  uomSymbol: string;
   // Whether the unit can be counted in fractions
-  allowDecimal: z.boolean(),
-});
+  allowDecimal: boolean;
+}
 
 // An item's stock at a site and how the site carries it, as the inventory item picker returns them in each option's
-// additionals once it is asked for the items at a site
-export const siteItemAdditionalsSchema = itemUnitAdditionalsSchema.extend({
-  onHand: z.number(),
-  siteItemStatus: z.enum(SiteItemStatusValues),
-  blockedReason: z.string().nullable(),
-  replenishment: z.enum(ReplenishmentMethodValues),
-  safetyStock: z.number().nullable(),
-  reorderPoint: z.number().nullable(),
-  maxStock: z.number().nullable(),
-  stockStatus: z.enum(StockStatusValues),
-  stockValue: z.object({ currency: zodCurrencyCode(), value: z.string() }),
-  locations: z.array(
-    z.object({
-      locationId: z.string(),
-      locationName: z.string(),
-      locationPath: z.string(),
-      quantity: z.number(),
-      lotCount: z.number(),
-      earliestExpiry: z.string().nullable(),
-    }),
-  ),
-  onPoPrimaryQty: z.number(),
-  requestedPrimaryQty: z.number(),
-  display: siteStockDisplaySchema,
-});
-export type SiteItemAdditionals = z.infer<typeof siteItemAdditionalsSchema>;
+// additionals once it is asked for the items at a site (atSiteId); with a supplier too (supplierId), whether that
+// supplier has the item set up there and whether the site buys it only from suppliers set up for it
+export interface SiteInventoryItemFields extends InventoryItemUnitFields {
+  onHand: number;
+  siteItemStatus: SiteItemStatus;
+  blockedReason: string | null;
+  replenishment: ReplenishmentMethod;
+  safetyStock: number | null;
+  reorderPoint: number | null;
+  maxStock: number | null;
+  stockStatus: StockStatus;
+  stockValue: CurrencyValue;
+  locations: SiteStockLocationData[];
+  onPoPrimaryQty: number;
+  requestedPrimaryQty: number;
+  display: SiteStockDisplay;
+  suppliedBySupplier?: boolean;
+  supplierItemsRequired?: boolean;
+}
+
+// What an inventory item picker's options carry, as select-api/inventory-items returns them: the primary unit alone, or
+// with the stock at the site the picker lists the items of
+export type InventoryItemSelectFields = InventoryItemUnitFields | SiteInventoryItemFields;
+
+// Whether the site buys a picked item only from suppliers set up for it — known once the picker names a supplier
+export function supplierItemsRequired(item: InventoryItemSelectFields | undefined): boolean {
+  return !!item && 'supplierItemsRequired' in item && item.supplierItemsRequired === true;
+}
 
 // The status context filter both stock tables share: the server widens a shortfall to every worse one, so Below Reorder
 // also lists Below Safety Stock and Out of Stock, while Between Safety Stock and Reorder is that band alone

@@ -9,7 +9,7 @@ import { replenishmentSections } from '@/components/inventory-items/replenishmen
 import { StockLevelsFormPreview } from '@/components/inventory-items/StockLevelsPreview';
 import { useAddToSite } from '@/hooks/site/inventory-items';
 import { useSiteId } from '@/hooks/site/useSiteId';
-import { itemUnitAdditionalsSchema, type SiteStockTableItemData } from '@/schemas/inventory-items';
+import type { SiteStockTableItemData } from '@/schemas/inventory-items';
 import {
   type AddToSiteFormData,
   buildAddToSiteSchema,
@@ -64,7 +64,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
               name="inventoryItemId"
               notAtSiteId={siteId}
               fieldKeys={{ descriptionKey: 'sku' }}
-              onOptionSelect={(option) => setUnit(itemUnitAdditionalsSchema.safeParse(option.additionals).data)}
+              onOptionSelect={(option) => setUnit(option.additionals)}
             />
           </FormSection>
         )}
