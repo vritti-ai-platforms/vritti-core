@@ -57,9 +57,9 @@
       "types": "./dist/purchase-orders.d.ts",
       "default": "./dist/purchase-orders.js"
     },
-    "./supplier-invoices": {
-      "types": "./dist/supplier-invoices.d.ts",
-      "default": "./dist/supplier-invoices.js"
+    "./supplier-billing": {
+      "types": "./dist/supplier-billing.d.ts",
+      "default": "./dist/supplier-billing.js"
     },
     "./suppliers": {
       "types": "./dist/suppliers.d.ts",

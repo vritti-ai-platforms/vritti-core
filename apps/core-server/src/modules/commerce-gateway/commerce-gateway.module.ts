@@ -12,7 +12,7 @@ import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inve
 import { LeOfferingsGatewayController } from './le-api/offerings/offerings-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
 import { LePurchasesGatewayController } from './le-api/purchases/purchases-gateway.controller';
-import { SupplierInvoicesGatewayController } from './le-api/supplier-invoices/supplier-invoices-gateway.controller';
+import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SupplierItemPricesGatewayController } from './le-api/suppliers/item-prices/supplier-item-prices-gateway.controller';
 import { SupplierQuotationsGatewayController } from './le-api/suppliers/supplier-quotations-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
@@ -104,7 +104,7 @@ import { SiteSuppliersGatewayController } from './site-api/suppliers/site-suppli
     SiteSuppliersGatewayController,
     SiteSupplierQuotationsGatewayController,
     SupplierQuotationsGatewayController,
-    SupplierInvoicesGatewayController,
+    SupplierBillingGatewayController,
     LePurchaseOrdersGatewayController,
     LePurchasesGatewayController,
     LeGoodsReceiptsGatewayController,

@@ -10,7 +10,7 @@ import { ExternalLink } from 'lucide-react';
 import type React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { ReceiveWithInvoiceDetail } from '@/schemas/receive-with-invoices';
-import { SupplierInvoiceHoldStatusValues } from '@/schemas/supplier-invoices';
+import { SupplierBillingHoldStatusValues } from '@/schemas/supplier-billing';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
 import { goodsReceiptPath } from '../documentPaths';
@@ -33,10 +33,10 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
   const workspace = workspaceBase(pathname);
   const leCurrencyCode = useWorkspaceCurrency();
   const isForeign = invoice.currencyCode !== leCurrencyCode;
-  const openHoldCount = invoice.holds.filter((hold) => hold.status === SupplierInvoiceHoldStatusValues.OPEN).length;
+  const openHoldCount = invoice.holds.filter((hold) => hold.status === SupplierBillingHoldStatusValues.OPEN).length;
   const invoicePath = binding.invoicePath({
-    id: invoice.supplierInvoiceId,
-    invoiceNumber: invoice.invoiceNumber,
+    id: invoice.supplierBillingId,
+    documentNumber: invoice.documentNumber,
     supplierId: invoice.supplierId,
     supplierName: invoice.supplierName,
   });
@@ -44,7 +44,7 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={invoice.invoiceNumber}
+        title={invoice.documentNumber}
         titleSlot={
           <div className="flex items-center gap-2">
             <Badge variant="success">Posted</Badge>
@@ -83,8 +83,8 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
         <CardContent>
           <div className="grid grid-cols-2 gap-6">
             <DetailField label="Supplier" type="string" value={invoice.supplierName} />
-            <DetailField label="Invoice Number" type="string" mono value={invoice.invoiceNumber} />
-            <DetailField label="Invoice Date" type="date" value={invoice.invoiceDate} />
+            <DetailField label="Invoice Number" type="string" mono value={invoice.documentNumber} />
+            <DetailField label="Invoice Date" type="date" value={invoice.documentDate} />
             <DetailField label="Tax Date" type="date" value={invoice.taxDate} />
             <DetailField label="Currency" type="string" mono value={invoice.currencyCode} />
             {isForeign && (

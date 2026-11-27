@@ -53,7 +53,7 @@ import {
 import { useSiteId } from '@/hooks/site/useSiteId';
 import type { SupplierEnrollmentKey, SupplierParty } from '@/schemas/supplier-enrollments';
 import type { SupplierQuotationData } from '@/schemas/supplier-quotations';
-import { InvoicesTab } from './tabs/invoices/InvoicesTab';
+import { BillingTab } from './tabs/billing/BillingTab';
 
 // The site item route is `…/<supplier>/site-items/<itemSlug>`
 function useSiteItemId(): string {
@@ -218,5 +218,5 @@ export const binding: SupplierEnrollmentBinding = {
   // The supplier route is `<supplier>`, so a site item's page is `site-items/<itemSlug>` below it
   siteItemPath: (itemSlug) => `site-items/${itemSlug}`,
   siteItemPage,
-  invoices: { permission: SITE_SUPPLIERS.invoices.view, Tab: InvoicesTab },
+  invoices: { permission: SITE_SUPPLIERS.billing.view, Tab: BillingTab },
 };

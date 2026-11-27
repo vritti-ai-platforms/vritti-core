@@ -1,0 +1,44 @@
+import { AddSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/add-supplier-billing-line.dto';
+import { UpdateSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/update-supplier-billing-line.dto';
+import { Controller, Logger } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
+import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { SupplierBillingLinesService } from './services/supplier-billing-lines.service';
+
+@Controller()
+export class SiteSupplierBillingLinesController {
+  private readonly logger = new Logger(SiteSupplierBillingLinesController.name);
+
+  constructor(private readonly service: SupplierBillingLinesService) {}
+
+  // Adds an item line invoicing a received lot, or a charge line, to an invoice
+  @MessagePattern({ cmd: 'site.suppliers.billing.lines.create' })
+  create(
+    @Payload() dto: AddSupplierBillingLineDto,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.create — invoiceId: ${dto.supplierBillingId}, type: ${dto.lineType}`);
+    return this.service.create(dto, leCurrencyCode);
+  }
+
+  // Updates a line of an invoice
+  @MessagePattern({ cmd: 'site.suppliers.billing.lines.update' })
+  update(
+    @Payload() dto: UpdateSupplierBillingLineDto,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.update — id: ${dto.id}`);
+    return this.service.update(dto, leCurrencyCode);
+  }
+
+  // Removes a line from an invoice
+  @MessagePattern({ cmd: 'site.suppliers.billing.lines.delete' })
+  delete(
+    @Payload() data: { supplierBillingId: string; id: string },
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.suppliers.billing.lines.delete — id: ${data.id}`);
+    return this.service.delete(data.supplierBillingId, data.id, leCurrencyCode);
+  }
+}

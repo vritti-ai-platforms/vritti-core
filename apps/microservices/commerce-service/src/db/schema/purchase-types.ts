@@ -55,7 +55,7 @@ export const PURCHASE_TYPE_FLOWS: Record<PurchaseType, PurchaseTypeFlow> = {
   [PurchaseTypeValues.SELF_INVOICING]: {
     steps: [PURCHASE_ORDER, GOODS_RECEIPT, SELF_INVOICE],
     description: 'Order on a purchase order; the invoice is drafted from the receipt at the order prices.',
-    available: false,
+    available: true,
   },
 };
 
@@ -101,3 +101,5 @@ export const ORDERED_WITH_INVOICE_PURCHASE_TYPES: PurchaseType[] = purchaseTypes
 export const SUPPLIER_INVOICE_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) =>
   steps.includes(SUPPLIER_INVOICE),
 );
+
+export const SELF_INVOICED_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps.includes(SELF_INVOICE));

@@ -5,8 +5,8 @@ export const LE_PURCHASE_ORDERS = {
   edit: 'le.purchase-orders.edit',
   delete: 'le.purchase-orders.delete',
   approve: 'le.purchase-orders.approve',
-  invoices: {
-    view: 'le.purchase-orders.invoices.view',
+  billing: {
+    view: 'le.purchase-orders.billing.view',
   },
 } as const;
 
@@ -17,7 +17,7 @@ export const SITE_PURCHASE_ORDERS = {
   edit: 'site.purchase-orders.edit',
   delete: 'site.purchase-orders.delete',
   approve: 'site.purchase-orders.approve',
-  invoices: {
-    view: 'site.purchase-orders.invoices.view',
+  billing: {
+    view: 'site.purchase-orders.billing.view',
   },
 } as const;

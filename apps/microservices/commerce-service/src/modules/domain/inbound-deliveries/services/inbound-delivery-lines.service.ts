@@ -280,12 +280,12 @@ export class InboundDeliveryLinesDomainService {
 
   // Returns what deliveries created behind draft invoices carry of each PO line, in primary units, keyed by line; the given
   // deliveries are left out
-  async findPendingOnSupplierInvoices(
+  async findPendingOnSupplierBilling(
     purchaseOrderItemIds: string[],
     excludeDeliveryIds: string[],
   ): Promise<Map<string, number>> {
     if (purchaseOrderItemIds.length === 0) return new Map();
-    const rows = await this.repository.findPendingOnSupplierInvoices(purchaseOrderItemIds, excludeDeliveryIds);
+    const rows = await this.repository.findPendingOnSupplierBilling(purchaseOrderItemIds, excludeDeliveryIds);
     return new Map(rows.map((row) => [row.purchaseOrderItemId, row.primaryUomQty]));
   }
 

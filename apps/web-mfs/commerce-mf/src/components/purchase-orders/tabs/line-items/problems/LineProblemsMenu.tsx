@@ -70,7 +70,7 @@ export const LineProblemsMenu: React.FC<LineProblemsMenuProps> = ({ itemName, pr
           id: 'invoices',
           label: 'Invoice Holds',
           items: problems
-            .filter((problem) => problem.source === PurchaseOrderProblemSourceValues.SUPPLIER_INVOICE)
+            .filter((problem) => problem.source === PurchaseOrderProblemSourceValues.SUPPLIER_BILLING)
             .map(toMenuItem),
         },
       ]}

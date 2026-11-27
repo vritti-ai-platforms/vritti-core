@@ -14,8 +14,8 @@ import {
   partyTaxRegistrations,
   paymentTermNames,
   paymentTerms,
+  supplierBilling,
   supplierEnrollments,
-  supplierInvoices,
   supplierItems,
   supplierQuotationSites,
   supplierQuotations,
@@ -245,8 +245,8 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
         and(eq(supplierQuotations.supplierId, suppliers.id), postedToSite),
       ),
       invoiceCount: this.db.$count(
-        supplierInvoices,
-        and(eq(supplierInvoices.supplierId, suppliers.id), siteId ? eq(supplierInvoices.siteId, siteId) : undefined),
+        supplierBilling,
+        and(eq(supplierBilling.supplierId, suppliers.id), siteId ? eq(supplierBilling.siteId, siteId) : undefined),
       ),
     };
   }

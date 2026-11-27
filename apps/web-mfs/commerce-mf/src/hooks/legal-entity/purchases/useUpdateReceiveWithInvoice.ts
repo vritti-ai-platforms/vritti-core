@@ -15,9 +15,9 @@ export function useUpdateReceiveWithInvoice(
     mutationFn: updateReceiveWithInvoice,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [
-        Tables.supplierInvoices,
-        Tables.supplierInvoiceLines,
-        Tables.supplierInvoiceHolds,
+        Tables.supplierBilling,
+        Tables.supplierBillingLines,
+        Tables.supplierBillingHolds,
         Tables.goodsReceipts,
         Tables.goodsReceiptItems,
         Tables.goodsReceiptLots,

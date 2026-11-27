@@ -1,22 +1,23 @@
-import { SupplierEnrollmentCountsResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-counts-response.dto';
-import { CreateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/create-supplier-invoice.dto';
-import { ReleaseSupplierInvoiceHoldDto } from '@commerce/supplier-invoices/dto/request/release-supplier-invoice-hold.dto';
-import { SupplierInvoiceLineDto } from '@commerce/supplier-invoices/dto/request/supplier-invoice-line.dto';
-import { UpdateSupplierInvoiceDto } from '@commerce/supplier-invoices/dto/request/update-supplier-invoice.dto';
-import { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-invoices/dto/response/invoiceable-goods-receipt-response.dto';
-import { SupplierInvoiceCountsResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-counts-response.dto';
+import { CreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/create-supplier-billing.dto';
+import { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
+import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
+import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
+import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
+import { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import {
-  SupplierInvoiceDetailResponseDto,
-  SupplierInvoiceResponseDto,
-} from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
-import { SupplierInvoiceTableResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-table-response.dto';
+  SupplierBillingDetailResponseDto,
+  SupplierBillingResponseDto,
+} from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
+import { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
+import { SupplierEnrollmentCountsResponseDto } from '@commerce/supplier-enrollments/dto/response/supplier-enrollment-counts-response.dto';
 import { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import { SupplierQuotationCountsResponseDto } from '@commerce/supplier-quotations/dto/response/supplier-quotation-counts-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiProduces, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
-export function ApiFindForTableSiteSupplierInvoices() {
+export function ApiFindForTableSiteSupplierBilling() {
   return applyDecorators(
     ApiOperation({
       summary: "List a supplier's invoices at the site",
@@ -24,11 +25,11 @@ export function ApiFindForTableSiteSupplierInvoices() {
         "Returns a page of the supplier's invoices at the session site with the purchase orders their lines invoice and their open hold counts, using the user's saved table state.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
-    ApiResponse({ status: 200, description: 'Supplier invoices retrieved.', type: SupplierInvoiceTableResponseDto }),
+    ApiResponse({ status: 200, description: 'Supplier invoices retrieved.', type: SupplierBillingTableResponseDto }),
   );
 }
 
-export function ApiFindSiteSupplierInvoiceableGoodsReceipts() {
+export function ApiFindSiteSupplierBillingableGoodsReceipts() {
   return applyDecorators(
     ApiOperation({
       summary: "List a supplier's receipts still to invoice at the site",
@@ -44,7 +45,7 @@ export function ApiFindSiteSupplierInvoiceableGoodsReceipts() {
   );
 }
 
-export function ApiFindSiteSupplierInvoiceCounts() {
+export function ApiFindSiteSupplierBillingCounts() {
   return applyDecorators(
     ApiOperation({
       summary: "Count the lines and holds of one of a supplier's invoices",
@@ -52,12 +53,12 @@ export function ApiFindSiteSupplierInvoiceCounts() {
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
-    ApiResponse({ status: 200, description: 'Counts retrieved.', type: SupplierInvoiceCountsResponseDto }),
+    ApiResponse({ status: 200, description: 'Counts retrieved.', type: SupplierBillingCountsResponseDto }),
     ApiResponse({ status: 404, description: 'Supplier invoice not found.' }),
   );
 }
 
-export function ApiFindSiteSupplierInvoiceById() {
+export function ApiFindSiteSupplierBillingById() {
   return applyDecorators(
     ApiOperation({
       summary: "Get one of a supplier's invoices",
@@ -66,12 +67,12 @@ export function ApiFindSiteSupplierInvoiceById() {
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
-    ApiResponse({ status: 200, description: 'Supplier invoice retrieved.', type: SupplierInvoiceDetailResponseDto }),
+    ApiResponse({ status: 200, description: 'Supplier invoice retrieved.', type: SupplierBillingDetailResponseDto }),
     ApiResponse({ status: 404, description: 'Supplier invoice not found.' }),
   );
 }
 
-export function ApiCreateSiteSupplierInvoice() {
+export function ApiCreateSiteSupplierBilling() {
   return applyDecorators(
     ApiOperation({
       summary: 'Create a supplier invoice at the site',
@@ -79,8 +80,8 @@ export function ApiCreateSiteSupplierInvoice() {
         "Records a draft invoice of the supplier at the session site. The currency defaults to the supplier's and must be one of its currencies; the rate is 1 in the legal entity's currency and required otherwise. Payment term and due date come from the supplier's enrollment at the site.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
-    ApiBody({ type: CreateSupplierInvoiceDto }),
-    ApiResponse({ status: 201, description: 'Supplier invoice created.', type: SupplierInvoiceResponseDto }),
+    ApiBody({ type: CreateSupplierBillingDto }),
+    ApiResponse({ status: 201, description: 'Supplier invoice created.', type: SupplierBillingResponseDto }),
     ApiResponse({
       status: 400,
       description: "The currency is not one of the supplier's, or the exchange rate is missing or does not fit it.",
@@ -90,7 +91,7 @@ export function ApiCreateSiteSupplierInvoice() {
   );
 }
 
-export function ApiUpdateSiteSupplierInvoice() {
+export function ApiUpdateSiteSupplierBilling() {
   return applyDecorators(
     ApiOperation({
       summary: 'Update a supplier invoice',
@@ -99,7 +100,7 @@ export function ApiUpdateSiteSupplierInvoice() {
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
-    ApiBody({ type: UpdateSupplierInvoiceDto }),
+    ApiBody({ type: UpdateSupplierBillingDto }),
     ApiResponse({ status: 200, description: 'Supplier invoice updated.', type: SuccessResponseDto }),
     ApiResponse({
       status: 400,
@@ -114,7 +115,7 @@ export function ApiUpdateSiteSupplierInvoice() {
   );
 }
 
-export function ApiPostSiteSupplierInvoice() {
+export function ApiPostSiteSupplierBilling() {
   return applyDecorators(
     ApiOperation({
       summary: 'Post a supplier invoice',
@@ -137,7 +138,7 @@ export function ApiPostSiteSupplierInvoice() {
   );
 }
 
-export function ApiReleaseSiteSupplierInvoiceHold() {
+export function ApiReleaseSiteSupplierBillingHold() {
   return applyDecorators(
     ApiOperation({
       summary: 'Release a supplier invoice hold',
@@ -147,14 +148,14 @@ export function ApiReleaseSiteSupplierInvoiceHold() {
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
     ApiParam({ name: 'holdId', description: 'Hold ID' }),
-    ApiBody({ type: ReleaseSupplierInvoiceHoldDto }),
+    ApiBody({ type: ReleaseSupplierBillingHoldDto }),
     ApiResponse({ status: 200, description: 'Hold released.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'The hold is not open, or the invoice is cancelled.' }),
     ApiResponse({ status: 404, description: 'Hold not found.' }),
   );
 }
 
-export function ApiCreateSiteSupplierInvoiceLine() {
+export function ApiCreateSiteSupplierBillingLine() {
   return applyDecorators(
     ApiOperation({
       summary: 'Add a line to a supplier invoice',
@@ -163,7 +164,7 @@ export function ApiCreateSiteSupplierInvoiceLine() {
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
-    ApiBody({ type: SupplierInvoiceLineDto }),
+    ApiBody({ type: SupplierBillingLineDto }),
     ApiResponse({ status: 201, description: 'Line added.', type: SuccessResponseDto }),
     ApiResponse({
       status: 400,
@@ -179,7 +180,7 @@ export function ApiCreateSiteSupplierInvoiceLine() {
   );
 }
 
-export function ApiUpdateSiteSupplierInvoiceLine() {
+export function ApiUpdateSiteSupplierBillingLine() {
   return applyDecorators(
     ApiOperation({
       summary: 'Update a supplier invoice line',
@@ -188,7 +189,7 @@ export function ApiUpdateSiteSupplierInvoiceLine() {
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'invoiceId', description: 'Supplier invoice ID' }),
     ApiParam({ name: 'lineId', description: 'Invoice line ID' }),
-    ApiBody({ type: SupplierInvoiceLineDto }),
+    ApiBody({ type: SupplierBillingLineDto }),
     ApiResponse({ status: 200, description: 'Line updated.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'The line fails one of the checks of adding a line.' }),
     ApiResponse({ status: 404, description: 'Invoice line not found.' }),
@@ -200,7 +201,7 @@ export function ApiUpdateSiteSupplierInvoiceLine() {
   );
 }
 
-export function ApiDeleteSiteSupplierInvoiceLine() {
+export function ApiDeleteSiteSupplierBillingLine() {
   return applyDecorators(
     ApiOperation({
       summary: 'Remove a supplier invoice line',
@@ -256,5 +257,36 @@ export function ApiFindSiteSupplierQuotationCounts() {
     ApiParam({ name: 'quotationId', description: 'Supplier quotation ID' }),
     ApiResponse({ status: 200, type: SupplierQuotationCountsResponseDto }),
     ApiResponse({ status: 404, description: 'Quotation not found.' }),
+  );
+}
+
+export function ApiSendSiteSupplierBillingEmail() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Email a self-invoice to the supplier',
+      description: "Emails a posted self-invoice with its PDF to the given address or the supplier's.",
+    }),
+    ApiParam({ name: 'id', description: 'Supplier ID' }),
+    ApiParam({ name: 'invoiceId', description: 'Self-invoice ID' }),
+    ApiBody({ type: SendSupplierBillingEmailDto }),
+    ApiResponse({ status: 200, description: 'Self-invoice emailed.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'Not a posted self-invoice, or no address to send it to and the supplier has none.',
+    }),
+  );
+}
+
+export function ApiDownloadSiteSupplierBillingPdf() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Download a self-invoice PDF',
+      description: 'Streams a posted self-invoice as an A4 PDF.',
+    }),
+    ApiParam({ name: 'id', description: 'Supplier ID' }),
+    ApiParam({ name: 'invoiceId', description: 'Self-invoice ID' }),
+    ApiProduces('application/pdf'),
+    ApiResponse({ status: 200, description: 'PDF streamed.' }),
+    ApiResponse({ status: 400, description: 'Not a posted self-invoice.' }),
   );
 }

@@ -291,7 +291,7 @@ history tabs get no count.
 { value: 'lines', label: `Lines (${invoice.lines.length})`, content: … }
 
 // CORRECT
-const { data: counts, isLoading: countsLoading } = useSupplierInvoiceCounts(invoice.id);
+const { data: counts, isLoading: countsLoading } = useSupplierBillingCounts(invoice.id);
 { value: 'lines', label: 'Lines', count: counts?.lineCount, countLoading: countsLoading, content: … }
 ```
 

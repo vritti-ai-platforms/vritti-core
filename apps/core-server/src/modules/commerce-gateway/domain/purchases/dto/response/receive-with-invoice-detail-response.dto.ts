@@ -1,4 +1,4 @@
-import { SupplierInvoiceHoldResponseDto } from '@commerce/supplier-invoices/dto/response/supplier-invoice-response.dto';
+import { SupplierBillingHoldResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { PurchaseReferenceResponseDto } from './purchase-reference-response.dto';
@@ -85,7 +85,7 @@ export class ReceiveWithInvoiceLineResponseDto {
 
 export class ReceiveWithInvoiceDetailResponseDto {
   @ApiProperty({ description: 'Supplier invoice ID of the Receive with Invoice' })
-  supplierInvoiceId: string;
+  supplierBillingId: string;
 
   @ApiProperty({ description: 'Draft until posted', enum: RECEIVE_WITH_INVOICE_STATUSES })
   status: ReceiveWithInvoiceStatus;
@@ -100,10 +100,10 @@ export class ReceiveWithInvoiceDetailResponseDto {
   supplierName: string;
 
   @ApiProperty({ description: "The supplier's invoice number" })
-  invoiceNumber: string;
+  documentNumber: string;
 
   @ApiProperty({ description: 'Date on the invoice (YYYY-MM-DD)' })
-  invoiceDate: string;
+  documentDate: string;
 
   @ApiPropertyOptional({ type: String, description: 'Date tax is determined on (YYYY-MM-DD)', nullable: true })
   taxDate: string | null;
@@ -150,8 +150,8 @@ export class ReceiveWithInvoiceDetailResponseDto {
   goodsReceipts: ReceiveWithInvoiceGoodsReceiptResponseDto[];
 
   @ApiProperty({
-    type: [SupplierInvoiceHoldResponseDto],
+    type: [SupplierBillingHoldResponseDto],
     description: 'Holds computed when the Receive with Invoice was posted',
   })
-  holds: SupplierInvoiceHoldResponseDto[];
+  holds: SupplierBillingHoldResponseDto[];
 }

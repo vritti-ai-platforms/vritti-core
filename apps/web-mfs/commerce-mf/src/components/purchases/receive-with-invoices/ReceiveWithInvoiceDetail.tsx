@@ -12,6 +12,6 @@ export const ReceiveWithInvoiceDetail: React.FC<{ binding: PurchasesBinding }> =
   return invoice.status === ReceiveWithInvoiceStatusValues.POSTED ? (
     <ReceiveWithInvoicePosted binding={binding} invoice={invoice} />
   ) : (
-    <ReceiveWithInvoiceEditor key={invoice.supplierInvoiceId} binding={binding} invoice={invoice} />
+    <ReceiveWithInvoiceEditor key={invoice.supplierBillingId} binding={binding} invoice={invoice} />
   );
 };

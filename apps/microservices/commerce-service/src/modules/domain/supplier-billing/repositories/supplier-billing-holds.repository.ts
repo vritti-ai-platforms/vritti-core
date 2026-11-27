@@ -1,0 +1,220 @@
+import { Injectable } from '@nestjs/common';
+import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { aliasedTable, and, asc, desc, eq, ne, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  goodsReceiptItems,
+  goodsReceiptLots,
+  goodsReceipts,
+  inventoryItems,
+  type NewSupplierBillingHold,
+  purchaseOrderItems,
+  purchaseOrders,
+  type SupplierBillingHold,
+  SupplierBillingHoldStatusValues,
+  SupplierBillingLineTypeValues,
+  type SupplierBillingStatus,
+  SupplierBillingStatusValues,
+  supplierBilling,
+  supplierBillingHolds,
+  supplierBillingLines,
+  supplierEnrollments,
+  uom,
+} from '@/db/schema';
+
+const otherLines = aliasedTable(supplierBillingLines, 'other_invoice_lines');
+const otherInvoices = aliasedTable(supplierBilling, 'other_invoices');
+
+export type HoldInvoiceFacts = {
+  id: string;
+  currencyCode: string;
+  exchangeRate: number;
+  priceTolerancePct: number;
+  qtyTolerancePct: number;
+  amountTolerance: bigint;
+};
+
+export type HoldLineFacts = {
+  supplierBillingLineId: string;
+  purchaseOrderItemId: string;
+  inventoryItemName: string | null;
+  uomSymbol: string | null;
+  invoicedQty: number;
+  freeQty: number;
+  invoicedPrimaryQty: number;
+  freePrimaryQty: number;
+  unitPrice: bigint;
+  poNumber: string;
+  poExchangeRate: number;
+  poUnitPrice: bigint;
+  poPrimaryUomQty: number;
+  poFreePrimaryQty: number;
+  poCancelledPrimaryQty: number;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+  hasScheme: boolean;
+  otherPostedInvoicedPrimaryQty: number;
+  lotNumber: string | null;
+  lotExpiryDate: string | null;
+  receivedDate: string | null;
+};
+
+export type PurchaseOrderBillingHoldRow = Pick<
+  SupplierBillingHold,
+  'id' | 'code' | 'detail' | 'blocksPayment' | 'supplierBillingId' | 'supplierBillingLineId'
+> & {
+  documentNumber: string;
+  invoiceStatus: SupplierBillingStatus;
+  purchaseOrderItemId: string | null;
+  lotNumber: string | null;
+};
+
+@Injectable()
+export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<typeof supplierBillingHolds> {
+  constructor(database: PrimaryDatabaseService) {
+    super(database, supplierBillingHolds);
+  }
+
+  // Returns every hold of an invoice, oldest first
+  findByInvoice(supplierBillingId: string): Promise<SupplierBillingHold[]> {
+    return this.findAllWithSelect<SupplierBillingHold>({
+      where: eq(supplierBillingHolds.supplierBillingId, supplierBillingId),
+      orderBy: [asc(supplierBillingHolds.createdAt)],
+    });
+  }
+
+  // Loads a hold of the given invoice
+  findOnInvoice(supplierBillingId: string, id: string): Promise<SupplierBillingHold | undefined> {
+    return this.findOne({ id, supplierBillingId });
+  }
+
+  // Loads the invoice's rate and currency with the tolerances of its supplier's enrollment at its site
+  async findInvoiceFacts(supplierBillingId: string): Promise<HoldInvoiceFacts | undefined> {
+    const [row] = await this.db
+      .select({
+        id: supplierBilling.id,
+        currencyCode: supplierBilling.currencyCode,
+        exchangeRate: supplierBilling.exchangeRate,
+        priceTolerancePct: sql<number>`coalesce(${supplierEnrollments.priceTolerancePct}, 0)`.mapWith(Number),
+        qtyTolerancePct: sql<number>`coalesce(${supplierEnrollments.qtyTolerancePct}, 0)`.mapWith(Number),
+        amountTolerance: sql<bigint>`coalesce(${supplierEnrollments.amountTolerance}, 0)`.mapWith(BigInt),
+      })
+      .from(supplierBilling)
+      .leftJoin(
+        supplierEnrollments,
+        and(
+          eq(supplierEnrollments.supplierId, supplierBilling.supplierId),
+          eq(supplierEnrollments.siteId, supplierBilling.siteId),
+        ),
+      )
+      .where(eq(supplierBilling.id, supplierBillingId))
+      .limit(1);
+    return row;
+  }
+
+  // Returns each item line of an invoice with its PO line's terms, what other posted invoices invoice of that PO line, and its receipt lot
+  async findLineFacts(supplierBillingId: string): Promise<HoldLineFacts[]> {
+    const otherPostedInvoiced = this.db
+      .select({ total: sql`coalesce(sum(${otherLines.invoicedPrimaryQty} + ${otherLines.freePrimaryQty}), 0)` })
+      .from(otherLines)
+      .innerJoin(otherInvoices, eq(otherInvoices.id, otherLines.supplierBillingId))
+      .where(
+        and(
+          eq(otherLines.purchaseOrderItemId, supplierBillingLines.purchaseOrderItemId),
+          eq(otherInvoices.status, SupplierBillingStatusValues.POSTED),
+          ne(otherLines.supplierBillingId, supplierBillingId),
+        ),
+      );
+    const rows = await this.db
+      .select({
+        supplierBillingLineId: supplierBillingLines.id,
+        purchaseOrderItemId: supplierBillingLines.purchaseOrderItemId,
+        inventoryItemName: inventoryItems.name,
+        uomSymbol: uom.symbol,
+        invoicedQty: supplierBillingLines.invoicedQty,
+        freeQty: supplierBillingLines.freeQty,
+        invoicedPrimaryQty: supplierBillingLines.invoicedPrimaryQty,
+        freePrimaryQty: supplierBillingLines.freePrimaryQty,
+        unitPrice: supplierBillingLines.unitPrice,
+        poNumber: purchaseOrders.poNumber,
+        poExchangeRate: purchaseOrders.exchangeRate,
+        poUnitPrice: purchaseOrderItems.unitPrice,
+        poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
+        poFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
+        poCancelledPrimaryQty: purchaseOrderItems.cancelledPrimaryQty,
+        schemeBuyQty: purchaseOrderItems.schemeBuyQty,
+        schemeFreeQty: purchaseOrderItems.schemeFreeQty,
+        hasScheme: purchaseOrderItems.hasScheme,
+        otherPostedInvoicedPrimaryQty: sql<number>`(${otherPostedInvoiced})`.mapWith(Number),
+        lotNumber: goodsReceiptLots.lotNumber,
+        lotExpiryDate: goodsReceiptLots.expiryDate,
+        receivedDate: goodsReceipts.receivedDate,
+      })
+      .from(supplierBillingLines)
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+      .leftJoin(inventoryItems, eq(inventoryItems.id, supplierBillingLines.inventoryItemId))
+      .leftJoin(uom, eq(uom.id, supplierBillingLines.uomId))
+      .leftJoin(goodsReceiptItems, eq(goodsReceiptItems.id, supplierBillingLines.goodsReceiptItemId))
+      .leftJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId))
+      .leftJoin(goodsReceiptLots, eq(goodsReceiptLots.id, supplierBillingLines.goodsReceiptLotId))
+      .where(
+        and(
+          eq(supplierBillingLines.supplierBillingId, supplierBillingId),
+          eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
+        ),
+      )
+      .orderBy(asc(supplierBillingLines.createdAt));
+    return rows as HoldLineFacts[];
+  }
+
+  // Inserts the given holds in one statement
+  async insertMany(rows: NewSupplierBillingHold[]): Promise<void> {
+    if (rows.length === 0) return;
+    await this.db.insert(supplierBillingHolds).values(rows);
+  }
+
+  // Counts an invoice's open holds that block its payment
+  countOpenBlocking(supplierBillingId: string): Promise<number> {
+    return this.count(
+      and(
+        eq(supplierBillingHolds.supplierBillingId, supplierBillingId),
+        eq(supplierBillingHolds.status, SupplierBillingHoldStatusValues.OPEN),
+        eq(supplierBillingHolds.blocksPayment, true),
+      ),
+    );
+  }
+
+  // Returns the open holds of a purchase order's live invoices on lines invoicing it, newest invoice first
+  findOpenForPurchaseOrder(purchaseOrderId: string): Promise<PurchaseOrderBillingHoldRow[]> {
+    return this.db
+      .select({
+        id: supplierBillingHolds.id,
+        code: supplierBillingHolds.code,
+        detail: supplierBillingHolds.detail,
+        blocksPayment: supplierBillingHolds.blocksPayment,
+        supplierBillingId: supplierBillingHolds.supplierBillingId,
+        supplierBillingLineId: supplierBillingHolds.supplierBillingLineId,
+        documentNumber: supplierBilling.documentNumber,
+        invoiceStatus: supplierBilling.status,
+        purchaseOrderItemId: supplierBillingLines.purchaseOrderItemId,
+        lotNumber: goodsReceiptLots.lotNumber,
+      })
+      .from(supplierBillingHolds)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingHolds.supplierBillingId))
+      .innerJoin(supplierBillingLines, eq(supplierBillingLines.id, supplierBillingHolds.supplierBillingLineId))
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
+      .leftJoin(goodsReceiptLots, eq(goodsReceiptLots.id, supplierBillingLines.goodsReceiptLotId))
+      .where(
+        and(
+          eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId),
+          eq(supplierBillingHolds.status, SupplierBillingHoldStatusValues.OPEN),
+          ne(supplierBilling.status, SupplierBillingStatusValues.CANCELLED),
+        ),
+      )
+      .orderBy(
+        desc(supplierBilling.documentDate),
+        desc(supplierBilling.createdAt),
+        asc(supplierBillingLines.createdAt),
+      );
+  }
+}

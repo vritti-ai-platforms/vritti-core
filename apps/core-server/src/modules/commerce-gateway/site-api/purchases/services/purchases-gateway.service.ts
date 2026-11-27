@@ -10,7 +10,7 @@ import type { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-p
 import type { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import type { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import type { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
-import type { CreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/create-purchase-supplier-invoice.dto';
+import type { CreatePurchaseSupplierBillingDto } from '@commerce/purchases/dto/request/create-purchase-supplier-billing.dto';
 import type { DirectReceiptOpenLinesQueryDto } from '@commerce/purchases/dto/request/direct-receipt-open-lines-query.dto';
 import type { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import type { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
@@ -27,7 +27,7 @@ import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/d
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
-import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import type { CreatedPurchaseSupplierBillingResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-billing-response.dto';
 import type { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import type {
   PurchaseActionsResponseDto,
@@ -140,21 +140,21 @@ export class PurchasesGatewayService {
   }
 
   // Drafts a supplier invoice for the received, uninvoiced goods of the supplier's POs invoiced on their own
-  createSupplierInvoice(
-    dto: CreatePurchaseSupplierInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
+  createSupplierBilling(
+    dto: CreatePurchaseSupplierBillingDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
     this.logger.log(
-      `site.purchases.supplierInvoices.create — supplierId: ${dto.supplierId}, invoice: ${dto.invoiceNumber}`,
+      `site.purchases.supplierBilling.create — supplierId: ${dto.supplierId}, invoice: ${dto.documentNumber}`,
     );
-    return this.nats.send('commerce', 'site.purchases.supplierInvoices.create', dto);
+    return this.nats.send('commerce', 'site.purchases.supplierBilling.create', dto);
   }
 
   // Drafts a Receive with Invoice: the inbound deliveries, goods receipts and supplier invoice of the supplier's invoice
   createReceiveWithInvoice(
     dto: ReceiveWithInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
     this.logger.log(
-      `site.purchases.receiveWithInvoices.create — supplierId: ${dto.supplierId}, invoice: ${dto.invoiceNumber}, lines: ${dto.lines.length}`,
+      `site.purchases.receiveWithInvoices.create — supplierId: ${dto.supplierId}, invoice: ${dto.documentNumber}, lines: ${dto.lines.length}`,
     );
     return this.nats.send('commerce', 'site.purchases.receiveWithInvoices.create', dto);
   }

@@ -19,9 +19,9 @@ import type {
   CreatedPurchase,
   CreatedPurchaseItems,
   CreatedPurchaseRecord,
-  CreatedPurchaseSupplierInvoice,
+  CreatedPurchaseSupplierBilling,
   CreatePurchasePayload,
-  CreatePurchaseSupplierInvoicePayload,
+  CreatePurchaseSupplierBillingPayload,
   DisablePurchaseQuotationsPayload,
   EnablePurchaseQuotationsPayload,
   OrderListedPurchaseItemsPayload,
@@ -329,11 +329,11 @@ export function createDirectReceipt(data: CreateDirectReceiptPayload): Promise<C
 }
 
 // Drafts a supplier invoice of the supplier's posted receipts on POs invoiced on their own
-export function createPurchaseSupplierInvoice(
-  data: CreatePurchaseSupplierInvoicePayload,
-): Promise<CreateResponse<CreatedPurchaseSupplierInvoice>> {
+export function createPurchaseSupplierBilling(
+  data: CreatePurchaseSupplierBillingPayload,
+): Promise<CreateResponse<CreatedPurchaseSupplierBilling>> {
   return axios
-    .post<CreateResponse<CreatedPurchaseSupplierInvoice>>(`${BASE}/supplier-invoices`, data)
+    .post<CreateResponse<CreatedPurchaseSupplierBilling>>(`${BASE}/supplier-billing`, data)
     .then((r) => r.data);
 }
 

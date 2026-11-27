@@ -1,7 +1,7 @@
 import type { SelectFilterProps, SelectProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { ComponentType } from 'react';
-import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
 import type {
   PurchaseOrderPermissions,
@@ -41,17 +41,17 @@ export interface PurchaseOrderSuppliersBinding {
   Filter: ComponentType<DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }>;
 }
 
-export interface PurchaseOrderInvoicesBinding {
+export interface PurchaseOrderBillingBinding {
   permission: string;
   Tab: ComponentType<{ purchaseOrder: PurchaseOrderDetail }>;
-  invoicePath: SupplierInvoicePath;
+  invoicePath: SupplierBillingPath;
 }
 
 export interface PurchaseOrdersBinding {
   permissions: PurchaseOrderPermissions;
   spansSites: boolean;
   suppliers: PurchaseOrderSuppliersBinding;
-  invoices?: PurchaseOrderInvoicesBinding;
+  invoices?: PurchaseOrderBillingBinding;
 
   tableKey: readonly unknown[];
   tableSlug: string;

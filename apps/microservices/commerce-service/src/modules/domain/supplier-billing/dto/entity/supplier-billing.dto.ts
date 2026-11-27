@@ -1,0 +1,117 @@
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import {
+  type SupplierBillingDocumentType,
+  type SupplierBillingPaymentStatus,
+  type SupplierBillingSource,
+  SupplierBillingSourceValues,
+  type SupplierBillingStatus,
+  SupplierBillingStatusValues,
+} from '@/db/schema';
+import type { SupplierBillingPurchaseRef, SupplierBillingRow } from '../../repositories/supplier-billing.repository';
+import type { SupplierBillingHoldDto } from './supplier-billing-hold.dto';
+import type { SupplierBillingLineDto } from './supplier-billing-line.dto';
+
+export class SupplierBillingDto {
+  id: string;
+  legalEntityId: string;
+  siteId: string;
+  supplierId: string;
+  supplierName: string;
+  poNumbers: string[];
+  purchases: SupplierBillingPurchaseRef[];
+  isReceiveWithInvoice: boolean;
+  documentType: SupplierBillingDocumentType;
+  correctsBillingId: string | null;
+  settlesBillingId: string | null;
+  purchaseOrderId: string | null;
+  documentNumber: string;
+  documentDate: string;
+  taxDate: string;
+  source: SupplierBillingSource;
+  currencyCode: string;
+  exchangeRate: number;
+  paymentTermId: string;
+  paymentTermName: string | null;
+  dueDate: string;
+  status: SupplierBillingStatus;
+  paymentStatus: SupplierBillingPaymentStatus;
+  subtotal: CurrencyAmountDto;
+  discountAmount: CurrencyAmountDto;
+  taxAmount: CurrencyAmountDto;
+  totalAmount: CurrencyAmountDto;
+  openHoldCount: number;
+  lineCount: number;
+  notes: string | null;
+  postedAt: string | null;
+  isPayable: boolean;
+  canEdit: boolean;
+  canPost: boolean;
+  canCancel: boolean;
+  canDelete: boolean;
+  createdAt: string;
+  updatedAt: string;
+
+  // Shapes an invoice header; it is payable once posted, with no open blocking hold and the supplier's payments not blocked
+  static from(row: SupplierBillingRow): SupplierBillingDto {
+    const dto = new SupplierBillingDto();
+    const isDraft = row.status === SupplierBillingStatusValues.DRAFT;
+    const isCancelled = row.status === SupplierBillingStatusValues.CANCELLED;
+    dto.id = row.id;
+    dto.legalEntityId = row.legalEntityId;
+    dto.siteId = row.siteId;
+    dto.supplierId = row.supplierId;
+    dto.supplierName = row.supplierName ?? '';
+    dto.poNumbers = row.poNumbers;
+    dto.purchases = row.purchases;
+    dto.isReceiveWithInvoice = row.isReceiveWithInvoice;
+    dto.documentType = row.documentType;
+    dto.correctsBillingId = row.correctsBillingId;
+    dto.settlesBillingId = row.settlesBillingId;
+    dto.purchaseOrderId = row.purchaseOrderId;
+    dto.documentNumber = row.documentNumber;
+    dto.documentDate = row.documentDate;
+    dto.taxDate = row.taxDate;
+    dto.source = row.source;
+    dto.currencyCode = row.currencyCode;
+    dto.exchangeRate = row.exchangeRate;
+    dto.paymentTermId = row.paymentTermId;
+    dto.paymentTermName = row.paymentTermName;
+    dto.dueDate = row.dueDate;
+    dto.status = row.status;
+    dto.paymentStatus = row.paymentStatus;
+    dto.subtotal = CurrencyAmountDto.from(row.subtotal, row.currencyCode);
+    dto.discountAmount = CurrencyAmountDto.from(row.discountAmount, row.currencyCode);
+    dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, row.currencyCode);
+    dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
+    dto.openHoldCount = row.openHoldCount;
+    dto.lineCount = row.lineCount;
+    dto.notes = row.notes;
+    dto.postedAt = row.postedAt?.toISOString() ?? null;
+    dto.isPayable =
+      row.status === SupplierBillingStatusValues.POSTED && row.openHoldCount === 0 && !row.isSupplierPaymentBlocked;
+    dto.canEdit = !isCancelled;
+    dto.canPost = isDraft && row.lineCount > 0;
+    const isSelfInvoiceDraft = isDraft && row.source === SupplierBillingSourceValues.SELF_INVOICED;
+    dto.canCancel = !isCancelled && !isSelfInvoiceDraft;
+    dto.canDelete = isDraft && !isSelfInvoiceDraft;
+    dto.createdAt = row.createdAt.toISOString();
+    dto.updatedAt = row.updatedAt.toISOString();
+    return dto;
+  }
+}
+
+export class SupplierBillingDetailDto extends SupplierBillingDto {
+  lines: SupplierBillingLineDto[];
+  holds: SupplierBillingHoldDto[];
+
+  static fromDetail(
+    row: SupplierBillingRow,
+    lines: SupplierBillingLineDto[],
+    holds: SupplierBillingHoldDto[],
+  ): SupplierBillingDetailDto {
+    const dto = Object.assign(new SupplierBillingDetailDto(), SupplierBillingDto.from(row));
+    dto.lines = lines;
+    dto.holds = holds;
+    return dto;
+  }
+}

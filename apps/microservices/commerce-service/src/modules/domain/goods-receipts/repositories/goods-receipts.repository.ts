@@ -9,6 +9,7 @@ import {
   getColumns,
   ilike,
   inArray,
+  ne,
   notExists,
   or,
   type SQL,
@@ -30,7 +31,11 @@ import {
   parties,
   purchaseOrderItems,
   purchaseOrders,
-  supplierInvoiceLines,
+  SupplierBillingSourceValues,
+  type SupplierBillingStatus,
+  SupplierBillingStatusValues,
+  supplierBilling,
+  supplierBillingLines,
   suppliers,
 } from '@/db/schema';
 
@@ -38,11 +43,18 @@ export type GoodsReceiptCounts = {
   itemCount: number;
 };
 
+export type GoodsReceiptSelfInvoiceRef = {
+  id: string;
+  documentNumber: string;
+  status: SupplierBillingStatus;
+};
+
 export type GoodsReceiptRow = GoodsReceipt &
   GoodsReceiptCounts & {
     supplierName: string | null;
     purchases: PurchaseRef[];
     receiveWithInvoiceInvoiceId: string | null;
+    selfInvoices: GoodsReceiptSelfInvoiceRef[];
     deliveryNumber: string;
     deliverySource: InboundDeliverySource;
     carrier: string | null;
@@ -168,17 +180,36 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, goodsReceiptItems.purchaseOrderItemId))
       .where(ownItems);
     const receiveWithInvoiceInvoice = this.db
-      .select({ id: supplierInvoiceLines.supplierInvoiceId })
-      .from(supplierInvoiceLines)
-      .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.id, supplierInvoiceLines.goodsReceiptItemId))
-      .where(and(ownItems, eq(inboundDeliveries.source, InboundDeliverySourceValues.SUPPLIER_INVOICE)))
+      .select({ id: supplierBillingLines.supplierBillingId })
+      .from(supplierBillingLines)
+      .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.id, supplierBillingLines.goodsReceiptItemId))
+      .where(and(ownItems, eq(inboundDeliveries.source, InboundDeliverySourceValues.SUPPLIER_BILLING)))
       .limit(1);
+    const selfInvoices = this.db
+      .select({
+        refs: sql`json_agg(json_build_object('id', ${supplierBilling.id}, 'documentNumber', ${supplierBilling.documentNumber}, 'status', ${supplierBilling.status}) order by ${supplierBilling.documentNumber})`,
+      })
+      .from(supplierBilling)
+      .where(
+        and(
+          eq(supplierBilling.source, SupplierBillingSourceValues.SELF_INVOICED),
+          ne(supplierBilling.status, SupplierBillingStatusValues.CANCELLED),
+          exists(
+            this.db
+              .select({ id: supplierBillingLines.id })
+              .from(supplierBillingLines)
+              .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.id, supplierBillingLines.goodsReceiptItemId))
+              .where(and(ownItems, eq(supplierBillingLines.supplierBillingId, supplierBilling.id))),
+          ),
+        ),
+      );
 
     return {
       ...getColumns(goodsReceipts),
       supplierName: parties.displayName,
       purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
       receiveWithInvoiceInvoiceId: sql<string | null>`(${receiveWithInvoiceInvoice})`,
+      selfInvoices: sql<GoodsReceiptSelfInvoiceRef[]>`coalesce((${selfInvoices}), '[]'::json)`,
       deliveryNumber: inboundDeliveries.deliveryNumber,
       deliverySource: inboundDeliveries.source,
       carrier: inboundDeliveries.carrier,

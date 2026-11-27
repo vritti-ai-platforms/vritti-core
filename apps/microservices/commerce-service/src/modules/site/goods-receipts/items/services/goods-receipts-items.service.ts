@@ -66,7 +66,7 @@ export class GoodsReceiptsItemsService {
 
   // Rejects a change to a Receive with Invoice receipt, which is edited with its supplier invoice (409)
   private assertNotReceiveWithInvoice(receipt: GoodsReceiptRow): void {
-    if (receipt.deliverySource !== InboundDeliverySourceValues.SUPPLIER_INVOICE) return;
+    if (receipt.deliverySource !== InboundDeliverySourceValues.SUPPLIER_BILLING) return;
     this.purchasesRepository.rejectChangeOutside(
       `Goods receipt "${receipt.grNumber}"`,
       'its supplier invoice in Receive with Invoice',

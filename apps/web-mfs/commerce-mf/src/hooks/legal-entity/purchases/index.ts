@@ -22,7 +22,7 @@ export { useChangePurchaseNotes } from './useChangePurchaseNotes';
 export { useClosePurchase } from './useClosePurchase';
 export { useCreateDirectReceipt } from './useCreateDirectReceipt';
 export { useCreatePurchase } from './useCreatePurchase';
-export { useCreatePurchaseSupplierInvoice } from './useCreatePurchaseSupplierInvoice';
+export { useCreatePurchaseSupplierBilling } from './useCreatePurchaseSupplierBilling';
 export { useCreateReceiveWithInvoice } from './useCreateReceiveWithInvoice';
 export { useDeletePurchase } from './useDeletePurchase';
 export { useDirectReceiptOpenLines } from './useDirectReceiptOpenLines';

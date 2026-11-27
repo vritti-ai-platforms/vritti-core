@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
-import { SupplierInvoiceDetailSkeleton } from '@/components/supplier-invoices/SupplierInvoiceDetailSkeleton';
+import { SupplierBillingDetailSkeleton } from '@/components/supplier-billing/SupplierBillingDetailSkeleton';
 import { SupplierEnrollmentDetailSkeleton } from '@/components/suppliers/SupplierEnrollmentDetailSkeleton';
 import { SupplierQuotationPageSkeleton } from '@/components/suppliers/tabs/quotations/SupplierQuotationPageSkeleton';
 import { SupplierSiteItemDetailSkeleton } from '@/components/suppliers/tabs/site-items/SupplierSiteItemDetailSkeleton';
 import { SupplierDetailPage } from './SupplierDetailPage';
 import { SuppliersPage } from './SuppliersPage';
-import { SupplierInvoicePage } from './tabs/invoices/SupplierInvoicePage';
+import { SupplierBillingPage } from './tabs/billing/SupplierBillingPage';
 import { SupplierQuotationPage } from './tabs/quotations/SupplierQuotationPage';
 import { SupplierSiteItemDetailPage } from './tabs/site-items/SupplierSiteItemDetailPage';
 
@@ -29,10 +29,10 @@ const routes: RouteObject[] = [
     ),
   },
   {
-    path: ':supplierSlug/invoices/:invoiceSlug',
+    path: ':supplierSlug/billing/:invoiceSlug',
     element: (
-      <Suspense fallback={<SupplierInvoiceDetailSkeleton />}>
-        <SupplierInvoicePage />
+      <Suspense fallback={<SupplierBillingDetailSkeleton />}>
+        <SupplierBillingPage />
       </Suspense>
     ),
   },

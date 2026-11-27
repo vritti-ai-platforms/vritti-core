@@ -37,8 +37,8 @@ import {
   useUpdatePurchaseOrderTaxDate,
 } from '@/hooks/site/purchase-orders';
 import { EnrolledSiteSupplierSelector, SiteSupplierFilter } from '@/selectors/site-supplier';
-import { invoicesBinding } from './invoicesBinding';
-import { InvoicesTab } from './tabs/InvoicesTab';
+import { billingBinding } from './billingBinding';
+import { BillingTab } from './tabs/BillingTab';
 
 // The session site's purchase orders; the site also enters the supplier's invoices from each order
 export const binding: PurchaseOrdersBinding = {
@@ -46,9 +46,9 @@ export const binding: PurchaseOrdersBinding = {
   spansSites: false,
   suppliers: { Selector: EnrolledSiteSupplierSelector, Filter: SiteSupplierFilter },
   invoices: {
-    permission: SITE_PURCHASE_ORDERS.invoices.view,
-    Tab: InvoicesTab,
-    invoicePath: invoicesBinding.invoicePath,
+    permission: SITE_PURCHASE_ORDERS.billing.view,
+    Tab: BillingTab,
+    invoicePath: billingBinding.invoicePath,
   },
 
   tableKey: PURCHASE_ORDERS_TABLE_KEY,

@@ -33,9 +33,9 @@ import {
   purchaseOrderScheduleLines,
   purchaseOrders,
   SiteItemStatusValues,
-  SupplierInvoiceStatusValues,
-  supplierInvoiceLines,
-  supplierInvoices,
+  SupplierBillingStatusValues,
+  supplierBilling,
+  supplierBillingLines,
   uom,
 } from '@/db/schema';
 
@@ -288,13 +288,13 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
         ),
       );
     const postedInvoiceLine = this.db
-      .select({ id: supplierInvoiceLines.id })
-      .from(supplierInvoiceLines)
-      .innerJoin(supplierInvoices, eq(supplierInvoices.id, supplierInvoiceLines.supplierInvoiceId))
+      .select({ id: supplierBillingLines.id })
+      .from(supplierBillingLines)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
       .where(
         and(
-          eq(supplierInvoiceLines.purchaseOrderItemId, purchaseOrderItems.id),
-          eq(supplierInvoices.status, SupplierInvoiceStatusValues.POSTED),
+          eq(supplierBillingLines.purchaseOrderItemId, purchaseOrderItems.id),
+          eq(supplierBilling.status, SupplierBillingStatusValues.POSTED),
         ),
       );
     return or(exists(postedReceiptItem), exists(postedInvoiceLine)) as SQL;

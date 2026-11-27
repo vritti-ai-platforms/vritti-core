@@ -21,7 +21,7 @@ export class LePurchasesReceiveWithInvoicesController {
   create(
     @Payload() dto: LeReceiveWithInvoiceDto,
     @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<CreateResponseDto<{ supplierInvoiceId: string }>> {
+  ): Promise<CreateResponseDto<{ supplierBillingId: string }>> {
     this.logger.log(`le.purchases.receiveWithInvoices.create — site: ${dto.siteId}, supplier: ${dto.supplierId}`);
     const { siteId, ...receiveWithInvoice } = dto;
     return this.service.create(receiveWithInvoice, { siteId, leCurrencyCode: headers.leCurrencyCode });

@@ -17,9 +17,9 @@ import {
   purchaseOrderScheduleLines,
   purchaseQuotationChanges,
   purchases,
-  SupplierInvoiceStatusValues,
-  supplierInvoiceLines,
-  supplierInvoices,
+  SupplierBillingStatusValues,
+  supplierBilling,
+  supplierBillingLines,
 } from '@/db/schema';
 import { PurchaseStatusLabels } from '../dto/entity/purchase.dto';
 
@@ -264,12 +264,12 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
       );
     const draftInvoice = this.db
       .select({ one: sql`1` })
-      .from(supplierInvoiceLines)
-      .innerJoin(supplierInvoices, eq(supplierInvoices.id, supplierInvoiceLines.supplierInvoiceId))
+      .from(supplierBillingLines)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
       .where(
         and(
-          eq(supplierInvoices.status, SupplierInvoiceStatusValues.DRAFT),
-          inArray(supplierInvoiceLines.purchaseOrderItemId, scheduledLines),
+          eq(supplierBilling.status, SupplierBillingStatusValues.DRAFT),
+          inArray(supplierBillingLines.purchaseOrderItemId, scheduledLines),
         ),
       );
     return sql<boolean>`(exists (${draftReceipt}) or exists (${draftInvoice}))`;

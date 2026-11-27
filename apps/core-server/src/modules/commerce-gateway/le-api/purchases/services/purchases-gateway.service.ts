@@ -13,7 +13,7 @@ import type { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/reque
 import type { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import type { LeCreateDirectReceiptDto } from '@commerce/purchases/dto/request/le-create-direct-receipt.dto';
 import type { LeCreatePurchaseDto } from '@commerce/purchases/dto/request/le-create-purchase.dto';
-import type { LeCreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/le-create-purchase-supplier-invoice.dto';
+import type { LeCreatePurchaseSupplierBillingDto } from '@commerce/purchases/dto/request/le-create-purchase-supplier-billing.dto';
 import type { LeCreateReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-create-receive-with-invoice.dto';
 import type { LeReceiveWithInvoiceDto } from '@commerce/purchases/dto/request/le-receive-with-invoice.dto';
 import type { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
@@ -29,7 +29,7 @@ import type { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/d
 import type { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import type { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import type { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
-import type { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import type { CreatedPurchaseSupplierBillingResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-billing-response.dto';
 import type { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import type {
   PurchaseActionsResponseDto,
@@ -149,21 +149,21 @@ export class LePurchasesGatewayService {
 
   // Drafts a supplier invoice for the received, uninvoiced goods of the supplier's POs invoiced on their own at one of the legal
   // entity's sites
-  createSupplierInvoice(
-    dto: LeCreatePurchaseSupplierInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
+  createSupplierBilling(
+    dto: LeCreatePurchaseSupplierBillingDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
     this.logger.log(
-      `le.purchases.supplierInvoices.create — site: ${dto.siteId}, supplierId: ${dto.supplierId}, invoice: ${dto.invoiceNumber}`,
+      `le.purchases.supplierBilling.create — site: ${dto.siteId}, supplierId: ${dto.supplierId}, invoice: ${dto.documentNumber}`,
     );
-    return this.nats.send('commerce', 'le.purchases.supplierInvoices.create', dto);
+    return this.nats.send('commerce', 'le.purchases.supplierBilling.create', dto);
   }
 
   // Drafts a Receive with Invoice at one of the legal entity's sites: the inbound deliveries, goods receipts and supplier invoice it records
   createReceiveWithInvoice(
     dto: LeCreateReceiveWithInvoiceDto,
-  ): Promise<CreateResponseDto<CreatedPurchaseSupplierInvoiceResponseDto>> {
+  ): Promise<CreateResponseDto<CreatedPurchaseSupplierBillingResponseDto>> {
     this.logger.log(
-      `le.purchases.receiveWithInvoices.create — site: ${dto.siteId}, supplierId: ${dto.supplierId}, invoice: ${dto.invoiceNumber}, lines: ${dto.lines.length}`,
+      `le.purchases.receiveWithInvoices.create — site: ${dto.siteId}, supplierId: ${dto.supplierId}, invoice: ${dto.documentNumber}, lines: ${dto.lines.length}`,
     );
     return this.nats.send('commerce', 'le.purchases.receiveWithInvoices.create', dto);
   }

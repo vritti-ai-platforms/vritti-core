@@ -146,8 +146,8 @@ export const SupplierEnrollmentDetail: React.FC<SupplierEnrollmentDetailProps> =
           ...(binding.invoices
             ? [
                 {
-                  value: 'invoices',
-                  label: 'Invoices',
+                  value: 'billing',
+                  label: 'Billing',
                   count: counts?.invoiceCount,
                   countLoading: countsLoading,
                   permission: binding.invoices.permission,

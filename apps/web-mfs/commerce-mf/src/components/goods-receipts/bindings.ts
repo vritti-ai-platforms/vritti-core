@@ -1,3 +1,4 @@
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type {
   GoodsReceiptPermissions,
   UseAddGoodsReceiptLine,
@@ -32,6 +33,8 @@ export interface GoodsReceiptsBinding {
   permissions: GoodsReceiptPermissions;
   mrpEditPermission: string;
   spansSites: boolean;
+  // Where a receipt's self-invoice opens, from the workspace root
+  selfInvoicePath: SupplierBillingPath;
 
   tableKey: readonly unknown[];
   tableSlug: string;

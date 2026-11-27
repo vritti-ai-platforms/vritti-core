@@ -1,6 +1,6 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
-  PurchaseOrderInvoiceStatus,
+  PurchaseOrderBillingStatus,
   PurchaseOrderReceiptStatus,
   PurchaseOrderStatus,
   PurchaseRef,
@@ -17,7 +17,7 @@ export class PurchaseOrderDto {
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
   paymentTermId: string;
   purchases: PurchaseRef[];
   currencyCode: string;

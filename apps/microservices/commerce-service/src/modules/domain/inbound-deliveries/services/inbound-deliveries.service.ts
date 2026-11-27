@@ -114,7 +114,7 @@ export class InboundDeliveriesDomainService {
   // without lines yet, in the caller's transaction
   createBehindReceipt(
     draft: OrderDeliveryDraft,
-    source: typeof InboundDeliverySourceValues.GOODS_RECEIPT | typeof InboundDeliverySourceValues.SUPPLIER_INVOICE,
+    source: typeof InboundDeliverySourceValues.GOODS_RECEIPT | typeof InboundDeliverySourceValues.SUPPLIER_BILLING,
   ): Promise<InboundDelivery> {
     return this.createAtSite(draft, source);
   }

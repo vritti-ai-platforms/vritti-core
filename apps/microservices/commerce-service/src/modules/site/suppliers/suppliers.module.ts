@@ -4,8 +4,8 @@ import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.mo
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
+import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
-import { SupplierInvoicesDomainModule } from '@domain/supplier-invoices/supplier-invoices.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
@@ -15,12 +15,13 @@ import { Module } from '@nestjs/common';
 import { LeSuppliersModule } from '@/modules/legal-entity/suppliers/suppliers.module';
 import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/purchase-progress.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
-import { SiteSupplierInvoiceHoldsController } from './invoices/holds/site-supplier-invoice-holds.controller';
-import { SupplierInvoiceLinesService } from './invoices/lines/services/supplier-invoice-lines.service';
-import { SiteSupplierInvoiceLinesController } from './invoices/lines/site-supplier-invoice-lines.controller';
-import { SupplierInvoiceRecostingService } from './invoices/root/services/supplier-invoice-recosting.service';
-import { SupplierInvoicesService } from './invoices/root/services/supplier-invoices.service';
-import { SiteSupplierInvoicesController } from './invoices/root/site-supplier-invoices.controller';
+import { SiteSupplierBillingHoldsController } from './billing/holds/site-supplier-billing-holds.controller';
+import { SupplierBillingLinesService } from './billing/lines/services/supplier-billing-lines.service';
+import { SiteSupplierBillingLinesController } from './billing/lines/site-supplier-billing-lines.controller';
+import { SupplierBillingService } from './billing/root/services/supplier-billing.service';
+import { SupplierBillingRecostingService } from './billing/root/services/supplier-billing-recosting.service';
+import { SiteSupplierBillingController } from './billing/root/site-supplier-billing.controller';
+import { SelfBillingService } from './billing/self-billing/services/self-billing.service';
 import { SiteSupplierQuotationsService } from './quotations/services/site-supplier-quotations.service';
 import { SiteSupplierQuotationsController } from './quotations/site-supplier-quotations.controller';
 import { SiteSuppliersService } from './root/services/site-suppliers.service';
@@ -36,7 +37,7 @@ import { SiteSupplierSiteItemsController } from './site-items/root/site-supplier
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
     SupplierQuotationsDomainModule,
-    SupplierInvoicesDomainModule,
+    SupplierBillingDomainModule,
     PaymentTermsDomainModule,
     PaymentTermRulesDomainModule,
     PurchaseOrdersDomainModule,
@@ -53,11 +54,12 @@ import { SiteSupplierSiteItemsController } from './site-items/root/site-supplier
     SiteSupplierSiteItemsController,
     SiteSupplierSiteItemPricesController,
     SiteSupplierQuotationsController,
-    SiteSupplierInvoicesController,
-    SiteSupplierInvoiceLinesController,
-    SiteSupplierInvoiceHoldsController,
+    SiteSupplierBillingController,
+    SiteSupplierBillingLinesController,
+    SiteSupplierBillingHoldsController,
   ],
   providers: [
+    SelfBillingService,
     // Root
     SiteSuppliersService,
     // Site item prices
@@ -65,11 +67,11 @@ import { SiteSupplierSiteItemsController } from './site-items/root/site-supplier
     // Quotations
     SiteSupplierQuotationsService,
     // Invoices
-    SupplierInvoicesService,
-    SupplierInvoiceRecostingService,
+    SupplierBillingService,
+    SupplierBillingRecostingService,
     // Invoice lines
-    SupplierInvoiceLinesService,
+    SupplierBillingLinesService,
   ],
-  exports: [SupplierInvoicesService, SupplierInvoiceLinesService],
+  exports: [SupplierBillingService, SupplierBillingLinesService, SelfBillingService],
 })
 export class SiteSuppliersModule {}

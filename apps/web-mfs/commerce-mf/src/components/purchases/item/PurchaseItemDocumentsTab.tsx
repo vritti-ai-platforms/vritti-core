@@ -15,8 +15,8 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PurchaseOrderStatusBadge } from '@/components/purchase-orders/PurchaseOrderStatusBadge';
-import { SupplierInvoiceStatusBadge } from '@/components/supplier-invoices/SupplierInvoiceStatusBadge';
-import type { SupplierInvoicePath } from '@/components/supplier-invoices/types';
+import { SupplierBillingStatusBadge } from '@/components/supplier-billing/SupplierBillingStatusBadge';
+import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import { goodsReceiptStatusConfig } from '@/schemas/goods-receipts';
 import { inboundDeliveryStatusConfig } from '@/schemas/inbound-deliveries';
 import {
@@ -54,13 +54,13 @@ const DocumentStatusBadge = ({ document }: { document: PurchaseItemDocument }) =
           {goodsReceiptStatusConfig[document.status].label}
         </Badge>
       );
-    case PurchaseItemDocumentTypeValues.SUPPLIER_INVOICE:
-      return <SupplierInvoiceStatusBadge status={document.status} />;
+    case PurchaseItemDocumentTypeValues.SUPPLIER_BILLING:
+      return <SupplierBillingStatusBadge status={document.status} />;
   }
 };
 
 // Where a document opens, from the workspace root
-function documentPath(document: PurchaseItemDocument, workspace: string, invoicePath: SupplierInvoicePath): string {
+function documentPath(document: PurchaseItemDocument, workspace: string, invoicePath: SupplierBillingPath): string {
   const { documentId: id, documentNumber } = document;
   switch (document.type) {
     case PurchaseItemDocumentTypeValues.PURCHASE_ORDER:
@@ -69,10 +69,10 @@ function documentPath(document: PurchaseItemDocument, workspace: string, invoice
       return inboundDeliveryPath(workspace, { id, deliveryNumber: documentNumber });
     case PurchaseItemDocumentTypeValues.GOODS_RECEIPT:
       return goodsReceiptPath(workspace, { id, grNumber: documentNumber });
-    case PurchaseItemDocumentTypeValues.SUPPLIER_INVOICE:
+    case PurchaseItemDocumentTypeValues.SUPPLIER_BILLING:
       return `${workspace}/${invoicePath({
         id,
-        invoiceNumber: documentNumber,
+        documentNumber: documentNumber,
         supplierId: document.supplierId,
         supplierName: document.supplierName,
       })}`;

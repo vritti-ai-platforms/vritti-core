@@ -1,9 +1,24 @@
 import { INBOUND_DELIVERY_SOURCES } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
+import {
+  SUPPLIER_BILLING_STATUSES,
+  type SupplierBillingStatus,
+} from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const GOODS_RECEIPT_STATUSES = ['DRAFT', 'POSTED'] as const;
 export type GoodsReceiptStatus = (typeof GOODS_RECEIPT_STATUSES)[number];
+
+export class GoodsReceiptSelfInvoiceResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ description: 'Our self-invoice number' })
+  documentNumber: string;
+
+  @ApiProperty({ enum: SUPPLIER_BILLING_STATUSES })
+  status: SupplierBillingStatus;
+}
 
 export class GoodsReceiptResponseDto {
   @ApiProperty({ description: 'Goods receipt ID' })
@@ -38,6 +53,12 @@ export class GoodsReceiptResponseDto {
   })
   receiveWithInvoiceInvoiceId: string | null;
 
+  @ApiProperty({
+    type: [GoodsReceiptSelfInvoiceResponseDto],
+    description: 'Our self-invoices billing what the receipt took in on self-invoiced orders, cancelled ones left out',
+  })
+  selfInvoices: GoodsReceiptSelfInvoiceResponseDto[];
+
   @ApiProperty({ description: 'Receipt status', enum: GOODS_RECEIPT_STATUSES })
   status: string;
 
@@ -57,7 +78,7 @@ export class GoodsReceiptResponseDto {
 
   @ApiProperty({
     description:
-      'Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_INVOICE when a Purchase created it',
+      'Source of the delivery received: ANNOUNCED for every manual receipt; GOODS_RECEIPT or SUPPLIER_BILLING when a Purchase created it',
     enum: INBOUND_DELIVERY_SOURCES,
   })
   deliverySource: string;

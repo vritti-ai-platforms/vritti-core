@@ -23,7 +23,7 @@ import {
   useClosePurchase,
   useCreateDirectReceipt,
   useCreatePurchase,
-  useCreatePurchaseSupplierInvoice,
+  useCreatePurchaseSupplierBilling,
   useCreateReceiveWithInvoice,
   useDeletePurchase,
   useDirectReceiptOpenLines,
@@ -82,7 +82,7 @@ export const binding: PurchasesBinding = {
         quotationNumber ? buildSlug(quotationNumber, quotationId) : quotationId
       }`,
   },
-  invoicePath: (invoice) => `supplier-invoices/${buildSlug(invoice.invoiceNumber, invoice.id)}`,
+  invoicePath: (invoice) => `supplier-billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   mrpEditPermission: LE_INVENTORY_ITEMS.mrp.edit,
   locationParams: (siteId) => ({ atSiteId: siteId }),
 
@@ -148,7 +148,7 @@ export const binding: PurchasesBinding = {
   useReleaseItems: useReleasePurchaseItems,
   useUnreleaseItems: useUnreleasePurchaseItems,
 
-  useCreateSupplierInvoice: useCreatePurchaseSupplierInvoice,
+  useCreateSupplierBilling: useCreatePurchaseSupplierBilling,
   receiveWithInvoices: {
     useOpenLines: useReceiveWithInvoiceOpenLines,
     useReceiveWithInvoice,

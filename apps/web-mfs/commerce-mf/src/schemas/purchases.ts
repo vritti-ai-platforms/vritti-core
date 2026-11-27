@@ -18,13 +18,13 @@ import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
 import type { SiteStockData, SiteStockTableItemData } from './inventory-items';
 import {
   enforceSchemeRatio,
-  type PurchaseOrderInvoiceStatus,
+  type PurchaseOrderBillingStatus,
   type PurchaseOrderReceiptStatus,
   type PurchaseOrderStatus,
   poSchemeShape,
 } from './purchase-orders';
 import type { SiteItemStatus } from './site-items';
-import type { SupplierInvoiceStatus } from './supplier-invoices';
+import type { SupplierBillingStatus } from './supplier-billing';
 
 export const PurchaseSummaryValues = {
   NOT_STARTED: 'NOT_STARTED',
@@ -451,7 +451,7 @@ export interface PurchaseSupplierPurchaseOrder {
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
-  invoiceStatus: PurchaseOrderInvoiceStatus;
+  invoiceStatus: PurchaseOrderBillingStatus;
   currencyCode: CurrencyCode;
 }
 
@@ -471,10 +471,10 @@ export interface PurchaseSupplierReceipt {
   receivedDate: string;
 }
 
-export interface PurchaseSupplierInvoice {
+export interface PurchaseSupplierBilling {
   id: string;
-  invoiceNumber: string;
-  status: SupplierInvoiceStatus;
+  documentNumber: string;
+  status: SupplierBillingStatus;
   openHoldCount: number;
   isReceiveWithInvoice: boolean;
 }
@@ -483,7 +483,7 @@ export interface PurchaseSupplierDocumentList {
   purchaseOrders: PurchaseSupplierPurchaseOrder[];
   deliveries: PurchaseSupplierDelivery[];
   receipts: PurchaseSupplierReceipt[];
-  invoices: PurchaseSupplierInvoice[];
+  invoices: PurchaseSupplierBilling[];
 }
 
 export interface PurchaseRef {
@@ -601,7 +601,7 @@ export const PurchaseItemDocumentTypeValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING',
 } as const;
 export type PurchaseItemDocumentType =
   (typeof PurchaseItemDocumentTypeValues)[keyof typeof PurchaseItemDocumentTypeValues];
@@ -610,7 +610,7 @@ export const purchaseItemDocumentTypeConfig: Record<PurchaseItemDocumentType, { 
   [PurchaseItemDocumentTypeValues.PURCHASE_ORDER]: { label: 'Purchase Order' },
   [PurchaseItemDocumentTypeValues.INBOUND_DELIVERY]: { label: 'Inbound Delivery' },
   [PurchaseItemDocumentTypeValues.GOODS_RECEIPT]: { label: 'Goods Receipt' },
-  [PurchaseItemDocumentTypeValues.SUPPLIER_INVOICE]: { label: 'Supplier Invoice' },
+  [PurchaseItemDocumentTypeValues.SUPPLIER_BILLING]: { label: 'Supplier Invoice' },
 };
 
 export const purchaseItemDocumentTypeOptions = Object.values(PurchaseItemDocumentTypeValues).map((value) => ({
@@ -634,7 +634,7 @@ export type PurchaseItemDocument = PurchaseItemDocumentLine &
     | { type: typeof PurchaseItemDocumentTypeValues.PURCHASE_ORDER; status: PurchaseOrderStatus }
     | { type: typeof PurchaseItemDocumentTypeValues.INBOUND_DELIVERY; status: InboundDeliveryStatus }
     | { type: typeof PurchaseItemDocumentTypeValues.GOODS_RECEIPT; status: GoodsReceiptStatus }
-    | { type: typeof PurchaseItemDocumentTypeValues.SUPPLIER_INVOICE; status: SupplierInvoiceStatus }
+    | { type: typeof PurchaseItemDocumentTypeValues.SUPPLIER_BILLING; status: SupplierBillingStatus }
   );
 export type PurchaseItemDocumentsTableResponse = TableResponse<PurchaseItemDocument>;
 
@@ -832,19 +832,19 @@ export interface ClosePurchasePayload {
   reason?: string;
 }
 
-export interface CreatePurchaseSupplierInvoicePayload {
+export interface CreatePurchaseSupplierBillingPayload {
   siteId?: string;
   supplierId: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  documentNumber: string;
+  documentDate: string;
   taxDate?: string;
   currencyCode: CurrencyCode;
   exchangeRate?: number;
   purchaseIds?: string[];
 }
 
-export interface CreatedPurchaseSupplierInvoice {
-  supplierInvoiceId: string;
+export interface CreatedPurchaseSupplierBilling {
+  supplierBillingId: string;
 }
 
 const purchaseShape = {
@@ -1076,16 +1076,16 @@ export const purchaseCloseReasonSchema = z.object({
 export type PurchaseCloseReasonFormData = z.infer<typeof purchaseCloseReasonSchema>;
 
 // The supplier invoice header of a supplier; the exchange rate is asked only for a currency other than the legal entity's
-export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
+export function buildPurchaseSupplierBillingSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
   return z
     .object({
       supplierId: z.uuid('Supplier is required'),
-      invoiceNumber: z
+      documentNumber: z
         .string({ error: 'Invoice number is required' })
         .trim()
         .min(1, 'Invoice number is required')
         .max(100, 'Invoice number must be at most 100 characters'),
-      invoiceDate: requiredDate('Invoice date is required'),
+      documentDate: requiredDate('Invoice date is required'),
       taxDate: requiredDate('Tax date is required'),
       currencyCode: zodCurrencyCode('Currency is required'),
       exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
@@ -1093,4 +1093,4 @@ export function buildPurchaseSupplierInvoiceSchema({ leCurrencyCode }: { leCurre
     .superRefine((data, ctx) => requireForeignRate(data, ctx, leCurrencyCode));
 }
 
-export type PurchaseSupplierInvoiceFormData = z.infer<ReturnType<typeof buildPurchaseSupplierInvoiceSchema>>;
+export type PurchaseSupplierBillingFormData = z.infer<ReturnType<typeof buildPurchaseSupplierBillingSchema>>;

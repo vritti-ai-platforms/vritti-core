@@ -6,7 +6,7 @@ import type React from 'react';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
 import {
-  PurchaseOrderInvoiceStatusBadge,
+  PurchaseOrderBillingStatusBadge,
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from '../PurchaseOrderStatusBadge';
@@ -56,7 +56,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ purchaseOrder, showSit
           <DetailField
             label="Invoice"
             type="string"
-            value={<PurchaseOrderInvoiceStatusBadge status={purchaseOrder.invoiceStatus} />}
+            value={<PurchaseOrderBillingStatusBadge status={purchaseOrder.invoiceStatus} />}
           />
           <DetailField label="Order Date" type="date" value={purchaseOrder.orderDate} />
           <DetailField label="Tax Date" type="date" value={purchaseOrder.taxDate} />

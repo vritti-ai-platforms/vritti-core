@@ -11,8 +11,8 @@ import type { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/r
 import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
+import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
-import { SupplierInvoiceHoldsDomainService } from '@domain/supplier-invoices/services/supplier-invoice-holds.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -39,7 +39,7 @@ export class PurchaseOrdersService {
     private readonly suppliersService: SuppliersDomainService,
     private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
-    private readonly supplierInvoiceHoldsService: SupplierInvoiceHoldsDomainService,
+    private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
     private readonly purchaseOrdersRepository: PurchaseOrdersDomainRepository,
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly purchaseProgressService: PurchaseProgressService,
@@ -193,7 +193,7 @@ export class PurchaseOrdersService {
   async findProblems(id: string): Promise<PurchaseOrderProblemsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
     const receiptItems = await this.goodsReceiptItemsService.findFlaggedForPurchaseOrder(po.id);
-    const holds = await this.supplierInvoiceHoldsService.findOpenForPurchaseOrder(po.id);
+    const holds = await this.supplierBillingHoldsService.findOpenForPurchaseOrder(po.id);
     return PurchaseOrderProblemsDto.from(receiptItems, holds);
   }
 

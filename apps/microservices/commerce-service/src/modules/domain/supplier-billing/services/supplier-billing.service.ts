@@ -1,0 +1,438 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
+import { and, desc, or } from '@vritti/api-sdk/drizzle-orm';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationException,
+} from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import {
+  parties,
+  SELF_INVOICED_PURCHASE_TYPES,
+  type SupplierBilling,
+  type SupplierBillingDocumentType,
+  SupplierBillingDocumentTypeValues,
+  SupplierBillingLineTypeValues,
+  type SupplierBillingSource,
+  SupplierBillingSourceValues,
+  SupplierBillingStatusValues,
+  supplierBilling,
+} from '@/db/schema';
+import {
+  InvoiceableGoodsReceiptDto,
+  type InvoiceableGoodsReceiptWithRatiosDto,
+} from '../dto/entity/invoiceable-goods-receipt.dto';
+import { PurchaseOrderBillingSummaryDto } from '../dto/entity/purchase-order-billing-summary.dto';
+import { SupplierBillingDetailDto, SupplierBillingDto } from '../dto/entity/supplier-billing.dto';
+import { SupplierBillingCountsDto } from '../dto/entity/supplier-billing-counts.dto';
+import { SupplierBillingHoldDto } from '../dto/entity/supplier-billing-hold.dto';
+import { SupplierBillingLineDto } from '../dto/entity/supplier-billing-line.dto';
+import type { CreateSupplierBillingDto } from '../dto/request/create-supplier-billing.dto';
+import type { UpdateSupplierBillingDto } from '../dto/request/update-supplier-billing.dto';
+import {
+  type InvoiceableGoodsReceiptFilter,
+  type InvoiceableGoodsReceiptRow,
+  InvoiceableGoodsReceiptsRepository,
+} from '../repositories/invoiceable-goods-receipts.repository';
+import {
+  SupplierBillingDomainRepository,
+  type SupplierBillingRow,
+  type SupplierBillingScope,
+} from '../repositories/supplier-billing.repository';
+import { SupplierBillingHoldsDomainRepository } from '../repositories/supplier-billing-holds.repository';
+import { SupplierBillingLinesDomainRepository } from '../repositories/supplier-billing-lines.repository';
+
+export interface SupplierBillingCreateContext {
+  siteId?: string;
+  leCurrencyCode: string;
+  supplierCurrencyCode: string;
+  supplierCurrencyCodes: string[];
+  paymentTermId: string;
+  dueDate: string;
+  // SELF_INVOICED when we bill ourselves on the supplier's behalf from its receipts; ENTERED otherwise
+  source?: SupplierBillingSource;
+}
+
+export interface SupplierBillingInvoicingMove {
+  purchaseOrderItemId: string;
+  invoicedPrimaryQty: number;
+}
+
+@Injectable()
+export class SupplierBillingDomainService {
+  private readonly logger = new Logger(SupplierBillingDomainService.name);
+
+  private static readonly FIELD_MAP: FieldMap = {
+    documentType: { column: supplierBilling.documentType, type: 'string' },
+    documentNumber: { column: supplierBilling.documentNumber, type: 'string' },
+    documentDate: { column: supplierBilling.documentDate, type: 'string' },
+    taxDate: { column: supplierBilling.taxDate, type: 'string' },
+    dueDate: { column: supplierBilling.dueDate, type: 'string' },
+    status: { column: supplierBilling.status, type: 'string' },
+    paymentStatus: { column: supplierBilling.paymentStatus, type: 'string' },
+    source: { column: supplierBilling.source, type: 'string' },
+    openHoldCount: { column: supplierBilling.openHoldCount, type: 'number' },
+    supplierName: { column: parties.displayName, type: 'string' },
+    sites: { column: supplierBilling.siteId, type: 'string' },
+  };
+
+  private static readonly SEARCH_FIELD_MAP: FieldMap = {
+    documentNumber: SupplierBillingDomainService.FIELD_MAP.documentNumber,
+    supplierName: SupplierBillingDomainService.FIELD_MAP.supplierName,
+  };
+
+  constructor(
+    private readonly repository: SupplierBillingDomainRepository,
+    private readonly linesRepository: SupplierBillingLinesDomainRepository,
+    private readonly holdsRepository: SupplierBillingHoldsDomainRepository,
+    private readonly invoiceableRepository: InvoiceableGoodsReceiptsRepository,
+  ) {}
+
+  // Records a draft invoice of a supplier at a site in one of the supplier's currencies, due by its enrollment's payment term
+  async create(
+    dto: CreateSupplierBillingDto,
+    context: SupplierBillingCreateContext,
+  ): Promise<CreateResponseDto<SupplierBillingDto>> {
+    const currencyCode = dto.currencyCode ?? context.supplierCurrencyCode;
+    this.assertTradesIn(currencyCode, context.supplierCurrencyCodes);
+    const exchangeRate = this.resolveExchangeRateOrThrow(currencyCode, context.leCurrencyCode, dto.exchangeRate);
+    await this.assertDocumentNumberFree(dto.supplierId, SupplierBillingDocumentTypeValues.INVOICE, dto.documentNumber);
+
+    const entity = await this.repository.create({
+      siteId: context.siteId,
+      supplierId: dto.supplierId,
+      documentType: SupplierBillingDocumentTypeValues.INVOICE,
+      source: context.source ?? SupplierBillingSourceValues.ENTERED,
+      documentNumber: dto.documentNumber,
+      documentDate: dto.documentDate,
+      taxDate: dto.taxDate ?? dto.documentDate,
+      currencyCode,
+      exchangeRate,
+      paymentTermId: context.paymentTermId,
+      dueDate: context.dueDate,
+      status: SupplierBillingStatusValues.DRAFT,
+      notes: dto.notes,
+    });
+    this.logger.log(`Created supplier invoice ${entity.documentNumber} (${entity.id}) at site ${context.siteId}`);
+    return {
+      success: true,
+      message: `Invoice "${entity.documentNumber}" created as a draft.`,
+      data: SupplierBillingDto.from(await this.findDetailOrThrow(entity.id)),
+    };
+  }
+
+  // Updates the header of a draft or posted invoice with the due date its new date gives, in the caller's transaction
+  async update(
+    invoice: SupplierBillingRow,
+    data: UpdateSupplierBillingDto,
+    dueDate: string,
+  ): Promise<SuccessResponseDto> {
+    const { id, ...fields } = data;
+    await this.repository.update(id, { ...fields, dueDate });
+    this.logger.log(`Updated supplier invoice ${invoice.documentNumber} (${id})`);
+    return { success: true, message: `Invoice "${fields.documentNumber ?? invoice.documentNumber}" updated.` };
+  }
+
+  // Marks a draft posted by the given user, in the caller's transaction
+  async post(invoice: SupplierBillingRow, postedBy: string | null): Promise<void> {
+    await this.repository.update(invoice.id, {
+      status: SupplierBillingStatusValues.POSTED,
+      postedBy,
+      postedAt: new Date(),
+    });
+    this.logger.log(`Posted supplier invoice ${invoice.documentNumber} (${invoice.id})`);
+  }
+
+  // Marks a draft or posted invoice cancelled, in the caller's transaction
+  async cancel(invoice: SupplierBillingRow): Promise<void> {
+    SupplierBillingDomainService.assertNotSelfInvoiceDraft(invoice, 'cancelled');
+    await this.repository.update(invoice.id, { status: SupplierBillingStatusValues.CANCELLED });
+    this.logger.log(`Cancelled supplier invoice ${invoice.documentNumber} (${invoice.id})`);
+  }
+
+  // Returns an invoice with its lines and holds; the variance and the receipt lots' MRP are in the legal entity's currency
+  async findById(
+    id: string,
+    leCurrencyCode: string,
+    scope: SupplierBillingScope = {},
+  ): Promise<SupplierBillingDetailDto> {
+    const invoice = await this.findDetailOrThrow(id, scope);
+    const lines = await this.linesRepository.findByInvoice(id);
+    const holds = (await this.holdsRepository.findByInvoice(id)).map(SupplierBillingHoldDto.from);
+    const holdsByLine = _.groupBy(holds, (hold) => hold.supplierBillingLineId ?? '');
+    return SupplierBillingDetailDto.fromDetail(
+      invoice,
+      lines.map((line) =>
+        SupplierBillingLineDto.from(line, holdsByLine[line.id] ?? [], invoice.currencyCode, leCurrencyCode),
+      ),
+      holds,
+    );
+  }
+
+  // Returns one page of the invoices a view lists — the LE's sites, one supplier or those invoicing one purchase order
+  async findForTable(
+    state: TableState,
+    scope: SupplierBillingScope = {},
+  ): Promise<{ result: SupplierBillingDto[]; count: number }> {
+    const fieldMap = SupplierBillingDomainService.FIELD_MAP;
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
+    const { result, count } = await this.repository.findForTable(scope, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, fieldMap),
+        or(
+          FilterProcessor.buildSearch(state.search, SupplierBillingDomainService.SEARCH_FIELD_MAP),
+          this.repository.matchesPurchaseOrderNumber(state.search),
+        ),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [desc(supplierBilling.documentDate), desc(supplierBilling.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierBillingDto.from), count };
+  }
+
+  // Counts an invoice's lines and holds in the scope, one per tab of its detail page
+  async findCounts(id: string, scope: SupplierBillingScope = {}): Promise<SupplierBillingCountsDto> {
+    return SupplierBillingCountsDto.from(await this.repository.findCountsOrThrow(id, scope));
+  }
+
+  // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice by hand —
+  // self-invoiced orders are billed by our self-invoice instead — each with what turns its item into its display unit
+  async findInvoiceableGoodsReceipts(
+    filter: InvoiceableGoodsReceiptFilter,
+    leCurrencyCode: string,
+  ): Promise<InvoiceableGoodsReceiptWithRatiosDto[]> {
+    const rows = await this.invoiceableRepository.findInvoiceable({
+      ...filter,
+      excludePurchaseTypes: SELF_INVOICED_PURCHASE_TYPES,
+    });
+    return rows.map((row) => ({
+      ...InvoiceableGoodsReceiptDto.from(row, leCurrencyCode),
+      displayUnitRatios: row.displayUnitRatios,
+    }));
+  }
+
+  // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice, with
+  // their PO line's units, for invoicing them in full
+  findInvoiceableGoodsReceiptRows(filter: InvoiceableGoodsReceiptFilter): Promise<InvoiceableGoodsReceiptRow[]> {
+    return this.invoiceableRepository.findInvoiceable(filter);
+  }
+
+  // Returns the next number of our self-invoice series
+  generateSelfInvoiceNumber(): Promise<string> {
+    return this.repository.generateSelfInvoiceNumber();
+  }
+
+  // Returns the receipts an invoice's item lines bill
+  async findGoodsReceiptIds(supplierBillingId: string): Promise<string[]> {
+    const lines = await this.linesRepository.findByInvoice(supplierBillingId);
+    return _.uniq(lines.flatMap((line) => (line.goodsReceiptId ? [line.goodsReceiptId] : [])));
+  }
+
+  // Returns the invoices invoicing a purchase's POs, with their purchases and whether they are a Receive with Invoice
+  findForPurchase(purchaseId: string): Promise<SupplierBillingRow[]> {
+    return this.repository.findForPurchase(purchaseId);
+  }
+
+  // Rejects a header change that repeats another invoice number of the supplier, moves the tax date of an invoice that is
+  // no longer a draft, or sets a rate that does not fit the invoice's currency
+  async assertUpdatable(
+    invoice: SupplierBillingRow,
+    data: UpdateSupplierBillingDto,
+    leCurrencyCode: string,
+  ): Promise<void> {
+    if (data.documentNumber !== undefined && data.documentNumber !== invoice.documentNumber) {
+      SupplierBillingDomainService.assertNumberIsTheSuppliers(invoice);
+      await this.assertDocumentNumberFree(invoice.supplierId, invoice.documentType, data.documentNumber, data.id);
+    }
+    if (data.taxDate !== undefined && data.taxDate !== invoice.taxDate) {
+      this.assertTaxDateEditable(invoice);
+    }
+    if (data.exchangeRate !== undefined) {
+      this.assertExchangeRateFits(invoice.currencyCode, leCurrencyCode, data.exchangeRate);
+    }
+  }
+
+  // Rejects posting a draft without lines, at a rate that does not fit, with a line on an unposted receipt, with a
+  // charge but no invoiced items to land it on, or invoicing more of a receipt lot than was accepted across live invoices
+  async assertPostable(invoice: SupplierBillingRow, leCurrencyCode: string): Promise<void> {
+    if (invoice.lineCount === 0) {
+      throw new BadRequestException({
+        label: 'No lines',
+        detail: `Add the invoiced lines to invoice "${invoice.documentNumber}" before posting it.`,
+      });
+    }
+    this.assertExchangeRateFits(invoice.currencyCode, leCurrencyCode, invoice.exchangeRate);
+    const unposted = await this.repository.findUnpostedReceiptNumbers(invoice.id);
+    if (unposted.length > 0) {
+      throw new BadRequestException({
+        label: 'Receipt Not Posted',
+        detail: `Post goods receipt ${unposted.join(', ')} before posting invoice "${invoice.documentNumber}".`,
+      });
+    }
+    const invoicing = await this.linesRepository.findInvoicing(invoice.id);
+    const lines = await this.linesRepository.findByInvoice(invoice.id);
+    if (invoicing.length === 0 && lines.some((line) => line.lineType === SupplierBillingLineTypeValues.CHARGE)) {
+      throw new BadRequestException({
+        label: 'Charge Without Items',
+        detail: 'A charge lands on the stock the invoice covers. Add the invoiced items before posting.',
+      });
+    }
+    const overInvoiced = (await this.invoiceableRepository.findInvoicedByInvoice(invoice.id)).find((receipt) =>
+      new Decimal(receipt.invoicedPrimaryQty).gt(receipt.acceptedPrimaryQty),
+    );
+    if (overInvoiced) {
+      throw new ConflictException({
+        label: 'Invoiced More Than Received',
+        detail: `${overInvoiced.lotNumber ? `Lot ${overInvoiced.lotNumber}` : `"${overInvoiced.inventoryItemName}"`} of ${overInvoiced.grNumber} is invoiced for ${overInvoiced.invoicedPrimaryQty} primary units across live invoices, but only ${overInvoiced.acceptedPrimaryQty} were accepted.`,
+      });
+    }
+  }
+
+  // Returns what an invoice invoices of each PO line (invoiced + free, in primary units) for the PO line counters
+  async findInvoicingMoves(supplierBillingId: string): Promise<SupplierBillingInvoicingMove[]> {
+    const lines = await this.linesRepository.findInvoicing(supplierBillingId);
+    return Object.entries(_.groupBy(lines, 'purchaseOrderItemId')).map(([purchaseOrderItemId, orderLineLines]) => ({
+      purchaseOrderItemId,
+      invoicedPrimaryQty: orderLineLines
+        .reduce(
+          (total, line) => total.plus(line.invoicedPrimaryQty ?? 0).plus(line.freePrimaryQty ?? 0),
+          new Decimal(0),
+        )
+        .toNumber(),
+    }));
+  }
+
+  // Rolls up the live invoices invoicing a purchase order and the share of its due quantity invoiced
+  async summaryForPurchaseOrder(purchaseOrderId: string): Promise<PurchaseOrderBillingSummaryDto> {
+    return PurchaseOrderBillingSummaryDto.from(await this.repository.findPurchaseOrderSummary(purchaseOrderId));
+  }
+
+  // Loads an invoice in the scope with its names and line count, throwing when it is out of reach
+  async findDetailOrThrow(id: string, scope: SupplierBillingScope = {}): Promise<SupplierBillingRow> {
+    const invoice = await this.repository.findDetail(id, scope);
+    if (!invoice) throw new NotFoundException('Supplier invoice not found.');
+    return invoice;
+  }
+
+  // A cancelled invoice is history: its lines, holds and costs no longer change
+  async findEditableOrThrow(id: string): Promise<SupplierBillingRow> {
+    const invoice = await this.findDetailOrThrow(id);
+    if (invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;
+    throw new BadRequestException({
+      label: 'Invoice cancelled',
+      detail: `Invoice "${invoice.documentNumber}" is cancelled and can no longer be changed.`,
+    });
+  }
+
+  // Only a draft is posted or deleted; a posted invoice is edited in place or cancelled
+  async findDraftOrThrow(id: string, action: 'post' | 'delete'): Promise<SupplierBillingRow> {
+    const invoice = await this.findDetailOrThrow(id);
+    if (invoice.status === SupplierBillingStatusValues.DRAFT) return invoice;
+    const status = invoice.status.toLowerCase();
+    const detail =
+      action === 'post'
+        ? `Invoice "${invoice.documentNumber}" is already ${status}.`
+        : `Invoice "${invoice.documentNumber}" is ${status}; cancel it instead of deleting it.`;
+    throw new BadRequestException({ label: 'Invoice is not a draft', detail });
+  }
+
+  // Deletes a draft invoice with its lines and holds
+  async delete(invoice: SupplierBillingRow): Promise<SuccessResponseDto> {
+    SupplierBillingDomainService.assertNotSelfInvoiceDraft(invoice, 'deleted');
+    await this.repository.delete(invoice.id);
+    this.logger.log(`Deleted supplier invoice ${invoice.documentNumber} (${invoice.id})`);
+    return { success: true, message: `Invoice "${invoice.documentNumber}" deleted.` };
+  }
+
+  // Rejects a tax date change on an invoice that is no longer a draft
+  private assertTaxDateEditable(invoice: Pick<SupplierBilling, 'documentNumber' | 'status'>): void {
+    if (invoice.status === SupplierBillingStatusValues.DRAFT) return;
+    throw new BadRequestException({
+      label: 'Tax Date Locked',
+      detail: `Invoice "${invoice.documentNumber}" is ${invoice.status.toLowerCase()}; its tax date can change only while it is a draft.`,
+      errors: [{ field: 'taxDate', message: 'Locked once posted' }],
+    });
+  }
+
+  // A supplier numbers each kind of document uniquely, so a repeated number is the same document entered twice
+  private async assertDocumentNumberFree(
+    supplierId: string,
+    documentType: SupplierBillingDocumentType,
+    documentNumber: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const isTaken = await this.repository.isDocumentNumberTaken(supplierId, documentType, documentNumber, excludeId);
+    if (!isTaken) return;
+    throw new ConflictException({
+      label: 'Invoice already entered',
+      detail: `This supplier already has an invoice numbered "${documentNumber}".`,
+      errors: [{ field: 'documentNumber', message: 'Already entered for this supplier' }],
+    });
+  }
+
+  // Rejects dropping a self-invoice draft: it is the only bill of its receipts, which manual invoicing never offers
+  private static assertNotSelfInvoiceDraft(invoice: SupplierBillingRow, action: 'cancelled' | 'deleted'): void {
+    if (
+      invoice.source !== SupplierBillingSourceValues.SELF_INVOICED ||
+      invoice.status !== SupplierBillingStatusValues.DRAFT
+    ) {
+      return;
+    }
+    throw new BadRequestException({
+      label: 'Self-Invoice Draft Kept',
+      detail: `${invoice.documentNumber} is the only bill of its receipts, so it can't be ${action}; correct its lines and post it.`,
+    });
+  }
+
+  // Rejects renumbering a self-invoice: its number is ours, from our own series
+  private static assertNumberIsTheSuppliers(invoice: SupplierBillingRow): void {
+    if (invoice.source !== SupplierBillingSourceValues.SELF_INVOICED) return;
+    throw new BadRequestException({
+      label: 'Self-Invoice Number Is Ours',
+      detail: `${invoice.documentNumber} is numbered from our self-invoice series, so it keeps its number.`,
+      errors: [{ field: 'documentNumber', message: 'Numbered by us' }],
+    });
+  }
+
+  // Rejects a currency the supplier does not trade in
+  private assertTradesIn(currencyCode: string, supplierCurrencies: string[]): void {
+    if (supplierCurrencies.includes(currencyCode)) return;
+    throw new ValidationException({
+      label: 'Currency Not Accepted',
+      detail: `This supplier trades in ${supplierCurrencies.join(', ')}, not ${currencyCode}.`,
+      errors: [{ field: 'currencyCode', message: "Not one of the supplier's currencies" }],
+    });
+  }
+
+  // Returns the rate an invoice stores: 1 in the legal entity's own currency, the given one in any other
+  private resolveExchangeRateOrThrow(
+    currencyCode: string,
+    leCurrencyCode: string,
+    exchangeRate: number | undefined,
+  ): number {
+    if (currencyCode === leCurrencyCode) return 1;
+    if (exchangeRate !== undefined) return exchangeRate;
+    throw new ValidationException({
+      label: 'Exchange Rate Required',
+      detail: `The invoice is in ${currencyCode}; enter how much 1 ${currencyCode} is in ${leCurrencyCode}.`,
+      errors: [{ field: 'exchangeRate', message: `1 ${currencyCode} in ${leCurrencyCode}` }],
+    });
+  }
+
+  // An invoice in the legal entity's own currency converts at 1; only a foreign-currency invoice takes another rate
+  private assertExchangeRateFits(currencyCode: string, leCurrencyCode: string, exchangeRate: number): void {
+    if (currencyCode !== leCurrencyCode || exchangeRate === 1) return;
+    throw new BadRequestException({
+      label: 'Exchange rate is 1',
+      detail: `The invoice is in ${leCurrencyCode}, the legal entity's currency, so its exchange rate is always 1.`,
+      errors: [{ field: 'exchangeRate', message: 'Must be 1' }],
+    });
+  }
+}

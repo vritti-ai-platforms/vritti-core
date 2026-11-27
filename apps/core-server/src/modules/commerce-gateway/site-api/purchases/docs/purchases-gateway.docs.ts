@@ -10,7 +10,7 @@ import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purcha
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
-import { CreatePurchaseSupplierInvoiceDto } from '@commerce/purchases/dto/request/create-purchase-supplier-invoice.dto';
+import { CreatePurchaseSupplierBillingDto } from '@commerce/purchases/dto/request/create-purchase-supplier-billing.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
@@ -25,7 +25,7 @@ import { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/re
 import { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
-import { CreatedPurchaseSupplierInvoiceResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-invoice-response.dto';
+import { CreatedPurchaseSupplierBillingResponseDto } from '@commerce/purchases/dto/response/created-purchase-supplier-billing-response.dto';
 import { DirectReceiptOpenLineResponseDto } from '@commerce/purchases/dto/response/direct-receipt-open-line-response.dto';
 import {
   PurchaseActionsResponseDto,
@@ -432,18 +432,18 @@ export function ApiFindDirectReceiptOpenLines() {
   );
 }
 
-export function ApiCreateSupplierInvoice() {
+export function ApiCreateSupplierBilling() {
   return applyDecorators(
     ApiOperation({
       summary: 'Create a supplier invoice',
       description:
         "Drafts a supplier invoice at the site with one line per posted receipt lot of the supplier's purchase orders invoiced on their own still to invoice, at the order line price; only the given purchases when named. It is edited and posted in Supplier Invoices.",
     }),
-    ApiBody({ type: CreatePurchaseSupplierInvoiceDto }),
+    ApiBody({ type: CreatePurchaseSupplierBillingDto }),
     ApiResponse({
       status: 201,
       description: 'Supplier invoice drafted.',
-      type: CreatedPurchaseSupplierInvoiceResponseDto,
+      type: CreatedPurchaseSupplierBillingResponseDto,
     }),
     ApiResponse({ status: 400, description: 'Nothing is left to invoice, or the exchange rate is missing.' }),
     ApiResponse({ status: 409, description: 'The supplier already has an invoice with this number.' }),
@@ -472,7 +472,7 @@ export function ApiCreateReceiveWithInvoice() {
     ApiResponse({
       status: 201,
       description: 'Receive with Invoice drafted.',
-      type: CreatedPurchaseSupplierInvoiceResponseDto,
+      type: CreatedPurchaseSupplierBillingResponseDto,
     }),
     ApiResponse({
       status: 400,

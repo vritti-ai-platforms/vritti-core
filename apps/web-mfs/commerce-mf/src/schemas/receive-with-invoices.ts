@@ -2,7 +2,7 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type PurchaseRef, type PurchaseType, requireForeignRate } from './purchases';
-import type { SupplierInvoiceHold } from './supplier-invoices';
+import type { SupplierBillingHold } from './supplier-billing';
 
 export const ReceiveWithInvoiceStatusValues = {
   DRAFT: 'DRAFT',
@@ -77,8 +77,8 @@ export interface ReceiveWithInvoiceLinePayload {
 export interface ReceiveWithInvoicePayload {
   siteId?: string;
   supplierId: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  documentNumber: string;
+  documentDate: string;
   taxDate?: string;
   currencyCode: CurrencyCode;
   exchangeRate?: number;
@@ -110,13 +110,13 @@ export interface ReceiveWithInvoiceLine {
 }
 
 export interface ReceiveWithInvoiceDetail {
-  supplierInvoiceId: string;
+  supplierBillingId: string;
   siteId: string;
   status: ReceiveWithInvoiceStatus;
   supplierId: string;
   supplierName: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  documentNumber: string;
+  documentDate: string;
   taxDate: string | null;
   currencyCode: CurrencyCode;
   exchangeRate: number | null;
@@ -127,7 +127,7 @@ export interface ReceiveWithInvoiceDetail {
   lines: ReceiveWithInvoiceLine[];
   purchases: PurchaseRef[];
   goodsReceipts: { id: string; grNumber: string }[];
-  holds: SupplierInvoiceHold[];
+  holds: SupplierBillingHold[];
 }
 
 export interface ReceiveWithInvoiceOpenLinesParams {
@@ -143,7 +143,7 @@ export interface ReceiveWithInvoiceOpenLinesQuery {
 }
 
 export interface CreatedReceiveWithInvoice {
-  supplierInvoiceId: string;
+  supplierBillingId: string;
 }
 
 export interface UpdateReceiveWithInvoiceVars {
@@ -214,12 +214,12 @@ export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCo
   return z
     .object({
       supplierId: z.uuid('Supplier is required'),
-      invoiceNumber: z
+      documentNumber: z
         .string({ error: 'Invoice number is required' })
         .trim()
         .min(1, 'Invoice number is required')
         .max(100, 'Invoice number must be at most 100 characters'),
-      invoiceDate: z.string({ error: 'Invoice date is required' }).min(1, 'Invoice date is required'),
+      documentDate: z.string({ error: 'Invoice date is required' }).min(1, 'Invoice date is required'),
       taxDate: z.string({ error: 'Tax date is required' }).min(1, 'Tax date is required'),
       currencyCode: zodCurrencyCode('Currency is required'),
       exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),

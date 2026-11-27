@@ -10,14 +10,14 @@ import type {
   ReceiveWithInvoiceDto,
   ReceiveWithInvoiceLineDto,
 } from '@domain/purchases/dto/request/receive-with-invoice.dto';
-import type { SupplierInvoiceLineRow } from '@domain/supplier-invoices/repositories/supplier-invoice-lines.repository';
-import type { SupplierInvoiceRow } from '@domain/supplier-invoices/repositories/supplier-invoices.repository';
+import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
+import type { SupplierBillingLineRow } from '@domain/supplier-billing/repositories/supplier-billing-lines.repository';
+import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import {
   type InvoiceForLines,
-  type PreparedSupplierInvoiceLine,
-  SupplierInvoiceLinesDomainService,
-} from '@domain/supplier-invoices/services/supplier-invoice-lines.service';
-import { SupplierInvoicesDomainService } from '@domain/supplier-invoices/services/supplier-invoices.service';
+  type PreparedSupplierBillingLine,
+  SupplierBillingLinesDomainService,
+} from '@domain/supplier-billing/services/supplier-billing-lines.service';
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
@@ -27,7 +27,7 @@ import {
   GoodsReceiptStatusValues,
   InboundDeliverySourceValues,
   type InventoryTracking,
-  SupplierInvoiceLineTypeValues,
+  SupplierBillingLineTypeValues,
 } from '@/db/schema';
 import {
   type DirectOrder,
@@ -61,7 +61,7 @@ export interface ReceiveWithInvoicePlan {
 }
 
 export interface ReceiveWithInvoiceDocuments {
-  lines: SupplierInvoiceLineRow[];
+  lines: SupplierBillingLineRow[];
   receipts: GoodsReceiptRow[];
   purchaseOrderIds: string[];
 }
@@ -76,8 +76,8 @@ export class ReceiveWithInvoiceDocumentsService {
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
     private readonly lotsService: GoodsReceiptLotsDomainService,
     private readonly receiptLinesService: GoodsReceiptLinesDomainService,
-    private readonly invoicesService: SupplierInvoicesDomainService,
-    private readonly invoiceLinesService: SupplierInvoiceLinesDomainService,
+    private readonly invoicesService: SupplierBillingDomainService,
+    private readonly invoiceLinesService: SupplierBillingLinesDomainService,
     private readonly orderingService: PurchaseOrderingService,
   ) {}
 
@@ -106,7 +106,7 @@ export class ReceiveWithInvoiceDocumentsService {
         expectedDeliveryDate: this.orderingService.dateOf(receiveWithInvoice.receivedDate),
         supplierDeliveryNoteNumber: receiveWithInvoice.supplierDeliveryNoteNumber,
       },
-      InboundDeliverySourceValues.SUPPLIER_INVOICE,
+      InboundDeliverySourceValues.SUPPLIER_BILLING,
     );
     const deliveryLines = await this.deliveryLinesService.addForPurchase(
       delivery,
@@ -140,8 +140,8 @@ export class ReceiveWithInvoiceDocumentsService {
   }
 
   // Loads what an invoice created: its invoice lines, the receipts they invoice, oldest first, and the POs of their lines
-  async findDocuments(supplierInvoiceId: string): Promise<ReceiveWithInvoiceDocuments> {
-    const lines = await this.invoiceLinesService.findByInvoice(supplierInvoiceId);
+  async findDocuments(supplierBillingId: string): Promise<ReceiveWithInvoiceDocuments> {
+    const lines = await this.invoiceLinesService.findByInvoice(supplierBillingId);
     const receiptIds = _.uniq(lines.flatMap((line) => (line.goodsReceiptId ? [line.goodsReceiptId] : [])));
     const receipts = await this.goodsReceiptsService.findDetailsOrThrow(receiptIds);
     const purchaseOrderIds = await this.purchaseOrdersService.findIdsOfLines(
@@ -154,7 +154,7 @@ export class ReceiveWithInvoiceDocumentsService {
   // kept), its draft receipts, the deliveries created behind them and the direct purchases' POs it drafted once nothing
   // else names them
   async remove(
-    invoice: SupplierInvoiceRow,
+    invoice: SupplierBillingRow,
     documents: ReceiveWithInvoiceDocuments,
     keepInvoice: boolean,
   ): Promise<void> {
@@ -194,7 +194,7 @@ export class ReceiveWithInvoiceDocumentsService {
     leCurrencyCode: string,
   ): Promise<void> {
     const items = await this.goodsReceiptItemsService.findByReceiptId(goodsReceiptId);
-    const invoiceLines: PreparedSupplierInvoiceLine[] = [];
+    const invoiceLines: PreparedSupplierBillingLine[] = [];
     for (const planned of lines) {
       const item = items.find((receiptItem) => receiptItem.purchaseOrderItemId === planned.purchaseOrderItemId);
       if (!item) continue;
@@ -218,7 +218,7 @@ export class ReceiveWithInvoiceDocumentsService {
         await this.invoiceLinesService.prepare(
           invoice,
           {
-            lineType: SupplierInvoiceLineTypeValues.ITEM,
+            lineType: SupplierBillingLineTypeValues.ITEM,
             purchaseOrderItemId: item.purchaseOrderItemId,
             goodsReceiptItemId: item.id,
             goodsReceiptLotId: lotId,

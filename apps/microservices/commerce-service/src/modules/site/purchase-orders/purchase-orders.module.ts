@@ -4,8 +4,8 @@ import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inv
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
+import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
-import { SupplierInvoicesDomainModule } from '@domain/supplier-invoices/supplier-invoices.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
@@ -16,9 +16,9 @@ import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/pur
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { PurchaseOrdersApprovalController } from './approval/purchase-orders-approval.controller';
 import { PurchaseOrdersApprovalService } from './approval/services/purchase-orders-approval.service';
+import { PurchaseOrdersBillingController } from './billing/root/purchase-orders-billing.controller';
 import { PurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
 import { PurchaseOrdersInboundDeliveriesController } from './inbound-deliveries/purchase-orders-inbound-deliveries.controller';
-import { PurchaseOrdersInvoicesController } from './invoices/root/purchase-orders-invoices.controller';
 import { PurchaseOrdersItemsController } from './items/purchase-orders-items.controller';
 import { PurchaseOrdersItemsService } from './items/services/purchase-orders-items.service';
 import { PurchaseOrdersReceiptsController } from './receipts/purchase-orders-receipts.controller';
@@ -40,7 +40,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     SupplierItemPricesDomainModule,
     SupplierEnrollmentsDomainModule,
     UomConversionsDomainModule,
-    SupplierInvoicesDomainModule,
+    SupplierBillingDomainModule,
     PurchasesDomainModule,
     SitePurchaseProgressModule,
     SitePurchaseOrderingModule,
@@ -54,7 +54,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     PurchaseOrdersReceiptsController,
     PurchaseOrdersGoodsReceiptsController,
     PurchaseOrdersInboundDeliveriesController,
-    PurchaseOrdersInvoicesController,
+    PurchaseOrdersBillingController,
   ],
   providers: [
     PurchaseOrdersService,

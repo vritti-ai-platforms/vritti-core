@@ -83,14 +83,12 @@ describe('SupplierEnrollmentsDomainService purchasing settings', () => {
 
   it('rejects changing to a purchase type not available yet', async () => {
     const { service, update } = setup();
-    await expect(service.updatePurchasing(purchasing({ purchaseType: 'SELF_INVOICING' }), 'INR')).rejects.toMatchObject(
-      {
-        response: expect.objectContaining({
-          label: 'Purchase Type Not Available',
-          errors: [expect.objectContaining({ field: 'purchaseType' })],
-        }),
-      },
-    );
+    await expect(service.updatePurchasing(purchasing({ purchaseType: 'PREPAID' }), 'INR')).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Purchase Type Not Available',
+        errors: [expect.objectContaining({ field: 'purchaseType' })],
+      }),
+    });
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -253,6 +251,7 @@ describe('SupplierEnrollmentsDomainService purchase types', () => {
       'ORDER_INVOICE_WITH_GOODS',
       'STANDARD',
       'ANNOUNCED',
+      'SELF_INVOICING',
     ]);
     expect(options.find((option) => option.value === 'STANDARD')).toMatchObject({
       label: 'Standard',
@@ -262,9 +261,9 @@ describe('SupplierEnrollmentsDomainService purchase types', () => {
 
   it('resolves a type not available yet when asked for by value', () => {
     const { service } = setup();
-    const { options } = service.findPurchaseTypesForSelect({ values: 'SELF_INVOICING' });
+    const { options } = service.findPurchaseTypesForSelect({ values: 'PREPAID' });
     expect(options).toEqual([
-      expect.objectContaining({ value: 'SELF_INVOICING', additionals: expect.objectContaining({ available: false }) }),
+      expect.objectContaining({ value: 'PREPAID', additionals: expect.objectContaining({ available: false }) }),
     ]);
   });
 

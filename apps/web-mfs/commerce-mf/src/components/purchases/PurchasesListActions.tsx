@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from './bindings';
 import { newDirectReceiptPath, purchasesPath } from './documentPaths';
-import { CreatePurchaseSupplierInvoiceDialog } from './forms/CreatePurchaseSupplierInvoiceDialog';
+import { CreatePurchaseSupplierBillingDialog } from './forms/CreatePurchaseSupplierBillingDialog';
 import { receiveWithInvoiceSearch } from './receive-with-invoices/receiveWithInvoiceSearch';
 
 interface PurchasesListActionsProps {
@@ -28,7 +28,7 @@ export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ bind
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
-  const supplierInvoiceDialog = useDialog();
+  const supplierBillingDialog = useDialog();
 
   // Opens the item list, narrowed to the site picked here when there is one
   async function openItemList() {
@@ -55,7 +55,7 @@ export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ bind
         variant="outline"
         permission={permissions.invoice}
         startAdornment={<FileText className="size-4" />}
-        onClick={supplierInvoiceDialog.open}
+        onClick={supplierBillingDialog.open}
         disabled={needsSite}
         disabledTip="Pick the site to invoice at first."
       >
@@ -84,13 +84,13 @@ export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ bind
         Receive with Invoice
       </Button>
       <Dialog
-        handle={supplierInvoiceDialog}
+        handle={supplierBillingDialog}
         icon={FileText}
         title="Create Supplier Invoice"
         description="Drafts the supplier's invoice from what its purchases have received; it is checked and posted in its invoices."
         className="max-w-2xl"
         content={(close) => (
-          <CreatePurchaseSupplierInvoiceDialog
+          <CreatePurchaseSupplierBillingDialog
             binding={binding}
             siteId={siteId}
             onSuccess={(invoice) => {

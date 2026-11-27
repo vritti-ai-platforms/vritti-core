@@ -1,0 +1,260 @@
+import { Button } from '@vritti/quantum-ui/Button';
+import {
+  type ColumnDef,
+  CurrencyCell,
+  DataTable,
+  DateCell,
+  NumberCell,
+  RowActions,
+  StringCell,
+  useDataTable,
+} from '@vritti/quantum-ui/DataTable';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog } from '@vritti/quantum-ui/hooks';
+import { ListPlus, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import type React from 'react';
+import { useMemo } from 'react';
+import {
+  SUPPLIER_BILLING_LINE_TYPE_LABELS,
+  type SupplierBillingDetail,
+  type SupplierBillingLine,
+} from '@/schemas/supplier-billing';
+import type { SupplierBillingBinding } from './bindings';
+import { SupplierBillingChargeLineDialog } from './forms/SupplierBillingChargeLineDialog';
+import { SupplierBillingItemLineDialog } from './forms/SupplierBillingItemLineDialog';
+import { invoiceLineMrp } from './lineMrp';
+import { SupplierBillingLineHolds } from './SupplierBillingHoldBadges';
+
+interface SupplierBillingLinesTableProps {
+  binding: SupplierBillingBinding;
+  invoice: SupplierBillingDetail;
+}
+
+const CANCELLED_TIP = 'A cancelled invoice cannot be changed';
+
+// An invoice's lines: received batches it covers, with the receipt's batch, expiry and MRP, and landed charges; each
+// with its amounts and the holds it raised
+export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps> = ({ binding, invoice }) => {
+  const addItemDialog = useDialog();
+  const addChargeDialog = useDialog();
+  const removeMutation = binding.useRemoveLine();
+  const isPosted = invoice.status === 'POSTED';
+
+  const columns = useMemo<ColumnDef<SupplierBillingLine>[]>(
+    () => [
+      {
+        accessorKey: 'lineType',
+        header: 'Type',
+        cell: ({ row }) => SUPPLIER_BILLING_LINE_TYPE_LABELS[row.original.lineType],
+      },
+      {
+        id: 'name',
+        header: 'Item / Charge',
+        meta: { grow: true },
+        cell: ({ row }) => (
+          <span className="flex flex-col">
+            <span>{row.original.inventoryItemName ?? row.original.costCategoryName}</span>
+            {row.original.description && (
+              <span className="text-xs text-muted-foreground">{row.original.description}</span>
+            )}
+          </span>
+        ),
+      },
+      {
+        id: 'receipt',
+        header: 'Receipt',
+        cell: ({ row }) => (
+          <span className="flex flex-col">
+            <StringCell value={row.original.grNumber} mono />
+            {row.original.poNumber && (
+              <span className="text-xs text-muted-foreground">
+                <StringCell value={row.original.poNumber} mono />
+              </span>
+            )}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'lotNumber',
+        header: 'Batch',
+        cell: ({ row }) => <StringCell value={row.original.lotNumber} mono />,
+      },
+      { accessorKey: 'expiryDate', header: 'Expiry', cell: ({ row }) => <DateCell value={row.original.expiryDate} /> },
+      { accessorKey: 'mrp', header: 'MRP', cell: ({ row }) => <CurrencyCell value={invoiceLineMrp(row.original)} /> },
+      { accessorKey: 'uomSymbol', header: 'Unit', cell: ({ row }) => <StringCell value={row.original.uomSymbol} /> },
+      {
+        accessorKey: 'invoicedQty',
+        header: 'Invoiced',
+        cell: ({ row }) => <NumberCell value={row.original.invoicedQty} />,
+      },
+      { accessorKey: 'freeQty', header: 'Free', cell: ({ row }) => <NumberCell value={row.original.freeQty} /> },
+      {
+        accessorKey: 'unitPrice',
+        header: 'Unit Price',
+        cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
+      },
+      {
+        accessorKey: 'discountAmount',
+        header: 'Discount',
+        cell: ({ row }) => <CurrencyCell value={row.original.discountAmount} />,
+      },
+      { accessorKey: 'taxAmount', header: 'Tax', cell: ({ row }) => <CurrencyCell value={row.original.taxAmount} /> },
+      {
+        accessorKey: 'lineTotal',
+        header: 'Line Total',
+        cell: ({ row }) => <CurrencyCell value={row.original.lineTotal} />,
+      },
+      ...(isPosted
+        ? [
+            {
+              accessorKey: 'varianceAmount',
+              header: 'Variance',
+              cell: ({ row }) => <CurrencyCell value={row.original.varianceAmount} />,
+            } satisfies ColumnDef<SupplierBillingLine>,
+          ]
+        : []),
+      {
+        id: 'holds',
+        header: 'Holds',
+        cell: ({ row }) => <SupplierBillingLineHolds holds={row.original.holds} />,
+      },
+      {
+        id: 'actions',
+        header: '',
+        enableHiding: false,
+        cell: ({ row }) => {
+          const line = row.original;
+          const isCharge = line.lineType === 'CHARGE';
+          return (
+            <RowActions
+              actions={[
+                {
+                  id: 'edit',
+                  icon: Pencil,
+                  label: 'Edit',
+                  permission: binding.permissions.edit,
+                  disabled: !invoice.canEdit,
+                  disabledTip: CANCELLED_TIP,
+                  dialog: {
+                    title: isCharge ? 'Edit Charge' : 'Edit Line',
+                    className: 'max-w-2xl',
+                    description: `Change what the invoice covers for ${line.inventoryItemName ?? line.costCategoryName}.`,
+                    content: (close) =>
+                      isCharge ? (
+                        <SupplierBillingChargeLineDialog
+                          binding={binding}
+                          invoice={invoice}
+                          line={line}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ) : (
+                        <SupplierBillingItemLineDialog
+                          binding={binding}
+                          invoice={invoice}
+                          line={line}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ),
+                  },
+                },
+                {
+                  id: 'remove',
+                  icon: Trash2,
+                  label: 'Remove',
+                  variant: 'destructive',
+                  permission: binding.permissions.edit,
+                  disabled: !invoice.canEdit,
+                  disabledTip: CANCELLED_TIP,
+                  confirm: {
+                    title: `Remove "${line.inventoryItemName ?? line.costCategoryName}"?`,
+                    description: isPosted
+                      ? 'The line is removed from the posted invoice: the stock it invoiced goes back to its provisional cost and its order is open to invoice again.'
+                      : 'The line is removed from the invoice.',
+                    confirmLabel: 'Remove',
+                    variant: 'destructive',
+                  },
+                  onClick: () => removeMutation.mutate({ invoice, lineId: line.id }),
+                },
+              ]}
+            />
+          );
+        },
+      },
+    ],
+    [binding, invoice, isPosted, removeMutation.mutate],
+  );
+
+  const linesTable = useDataTable({
+    columns,
+    query: { data: { result: invoice.lines, count: invoice.lines.length } },
+    slug: 'commerce-supplier-billing-lines',
+    label: 'line',
+    enableRowSelection: false,
+    enableSorting: false,
+  });
+
+  const addActions = (
+    <div className="flex items-center gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        permission={binding.permissions.edit}
+        startAdornment={<Truck className="size-4" />}
+        onClick={addChargeDialog.open}
+        disabled={!invoice.canEdit}
+        disabledTip={CANCELLED_TIP}
+      >
+        Add Charge
+      </Button>
+      <Button
+        size="sm"
+        permission={binding.permissions.edit}
+        startAdornment={<Plus className="size-4" />}
+        onClick={addItemDialog.open}
+        disabled={!invoice.canEdit}
+        disabledTip={CANCELLED_TIP}
+      >
+        Add Line
+      </Button>
+    </div>
+  );
+
+  return (
+    <>
+      <DataTable
+        table={linesTable}
+        mode="tab"
+        permission={binding.permissions.view}
+        toolbarActions={{ actions: addActions }}
+        emptyStateConfig={{
+          icon: ListPlus,
+          title: 'No lines yet',
+          description: 'Add a line for each received batch the supplier invoiced, and a charge for freight or duty.',
+          action: addActions,
+        }}
+      />
+      <Dialog
+        handle={addItemDialog}
+        icon={ListPlus}
+        title="Add Line"
+        className="max-w-2xl"
+        description={`Invoice a batch ${invoice.supplierName} delivered and the site received.`}
+        content={(close) => (
+          <SupplierBillingItemLineDialog binding={binding} invoice={invoice} onSuccess={close} onCancel={close} />
+        )}
+      />
+      <Dialog
+        handle={addChargeDialog}
+        icon={Truck}
+        title="Add Charge"
+        className="max-w-2xl"
+        description="A landed cost on the invoice, spread over the stock its lines cover when it is posted."
+        content={(close) => (
+          <SupplierBillingChargeLineDialog binding={binding} invoice={invoice} onSuccess={close} onCancel={close} />
+        )}
+      />
+    </>
+  );
+};

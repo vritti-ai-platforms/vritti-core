@@ -1,12 +1,12 @@
 import type { GoodsReceiptItemFlagDto } from '@domain/goods-receipts/dto/entity/goods-receipt-item.dto';
 import type { PurchaseOrderReceiptItemFlagsDto } from '@domain/goods-receipts/dto/entity/purchase-order-receipt-item-flags.dto';
-import type { PurchaseOrderInvoiceHoldDto } from '@domain/supplier-invoices/dto/entity/purchase-order-invoice-hold.dto';
+import type { PurchaseOrderBillingHoldDto } from '@domain/supplier-billing/dto/entity/purchase-order-billing-hold.dto';
 import _ from '@vritti/api-sdk/lodash';
-import type { GoodsReceiptStatus, SupplierInvoiceStatus } from '@/db/schema';
+import type { GoodsReceiptStatus, SupplierBillingStatus } from '@/db/schema';
 
 export const PurchaseOrderProblemSourceValues = {
   GOODS_RECEIPT: 'GOODS_RECEIPT',
-  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  SUPPLIER_BILLING: 'SUPPLIER_BILLING',
 } as const;
 
 export type PurchaseOrderProblemSource =
@@ -20,7 +20,7 @@ export class PurchaseOrderProblemDto {
   holdId: string | null;
   documentId: string;
   documentNumber: string;
-  documentStatus: GoodsReceiptStatus | SupplierInvoiceStatus;
+  documentStatus: GoodsReceiptStatus | SupplierBillingStatus;
   lotNumber: string | null;
 
   // Shapes a flag raised on a goods receipt item
@@ -42,15 +42,15 @@ export class PurchaseOrderProblemDto {
   }
 
   // Shapes an open hold on a supplier invoice line
-  static fromInvoiceHold(hold: PurchaseOrderInvoiceHoldDto): PurchaseOrderProblemDto {
+  static fromInvoiceHold(hold: PurchaseOrderBillingHoldDto): PurchaseOrderProblemDto {
     const dto = new PurchaseOrderProblemDto();
-    dto.source = PurchaseOrderProblemSourceValues.SUPPLIER_INVOICE;
+    dto.source = PurchaseOrderProblemSourceValues.SUPPLIER_BILLING;
     dto.code = hold.code;
     dto.detail = hold.detail;
     dto.blocksPayment = hold.blocksPayment;
     dto.holdId = hold.id;
-    dto.documentId = hold.supplierInvoiceId;
-    dto.documentNumber = hold.invoiceNumber;
+    dto.documentId = hold.supplierBillingId;
+    dto.documentNumber = hold.documentNumber;
     dto.documentStatus = hold.invoiceStatus;
     dto.lotNumber = hold.lotNumber;
     return dto;
@@ -75,7 +75,7 @@ export class PurchaseOrderProblemsDto {
   // Groups receipt item flags and open invoice holds by order line, receipts first
   static from(
     receiptItems: PurchaseOrderReceiptItemFlagsDto[],
-    holds: PurchaseOrderInvoiceHoldDto[],
+    holds: PurchaseOrderBillingHoldDto[],
   ): PurchaseOrderProblemsDto {
     const receiptProblems = receiptItems.flatMap((item) =>
       item.flags.map((flag) => ({
