@@ -59,7 +59,7 @@ export class UserDomainService {
       value: { default: 'id', allowed: { id: users.id } },
       label: { default: 'fullName', allowed: { fullName: users.fullName } },
       description: { default: 'email', allowed: { email: users.email } },
-      orderBy: { fullName: 'asc' },
+      orderBy: { default: 'fullName', allowed: { fullName: users.fullName, email: users.email } },
     });
   }
 

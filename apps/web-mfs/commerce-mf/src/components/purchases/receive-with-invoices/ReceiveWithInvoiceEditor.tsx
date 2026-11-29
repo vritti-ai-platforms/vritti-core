@@ -10,6 +10,7 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useConfirm, useDialog, useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -31,7 +32,6 @@ import {
   receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
-import { CurrencySelector } from '@/selectors/currency';
 import { LocationSelector } from '@/selectors/location';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchasesBinding } from '../bindings';

@@ -82,7 +82,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
 
   // Loads a delivery with its supplier, lines, purchase orders, receipts and what may still happen to it
   findDetail(id: string): Promise<InboundDeliveryRow | undefined> {
-    return this.findById<InboundDeliveryRow>(id, { select: this.selection(), leftJoins: this.joins() });
+    return this.findById<InboundDeliveryRow>(id, { select: this.selection(), joins: this.joins() });
   }
 
   // Counts a delivery's lines, throwing when it is out of reach
@@ -96,7 +96,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
   findForPurchase(purchaseId: string): Promise<InboundDeliveryRow[]> {
     return this.findAllWithSelect<InboundDeliveryRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(inboundDeliveries.createdAt)],
     });
@@ -109,7 +109,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
     limit: number;
     offset: number;
   }): Promise<{ result: InboundDeliveryRow[]; count: number }> {
-    return this.findAllAndCount<InboundDeliveryRow>({ select: this.selection(), leftJoins: this.joins(), ...options });
+    return this.findAllAndCount<InboundDeliveryRow>({ select: this.selection(), joins: this.joins(), ...options });
   }
 
   // Matches deliveries carrying a line of the purchase order
@@ -193,7 +193,13 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
       label: { default: 'deliveryNumber', allowed: { deliveryNumber: inboundDeliveries.deliveryNumber } },
       description: { default: 'displayName', allowed: { displayName: parties.displayName } },
       searchKeys: ['deliveryNumber', 'displayName'],
-      orderBy: { expectedDeliveryDate: 'asc', deliveryNumber: 'asc' },
+      orderBy: {
+        default: 'expected',
+        allowed: {
+          expected: [inboundDeliveries.expectedDeliveryDate, inboundDeliveries.deliveryNumber],
+          number: inboundDeliveries.deliveryNumber,
+        },
+      },
       joins: [
         { table: suppliers, on: eq(suppliers.id, inboundDeliveries.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
@@ -204,11 +210,13 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
         notExists(draftReceipt),
         exists(openLine),
       ],
-      allowedAdditionals: {
-        supplierId: inboundDeliveries.supplierId,
-        supplierName: parties.displayName,
-        expectedDeliveryDate: inboundDeliveries.expectedDeliveryDate,
-        siteId: inboundDeliveries.siteId,
+      additionals: {
+        allowed: {
+          supplierId: inboundDeliveries.supplierId,
+          supplierName: parties.displayName,
+          expectedDeliveryDate: inboundDeliveries.expectedDeliveryDate,
+          siteId: inboundDeliveries.siteId,
+        },
       },
     });
   }

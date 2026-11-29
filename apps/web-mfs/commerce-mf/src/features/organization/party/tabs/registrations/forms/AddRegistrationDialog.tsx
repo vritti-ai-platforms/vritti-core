@@ -4,7 +4,7 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -56,7 +56,7 @@ export const AddRegistrationDialog: React.FC<AddRegistrationDialogProps> = ({
     >
       <div className="flex flex-col gap-6">
         <FormSection title="Tax registration">
-          <ISOCountrySelect
+          <ISOCountrySelector
             name="countryCode"
             onOptionSelect={(option) => {
               if (option?.value !== countryCode) form.resetField('jurisdictionId');

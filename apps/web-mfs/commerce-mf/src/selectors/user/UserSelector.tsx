@@ -7,17 +7,18 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { UserSelectSource } from '@/schemas/users';
+import type { UserSelectSort, UserSelectSource } from '@/schemas/users';
 
 export type UserSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  UserSelectSource,
   TKeys,
+  UserSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  UserSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, UserSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, UserSelectSource, UserSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' },
 };
 
@@ -27,7 +28,7 @@ export function UserSelector<TKeys extends string = never, TClearable extends bo
   ...props
 }: UserSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource, TClearable, UserSelectSort>
       label="User"
       placeholder="Select user"
       searchable

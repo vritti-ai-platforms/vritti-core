@@ -112,16 +112,18 @@ export class DimensionTemplatesDomainService {
       value: { default: 'id', allowed: { id: dimensionTemplates.id } },
       label: { default: 'name', allowed: { name: dimensionTemplates.name } },
       description: { default: null, allowed: { code: dimensionTemplates.code } },
-      allowedAdditionals: {
-        code: dimensionTemplates.code,
-        description: dimensionTemplates.description,
-        values: sql<{ code: string; value: string }[]>`(
+      additionals: {
+        allowed: {
+          code: dimensionTemplates.code,
+          description: dimensionTemplates.description,
+          values: sql<{ code: string; value: string }[]>`(
           SELECT COALESCE(json_agg(json_build_object('code', ${dimensionTemplateValues.code}, 'value', ${dimensionTemplateValues.value}) ORDER BY ${dimensionTemplateValues.sortOrder}), '[]'::json)
           FROM ${dimensionTemplateValues}
           WHERE ${dimensionTemplateValues.templateId} = ${dimensionTemplates.id}
         )`,
+        },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: dimensionTemplates.name, code: dimensionTemplates.code } },
       conditions: [eq(dimensionTemplates.isActive, true)],
     });
   }

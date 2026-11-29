@@ -171,7 +171,6 @@ function selectResolveKey(optionsEndpoint: string): QueryKey {
 const PICKERS = {
   attributeTemplates: selectResolveKey('commerce-api/select-api/attribute-templates'),
   catalogs: selectResolveKey('commerce-api/select-api/catalogs'),
-  legacyCatalogs: selectResolveKey('commerce-api/catalogs/select'),
   categories: selectResolveKey('commerce-api/select-api/categories'),
   companies: selectResolveKey('commerce-api/select-api/companies'),
   people: selectResolveKey('commerce-api/select-api/people'),
@@ -297,7 +296,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_CATALOG_CHANNELS_KEY,
     SITE_CATALOG_CHANNELS_KEY,
     PICKERS.catalogs,
-    PICKERS.legacyCatalogs,
   ],
   [Tables.categories]: [
     SITE_PURCHASES_KEY,

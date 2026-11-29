@@ -58,7 +58,10 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
       label: { default: 'name', allowed: { name: inventoryItems.name } },
       description: { default: 'poNumber', allowed: { poNumber: purchaseOrders.poNumber } },
       searchKeys: ['name', 'poNumber'],
-      orderBy: { poNumber: 'asc', name: 'asc' },
+      orderBy: {
+        default: 'poNumber',
+        allowed: { poNumber: [purchaseOrders.poNumber, inventoryItems.name], name: inventoryItems.name },
+      },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
         { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId), type: 'inner' },
@@ -72,20 +75,22 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
         notExists(onDelivery),
         sql`${remaining} > 0`,
       ],
-      allowedAdditionals: {
-        purchaseOrderId: purchaseOrderItems.purchaseOrderId,
-        poNumber: purchaseOrders.poNumber,
-        poStatus: purchaseOrders.status,
-        poReceiptStatus: purchaseOrders.receiptStatus,
-        expectedDeliveryDate: purchaseOrderItems.expectedDeliveryDate,
-        uomQty: sql<string>`${purchaseOrderItems.uomQty}`,
-        primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
-        freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
-        receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
-        deliverablePrimaryQty: remaining,
-        deliverableQty: computedAdditional<number>({ needs: ['deliverablePrimaryQty', 'uomQty', 'primaryUomQty'] }),
-        uomSymbol: uom.symbol,
-        allowDecimal: uom.allowDecimal,
+      additionals: {
+        allowed: {
+          purchaseOrderId: purchaseOrderItems.purchaseOrderId,
+          poNumber: purchaseOrders.poNumber,
+          poStatus: purchaseOrders.status,
+          poReceiptStatus: purchaseOrders.receiptStatus,
+          expectedDeliveryDate: purchaseOrderItems.expectedDeliveryDate,
+          uomQty: sql<string>`${purchaseOrderItems.uomQty}`,
+          primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
+          freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
+          receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
+          deliverablePrimaryQty: remaining,
+          deliverableQty: computedAdditional<number>({ needs: ['deliverablePrimaryQty', 'uomQty', 'primaryUomQty'] }),
+          uomSymbol: uom.symbol,
+          allowDecimal: uom.allowDecimal,
+        },
       },
     });
   }

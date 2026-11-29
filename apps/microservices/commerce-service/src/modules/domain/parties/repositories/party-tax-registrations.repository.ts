@@ -39,7 +39,7 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
   }): Promise<{ result: PartyTaxRegistrationDetail[]; count: number }> {
     return this.findAllAndCount<PartyTaxRegistrationDetail>({
       select: this.selection(),
-      leftJoins: this.leftJoins(),
+      joins: this.leftJoins(),
       ...options,
     });
   }
@@ -121,12 +121,23 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
         default: 'registrationType',
         allowed: { registrationType: partyTaxRegistrations.registrationType },
       },
-      allowedAdditionals: {
-        isPrimary: partyTaxRegistrations.isPrimary,
-        registrationType: partyTaxRegistrations.registrationType,
+      additionals: {
+        allowed: {
+          isPrimary: partyTaxRegistrations.isPrimary,
+          registrationType: partyTaxRegistrations.registrationType,
+        },
       },
       searchKeys: ['registrationNumber'],
-      orderBy: { isPrimary: 'desc', registrationNumber: 'asc' },
+      orderBy: {
+        default: 'primary',
+        allowed: {
+          primary: [
+            { by: partyTaxRegistrations.isPrimary, direction: 'desc' },
+            partyTaxRegistrations.registrationNumber,
+          ],
+          number: partyTaxRegistrations.registrationNumber,
+        },
+      },
       where: { partyId, isActive: true },
       conditions,
     });

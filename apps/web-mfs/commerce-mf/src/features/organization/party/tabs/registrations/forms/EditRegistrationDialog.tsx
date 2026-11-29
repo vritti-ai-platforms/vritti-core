@@ -3,7 +3,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -60,7 +60,7 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
     >
       <div className="flex flex-col gap-6">
         <FormSection title="Tax registration">
-          <ISOCountrySelect
+          <ISOCountrySelector
             name="countryCode"
             onOptionSelect={(option) => {
               // The state belongs to the old country; null replaces the default so it cannot come back

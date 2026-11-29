@@ -9,6 +9,7 @@ import {
 } from '@vritti/quantum-ui/Select';
 import type {
   ReceivableInboundDeliverySelectFields,
+  ReceivableInboundDeliverySelectSort,
   ReceivableInboundDeliverySelectSource,
 } from '@/schemas/inbound-deliveries';
 
@@ -24,10 +25,11 @@ export type ReceivableInboundDeliverySelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   ReceivableInboundDeliverySelectFields,
-  ReceivableInboundDeliverySelectSource,
   TKeys,
+  ReceivableInboundDeliverySelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  ReceivableInboundDeliverySelectSort
 >;
 
 // The supplier, then the day the delivery is expected
@@ -38,8 +40,9 @@ function describeDelivery(supplierName: string, option: ReceivableInboundDeliver
 
 const DEFAULTS: SelectorDefaults<
   ReceivableInboundDeliverySelectFields,
+  typeof ADDITIONAL_KEYS,
   ReceivableInboundDeliverySelectSource,
-  typeof ADDITIONAL_KEYS
+  ReceivableInboundDeliverySelectSort
 > = {
   fieldKeys: {
     valueKey: 'id',
@@ -60,7 +63,8 @@ export function ReceivableInboundDeliverySelector<TKeys extends string = never, 
       ReceivableInboundDeliverySelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       ReceivableInboundDeliverySelectSource,
-      TClearable
+      TClearable,
+      ReceivableInboundDeliverySelectSort
     >
       label="Inbound Delivery"
       placeholder="Select inbound delivery"

@@ -7,27 +7,45 @@ import {
 } from '@vritti/quantum-ui/Select';
 import {
   InventoryItemPickerModeValues,
+  type InventoryItemSelectSort,
   type InventoryItemSelectSource,
   type InventoryItemUnitFields,
 } from '@/schemas/inventory-items';
 
-export type InventoryItemFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type InventoryItemFilterProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = SelectorFilterProps<
   InventoryItemUnitFields,
+  TKeys,
   InventoryItemSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  InventoryItemSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<InventoryItemUnitFields, InventoryItemSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  InventoryItemUnitFields,
+  NoAdditionalKeys,
+  InventoryItemSelectSource,
+  InventoryItemSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
 // A filter by inventory item with async search
-export function InventoryItemFilter<TKeys extends string = never>({
+export function InventoryItemFilter<TKeys extends string = never, TClearable extends boolean = true>({
   fieldKeys,
   ...props
-}: InventoryItemFilterProps<TKeys>) {
+}: InventoryItemFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<InventoryItemUnitFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSelectSource>
+    <SelectFilter<
+      InventoryItemUnitFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      InventoryItemSelectSource,
+      TClearable,
+      InventoryItemSelectSort
+    >
       name="inventoryItemId"
       label="Inventory Item"
       placeholder="Select inventory item"

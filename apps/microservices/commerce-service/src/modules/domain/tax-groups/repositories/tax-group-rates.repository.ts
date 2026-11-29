@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   and,
   eq,
@@ -76,8 +76,7 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
   async findDetailOrThrow(id: string): Promise<TaxGroupRateDetail> {
     const entity = await this.findById<TaxGroupRateDetail>(id, {
       select: this.selection(),
-      innerJoins: this.innerJoins(),
-      leftJoins: this.leftJoins(),
+      joins: [...this.innerJoins(), ...this.leftJoins()],
     });
     if (!entity) throw new NotFoundException('Tax rate not found.');
     return entity;
@@ -95,8 +94,7 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
     const { where, context, ...page } = options;
     return this.findAllAndCount<TaxGroupRateDetail>({
       select: this.selection(),
-      innerJoins: this.innerJoins(),
-      leftJoins: this.leftJoins(),
+      joins: [...this.innerJoins(), ...this.leftJoins()],
       where: and(
         where,
         context.asOf ? this.validOn(taxGroupRates, context.asOf) : undefined,
@@ -285,8 +283,8 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Joins the component every rate names
-  private innerJoins() {
-    return [{ table: taxComponents, on: eq(taxComponents.id, taxGroupRates.taxComponentId) }];
+  private innerJoins(): RepositoryJoin[] {
+    return [{ table: taxComponents, on: eq(taxComponents.id, taxGroupRates.taxComponentId), type: 'inner' }];
   }
 
   // Joins the jurisdiction, which a whole-country rate does not name

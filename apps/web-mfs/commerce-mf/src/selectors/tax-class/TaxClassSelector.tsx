@@ -7,17 +7,18 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { TaxClassSelectSource } from '@/schemas/tax-classes';
+import type { TaxClassSelectSort, TaxClassSelectSource } from '@/schemas/tax-classes';
 
 export type TaxClassSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  TaxClassSelectSource,
   TKeys,
+  TaxClassSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  TaxClassSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, TaxClassSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, TaxClassSelectSource, TaxClassSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
@@ -27,7 +28,7 @@ export function TaxClassSelector<TKeys extends string = never, TClearable extend
   ...props
 }: TaxClassSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxClassSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxClassSelectSource, TClearable, TaxClassSelectSort>
       label="Tax Class"
       placeholder="Select tax class"
       searchable

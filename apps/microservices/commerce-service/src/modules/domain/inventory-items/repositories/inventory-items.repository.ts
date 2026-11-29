@@ -111,10 +111,10 @@ export type PurchaseCandidateRow = TableRow & {
   requestedPrimaryQty: number;
 };
 
-// A candidate's stock at the site of the site item joined beside it; its on hand is a lateral join, read once per row
-// however often the status filter and columns use it
-const candidateStock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
-const candidateOnHand = itemOnHandAtSite(inventoryItems.id, inventoryItemSites.siteId);
+// An item's stock at the site of the site item joined beside it; its on hand is a lateral join, read once per row
+// however often the status, the filter and the columns use it
+const siteItemStock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
+const siteItemOnHand = itemOnHandAtSite(inventoryItems.id, inventoryItemSites.siteId);
 
 // What is on order for each item at the site of the site item joined beside it: per row for the values a page shows,
 // and the whole site's added up once (joined, nothing where no site item is) for the Needs Purchase filter
@@ -127,8 +127,8 @@ const itemSiteOnOrderJoin = {
 // A candidate's stock status at the purchase's site and whether it needs ordering — what the candidate table's Status
 // filter matches
 export const purchaseCandidateStock: SiteStockStatusSql = {
-  status: stockStatusSql(sql`${candidateOnHand.onHand}`),
-  needsOrdering: needsOrderingSql(sql`${candidateOnHand.onHand}`, siteOnOrder),
+  status: stockStatusSql(sql`${siteItemOnHand.onHand}`),
+  needsOrdering: needsOrderingSql(sql`${siteItemOnHand.onHand}`, siteOnOrder),
 };
 
 // A master item's stock status at the joined site and whether it needs ordering — what the site stock table's Status
@@ -243,7 +243,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: [this.uomJoin()],
-      allowedAdditionals: this.unitFields(),
+      additionals: { allowed: this.unitFields() },
       conditions: this.itemConditions(filters),
     });
   }
@@ -254,7 +254,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: this.siteJoins(filters),
-      allowedAdditionals: this.siteFields(),
+      additionals: { allowed: this.siteFields() },
       conditions: this.siteConditions(filters),
     });
   }
@@ -267,12 +267,14 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: this.siteJoins(filters),
-      allowedAdditionals: {
-        ...this.siteFields(),
-        suppliedBySupplier: sql<boolean>`${supplied}`,
-        supplierItemsRequired: filters.siteRequires
-          ? sql<boolean>`true`
-          : sql<boolean>`${inventoryItemSites.supplierItemsRequired}`,
+      additionals: {
+        allowed: {
+          ...this.siteFields(),
+          suppliedBySupplier: sql<boolean>`${supplied}`,
+          supplierItemsRequired: filters.siteRequires
+            ? sql<boolean>`true`
+            : sql<boolean>`${inventoryItemSites.supplierItemsRequired}`,
+        },
       },
       conditions: [
         ...this.siteConditions(filters),
@@ -342,7 +344,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           WHERE t.id = ${inventoryItems.taxClassId}
         )`,
       },
-      innerJoin: { table: uom, on: eq(inventoryItems.uomId, uom.id) },
+      joins: [{ table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' }],
       where: options?.where,
       orderBy: options?.orderBy,
       limit: options?.limit,
@@ -378,7 +380,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           WHERE t.id = ${inventoryItems.taxClassId}
         )`,
       },
-      leftJoin: { table: uom, on: eq(inventoryItems.uomId, uom.id) },
+      joins: [{ table: uom, on: eq(inventoryItems.uomId, uom.id) }],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -549,7 +551,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
       },
-      leftJoins: [
+      joins: [
         {
           table: inventoryItemSites,
           on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
@@ -579,19 +581,19 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         reorderPoint: inventoryItemSites.reorderPoint,
         safetyStock: inventoryItemSites.safetyStock,
         maxStock: inventoryItemSites.maxStock,
-        onHand: sql<number>`${candidateOnHand.onHand}`.mapWith(Number),
-        stockValue: sql<bigint>`${candidateStock.value}`.mapWith(BigInt),
+        onHand: sql<number>`${siteItemOnHand.onHand}`.mapWith(Number),
+        stockValue: sql<bigint>`${siteItemStock.value}`.mapWith(BigInt),
         stockStatus: purchaseCandidateStock.status,
-        locations: candidateStock.locations,
+        locations: siteItemStock.locations,
         displayUnitRatios: displayUnitRatios(),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
       },
-      innerJoins: [
-        { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id) },
-        { table: candidateOnHand, on: undefined, lateral: true },
+      joins: [
+        { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: siteItemOnHand, on: undefined, lateral: true, type: 'inner' },
+        ...(options.withOnOrder ? [itemSiteOnOrderJoin] : []),
       ],
-      leftJoins: options.withOnOrder ? [itemSiteOnOrderJoin] : [],
       where: and(this.candidateScope(scope), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -710,7 +712,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           },
         },
       },
-      orderBy: { name: 'asc' as const },
+      orderBy: { default: 'name', allowed: { name: inventoryItems.name, sku: inventoryItems.sku } },
     };
   }
 
@@ -769,6 +771,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
         type: 'inner' as const,
       },
+      { table: siteItemOnHand, on: undefined, lateral: true, type: 'inner' as const },
       ...(filters.stockStatus && stockStatusReadsOnOrder(filters.stockStatus)
         ? [{ ...itemSiteOnOrderJoin, type: 'left' as const }]
         : []),
@@ -779,20 +782,19 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // each row's stock read per item, so a page adds up only its own items' stock — with the stock's value in minor units
   // and the ratios to the display unit as the inputs of stockValue and display
   private siteFields() {
-    const stock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
     return {
       ...this.unitFields(),
-      onHand: sql<number>`${stock.onHand}`.mapWith(Number),
+      onHand: sql<number>`${siteItemOnHand.onHand}`.mapWith(Number),
       siteItemStatus: sql<SiteItemStatus>`${inventoryItemSites.status}`,
       blockedReason: sql<string | null>`${inventoryItemSites.blockedReason}`,
       replenishment: sql<ReplenishmentMethod>`${inventoryItemSites.replenishment}`,
       safetyStock: sql<number | null>`${inventoryItemSites.safetyStock}`.mapWith(Number),
       reorderPoint: sql<number | null>`${inventoryItemSites.reorderPoint}`.mapWith(Number),
       maxStock: sql<number | null>`${inventoryItemSites.maxStock}`.mapWith(Number),
-      stockStatus: stockStatusSql(stock.onHand),
-      stockValueMinor: stock.value,
+      stockStatus: stockStatusSql(sql`${siteItemOnHand.onHand}`),
+      stockValueMinor: siteItemStock.value,
       stockValue: computedAdditional<CurrencyAmountDto>({ needs: ['stockValueMinor'] }),
-      locations: stock.locations,
+      locations: siteItemStock.locations,
       onPoPrimaryQty: itemSiteOnOrder.onPo,
       requestedPrimaryQty: itemSiteOnOrder.requested,
       displayUnitRatios: displayUnitRatios(),
@@ -815,11 +817,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   private siteConditions(filters: SiteInventoryItemSelectFilters): SQL[] {
     const conditions: SQL[] = [eq(inventoryItemSites.siteId, filters.siteId)];
     if (filters.stockStatus?.length) {
-      const stock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
+      const onHand = sql`${siteItemOnHand.onHand}`;
       conditions.push(
         siteStockStatusMatchesSql(filters.stockStatus, {
-          status: stockStatusSql(stock.onHand),
-          needsOrdering: needsOrderingSql(stock.onHand, siteOnOrder),
+          status: stockStatusSql(onHand),
+          needsOrdering: needsOrderingSql(onHand, siteOnOrder),
         }),
       );
     }

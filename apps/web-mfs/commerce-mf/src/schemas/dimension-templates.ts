@@ -71,6 +71,8 @@ export interface UpsertDimensionTemplateValuesData {
 
 export type DimensionTemplateSelectSource = 'id' | 'name' | 'code';
 
+export type DimensionTemplateSelectSort = 'name' | 'code';
+
 export interface DimensionTemplateSelectFields {
   code: string;
   description: string | null;

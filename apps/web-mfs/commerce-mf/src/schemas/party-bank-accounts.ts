@@ -37,3 +37,11 @@ export interface PartyBankAccountRow {
 }
 
 export type PartyBankAccountsTableResponse = TableResponse<PartyBankAccountRow>;
+
+export type PartyBankAccountSelectSource = 'id' | 'accountName' | 'maskedAccount';
+
+export type PartyBankAccountSelectSort = 'primary' | 'name';
+
+export interface PartyBankAccountSelectFields {
+  isPrimary: boolean;
+}

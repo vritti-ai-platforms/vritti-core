@@ -31,24 +31,29 @@ return this.findForSelect({
       },
     },
   },
-  allowedAdditionals: {
-    currencyCode: plans.currencyCode,
-    businessName: {
-      value: businesses.name,
-      join: { table: businesses, on: eq(businesses.id, plans.businessId) },
+  additionals: {
+    allowed: {
+      currencyCode: plans.currencyCode,
+      businessName: {
+        value: businesses.name,
+        join: { table: businesses, on: eq(businesses.id, plans.businessId) },
+      },
+      price: computedAdditional<CurrencyAmountDto | null>(),
     },
-    price: computedAdditional<CurrencyAmountDto | null>(),
   },
-  orderBy: { name: 'asc' },
-  allowedOrderBy: { createdAt: plans.createdAt },
+  orderBy: {
+    default: 'name',
+    allowed: { name: plans.name, newest: { by: plans.createdAt, direction: 'desc' } },
+  },
   searchKeys: ['name', 'code'],
   where: { isCustom: false },
 });
 ```
 
 `selectPageOptions(query)` carries paging, search and the caller's keys (`requested`); never read `query.*Key`
-yourself. `description: { default: null, … }` leaves it empty unless asked for. `orderBy` is the select's own sort;
-`allowedOrderBy` is what `orderByKey` may name.
+yourself. `description: { default: null, … }` leaves it empty unless asked for. Every field is named after its caller
+key (`valueKey` → `value`, `additionalKeys` → `additionals`, `orderByKey` → `orderBy`) and lists what it allows under
+`allowed`.
 
 | Field | Form | Required | Caller key |
 |---|---|---|---|
@@ -56,8 +61,8 @@ yourself. `description: { default: null, … }` leaves it empty unless asked for
 | `label` | `{ default, allowed }` | yes — even with one entry | `labelKey` |
 | `description` | `{ default \| null, allowed }` | no | `descriptionKey` |
 | `groupId` | `{ default \| null, allowed: { key: { value, groups? } } }` | no | `groupIdKey` |
-| `allowedAdditionals` | `{ key: source \| { value, join } \| computedAdditional<T>() }` | no | `additionalKeys` |
-| `allowedOrderBy` | `{ key: source }` | no | `orderByKey` (+ `orderDirection`) |
+| `additionals` | `{ allowed: { key: source \| { value, join } \| computedAdditional<T>() } }` | no | `additionalKeys` |
+| `orderBy` | `{ default, allowed: { key: sort } }` | yes | `orderByKey` (+ `orderDirection`) |
 
 A source is a drizzle column (`plans.code`) or an `sql<T>` expression over the table and its joins (a computed label).
 
@@ -73,15 +78,22 @@ A source is a drizzle column (`plans.code`) or an `sql<T>` expression over the t
   for `code` silently save ids.
 - **Additionals** are returned only when requested. A value read through a join names that join; it is added as a
   `LEFT JOIN` only when a requested key needs it, and once however many keys share it. Inner joins, and joins the
-  label, search, `where` or `conditions` read, go in `joins` (always applied).
+  label, search, `where` or `conditions` read, go in `joins` (always applied). A join with `lateral: true` is a subquery
+  that reads the row it joins to (`where quants.itemId = ${items.id}`), joined on true when it has no `on`, and comes
+  after every join it reads — use one to compute a per-row value once (stock on hand) instead of repeating the same
+  subquery in several fields and conditions.
 - **Groupings carry their names.** `groups` is a table (`{ table, id, label }`, read only for the group ids on the page)
   or a fixed `SelectQueryGroup[]`; options sort by group first. Never pick a group table from the caller's key by hand.
-- **Sorting:** `orderBy` is the select's own order (column names of the table or its joins). `allowedOrderBy` lists the
-  sorts a caller may ask for; the requested one goes first, `orderBy` breaks ties. No `allowedOrderBy` → any
-  `orderByKey` is a 400.
+- **Sorting:** every select states its order: `orderBy.default` is what a caller gets by sending no `orderByKey`, and
+  `allowed` is every sort a caller may name (anything else is a 400). A sort is a source, a list of sources (sorted in
+  turn: `[purchaseOrders.poNumber, items.name]`), and any of them may fix its direction
+  (`{ by: t.createdAt, direction: 'desc' }`); the others take the caller's `orderDirection`, ascending by default. The
+  option's value is always the last tie-break, and grouped options sort by group first — neither is written. A
+  `distinct` select allows one sort. Defaults by kind: master data by name, admin-ordered data by its sort order,
+  documents newest first, stock by first expiry, "primary" entries first.
 - **Never** write `query.valueKey || 'id'`, pass `query.additionalKeys` / `query.groupIdKey` / `query.orderByKey`
   through, or build options by hand to dodge the allow-lists. `selectPageOptions(query)` carries the request.
-- **Typed additionals:** `findForSelect` infers `option.additionals` from `allowedAdditionals` (each optional; a joined
+- **Typed additionals:** `findForSelect` infers `option.additionals` from `additionals.allowed` (each optional; a joined
   value is `| null`; a computed one is its `T`). A repository that overrides `findForSelect` keeps the generic signature
   `findForSelect<const TAllowed extends SelectAdditionalDefinitions = Record<never, never>>(config: FindForSelectConfig<TAllowed>, …): Promise<SelectQueryResultOf<TAllowed>>`
   so the types pass through. An override that only calls `super.findForSelect(config)` is deleted.

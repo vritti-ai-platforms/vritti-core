@@ -135,7 +135,7 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
         createdAt: carts.createdAt,
         updatedAt: carts.updatedAt,
       },
-      innerJoins: [{ table: parties, on: eq(parties.id, carts.partyId) }],
+      joins: [{ table: parties, on: eq(parties.id, carts.partyId), type: 'inner' }],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,

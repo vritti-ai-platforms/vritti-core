@@ -37,15 +37,17 @@ export class SiteGroupDomainRepository extends PrimaryBaseRepository<typeof site
       value: { default: 'id', allowed: { id: siteGroups.id } },
       label: { default: 'name', allowed: { name: siteGroups.name } },
       description: { default: 'code', allowed: { code: siteGroups.code } },
-      allowedAdditionals: {
-        siteCount: sql<number>`(${siteCount})`.mapWith(Number),
-        parentName: {
-          value: parentGroups.name,
-          join: { table: parentGroups, on: eq(parentGroups.id, siteGroups.parentId) },
+      additionals: {
+        allowed: {
+          siteCount: sql<number>`(${siteCount})`.mapWith(Number),
+          parentName: {
+            value: parentGroups.name,
+            join: { table: parentGroups, on: eq(parentGroups.id, siteGroups.parentId) },
+          },
         },
       },
       searchKeys: ['name', 'code'],
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: siteGroups.name, code: siteGroups.code } },
       conditions,
     });
   }

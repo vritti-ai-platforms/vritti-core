@@ -120,7 +120,7 @@ export class TaxComponentsDomainService {
       value: { default: 'id', allowed: { id: taxComponents.id } },
       label: { default: 'name', allowed: { name: taxComponents.name } },
       description: { default: 'code', allowed: { code: taxComponents.code } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: taxComponents.name, code: taxComponents.code } },
       where: options?.country ? { countryCode: options.country } : undefined,
     });
   }

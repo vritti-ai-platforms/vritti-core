@@ -58,7 +58,7 @@ export class PosTerminalsService {
       value: { default: 'id', allowed: { id: locations.id } },
       label: { default: 'name', allowed: { name: locations.name } },
       where: { locationRole: LocationRoleValues.RESERVED_STORAGE },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: locations.name } },
     });
   }
 

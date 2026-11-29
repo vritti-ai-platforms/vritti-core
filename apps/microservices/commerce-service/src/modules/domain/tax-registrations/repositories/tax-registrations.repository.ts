@@ -35,7 +35,7 @@ export class TaxRegistrationsDomainRepository extends PrimaryBaseRepository<type
   async findByLegalEntity(legalEntityId?: string): Promise<TaxRegistrationWithJurisdiction[]> {
     const { result } = await this.findAllAndCount<TaxRegistrationWithJurisdiction>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: this.ofLegalEntity(legalEntityId),
       orderBy: this.defaultOrder(),
       limit: 200,
@@ -48,7 +48,7 @@ export class TaxRegistrationsDomainRepository extends PrimaryBaseRepository<type
   async findAllInOrg(): Promise<TaxRegistrationWithJurisdiction[]> {
     const { result } = await this.findAllAndCount<TaxRegistrationWithJurisdiction>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       orderBy: this.defaultOrder(),
       limit: 500,
       offset: 0,
@@ -58,7 +58,7 @@ export class TaxRegistrationsDomainRepository extends PrimaryBaseRepository<type
 
   // Loads a registration with its jurisdiction's name and code, or undefined when out of reach
   async findByIdWithJurisdiction(id: string): Promise<TaxRegistrationWithJurisdiction | undefined> {
-    return this.findById<TaxRegistrationWithJurisdiction>(id, { select: this.selection(), leftJoins: this.joins() });
+    return this.findById<TaxRegistrationWithJurisdiction>(id, { select: this.selection(), joins: this.joins() });
   }
 
   // Loads a registration, throwing when it is out of reach
@@ -77,7 +77,7 @@ export class TaxRegistrationsDomainRepository extends PrimaryBaseRepository<type
   }): Promise<{ result: TaxRegistrationWithJurisdiction[]; count: number }> {
     return this.findAllAndCount<TaxRegistrationWithJurisdiction>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       ...options,
     });
   }

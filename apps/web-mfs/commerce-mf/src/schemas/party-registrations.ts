@@ -59,3 +59,12 @@ export interface PartyTaxRegistrationRow {
 }
 
 export type PartyRegistrationsTableResponse = TableResponse<PartyTaxRegistrationRow>;
+
+export type PartyTaxRegistrationSelectSource = 'id' | 'registrationNumber' | 'registrationType';
+
+export type PartyTaxRegistrationSelectSort = 'primary' | 'number';
+
+export interface PartyTaxRegistrationSelectFields {
+  isPrimary: boolean;
+  registrationType: RegistrationType;
+}

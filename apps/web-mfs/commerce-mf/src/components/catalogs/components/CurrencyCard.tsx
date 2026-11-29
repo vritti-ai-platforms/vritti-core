@@ -3,11 +3,11 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Card } from '@vritti/quantum-ui/Card';
 import { Progress } from '@vritti/quantum-ui/Progress';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
+import { currencyName } from '@vritti/quantum-ui/selects/currency';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import type React from 'react';
 import type { CatalogCurrencyData } from '@/schemas/catalogs';
-import { currencyName } from '@/selectors/currency';
 
 interface CurrencyCardProps {
   currency: CatalogCurrencyData;

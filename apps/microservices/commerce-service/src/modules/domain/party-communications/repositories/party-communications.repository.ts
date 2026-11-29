@@ -179,7 +179,7 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
       value: { default: 'id', allowed: { id: partyCommunications.id } },
       label: { default: 'value', allowed: { value: partyCommunications.value } },
       searchKeys: ['value'],
-      orderBy: { value: 'asc' },
+      orderBy: { default: 'value', allowed: { value: partyCommunications.value } },
       where: { partyId, channel, isActive: true },
       conditions,
     });

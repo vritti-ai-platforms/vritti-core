@@ -82,7 +82,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Loads a receipt with its supplier, inbound delivery, purchase orders and post readiness
   findDetail(id: string): Promise<GoodsReceiptRow | undefined> {
-    return this.findById<GoodsReceiptRow>(id, { select: this.selection(), leftJoins: this.joins() });
+    return this.findById<GoodsReceiptRow>(id, { select: this.selection(), joins: this.joins() });
   }
 
   // Counts a receipt's items, throwing when it is out of reach
@@ -97,7 +97,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
     if (ids.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<GoodsReceiptRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: inArray(goodsReceipts.id, ids),
       orderBy: [asc(goodsReceipts.createdAt)],
     });
@@ -107,7 +107,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
   findForPurchase(purchaseId: string): Promise<GoodsReceiptRow[]> {
     return this.findAllWithSelect<GoodsReceiptRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(goodsReceipts.createdAt)],
     });
@@ -120,7 +120,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
     limit: number;
     offset: number;
   }): Promise<{ result: GoodsReceiptRow[]; count: number }> {
-    return this.findAllAndCount<GoodsReceiptRow>({ select: this.selection(), leftJoins: this.joins(), ...options });
+    return this.findAllAndCount<GoodsReceiptRow>({ select: this.selection(), joins: this.joins(), ...options });
   }
 
   // Returns up to limit + 1 receipts after a cursor, for the mobile feed
@@ -129,7 +129,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
     orderBy: SQL[];
     limit: number;
   }): Promise<{ rows: GoodsReceiptRow[]; hasMore: boolean }> {
-    return this.findKeyset<GoodsReceiptRow>({ select: this.selection(), leftJoins: this.joins(), ...options });
+    return this.findKeyset<GoodsReceiptRow>({ select: this.selection(), joins: this.joins(), ...options });
   }
 
   // Matches receipts counting a line of the given purchase order

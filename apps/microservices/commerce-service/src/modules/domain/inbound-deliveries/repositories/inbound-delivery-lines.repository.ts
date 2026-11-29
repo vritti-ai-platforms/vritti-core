@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type DisplayUnitRatios,
@@ -68,7 +68,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   ): Promise<{ result: InboundDeliveryLineTableRow[]; count: number }> {
     return this.findAllAndCount<InboundDeliveryLineTableRow>({
       select: { ...this.selection(), displayUnitRatios: displayUnitRatios() },
-      innerJoins: this.joins(),
+      joins: this.joins(),
       ...options,
       where: and(eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveryId), options.where),
     });
@@ -78,7 +78,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   findOnDelivery(inboundDeliveryId: string, lineId: string): Promise<InboundDeliveryLineRow | undefined> {
     return this.findById<InboundDeliveryLineRow>(lineId, {
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveryId),
     });
   }
@@ -175,12 +175,16 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   }
 
   // Joins the PO line with its order, the ordered item and its unit
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: purchaseOrderItems, on: eq(purchaseOrderItems.id, inboundDeliveryLines.purchaseOrderItemId) },
-      { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId) },
-      { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId) },
-      { table: uom, on: eq(uom.id, purchaseOrderItems.uomId) },
+      {
+        table: purchaseOrderItems,
+        on: eq(purchaseOrderItems.id, inboundDeliveryLines.purchaseOrderItemId),
+        type: 'inner',
+      },
+      { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId), type: 'inner' },
+      { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
+      { table: uom, on: eq(uom.id, purchaseOrderItems.uomId), type: 'inner' },
     ];
   }
 }

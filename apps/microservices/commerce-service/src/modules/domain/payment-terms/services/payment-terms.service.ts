@@ -133,7 +133,7 @@ export class PaymentTermsDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: paymentTerms.id } },
       label: { default: 'name', allowed: { name: paymentTerms.name } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: paymentTerms.name } },
       where: options?.allowUnpublished ? undefined : { isPublished: true },
     });
   }

@@ -4,6 +4,7 @@ import {
   type LeSupplierSelectFields,
   type PricedLeSupplierSelectFields,
   SupplierPickerModeValues,
+  type SupplierSelectSort,
   type SupplierSelectSource,
 } from '@/schemas/suppliers';
 import {
@@ -29,9 +30,23 @@ type LeSupplierInputs = {
 };
 
 export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
-  | (SelectorProps<LeSupplierSelectFields, SupplierSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> &
+  | (SelectorProps<
+      LeSupplierSelectFields,
+      TKeys,
+      SupplierSelectSource,
+      typeof ADDITIONAL_KEYS,
+      TClearable,
+      SupplierSelectSort
+    > &
       LeSupplierInputs & { mode?: typeof SupplierPickerModeValues.PLAIN })
-  | (SelectorProps<PricedLeSupplierSelectFields, SupplierSelectSource, TKeys, typeof PRICED_KEYS, TClearable> &
+  | (SelectorProps<
+      PricedLeSupplierSelectFields,
+      TKeys,
+      SupplierSelectSource,
+      typeof PRICED_KEYS,
+      TClearable,
+      SupplierSelectSort
+    > &
       LeSupplierInputs & {
         mode: typeof SupplierPickerModeValues.PRICED;
         siteId: string;
@@ -67,7 +82,12 @@ function describePricedSupplier(value: string, option: PricedLeSupplierOption): 
   return describeSupplier(value, option, option.additionals.suppliesItem);
 }
 
-const PLAIN_DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSource, typeof ADDITIONAL_KEYS> = {
+const PLAIN_DEFAULTS: SelectorDefaults<
+  LeSupplierSelectFields,
+  typeof ADDITIONAL_KEYS,
+  SupplierSelectSource,
+  SupplierSelectSort
+> = {
   fieldKeys: { ...FIELD_KEYS, additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformDescription: describeSupplier },
 };
@@ -75,7 +95,7 @@ const PLAIN_DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSou
 // The priced defaults: the plain description, and with the picker's unit symbol the supplier's price in that unit
 function pricedDefaults(
   pricedUomSymbol: string | undefined,
-): SelectorDefaults<PricedLeSupplierSelectFields, SupplierSelectSource, typeof PRICED_KEYS> {
+): SelectorDefaults<PricedLeSupplierSelectFields, typeof PRICED_KEYS, SupplierSelectSource, SupplierSelectSort> {
   return {
     fieldKeys: { ...FIELD_KEYS, additionalKeys: PRICED_KEYS },
     rendering: {
@@ -113,7 +133,13 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       ...rest
     } = props;
     return (
-      <Select<PricedLeSupplierSelectFields, SelectorKeys<TKeys, typeof PRICED_KEYS>, SupplierSelectSource, TClearable>
+      <Select<
+        PricedLeSupplierSelectFields,
+        SelectorKeys<TKeys, typeof PRICED_KEYS>,
+        SupplierSelectSource,
+        TClearable,
+        SupplierSelectSort
+      >
         label="Supplier"
         placeholder="Select supplier"
         searchable
@@ -130,7 +156,13 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
   }
   const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
   return (
-    <Select<LeSupplierSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierSelectSource, TClearable>
+    <Select<
+      LeSupplierSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      SupplierSelectSource,
+      TClearable,
+      SupplierSelectSort
+    >
       label="Supplier"
       placeholder="Select supplier"
       searchable

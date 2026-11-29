@@ -7,19 +7,25 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
+import type { InventoryItemLotSelectSort, InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
 
 export type LotSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  InventoryItemLotSelectSource,
   TKeys,
+  InventoryItemLotSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  InventoryItemLotSelectSort
 > & {
   inventoryItemId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemLotSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  NoSelectFields,
+  NoAdditionalKeys,
+  InventoryItemLotSelectSource,
+  InventoryItemLotSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'lotNumber' },
 };
 
@@ -30,7 +36,13 @@ export function LotSelector<TKeys extends string = never, TClearable extends boo
   ...props
 }: LotSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemLotSelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      InventoryItemLotSelectSource,
+      TClearable,
+      InventoryItemLotSelectSort
+    >
       label="Lot"
       placeholder="Select or type a lot number"
       searchable

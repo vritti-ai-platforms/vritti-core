@@ -20,7 +20,7 @@ All select endpoints live under a `select-api/` prefix (`commerce-api/select-api
 
 ## Typed additionals (quantum-ui ≥ 0.7.0)
 
-`Select<TFields, TKeys, TSource>` types `option.additionals` from the `fieldKeys.additionalKeys` string it is given,
+`Select<TFields, TKeys, TSource, TClearable, TSort>` types `option.additionals` from the `fieldKeys.additionalKeys` string it is given,
 and checks `valueKey` / `labelKey` / `descriptionKey` / `groupIdKey` against `TSource`. There is no
 untyped fallback: an option's `additionals` is exactly the fields its keys name, so reads need no guards.
 
@@ -43,7 +43,9 @@ untyped fallback: an option's `additionals` is exactly the fields its keys name,
   `onOptionSelect` handlers and state with it.
 - **Never guard a typed read**: no `isCurrencyCode(x) ? …`, `Array.isArray(x)`, `typeof x === 'string'`, zod-parsing
   `additionals`, or `'field' in option.additionals`. If a field can be absent, the field map says so (`| null`).
-- **Selects with no extra fields** take no generics; reading `option.additionals.x` on them is a compile error.
+- **Selects with no extra fields** use `NoSelectFields` / `NoAdditionalKeys`; reading `option.additionals.x` on them is
+  a compile error. A selector that takes no field keys at all (options built in server memory) is
+  `DistributiveOmit<SelectorProps<NoSelectFields, never, never, NoAdditionalKeys, TClearable>, 'fieldKeys'>`.
 - Multi-select (`multiple`, `onOptionsSelect`), `SelectFilter`, `transformLabel` / `transformDescription` /
   `renderOption` and static `options` all take the same typed option.
 - **Contexts**: `useContextState<TOption>()` holds `selectedOption(s)` as that option type; a select accepts a context
@@ -53,7 +55,9 @@ untyped fallback: an option's `additionals` is exactly the fields its keys name,
 
 The server decides which source may fill each part of an option (`select-queries.md`): `valueKey`, `labelKey`,
 `descriptionKey`, `groupIdKey`, `additionalKeys` and `orderByKey` must name keys the endpoint's allow-lists contain,
-or the request is a 400.
+or the request is a 400. `orderByKey` (plus `orderDirection`) names one of the select's allowed sorts: each schema
+declares `XSelectSort` beside `XSelectSource`, mirroring the server's `orderBy.allowed`, and the selector passes it as
+`TSort` (no `TSort` → `orderByKey` does not compile). Selectors send no sort by default — the server's default applies.
 
 - Send only the keys the picker needs, with the endpoint's real key names (`{ valueKey: 'id', labelKey: 'name' }`).
   Leaving a key out gets the endpoint's default.
@@ -70,7 +74,7 @@ carries `mode` plus that mode's inputs.
 
 - `mode` literals come from an `XPickerModeValues` const in the schema file, matching the server's mode names. The
   default mode is optional (`mode?:`), every other mode required.
-- The props are a **union on `mode`**; each member is `SelectorProps<ModeFields, XSelectSource, TKeys, typeof MODE_KEYS>`
+- The props are a **union on `mode`**; each member is `SelectorProps<ModeFields, TKeys, XSelectSource, typeof MODE_KEYS, TClearable, XSort>`
   plus that mode's named inputs — required where the mode's DTO requires them, absent where it does not take them.
 - Each mode has its own field map (exactly that mode's allow-listed additionals, computed ones included) and its own
   `SelectorDefaults`.
@@ -106,17 +110,20 @@ export type SupplierSelectSource = 'id' | 'displayName' | 'code' | 'currencyCode
 
 const ADDITIONAL_KEYS = 'currencyCode,currencyCodes,paymentTermName,purchasingBlocked' as const;
 
-const DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSource, typeof ADDITIONAL_KEYS> = {
+export type SupplierSelectSort = 'displayName' | 'code';
+
+const DEFAULTS: SelectorDefaults<LeSupplierSelectFields, typeof ADDITIONAL_KEYS, SupplierSelectSource, SupplierSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'displayName', additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformDescription: describeSupplier },
 };
 
 export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   LeSupplierSelectFields,
-  SupplierSelectSource,
   TKeys,
+  SupplierSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  SupplierSelectSort
 > & { activeOnly?: boolean };
 
 // A legal entity's supplier picker; form pickers offer only active suppliers
@@ -126,7 +133,13 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
   ...props
 }: SupplierSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<LeSupplierSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierSelectSource, TClearable>
+    <Select<
+      LeSupplierSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      SupplierSelectSource,
+      TClearable,
+      SupplierSelectSort
+    >
       label="Supplier"
       placeholder="Select supplier"
       searchable
@@ -166,25 +179,45 @@ Rules:
   for the component, `export type` for props and option types.
 - **`TClearable`** is the usage's `clearable`, inferred: left out or `false` → `onOptionSelect` gets the option, `true`
   or a computed boolean → the option or `null`. Every selector takes `<TKeys extends string = never, TClearable extends
-  boolean = false>` and passes it to its props type and `<Select<…, TClearable>>`. A selector clearable unless told
-  otherwise uses `ClearableSelectorProps` (`TClearable = true`) and renders `ClearableSelect` — never `clearable` itself.
-- **Bindings** that type a shared picker as a fixed component pass the selector with its defaults:
-  `SupplierSelector: SupplierSelector<never>`; shared filter types are `SelectorFilterComponent`.
+  boolean = false>` and passes it to its props type and `<Select<…, TClearable>>`. Selects — single and `multiple` — are
+  never clearable by default: a usage that may clear passes `clearable` (there is one `Select`, no clearable variant).
+  One that cannot be cleared never empties: a `multiple` keeps its last option ticked. Filters are the opposite —
+  clearable by default (their empty state is "no filter") — so every filter takes `TClearable extends boolean = true`.
+- **Type parameters** are always `<TFields, TKeys, TSource, …>`: `SelectorProps<TFields, TKeys, TSource, TDefaultKeys,
+  TClearable, TSort>`, `SelectorFilterProps<…same…>`, `SelectorDefaults<TFields, TDefaultKeys, TSource, TSort>`.
+- **A sort-only `fieldKeys`** (`orderByKey` / `orderDirection`) keeps the selector's rendering and needs no
+  `renderOption`; any other key drops the selector's rendering and requires the usage's own.
+- **Bindings** that type a shared picker pass the selector itself to a generic picker type
+  (`<TClearable extends boolean = false>(props: XPickerProps<TClearable>) => ReactElement`), so shared components can
+  still pass `clearable`; `XSelector<never>` pins `TClearable` to false and fits only bindings that never clear. Shared
+  filter types are `SelectorFilterComponent`.
+- **An endpoint with no sorts** (options built in server memory, no `orderBy`) gives its selector and filter no
+  `TSort`.
 - **Never cast** to fit a type.
 
 ## Pre-configured Filter pattern
 
 ```tsx
-const DEFAULTS: SelectorDefaults<PlanSelectFields, PlanSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<PlanSelectFields, NoAdditionalKeys, PlanSelectSource, PlanSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
-export type PlanFilterProps<TKeys extends string = never> = SelectorFilterProps<PlanSelectFields, PlanSelectSource, TKeys>;
+export type PlanFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
+  PlanSelectFields,
+  TKeys,
+  PlanSelectSource,
+  NoAdditionalKeys,
+  TClearable,
+  PlanSelectSort
+>;
 
 // A filter by plan
-export function PlanFilter<TKeys extends string = never>({ fieldKeys, ...props }: PlanFilterProps<TKeys>) {
+export function PlanFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: PlanFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<PlanSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PlanSelectSource>
+    <SelectFilter<PlanSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PlanSelectSource, TClearable, PlanSelectSort>
       name="planId"
       label="Plan"
       placeholder="Select plan"

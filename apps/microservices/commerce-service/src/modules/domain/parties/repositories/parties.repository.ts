@@ -241,7 +241,7 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
   }): Promise<{ result: PartyTableRow[]; count: number }> {
     return this.findAllAndCount<PartyTableRow>({
       select: { ...getColumns(parties), email: emailComm.value, phone: phoneComm.value },
-      leftJoins: [
+      joins: [
         { table: emailComm, on: emailPrimaryJoin },
         { table: phoneComm, on: phonePrimaryJoin },
       ],

@@ -40,7 +40,7 @@ export class LegalEntityDomainRepository extends PrimaryBaseRepository<typeof le
       label: { default: 'name', allowed: { name: legalEntities.name } },
       description: { default: 'code', allowed: { code: legalEntities.code } },
       searchKeys: ['name', 'code'],
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: legalEntities.name, code: legalEntities.code } },
       conditions,
     });
   }

@@ -6,17 +6,23 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { SmsProviderSelectFields, SmsProviderSelectSource } from '@/schemas/sms-providers';
+import type { SmsProviderSelectFields, SmsProviderSelectSort, SmsProviderSelectSource } from '@/schemas/sms-providers';
 
 export type SmsProviderSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   SmsProviderSelectFields,
-  SmsProviderSelectSource,
   TKeys,
+  SmsProviderSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  SmsProviderSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<SmsProviderSelectFields, SmsProviderSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  SmsProviderSelectFields,
+  NoAdditionalKeys,
+  SmsProviderSelectSource,
+  SmsProviderSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
@@ -26,7 +32,13 @@ export function SmsProviderSelector<TKeys extends string = never, TClearable ext
   ...props
 }: SmsProviderSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<SmsProviderSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SmsProviderSelectSource, TClearable>
+    <Select<
+      SmsProviderSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      SmsProviderSelectSource,
+      TClearable,
+      SmsProviderSelectSort
+    >
       label="SMS Provider"
       placeholder="Select provider"
       searchable

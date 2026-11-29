@@ -121,7 +121,7 @@ export class TaxClassesDomainService {
       value: { default: 'id', allowed: { id: taxClasses.id } },
       label: { default: 'name', allowed: { name: taxClasses.name } },
       description: { default: 'code', allowed: { code: taxClasses.code } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: taxClasses.name, code: taxClasses.code } },
     });
   }
 

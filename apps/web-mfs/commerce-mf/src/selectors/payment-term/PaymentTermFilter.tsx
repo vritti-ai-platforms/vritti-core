@@ -7,25 +7,37 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { PaymentTermSelectSource } from '@/schemas/payment-terms';
+import type { PaymentTermSelectSort, PaymentTermSelectSource } from '@/schemas/payment-terms';
 
-export type PaymentTermFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type PaymentTermFilterProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   PaymentTermSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  PaymentTermSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, PaymentTermSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PaymentTermSelectSource, PaymentTermSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
 // A filter by payment term with async search
-export function PaymentTermFilter<TKeys extends string = never>({
+export function PaymentTermFilter<TKeys extends string = never, TClearable extends boolean = true>({
   fieldKeys,
   ...props
-}: PaymentTermFilterProps<TKeys>) {
+}: PaymentTermFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PaymentTermSelectSource>
+    <SelectFilter<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      PaymentTermSelectSource,
+      TClearable,
+      PaymentTermSelectSort
+    >
       name="paymentTermId"
       label="Payment Term"
       placeholder="Select payment term"

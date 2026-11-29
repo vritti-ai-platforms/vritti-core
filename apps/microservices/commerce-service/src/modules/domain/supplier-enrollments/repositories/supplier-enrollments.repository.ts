@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, desc, eq, exists, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -58,9 +58,9 @@ const orderContactJoins = [
 ];
 
 // The ordering email and phone every enrollment requires
-const orderCommunicationJoins = [
-  { table: orderEmail, on: eq(orderEmail.id, supplierEnrollments.orderEmailCommunicationId) },
-  { table: orderPhone, on: eq(orderPhone.id, supplierEnrollments.orderPhoneCommunicationId) },
+const orderCommunicationJoins: RepositoryJoin[] = [
+  { table: orderEmail, on: eq(orderEmail.id, supplierEnrollments.orderEmailCommunicationId), type: 'inner' },
+  { table: orderPhone, on: eq(orderPhone.id, supplierEnrollments.orderPhoneCommunicationId), type: 'inner' },
 ];
 
 const orderContactSelect = {
@@ -190,11 +190,9 @@ export class SupplierEnrollmentsDomainRepository extends PrimaryBaseRepository<t
         bankName: partyBankAccounts.bankName,
         ...orderContactSelect,
       },
-      innerJoins: [
-        { table: paymentTerms, on: eq(paymentTerms.id, supplierEnrollments.paymentTermId) },
+      joins: [
+        { table: paymentTerms, on: eq(paymentTerms.id, supplierEnrollments.paymentTermId), type: 'inner' },
         ...orderCommunicationJoins,
-      ],
-      leftJoins: [
         {
           table: partyTaxRegistrations,
           on: eq(partyTaxRegistrations.id, supplierEnrollments.partyTaxRegistrationId),
@@ -254,9 +252,7 @@ export class SupplierEnrollmentsDomainRepository extends PrimaryBaseRepository<t
         qtyTolerancePct: supplierEnrollments.qtyTolerancePct,
         amountTolerance: supplierEnrollments.amountTolerance,
       },
-      leftJoins: [
-        { table: quarantineLocation, on: eq(quarantineLocation.id, supplierEnrollments.quarantineLocationId) },
-      ],
+      joins: [{ table: quarantineLocation, on: eq(quarantineLocation.id, supplierEnrollments.quarantineLocationId) }],
     });
   }
 

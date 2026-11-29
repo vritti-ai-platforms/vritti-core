@@ -75,6 +75,10 @@ export interface UpdateUomData {
 
 export type UomSelectSource = 'id' | 'name' | 'dimensionId';
 
+export type UomSelectSort = 'name' | 'symbol';
+
+export type ItemUnitSelectSort = 'size' | 'name';
+
 export interface UomSelectFields {
   symbol: string;
   allowDecimal: boolean;

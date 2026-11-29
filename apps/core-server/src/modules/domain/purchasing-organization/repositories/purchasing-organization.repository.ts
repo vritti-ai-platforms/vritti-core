@@ -49,12 +49,17 @@ export class PurchasingOrganizationDomainRepository extends PrimaryBaseRepositor
       value: { default: 'id', allowed: { id: purchasingOrganizations.id } },
       label: { default: 'name', allowed: { name: purchasingOrganizations.name } },
       description: { default: 'code', allowed: { code: purchasingOrganizations.code } },
-      allowedAdditionals: {
-        siteCount: sql<number>`(${coverage(sites.id)})`.mapWith(Number),
-        legalEntityCount: sql<number>`(${coverage(sites.legalEntityId)})`.mapWith(Number),
+      additionals: {
+        allowed: {
+          siteCount: sql<number>`(${coverage(sites.id)})`.mapWith(Number),
+          legalEntityCount: sql<number>`(${coverage(sites.legalEntityId)})`.mapWith(Number),
+        },
       },
       searchKeys: ['name', 'code'],
-      orderBy: { name: 'asc' },
+      orderBy: {
+        default: 'name',
+        allowed: { name: purchasingOrganizations.name, code: purchasingOrganizations.code },
+      },
     });
   }
 

@@ -55,3 +55,7 @@ export interface UpdatePosTerminalData {
   description?: string | null;
   isActive?: boolean;
 }
+
+export type PosTerminalLocationSelectSource = 'id' | 'name';
+
+export type PosTerminalLocationSelectSort = 'name';

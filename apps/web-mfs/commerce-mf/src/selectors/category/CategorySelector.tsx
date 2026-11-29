@@ -10,6 +10,7 @@ import {
   type CategoryRole,
   CategoryRoleValues,
   type CategorySelectFields,
+  type CategorySelectSort,
   type CategorySelectSource,
 } from '@/schemas/categories';
 
@@ -19,10 +20,11 @@ export type CategoryOption = SelectedOption<CategorySelectFields, typeof ADDITIO
 
 export type CategorySelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   CategorySelectFields,
-  CategorySelectSource,
   TKeys,
+  CategorySelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  CategorySelectSort
 > & {
   role?: CategoryRole;
   excludeIds?: string[];
@@ -37,7 +39,12 @@ export function formatCategoryPath(path: string): string {
     .join(' › ');
 }
 
-const DEFAULTS: SelectorDefaults<CategorySelectFields, CategorySelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<
+  CategorySelectFields,
+  typeof ADDITIONAL_KEYS,
+  CategorySelectSource,
+  CategorySelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'path', additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformDescription: formatCategoryPath },
 };
@@ -50,7 +57,13 @@ export function CategorySelector<TKeys extends string = never, TClearable extend
   ...props
 }: CategorySelectorProps<TKeys, TClearable>) {
   return (
-    <Select<CategorySelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, CategorySelectSource, TClearable>
+    <Select<
+      CategorySelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      CategorySelectSource,
+      TClearable,
+      CategorySelectSort
+    >
       label="Category"
       placeholder="Select category"
       searchable

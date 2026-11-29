@@ -7,20 +7,21 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { SiteSelectSource } from '@/schemas/sites';
+import type { SiteSelectSort, SiteSelectSource } from '@/schemas/sites';
 
 export type EnrolledSiteSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  SiteSelectSource,
   TKeys,
+  SiteSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  SiteSelectSort
 > & {
   supplierId: string | undefined;
   isEnrolled?: boolean;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, SiteSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SiteSelectSource, SiteSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
@@ -32,7 +33,7 @@ export function EnrolledSiteSelector<TKeys extends string = never, TClearable ex
   ...props
 }: EnrolledSiteSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
       label="Site"
       placeholder={supplierId ? 'Select site' : 'Select a supplier first'}
       searchable

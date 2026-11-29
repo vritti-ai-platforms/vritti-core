@@ -3,7 +3,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -63,7 +63,7 @@ export const AddJurisdictionDialog: React.FC<AddJurisdictionDialogProps> = ({
     >
       <TextField name="code" label="Code" placeholder="e.g. in-ts" />
       <TextField name="name" label="Name" placeholder="e.g. Telangana" />
-      <ISOCountrySelect
+      <ISOCountrySelector
         name="countryCode"
         onOptionSelect={(option) => {
           // The parent belongs to the old country; null replaces the default so it cannot come back

@@ -7,28 +7,42 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
+import type { InventoryItemLotSelectSort, InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
 
-export type LotFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type LotFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   InventoryItemLotSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  InventoryItemLotSelectSort
 > & {
   inventoryItemId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemLotSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  NoSelectFields,
+  NoAdditionalKeys,
+  InventoryItemLotSelectSource,
+  InventoryItemLotSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'lotNumber' },
 };
 
 // A filter by inventory item lot, one item's lots when `inventoryItemId` is given
-export function LotFilter<TKeys extends string = never>({
+export function LotFilter<TKeys extends string = never, TClearable extends boolean = true>({
   inventoryItemId,
   fieldKeys,
   ...props
-}: LotFilterProps<TKeys>) {
+}: LotFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemLotSelectSource>
+    <SelectFilter<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      InventoryItemLotSelectSource,
+      TClearable,
+      InventoryItemLotSelectSort
+    >
       name="lotId"
       label="Lot"
       placeholder="Select lot"

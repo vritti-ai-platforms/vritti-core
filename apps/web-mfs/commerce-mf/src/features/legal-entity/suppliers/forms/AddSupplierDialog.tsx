@@ -4,6 +4,7 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Switch } from '@vritti/quantum-ui/Switch';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -18,7 +19,6 @@ import {
   type SupplierPartyType,
 } from '@/schemas/suppliers';
 import { CompanySelector } from '@/selectors/company';
-import { CurrencySelector } from '@/selectors/currency';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 import { PersonSelector } from '@/selectors/person';
 

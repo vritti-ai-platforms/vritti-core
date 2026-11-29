@@ -7,17 +7,18 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { AppSelectSource } from '@/schemas/apps';
+import type { AppSelectSort, AppSelectSource } from '@/schemas/apps';
 
 export type AppSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  AppSelectSource,
   TKeys,
+  AppSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  AppSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, AppSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, AppSelectSource, AppSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'clientId' },
 };
 
@@ -27,7 +28,7 @@ export function AppSelector<TKeys extends string = never, TClearable extends boo
   ...props
 }: AppSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, AppSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, AppSelectSource, TClearable, AppSelectSort>
       label="App"
       placeholder="Select app"
       searchable

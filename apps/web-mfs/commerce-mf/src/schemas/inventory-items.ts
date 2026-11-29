@@ -277,6 +277,8 @@ export interface SiteStockData {
 
 export type InventoryItemSelectSource = 'id' | 'name' | 'sku' | 'tracking' | 'categoryId';
 
+export type InventoryItemSelectSort = 'name' | 'sku';
+
 export interface InventoryItemUnitFields {
   uomSymbol: string;
   allowDecimal: boolean;

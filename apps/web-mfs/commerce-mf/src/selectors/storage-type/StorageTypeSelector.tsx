@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { StorageTypeSelectSource } from '@/schemas/storage-types';
+import type { StorageTypeSelectSort, StorageTypeSelectSource } from '@/schemas/storage-types';
 
 export type StorageTypeSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  StorageTypeSelectSource,
   TKeys,
+  StorageTypeSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  StorageTypeSelectSort
 > & {
   excludeIds?: string[];
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, StorageTypeSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, StorageTypeSelectSource, StorageTypeSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
@@ -30,7 +31,13 @@ export function StorageTypeSelector<TKeys extends string = never, TClearable ext
   ...props
 }: StorageTypeSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, StorageTypeSelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      StorageTypeSelectSource,
+      TClearable,
+      StorageTypeSelectSort
+    >
       label="Storage Type"
       placeholder="Select storage type"
       searchable

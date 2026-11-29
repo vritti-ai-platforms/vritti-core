@@ -56,7 +56,10 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
       description: { default: 'code', allowed: { code: sites.code } },
       searchKeys: ['name', 'code'],
       where: { legalEntityId, isActive: true },
-      orderBy: { sortOrder: 'asc', name: 'asc' },
+      orderBy: {
+        default: 'order',
+        allowed: { order: [sites.sortOrder, sites.name], name: sites.name, code: sites.code },
+      },
       conditions,
     });
   }
@@ -130,15 +133,20 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
         isActive: true,
         ...(query.legalEntityId ? { legalEntityId: query.legalEntityId } : {}),
       },
-      orderBy: { sortOrder: 'asc', name: 'asc' },
-      allowedAdditionals: {
-        legalEntityId: sites.legalEntityId,
-        type: sites.type,
-        legalEntityName: {
-          value: legalEntities.name,
-          join: { table: legalEntities, on: eq(legalEntities.id, sites.legalEntityId) },
+      orderBy: {
+        default: 'order',
+        allowed: { order: [sites.sortOrder, sites.name], name: sites.name, code: sites.code },
+      },
+      additionals: {
+        allowed: {
+          legalEntityId: sites.legalEntityId,
+          type: sites.type,
+          legalEntityName: {
+            value: legalEntities.name,
+            join: { table: legalEntities, on: eq(legalEntities.id, sites.legalEntityId) },
+          },
+          groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
         },
-        groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
       },
     });
   }
@@ -158,7 +166,10 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
       description: { default: 'type', allowed: { type: sites.type } },
       searchKeys: ['name', 'code'],
       where: { organizationId: orgId },
-      orderBy: { sortOrder: 'asc', name: 'asc' },
+      orderBy: {
+        default: 'order',
+        allowed: { order: [sites.sortOrder, sites.name], name: sites.name, code: sites.code },
+      },
       conditions: [inArray(sites.id, siteIds)],
     });
   }
@@ -178,7 +189,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
       },
       distinct: true,
       where: { organizationId: orgId, isActive: true },
-      orderBy: { type: 'asc' },
+      orderBy: { default: 'type', allowed: { type: sites.type } },
     });
   }
 

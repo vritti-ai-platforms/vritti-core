@@ -115,3 +115,5 @@ export function toStorageTypeForm(storageType: StorageTypeData): StorageTypeForm
 }
 
 export type StorageTypeSelectSource = 'id' | 'name' | 'code';
+
+export type StorageTypeSelectSort = 'name' | 'code';

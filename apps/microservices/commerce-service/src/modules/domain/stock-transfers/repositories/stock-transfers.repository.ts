@@ -42,7 +42,7 @@ export class StockTransfersDomainRepository extends PrimaryBaseRepository<typeof
         inventoryItemName: inventoryItems.name,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [{ table: inventoryItems, on: eq(stockTransfers.inventoryItemId, inventoryItems.id) }],
+      joins: [{ table: inventoryItems, on: eq(stockTransfers.inventoryItemId, inventoryItems.id), type: 'inner' }],
       where: params.where,
       orderBy: params.orderBy?.length ? params.orderBy : [desc(stockTransfers.createdAt)],
       limit: params.limit,

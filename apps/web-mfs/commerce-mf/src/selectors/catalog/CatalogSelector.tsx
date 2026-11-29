@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { CatalogSelectSource } from '@/schemas/catalogs';
+import type { CatalogSelectSort, CatalogSelectSource } from '@/schemas/catalogs';
 
 export type CatalogSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  CatalogSelectSource,
   TKeys,
+  CatalogSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  CatalogSelectSort
 > & {
   excludeIds?: string[];
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, CatalogSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, CatalogSelectSource, CatalogSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
@@ -30,7 +31,7 @@ export function CatalogSelector<TKeys extends string = never, TClearable extends
   ...props
 }: CatalogSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CatalogSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CatalogSelectSource, TClearable, CatalogSelectSort>
       label="Catalog"
       placeholder="Select catalog"
       searchable

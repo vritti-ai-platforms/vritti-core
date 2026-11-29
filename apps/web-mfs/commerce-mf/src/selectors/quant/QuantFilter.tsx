@@ -5,28 +5,42 @@ import {
   type SelectorFilterProps,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import { QuantPickerModeValues, type QuantSelectFields, type QuantSelectSource } from '@/schemas/inventory-item-quants';
+import {
+  QuantPickerModeValues,
+  type QuantSelectFields,
+  type QuantSelectSort,
+  type QuantSelectSource,
+} from '@/schemas/inventory-item-quants';
 
-export type QuantFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type QuantFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   QuantSelectFields,
+  TKeys,
   QuantSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  QuantSelectSort
 > & {
   inventoryItemId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<QuantSelectFields, QuantSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<QuantSelectFields, NoAdditionalKeys, QuantSelectSource, QuantSelectSort> = {
   fieldKeys: {},
 };
 
 // A filter by quant: one item's by lot and location when `inventoryItemId` is given, else every item's by item and lot
-export function QuantFilter<TKeys extends string = never>({
+export function QuantFilter<TKeys extends string = never, TClearable extends boolean = true>({
   inventoryItemId,
   fieldKeys,
   ...props
-}: QuantFilterProps<TKeys>) {
+}: QuantFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<QuantSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, QuantSelectSource>
+    <SelectFilter<
+      QuantSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      QuantSelectSource,
+      TClearable,
+      QuantSelectSort
+    >
       name="quantId"
       label="Quant"
       placeholder="Select quant"

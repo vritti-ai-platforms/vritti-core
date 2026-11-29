@@ -7,7 +7,11 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PurchaseOrderItemSelectFields, PurchaseOrderItemSelectSource } from '@/schemas/purchase-orders';
+import type {
+  PurchaseOrderItemSelectFields,
+  PurchaseOrderItemSelectSort,
+  PurchaseOrderItemSelectSource,
+} from '@/schemas/purchase-orders';
 
 const ADDITIONAL_KEYS = 'symbol,inventoryItemId,uomId,unitPrice,currencyCode' as const;
 
@@ -18,10 +22,11 @@ export type PurchaseOrderItemSelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   PurchaseOrderItemSelectFields,
-  PurchaseOrderItemSelectSource,
   TKeys,
+  PurchaseOrderItemSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  PurchaseOrderItemSelectSort
 > & {
   purchaseOrderId: string;
 };
@@ -50,17 +55,21 @@ function describeTracking(value: string): string {
   }
 }
 
-const DEFAULTS: SelectorDefaults<PurchaseOrderItemSelectFields, PurchaseOrderItemSelectSource, typeof ADDITIONAL_KEYS> =
-  {
-    fieldKeys: {
-      valueKey: 'id',
-      labelKey: 'name',
-      descriptionKey: 'tracking',
-      groupIdKey: 'categoryId',
-      additionalKeys: ADDITIONAL_KEYS,
-    },
-    rendering: { transformLabel: labelLine, transformDescription: describeTracking },
-  };
+const DEFAULTS: SelectorDefaults<
+  PurchaseOrderItemSelectFields,
+  typeof ADDITIONAL_KEYS,
+  PurchaseOrderItemSelectSource,
+  PurchaseOrderItemSelectSort
+> = {
+  fieldKeys: {
+    valueKey: 'id',
+    labelKey: 'name',
+    descriptionKey: 'tracking',
+    groupIdKey: 'categoryId',
+    additionalKeys: ADDITIONAL_KEYS,
+  },
+  rendering: { transformLabel: labelLine, transformDescription: describeTracking },
+};
 
 // A picker over one purchase order's lines, each labelled with its price per order unit
 export function PurchaseOrderItemSelector<TKeys extends string = never, TClearable extends boolean = false>({
@@ -73,7 +82,8 @@ export function PurchaseOrderItemSelector<TKeys extends string = never, TClearab
       PurchaseOrderItemSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       PurchaseOrderItemSelectSource,
-      TClearable
+      TClearable,
+      PurchaseOrderItemSelectSort
     >
       label="Purchase Order Item"
       placeholder="Select item from purchase order"

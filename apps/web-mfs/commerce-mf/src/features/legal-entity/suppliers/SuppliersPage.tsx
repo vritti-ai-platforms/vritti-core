@@ -15,6 +15,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
+import { CurrencyFilter } from '@vritti/quantum-ui/selects/currency';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { CalendarClock, CircleCheck, CircleSlash, Eye, Plus, Truck } from 'lucide-react';
@@ -27,7 +28,6 @@ import {
   useSuppliersTable,
 } from '@/hooks/legal-entity/suppliers';
 import type { SupplierData } from '@/schemas/suppliers';
-import { CurrencyFilter } from '@/selectors/currency';
 import { InventoryItemFilter } from '@/selectors/inventory-item';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { AddSupplierDialog } from './forms/AddSupplierDialog';

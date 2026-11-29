@@ -59,9 +59,15 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
           maskedAccount: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(${partyBankAccounts.accountNumber}, 4)`,
         },
       },
-      allowedAdditionals: { isPrimary: partyBankAccounts.isPrimary },
+      additionals: { allowed: { isPrimary: partyBankAccounts.isPrimary } },
       searchKeys: ['accountName'],
-      orderBy: { isPrimary: 'desc', accountName: 'asc' },
+      orderBy: {
+        default: 'primary',
+        allowed: {
+          primary: [{ by: partyBankAccounts.isPrimary, direction: 'desc' }, partyBankAccounts.accountName],
+          name: partyBankAccounts.accountName,
+        },
+      },
       where: { partyId, isActive: true },
     });
   }

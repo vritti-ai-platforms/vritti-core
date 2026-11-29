@@ -107,7 +107,7 @@ export class PosTerminalsDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: posTerminals.id } },
       label: { default: 'name', allowed: { name: posTerminals.name } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: posTerminals.name } },
     });
   }
 

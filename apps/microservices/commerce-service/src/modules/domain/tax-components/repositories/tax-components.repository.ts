@@ -25,7 +25,7 @@ export class TaxComponentsDomainRepository extends PrimaryBaseRepository<typeof 
   async findDetailOrThrow(id: string): Promise<TaxComponentDetail> {
     const entity = await this.findById<TaxComponentDetail>(id, {
       select: this.selection(),
-      leftJoins: this.leftJoins(),
+      joins: this.leftJoins(),
     });
     if (!entity) throw new NotFoundException('Tax component not found.');
     return entity;
@@ -40,7 +40,7 @@ export class TaxComponentsDomainRepository extends PrimaryBaseRepository<typeof 
   }): Promise<{ result: TaxComponentDetail[]; count: number }> {
     return this.findAllAndCount<TaxComponentDetail>({
       select: this.selection(),
-      leftJoins: this.leftJoins(),
+      joins: this.leftJoins(),
       ...options,
     });
   }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { aliasedTable, and, asc, desc, eq, getColumns, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type DisplayUnitRatios,
@@ -89,7 +89,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   ): Promise<{ result: GoodsReceiptItemRow[]; count: number }> {
     return this.findAllAndCount<GoodsReceiptItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       ...options,
       where: and(eq(goodsReceiptItems.goodsReceiptId, goodsReceiptId), options.where),
     });
@@ -99,7 +99,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   async findByReceiptId(goodsReceiptId: string): Promise<GoodsReceiptItemRow[]> {
     return this.findAllWithSelect<GoodsReceiptItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(goodsReceiptItems.goodsReceiptId, goodsReceiptId),
       orderBy: [asc(goodsReceiptItems.createdAt)],
     });
@@ -109,7 +109,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   async findByPurchaseOrderId(purchaseOrderId: string): Promise<PurchaseOrderReceiptItemRow[]> {
     return this.findAllWithSelect<PurchaseOrderReceiptItemRow>({
       select: { ...this.selection(), grNumber: goodsReceipts.grNumber, receiptStatus: goodsReceipts.status },
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId),
       orderBy: [desc(goodsReceipts.receivedDate), desc(goodsReceipts.createdAt), asc(goodsReceiptItems.createdAt)],
     });
@@ -119,7 +119,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   findOnReceipt(goodsReceiptId: string, itemId: string): Promise<GoodsReceiptItemRow | undefined> {
     return this.findById<GoodsReceiptItemRow>(itemId, {
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(goodsReceiptItems.goodsReceiptId, goodsReceiptId),
     });
   }
@@ -255,14 +255,18 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Joins the inventory item, the received and primary units, the receipt, and the purchase order line with its order
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: inventoryItems, on: eq(inventoryItems.id, goodsReceiptItems.inventoryItemId) },
-      { table: itemUom, on: eq(itemUom.id, goodsReceiptItems.uomId) },
-      { table: uom, on: eq(uom.id, inventoryItems.uomId) },
-      { table: goodsReceipts, on: eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId) },
-      { table: purchaseOrderItems, on: eq(purchaseOrderItems.id, goodsReceiptItems.purchaseOrderItemId) },
-      { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId) },
+      { table: inventoryItems, on: eq(inventoryItems.id, goodsReceiptItems.inventoryItemId), type: 'inner' },
+      { table: itemUom, on: eq(itemUom.id, goodsReceiptItems.uomId), type: 'inner' },
+      { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
+      { table: goodsReceipts, on: eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId), type: 'inner' },
+      {
+        table: purchaseOrderItems,
+        on: eq(purchaseOrderItems.id, goodsReceiptItems.purchaseOrderItemId),
+        type: 'inner',
+      },
+      { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId), type: 'inner' },
     ];
   }
 

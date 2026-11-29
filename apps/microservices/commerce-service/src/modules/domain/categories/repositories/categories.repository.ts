@@ -272,7 +272,7 @@ export class CategoriesDomainRepository extends PrimaryBaseRepository<typeof cat
   findByIdWithCounts(id: string): Promise<CategoryWithCounts | undefined> {
     return this.findById<CategoryWithCounts>(id, {
       select: this.selection(),
-      leftJoin: { table: taxClasses, on: eq(taxClasses.id, categories.defaultTaxClassId) },
+      joins: [{ table: taxClasses, on: eq(taxClasses.id, categories.defaultTaxClassId) }],
     });
   }
 
@@ -283,7 +283,7 @@ export class CategoriesDomainRepository extends PrimaryBaseRepository<typeof cat
   }> {
     return this.findAllAndCount<CategoryWithCounts>({
       select: this.selection(),
-      leftJoin: { table: taxClasses, on: eq(taxClasses.id, categories.defaultTaxClassId) },
+      joins: [{ table: taxClasses, on: eq(taxClasses.id, categories.defaultTaxClassId) }],
       where: options?.where,
       orderBy: options?.orderBy,
       limit: options?.limit,

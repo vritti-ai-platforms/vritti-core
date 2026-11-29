@@ -6,7 +6,11 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { OfferingVariantSelectFields, OfferingVariantSelectSource } from '@/schemas/offerings';
+import type {
+  OfferingVariantSelectFields,
+  OfferingVariantSelectSort,
+  OfferingVariantSelectSource,
+} from '@/schemas/offerings';
 
 const ADDITIONAL_KEYS = 'facets' as const;
 
@@ -17,10 +21,11 @@ export type OfferingVariantSelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   OfferingVariantSelectFields,
-  OfferingVariantSelectSource,
   TKeys,
+  OfferingVariantSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  OfferingVariantSelectSort
 > & {
   offeringId?: string;
   catalogId?: string;
@@ -32,7 +37,12 @@ function labelVariant(label: string, option: OfferingVariantOption): string {
   return facets ? `${label} · ${facets}` : label;
 }
 
-const DEFAULTS: SelectorDefaults<OfferingVariantSelectFields, OfferingVariantSelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<
+  OfferingVariantSelectFields,
+  typeof ADDITIONAL_KEYS,
+  OfferingVariantSelectSource,
+  OfferingVariantSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformLabel: labelVariant },
 };
@@ -49,7 +59,8 @@ export function OfferingVariantSelector<TKeys extends string = never, TClearable
       OfferingVariantSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       OfferingVariantSelectSource,
-      TClearable
+      TClearable,
+      OfferingVariantSelectSort
     >
       label="Variant"
       placeholder="Select variant"

@@ -97,7 +97,14 @@ export class InventoryItemLotsDomainService {
       search: undefined,
       value: { default: 'id', allowed: { id: inventoryItemLots.id } },
       label: { default: 'lotNumber', allowed: { lotNumber: inventoryItemLots.lotNumber } },
-      orderBy: { createdAt: 'desc' },
+      orderBy: {
+        default: 'expiry',
+        allowed: {
+          expiry: inventoryItemLots.expiryDate,
+          lotNumber: inventoryItemLots.lotNumber,
+          newest: { by: inventoryItemLots.createdAt, direction: 'desc' },
+        },
+      },
       where: query.inventoryItemId ? { inventoryItemId: query.inventoryItemId } : undefined,
       conditions: search ? [ilike(inventoryItemLots.lotNumber, `%${search}%`)] : undefined,
     });

@@ -4,7 +4,7 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -74,7 +74,7 @@ export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, o
         <FormSection title="Details">
           <TextField name="displayName" label="Name" placeholder="e.g. Acme Traders" />
           <TextField name="legalName" label="Legal Name" placeholder="e.g. Acme Traders Pvt Ltd" />
-          <ISOCountrySelect
+          <ISOCountrySelector
             name="countryCode"
             description="Where the company is based for tax"
             clearable
@@ -95,7 +95,7 @@ export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, o
           <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
           <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
           <TextField name="postalCode" label="Postal Code" placeholder="e.g. 560001" />
-          <ISOCountrySelect name="addressCountryCode" />
+          <ISOCountrySelector name="addressCountryCode" />
         </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
           <Switch name="isActive" label="Active" description="Inactive companies are hidden from selection" />

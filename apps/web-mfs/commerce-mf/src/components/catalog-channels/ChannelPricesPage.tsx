@@ -5,13 +5,13 @@ import { type ColumnDef, CurrencyCell, DataTable, StringCell, useDataTable } fro
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
+import { currencyName } from '@vritti/quantum-ui/selects/currency';
 import { Package } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { VariantFacetsLine } from '@/components/VariantFacetsLine';
 import type { ChannelPriceData } from '@/schemas/catalog-channels';
-import { currencyName } from '@/selectors/currency';
 import type { CatalogChannelsBinding } from './bindings';
 
 interface ChannelPricesPageProps {

@@ -93,7 +93,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   ): Promise<{ result: SupplierItemPriceRow[]; count: number }> {
     return this.findAllAndCount<SupplierItemPriceRow>({
       select: { ...getColumns(supplierItemPrices), mrpAmount: inventoryItemMrps.amount },
-      leftJoin: { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
+      joins: [{ table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) }],
       where: and(
         eq(supplierItemPrices.supplierItemId, supplierItemId),
         readingSiteId ? atSiteOrLegalEntity(readingSiteId) : undefined,
@@ -121,13 +121,13 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         supplierCode: suppliers.code,
         uomSymbol: uom.symbol,
       },
-      innerJoins: [
-        { table: supplierItems, on: eq(supplierItems.id, supplierItemPrices.supplierItemId) },
-        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId) },
-        { table: parties, on: eq(parties.id, suppliers.partyId) },
-        { table: uom, on: eq(uom.id, supplierItems.uomId) },
+      joins: [
+        { table: supplierItems, on: eq(supplierItems.id, supplierItemPrices.supplierItemId), type: 'inner' },
+        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
+        { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+        { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
       ],
-      leftJoin: { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
       where: and(
         eq(supplierItems.inventoryItemId, inventoryItemId),
         atSiteOrLegalEntity(siteId ?? currentSiteId()),

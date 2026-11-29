@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, count, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -174,7 +174,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   findByPurchaseId(purchaseId: string): Promise<PurchaseItemRow[]> {
     return this.findAllWithSelect<PurchaseItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(purchaseItems.purchaseId, purchaseId),
       orderBy: [asc(inventoryItems.name)],
     });
@@ -184,7 +184,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   findDetailOnPurchase(purchaseId: string, itemId: string): Promise<PurchaseItemRow | undefined> {
     return this.findById<PurchaseItemRow>(itemId, {
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
   }
@@ -194,7 +194,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     if (itemIds.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<PurchaseItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)),
     });
   }
@@ -309,14 +309,17 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         supplierItemsRequired: this.supplierItemsRequired(scope.siteId),
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [...this.joins(), { table: categories, on: eq(categories.id, inventoryItems.categoryId) }],
-      leftJoin: {
-        table: inventoryItemSites,
-        on: and(
-          eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
-          eq(inventoryItemSites.siteId, scope.siteId),
-        ) as SQL,
-      },
+      joins: [
+        ...this.joins(),
+        { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
+        {
+          table: inventoryItemSites,
+          on: and(
+            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
+            eq(inventoryItemSites.siteId, scope.siteId),
+          ) as SQL,
+        },
+      ],
       where: and(eq(purchaseItems.purchaseId, purchaseId), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -378,13 +381,11 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         onPoPrimaryQty: siteOnOrder.onPo,
         requestedPrimaryQty: siteOnOrder.requested,
       },
-      innerJoins: [
-        { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId) },
+      joins: [
+        { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId), type: 'inner' },
         ...this.joins(),
-        { table: categories, on: eq(categories.id, inventoryItems.categoryId) },
-        { table: listOnHand, on: undefined, lateral: true },
-      ],
-      leftJoins: [
+        { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
+        { table: listOnHand, on: undefined, lateral: true, type: 'inner' },
         { table: purchaseItemAllocations, on: eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id) },
         { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
         { table: parties, on: eq(parties.id, suppliers.partyId) },
@@ -417,7 +418,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     const ids = [...new Set(itemIds)];
     const items = await this.findAllWithSelect<PurchaseItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: inArray(purchaseItems.id, ids),
     });
     if (items.length < ids.length) throw new NotFoundException('Purchase item not found.');
@@ -471,18 +472,18 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         supplierItemsRequired: this.supplierItemsRequired(siteId),
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [
+      joins: [
         ...this.joins(),
-        { table: categories, on: eq(categories.id, inventoryItems.categoryId) },
-        { table: taxClasses, on: eq(taxClasses.id, inventoryItems.taxClassId) },
+        { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
+        { table: taxClasses, on: eq(taxClasses.id, inventoryItems.taxClassId), type: 'inner' },
+        {
+          table: inventoryItemSites,
+          on: and(
+            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
+            eq(inventoryItemSites.siteId, siteId),
+          ) as SQL,
+        },
       ],
-      leftJoin: {
-        table: inventoryItemSites,
-        on: and(
-          eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
-          eq(inventoryItemSites.siteId, siteId),
-        ) as SQL,
-      },
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
     if (!item) throw new NotFoundException('Purchase item not found.');
@@ -523,7 +524,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         suppliers: purchaseItemProgress.bySupplier(),
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [{ table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) }],
+      joins: [{ table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' }],
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
     if (!progress) throw new NotFoundException('Purchase item not found.');
@@ -550,7 +551,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   async findDisplayUnitRatiosOrThrow(purchaseId: string, itemId: string): Promise<DisplayUnitRatios> {
     const row = await this.findById<{ displayUnitRatios: DisplayUnitRatios }>(itemId, {
       select: { displayUnitRatios: displayUnitRatios() },
-      innerJoins: [{ table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) }],
+      joins: [{ table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' }],
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
     if (!row) throw new NotFoundException('Purchase item not found.');
@@ -623,10 +624,10 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Joins the inventory item and its primary unit
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) },
-      { table: uom, on: eq(uom.id, inventoryItems.uomId) },
+      { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' },
+      { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
     ];
   }
 

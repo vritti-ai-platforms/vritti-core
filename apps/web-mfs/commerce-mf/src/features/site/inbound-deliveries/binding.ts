@@ -37,7 +37,7 @@ export const binding: InboundDeliveriesBinding = {
 
   mutations: {
     permissions: SITE_INBOUND_DELIVERIES,
-    SupplierSelector: EnrolledSiteSupplierSelector<never>,
+    SupplierSelector: EnrolledSiteSupplierSelector,
 
     useCreate: useCreateInboundDelivery,
     useUpdate: useUpdateInboundDelivery,

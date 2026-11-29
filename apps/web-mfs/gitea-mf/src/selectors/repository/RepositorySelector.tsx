@@ -1,11 +1,9 @@
 import { type NoAdditionalKeys, type NoSelectFields, Select, type SelectorProps } from '@vritti/quantum-ui/Select';
+import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 
-export type RepositorySelectorProps<TClearable extends boolean = false> = SelectorProps<
-  NoSelectFields,
-  never,
-  never,
-  NoAdditionalKeys,
-  TClearable
+export type RepositorySelectorProps<TClearable extends boolean = false> = DistributiveOmit<
+  SelectorProps<NoSelectFields, never, never, NoAdditionalKeys, TClearable>,
+  'fieldKeys'
 >;
 
 // A git repository picker with async search; the server builds the options keyed by name, so it takes no field keys

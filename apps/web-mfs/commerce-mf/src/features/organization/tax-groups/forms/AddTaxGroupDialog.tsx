@@ -3,7 +3,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type { CreateResponse } from '@vritti/quantum-ui/types/api-response';
@@ -48,7 +48,7 @@ export const AddTaxGroupDialog: React.FC<AddTaxGroupDialogProps> = ({ countryCod
       onCancel={onCancel}
       transformSubmit={(data: CreateTaxGroupFormData) => ({ ...data, legalText: data.legalText || null })}
     >
-      <ISOCountrySelect
+      <ISOCountrySelector
         name="countryCode"
         description="The country whose tax law this is. It can't be changed later."
       />

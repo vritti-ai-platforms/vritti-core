@@ -53,6 +53,7 @@ export const VariantsStep: React.FC = () => {
       <OfferingVariantSelector
         key={offeringId}
         multiple
+        clearable
         label="Variants"
         value={variantIds}
         onChange={(values: unknown) => selectVariants((values as string[]) ?? [])}

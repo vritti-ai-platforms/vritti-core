@@ -55,7 +55,7 @@ export class InventoryItemUomConversionsDomainRepository extends PrimaryBaseRepo
 
     const { result, count } = await this.findAllAndCount<ConversionWithUom>({
       select: buildJoinedSelect(),
-      innerJoin: { table: uom, on: eq(inventoryItemUomConversions.uomId, uom.id) },
+      joins: [{ table: uom, on: eq(inventoryItemUomConversions.uomId, uom.id), type: 'inner' }],
       where: combinedWhere,
       orderBy: options.orderBy ?? [asc(inventoryItemUomConversions.createdAt)],
       limit: options.limit,
@@ -69,7 +69,7 @@ export class InventoryItemUomConversionsDomainRepository extends PrimaryBaseRepo
   async findByIdWithUom(id: string): Promise<ConversionWithUom | undefined> {
     return this.findById<ConversionWithUom>(id, {
       select: buildJoinedSelect(),
-      innerJoin: { table: uom, on: eq(inventoryItemUomConversions.uomId, uom.id) },
+      joins: [{ table: uom, on: eq(inventoryItemUomConversions.uomId, uom.id), type: 'inner' }],
     });
   }
 

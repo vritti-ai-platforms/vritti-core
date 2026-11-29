@@ -28,7 +28,7 @@ export const binding: SupplierBillingBinding = {
   spansSites: true,
   invoicePath: (invoice) => buildSlug(invoice.documentNumber, invoice.id),
   listPath: '..',
-  SupplierSelector: SupplierSelector<never>,
+  SupplierSelector: SupplierSelector,
   useCreateInvoice: useCreateSupplierBilling,
   useSupplierBillingCounts,
   useUpdateInvoice: useUpdateSupplierBilling,

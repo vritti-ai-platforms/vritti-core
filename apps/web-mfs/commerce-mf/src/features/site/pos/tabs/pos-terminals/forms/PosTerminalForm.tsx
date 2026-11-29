@@ -1,7 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -10,6 +9,8 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useCreatePosTerminal, useUpdatePosTerminal } from '@/hooks/site/pos-terminals';
 import { type PosTerminalData, type PosTerminalFormData, posTerminalFormSchema } from '@/schemas/pos-terminals';
+import { CatalogSelector } from '@/selectors/catalog';
+import { PosTerminalLocationSelector } from '@/selectors/pos-terminal-location';
 
 interface PosTerminalFormProps {
   terminal?: PosTerminalData;
@@ -75,23 +76,10 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
           <TextField name="code" label="Terminal Code" placeholder="e.g. POS-CTR-1" disabled={isEdit} />
         </div>
 
-        <Select
-          name="locationId"
-          label="POS Location"
-          placeholder="Select location"
-          searchable
-          optionsEndpoint="commerce-api/site/pos-terminals/locations/select"
-          fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-          description="Only storage locations with role POS are listed."
-        />
+        <PosTerminalLocationSelector name="locationId" description="Only storage locations with role POS are listed." />
 
-        <Select
+        <CatalogSelector
           name="catalogId"
-          label="Catalog"
-          placeholder="Select catalog"
-          searchable
-          optionsEndpoint="commerce-api/catalogs/select"
-          fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
           description="The catalog this terminal quotes from — drives the offerings and pricing shown at the register."
         />
 

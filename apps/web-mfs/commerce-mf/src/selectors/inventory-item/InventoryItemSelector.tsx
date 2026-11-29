@@ -10,6 +10,7 @@ import {
 } from '@vritti/quantum-ui/Select';
 import {
   InventoryItemPickerModeValues,
+  type InventoryItemSelectSort,
   type InventoryItemSelectSource,
   type InventoryItemUnitFields,
   purchasableStatusFilterOptions,
@@ -41,29 +42,49 @@ export type SupplierSiteInventoryItemOption = SelectedOption<
 >;
 
 export type InventoryItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
-  | (SelectorProps<InventoryItemUnitFields, InventoryItemSelectSource, TKeys, typeof UNIT_KEYS, TClearable> & {
+  | (SelectorProps<
+      InventoryItemUnitFields,
+      TKeys,
+      InventoryItemSelectSource,
+      typeof UNIT_KEYS,
+      TClearable,
+      InventoryItemSelectSort
+    > & {
       mode?: typeof InventoryItemPickerModeValues.PLAIN;
       newForSupplierId?: string;
       notAtSiteId?: string;
     })
-  | (SelectorProps<SiteInventoryItemFields, InventoryItemSelectSource, TKeys, typeof SITE_KEYS, TClearable> & {
+  | (SelectorProps<
+      SiteInventoryItemFields,
+      TKeys,
+      InventoryItemSelectSource,
+      typeof SITE_KEYS,
+      TClearable,
+      InventoryItemSelectSort
+    > & {
       mode: typeof InventoryItemPickerModeValues.AT_SITE;
       siteId: string;
       notOnPurchaseId?: string;
     })
   | (SelectorProps<
       SupplierSiteInventoryItemFields,
-      InventoryItemSelectSource,
       TKeys,
+      InventoryItemSelectSource,
       typeof SUPPLIER_SITE_KEYS,
-      TClearable
+      TClearable,
+      InventoryItemSelectSort
     > & {
       mode: typeof InventoryItemPickerModeValues.FOR_SUPPLIER;
       siteId: string;
       supplierId: string;
     });
 
-const PLAIN_DEFAULTS: SelectorDefaults<InventoryItemUnitFields, InventoryItemSelectSource, typeof UNIT_KEYS> = {
+const PLAIN_DEFAULTS: SelectorDefaults<
+  InventoryItemUnitFields,
+  typeof UNIT_KEYS,
+  InventoryItemSelectSource,
+  InventoryItemSelectSort
+> = {
   fieldKeys: { ...FIELD_KEYS, additionalKeys: UNIT_KEYS },
 };
 
@@ -71,7 +92,7 @@ const PLAIN_DEFAULTS: SelectorDefaults<InventoryItemUnitFields, InventoryItemSel
 // picker leaves out a purchase's items
 function siteDefaults(
   onOtherPurchases: boolean,
-): SelectorDefaults<SiteInventoryItemFields, InventoryItemSelectSource, typeof SITE_KEYS> {
+): SelectorDefaults<SiteInventoryItemFields, typeof SITE_KEYS, InventoryItemSelectSource, InventoryItemSelectSort> {
   return {
     fieldKeys: { ...FIELD_KEYS, additionalKeys: SITE_KEYS },
     rendering: { renderOption: (row) => <InventoryItemStockOptionRow {...row} onOtherPurchases={onOtherPurchases} /> },
@@ -80,8 +101,9 @@ function siteDefaults(
 
 const SUPPLIER_SITE_DEFAULTS: SelectorDefaults<
   SupplierSiteInventoryItemFields,
+  typeof SUPPLIER_SITE_KEYS,
   InventoryItemSelectSource,
-  typeof SUPPLIER_SITE_KEYS
+  InventoryItemSelectSort
 > = {
   fieldKeys: { ...FIELD_KEYS, additionalKeys: SUPPLIER_SITE_KEYS },
   rendering: {
@@ -120,7 +142,8 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         SupplierSiteInventoryItemFields,
         SelectorKeys<TKeys, typeof SUPPLIER_SITE_KEYS>,
         InventoryItemSelectSource,
-        TClearable
+        TClearable,
+        InventoryItemSelectSort
       >
         label="Inventory Item"
         placeholder="Select inventory item"
@@ -137,7 +160,13 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
   if (props.mode === InventoryItemPickerModeValues.AT_SITE) {
     const { mode, siteId, notOnPurchaseId, fieldKeys, ...rest } = props;
     return (
-      <Select<SiteInventoryItemFields, SelectorKeys<TKeys, typeof SITE_KEYS>, InventoryItemSelectSource, TClearable>
+      <Select<
+        SiteInventoryItemFields,
+        SelectorKeys<TKeys, typeof SITE_KEYS>,
+        InventoryItemSelectSource,
+        TClearable,
+        InventoryItemSelectSort
+      >
         label="Inventory Item"
         placeholder="Select inventory item"
         searchable
@@ -152,7 +181,13 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
   }
   const { mode, newForSupplierId, notAtSiteId, fieldKeys, ...rest } = props;
   return (
-    <Select<InventoryItemUnitFields, SelectorKeys<TKeys, typeof UNIT_KEYS>, InventoryItemSelectSource, TClearable>
+    <Select<
+      InventoryItemUnitFields,
+      SelectorKeys<TKeys, typeof UNIT_KEYS>,
+      InventoryItemSelectSource,
+      TClearable,
+      InventoryItemSelectSort
+    >
       label="Inventory Item"
       placeholder="Select inventory item"
       searchable

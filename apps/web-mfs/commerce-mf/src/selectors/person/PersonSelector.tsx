@@ -7,17 +7,18 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PersonSelectSource } from '@/schemas/people';
+import type { PersonSelectSort, PersonSelectSource } from '@/schemas/people';
 
 export type PersonSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  PersonSelectSource,
   TKeys,
+  PersonSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  PersonSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, PersonSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PersonSelectSource, PersonSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
 };
 
@@ -27,7 +28,7 @@ export function PersonSelector<TKeys extends string = never, TClearable extends 
   ...props
 }: PersonSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PersonSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PersonSelectSource, TClearable, PersonSelectSort>
       label="Person"
       placeholder="Search people by name"
       searchable

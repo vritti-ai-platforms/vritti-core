@@ -109,6 +109,8 @@ export interface TaxJurisdictionCountData {
 
 export type TaxJurisdictionSelectSource = 'id' | 'name' | 'code';
 
+export type TaxJurisdictionSelectSort = 'name' | 'code';
+
 export interface TaxJurisdictionSelectFields {
   level: TaxJurisdictionLevel;
 }

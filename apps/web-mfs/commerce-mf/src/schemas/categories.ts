@@ -51,6 +51,8 @@ export const categoryFormResolver = zodResolver(_categorySchema) as unknown as R
 
 export type CategorySelectSource = 'id' | 'name' | 'path';
 
+export type CategorySelectSort = 'path' | 'name';
+
 export interface CategorySelectFields {
   defaultTaxClassId: string | null;
 }

@@ -9,6 +9,7 @@ import {
 import {
   LEVEL_LABELS,
   type TaxJurisdictionSelectFields,
+  type TaxJurisdictionSelectSort,
   type TaxJurisdictionSelectSource,
 } from '@/schemas/tax-jurisdictions';
 
@@ -18,10 +19,11 @@ export type JurisdictionOption = SelectedOption<TaxJurisdictionSelectFields, typ
 
 export type JurisdictionSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   TaxJurisdictionSelectFields,
-  TaxJurisdictionSelectSource,
   TKeys,
+  TaxJurisdictionSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  TaxJurisdictionSelectSort
 > & {
   country: string | undefined;
   excludeIds?: string[];
@@ -32,7 +34,12 @@ function describeJurisdiction(code: string, option: JurisdictionOption): string 
   return [code, LEVEL_LABELS[option.additionals.level]].filter(Boolean).join(' · ');
 }
 
-const DEFAULTS: SelectorDefaults<TaxJurisdictionSelectFields, TaxJurisdictionSelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<
+  TaxJurisdictionSelectFields,
+  typeof ADDITIONAL_KEYS,
+  TaxJurisdictionSelectSource,
+  TaxJurisdictionSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformDescription: describeJurisdiction },
 };
@@ -49,7 +56,8 @@ export function JurisdictionSelector<TKeys extends string = never, TClearable ex
       TaxJurisdictionSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       TaxJurisdictionSelectSource,
-      TClearable
+      TClearable,
+      TaxJurisdictionSelectSort
     >
       label="Jurisdiction"
       placeholder={country ? 'Select jurisdiction' : 'Select a country first'}

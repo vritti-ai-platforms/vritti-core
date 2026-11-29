@@ -212,15 +212,13 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
             and (${supplierItemPrices.siteId} = ${supplierSiteItems.siteId} or ${supplierItemPrices.siteId} is null)
         )`.mapWith(Number),
       },
-      innerJoins: [
-        { table: supplierItems, on: eq(supplierItems.id, supplierSiteItems.supplierItemId) },
-        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId) },
-        { table: parties, on: eq(parties.id, suppliers.partyId) },
-        { table: inventoryItems, on: eq(inventoryItems.id, supplierSiteItems.inventoryItemId) },
-        { table: quotedUom, on: eq(quotedUom.id, supplierItems.uomId) },
-        { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId) },
-      ],
-      leftJoins: [
+      joins: [
+        { table: supplierItems, on: eq(supplierItems.id, supplierSiteItems.supplierItemId), type: 'inner' },
+        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, supplierSiteItems.inventoryItemId), type: 'inner' },
+        { table: quotedUom, on: eq(quotedUom.id, supplierItems.uomId), type: 'inner' },
+        { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId), type: 'inner' },
         {
           table: inventoryItemUomConversions,
           on: and(

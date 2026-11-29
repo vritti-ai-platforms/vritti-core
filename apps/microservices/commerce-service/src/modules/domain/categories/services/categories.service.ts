@@ -185,8 +185,8 @@ export class CategoriesDomainService {
       value: { default: 'id', allowed: { id: categories.id } },
       label: { default: 'name', allowed: { name: categories.name } },
       description: { default: 'path', allowed: { path: categories.path } },
-      allowedAdditionals: { defaultTaxClassId: categories.defaultTaxClassId },
-      orderBy: { name: 'asc' },
+      additionals: { allowed: { defaultTaxClassId: categories.defaultTaxClassId } },
+      orderBy: { default: 'path', allowed: { path: categories.path, name: categories.name } },
       conditions: [
         eq(categories.categoryRole, query.role ?? CategoryRoleValues.CATEGORY),
         eq(categories.isActive, (query.status ?? 'active') === 'active'),

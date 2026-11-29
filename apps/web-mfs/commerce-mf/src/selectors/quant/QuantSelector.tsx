@@ -3,18 +3,23 @@ import type { SelectedOption, SelectorKeys, SingleSelectOptionRenderProps } from
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
 import { Check } from 'lucide-react';
 import type React from 'react';
-import { QuantPickerModeValues, type QuantSelectFields, type QuantSelectSource } from '@/schemas/inventory-item-quants';
+import {
+  QuantPickerModeValues,
+  type QuantSelectFields,
+  type QuantSelectSort,
+  type QuantSelectSource,
+} from '@/schemas/inventory-item-quants';
 
 const ADDITIONAL_KEYS = 'quantity,symbol' as const;
 
 export type QuantOption = SelectedOption<QuantSelectFields, typeof ADDITIONAL_KEYS>;
 
 export type QuantSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
-  | (SelectorProps<QuantSelectFields, QuantSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> & {
+  | (SelectorProps<QuantSelectFields, TKeys, QuantSelectSource, typeof ADDITIONAL_KEYS, TClearable, QuantSelectSort> & {
       mode?: typeof QuantPickerModeValues.ITEM;
       inventoryItemId: string;
     })
-  | (SelectorProps<QuantSelectFields, QuantSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> & {
+  | (SelectorProps<QuantSelectFields, TKeys, QuantSelectSource, typeof ADDITIONAL_KEYS, TClearable, QuantSelectSort> & {
       mode: typeof QuantPickerModeValues.ALL;
     });
 
@@ -57,7 +62,7 @@ function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRender
   );
 }
 
-const DEFAULTS: SelectorDefaults<QuantSelectFields, QuantSelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<QuantSelectFields, typeof ADDITIONAL_KEYS, QuantSelectSource, QuantSelectSort> = {
   fieldKeys: { additionalKeys: ADDITIONAL_KEYS },
   rendering: { renderOption: (row) => <QuantOptionRow {...row} /> },
 };
@@ -70,7 +75,13 @@ export function QuantSelector<TKeys extends string = never, TClearable extends b
   if (props.mode === QuantPickerModeValues.ALL) {
     const { mode, fieldKeys, ...rest } = props;
     return (
-      <Select<QuantSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, QuantSelectSource, TClearable>
+      <Select<
+        QuantSelectFields,
+        SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+        QuantSelectSource,
+        TClearable,
+        QuantSelectSort
+      >
         label="Quant"
         placeholder="Select quant"
         searchable
@@ -83,7 +94,13 @@ export function QuantSelector<TKeys extends string = never, TClearable extends b
   }
   const { mode, inventoryItemId, fieldKeys, ...rest } = props;
   return (
-    <Select<QuantSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, QuantSelectSource, TClearable>
+    <Select<
+      QuantSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      QuantSelectSource,
+      TClearable,
+      QuantSelectSort
+    >
       label="Quant"
       placeholder="Select quant"
       searchable

@@ -301,7 +301,7 @@ export class LocationsDomainService {
           },
         },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'path', allowed: { path: locations.path, name: locations.name, code: locations.code } },
       conditions: conditions.length > 0 ? conditions : undefined,
     });
   }

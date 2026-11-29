@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   and,
   asc,
@@ -227,7 +227,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   findForPurchase(purchaseId: string, siteId: string): Promise<PurchaseQuotationRow[]> {
     return this.findAllWithSelect<PurchaseQuotationRow>({
       select: this.purchaseQuotationSelection(siteId),
-      innerJoins: this.supplierJoins(),
+      joins: this.supplierJoins(),
       where: eq(supplierQuotations.purchaseId, purchaseId),
       orderBy: [asc(supplierQuotations.createdAt)],
     });
@@ -255,7 +255,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
           ),
         ),
       },
-      innerJoins: this.supplierJoins(),
+      joins: this.supplierJoins(),
       where: and(eq(supplierQuotations.purchaseId, purchaseId), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -281,7 +281,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         validFrom: supplierQuotations.validFrom,
         validTo: supplierQuotations.validTo,
       },
-      innerJoins: [...this.supplierJoins(), ...this.purchaseQuotationItemJoins()],
+      joins: [...this.supplierJoins(), ...this.purchaseQuotationItemJoins()],
       where: and(
         eq(supplierQuotations.purchaseId, purchaseId),
         eq(supplierQuotationItems.purchaseItemId, purchaseItemId),
@@ -297,7 +297,13 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   async findLineIdsForPurchase(purchaseId: string, quotationId: string): Promise<string[]> {
     const rows = await this.findAllWithSelect<{ id: string }>({
       select: { id: supplierQuotationItems.id },
-      innerJoin: { table: supplierQuotationItems, on: eq(supplierQuotationItems.quotationId, supplierQuotations.id) },
+      joins: [
+        {
+          table: supplierQuotationItems,
+          on: eq(supplierQuotationItems.quotationId, supplierQuotations.id),
+          type: 'inner',
+        },
+      ],
       where: and(
         eq(supplierQuotations.id, quotationId),
         eq(supplierQuotations.purchaseId, purchaseId),
@@ -313,7 +319,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     if (purchaseItemIds.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<PurchaseQuotationItemRow>({
       select: this.purchaseQuotationItemSelection(),
-      innerJoins: this.purchaseQuotationItemJoins(),
+      joins: this.purchaseQuotationItemJoins(),
       where: and(
         eq(supplierQuotations.purchaseId, purchaseId),
         inArray(supplierQuotationItems.purchaseItemId, purchaseItemIds),
@@ -343,7 +349,13 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         schemeBuyQty: supplierQuotationItems.schemeBuyQty,
         schemeFreeQty: supplierQuotationItems.schemeFreeQty,
       },
-      innerJoin: { table: supplierQuotationItems, on: eq(supplierQuotationItems.quotationId, supplierQuotations.id) },
+      joins: [
+        {
+          table: supplierQuotationItems,
+          on: eq(supplierQuotationItems.quotationId, supplierQuotations.id),
+          type: 'inner',
+        },
+      ],
       where: and(
         eq(supplierQuotations.purchaseId, purchaseId),
         inArray(supplierQuotationItems.id, quotationItemIds),
@@ -410,10 +422,10 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Joins a quotation's supplier and its party for the supplier's name
-  private supplierJoins() {
+  private supplierJoins(): RepositoryJoin[] {
     return [
-      { table: suppliers, on: eq(suppliers.id, supplierQuotations.supplierId) },
-      { table: parties, on: eq(parties.id, suppliers.partyId) },
+      { table: suppliers, on: eq(suppliers.id, supplierQuotations.supplierId), type: 'inner' },
+      { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
     ];
   }
 
@@ -435,11 +447,15 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Joins a quotation line's quotation, item and unit
-  private purchaseQuotationItemJoins() {
+  private purchaseQuotationItemJoins(): RepositoryJoin[] {
     return [
-      { table: supplierQuotationItems, on: eq(supplierQuotationItems.quotationId, supplierQuotations.id) },
-      { table: inventoryItems, on: eq(inventoryItems.id, supplierQuotationItems.inventoryItemId) },
-      { table: uom, on: eq(uom.id, supplierQuotationItems.uomId) },
+      {
+        table: supplierQuotationItems,
+        on: eq(supplierQuotationItems.quotationId, supplierQuotations.id),
+        type: 'inner',
+      },
+      { table: inventoryItems, on: eq(inventoryItems.id, supplierQuotationItems.inventoryItemId), type: 'inner' },
+      { table: uom, on: eq(uom.id, supplierQuotationItems.uomId), type: 'inner' },
     ];
   }
 

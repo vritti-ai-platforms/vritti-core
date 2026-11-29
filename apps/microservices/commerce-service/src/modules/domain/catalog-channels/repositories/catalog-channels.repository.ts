@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, exists, inArray, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -133,8 +133,8 @@ export class CatalogChannelsDomainRepository extends PrimaryBaseRepository<typeo
     };
   }
 
-  private static innerJoins() {
-    return [{ table: catalogs, on: eq(catalogs.id, catalogChannels.catalogId) }];
+  private static innerJoins(): RepositoryJoin[] {
+    return [{ table: catalogs, on: eq(catalogs.id, catalogChannels.catalogId), type: 'inner' }];
   }
 
   // terminal_id is null on every App and B2B channel and on a POS default, so those rows must survive
@@ -171,8 +171,7 @@ export class CatalogChannelsDomainRepository extends PrimaryBaseRepository<typeo
   async findByIdWithMeta(id: string): Promise<CatalogChannelRow | undefined> {
     const [row] = await this.findAllWithSelect<CatalogChannelRow>({
       select: CatalogChannelsDomainRepository.selection(),
-      innerJoins: CatalogChannelsDomainRepository.innerJoins(),
-      leftJoins: CatalogChannelsDomainRepository.leftJoins(),
+      joins: [...CatalogChannelsDomainRepository.innerJoins(), ...CatalogChannelsDomainRepository.leftJoins()],
       where: eq(catalogChannels.id, id),
       orderBy: [asc(catalogChannels.type)],
     });

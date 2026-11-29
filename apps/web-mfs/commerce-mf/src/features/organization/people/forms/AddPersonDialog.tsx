@@ -5,7 +5,7 @@ import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -95,7 +95,7 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
           <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
           <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
           <TextField name="postalCode" label="Postal Code" placeholder="e.g. 560001" />
-          <ISOCountrySelect name="countryCode" label="Country" />
+          <ISOCountrySelector name="countryCode" label="Country" />
         </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
           <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />

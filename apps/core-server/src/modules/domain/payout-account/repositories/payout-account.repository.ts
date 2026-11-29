@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, getColumns, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bankAccounts,
@@ -22,9 +22,13 @@ export type PayoutAccountDetail = PayoutAccount & {
   payoutChannelCount: number;
 };
 
-const DETAIL_JOINS = [
-  { table: paymentGatewayConfigs, on: eq(paymentGatewayConfigs.id, payoutAccounts.paymentGatewayConfigId) },
-  { table: bankAccounts, on: eq(bankAccounts.id, payoutAccounts.bankAccountId) },
+const DETAIL_JOINS: RepositoryJoin[] = [
+  {
+    table: paymentGatewayConfigs,
+    on: eq(paymentGatewayConfigs.id, payoutAccounts.paymentGatewayConfigId),
+    type: 'inner',
+  },
+  { table: bankAccounts, on: eq(bankAccounts.id, payoutAccounts.bankAccountId), type: 'inner' },
 ];
 
 @Injectable()
@@ -60,7 +64,7 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
   }): Promise<{ result: PayoutAccountDetail[]; count: number }> {
     return this.findAllAndCount<PayoutAccountDetail>({
       select: this.selection(),
-      innerJoins: DETAIL_JOINS,
+      joins: DETAIL_JOINS,
       where: params.where,
       orderBy: params.orderBy.length > 0 ? params.orderBy : [desc(payoutAccounts.createdAt)],
       limit: params.limit,
@@ -72,7 +76,7 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
   async findByLegalEntity(legalEntityId: string): Promise<PayoutAccountDetail[]> {
     return this.findAllWithSelect<PayoutAccountDetail>({
       select: this.selection(),
-      innerJoins: DETAIL_JOINS,
+      joins: DETAIL_JOINS,
       where: eq(payoutAccounts.legalEntityId, legalEntityId),
       orderBy: [asc(payoutAccounts.createdAt)],
     });
@@ -80,7 +84,7 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Returns one payout account with its gateway, bank and payout channel count
   async findDetailById(id: string): Promise<PayoutAccountDetail | undefined> {
-    return this.findById<PayoutAccountDetail>(id, { select: this.selection(), innerJoins: DETAIL_JOINS });
+    return this.findById<PayoutAccountDetail>(id, { select: this.selection(), joins: DETAIL_JOINS });
   }
 
   // Reports in one pass whether the bank account already uses the gateway, and which bank account holds the gateway

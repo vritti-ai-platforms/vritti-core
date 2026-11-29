@@ -2,7 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -46,7 +46,7 @@ export const EditTaxGroupDialog: React.FC<EditTaxGroupDialogProps> = ({ taxGroup
         data: { ...data, legalText: data.legalText || null },
       })}
     >
-      <ISOCountrySelect name="countryCode" disabled description="Country cannot be changed" />
+      <ISOCountrySelector name="countryCode" disabled description="Country cannot be changed" />
       <TextField name="code" label="Code" placeholder="e.g. gst-5" />
       <TextField name="name" label="Name" placeholder="e.g. GST 5%" />
       <Select name="treatment" label="Treatment" options={TAX_TREATMENT_OPTIONS} />

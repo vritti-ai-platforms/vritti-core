@@ -407,14 +407,16 @@ export class SupplierItemsDomainService {
             },
           },
         },
-        allowedAdditionals: {
-          inventoryItemId: supplierItems.inventoryItemId,
-          uomId: supplierItems.uomId,
-          symbol: uom.symbol,
-          allowDecimal: uom.allowDecimal,
-          minOrderQuantity: supplierItems.minOrderQuantity,
+        additionals: {
+          allowed: {
+            inventoryItemId: supplierItems.inventoryItemId,
+            uomId: supplierItems.uomId,
+            symbol: uom.symbol,
+            allowDecimal: uom.allowDecimal,
+            minOrderQuantity: supplierItems.minOrderQuantity,
+          },
         },
-        orderBy: { name: 'asc' },
+        orderBy: { default: 'name', allowed: { name: inventoryItems.name, sku: inventoryItems.sku } },
       },
       options,
     );

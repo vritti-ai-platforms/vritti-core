@@ -96,12 +96,10 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
         lineItemsCount: lineItemsCountSql,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [
-        { table: uom, on: eq(stockAdjustmentLines.uomId, uom.id) },
-        { table: stockAdjustments, on: eq(stockAdjustments.id, stockAdjustmentLines.stockAdjustmentId) },
-        { table: inventoryItems, on: eq(inventoryItems.id, stockAdjustments.inventoryItemId) },
-      ],
-      leftJoins: [
+      joins: [
+        { table: uom, on: eq(stockAdjustmentLines.uomId, uom.id), type: 'inner' },
+        { table: stockAdjustments, on: eq(stockAdjustments.id, stockAdjustmentLines.stockAdjustmentId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, stockAdjustments.inventoryItemId), type: 'inner' },
         { table: stockAdjustmentLots, on: eq(stockAdjustmentLines.stockAdjustmentLotId, stockAdjustmentLots.id) },
         { table: locations, on: eq(stockAdjustmentLines.locationId, locations.id) },
         { table: inventoryItemQuants, on: eq(stockAdjustmentLines.quantId, inventoryItemQuants.id) },

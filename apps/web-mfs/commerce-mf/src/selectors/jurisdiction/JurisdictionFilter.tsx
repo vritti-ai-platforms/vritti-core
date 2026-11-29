@@ -6,28 +6,49 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { TaxJurisdictionSelectFields, TaxJurisdictionSelectSource } from '@/schemas/tax-jurisdictions';
-
-export type JurisdictionFilterProps<TKeys extends string = never> = SelectorFilterProps<
+import type {
   TaxJurisdictionSelectFields,
+  TaxJurisdictionSelectSort,
   TaxJurisdictionSelectSource,
-  TKeys
+} from '@/schemas/tax-jurisdictions';
+
+export type JurisdictionFilterProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = SelectorFilterProps<
+  TaxJurisdictionSelectFields,
+  TKeys,
+  TaxJurisdictionSelectSource,
+  NoAdditionalKeys,
+  TClearable,
+  TaxJurisdictionSelectSort
 > & {
   country: string;
 };
 
-const DEFAULTS: SelectorDefaults<TaxJurisdictionSelectFields, TaxJurisdictionSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  TaxJurisdictionSelectFields,
+  NoAdditionalKeys,
+  TaxJurisdictionSelectSource,
+  TaxJurisdictionSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
 // A filter over one country's tax jurisdictions with async search
-export function JurisdictionFilter<TKeys extends string = never>({
+export function JurisdictionFilter<TKeys extends string = never, TClearable extends boolean = true>({
   country,
   fieldKeys,
   ...props
-}: JurisdictionFilterProps<TKeys>) {
+}: JurisdictionFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<TaxJurisdictionSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxJurisdictionSelectSource>
+    <SelectFilter<
+      TaxJurisdictionSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      TaxJurisdictionSelectSource,
+      TClearable,
+      TaxJurisdictionSelectSort
+    >
       name="jurisdiction"
       label="State"
       placeholder="Select state"

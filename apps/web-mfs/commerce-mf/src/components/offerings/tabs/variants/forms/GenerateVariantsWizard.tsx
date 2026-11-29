@@ -4,7 +4,6 @@ import { Checkbox } from '@vritti/quantum-ui/Checkbox';
 import { CheckboxGroup } from '@vritti/quantum-ui/CheckboxGroup';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { Select } from '@vritti/quantum-ui/Select';
 import { StepProgressIndicator } from '@vritti/quantum-ui/StepProgressIndicator';
 import { CompactSwitch } from '@vritti/quantum-ui/Switch';
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
@@ -12,6 +11,7 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { stepNumber, toStepDefs } from '@/components/wizardSteps';
 import type { OfferingData, OfferingDimensionData, VariantCombinationData } from '@/schemas/offerings';
+import { UomSelector } from '@/selectors/uom';
 import { CodeOrderStrip } from '../../../components/CodeOrderStrip';
 import type { UseGenerateOfferingVariants, UsePreviewOfferingVariantCombinations } from '../../../types';
 import { VARIANT_WIZARD_STEPS, type VariantWizardStep } from './wizardSteps';
@@ -125,14 +125,11 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
       <div className="flex flex-col gap-4 px-6 py-6">
         {step === 'values' && (
           <div className="flex flex-col gap-4">
-            <Select
+            <UomSelector
               label="Sold in"
               placeholder="Select a unit"
               value={salesUomId}
               onChange={(value: unknown) => setSalesUomId(String(value ?? ''))}
-              optionsEndpoint="commerce-api/select-api/uom"
-              fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-              searchable
               description="Applies to every variant in this batch."
             />
 

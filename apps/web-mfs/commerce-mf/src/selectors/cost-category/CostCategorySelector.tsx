@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { CostCategorySelectSource } from '@/schemas/cost-categories';
+import type { CostCategorySelectSort, CostCategorySelectSource } from '@/schemas/cost-categories';
 
 export type CostCategorySelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  CostCategorySelectSource,
   TKeys,
+  CostCategorySelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  CostCategorySelectSort
 > & {
   chargeOnly?: boolean;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, CostCategorySelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, CostCategorySelectSource, CostCategorySelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'kind' },
 };
 
@@ -30,7 +31,13 @@ export function CostCategorySelector<TKeys extends string = never, TClearable ex
   ...props
 }: CostCategorySelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CostCategorySelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      CostCategorySelectSource,
+      TClearable,
+      CostCategorySelectSort
+    >
       label="Cost Category"
       placeholder="Select cost category"
       searchable

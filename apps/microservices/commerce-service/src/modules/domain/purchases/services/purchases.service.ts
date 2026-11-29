@@ -234,7 +234,10 @@ export class PurchasesDomainService {
       label: { default: 'purchaseNumber', allowed: { purchaseNumber: purchases.purchaseNumber } },
       description: { default: 'stage', allowed: { stage: PurchasesDomainService.STATUS_LABEL } },
       searchKeys: ['purchaseNumber'],
-      orderBy: { createdAt: 'desc' },
+      orderBy: {
+        default: 'newest',
+        allowed: { newest: { by: purchases.createdAt, direction: 'desc' }, number: purchases.purchaseNumber },
+      },
     });
   }
 

@@ -6,7 +6,11 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { DimensionTemplateSelectFields, DimensionTemplateSelectSource } from '@/schemas/dimension-templates';
+import type {
+  DimensionTemplateSelectFields,
+  DimensionTemplateSelectSort,
+  DimensionTemplateSelectSource,
+} from '@/schemas/dimension-templates';
 
 const ADDITIONAL_KEYS = 'code,description,values' as const;
 
@@ -17,16 +21,21 @@ export type DimensionTemplateSelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   DimensionTemplateSelectFields,
-  DimensionTemplateSelectSource,
   TKeys,
+  DimensionTemplateSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  DimensionTemplateSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<DimensionTemplateSelectFields, DimensionTemplateSelectSource, typeof ADDITIONAL_KEYS> =
-  {
-    fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
-  };
+const DEFAULTS: SelectorDefaults<
+  DimensionTemplateSelectFields,
+  typeof ADDITIONAL_KEYS,
+  DimensionTemplateSelectSource,
+  DimensionTemplateSelectSort
+> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+};
 
 // A dimension template picker whose options carry the template's code, description and values
 export function DimensionTemplateSelector<TKeys extends string = never, TClearable extends boolean = false>({
@@ -38,7 +47,8 @@ export function DimensionTemplateSelector<TKeys extends string = never, TClearab
       DimensionTemplateSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       DimensionTemplateSelectSource,
-      TClearable
+      TClearable,
+      DimensionTemplateSelectSort
     >
       label="Dimension Template"
       placeholder="Select dimension template"

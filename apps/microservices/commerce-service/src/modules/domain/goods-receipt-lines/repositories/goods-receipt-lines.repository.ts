@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, desc, eq, getColumns, inArray, isNull, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type DisplayUnitRatios,
@@ -42,8 +42,7 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
     const { lotId, ...page } = options;
     return this.findAllAndCount<GoodsReceiptLineTableRow>({
       select: { ...this.selection(), displayUnitRatios: displayUnitRatios() },
-      innerJoins: this.joins(),
-      leftJoin: this.lotJoin(),
+      joins: [...this.joins(), this.lotJoin()],
       ...page,
       where: and(
         eq(goodsReceiptLines.goodsReceiptItemId, itemId),
@@ -57,8 +56,7 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
   async findByItemId(itemId: string): Promise<GoodsReceiptLineRow[]> {
     return this.findAllWithSelect<GoodsReceiptLineRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
-      leftJoin: this.lotJoin(),
+      joins: [...this.joins(), this.lotJoin()],
       where: eq(goodsReceiptLines.goodsReceiptItemId, itemId),
       orderBy: [desc(goodsReceiptLines.createdAt)],
     });
@@ -69,8 +67,7 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
     if (itemIds.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<GoodsReceiptLineRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
-      leftJoin: this.lotJoin(),
+      joins: [...this.joins(), this.lotJoin()],
       where: inArray(goodsReceiptLines.goodsReceiptItemId, itemIds),
       orderBy: [desc(goodsReceiptLines.createdAt)],
     });
@@ -80,8 +77,7 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
   findOnItem(itemId: string, lineId: string): Promise<GoodsReceiptLineRow | undefined> {
     return this.findById<GoodsReceiptLineRow>(lineId, {
       select: this.selection(),
-      innerJoins: this.joins(),
-      leftJoin: this.lotJoin(),
+      joins: [...this.joins(), this.lotJoin()],
       where: eq(goodsReceiptLines.goodsReceiptItemId, itemId),
     });
   }
@@ -159,12 +155,12 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Joins the location and the item's primary unit through the receipt item
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: locations, on: eq(locations.id, goodsReceiptLines.locationId) },
-      { table: goodsReceiptItems, on: eq(goodsReceiptItems.id, goodsReceiptLines.goodsReceiptItemId) },
-      { table: inventoryItems, on: eq(inventoryItems.id, goodsReceiptItems.inventoryItemId) },
-      { table: uom, on: eq(uom.id, inventoryItems.uomId) },
+      { table: locations, on: eq(locations.id, goodsReceiptLines.locationId), type: 'inner' },
+      { table: goodsReceiptItems, on: eq(goodsReceiptItems.id, goodsReceiptLines.goodsReceiptItemId), type: 'inner' },
+      { table: inventoryItems, on: eq(inventoryItems.id, goodsReceiptItems.inventoryItemId), type: 'inner' },
+      { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
     ];
   }
 

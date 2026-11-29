@@ -57,7 +57,7 @@ export class TaxJurisdictionsDomainRepository extends PrimaryBaseRepository<type
   async findDetailOrThrow(id: string): Promise<TaxJurisdictionDetail> {
     const entity = await this.findById<TaxJurisdictionDetail>(id, {
       select: this.selection(),
-      leftJoins: [this.parentJoin()],
+      joins: [this.parentJoin()],
     });
     if (!entity) throw new NotFoundException('Tax jurisdiction not found.');
     return entity;
@@ -72,7 +72,7 @@ export class TaxJurisdictionsDomainRepository extends PrimaryBaseRepository<type
   }): Promise<{ result: TaxJurisdictionDetail[]; count: number }> {
     return this.findAllAndCount<TaxJurisdictionDetail>({
       select: this.selection(),
-      leftJoins: [this.parentJoin()],
+      joins: [this.parentJoin()],
       ...options,
     });
   }

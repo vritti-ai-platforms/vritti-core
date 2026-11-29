@@ -112,16 +112,18 @@ export class AttributeTemplatesDomainService {
       value: { default: 'id', allowed: { id: attributeTemplates.id } },
       label: { default: 'name', allowed: { name: attributeTemplates.name } },
       description: { default: null, allowed: { code: attributeTemplates.code } },
-      allowedAdditionals: {
-        code: attributeTemplates.code,
-        description: attributeTemplates.description,
-        values: sql<{ code: string; value: string }[]>`(
+      additionals: {
+        allowed: {
+          code: attributeTemplates.code,
+          description: attributeTemplates.description,
+          values: sql<{ code: string; value: string }[]>`(
           SELECT COALESCE(json_agg(json_build_object('code', ${attributeTemplateValues.code}, 'value', ${attributeTemplateValues.value}) ORDER BY ${attributeTemplateValues.sortOrder}), '[]'::json)
           FROM ${attributeTemplateValues}
           WHERE ${attributeTemplateValues.templateId} = ${attributeTemplates.id}
         )`,
+        },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: attributeTemplates.name, code: attributeTemplates.code } },
       conditions: [eq(attributeTemplates.isActive, true)],
     });
   }

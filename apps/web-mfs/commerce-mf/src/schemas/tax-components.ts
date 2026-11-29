@@ -82,3 +82,5 @@ export interface CreateTaxComponentPayload {
 export type UpdateTaxComponentPayload = Partial<Omit<CreateTaxComponentPayload, 'countryCode' | 'code' | 'isActive'>>;
 
 export type TaxComponentSelectSource = 'id' | 'name' | 'code';
+
+export type TaxComponentSelectSort = 'name' | 'code';
