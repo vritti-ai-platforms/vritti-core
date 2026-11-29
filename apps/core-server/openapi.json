@@ -1244,9 +1244,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -1255,9 +1254,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -1296,7 +1294,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -1306,9 +1304,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -1405,9 +1402,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -1416,9 +1412,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -1457,7 +1452,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -1467,9 +1462,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -2197,9 +2191,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -2208,9 +2201,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -2249,7 +2241,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -2259,9 +2251,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -3240,9 +3231,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -3251,9 +3241,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -3292,7 +3281,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -3302,9 +3291,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -3818,9 +3806,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -3829,9 +3816,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -3870,7 +3856,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -3880,9 +3866,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -4492,9 +4477,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -4503,9 +4487,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -4544,7 +4527,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -4554,9 +4537,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -4687,9 +4669,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -4698,9 +4679,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -4739,7 +4719,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -4749,9 +4729,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -5314,9 +5293,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -5325,9 +5303,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -5366,7 +5343,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -5376,9 +5353,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -6691,9 +6667,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -6702,9 +6677,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -6743,7 +6717,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -6753,9 +6727,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -7196,9 +7169,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -7207,9 +7179,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -7248,7 +7219,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -7258,9 +7229,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -9933,9 +9903,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -9944,9 +9913,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -9985,7 +9953,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -9995,9 +9963,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -27463,9 +27430,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -27474,9 +27440,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -27515,7 +27480,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -27525,9 +27490,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -50835,9 +50799,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -50846,9 +50809,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -50887,7 +50849,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -50897,9 +50859,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -51013,9 +50974,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -51024,9 +50984,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -51065,7 +51024,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -51075,9 +51034,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -51186,9 +51144,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -51197,9 +51154,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -51238,7 +51194,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -51248,9 +51204,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -51350,9 +51305,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -51361,9 +51315,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -51402,7 +51355,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -51412,9 +51365,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -51704,9 +51656,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -51715,9 +51666,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -51756,7 +51706,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -51766,9 +51716,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52020,9 +51969,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52031,9 +51979,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52072,7 +52019,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52082,9 +52029,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52239,9 +52185,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52250,9 +52195,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52291,7 +52235,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52301,9 +52245,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52412,9 +52355,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52423,9 +52365,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52464,7 +52405,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52474,9 +52415,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52591,9 +52531,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52602,9 +52541,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52643,7 +52581,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52653,9 +52591,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52755,9 +52692,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52766,9 +52702,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52807,7 +52742,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52817,9 +52752,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -52919,9 +52853,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -52930,9 +52863,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -52971,7 +52903,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -52981,9 +52913,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53080,9 +53011,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53091,9 +53021,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53132,7 +53061,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -53142,9 +53071,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53244,9 +53172,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53255,9 +53182,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53296,7 +53222,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -53306,9 +53232,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53417,9 +53342,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53428,9 +53352,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53469,7 +53392,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -53479,9 +53402,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53581,9 +53503,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53592,9 +53513,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53633,7 +53553,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -53643,9 +53563,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53754,9 +53673,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53765,9 +53683,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53806,7 +53723,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -53816,9 +53733,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -53938,9 +53854,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -53949,9 +53864,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -53990,7 +53904,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -54000,9 +53914,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -54102,9 +54015,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -54113,9 +54025,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -54154,7 +54065,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -54164,9 +54075,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -54266,9 +54176,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -54277,9 +54186,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -54318,7 +54226,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -54328,9 +54236,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -54672,9 +54579,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -54683,9 +54589,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -54724,7 +54629,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -54734,9 +54639,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -54845,9 +54749,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -54856,9 +54759,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -54897,7 +54799,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -54907,9 +54809,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55009,9 +54910,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55020,9 +54920,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55061,7 +54960,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55071,9 +54970,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55172,9 +55070,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55183,9 +55080,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55224,7 +55120,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55234,9 +55130,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55331,9 +55226,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55342,9 +55236,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55383,7 +55276,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55393,9 +55286,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55490,9 +55382,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55501,9 +55392,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55542,7 +55432,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55552,9 +55442,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55667,9 +55556,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55678,9 +55566,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55719,7 +55606,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55729,9 +55616,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -55835,9 +55721,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -55846,9 +55731,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -55887,7 +55771,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -55897,9 +55781,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -56028,9 +55911,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -56039,9 +55921,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -56080,7 +55961,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -56090,9 +55971,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -56216,9 +56096,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -56227,9 +56106,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -56268,7 +56146,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -56278,9 +56156,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -56390,9 +56267,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -56401,9 +56277,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -56442,7 +56317,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -56452,9 +56327,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -56564,9 +56438,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -56575,9 +56448,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -56616,7 +56488,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -56626,9 +56498,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -56846,9 +56717,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -56857,9 +56727,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -56898,7 +56767,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -56908,9 +56777,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -58715,9 +58583,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -58726,9 +58593,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -58767,7 +58633,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -58777,9 +58643,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -58879,9 +58744,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -58890,9 +58754,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -58931,7 +58794,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -58941,9 +58804,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -60201,9 +60063,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -60212,9 +60073,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -60253,7 +60113,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -60263,9 +60123,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -60365,9 +60224,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -60376,9 +60234,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -60417,7 +60274,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -60427,9 +60284,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -60529,9 +60385,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -60540,9 +60395,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -60581,7 +60435,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -60591,9 +60445,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -60693,9 +60546,8 @@
             "name": "valueKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option value",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
             "schema": {
-              "default": "id",
               "example": "id",
               "type": "string"
             }
@@ -60704,9 +60556,8 @@
             "name": "labelKey",
             "required": false,
             "in": "query",
-            "description": "Key of the source the select allows for the option label",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
             "schema": {
-              "default": "name",
               "example": "name",
               "type": "string"
             }
@@ -60745,7 +60596,7 @@
             "name": "orderByKey",
             "required": false,
             "in": "query",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "schema": {
               "example": "name",
               "type": "string"
@@ -60755,9 +60606,8 @@
             "name": "orderDirection",
             "required": false,
             "in": "query",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "schema": {
-              "default": "asc",
               "example": "asc",
               "type": "string",
               "enum": [
@@ -87575,15 +87425,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -87602,14 +87450,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -87676,15 +87523,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -87703,14 +87548,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -87777,15 +87621,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -87804,14 +87646,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -87870,15 +87711,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -87897,14 +87736,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -87992,15 +87830,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88019,14 +87855,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88088,15 +87923,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88115,14 +87948,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88199,15 +88031,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88226,14 +88056,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88311,15 +88140,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88338,14 +88165,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88426,15 +88252,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88453,14 +88277,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88552,15 +88375,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88579,14 +88400,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88667,15 +88487,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88694,14 +88512,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88792,15 +88609,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88819,14 +88634,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -88904,15 +88718,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -88931,14 +88743,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -90722,15 +90533,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -90749,14 +90558,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"
@@ -90809,15 +90617,13 @@
           },
           "valueKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option value",
-            "example": "id",
-            "default": "id"
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
           },
           "labelKey": {
             "type": "string",
-            "description": "Key of the source the select allows for the option label",
-            "example": "name",
-            "default": "name"
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
           },
           "descriptionKey": {
             "type": "string",
@@ -90836,14 +90642,13 @@
           },
           "orderByKey": {
             "type": "string",
-            "description": "Key of a sort the select allows",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
             "example": "name"
           },
           "orderDirection": {
             "type": "string",
-            "description": "Direction of the requested sort",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
             "example": "asc",
-            "default": "asc",
             "enum": [
               "asc",
               "desc"

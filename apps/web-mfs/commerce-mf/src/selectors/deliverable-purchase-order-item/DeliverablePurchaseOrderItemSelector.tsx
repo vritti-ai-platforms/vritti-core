@@ -2,6 +2,7 @@ import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
 import type {
   DeliverablePurchaseOrderItemSelectFields,
+  DeliverablePurchaseOrderItemSelectSort,
   DeliverablePurchaseOrderItemSelectSource,
 } from '@/schemas/inbound-deliveries';
 
@@ -18,10 +19,11 @@ export type DeliverablePurchaseOrderItemSelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   DeliverablePurchaseOrderItemSelectFields,
-  DeliverablePurchaseOrderItemSelectSource,
   TKeys,
+  DeliverablePurchaseOrderItemSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  DeliverablePurchaseOrderItemSelectSort
 > & {
   inboundDeliveryId: string;
 };
@@ -34,8 +36,9 @@ function transformLabel(label: string, option: DeliverablePurchaseOrderItemOptio
 
 const DEFAULTS: SelectorDefaults<
   DeliverablePurchaseOrderItemSelectFields,
+  typeof ADDITIONAL_KEYS,
   DeliverablePurchaseOrderItemSelectSource,
-  typeof ADDITIONAL_KEYS
+  DeliverablePurchaseOrderItemSelectSort
 > = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'poNumber', additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformLabel },
@@ -53,7 +56,8 @@ export function DeliverablePurchaseOrderItemSelector<TKeys extends string = neve
       DeliverablePurchaseOrderItemSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       DeliverablePurchaseOrderItemSelectSource,
-      TClearable
+      TClearable,
+      DeliverablePurchaseOrderItemSelectSort
     >
       label="Purchase Order Lines"
       placeholder="Select open purchase order lines"

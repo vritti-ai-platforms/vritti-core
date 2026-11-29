@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   aliasedTable,
   and,
@@ -88,27 +88,29 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
           },
         },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: inventoryItems.name, sku: inventoryItems.sku } },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
         { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'left' },
         { table: orderUom, on: eq(orderUom.id, purchaseOrderItems.uomId), type: 'inner' },
       ],
       conditions: [eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId)],
-      allowedAdditionals: {
-        inventoryItemId: purchaseOrderItems.inventoryItemId,
-        uomId: purchaseOrderItems.uomId,
-        symbol: orderUom.symbol,
-        unitPrice: sql<string>`${purchaseOrderItems.unitPrice}`,
-        currencyCode: purchaseOrderItems.currencyCode,
-        orderedQty: sql<string>`${purchaseOrderItems.uomQty}`,
-        primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
-        freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
-        receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
-        invoicedPrimaryQty: sql<string>`${purchaseOrderItems.invoicedPrimaryQty}`,
-        cancelledPrimaryQty: sql<string>`${purchaseOrderItems.cancelledPrimaryQty}`,
-        uomSymbol: orderUom.symbol,
-        allowDecimal: orderUom.allowDecimal,
+      additionals: {
+        allowed: {
+          inventoryItemId: purchaseOrderItems.inventoryItemId,
+          uomId: purchaseOrderItems.uomId,
+          symbol: orderUom.symbol,
+          unitPrice: sql<string>`${purchaseOrderItems.unitPrice}`,
+          currencyCode: purchaseOrderItems.currencyCode,
+          orderedQty: sql<string>`${purchaseOrderItems.uomQty}`,
+          primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
+          freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
+          receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
+          invoicedPrimaryQty: sql<string>`${purchaseOrderItems.invoicedPrimaryQty}`,
+          cancelledPrimaryQty: sql<string>`${purchaseOrderItems.cancelledPrimaryQty}`,
+          uomSymbol: orderUom.symbol,
+          allowDecimal: orderUom.allowDecimal,
+        },
       },
     });
   }
@@ -117,7 +119,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   async findByPurchaseOrderId(purchaseOrderId: string): Promise<PurchaseOrderItemRow[]> {
     return this.findAllWithSelect<PurchaseOrderItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId),
       orderBy: [asc(inventoryItems.name)],
     });
@@ -128,7 +130,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
     if (purchaseOrderIds.length === 0) return [];
     return this.findAllWithSelect<PurchaseOrderItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: inArray(purchaseOrderItems.purchaseOrderId, purchaseOrderIds),
       orderBy: [asc(inventoryItems.name)],
     });
@@ -139,7 +141,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
     if (ids.length === 0) return [];
     return this.findAllWithSelect<PurchaseOrderItemRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: inArray(purchaseOrderItems.id, ids),
     });
   }
@@ -151,7 +153,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   ): Promise<{ result: PurchaseOrderItemTableRow[]; count: number }> {
     return this.findAllAndCount<PurchaseOrderItemTableRow>({
       select: { ...this.selection(), displayUnitRatios: displayUnitRatios() },
-      innerJoins: this.joins(),
+      joins: this.joins(),
       ...options,
       where: and(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId), options.where),
     });
@@ -172,7 +174,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   findDetailOnPurchaseOrder(purchaseOrderId: string, itemId: string): Promise<PurchaseOrderItemRow | undefined> {
     return this.findById<PurchaseOrderItemRow>(itemId, {
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId),
     });
   }
@@ -318,11 +320,11 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Joins the inventory item, the ordered unit and the item's primary unit
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId) },
-      { table: orderUom, on: eq(orderUom.id, purchaseOrderItems.uomId) },
-      { table: uom, on: eq(uom.id, inventoryItems.uomId) },
+      { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
+      { table: orderUom, on: eq(orderUom.id, purchaseOrderItems.uomId), type: 'inner' },
+      { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
     ];
   }
 }

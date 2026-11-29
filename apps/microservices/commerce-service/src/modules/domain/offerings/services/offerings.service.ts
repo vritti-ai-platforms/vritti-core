@@ -260,7 +260,7 @@ export class OfferingsDomainService {
       value: { default: 'id', allowed: { id: offerings.id } },
       label: { default: 'name', allowed: { name: offerings.name } },
       description: { default: null, allowed: { code: offerings.code } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: offerings.name, code: offerings.code } },
       conditions: [eq(offerings.isActive, true), ...this.listableInCatalog(query.catalogId)],
     });
   }

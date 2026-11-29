@@ -109,7 +109,11 @@ export const createAttributeFromTemplateSchema = z.object({
 
 export type OfferingSelectSource = 'id' | 'name' | 'code';
 
+export type OfferingSelectSort = 'name' | 'code';
+
 export type OfferingVariantSelectSource = 'id' | 'code' | 'name';
+
+export type OfferingVariantSelectSort = 'name' | 'code';
 
 export interface OfferingVariantSelectFields {
   facets: string | null;

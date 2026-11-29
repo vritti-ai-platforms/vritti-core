@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -11,7 +12,6 @@ import {
   type SetPurchaseOrderConversionRateFormData,
   setPurchaseOrderConversionRateSchema,
 } from '@/schemas/purchase-orders';
-import { CurrencySelector } from '@/selectors/currency';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface ChangeConversionRateDialogProps {

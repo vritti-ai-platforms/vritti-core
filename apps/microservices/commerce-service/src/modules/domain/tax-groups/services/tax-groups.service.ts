@@ -109,7 +109,7 @@ export class TaxGroupsDomainService {
       label: { default: 'name', allowed: { name: taxGroups.name } },
       description: { default: 'code', allowed: { code: taxGroups.code } },
       groupId: { default: null, allowed: { countryCode: { value: taxGroups.countryCode } } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: taxGroups.name, code: taxGroups.code } },
       where: options?.country ? { countryCode: options.country } : undefined,
     });
   }

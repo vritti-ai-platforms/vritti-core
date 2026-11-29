@@ -59,13 +59,15 @@ export class SmsProvidersDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: smsProviders.id } },
       label: { default: 'name', allowed: { name: smsProviders.name } },
-      allowedAdditionals: {
-        provider: smsProviders.provider,
-        type: smsProviders.type,
-        senderId: smsProviders.senderId,
-        isActive: smsProviders.isActive,
+      additionals: {
+        allowed: {
+          provider: smsProviders.provider,
+          type: smsProviders.type,
+          senderId: smsProviders.senderId,
+          isActive: smsProviders.isActive,
+        },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: smsProviders.name } },
     });
   }
 

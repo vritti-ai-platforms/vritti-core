@@ -7,19 +7,25 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
+import type { InventoryItemSerialSelectSort, InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
 
 export type SerialSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  InventoryItemSerialSelectSource,
   TKeys,
+  InventoryItemSerialSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  InventoryItemSerialSelectSort
 > & {
   quantId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemSerialSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  NoSelectFields,
+  NoAdditionalKeys,
+  InventoryItemSerialSelectSource,
+  InventoryItemSerialSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'serialNumber' },
 };
 
@@ -30,7 +36,13 @@ export function SerialSelector<TKeys extends string = never, TClearable extends 
   ...props
 }: SerialSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSerialSelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      InventoryItemSerialSelectSource,
+      TClearable,
+      InventoryItemSerialSelectSort
+    >
       label="Serial"
       placeholder="Select serial number"
       searchable

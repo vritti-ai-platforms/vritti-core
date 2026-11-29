@@ -344,7 +344,7 @@ export class PartiesDomainService {
       value: { default: 'id', allowed: { id: parties.id } },
       label: { default: 'displayName', allowed: { displayName: parties.displayName } },
       where: { partyType },
-      orderBy: { displayName: 'asc' },
+      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName } },
     });
   }
 

@@ -7,32 +7,31 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { SiteSelectSource } from '@/schemas/sites';
+import type { SiteSelectSort, SiteSelectSource } from '@/schemas/sites';
 
 type EnrollmentOwner =
   | { supplierId: string; inventoryItemId?: never }
   | { inventoryItemId: string; supplierId?: never };
 
-export type EnrolledSiteFilterProps<TKeys extends string = never> = SelectorFilterProps<
-  NoSelectFields,
-  SiteSelectSource,
-  TKeys
-> &
+export type EnrolledSiteFilterProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = SelectorFilterProps<NoSelectFields, TKeys, SiteSelectSource, NoAdditionalKeys, TClearable, SiteSelectSort> &
   EnrollmentOwner;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, SiteSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SiteSelectSource, SiteSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
 // A filter over the sites a supplier, or any supplier of an item, is enrolled at — paused enrollments included
-export function EnrolledSiteFilter<TKeys extends string = never>({
+export function EnrolledSiteFilter<TKeys extends string = never, TClearable extends boolean = true>({
   supplierId,
   inventoryItemId,
   fieldKeys,
   ...props
-}: EnrolledSiteFilterProps<TKeys>) {
+}: EnrolledSiteFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource>
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
       name="sites"
       label="Sites"
       placeholder={props.multiple ? 'Select sites' : 'Select site'}

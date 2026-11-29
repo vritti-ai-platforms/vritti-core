@@ -167,3 +167,5 @@ export type UpdateLocationData = Partial<
 };
 
 export type LocationSelectSource = 'id' | 'name' | 'path' | 'locationRole';
+
+export type LocationSelectSort = 'path' | 'name' | 'code';

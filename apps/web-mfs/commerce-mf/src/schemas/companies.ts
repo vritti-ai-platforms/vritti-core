@@ -203,3 +203,13 @@ export type CompanyPeopleTableResponse = TableResponse<CompanyPersonRow>;
 export type CompanyRegistrationsTableResponse = PartyRegistrationsTableResponse;
 
 export type CompanySelectSource = 'id' | 'displayName';
+
+export type CompanySelectSort = 'displayName';
+
+export type PartyContactSelectSource = 'id' | 'displayName' | 'jobTitle';
+
+export type PartyContactSelectSort = 'primary' | 'displayName';
+
+export interface PartyContactSelectFields {
+  isPrimary: boolean;
+}

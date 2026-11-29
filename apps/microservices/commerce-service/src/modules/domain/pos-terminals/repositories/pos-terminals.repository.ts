@@ -39,7 +39,7 @@ export class PosTerminalsDomainRepository extends PrimaryBaseRepository<typeof p
         locationName: locations.name,
         locationPath: locations.pathBreadcrumb,
       },
-      leftJoins: [{ table: locations, on: eq(posTerminals.locationId, locations.id) }],
+      joins: [{ table: locations, on: eq(posTerminals.locationId, locations.id) }],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,

@@ -7,22 +7,28 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { UserSelectSource } from '@/schemas/users';
+import type { UserSelectSort, UserSelectSource } from '@/schemas/users';
 
-export type UserFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type UserFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   UserSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  UserSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, UserSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, UserSelectSource, UserSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' },
 };
 
 // A filter by user, the location manager by default
-export function UserFilter<TKeys extends string = never>({ fieldKeys, ...props }: UserFilterProps<TKeys>) {
+export function UserFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: UserFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource>
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource, TClearable, UserSelectSort>
       name="managerId"
       label="Manager"
       placeholder="Select user"

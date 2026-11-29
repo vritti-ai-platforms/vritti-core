@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bankAccounts,
@@ -37,7 +37,9 @@ export type PayoutChannelDetail = PayoutChannelBankAccount & {
   payoutAccountIds: string[];
 };
 
-const DETAIL_JOINS = [{ table: bankAccounts, on: eq(bankAccounts.id, payoutChannelBankAccounts.bankAccountId) }];
+const DETAIL_JOINS: RepositoryJoin[] = [
+  { table: bankAccounts, on: eq(bankAccounts.id, payoutChannelBankAccounts.bankAccountId), type: 'inner' },
+];
 
 @Injectable()
 // A scope's bank account — core.payout_channel_bank_accounts — with the payout accounts switched on for it
@@ -67,7 +69,7 @@ export class PayoutChannelBankAccountDomainRepository extends PrimaryBaseReposit
   async findByLegalEntity(legalEntityId: string): Promise<PayoutChannelDetail[]> {
     return this.findAllWithSelect<PayoutChannelDetail>({
       select: this.selection(),
-      innerJoins: DETAIL_JOINS,
+      joins: DETAIL_JOINS,
       where: eq(payoutChannelBankAccounts.legalEntityId, legalEntityId),
       orderBy: [asc(payoutChannelBankAccounts.createdAt)],
     });
@@ -75,7 +77,7 @@ export class PayoutChannelBankAccountDomainRepository extends PrimaryBaseReposit
 
   // Returns one channel with its bank account and switched-on payout accounts
   async findDetailById(id: string): Promise<PayoutChannelDetail | undefined> {
-    return this.findById<PayoutChannelDetail>(id, { select: this.selection(), innerJoins: DETAIL_JOINS });
+    return this.findById<PayoutChannelDetail>(id, { select: this.selection(), joins: DETAIL_JOINS });
   }
 
   // Reports whether the scope already has a channel

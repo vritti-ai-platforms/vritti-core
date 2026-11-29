@@ -7,22 +7,34 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { PurchaseSelectSource } from '@/schemas/purchases';
+import type { PurchaseSelectSort, PurchaseSelectSource } from '@/schemas/purchases';
 
-export type PurchaseFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type PurchaseFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   PurchaseSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  PurchaseSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, PurchaseSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PurchaseSelectSource, PurchaseSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'purchaseNumber', descriptionKey: 'stage' },
 };
 
 // A filter by purchase with async search
-export function PurchaseFilter<TKeys extends string = never>({ fieldKeys, ...props }: PurchaseFilterProps<TKeys>) {
+export function PurchaseFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: PurchaseFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseSelectSource>
+    <SelectFilter<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      PurchaseSelectSource,
+      TClearable,
+      PurchaseSelectSort
+    >
       name="purchaseId"
       label="Purchase"
       placeholder="Select purchase"

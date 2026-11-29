@@ -6,30 +6,47 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { SupplierItemSelectFields, SupplierItemSelectSource } from '@/schemas/suppliers';
+import type { SupplierItemSelectFields, SupplierItemSelectSort, SupplierItemSelectSource } from '@/schemas/suppliers';
 import { type SupplierItemInputs, supplierItemParams } from './SupplierItemSelector';
 
-export type SupplierItemFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type SupplierItemFilterProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = SelectorFilterProps<
   SupplierItemSelectFields,
+  TKeys,
   SupplierItemSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  SupplierItemSelectSort
 > &
   SupplierItemInputs;
 
-const DEFAULTS: SelectorDefaults<SupplierItemSelectFields, SupplierItemSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  SupplierItemSelectFields,
+  NoAdditionalKeys,
+  SupplierItemSelectSource,
+  SupplierItemSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' },
 };
 
 // A filter by supplier item, taking SupplierItemSelector's inputs
-export function SupplierItemFilter<TKeys extends string = never>({
+export function SupplierItemFilter<TKeys extends string = never, TClearable extends boolean = true>({
   supplierId,
   purchaseOrderId,
   excludeOnGoodsReceiptId,
   fieldKeys,
   ...props
-}: SupplierItemFilterProps<TKeys>) {
+}: SupplierItemFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<SupplierItemSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SupplierItemSelectSource>
+    <SelectFilter<
+      SupplierItemSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      SupplierItemSelectSource,
+      TClearable,
+      SupplierItemSelectSort
+    >
       name="supplierItemId"
       label="Supplier Item"
       placeholder="Select supplier item"

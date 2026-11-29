@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { TaxComponentSelectSource } from '@/schemas/tax-components';
+import type { TaxComponentSelectSort, TaxComponentSelectSource } from '@/schemas/tax-components';
 
 export type TaxComponentSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  TaxComponentSelectSource,
   TKeys,
+  TaxComponentSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  TaxComponentSelectSort
 > & {
   country: string | undefined;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, TaxComponentSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, TaxComponentSelectSource, TaxComponentSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
@@ -30,7 +31,13 @@ export function TaxComponentSelector<TKeys extends string = never, TClearable ex
   ...props
 }: TaxComponentSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxComponentSelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      TaxComponentSelectSource,
+      TClearable,
+      TaxComponentSelectSort
+    >
       label="Tax Component"
       placeholder={country ? 'Select tax component' : 'Select a country first'}
       searchable

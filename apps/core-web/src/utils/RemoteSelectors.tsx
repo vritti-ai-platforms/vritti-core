@@ -1,5 +1,5 @@
 import { loadRemote } from '@module-federation/enhanced/runtime';
-import type { SelectedOption, SelectProps, SingleSelectAnchorProps } from '@vritti/quantum-ui/Select';
+import type { NoSelectFields, SelectedOption, SelectProps, SingleSelectAnchorProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { type ComponentType, lazy, type ReactElement, Suspense } from 'react';
 
@@ -14,6 +14,11 @@ interface RemoteSelectorProps {
 function AnchorOnly({ anchor }: RemoteSelectorProps) {
   return anchor ? anchor(IDLE_ANCHOR) : null;
 }
+
+type RemoteSelectProps<TFields extends object = NoSelectFields, TKeys extends string = never> = DistributiveOmit<
+  SelectProps<TFields, TKeys>,
+  'optionsEndpoint' | 'options' | 'params' | 'fieldKeys'
+>;
 
 // A selector owned by an MF, loaded from the module it exposes so the host never keeps its own copy
 function remoteSelector<P extends RemoteSelectorProps>(moduleId: string, exportName: string): ComponentType<P> {
@@ -36,32 +41,44 @@ function remoteSelector<P extends RemoteSelectorProps>(moduleId: string, exportN
   );
 }
 
-export const OfferingSelector = remoteSelector<SelectProps & { catalogId?: string }>(
+export const OfferingSelector = remoteSelector<RemoteSelectProps & { catalogId?: string }>(
   'commerce/Selectors/Offering',
   'OfferingSelector',
 );
 
-export const OfferingVariantSelector = remoteSelector<SelectProps & { offeringId?: string; catalogId?: string }>(
+export const OfferingVariantSelector = remoteSelector<RemoteSelectProps & { offeringId?: string; catalogId?: string }>(
   'commerce/Selectors/OfferingVariant',
   'OfferingVariantSelector',
 );
 
-export const InventoryItemSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
-  'commerce/Selectors/InventoryItem',
-  'InventoryItemSelector',
+export const InventoryItemSelector = remoteSelector<
+  RemoteSelectProps &
+    (
+      | { mode?: 'plain'; newForSupplierId?: string; notAtSiteId?: string }
+      | { mode: 'atSite'; siteId: string; notOnPurchaseId?: string }
+      | { mode: 'forSupplier'; siteId: string; supplierId: string }
+    )
+>('commerce/Selectors/InventoryItem', 'InventoryItemSelector');
+
+export const PaymentTermSelector = remoteSelector<RemoteSelectProps & { allowUnpublished?: boolean }>(
+  'commerce/Selectors/PaymentTerm',
+  'PaymentTermSelector',
 );
 
-export const PaymentTermSelector = remoteSelector<
-  DistributiveOmit<SelectProps, 'optionsEndpoint'> & { allowUnpublished?: boolean }
->('commerce/Selectors/PaymentTerm', 'PaymentTermSelector');
+export const PurchaseSelector = remoteSelector<RemoteSelectProps>('commerce/Selectors/Purchase', 'PurchaseSelector');
 
-export const PurchaseSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
-  'commerce/Selectors/Purchase',
-  'PurchaseSelector',
-);
+type PricedSupplierInputs = {
+  mode: 'priced';
+  pricedItemId: string;
+  pricedUomId?: string;
+  pricedUomSymbol?: string;
+};
 
 export const SupplierSelector = remoteSelector<
-  DistributiveOmit<SelectProps, 'optionsEndpoint'> & { activeOnly?: boolean }
+  RemoteSelectProps & { activeOnly?: boolean; forPurchaseId?: string } & (
+      | { mode?: 'plain'; siteId?: string }
+      | (PricedSupplierInputs & { siteId: string })
+    )
 >('commerce/Selectors/Supplier', 'SupplierSelector');
 
 // What the commerce supplier item picker's options carry, as far as the host reads them: the unit the item is sold in
@@ -73,47 +90,41 @@ interface SupplierItemSelectFields {
 export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, 'symbol'>;
 
 export const SupplierItemSelector = remoteSelector<
-  DistributiveOmit<
-    SelectProps<SupplierItemSelectFields, 'symbol'>,
-    'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
-  > & {
-    params?: { supplierId?: string };
+  RemoteSelectProps<SupplierItemSelectFields, 'symbol'> & {
+    supplierId?: string;
+    purchaseOrderId?: string;
+    excludeOnGoodsReceiptId?: string;
   }
 >('commerce/Selectors/SupplierItem', 'SupplierItemSelector');
 
 export const SiteSupplierSelector = remoteSelector<
-  DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+  RemoteSelectProps & {
     enrollmentStatus?: 'ENROLLED' | 'NOT_ENROLLED';
     activeOnly?: boolean;
-  }
+    forPurchaseId?: string;
+    siteId?: string;
+  } & ({ mode?: 'plain' } | PricedSupplierInputs)
 >('commerce/Selectors/SiteSupplier', 'SiteSupplierSelector');
 
-export const SiteSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
+export const SiteSelector = remoteSelector<RemoteSelectProps & { notCarryingItemId?: string }>(
   'commerce/Selectors/Site',
   'SiteSelector',
 );
 
-export const RepositorySelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
-  'gitea/Selectors/Repository',
-  'RepositorySelector',
-);
+export const RepositorySelector = remoteSelector<RemoteSelectProps>('gitea/Selectors/Repository', 'RepositorySelector');
 
-export const WhatsappAccountSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
+export const WhatsappAccountSelector = remoteSelector<RemoteSelectProps>(
   'communications/Selectors/WhatsappAccount',
   'WhatsappAccountSelector',
 );
 
-export const SmsProviderSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
+export const SmsProviderSelector = remoteSelector<RemoteSelectProps>(
   'communications/Selectors/SmsProvider',
   'SmsProviderSelector',
 );
 
-export const TaxClassSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'>>(
-  'commerce/Selectors/TaxClass',
-  'TaxClassSelector',
-);
+export const TaxClassSelector = remoteSelector<RemoteSelectProps>('commerce/Selectors/TaxClass', 'TaxClassSelector');
 
-export const TaxGroupSelector = remoteSelector<DistributiveOmit<SelectProps, 'optionsEndpoint'> & { anyCountry: true }>(
-  'commerce/Selectors/TaxGroup',
-  'TaxGroupSelector',
-);
+export const TaxGroupSelector = remoteSelector<
+  RemoteSelectProps & ({ country: string | undefined; anyCountry?: never } | { anyCountry: true; country?: never })
+>('commerce/Selectors/TaxGroup', 'TaxGroupSelector');

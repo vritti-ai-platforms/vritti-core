@@ -97,7 +97,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   findForSelectOptions(query: SelectPageOptions, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...this.supplierSelect(query, filters),
-      allowedAdditionals: this.supplierFields(filters),
+      additionals: { allowed: this.supplierFields(filters) },
     });
   }
 
@@ -109,19 +109,21 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   ): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...this.supplierSelect(query, filters),
-      allowedAdditionals: {
-        ...this.supplierFields(filters),
-        soldUomIds: {
-          value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
-          join: {
-            table: supplierSoldUoms,
-            on: and(
-              eq(supplierSoldUoms.soldSupplierId, suppliers.id),
-              eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
-            ) as SQL,
+      additionals: {
+        allowed: {
+          ...this.supplierFields(filters),
+          soldUomIds: {
+            value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
+            join: {
+              table: supplierSoldUoms,
+              on: and(
+                eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+                eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
+              ) as SQL,
+            },
           },
+          itemPrice: computedAdditional<object | null>(),
         },
-        itemPrice: computedAdditional<object | null>(),
       },
     });
   }
@@ -136,7 +138,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
       conditions: this.supplierConditions(filters),
       searchKeys: ['displayName', 'code'],
-      orderBy: { displayName: 'asc' as const },
+      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName, code: suppliers.code } },
     };
   }
 
@@ -215,9 +217,9 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }> {
     return this.findAllAndCount<SupplierWithParty>({
       select: { ...getColumns(suppliers), partyName: parties.displayName, defaultPaymentTermName: paymentTerms.name },
-      innerJoins: [
-        { table: parties, on: eq(parties.id, suppliers.partyId) },
-        { table: paymentTerms, on: eq(paymentTerms.id, suppliers.defaultPaymentTermId) },
+      joins: [
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
+        { table: paymentTerms, on: eq(paymentTerms.id, suppliers.defaultPaymentTermId), type: 'inner' },
       ],
       where: options?.where,
       orderBy: options?.orderBy,

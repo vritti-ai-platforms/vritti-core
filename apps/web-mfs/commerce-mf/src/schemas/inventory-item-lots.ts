@@ -20,3 +20,5 @@ export interface InventoryItemLotData {
 export type InventoryItemLotsTableResponse = TableResponse<InventoryItemLotData>;
 
 export type InventoryItemLotSelectSource = 'id' | 'lotNumber';
+
+export type InventoryItemLotSelectSort = 'expiry' | 'lotNumber' | 'newest';

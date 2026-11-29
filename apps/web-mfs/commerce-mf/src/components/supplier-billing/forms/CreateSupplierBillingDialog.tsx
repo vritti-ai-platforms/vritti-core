@@ -4,6 +4,7 @@ import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
@@ -17,7 +18,6 @@ import {
   type SupplierBilling,
 } from '@/schemas/supplier-billing';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
-import { CurrencySelector } from '@/selectors/currency';
 import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { SupplierBillingCreateBinding } from '../bindings';

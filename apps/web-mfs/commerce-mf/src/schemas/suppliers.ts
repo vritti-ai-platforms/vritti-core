@@ -533,6 +533,8 @@ export function currenciesDefaultFirst(
 
 export type SupplierItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId';
 
+export type SupplierItemSelectSort = 'name' | 'sku';
+
 export interface SupplierItemSelectFields {
   inventoryItemId: string;
   uomId: string;
@@ -551,6 +553,8 @@ export interface SupplierItemSelectFields {
 // price today in the picker's unit (pricedUomId, or a header filter of that name) and the units it sells it in
 export type SupplierSelectSource = 'id' | 'displayName' | 'code' | 'currencyCode';
 
+export type SupplierSelectSort = 'displayName' | 'code';
+
 export type LeSupplierSelectFields = Pick<
   SupplierSelectFields,
   'code' | 'currencyCode' | 'currencyCodes' | 'paymentTermName' | 'purchasingBlocked' | 'suppliesItem'
@@ -560,6 +564,8 @@ export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
   Pick<SupplierSelectFields, 'soldUomIds' | 'itemPrice'>;
 
 export type SiteSupplierSelectSource = 'id' | 'displayName' | 'code';
+
+export type SiteSupplierSelectSort = 'displayName' | 'code';
 
 export type SiteSupplierSelectFields = Pick<
   SupplierSelectFields,

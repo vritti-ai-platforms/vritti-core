@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, gt, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
 import { inventoryItemQuants, inventoryItemStorageTypes, locations, storageTypes, uom } from '@/db/schema';
 import type { InventoryItemStorageTypeRow } from '../dto/entity/inventory-item-storage-type.dto';
@@ -15,7 +15,7 @@ export class InventoryItemStorageTypesDomainRepository extends PrimaryBaseReposi
   findAllByInventoryItemId(inventoryItemId: string): Promise<InventoryItemStorageTypeRow[]> {
     return this.findAllWithSelect<InventoryItemStorageTypeRow>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       where: eq(inventoryItemStorageTypes.inventoryItemId, inventoryItemId),
       orderBy: [asc(storageTypes.name)],
     });
@@ -23,7 +23,7 @@ export class InventoryItemStorageTypesDomainRepository extends PrimaryBaseReposi
 
   // Returns one item × storage type row with type name and unit symbol
   findDetail(id: string): Promise<InventoryItemStorageTypeRow | undefined> {
-    return this.findById<InventoryItemStorageTypeRow>(id, { select: this.selection(), innerJoins: this.joins() });
+    return this.findById<InventoryItemStorageTypeRow>(id, { select: this.selection(), joins: this.joins() });
   }
 
   // Whether the item already has a row for the storage type
@@ -77,10 +77,10 @@ export class InventoryItemStorageTypesDomainRepository extends PrimaryBaseReposi
   }
 
   // Joins the storage type and the unit a row's max quantity is counted in
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: storageTypes, on: eq(inventoryItemStorageTypes.storageTypeId, storageTypes.id) },
-      { table: uom, on: eq(inventoryItemStorageTypes.uomId, uom.id) },
+      { table: storageTypes, on: eq(inventoryItemStorageTypes.storageTypeId, storageTypes.id), type: 'inner' },
+      { table: uom, on: eq(inventoryItemStorageTypes.uomId, uom.id), type: 'inner' },
     ];
   }
 }

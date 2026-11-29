@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, eq, getColumns, gte, isNull, lt, lte, ne, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { isBefore, parseISO } from 'date-fns';
@@ -42,7 +42,7 @@ export class TaxClassGroupsDomainRepository extends PrimaryBaseRepository<typeof
 
   // Loads a class mapping with its class's and group's code and name
   async findDetailOrThrow(id: string): Promise<TaxClassGroupDetail> {
-    const entity = await this.findById<TaxClassGroupDetail>(id, { select: this.selection(), innerJoins: this.joins() });
+    const entity = await this.findById<TaxClassGroupDetail>(id, { select: this.selection(), joins: this.joins() });
     if (!entity) throw new NotFoundException('Tax class mapping not found.');
     return entity;
   }
@@ -56,7 +56,7 @@ export class TaxClassGroupsDomainRepository extends PrimaryBaseRepository<typeof
   }): Promise<{ result: TaxClassGroupDetail[]; count: number }> {
     return this.findAllAndCount<TaxClassGroupDetail>({
       select: this.selection(),
-      innerJoins: this.joins(),
+      joins: this.joins(),
       ...options,
     });
   }
@@ -163,10 +163,10 @@ export class TaxClassGroupsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // Joins the class and the group every mapping names
-  private joins() {
+  private joins(): RepositoryJoin[] {
     return [
-      { table: taxClasses, on: eq(taxClasses.id, taxClassGroups.taxClassId) },
-      { table: taxGroups, on: eq(taxGroups.id, taxClassGroups.taxGroupId) },
+      { table: taxClasses, on: eq(taxClasses.id, taxClassGroups.taxClassId), type: 'inner' },
+      { table: taxGroups, on: eq(taxGroups.id, taxClassGroups.taxGroupId), type: 'inner' },
     ];
   }
 }

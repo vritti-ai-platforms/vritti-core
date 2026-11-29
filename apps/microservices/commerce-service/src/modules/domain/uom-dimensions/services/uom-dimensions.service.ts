@@ -76,7 +76,7 @@ export class UomDimensionsDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: uomDimensions.id } },
       label: { default: 'name', allowed: { name: uomDimensions.name } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: uomDimensions.name } },
     });
   }
 

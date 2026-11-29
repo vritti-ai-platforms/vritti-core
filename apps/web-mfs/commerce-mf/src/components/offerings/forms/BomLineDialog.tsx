@@ -2,7 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { Select } from '@vritti/quantum-ui/Select';
+import { SingleSelectRow } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -15,6 +15,8 @@ import {
   editBomLineSchema,
   type OfferingVariantData,
 } from '@/schemas/offerings';
+import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { UomSelector } from '@/selectors/uom';
 import type { UseAddOfferingVariantBomLine, UseUpdateOfferingVariantBomLine } from '../types';
 
 interface AddBomLineDialogProps {
@@ -46,13 +48,19 @@ export const AddBomLineDialog: React.FC<AddBomLineDialogProps> = ({ useAdd, vari
       })}
     >
       <div className="flex flex-col gap-4">
-        <Select
+        <InventoryItemSelector
           name="inventoryItemId"
           label="Item"
           placeholder="Select an item"
-          optionsEndpoint="commerce-api/select-api/inventory-items"
-          fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'sku' }}
-          searchable
+          fieldKeys={{ descriptionKey: 'sku' }}
+          renderOption={({ option, selected, onSelect }) => (
+            <SingleSelectRow
+              name={option.label}
+              description={option.description}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          )}
           description={`This variant's code is ${variant.code} — an inventory item with that SKU is the usual match.`}
         />
         <div className="flex gap-3">
@@ -60,13 +68,10 @@ export const AddBomLineDialog: React.FC<AddBomLineDialogProps> = ({ useAdd, vari
             <TextField name="quantity" label="Quantity" type="number" placeholder="1" positive />
           </div>
           <div className="flex-1">
-            <Select
+            <UomSelector
               name="uomId"
               label="Unit"
               placeholder="Select a unit"
-              optionsEndpoint="commerce-api/select-api/uom"
-              fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-              searchable
               description="Converted to the item's stocking unit at fulfilment."
             />
           </div>
@@ -126,13 +131,10 @@ export const EditBomLineDialog: React.FC<EditBomLineDialogProps> = ({
             <TextField name="quantity" label="Quantity" type="number" placeholder="1" positive />
           </div>
           <div className="flex-1">
-            <Select
+            <UomSelector
               name="uomId"
               label="Unit"
               placeholder="Select a unit"
-              optionsEndpoint="commerce-api/select-api/uom"
-              fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-              searchable
               description="Converted to the item's stocking unit at fulfilment."
             />
           </div>

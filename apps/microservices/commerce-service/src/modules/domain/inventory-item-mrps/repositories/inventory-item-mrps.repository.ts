@@ -236,7 +236,7 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
   ): Promise<{ result: InventoryItemMrpWithUom[]; count: number }> {
     return this.findAllAndCount<InventoryItemMrpWithUom>({
       select: { ...getColumns(inventoryItemMrps), uomSymbol: uom.symbol },
-      innerJoin: { table: uom, on: eq(uom.id, inventoryItemMrps.uomId) },
+      joins: [{ table: uom, on: eq(uom.id, inventoryItemMrps.uomId), type: 'inner' }],
       where: and(eq(inventoryItemMrps.inventoryItemId, inventoryItemId), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -273,15 +273,23 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
           printedStatus: sql<string>`CASE WHEN ${inventoryItemMrps.isCurrent} THEN 'Currently printed' ELSE 'Older stock' END`,
         },
       },
-      allowedAdditionals: {
-        amount: sql<string>`${inventoryItemMrps.amount}`,
-        currencyCode: inventoryItemMrps.currencyCode,
-        isCurrent: inventoryItemMrps.isCurrent,
-        uomId: inventoryItemMrps.uomId,
-        uomSymbol: uom.symbol,
-        amountLabel: computedAdditional<string>({ needs: ['amount', 'currencyCode', 'uomSymbol'] }),
+      additionals: {
+        allowed: {
+          amount: sql<string>`${inventoryItemMrps.amount}`,
+          currencyCode: inventoryItemMrps.currencyCode,
+          isCurrent: inventoryItemMrps.isCurrent,
+          uomId: inventoryItemMrps.uomId,
+          uomSymbol: uom.symbol,
+          amountLabel: computedAdditional<string>({ needs: ['amount', 'currencyCode', 'uomSymbol'] }),
+        },
       },
-      orderBy: { amount: 'asc' as const },
+      orderBy: {
+        default: 'current',
+        allowed: {
+          current: [{ by: inventoryItemMrps.isCurrent, direction: 'desc' as const }, inventoryItemMrps.amount],
+          amount: inventoryItemMrps.amount,
+        },
+      },
       joins: [{ table: uom, on: eq(uom.id, inventoryItemMrps.uomId), type: 'inner' as const }],
     };
   }

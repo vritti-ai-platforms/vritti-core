@@ -83,6 +83,7 @@ export const ListingVariantCard: React.FC<ListingVariantCardProps> = ({
           render={({ field, fieldState }) => (
             <InventoryItemMrpSelector
               multiple
+              clearable
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}

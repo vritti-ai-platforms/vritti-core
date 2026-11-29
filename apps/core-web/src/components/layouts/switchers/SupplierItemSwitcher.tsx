@@ -36,7 +36,7 @@ export const SupplierItemSwitcher = ({ segment, supplierId, basePath, tab }: Sup
   return (
     <SwitcherCrumb icon={Package} label={label} to={`${basePath}/items/${segment}`}>
       <SupplierItemSelector
-        params={{ supplierId }}
+        supplierId={supplierId}
         value={current}
         transformLabel={itemLabel}
         // The anchor replaces the trigger but not the surrounding Field, so a label would still render above it

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type CatalogListing,
@@ -41,10 +41,10 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
   }
 
   // Both FKs are NOT NULL, so inner-joining is what makes `code` and `offeringName` non-null here
-  private variantJoin() {
+  private variantJoin(): RepositoryJoin[] {
     return [
-      { table: offeringVariants, on: eq(offeringVariants.id, catalogListings.offeringVariantId) },
-      { table: offerings, on: eq(offerings.id, offeringVariants.offeringId) },
+      { table: offeringVariants, on: eq(offeringVariants.id, catalogListings.offeringVariantId), type: 'inner' },
+      { table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' },
     ];
   }
 
@@ -62,8 +62,7 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
   }): Promise<{ result: CatalogListingRow[]; count: number }> {
     return this.findAllAndCount<CatalogListingRow>({
       select: this.selection(),
-      innerJoins: this.variantJoin(),
-      leftJoins: this.mrpJoins(),
+      joins: [...this.variantJoin(), ...this.mrpJoins()],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -74,8 +73,7 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
   async findByIdWithRefs(id: string): Promise<CatalogListingRow | undefined> {
     const { result } = await this.findAllAndCount<CatalogListingRow>({
       select: this.selection(),
-      innerJoins: this.variantJoin(),
-      leftJoins: this.mrpJoins(),
+      joins: [...this.variantJoin(), ...this.mrpJoins()],
       where: eq(catalogListings.id, id),
       limit: 1,
       offset: 0,
@@ -103,8 +101,7 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
     if (ids.length === 0) return [];
     const { result } = await this.findAllAndCount<CatalogListingRow>({
       select: this.selection(),
-      innerJoins: this.variantJoin(),
-      leftJoins: this.mrpJoins(),
+      joins: [...this.variantJoin(), ...this.mrpJoins()],
       where: and(eq(catalogListings.catalogId, catalogId), inArray(catalogListings.id, ids)) as SQL,
       orderBy: [asc(offeringVariants.code)],
       limit: ids.length,

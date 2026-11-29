@@ -18,6 +18,8 @@ export type InventoryItemMrpTableResponse = TableResponse<InventoryItemMrpData>;
 
 export type InventoryItemMrpSelectSource = 'id' | 'amount' | 'printedStatus';
 
+export type InventoryItemMrpSelectSort = 'current' | 'amount';
+
 export interface InventoryItemMrpSelectFields {
   amount: string;
   currencyCode: CurrencyCode;

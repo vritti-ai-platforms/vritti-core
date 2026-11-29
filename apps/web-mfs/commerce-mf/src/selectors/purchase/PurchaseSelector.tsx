@@ -1,30 +1,34 @@
 import {
-  ClearableSelect,
-  type ClearableSelectorProps,
   type NoAdditionalKeys,
   type NoSelectFields,
+  Select,
   type SelectorDefaults,
   type SelectorKeys,
+  type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PurchaseSelectSource } from '@/schemas/purchases';
+import type { PurchaseSelectSort, PurchaseSelectSource } from '@/schemas/purchases';
 
-export type PurchaseSelectorProps<
-  TKeys extends string = never,
-  TClearable extends boolean = true,
-> = ClearableSelectorProps<NoSelectFields, PurchaseSelectSource, TKeys, NoAdditionalKeys, TClearable>;
+export type PurchaseSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  TKeys,
+  PurchaseSelectSource,
+  NoAdditionalKeys,
+  TClearable,
+  PurchaseSelectSort
+>;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, PurchaseSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PurchaseSelectSource, PurchaseSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'purchaseNumber', descriptionKey: 'stage' },
 };
 
-// A clearable purchase picker, each described by its stage
-export function PurchaseSelector<TKeys extends string = never, TClearable extends boolean = true>({
+// A purchase picker, each described by its stage
+export function PurchaseSelector<TKeys extends string = never, TClearable extends boolean = false>({
   fieldKeys,
   ...props
 }: PurchaseSelectorProps<TKeys, TClearable>) {
   return (
-    <ClearableSelect<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseSelectSource, TClearable, PurchaseSelectSort>
       label="Purchase"
       placeholder="Select purchase"
       searchable

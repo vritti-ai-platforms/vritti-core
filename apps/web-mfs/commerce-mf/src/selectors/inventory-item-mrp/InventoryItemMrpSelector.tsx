@@ -4,6 +4,7 @@ import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from
 import {
   InventoryItemMrpPickerModeValues,
   type InventoryItemMrpSelectFields,
+  type InventoryItemMrpSelectSort,
   type InventoryItemMrpSelectSource,
 } from '@/schemas/inventory-item-mrp';
 
@@ -14,10 +15,11 @@ export type InventoryItemMrpOption = SelectedOption<InventoryItemMrpSelectFields
 export type InventoryItemMrpSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
   | (SelectorProps<
       InventoryItemMrpSelectFields,
-      InventoryItemMrpSelectSource,
       TKeys,
+      InventoryItemMrpSelectSource,
       typeof MRP_ADDITIONAL_KEYS,
-      TClearable
+      TClearable,
+      InventoryItemMrpSelectSort
     > & {
       mode?: typeof InventoryItemMrpPickerModeValues.ITEM;
       inventoryItemId: string;
@@ -26,10 +28,11 @@ export type InventoryItemMrpSelectorProps<TKeys extends string = never, TClearab
     })
   | (SelectorProps<
       InventoryItemMrpSelectFields,
-      InventoryItemMrpSelectSource,
       TKeys,
+      InventoryItemMrpSelectSource,
       typeof MRP_ADDITIONAL_KEYS,
-      TClearable
+      TClearable,
+      InventoryItemMrpSelectSort
     > & {
       mode: typeof InventoryItemMrpPickerModeValues.VARIANT;
       variantId: string;
@@ -44,8 +47,9 @@ export function mrpLabel(_label: string, option: InventoryItemMrpOption): string
 
 export const MRP_DEFAULTS: SelectorDefaults<
   InventoryItemMrpSelectFields,
+  typeof MRP_ADDITIONAL_KEYS,
   InventoryItemMrpSelectSource,
-  typeof MRP_ADDITIONAL_KEYS
+  InventoryItemMrpSelectSort
 > = {
   fieldKeys: { valueKey: 'id', additionalKeys: MRP_ADDITIONAL_KEYS },
   rendering: { transformLabel: mrpLabel },
@@ -63,7 +67,8 @@ export function InventoryItemMrpSelector<TKeys extends string = never, TClearabl
         InventoryItemMrpSelectFields,
         SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
         InventoryItemMrpSelectSource,
-        TClearable
+        TClearable,
+        InventoryItemMrpSelectSort
       >
         label="MRPs"
         placeholder="Any batch"
@@ -85,7 +90,8 @@ export function InventoryItemMrpSelector<TKeys extends string = never, TClearabl
       InventoryItemMrpSelectFields,
       SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
       InventoryItemMrpSelectSource,
-      TClearable
+      TClearable,
+      InventoryItemMrpSelectSort
     >
       label="MRPs"
       placeholder="Any batch"

@@ -3,7 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import {
-  type FindForSelectJoin,
+  type RepositoryJoin,
   type SelectOptionsQueryDto,
   type SelectQueryResult,
   selectPageOptions,
@@ -56,7 +56,7 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
         childPhone: childPhoneComm.value,
         functions: functionsSubquery,
       },
-      leftJoins: [
+      joins: [
         { table: parties, on: eq(parties.id, partyRelationships.childPartyId) },
         {
           table: childEmailComm,
@@ -88,7 +88,7 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
   }): Promise<{ result: PersonCompanyRow[]; count: number }> {
     return this.findAllAndCount<PersonCompanyRow>({
       select: { ...getColumns(partyRelationships), companyName: parties.displayName },
-      leftJoin: { table: parties, on: eq(parties.id, partyRelationships.parentPartyId) },
+      joins: [{ table: parties, on: eq(parties.id, partyRelationships.parentPartyId) }],
       ...options,
     });
   }
@@ -100,7 +100,7 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
     query: SelectOptionsQueryDto,
     functionCode?: PartyFunctionType,
   ): Promise<SelectQueryResult> {
-    const joins: FindForSelectJoin[] = [
+    const joins: RepositoryJoin[] = [
       { table: parties, on: eq(parties.id, partyRelationships.childPartyId), type: 'inner' },
     ];
     const conditions: SQL[] = [];
@@ -117,9 +117,19 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
       value: { default: 'id', allowed: { id: partyRelationships.id } },
       label: { default: 'displayName', allowed: { displayName: sql`coalesce(${parties.displayName}, 'Contact')` } },
       description: { default: 'jobTitle', allowed: { jobTitle: partyRelationships.jobTitle } },
-      allowedAdditionals: { isPrimary: functionCode ? sql<boolean>`${partyFunctions.isPrimary}` : sql<boolean>`false` },
+      additionals: {
+        allowed: { isPrimary: functionCode ? sql<boolean>`${partyFunctions.isPrimary}` : sql<boolean>`false` },
+      },
       searchKeys: ['displayName'],
-      orderBy: functionCode ? { isPrimary: 'desc', displayName: 'asc' } : { displayName: 'asc' },
+      orderBy: functionCode
+        ? {
+            default: 'primary',
+            allowed: {
+              primary: [{ by: partyFunctions.isPrimary, direction: 'desc' }, parties.displayName],
+              displayName: parties.displayName,
+            },
+          }
+        : { default: 'displayName', allowed: { displayName: parties.displayName } },
       where: { parentPartyId: partyId, isActive: true },
       joins,
       conditions,

@@ -7,17 +7,18 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { CompanySelectSource } from '@/schemas/companies';
+import type { CompanySelectSort, CompanySelectSource } from '@/schemas/companies';
 
 export type CompanySelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  CompanySelectSource,
   TKeys,
+  CompanySelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  CompanySelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, CompanySelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, CompanySelectSource, CompanySelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
 };
 
@@ -27,7 +28,7 @@ export function CompanySelector<TKeys extends string = never, TClearable extends
   ...props
 }: CompanySelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CompanySelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CompanySelectSource, TClearable, CompanySelectSort>
       label="Company"
       placeholder="Search companies"
       searchable

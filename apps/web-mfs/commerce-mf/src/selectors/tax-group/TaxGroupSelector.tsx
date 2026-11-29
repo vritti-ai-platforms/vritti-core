@@ -8,16 +8,17 @@ import {
   selectorProps,
 } from '@vritti/quantum-ui/Select';
 import { countryFlag, ISO_COUNTRIES } from '@vritti/quantum-ui/selects/iso-country';
-import type { TaxGroupSelectSource } from '@/schemas/tax-groups';
+import type { TaxGroupSelectSort, TaxGroupSelectSource } from '@/schemas/tax-groups';
 
 type TaxGroupScope = { country: string | undefined; anyCountry?: never } | { anyCountry: true; country?: never };
 
 export type TaxGroupSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  TaxGroupSelectSource,
   TKeys,
+  TaxGroupSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  TaxGroupSelectSort
 > &
   TaxGroupScope;
 
@@ -26,11 +27,16 @@ const COUNTRY_GROUPS = ISO_COUNTRIES.map((country) => ({
   name: `${countryFlag(country.code)} ${country.name}`,
 }));
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, TaxGroupSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, TaxGroupSelectSource, TaxGroupSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
-const ANY_COUNTRY_DEFAULTS: SelectorDefaults<NoSelectFields, TaxGroupSelectSource, NoAdditionalKeys> = {
+const ANY_COUNTRY_DEFAULTS: SelectorDefaults<
+  NoSelectFields,
+  NoAdditionalKeys,
+  TaxGroupSelectSource,
+  TaxGroupSelectSort
+> = {
   fieldKeys: { ...DEFAULTS.fieldKeys, groupIdKey: 'countryCode' },
 };
 
@@ -43,7 +49,7 @@ export function TaxGroupSelector<TKeys extends string = never, TClearable extend
 }: TaxGroupSelectorProps<TKeys, TClearable>) {
   const listed = anyCountry || !!country;
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxGroupSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxGroupSelectSource, TClearable, TaxGroupSelectSort>
       label="Tax Group"
       placeholder={listed ? 'Select tax group' : 'Select a country first'}
       searchable

@@ -12,7 +12,7 @@ import {
 } from '@vritti/quantum-ui/Select';
 import { Check, Gift } from 'lucide-react';
 import type React from 'react';
-import type { SupplierItemSelectFields, SupplierItemSelectSource } from '@/schemas/suppliers';
+import type { SupplierItemSelectFields, SupplierItemSelectSort, SupplierItemSelectSource } from '@/schemas/suppliers';
 
 export type SupplierItemInputs = {
   supplierId?: string;
@@ -27,10 +27,11 @@ export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof
 
 export type SupplierItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   SupplierItemSelectFields,
-  SupplierItemSelectSource,
   TKeys,
+  SupplierItemSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  SupplierItemSelectSort
 > &
   SupplierItemInputs;
 
@@ -136,7 +137,12 @@ function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptio
   );
 }
 
-const DEFAULTS: SelectorDefaults<SupplierItemSelectFields, SupplierItemSelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<
+  SupplierItemSelectFields,
+  typeof ADDITIONAL_KEYS,
+  SupplierItemSelectSource,
+  SupplierItemSelectSort
+> = {
   fieldKeys: {
     valueKey: 'id',
     labelKey: 'name',
@@ -160,7 +166,13 @@ export function SupplierItemSelector<TKeys extends string = never, TClearable ex
   ...props
 }: SupplierItemSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<SupplierItemSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierItemSelectSource, TClearable>
+    <Select<
+      SupplierItemSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      SupplierItemSelectSource,
+      TClearable,
+      SupplierItemSelectSort
+    >
       label="Supplier Item"
       placeholder="Select supplier item"
       searchable

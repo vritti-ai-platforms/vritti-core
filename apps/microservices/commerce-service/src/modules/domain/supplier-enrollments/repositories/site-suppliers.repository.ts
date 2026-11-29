@@ -80,8 +80,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
   ): Promise<{ result: SupplierEnrollmentRowRecord[]; count: number }> {
     return this.findAllAndCount<SupplierEnrollmentRowRecord>({
       select: this.rowSelection(siteId),
-      innerJoin: this.partyJoin(),
-      leftJoins: this.enrollmentJoins(siteId),
+      joins: [this.partyJoin(), ...this.enrollmentJoins(siteId)],
       where: and(eq(suppliers.legalEntityId, legalEntityId), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -101,8 +100,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
         partyTaxId: partyTaxIdField<string>(partyIdentifiers.idValue),
         partyTaxIdType: partyTaxIdField<PartyIdentifierType>(partyIdentifiers.idType),
       },
-      innerJoin: this.partyJoin(),
-      leftJoins: this.enrollmentJoins(siteId),
+      joins: [this.partyJoin(), ...this.enrollmentJoins(siteId)],
       where: eq(suppliers.legalEntityId, legalEntityId),
     });
     if (!row) throw new NotFoundException('Supplier not found.');
@@ -114,7 +112,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
   async findCountsOrThrow(legalEntityId: string, supplierId: string, siteId?: string): Promise<SupplierSiteCountsRow> {
     const row = await this.findById<SupplierSiteCountsRow>(supplierId, {
       select: { enrollmentId: supplierEnrollments.id, ...this.siteCounts(siteId) },
-      leftJoins: [{ table: supplierEnrollments, on: this.enrollmentAtSite(siteId) }],
+      joins: [{ table: supplierEnrollments, on: this.enrollmentAtSite(siteId) }],
       where: eq(suppliers.legalEntityId, legalEntityId),
     });
     if (!row) throw new NotFoundException('Supplier not found.');
@@ -126,7 +124,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
   findForSiteSelectOptions(legalEntityId: string, page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return this.findForSelect({
       ...this.siteSupplierSelect(legalEntityId, page, filters),
-      allowedAdditionals: this.siteSupplierFields(filters),
+      additionals: { allowed: this.siteSupplierFields(filters) },
     });
   }
 
@@ -139,19 +137,21 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
   ) {
     return this.findForSelect({
       ...this.siteSupplierSelect(legalEntityId, page, filters),
-      allowedAdditionals: {
-        ...this.siteSupplierFields(filters),
-        soldUomIds: {
-          value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
-          join: {
-            table: supplierSoldUoms,
-            on: and(
-              eq(supplierSoldUoms.soldSupplierId, suppliers.id),
-              eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
-            ),
+      additionals: {
+        allowed: {
+          ...this.siteSupplierFields(filters),
+          soldUomIds: {
+            value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
+            join: {
+              table: supplierSoldUoms,
+              on: and(
+                eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+                eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
+              ),
+            },
           },
+          itemPrice: computedAdditional<object | null>(),
         },
-        itemPrice: computedAdditional<object | null>(),
       },
     });
   }
@@ -165,7 +165,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
       label: { default: 'displayName', allowed: { displayName: parties.displayName } },
       description: { default: 'code', allowed: { code: suppliers.code } },
       searchKeys: ['displayName', 'code'],
-      orderBy: { displayName: 'asc' as const },
+      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName, code: suppliers.code } },
       joins: [
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const },
         { table: supplierEnrollments, on: this.enrollmentAtSite(), type: 'left' as const },
@@ -307,7 +307,7 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Joins the supplier's party, which every supplier has
   private partyJoin(): RepositoryJoin {
-    return { table: parties, on: eq(parties.id, suppliers.partyId) };
+    return { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' };
   }
 
   // Joins the site's enrollment and its picks; every one is null when the supplier is not enrolled there

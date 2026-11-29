@@ -463,13 +463,21 @@ export class PurchaseOrdersDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: purchaseOrders.id } },
       label: { default: 'poNumber', allowed: { poNumber: purchaseOrders.poNumber } },
-      allowedAdditionals: {
-        currencyCode: purchaseOrders.currencyCode,
-        exchangeRate: purchaseOrders.exchangeRate,
+      additionals: {
+        allowed: {
+          currencyCode: purchaseOrders.currencyCode,
+          exchangeRate: purchaseOrders.exchangeRate,
+        },
       },
       where: query.supplierId ? { supplierId: query.supplierId } : undefined,
       conditions: statuses.length > 0 ? [inArray(purchaseOrders.status, statuses)] : undefined,
-      orderBy: { poNumber: 'desc' },
+      orderBy: {
+        default: 'poNumber',
+        allowed: {
+          poNumber: { by: purchaseOrders.poNumber, direction: 'desc' },
+          newest: { by: purchaseOrders.createdAt, direction: 'desc' },
+        },
+      },
     });
   }
 

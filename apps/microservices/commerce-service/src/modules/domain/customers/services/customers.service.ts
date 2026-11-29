@@ -78,7 +78,7 @@ export class CustomersDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: customers.id } },
       label: { default: 'name', allowed: { name: customers.name } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: customers.name } },
     });
   }
 

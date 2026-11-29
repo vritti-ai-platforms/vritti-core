@@ -1,12 +1,16 @@
 import {
-  ClearableSelect,
-  type ClearableSelectorProps,
+  Select,
   type SelectedOption,
   type SelectorDefaults,
   type SelectorKeys,
+  type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PurchaseOrderSelectFields, PurchaseOrderSelectSource } from '@/schemas/purchase-orders';
+import type {
+  PurchaseOrderSelectFields,
+  PurchaseOrderSelectSort,
+  PurchaseOrderSelectSource,
+} from '@/schemas/purchase-orders';
 
 const ADDITIONAL_KEYS = 'currencyCode,exchangeRate' as const;
 
@@ -14,30 +18,37 @@ export type PurchaseOrderOption = SelectedOption<PurchaseOrderSelectFields, type
 
 export type PurchaseOrderSelectorProps<
   TKeys extends string = never,
-  TClearable extends boolean = true,
-> = ClearableSelectorProps<
+  TClearable extends boolean = false,
+> = SelectorProps<
   PurchaseOrderSelectFields,
-  PurchaseOrderSelectSource,
   TKeys,
+  PurchaseOrderSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  PurchaseOrderSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<PurchaseOrderSelectFields, PurchaseOrderSelectSource, typeof ADDITIONAL_KEYS> = {
+const DEFAULTS: SelectorDefaults<
+  PurchaseOrderSelectFields,
+  typeof ADDITIONAL_KEYS,
+  PurchaseOrderSelectSource,
+  PurchaseOrderSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'poNumber', additionalKeys: ADDITIONAL_KEYS },
 };
 
-// A clearable purchase order picker whose options carry the order's currency and its rate to the legal entity's
-export function PurchaseOrderSelector<TKeys extends string = never, TClearable extends boolean = true>({
+// A purchase order picker whose options carry the order's currency and its rate to the legal entity's
+export function PurchaseOrderSelector<TKeys extends string = never, TClearable extends boolean = false>({
   fieldKeys,
   ...props
 }: PurchaseOrderSelectorProps<TKeys, TClearable>) {
   return (
-    <ClearableSelect<
+    <Select<
       PurchaseOrderSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       PurchaseOrderSelectSource,
-      TClearable
+      TClearable,
+      PurchaseOrderSelectSort
     >
       label="Purchase Order"
       placeholder="Select purchase order"

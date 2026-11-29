@@ -87,3 +87,5 @@ export interface PersonCompanyRow {
 export type PersonCompaniesTableResponse = TableResponse<PersonCompanyRow>;
 
 export type PersonSelectSource = 'id' | 'displayName';
+
+export type PersonSelectSort = 'displayName';

@@ -51,7 +51,7 @@ export class TaxClassesDomainRepository extends PrimaryBaseRepository<typeof tax
     const groupsInForce = this.taxGroupsInForce(countryCode, asOf);
     return this.findAllAndCount<TaxClassTableRow>({
       select: { ...getColumns(taxClasses), taxGroups: groupsInForce.taxGroups },
-      leftJoins: [{ table: groupsInForce, on: undefined, lateral: true }],
+      joins: [{ table: groupsInForce, on: undefined, lateral: true }],
       ...page,
     });
   }

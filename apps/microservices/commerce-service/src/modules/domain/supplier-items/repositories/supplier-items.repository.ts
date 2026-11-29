@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   and,
   asc,
@@ -248,14 +248,16 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       ],
       conditions,
       // The price in force at the site
-      allowedAdditionals: {
-        ...config.allowedAdditionals,
-        unitPrice: currentPriceSql(siteId, lookup),
-        currencyCode: currentPriceColumnSql('currencyCode', siteId, lookup),
-        schemeBuyQty: currentPriceColumnSql('schemeBuyQty', siteId, lookup),
-        schemeFreeQty: currentPriceColumnSql('schemeFreeQty', siteId, lookup),
-        hasScheme: sql`(${currentPriceColumnSql('schemeBuyQty', siteId, lookup)} IS NOT NULL AND ${currentPriceColumnSql('schemeFreeQty', siteId, lookup)} IS NOT NULL)`,
-        taxInclusive: currentPriceColumnSql('taxInclusive', siteId, lookup),
+      additionals: {
+        allowed: {
+          ...config.additionals?.allowed,
+          unitPrice: currentPriceSql(siteId, lookup),
+          currencyCode: currentPriceColumnSql('currencyCode', siteId, lookup),
+          schemeBuyQty: currentPriceColumnSql('schemeBuyQty', siteId, lookup),
+          schemeFreeQty: currentPriceColumnSql('schemeFreeQty', siteId, lookup),
+          hasScheme: sql`(${currentPriceColumnSql('schemeBuyQty', siteId, lookup)} IS NOT NULL AND ${currentPriceColumnSql('schemeFreeQty', siteId, lookup)} IS NOT NULL)`,
+          taxInclusive: currentPriceColumnSql('taxInclusive', siteId, lookup),
+        },
       },
     }) as Promise<SelectQueryResultOf<TAllowed>>;
   }
@@ -279,9 +281,9 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         siteCount: siteItemCountSql(),
         preferredSiteCount: preferredSiteCountSql(),
       },
-      innerJoins: [
-        { table: inventoryItems, on: eq(supplierItems.inventoryItemId, inventoryItems.id) },
-        { table: uom, on: eq(supplierItems.uomId, uom.id) },
+      joins: [
+        { table: inventoryItems, on: eq(supplierItems.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(supplierItems.uomId, uom.id), type: 'inner' },
       ],
       where: options.where ? and(baseWhere, options.where) : baseWhere,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItems.createdAt)],
@@ -298,7 +300,11 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     siteId?: string,
   ): Promise<{ result: SupplierSiteItemTableRow[]; count: number }> {
     const baseWhere = eq(supplierItems.supplierId, supplierId);
-    const siteItemRow = { table: supplierSiteItems, on: siteItemJoin(siteId) };
+    const siteItemRow: RepositoryJoin = {
+      table: supplierSiteItems,
+      on: siteItemJoin(siteId),
+      type: carriedOnly ? 'inner' : 'left',
+    };
     return this.findAllAndCount<SupplierSiteItemTableRow>({
       select: {
         ...getColumns(supplierItems),
@@ -306,12 +312,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomSymbol: uom.symbol,
         ...siteItemTermsSelect(siteId),
       },
-      innerJoins: [
+      joins: [
         ...(carriedOnly ? [siteItemRow] : []),
-        { table: inventoryItems, on: eq(supplierItems.inventoryItemId, inventoryItems.id) },
-        { table: uom, on: eq(supplierItems.uomId, uom.id) },
+        { table: inventoryItems, on: eq(supplierItems.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(supplierItems.uomId, uom.id), type: 'inner' },
+        ...(carriedOnly ? [] : [siteItemRow]),
       ],
-      leftJoins: carriedOnly ? [] : [siteItemRow],
       where: options.where ? and(baseWhere, options.where) : baseWhere,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItems.createdAt)],
       limit: options.limit,
@@ -335,8 +341,8 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomSymbol: uom.symbol,
         ...siteItemTermsSelect(siteId),
       },
-      innerJoins: [{ table: uom, on: eq(supplierItems.uomId, uom.id) }],
-      leftJoins: [
+      joins: [
+        { table: uom, on: eq(supplierItems.uomId, uom.id), type: 'inner' },
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
         { table: supplierSiteItems, on: siteItemJoin(siteId) },
@@ -365,7 +371,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomSymbol: uom.symbol,
         ...siteItemTermsSelect(siteId),
       },
-      leftJoins: [
+      joins: [
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
         { table: uom, on: eq(supplierItems.uomId, uom.id) },
@@ -552,7 +558,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     const scope = eq(supplierItems.id, supplierItemId);
     return this.findAllAndCount<SupplierSiteItem>({
       select: getColumns(supplierSiteItems),
-      innerJoin: { table: supplierSiteItems, on: eq(supplierSiteItems.supplierItemId, supplierItems.id) },
+      joins: [{ table: supplierSiteItems, on: eq(supplierSiteItems.supplierItemId, supplierItems.id), type: 'inner' }],
       where: options.where ? and(scope, options.where) : scope,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierSiteItems.createdAt)],
       limit: options.limit,

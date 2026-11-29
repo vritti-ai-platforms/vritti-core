@@ -7,24 +7,42 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
+import type { InventoryItemSerialSelectSort, InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
 
-export type SerialFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type SerialFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   InventoryItemSerialSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  InventoryItemSerialSelectSort
 > & {
   quantId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemSerialSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  NoSelectFields,
+  NoAdditionalKeys,
+  InventoryItemSerialSelectSource,
+  InventoryItemSerialSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'serialNumber' },
 };
 
 // A filter by serial, one quant's serials when `quantId` is given
-export function SerialFilter<TKeys extends string = never>({ quantId, fieldKeys, ...props }: SerialFilterProps<TKeys>) {
+export function SerialFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  quantId,
+  fieldKeys,
+  ...props
+}: SerialFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSerialSelectSource>
+    <SelectFilter<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      InventoryItemSerialSelectSource,
+      TClearable,
+      InventoryItemSerialSelectSort
+    >
       name="serialId"
       label="Serial"
       placeholder="Select serial"

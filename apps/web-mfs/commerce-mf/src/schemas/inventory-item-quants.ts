@@ -23,6 +23,8 @@ export interface InventoryItemQuantData {
 
 export type QuantSelectSource = 'id' | 'lotNumber' | 'name' | 'pathBreadcrumb';
 
+export type QuantSelectSort = 'expiry' | 'location';
+
 export interface QuantSelectFields {
   quantity: number;
   symbol: string;

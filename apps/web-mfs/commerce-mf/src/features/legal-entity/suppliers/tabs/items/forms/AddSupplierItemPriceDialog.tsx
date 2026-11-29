@@ -86,6 +86,7 @@ export const AddSupplierItemPriceDialog: React.FC<AddSupplierItemPriceDialogProp
             supplierId={supplierId}
             itemId={itemId}
             multiple
+            clearable
             placeholder="All sites"
             description="Leave empty to price it for all sites; a site picked here gets a price of its own"
           />

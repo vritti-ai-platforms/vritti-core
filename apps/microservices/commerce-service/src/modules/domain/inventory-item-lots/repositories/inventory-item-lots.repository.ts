@@ -44,8 +44,10 @@ export class InventoryItemLotsDomainRepository extends PrimaryBaseRepository<typ
         reservedQuantity: sql<string>`COALESCE(SUM(${inventoryItemQuants.reservedQuantity}), 0)`.as('reservedQuantity'),
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [{ table: inventoryItems, on: eq(inventoryItems.id, inventoryItemLots.inventoryItemId) }],
-      leftJoins: [{ table: inventoryItemQuants, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) }],
+      joins: [
+        { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemLots.inventoryItemId), type: 'inner' },
+        { table: inventoryItemQuants, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) },
+      ],
       groupBy: [inventoryItemLots.id, inventoryItems.id],
       where: combinedWhere,
       orderBy: options.orderBy?.length ? options.orderBy : [asc(inventoryItemLots.expiryDate)],

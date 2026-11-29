@@ -96,9 +96,9 @@ export class StockAdjustmentsDomainRepository extends PrimaryBaseRepository<type
         totalQuantity: totalQuantitySql,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [
-        { table: inventoryItems, on: eq(stockAdjustments.inventoryItemId, inventoryItems.id) },
-        { table: uom, on: eq(inventoryItems.uomId, uom.id) },
+      joins: [
+        { table: inventoryItems, on: eq(stockAdjustments.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
       ],
       where: options.where,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(stockAdjustments.createdAt)],
@@ -145,11 +145,11 @@ export class StockAdjustmentsDomainRepository extends PrimaryBaseRepository<type
         )`,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [
-        { table: inventoryItems, on: eq(stockAdjustments.inventoryItemId, inventoryItems.id) },
-        { table: uom, on: eq(inventoryItems.uomId, uom.id) },
+      joins: [
+        { table: inventoryItems, on: eq(stockAdjustments.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
+        { table: stockAdjustmentLines, on: eq(stockAdjustments.id, stockAdjustmentLines.stockAdjustmentId) },
       ],
-      leftJoin: { table: stockAdjustmentLines, on: eq(stockAdjustments.id, stockAdjustmentLines.stockAdjustmentId) },
       groupBy: [
         stockAdjustments.id,
         stockAdjustments.organizationId,

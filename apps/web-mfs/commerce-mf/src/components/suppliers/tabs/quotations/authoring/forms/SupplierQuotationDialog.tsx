@@ -3,6 +3,7 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -14,7 +15,6 @@ import {
   type SupplierQuotationFormData,
   supplierQuotationSchema,
 } from '@/schemas/supplier-quotations';
-import { CurrencySelector } from '@/selectors/currency';
 
 interface SupplierQuotationDialogProps {
   authoring: SupplierQuotationAuthoring;

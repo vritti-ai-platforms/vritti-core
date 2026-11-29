@@ -113,7 +113,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
   findForSupplierAtSite(filter: PurchaseOrderSupplierFilter): Promise<PurchaseOrderRow[]> {
     return this.findAllWithSelect<PurchaseOrderRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: and(
         eq(purchaseOrders.supplierId, filter.supplierId),
         eq(purchaseOrders.siteId, filter.siteId),
@@ -165,7 +165,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
   findDetail(id: string): Promise<PurchaseOrderRow | undefined> {
     return this.findById<PurchaseOrderRow>(id, {
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
     });
   }
 
@@ -180,7 +180,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
   findForPurchase(purchaseId: string): Promise<PurchaseOrderRow[]> {
     return this.findAllWithSelect<PurchaseOrderRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: orderLinePurchases.include(this.ownLineIds(), purchaseId),
       orderBy: [asc(purchaseOrders.createdAt)],
     });
@@ -195,7 +195,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
   }): Promise<{ result: PurchaseOrderRow[]; count: number }> {
     return this.findAllAndCount<PurchaseOrderRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       ...options,
     });
   }

@@ -6,24 +6,41 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import { CategoryRoleValues, type CategorySelectFields, type CategorySelectSource } from '@/schemas/categories';
+import {
+  CategoryRoleValues,
+  type CategorySelectFields,
+  type CategorySelectSort,
+  type CategorySelectSource,
+} from '@/schemas/categories';
 import { formatCategoryPath } from './CategorySelector';
 
-export type CategoryFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type CategoryFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   CategorySelectFields,
+  TKeys,
   CategorySelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  CategorySelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<CategorySelectFields, CategorySelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<CategorySelectFields, NoAdditionalKeys, CategorySelectSource, CategorySelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'path' },
   rendering: { transformDescription: formatCategoryPath },
 };
 
 // A filter by active leaf category with async search
-export function CategoryFilter<TKeys extends string = never>({ fieldKeys, ...props }: CategoryFilterProps<TKeys>) {
+export function CategoryFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: CategoryFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<CategorySelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CategorySelectSource>
+    <SelectFilter<
+      CategorySelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      CategorySelectSource,
+      TClearable,
+      CategorySelectSort
+    >
       name="categoryId"
       label="Category"
       placeholder="Select category"

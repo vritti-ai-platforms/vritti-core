@@ -4,6 +4,7 @@ import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -13,7 +14,6 @@ import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierBillingLink } from '@/components/supplier-billing/types';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
-import { CurrencySelector } from '@/selectors/currency';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchasesBinding } from '../bindings';
 

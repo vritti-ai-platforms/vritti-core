@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { OfferingSelectSource } from '@/schemas/offerings';
+import type { OfferingSelectSort, OfferingSelectSource } from '@/schemas/offerings';
 
 export type OfferingSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  OfferingSelectSource,
   TKeys,
+  OfferingSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  OfferingSelectSort
 > & {
   catalogId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, OfferingSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, OfferingSelectSource, OfferingSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
@@ -30,7 +31,7 @@ export function OfferingSelector<TKeys extends string = never, TClearable extend
   ...props
 }: OfferingSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, OfferingSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, OfferingSelectSource, TClearable, OfferingSelectSort>
       label="Offering"
       placeholder="Select offering"
       searchable

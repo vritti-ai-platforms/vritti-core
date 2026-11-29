@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   and,
   asc,
@@ -350,11 +350,11 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     };
   }
 
-  private tableJoins() {
+  private tableJoins(): RepositoryJoin[] {
     return [
-      { table: uom, on: eq(uom.id, offeringVariants.salesUomId) },
-      { table: taxClasses, on: eq(taxClasses.id, offeringVariants.taxClassId) },
-      { table: offerings, on: eq(offerings.id, offeringVariants.offeringId) },
+      { table: uom, on: eq(uom.id, offeringVariants.salesUomId), type: 'inner' },
+      { table: taxClasses, on: eq(taxClasses.id, offeringVariants.taxClassId), type: 'inner' },
+      { table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' },
     ];
   }
 
@@ -368,7 +368,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
   async findByIdWithNames(id: string): Promise<OfferingVariantTableRow | undefined> {
     const { result } = await this.findAllAndCount<OfferingVariantTableRow>({
       select: this.tableSelection(),
-      innerJoins: this.tableJoins(),
+      joins: this.tableJoins(),
       where: eq(offeringVariants.id, id),
       limit: 1,
       offset: 0,
@@ -394,7 +394,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
   }): Promise<{ result: OfferingVariantTableRow[]; count: number }> {
     return this.findAllAndCount<OfferingVariantTableRow>({
       select: this.tableSelection(options.channelId, options.target),
-      innerJoins: this.tableJoins(),
+      joins: this.tableJoins(),
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -462,15 +462,17 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       value: { default: 'id', allowed: { id: offeringVariants.id, code: offeringVariants.code } },
       label: { default: 'name', allowed: { name: offerings.name } },
       description: { default: null, allowed: { code: offeringVariants.code } },
-      allowedAdditionals: {
-        // Read off the cached column rather than re-joining the junctions, which is what that column is for
-        facets: sql<string | null>`(
+      additionals: {
+        allowed: {
+          // Read off the cached column rather than re-joining the junctions, which is what that column is for
+          facets: sql<string | null>`(
           select string_agg(entry->>'value', ' \u00b7 ')
           from jsonb_array_elements(${offeringVariants.dimensions}) facet,
                jsonb_array_elements(facet->'values') entry
         )`,
+        },
       },
-      orderBy: { code: 'asc' },
+      orderBy: { default: 'name', allowed: { name: offerings.name, code: offeringVariants.code } },
       searchKeys: ['name', 'code'],
       joins: [{ table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' }],
       conditions,
@@ -512,7 +514,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       offset: options.offset,
       excludeIds: options.excludeIds,
       withTotalCount: true,
-      orderBy: { code: 'asc' },
+      orderBy: { default: 'code', allowed: { code: offeringVariants.code, name: offerings.name } },
       joins: [{ table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' }],
     });
   }

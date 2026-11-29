@@ -3,11 +3,11 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate } from '@vritti/quantum-ui/PermissionGate';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
+import { currencyName } from '@vritti/quantum-ui/selects/currency';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { ArrowRight, Coins } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { currencyName } from '@/selectors/currency';
 import type { CatalogChannelsBinding } from '../bindings';
 
 interface CurrenciesTabProps {

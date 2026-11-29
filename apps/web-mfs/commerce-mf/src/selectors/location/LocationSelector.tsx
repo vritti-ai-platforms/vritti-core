@@ -7,7 +7,7 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { LocationRole, LocationSelectSource } from '@/schemas/locations';
+import type { LocationRole, LocationSelectSort, LocationSelectSource } from '@/schemas/locations';
 
 type LocationInputs = {
   roles?: LocationRole[];
@@ -19,10 +19,11 @@ type LocationInputs = {
 
 export type LocationSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  LocationSelectSource,
   TKeys,
+  LocationSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  LocationSelectSort
 > &
   LocationInputs;
 
@@ -52,7 +53,7 @@ function locationParams({
   };
 }
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, LocationSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, LocationSelectSource, LocationSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'path', groupIdKey: 'locationRole' },
   rendering: { transformDescription: formatLocationPath },
 };
@@ -68,7 +69,7 @@ export function LocationSelector<TKeys extends string = never, TClearable extend
   ...props
 }: LocationSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, LocationSelectSource, TClearable>
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, LocationSelectSource, TClearable, LocationSelectSort>
       label="Location"
       placeholder="Select location"
       searchable

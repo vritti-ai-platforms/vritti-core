@@ -71,6 +71,8 @@ export interface UpsertAttributeTemplateValuesData {
 
 export type AttributeTemplateSelectSource = 'id' | 'name' | 'code';
 
+export type AttributeTemplateSelectSort = 'name' | 'code';
+
 export interface AttributeTemplateSelectFields {
   code: string;
   description: string | null;

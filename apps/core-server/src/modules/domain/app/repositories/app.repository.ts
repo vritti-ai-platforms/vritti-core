@@ -24,7 +24,7 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
       value: { default: 'id', allowed: { id: apps.id } },
       label: { default: 'name', allowed: { name: apps.name } },
       description: { default: 'clientId', allowed: { clientId: apps.clientId } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: apps.name, clientId: apps.clientId } },
       where: { organizationId, isActive: true },
       conditions: [isNull(apps.revokedAt)],
     });

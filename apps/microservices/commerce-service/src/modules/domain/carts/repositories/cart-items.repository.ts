@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoins } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   cartItems,
@@ -13,7 +13,7 @@ import {
 } from '@/db/schema';
 import type { CartItemRow, StaffCartItemRow } from '../dto/entity/cart.dto';
 
-type PricedLineQuery = RepositoryJoins & { select: Record<string, unknown> };
+type PricedLineQuery = { joins?: RepositoryJoin[] } & { select: Record<string, unknown> };
 
 @Injectable()
 export class CartItemsDomainRepository extends PrimaryBaseRepository<typeof cartItems> {
@@ -80,18 +80,17 @@ export class CartItemsDomainRepository extends PrimaryBaseRepository<typeof cart
         offeringActive: offerings.isActive,
         createdAt: cartItems.createdAt,
       },
-      innerJoins: [
-        { table: carts, on: eq(carts.id, cartItems.cartId) },
+      joins: [
+        { table: carts, on: eq(carts.id, cartItems.cartId), type: 'inner' },
         {
           table: offeringVariants,
           on: and(
             eq(offeringVariants.organizationId, cartItems.organizationId),
             eq(offeringVariants.code, cartItems.code),
           ),
+          type: 'inner',
         },
-        { table: offerings, on: eq(offerings.id, offeringVariants.offeringId) },
-      ],
-      leftJoins: [
+        { table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' },
         {
           table: catalogListings,
           on: and(

@@ -177,12 +177,16 @@ export interface PurchaseOrderItemData {
 
 export type PurchaseOrderSelectSource = 'id' | 'poNumber';
 
+export type PurchaseOrderSelectSort = 'poNumber' | 'newest';
+
 export interface PurchaseOrderSelectFields {
   currencyCode: CurrencyCode;
   exchangeRate: number;
 }
 
 export type PurchaseOrderItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId';
+
+export type PurchaseOrderItemSelectSort = 'name' | 'sku';
 
 export interface PurchaseOrderItemSelectFields {
   inventoryItemId: string;

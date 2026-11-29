@@ -159,6 +159,8 @@ export interface UpdateInboundDeliveryLinePayload extends InboundDeliveryLineRef
 
 export type DeliverablePurchaseOrderItemSelectSource = 'id' | 'name' | 'poNumber';
 
+export type DeliverablePurchaseOrderItemSelectSort = 'poNumber' | 'name';
+
 export interface DeliverablePurchaseOrderItemSelectFields {
   purchaseOrderId: string;
   poNumber: string;
@@ -176,6 +178,8 @@ export interface DeliverablePurchaseOrderItemSelectFields {
 }
 
 export type ReceivableInboundDeliverySelectSource = 'id' | 'deliveryNumber' | 'displayName';
+
+export type ReceivableInboundDeliverySelectSort = 'expected' | 'number';
 
 export interface ReceivableInboundDeliverySelectFields {
   supplierId: string;

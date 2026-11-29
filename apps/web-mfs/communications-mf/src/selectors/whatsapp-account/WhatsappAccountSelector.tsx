@@ -6,14 +6,30 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { WhatsappAccountSelectFields, WhatsappAccountSelectSource } from '@/schemas/whatsapp-accounts';
+import type {
+  WhatsappAccountSelectFields,
+  WhatsappAccountSelectSort,
+  WhatsappAccountSelectSource,
+} from '@/schemas/whatsapp-accounts';
 
 export type WhatsappAccountSelectorProps<
   TKeys extends string = never,
   TClearable extends boolean = false,
-> = SelectorProps<WhatsappAccountSelectFields, WhatsappAccountSelectSource, TKeys, NoAdditionalKeys, TClearable>;
+> = SelectorProps<
+  WhatsappAccountSelectFields,
+  TKeys,
+  WhatsappAccountSelectSource,
+  NoAdditionalKeys,
+  TClearable,
+  WhatsappAccountSelectSort
+>;
 
-const DEFAULTS: SelectorDefaults<WhatsappAccountSelectFields, WhatsappAccountSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<
+  WhatsappAccountSelectFields,
+  NoAdditionalKeys,
+  WhatsappAccountSelectSource,
+  WhatsappAccountSelectSort
+> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
@@ -23,7 +39,13 @@ export function WhatsappAccountSelector<TKeys extends string = never, TClearable
   ...props
 }: WhatsappAccountSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<WhatsappAccountSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, WhatsappAccountSelectSource, TClearable>
+    <Select<
+      WhatsappAccountSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      WhatsappAccountSelectSource,
+      TClearable,
+      WhatsappAccountSelectSort
+    >
       label="WhatsApp Account"
       placeholder="Select account"
       searchable

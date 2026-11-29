@@ -4,6 +4,7 @@ import type { SupplierEnrollmentStatus } from '@/schemas/supplier-enrollments';
 import {
   type PricedSiteSupplierSelectFields,
   type SiteSupplierSelectFields,
+  type SiteSupplierSelectSort,
   type SiteSupplierSelectSource,
   SupplierPickerModeValues,
 } from '@/schemas/suppliers';
@@ -32,9 +33,23 @@ type SiteSupplierInputs = {
 };
 
 export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
-  | (SelectorProps<SiteSupplierSelectFields, SiteSupplierSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> &
+  | (SelectorProps<
+      SiteSupplierSelectFields,
+      TKeys,
+      SiteSupplierSelectSource,
+      typeof ADDITIONAL_KEYS,
+      TClearable,
+      SiteSupplierSelectSort
+    > &
       SiteSupplierInputs & { mode?: typeof SupplierPickerModeValues.PLAIN })
-  | (SelectorProps<PricedSiteSupplierSelectFields, SiteSupplierSelectSource, TKeys, typeof PRICED_KEYS, TClearable> &
+  | (SelectorProps<
+      PricedSiteSupplierSelectFields,
+      TKeys,
+      SiteSupplierSelectSource,
+      typeof PRICED_KEYS,
+      TClearable,
+      SiteSupplierSelectSort
+    > &
       SiteSupplierInputs & {
         mode: typeof SupplierPickerModeValues.PRICED;
         pricedItemId: string;
@@ -76,7 +91,12 @@ function siteParams({ enrollmentStatus, activeOnly, forPurchaseId }: Omit<SiteSu
   };
 }
 
-const PLAIN_DEFAULTS: SelectorDefaults<SiteSupplierSelectFields, SiteSupplierSelectSource, typeof ADDITIONAL_KEYS> = {
+const PLAIN_DEFAULTS: SelectorDefaults<
+  SiteSupplierSelectFields,
+  typeof ADDITIONAL_KEYS,
+  SiteSupplierSelectSource,
+  SiteSupplierSelectSort
+> = {
   fieldKeys: { ...FIELD_KEYS, additionalKeys: ADDITIONAL_KEYS },
   rendering: { transformDescription: describeSupplier },
 };
@@ -84,7 +104,12 @@ const PLAIN_DEFAULTS: SelectorDefaults<SiteSupplierSelectFields, SiteSupplierSel
 // The priced defaults: the plain description, and with the picker's unit symbol the supplier's price in that unit
 function pricedDefaults(
   pricedUomSymbol: string | undefined,
-): SelectorDefaults<PricedSiteSupplierSelectFields, SiteSupplierSelectSource, typeof PRICED_KEYS> {
+): SelectorDefaults<
+  PricedSiteSupplierSelectFields,
+  typeof PRICED_KEYS,
+  SiteSupplierSelectSource,
+  SiteSupplierSelectSort
+> {
   return {
     fieldKeys: { ...FIELD_KEYS, additionalKeys: PRICED_KEYS },
     rendering: {
@@ -128,7 +153,8 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
         PricedSiteSupplierSelectFields,
         SelectorKeys<TKeys, typeof PRICED_KEYS>,
         SiteSupplierSelectSource,
-        TClearable
+        TClearable,
+        SiteSupplierSelectSort
       >
         label="Supplier"
         placeholder="Select supplier"
@@ -146,7 +172,13 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
   }
   const { mode, enrollmentStatus, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
   return (
-    <Select<SiteSupplierSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SiteSupplierSelectSource, TClearable>
+    <Select<
+      SiteSupplierSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      SiteSupplierSelectSource,
+      TClearable,
+      SiteSupplierSelectSort
+    >
       label="Supplier"
       placeholder="Select supplier"
       searchable

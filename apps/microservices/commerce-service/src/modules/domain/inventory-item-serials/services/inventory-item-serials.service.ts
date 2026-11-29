@@ -19,7 +19,10 @@ export class InventoryItemSerialsDomainService {
         allowed: { id: inventoryItemSerials.id, serialNumber: inventoryItemSerials.serialNumber },
       },
       label: { default: 'serialNumber', allowed: { serialNumber: inventoryItemSerials.serialNumber } },
-      orderBy: { createdAt: 'asc' },
+      orderBy: {
+        default: 'oldest',
+        allowed: { oldest: inventoryItemSerials.createdAt, serialNumber: inventoryItemSerials.serialNumber },
+      },
       where: query.quantId ? { inventoryItemQuantId: query.quantId } : undefined,
       conditions: [
         eq(inventoryItemSerials.status, SerialStatusValues.AVAILABLE),

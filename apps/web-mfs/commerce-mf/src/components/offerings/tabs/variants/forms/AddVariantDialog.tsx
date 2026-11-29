@@ -9,6 +9,7 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { buildAddVariantSchema, deriveCode, type OfferingData, type OfferingDimensionData } from '@/schemas/offerings';
+import { UomSelector } from '@/selectors/uom';
 import type { UseCreateOfferingVariant } from '../../../types';
 
 interface AddVariantDialogProps {
@@ -69,13 +70,10 @@ export const AddVariantDialog: React.FC<AddVariantDialogProps> = ({
           />
         ))}
 
-        <Select
+        <UomSelector
           name="salesUomId"
           label="Sold in"
           placeholder="Select a unit"
-          searchable
-          optionsEndpoint="commerce-api/select-api/uom"
-          fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
           description="How a customer buys one of these."
         />
 

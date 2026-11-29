@@ -160,3 +160,5 @@ export interface PaymentScheduleData {
 }
 
 export type PaymentTermSelectSource = 'id' | 'name';
+
+export type PaymentTermSelectSort = 'name';

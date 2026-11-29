@@ -6,7 +6,11 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { AttributeTemplateSelectFields, AttributeTemplateSelectSource } from '@/schemas/attribute-templates';
+import type {
+  AttributeTemplateSelectFields,
+  AttributeTemplateSelectSort,
+  AttributeTemplateSelectSource,
+} from '@/schemas/attribute-templates';
 
 const ADDITIONAL_KEYS = 'code,description,values' as const;
 
@@ -17,16 +21,21 @@ export type AttributeTemplateSelectorProps<
   TClearable extends boolean = false,
 > = SelectorProps<
   AttributeTemplateSelectFields,
-  AttributeTemplateSelectSource,
   TKeys,
+  AttributeTemplateSelectSource,
   typeof ADDITIONAL_KEYS,
-  TClearable
+  TClearable,
+  AttributeTemplateSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<AttributeTemplateSelectFields, AttributeTemplateSelectSource, typeof ADDITIONAL_KEYS> =
-  {
-    fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
-  };
+const DEFAULTS: SelectorDefaults<
+  AttributeTemplateSelectFields,
+  typeof ADDITIONAL_KEYS,
+  AttributeTemplateSelectSource,
+  AttributeTemplateSelectSort
+> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+};
 
 // An attribute template picker whose options carry the template's code, description and values
 export function AttributeTemplateSelector<TKeys extends string = never, TClearable extends boolean = false>({
@@ -38,7 +47,8 @@ export function AttributeTemplateSelector<TKeys extends string = never, TClearab
       AttributeTemplateSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       AttributeTemplateSelectSource,
-      TClearable
+      TClearable,
+      AttributeTemplateSelectSort
     >
       label="Attribute Template"
       placeholder="Select attribute template"

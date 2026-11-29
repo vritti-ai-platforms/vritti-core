@@ -88,7 +88,7 @@ export class StorageTypesDomainService {
       label: { default: 'name', allowed: { name: storageTypes.name } },
       description: { default: 'code', allowed: { code: storageTypes.code } },
       searchKeys: ['name', 'code'],
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: storageTypes.name, code: storageTypes.code } },
       where: { isActive: true },
     });
   }

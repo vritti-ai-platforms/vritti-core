@@ -7,22 +7,28 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { SiteSelectSource } from '@/schemas/sites';
+import type { SiteSelectSort, SiteSelectSource } from '@/schemas/sites';
 
-export type SiteFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type SiteFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   SiteSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  SiteSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, SiteSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SiteSelectSource, SiteSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
 // A filter by the legal entity's sites with async search
-export function SiteFilter<TKeys extends string = never>({ fieldKeys, ...props }: SiteFilterProps<TKeys>) {
+export function SiteFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: SiteFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource>
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
       name="siteId"
       label="Site"
       placeholder="Select site"

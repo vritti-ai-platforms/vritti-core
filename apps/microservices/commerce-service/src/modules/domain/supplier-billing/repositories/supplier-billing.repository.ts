@@ -76,7 +76,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
   ): Promise<{ result: SupplierBillingRow[]; count: number }> {
     return this.findAllAndCount<SupplierBillingRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: and(this.scopeWhere(scope), options.where),
       orderBy: options.orderBy,
       limit: options.limit,
@@ -88,7 +88,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
   findDetail(id: string, scope: SupplierBillingScope = {}): Promise<SupplierBillingRow | undefined> {
     return this.findById<SupplierBillingRow>(id, {
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: this.scopeWhere(scope),
     });
   }
@@ -107,7 +107,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
   findForPurchase(purchaseId: string): Promise<SupplierBillingRow[]> {
     return this.findAllWithSelect<SupplierBillingRow>({
       select: this.selection(),
-      leftJoins: this.joins(),
+      joins: this.joins(),
       where: orderLinePurchases.include(this.ownOrderLineIds(), purchaseId),
       orderBy: [asc(supplierBilling.createdAt)],
     });

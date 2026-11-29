@@ -72,7 +72,7 @@ import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
 export const binding: PurchasesBinding = {
   permissions: LE_PURCHASES,
   spansSites: true,
-  SupplierSelector: SupplierSelector<never>,
+  SupplierSelector: SupplierSelector,
   SupplierFilter,
   quotations: {
     draftLabel: 'Draft',

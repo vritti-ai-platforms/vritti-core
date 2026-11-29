@@ -33,7 +33,7 @@ export class PartyAddressesDomainRepository extends PrimaryBaseRepository<typeof
       orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
-      leftJoins: [{ table: partyFunctions, on: eq(partyFunctions.partyAddressId, partyAddresses.id) }],
+      joins: [{ table: partyFunctions, on: eq(partyFunctions.partyAddressId, partyAddresses.id) }],
       groupBy: [partyAddresses.id],
     });
   }

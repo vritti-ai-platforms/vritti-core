@@ -154,8 +154,8 @@ export class TaxJurisdictionsDomainService {
       value: { default: 'id', allowed: { id: taxJurisdictions.id } },
       label: { default: 'name', allowed: { name: taxJurisdictions.name } },
       description: { default: 'code', allowed: { code: taxJurisdictions.code } },
-      allowedAdditionals: { level: taxJurisdictions.level },
-      orderBy: { name: 'asc' },
+      additionals: { allowed: { level: taxJurisdictions.level } },
+      orderBy: { default: 'name', allowed: { name: taxJurisdictions.name, code: taxJurisdictions.code } },
       where: options?.country ? { countryCode: options.country } : undefined,
     });
   }

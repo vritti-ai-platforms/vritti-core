@@ -2,11 +2,11 @@ import { Button } from '@vritti/quantum-ui/Button';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { type AddCatalogCurrencyFormData, addCatalogCurrencySchema } from '@/schemas/catalogs';
-import { CurrencySelector } from '@/selectors/currency';
 import type { CatalogsBinding } from '../../../bindings';
 
 interface AddCurrencyDialogProps {

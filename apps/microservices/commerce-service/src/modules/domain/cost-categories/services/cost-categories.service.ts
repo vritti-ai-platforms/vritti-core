@@ -134,7 +134,7 @@ export class CostCategoriesDomainService {
         value: { default: 'id', allowed: { id: costCategories.id } },
         label: { default: 'name', allowed: { name: costCategories.name } },
         description: { default: 'kind', allowed: { kind: costCategories.kind } },
-        orderBy: { name: 'asc' },
+        orderBy: { default: 'name', allowed: { name: costCategories.name, kind: costCategories.kind } },
       },
       options,
     );

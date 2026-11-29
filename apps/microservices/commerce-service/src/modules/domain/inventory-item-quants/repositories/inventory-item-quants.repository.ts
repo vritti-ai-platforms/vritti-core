@@ -99,8 +99,8 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         expiryDate: inventoryItemLots.expiryDate,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [{ table: inventoryItems, on: eq(inventoryItems.id, inventoryItemQuants.inventoryItemId) }],
-      leftJoins: [
+      joins: [
+        { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemQuants.inventoryItemId), type: 'inner' },
         { table: locations, on: eq(inventoryItemQuants.locationId, locations.id) },
         { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) },
       ],
@@ -139,7 +139,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         expiryDate: inventoryItemLots.expiryDate,
         displayUnitRatios: displayUnitRatios(),
       },
-      leftJoins: [
+      joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemQuants.inventoryItemId) },
         { table: locations, on: eq(inventoryItemQuants.locationId, locations.id) },
         { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) },
@@ -174,8 +174,8 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         expiryDate: inventoryItemLots.expiryDate,
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [{ table: inventoryItems, on: eq(inventoryItems.id, inventoryItemQuants.inventoryItemId) }],
-      leftJoins: [
+      joins: [
+        { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemQuants.inventoryItemId), type: 'inner' },
         { table: locations, on: eq(inventoryItemQuants.locationId, locations.id) },
         { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) },
       ],
@@ -447,9 +447,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         batchCount: sql<number>`COUNT(*)`.mapWith(Number),
         displayUnitRatios: displayUnitRatios(),
       },
-      innerJoins: [
-        { table: inventoryItems, on: eq(inventoryItemQuants.inventoryItemId, inventoryItems.id) },
-        { table: uom, on: eq(inventoryItems.uomId, uom.id) },
+      joins: [
+        { table: inventoryItems, on: eq(inventoryItemQuants.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
       ],
       groupBy: [
         inventoryItemQuants.inventoryItemId,
@@ -536,19 +536,24 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     });
   }
 
-  // What every quant picker lists by: the quant with its item, lot, location and the item's unit, newest first; the
-  // search is each mode's own
+  // What every quant picker lists by: the quant with its item, lot, location and the item's unit, soonest expiry
+  // first; the search is each mode's own
   private quantSelect(page: SelectPageOptions) {
     return {
       ...page,
       search: undefined,
       value: { default: 'id', allowed: { id: inventoryItemQuants.id } },
-      allowedAdditionals: {
-        quantity: inventoryItemQuants.quantity,
-        symbol: uom.symbol,
-        pathBreadcrumb: locations.pathBreadcrumb,
+      additionals: {
+        allowed: {
+          quantity: inventoryItemQuants.quantity,
+          symbol: uom.symbol,
+          pathBreadcrumb: locations.pathBreadcrumb,
+        },
       },
-      orderBy: { createdAt: 'desc' as const },
+      orderBy: {
+        default: 'expiry',
+        allowed: { expiry: inventoryItemLots.expiryDate, location: locations.path },
+      },
       joins: [
         {
           table: inventoryItems,

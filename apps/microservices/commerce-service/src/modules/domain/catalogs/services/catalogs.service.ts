@@ -102,7 +102,7 @@ export class CatalogsDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: catalogs.id } },
       label: { default: 'name', allowed: { name: catalogs.name } },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: catalogs.name } },
       conditions: [eq(catalogs.isActive, true)],
     });
   }

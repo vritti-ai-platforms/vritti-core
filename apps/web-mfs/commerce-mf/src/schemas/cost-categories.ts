@@ -56,3 +56,5 @@ export type CreateCostCategoryPayload = CreateCostCategoryFormData;
 export type UpdateCostCategoryPayload = UpdateCostCategoryFormData;
 
 export type CostCategorySelectSource = 'id' | 'name' | 'kind';
+
+export type CostCategorySelectSort = 'name' | 'kind';

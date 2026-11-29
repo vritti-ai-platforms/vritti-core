@@ -7,22 +7,34 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { LocationSelectSource } from '@/schemas/locations';
+import type { LocationSelectSort, LocationSelectSource } from '@/schemas/locations';
 
-export type LocationFilterProps<TKeys extends string = never> = SelectorFilterProps<
+export type LocationFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   NoSelectFields,
+  TKeys,
   LocationSelectSource,
-  TKeys
+  NoAdditionalKeys,
+  TClearable,
+  LocationSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, LocationSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, LocationSelectSource, LocationSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
 // A filter by location with async search
-export function LocationFilter<TKeys extends string = never>({ fieldKeys, ...props }: LocationFilterProps<TKeys>) {
+export function LocationFilter<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: LocationFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, LocationSelectSource>
+    <SelectFilter<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      LocationSelectSource,
+      TClearable,
+      LocationSelectSort
+    >
       name="locationId"
       label="Location"
       placeholder="Select location"

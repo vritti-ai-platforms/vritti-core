@@ -49,8 +49,8 @@ export class WhatsappAccountsDomainService {
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: whatsappAccounts.id } },
       label: { default: 'name', allowed: { name: whatsappAccounts.name } },
-      allowedAdditionals: { wabaId: whatsappAccounts.wabaId, isActive: whatsappAccounts.isActive },
-      orderBy: { name: 'asc' },
+      additionals: { allowed: { wabaId: whatsappAccounts.wabaId, isActive: whatsappAccounts.isActive } },
+      orderBy: { default: 'name', allowed: { name: whatsappAccounts.name } },
     });
   }
 

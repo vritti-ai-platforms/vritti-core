@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   aliasedTable,
   and,
@@ -110,8 +110,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   findByPurchaseId(purchaseId: string): Promise<PurchaseAllocationRow[]> {
     return this.findAllWithSelect<PurchaseAllocationRow>({
       select: this.selection(),
-      innerJoins: this.itemJoins(),
-      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
+      joins: [...this.itemJoins(), ...this.termJoins(), this.soldUomsJoin()],
       where: eq(purchaseItems.purchaseId, purchaseId),
       orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
@@ -123,8 +122,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     if (purchaseItemIds.length === 0) return Promise.resolve([]);
     return this.findAllWithSelect<PurchaseAllocationRow>({
       select: this.selection(),
-      innerJoins: this.itemJoins(),
-      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
+      joins: [...this.itemJoins(), ...this.termJoins(), this.soldUomsJoin()],
       where: inArray(purchaseItemAllocations.purchaseItemId, purchaseItemIds),
       orderBy: [asc(inventoryItems.name), asc(parties.displayName)],
     });
@@ -139,8 +137,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   ): Promise<{ result: PurchaseAllocationRow[]; count: number }> {
     return this.findAllAndCount<PurchaseAllocationRow>({
       select: this.selection(),
-      innerJoins: this.itemJoins(),
-      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
+      joins: [...this.itemJoins(), ...this.termJoins(), this.soldUomsJoin()],
       where: and(
         eq(purchaseItems.purchaseId, purchaseId),
         eq(purchaseItemAllocations.purchaseItemId, itemId),
@@ -157,8 +154,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   findDetailOnPurchase(purchaseId: string, allocationId: string): Promise<PurchaseAllocationRow | undefined> {
     return this.findById<PurchaseAllocationRow>(allocationId, {
       select: this.selection(),
-      innerJoins: this.itemJoins(),
-      leftJoins: [...this.termJoins(), this.soldUomsJoin()],
+      joins: [...this.itemJoins(), ...this.termJoins(), this.soldUomsJoin()],
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
   }
@@ -221,16 +217,14 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         scheduledPrimaryQty: allocationScheduled(purchaseItemAllocations.id),
         purchasingBlockedReason: this.purchasingBlockedReasonSql(),
       },
-      innerJoins: [
-        { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId) },
-        { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) },
-        { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId) },
-        { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId) },
-        { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId) },
-        { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
-        { table: parties, on: eq(parties.id, suppliers.partyId) },
-      ],
-      leftJoins: [
+      joins: [
+        { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' },
+        { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId), type: 'inner' },
+        { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId), type: 'inner' },
+        { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId), type: 'inner' },
+        { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId), type: 'inner' },
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
         {
           table: supplierEnrollments,
           on: and(
@@ -334,13 +328,13 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   }
 
   // Joins the purchase item the allocation sources, its inventory item, the allocation's unit and its supplier's party
-  private itemJoins() {
+  private itemJoins(): RepositoryJoin[] {
     return [
-      { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId) },
-      { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId) },
-      { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId) },
-      { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
-      { table: parties, on: eq(parties.id, suppliers.partyId) },
+      { table: purchaseItems, on: eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId), type: 'inner' },
+      { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' },
+      { table: uom, on: eq(uom.id, purchaseItemAllocations.uomId), type: 'inner' },
+      { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId), type: 'inner' },
+      { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
     ];
   }
 

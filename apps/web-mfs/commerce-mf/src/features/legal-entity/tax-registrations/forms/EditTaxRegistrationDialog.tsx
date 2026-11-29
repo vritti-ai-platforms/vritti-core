@@ -3,7 +3,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
-import { ISOCountrySelect } from '@vritti/quantum-ui/selects/iso-country';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -53,7 +53,7 @@ export const EditTaxRegistrationDialog: React.FC<EditTaxRegistrationDialogProps>
       })}
     >
       <div className="flex flex-col gap-4">
-        <ISOCountrySelect
+        <ISOCountrySelector
           name="countryCode"
           description="The country that issued the number."
           onOptionSelect={(option) => {

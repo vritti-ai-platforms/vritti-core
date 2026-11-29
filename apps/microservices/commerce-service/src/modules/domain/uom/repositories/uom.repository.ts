@@ -52,7 +52,8 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
   findForSelectOptions(page: SelectPageOptions, filters: UomSelectFilters) {
     return this.findForSelect({
       ...this.unitSelect(page),
-      allowedAdditionals: this.unitFields(),
+      additionals: { allowed: this.unitFields() },
+      orderBy: { default: 'name', allowed: { name: uom.name, symbol: uom.symbol } },
       conditions: this.unitConditions(filters),
     });
   }
@@ -62,10 +63,19 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
   findForItemUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string) {
     return this.findForSelect({
       ...this.unitSelect(page),
-      allowedAdditionals: {
-        ...this.unitFields(),
-        primaryUomQty: sql<number>`COALESCE(${inventoryItemUomConversions.primaryUomQty}, 1)`,
-        uomQty: sql<number>`COALESCE(${inventoryItemUomConversions.uomQty}, 1)`,
+      additionals: {
+        allowed: {
+          ...this.unitFields(),
+          primaryUomQty: sql<number>`COALESCE(${inventoryItemUomConversions.primaryUomQty}, 1)`,
+          uomQty: sql<number>`COALESCE(${inventoryItemUomConversions.uomQty}, 1)`,
+        },
+      },
+      orderBy: {
+        default: 'size',
+        allowed: {
+          size: sql`COALESCE(${inventoryItemUomConversions.primaryUomQty}::numeric / ${inventoryItemUomConversions.uomQty}, 1)`,
+          name: uom.name,
+        },
       },
       joins: [
         {
@@ -124,7 +134,7 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     const baseUom = aliasedTable(uom, 'base_uom');
     const { result, count } = await this.findAllAndCount<UomWithBase>({
       select: { ...getColumns(uom), baseUnitSymbol: baseUom.symbol },
-      leftJoins: [{ table: baseUom, on: eq(uom.baseUnitId, baseUom.id) }],
+      joins: [{ table: baseUom, on: eq(uom.baseUnitId, baseUom.id) }],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -142,7 +152,7 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     const baseUom = aliasedTable(uom, 'base_uom');
     return this.findKeyset<UomWithBase>({
       select: { ...getColumns(uom), baseUnitSymbol: baseUom.symbol },
-      leftJoin: { table: baseUom, on: eq(uom.baseUnitId, baseUom.id) },
+      joins: [{ table: baseUom, on: eq(uom.baseUnitId, baseUom.id) }],
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -229,7 +239,6 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
           },
         },
       },
-      orderBy: { name: 'asc' as const },
     };
   }
 

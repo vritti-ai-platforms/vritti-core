@@ -7,19 +7,20 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PaymentTermSelectSource } from '@/schemas/payment-terms';
+import type { PaymentTermSelectSort, PaymentTermSelectSource } from '@/schemas/payment-terms';
 
 export type PaymentTermSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
   NoSelectFields,
-  PaymentTermSelectSource,
   TKeys,
+  PaymentTermSelectSource,
   NoAdditionalKeys,
-  TClearable
+  TClearable,
+  PaymentTermSelectSort
 > & {
   allowUnpublished?: boolean;
 };
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, PaymentTermSelectSource, NoAdditionalKeys> = {
+const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PaymentTermSelectSource, PaymentTermSelectSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
@@ -30,7 +31,13 @@ export function PaymentTermSelector<TKeys extends string = never, TClearable ext
   ...props
 }: PaymentTermSelectorProps<TKeys, TClearable>) {
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PaymentTermSelectSource, TClearable>
+    <Select<
+      NoSelectFields,
+      SelectorKeys<TKeys, NoAdditionalKeys>,
+      PaymentTermSelectSource,
+      TClearable,
+      PaymentTermSelectSort
+    >
       label="Payment Term"
       placeholder="Select payment term"
       searchable

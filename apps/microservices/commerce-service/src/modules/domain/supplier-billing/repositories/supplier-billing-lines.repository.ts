@@ -61,7 +61,7 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         mrp: goodsReceiptLots.mrp,
         costCategoryName: costCategories.name,
       },
-      leftJoins: [
+      joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, supplierBillingLines.inventoryItemId) },
         { table: uom, on: eq(uom.id, supplierBillingLines.uomId) },
         { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId) },

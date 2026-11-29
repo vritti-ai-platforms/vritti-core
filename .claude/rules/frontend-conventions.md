@@ -455,7 +455,7 @@ A name the record always has is typed `string` and rendered as is. Never chain i
 `siteName ?? 'this site'`, `supplierName ?? '—'`). A fallback hides a broken join or a wrong type, and shows the user
 an id or a vague word instead of the thing.
 
-- **Fix the source, not the screen.** Same database: an `innerJoins` entry when the foreign key is `NOT NULL`, and
+- **Fix the source, not the screen.** Same database: a `type: 'inner'` join when the foreign key is `NOT NULL`, and
   the row type's name as `string`. Cross-database (site / LE / org names live in core): the gateway names the rows
   with `OwnerNameService.withSiteNames` (throws on a missing site) and the response DTO declares `siteName: string`.
   Two sites on one row (a transfer's from / to): `requireSiteNames`.

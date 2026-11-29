@@ -32,7 +32,7 @@ export class RoleDomainRepository extends PrimaryBaseRepository<typeof roles> {
       value: { default: 'id', allowed: { id: roles.id } },
       label: { default: 'name', allowed: { name: roles.name } },
       where: { organizationId: orgId, scope },
-      orderBy: { name: 'asc' },
+      orderBy: { default: 'name', allowed: { name: roles.name } },
       conditions,
     });
   }
