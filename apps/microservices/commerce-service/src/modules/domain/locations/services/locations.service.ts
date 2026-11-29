@@ -284,21 +284,25 @@ export class LocationsDomainService {
 
     return this.locationsRepository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'path',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      groups:
-        query.groupIdKey === 'locationRole' && roles.length > 0
-          ? LocationsDomainService.LOCATION_ROLE_GROUP_ORDER.filter((role) => roles.includes(role)).map((role) => ({
-              id: role,
-              name: LocationsDomainService.LOCATION_ROLE_LABELS[role],
-            }))
-          : undefined,
+      value: { default: 'id', allowed: { id: locations.id } },
+      label: { default: 'name', allowed: { name: locations.name } },
+      description: { default: 'path', allowed: { path: locations.path } },
+      groupId: {
+        default: null,
+        allowed: {
+          locationRole: {
+            value: locations.locationRole,
+            groups:
+              roles.length > 0
+                ? LocationsDomainService.LOCATION_ROLE_GROUP_ORDER.filter((role) => roles.includes(role)).map(
+                    (role) => ({ id: role, name: LocationsDomainService.LOCATION_ROLE_LABELS[role] }),
+                  )
+                : undefined,
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
       conditions: conditions.length > 0 ? conditions : undefined,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
     });
   }
 

@@ -4,16 +4,17 @@ import { formatCurrency } from '@vritti/quantum-ui/money';
 import {
   Select,
   type SelectedOption,
-  type SelectProps,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
   type SingleSelectOptionRenderProps,
+  selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { Check, Gift } from 'lucide-react';
 import type React from 'react';
-import { forwardRef } from 'react';
-import type { SupplierItemSelectFields } from '@/schemas/suppliers';
+import type { SupplierItemSelectFields, SupplierItemSelectSource } from '@/schemas/suppliers';
 
-export type SupplierItemSelectorParams = {
+export type SupplierItemInputs = {
   supplierId?: string;
   purchaseOrderId?: string;
   excludeOnGoodsReceiptId?: string;
@@ -22,23 +23,25 @@ export type SupplierItemSelectorParams = {
 const ADDITIONAL_KEYS =
   'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,allowDecimal,inventoryItemId,uomId,minOrderQuantity' as const;
 
-// A supplier item picker's option: the item and unit it sells, its minimum order and the price in force for it
 export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>;
 
-export type SupplierItemSelectorProps = DistributiveOmit<
-  SelectProps<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>,
-  'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
-> & {
-  params?: SupplierItemSelectorParams;
-};
+export type SupplierItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  SupplierItemSelectFields,
+  SupplierItemSelectSource,
+  TKeys,
+  typeof ADDITIONAL_KEYS,
+  TClearable
+> &
+  SupplierItemInputs;
 
-const FIELD_KEYS = {
-  valueKey: 'id',
-  labelKey: 'name',
-  descriptionKey: 'tracking',
-  groupIdKey: 'categoryId',
-  additionalKeys: ADDITIONAL_KEYS,
-} as const;
+// The query params for the inputs given — one supplier's items, those a purchase order or goods receipt lacks yet
+export function supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId }: SupplierItemInputs) {
+  return {
+    ...(supplierId ? { supplierId } : {}),
+    ...(purchaseOrderId ? { purchaseOrderId } : {}),
+    ...(excludeOnGoodsReceiptId ? { excludeOnGoodsReceiptId } : {}),
+  };
+}
 
 // The parts of an option the label and the row are built from; the price is absent when none is in force
 function optionParts(option: SupplierItemOption) {
@@ -53,14 +56,14 @@ function optionParts(option: SupplierItemOption) {
 }
 
 // The closed field's text: "Item (uom) · price"
-function defaultTransformLabel(_label: string, option: SupplierItemOption): string {
+function labelSupplierItem(_label: string, option: SupplierItemOption): string {
   const { name, uom, price } = optionParts(option);
   const item = uom ? `${name} (${uom})` : name;
   return price ? `${item} · ${price}` : item;
 }
 
-// Humanises the inventory_items.tracking enum served as the option description.
-function defaultTransformDescription(value: string): string {
+// Humanises the inventory_items.tracking enum served as the option description
+function describeTracking(value: string): string {
   switch (value) {
     case 'QUANTITY':
       return 'Quantity';
@@ -107,7 +110,7 @@ function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptio
               {uom}
             </Badge>
           )}
-          {option.description && <span>{defaultTransformDescription(option.description)}</span>}
+          {option.description && <span>{describeTracking(option.description)}</span>}
           {scheme && (
             <Badge variant="success" className="gap-1 px-1.5 py-0 text-xs">
               <Gift className="size-3" />
@@ -133,21 +136,38 @@ function SupplierItemOptionRow({ option, selected, onSelect }: SingleSelectOptio
   );
 }
 
-export const SupplierItemSelector = forwardRef<HTMLButtonElement, SupplierItemSelectorProps>(
-  ({ params, ...props }, ref) => (
-    <Select<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>
-      ref={ref}
+const DEFAULTS: SelectorDefaults<SupplierItemSelectFields, SupplierItemSelectSource, typeof ADDITIONAL_KEYS> = {
+  fieldKeys: {
+    valueKey: 'id',
+    labelKey: 'name',
+    descriptionKey: 'tracking',
+    groupIdKey: 'categoryId',
+    additionalKeys: ADDITIONAL_KEYS,
+  },
+  rendering: {
+    transformLabel: labelSupplierItem,
+    transformDescription: describeTracking,
+    renderOption: (rowProps) => <SupplierItemOptionRow {...rowProps} />,
+  },
+};
+
+// A supplier item picker, each option showing its unit, tracking, scheme and the price in force
+export function SupplierItemSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  supplierId,
+  purchaseOrderId,
+  excludeOnGoodsReceiptId,
+  fieldKeys,
+  ...props
+}: SupplierItemSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<SupplierItemSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierItemSelectSource, TClearable>
       label="Supplier Item"
       placeholder="Select supplier item"
       searchable
-      optionsEndpoint="commerce-api/select-api/supplier-items"
-      params={params}
-      transformLabel={defaultTransformLabel}
-      transformDescription={defaultTransformDescription}
-      renderOption={(rowProps) => <SupplierItemOptionRow {...rowProps} />}
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
-      fieldKeys={FIELD_KEYS}
+      optionsEndpoint="commerce-api/select-api/supplier-items"
+      params={supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId })}
     />
-  ),
-);
-SupplierItemSelector.displayName = 'SupplierItemSelector';
+  );
+}

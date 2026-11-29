@@ -16,7 +16,13 @@ import { locations } from './locations';
 import { partyBankAccounts, partyCommunications, partyRelationships, partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
-import { legalEntityIdColumn, organizationIdColumn, siteDocumentPolicies, siteIdColumn } from './workspace-scope';
+import {
+  legalEntityIdColumn,
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  siteDocumentPolicies,
+  siteIdColumn,
+} from './workspace-scope';
 
 export const supplierEnrollments = commerceSchema.table(
   'supplier_enrollments',
@@ -28,6 +34,7 @@ export const supplierEnrollments = commerceSchema.table(
       .notNull()
       .references(() => suppliers.id, { onDelete: 'cascade' }),
     siteId: siteIdColumn().notNull(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
     partyTaxRegistrationId: uuid('party_tax_registration_id'),
     partyBankAccountId: uuid('party_bank_account_id'),
     orderRelationshipId: uuid('order_relationship_id'),

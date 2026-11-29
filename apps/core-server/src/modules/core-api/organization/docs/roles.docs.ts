@@ -138,7 +138,11 @@ export function ApiSelectRoles() {
       required: true,
     }),
     ApiHeader({ name: 'x-org-id', description: 'Organization ID scoping the request', required: true }),
-    ApiQuery({ name: 'scope', description: 'Exact scope: ORG, LE, SITE_GROUP, or SITE', required: true }),
+    ApiQuery({
+      name: 'scope',
+      description: 'Exact scope: ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE',
+      required: true,
+    }),
     ApiQuery({
       name: 'siteId',
       description: "Target site ID (resolves the site's type for SITE scope)",
@@ -163,7 +167,11 @@ export function ApiRolesForTarget() {
       description: 'Ed25519 signature of the canonical request (base64)',
       required: true,
     }),
-    ApiQuery({ name: 'targetType', description: 'Target type: ORG, LE, SITE_GROUP, or SITE', required: true }),
+    ApiQuery({
+      name: 'targetType',
+      description: 'Target type: ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE',
+      required: true,
+    }),
     ApiQuery({ name: 'targetId', description: 'Target ID (required for SITE targets)', required: false }),
     ApiResponse({ status: 200, description: 'Roles retrieved successfully.' }),
     ApiResponse({ status: 400, description: 'Invalid target type.' }),

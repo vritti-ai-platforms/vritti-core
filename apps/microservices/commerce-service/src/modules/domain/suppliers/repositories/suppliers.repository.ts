@@ -14,7 +14,7 @@ import {
 } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   hasSupplierItem,
   type PartyIdentifierType,
@@ -59,10 +59,7 @@ export type SupplierSelectFilters = {
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
-  // With supplyingInventoryItemIds, keep only the suppliers the legal entity set up any of the items for
   onlySupplying?: boolean;
-  // The item the picker prices: the units each supplier sells it in read through additionalKeys as soldUomIds
-  pricedItemId?: string;
 };
 
 export type SupplierWithParty = Supplier & { partyName: string; defaultPaymentTermName: string };
@@ -96,13 +93,78 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     super(database, suppliers);
   }
 
-  // Paginated supplier options; activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item,
-  // enrolledAtSiteId those actively enrolled at the site; supplyingInventoryItemIds marks those set up for any of the
-  // items and, with onlySupplying, keeps only them
-  override findForSelect(config: FindForSelectConfig, options?: SupplierSelectFilters): Promise<SelectQueryResult> {
+  // Supplier options by the picker's filters, with the supplier's currencies, purchasing block and default payment term
+  findForSelectOptions(query: SelectPageOptions, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
+    return this.findForSelect({
+      ...this.supplierSelect(query, filters),
+      allowedAdditionals: this.supplierFields(filters),
+    });
+  }
+
+  // Supplier options for an item: the plain fields plus the units each supplier sells the item in, and its price today
+  // once the service computes it
+  findForPricedSelectOptions(
+    query: SelectPageOptions,
+    filters: SupplierSelectFilters & { pricedItemId: string },
+  ): Promise<SelectQueryResult> {
+    return this.findForSelect({
+      ...this.supplierSelect(query, filters),
+      allowedAdditionals: {
+        ...this.supplierFields(filters),
+        soldUomIds: {
+          value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
+          join: {
+            table: supplierSoldUoms,
+            on: and(
+              eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+              eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
+            ) as SQL,
+          },
+        },
+        itemPrice: computedAdditional<object | null>(),
+      },
+    });
+  }
+
+  // What every supplier picker lists by: the supplier's id, party name and currency, narrowed by the picker's filters
+  private supplierSelect(query: SelectPageOptions, filters: SupplierSelectFilters) {
+    return {
+      ...query,
+      value: { default: 'id', allowed: { id: suppliers.id } },
+      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      description: { default: null, allowed: { code: suppliers.code, currencyCode: suppliers.currencyCode } },
+      joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
+      conditions: this.supplierConditions(filters),
+      searchKeys: ['displayName', 'code'],
+      orderBy: { displayName: 'asc' as const },
+    };
+  }
+
+  // The fields every supplier picker may return
+  private supplierFields(filters: SupplierSelectFilters) {
+    const supplies = this.suppliesAnyItem(filters);
+    return {
+      code: suppliers.code,
+      currencyCode: suppliers.currencyCode,
+      currencyCodes: suppliers.currencyCodes,
+      purchasingBlocked: suppliers.purchasingBlocked,
+      paymentTermName: {
+        value: sql<string | null>`${paymentTermNames.paymentTermName}`,
+        join: {
+          table: paymentTermNames,
+          on: eq(paymentTermNames.paymentTermNameId, suppliers.defaultPaymentTermId),
+        },
+      },
+      suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
+    };
+  }
+
+  // activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item, enrolledAtSiteId those actively
+  // enrolled at the site, and onlySupplying those set up for any of supplyingInventoryItemIds
+  private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
-    if (options?.activeOnly) conditions.push(eq(suppliers.isActive, true));
-    if (options?.enrolledAtSiteId) {
+    if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
+    if (filters.enrolledAtSiteId) {
       conditions.push(
         exists(
           this.db
@@ -111,7 +173,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
             .where(
               and(
                 eq(supplierEnrollments.supplierId, suppliers.id),
-                eq(supplierEnrollments.siteId, options.enrolledAtSiteId),
+                eq(supplierEnrollments.siteId, filters.enrolledAtSiteId),
                 eq(supplierEnrollments.isActive, true),
                 eq(supplierEnrollments.isSupplierActive, true),
               ),
@@ -119,7 +181,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         ),
       );
     }
-    if (options?.inventoryItemId) {
+    if (filters.inventoryItemId) {
       conditions.push(
         exists(
           this.db
@@ -128,43 +190,22 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
             .where(
               and(
                 eq(supplierItems.supplierId, suppliers.id),
-                eq(supplierItems.inventoryItemId, options.inventoryItemId),
+                eq(supplierItems.inventoryItemId, filters.inventoryItemId),
               ),
             ),
         ),
       );
     }
-    const supplies =
-      options?.supplyingInventoryItemIds?.length && options.enrolledAtSiteId
-        ? hasSupplierItem(suppliers.id, options.supplyingInventoryItemIds)
-        : undefined;
-    if (supplies && options?.onlySupplying) conditions.push(supplies);
-    return super.findForSelect({
-      ...config,
-      joins: [
-        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        // The supplier's own default payment term, read through additionalKeys as paymentTermName
-        {
-          table: paymentTermNames,
-          on: eq(paymentTermNames.paymentTermNameId, suppliers.defaultPaymentTermId),
-          type: 'left',
-        },
-        ...(options?.pricedItemId
-          ? [
-              {
-                table: supplierSoldUoms,
-                on: and(
-                  eq(supplierSoldUoms.soldSupplierId, suppliers.id),
-                  eq(supplierSoldUoms.soldInventoryItemId, options.pricedItemId),
-                ) as SQL,
-                type: 'left' as const,
-              },
-            ]
-          : []),
-      ],
-      conditions,
-      additionalExpressions: supplies ? { suppliesItem: sql<boolean>`${supplies}` } : undefined,
-    });
+    const supplies = this.suppliesAnyItem(filters);
+    if (supplies && filters.onlySupplying) conditions.push(supplies);
+    return conditions;
+  }
+
+  // Whether the supplier was set up for any of the picker's items, at a site only
+  private suppliesAnyItem(filters: SupplierSelectFilters): SQL | undefined {
+    return filters.supplyingInventoryItemIds?.length && filters.enrolledAtSiteId
+      ? hasSupplierItem(suppliers.id, filters.supplyingInventoryItemIds)
+      : undefined;
   }
 
   // Returns paginated suppliers joined with their party display name, plus total count

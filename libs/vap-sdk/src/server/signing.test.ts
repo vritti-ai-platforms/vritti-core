@@ -40,7 +40,7 @@ describe('request canonical (pinned to api-sdk buildRequestCanonical)', () => {
   });
 
   it('keeps the workspace header order api-sdk uses', () => {
-    expect(WORKSPACE_HEADER_ORDER).toEqual(['x-site-id', 'x-sg-id', 'x-le-id', 'x-org-id']);
+    expect(WORKSPACE_HEADER_ORDER).toEqual(['x-site-id', 'x-po-id', 'x-sg-id', 'x-le-id', 'x-org-id']);
   });
 });
 

@@ -1,42 +1,41 @@
 import { formatCurrency } from '@vritti/quantum-ui/money';
-import { Select, type SelectedOption, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
-import type { PurchaseOrderItemSelectFields } from '@/schemas/purchase-orders';
+import {
+  Select,
+  type SelectedOption,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { PurchaseOrderItemSelectFields, PurchaseOrderItemSelectSource } from '@/schemas/purchase-orders';
 
 const ADDITIONAL_KEYS = 'symbol,inventoryItemId,uomId,unitPrice,currencyCode' as const;
 
-// A purchase order line picker's option: the line's item, unit and price
 export type PurchaseOrderItemOption = SelectedOption<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>;
 
-export type PurchaseOrderItemSelectorParams = {
+export type PurchaseOrderItemSelectorProps<
+  TKeys extends string = never,
+  TClearable extends boolean = false,
+> = SelectorProps<
+  PurchaseOrderItemSelectFields,
+  PurchaseOrderItemSelectSource,
+  TKeys,
+  typeof ADDITIONAL_KEYS,
+  TClearable
+> & {
   purchaseOrderId: string;
 };
 
-export type PurchaseOrderItemSelectorProps = DistributiveOmit<
-  SelectProps<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>,
-  'optionsEndpoint' | 'params' | 'fieldKeys' | 'options'
-> & {
-  params: PurchaseOrderItemSelectorParams;
-};
-
-const FIELD_KEYS = {
-  valueKey: 'id',
-  labelKey: 'name',
-  descriptionKey: 'tracking',
-  groupIdKey: 'categoryId',
-  additionalKeys: ADDITIONAL_KEYS,
-} as const;
-
-function defaultTransformLabel(label: string, option: PurchaseOrderItemOption): string {
+// The item name, then its price per order unit
+function labelLine(label: string, option: PurchaseOrderItemOption): string {
   const baseLabel = label.replace(/\s-\s[^-]+$/, '');
   const uom = option.additionals.symbol.trim();
   const unitPrice = formatCurrency(option.additionals.unitPrice, option.additionals.currencyCode);
   return uom ? `${baseLabel} - ${unitPrice}/${uom}` : `${baseLabel} - ${unitPrice}`;
 }
 
-// Humanises the `inventory_items.tracking` enum that the backend serves as the option description.
-function defaultTransformDescription(value: string): string {
+// Humanises the `inventory_items.tracking` enum that the backend serves as the option description
+function describeTracking(value: string): string {
   switch (value) {
     case 'QUANTITY':
       return 'Quantity';
@@ -51,20 +50,38 @@ function defaultTransformDescription(value: string): string {
   }
 }
 
-export const PurchaseOrderItemSelector = forwardRef<HTMLButtonElement, PurchaseOrderItemSelectorProps>(
-  ({ params, ...props }, ref) => (
-    <Select<PurchaseOrderItemSelectFields, typeof ADDITIONAL_KEYS>
-      ref={ref}
+const DEFAULTS: SelectorDefaults<PurchaseOrderItemSelectFields, PurchaseOrderItemSelectSource, typeof ADDITIONAL_KEYS> =
+  {
+    fieldKeys: {
+      valueKey: 'id',
+      labelKey: 'name',
+      descriptionKey: 'tracking',
+      groupIdKey: 'categoryId',
+      additionalKeys: ADDITIONAL_KEYS,
+    },
+    rendering: { transformLabel: labelLine, transformDescription: describeTracking },
+  };
+
+// A picker over one purchase order's lines, each labelled with its price per order unit
+export function PurchaseOrderItemSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  purchaseOrderId,
+  fieldKeys,
+  ...props
+}: PurchaseOrderItemSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<
+      PurchaseOrderItemSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      PurchaseOrderItemSelectSource,
+      TClearable
+    >
       label="Purchase Order Item"
       placeholder="Select item from purchase order"
       searchable
-      optionsEndpoint="commerce-api/select-api/purchase-order-items"
-      params={params}
-      transformLabel={defaultTransformLabel}
-      transformDescription={defaultTransformDescription}
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
-      fieldKeys={FIELD_KEYS}
+      optionsEndpoint="commerce-api/select-api/purchase-order-items"
+      params={{ purchaseOrderId }}
     />
-  ),
-);
-PurchaseOrderItemSelector.displayName = 'PurchaseOrderItemSelector';
+  );
+}

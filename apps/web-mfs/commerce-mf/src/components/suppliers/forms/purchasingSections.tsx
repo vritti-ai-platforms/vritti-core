@@ -6,12 +6,12 @@ import { RadioGroup, type RadioOption } from '@vritti/quantum-ui/RadioGroup';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type React from 'react';
-import { LocationRoleValues } from '@/schemas/locations';
+import { type LocationRole, LocationRoleValues } from '@/schemas/locations';
 import { PurchaseFlowStepValues, type PurchaseTypeOption } from '@/schemas/purchases';
 import { LocationSelector } from '@/selectors/location';
 import { UserSelector } from '@/selectors/user';
 
-const STORAGE_ROLES = `${LocationRoleValues.STORAGE},${LocationRoleValues.RESERVED_STORAGE}`;
+const STORAGE_ROLES: LocationRole[] = [LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE];
 
 interface PurchasingSectionsOptions {
   typeOptions: RadioOption[];
@@ -37,9 +37,6 @@ export function purchasingSections({
 }: PurchasingSectionsOptions): React.ReactElement {
   const approvalUnused = type && !type.steps.includes(PurchaseFlowStepValues.PURCHASE_ORDER);
   const tolerancesUnused = type && !type.steps.includes(PurchaseFlowStepValues.SUPPLIER_INVOICE);
-  const locationParams: Record<string, string> = siteId
-    ? { locationRoles: STORAGE_ROLES, atSiteId: siteId }
-    : { locationRoles: STORAGE_ROLES };
 
   return (
     <>
@@ -98,7 +95,8 @@ export function purchasingSections({
             name="quarantineLocationId"
             label="Quarantine Location"
             placeholder={siteId ? 'Select location' : 'Select a site first'}
-            params={locationParams}
+            roles={STORAGE_ROLES}
+            siteId={siteId}
             disabled={!siteId}
           />
         )}

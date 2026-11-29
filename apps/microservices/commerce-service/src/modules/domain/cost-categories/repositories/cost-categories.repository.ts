@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, ne } from '@vritti/api-sdk/drizzle-orm';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import {
+  type FindForSelectConfig,
+  type SelectAdditionalDefinitions,
+  type SelectQueryResultOf,
+} from '@vritti/api-sdk/select';
 import { type CostCategory, type CostCategoryKind, CostCategoryKindValues, costCategories } from '@/db/schema';
 
 @Injectable()
@@ -11,7 +15,10 @@ export class CostCategoriesDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // Paginated cost-category options for the selector dropdown; chargeOnly keeps the active ones that are not ITEM
-  findForSelect(config: FindForSelectConfig, options?: { chargeOnly?: boolean }): Promise<SelectQueryResult> {
+  findForSelect<const TAllowed extends SelectAdditionalDefinitions = Record<never, never>>(
+    config: FindForSelectConfig<TAllowed>,
+    options?: { chargeOnly?: boolean },
+  ): Promise<SelectQueryResultOf<TAllowed>> {
     return super.findForSelect({
       ...config,
       conditions: options?.chargeOnly

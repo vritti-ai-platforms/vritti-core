@@ -22,6 +22,10 @@ export interface SmsProviderData {
 
 export type SmsProvidersTableResponse = TableResponse<SmsProviderData>;
 
+export type SmsProviderSelectSource = 'id' | 'name';
+
+export type SmsProviderSelectFields = Pick<SmsProviderData, 'provider' | 'type' | 'senderId' | 'isActive'>;
+
 export interface CreateSmsProviderData {
   provider: SmsProviderCode;
   name: string;

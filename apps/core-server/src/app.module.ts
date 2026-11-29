@@ -14,7 +14,7 @@ import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import { createGraphqlFormatError } from '@vritti/api-sdk/filters';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
 import { getCorrelationContext, LoggerModule } from '@vritti/api-sdk/logger';
-import { NatsClientModule } from '@vritti/api-sdk/nats';
+import { encodeSiteContexts, NatsClientModule } from '@vritti/api-sdk/nats';
 import { RootModule } from '@vritti/api-sdk/root';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import * as schema from '@/db/schema';
@@ -24,6 +24,8 @@ import { LegalEntityContextModule } from '@/legal-entity-context/legal-entity-co
 import { LegalEntityContextResolverService } from '@/legal-entity-context/legal-entity-context-resolver.service';
 import { MediaApiModule } from '@/modules/core-api/media/media-api.module';
 import { OwnerNamesModule } from '@/owner-names/owner-names.module';
+import { PurchasingOrgContextModule } from '@/purchasing-org-context/purchasing-org-context.module';
+import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import { RbacModule } from '@/rbac/rbac.module';
 import { SecurityModule } from '@/security/security.module';
 import { SiteContextModule } from '@/site-context/site-context.module';
@@ -56,6 +58,7 @@ import { OrganizationDomainModule } from './modules/domain/organization/organiza
 import { PaymentGatewayConfigDomainModule } from './modules/domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutAccountDomainModule } from './modules/domain/payout-account/payout-account.module';
 import { PayoutChannelDomainModule } from './modules/domain/payout-channel/payout-channel.module';
+import { PurchasingOrganizationDomainModule } from './modules/domain/purchasing-organization/purchasing-organization.module';
 import { SessionDomainModule } from './modules/domain/session/session.module';
 import { SiteDomainModule } from './modules/domain/site/site.module';
 import { SiteGroupDomainModule } from './modules/domain/site-group/site-group.module';
@@ -161,10 +164,22 @@ const graphqlBaseOptions = {
           maxConnections: 10,
           applyRlsContext: async (client, ctx) => {
             // Narrow-context vars are empty when absent — RLS policies read them via nullif(..., '')
-            const r = ctx as { orgId?: string; siteId?: string; siteGroupId?: string; legalEntityId?: string };
+            const r = ctx as {
+              orgId?: string;
+              siteId?: string;
+              purchasingOrganizationId?: string;
+              siteGroupId?: string;
+              legalEntityId?: string;
+            };
             await client.query(
-              "SELECT set_config('app.org_id', $1, true), set_config('app.site_id', $2, true), set_config('app.site_group_id', $3, true), set_config('app.le_id', $4, true)",
-              [r.orgId ?? '', r.siteId ?? '', r.siteGroupId ?? '', r.legalEntityId ?? ''],
+              "SELECT set_config('app.org_id', $1, true), set_config('app.site_id', $2, true), set_config('app.purchasing_org_id', $3, true), set_config('app.site_group_id', $4, true), set_config('app.le_id', $5, true)",
+              [
+                r.orgId ?? '',
+                r.siteId ?? '',
+                r.purchasingOrganizationId ?? '',
+                r.siteGroupId ?? '',
+                r.legalEntityId ?? '',
+              ],
             );
           },
         };
@@ -202,10 +217,12 @@ const graphqlBaseOptions = {
               return (Array.isArray(value) ? value[0] : value) || requestService.getQueryParam(param);
             };
 
-            // Workspace context: SITE > SITE_GROUP > LE; none = ORG workspace
+            // Workspace context: SITE > PURCHASING_ORG > SITE_GROUP > LE; none = ORG workspace
             const applyContextHeaders = () => {
               const siteId = readContext('x-site-id', 'siteId');
               if (siteId) auth.siteId = siteId;
+              const purchasingOrganizationId = readContext('x-po-id', 'poId');
+              if (purchasingOrganizationId) auth.purchasingOrganizationId = purchasingOrganizationId;
               const siteGroupId = readContext('x-sg-id', 'sgId');
               if (siteGroupId) auth.siteGroupId = siteGroupId;
               const legalEntityId = readContext('x-le-id', 'leId');
@@ -267,6 +284,7 @@ const graphqlBaseOptions = {
     // Per-site context cache (timezone, currency, group chain)
     SiteContextModule,
     LegalEntityContextModule,
+    PurchasingOrgContextModule,
     OwnerNamesModule,
 
     // --- Domain modules (services + repositories only) ---
@@ -280,6 +298,7 @@ const graphqlBaseOptions = {
     PayoutChannelDomainModule,
     SiteDomainModule,
     SiteGroupDomainModule,
+    PurchasingOrganizationDomainModule,
     CatalogDomainModule,
     OrganizationDomainModule,
     UserDomainModule,
@@ -297,20 +316,22 @@ const graphqlBaseOptions = {
       }),
     }),
     // NATS client (gateway mode) — resolves the workspace context from request.auth (site context derives its LE, an
-    // LE context its currency)
+    // LE context its currency, a purchasing org its sites and the caller's purchasing groups)
     NatsClientModule.forRoot({
-      imports: [SiteContextModule, SiteGroupContextModule, LegalEntityContextModule],
+      imports: [SiteContextModule, SiteGroupContextModule, LegalEntityContextModule, PurchasingOrgContextModule],
       inject: [
         ConfigService,
         SiteContextResolverService,
         SiteGroupContextResolverService,
         LegalEntityContextResolverService,
+        PurchasingOrgContextResolverService,
       ],
       useFactory: (
         config: ConfigService,
         siteContextResolver: SiteContextResolverService,
         siteGroupContextResolver: SiteGroupContextResolverService,
         legalEntityContextResolver: LegalEntityContextResolverService,
+        purchasingOrgContextResolver: PurchasingOrgContextResolverService,
       ) => ({
         natsUrl: config.get<string>('NATS_URL'),
         services: [{ name: 'commerce' }, { name: 'communications' }, { name: 'payments' }],
@@ -326,7 +347,11 @@ const graphqlBaseOptions = {
               siteId: '',
               legalEntityId: '',
               siteGroupId: '',
+              purchasingOrgId: '',
+              purchasingOrgIds: '',
+              purchasingGroupIds: '',
               siteIds: '',
+              siteContexts: '',
               siteTimezone: '',
               leCurrencyCode: '',
             };
@@ -339,18 +364,55 @@ const graphqlBaseOptions = {
 
           const userId = auth.kind === 'session' ? auth.userId : auth.kind === 'app' ? auth.appId : '';
 
-          // A site workspace carries the full site context and derives its legal entity
+          // A site workspace carries the full site context, derives its legal entity and names the purchasing orgs it
+          // belongs to
           if (auth.siteId) {
             const siteContext = await siteContextResolver.resolve(auth.siteId);
+            const purchasingOrgIds = await purchasingOrgContextResolver.resolveSitePurchasingOrgIds(auth.siteId);
             return {
               orgId,
               userId,
               siteId: auth.siteId,
               legalEntityId: siteContext.legalEntityId,
               siteGroupId: '',
+              purchasingOrgId: '',
+              purchasingOrgIds: purchasingOrgIds.join(','),
+              purchasingGroupIds: '',
               siteIds: '',
+              siteContexts: encodeSiteContexts([
+                {
+                  siteId: auth.siteId,
+                  legalEntityId: siteContext.legalEntityId,
+                  currencyCode: siteContext.leCurrencyCode,
+                  timezone: siteContext.siteTimezone,
+                },
+              ]),
               siteTimezone: siteContext.siteTimezone,
               leCurrencyCode: siteContext.leCurrencyCode,
+            };
+          }
+
+          // A purchasing-org workspace carries its sites (as a site group does) with each site's context, and the
+          // purchasing groups the caller is limited to (empty = every group)
+          if (auth.purchasingOrganizationId) {
+            const siteContexts = await purchasingOrgContextResolver.resolveSiteContexts(auth.purchasingOrganizationId);
+            const purchasingGroupIds =
+              auth.kind === 'session'
+                ? await purchasingOrgContextResolver.resolveCallerGroupIds(auth.userId, auth.purchasingOrganizationId)
+                : [];
+            return {
+              orgId,
+              userId,
+              siteId: '',
+              legalEntityId: '',
+              siteGroupId: '',
+              purchasingOrgId: auth.purchasingOrganizationId,
+              purchasingOrgIds: '',
+              purchasingGroupIds: purchasingGroupIds.join(','),
+              siteIds: siteContexts.map((site) => site.siteId).join(','),
+              siteContexts: encodeSiteContexts(siteContexts),
+              siteTimezone: '',
+              leCurrencyCode: '',
             };
           }
 
@@ -358,16 +420,23 @@ const graphqlBaseOptions = {
           const legalEntityContext = auth.legalEntityId
             ? await legalEntityContextResolver.resolve(auth.legalEntityId)
             : undefined;
+          const legalEntityPurchasing = auth.legalEntityId
+            ? await purchasingOrgContextResolver.resolveLegalEntity(auth.legalEntityId)
+            : undefined;
 
-          // Group / LE / org workspaces pass their own context through, an LE its currency too; empty values are
-          // omitted from the headers
+          // Group / LE / org workspaces pass their own context through, an LE its currency, its sites' contexts and the
+          // purchasing orgs serving them too; empty values are omitted from the headers
           return {
             orgId,
             userId,
             siteId: '',
             legalEntityId: auth.legalEntityId ?? '',
             siteGroupId: auth.siteGroupId ?? '',
+            purchasingOrgId: '',
+            purchasingOrgIds: legalEntityPurchasing?.purchasingOrgIds.join(',') ?? '',
+            purchasingGroupIds: '',
             siteIds: siteIds.join(','),
+            siteContexts: legalEntityPurchasing ? encodeSiteContexts(legalEntityPurchasing.siteContexts) : '',
             siteTimezone: '',
             leCurrencyCode: legalEntityContext?.leCurrencyCode ?? '',
           };

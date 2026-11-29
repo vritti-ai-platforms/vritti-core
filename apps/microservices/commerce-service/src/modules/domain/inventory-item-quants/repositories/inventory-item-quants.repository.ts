@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   type DisplayUnitRatios,
   displayUnitRatios,
@@ -503,5 +504,71 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       quantValue: BigInt(r.quantValue as unknown as string),
       displayUnitRatios: r.displayUnitRatios,
     }));
+  }
+
+  // One item's quant options, each by its lot and location, searched by either
+  findForItemSelectOptions(page: SelectPageOptions, inventoryItemId: string) {
+    return this.findForSelect({
+      ...this.quantSelect(page),
+      label: { default: 'lotNumber', allowed: this.quantLabels() },
+      description: { default: 'pathBreadcrumb', allowed: this.quantDescriptions() },
+      where: { inventoryItemId },
+      conditions: page.search
+        ? [or(ilike(locations.name, `%${page.search}%`), ilike(inventoryItemLots.lotNumber, `%${page.search}%`)) as SQL]
+        : [],
+    });
+  }
+
+  // Every item's quant options, each by its item and lot, searched by either
+  findForSelectOptions(page: SelectPageOptions) {
+    return this.findForSelect({
+      ...this.quantSelect(page),
+      label: { default: 'name', allowed: this.quantLabels() },
+      description: { default: 'lotNumber', allowed: this.quantDescriptions() },
+      conditions: page.search
+        ? [
+            or(
+              ilike(inventoryItems.name, `%${page.search}%`),
+              ilike(inventoryItemLots.lotNumber, `%${page.search}%`),
+            ) as SQL,
+          ]
+        : [],
+    });
+  }
+
+  // What every quant picker lists by: the quant with its item, lot, location and the item's unit, newest first; the
+  // search is each mode's own
+  private quantSelect(page: SelectPageOptions) {
+    return {
+      ...page,
+      search: undefined,
+      value: { default: 'id', allowed: { id: inventoryItemQuants.id } },
+      allowedAdditionals: {
+        quantity: inventoryItemQuants.quantity,
+        symbol: uom.symbol,
+        pathBreadcrumb: locations.pathBreadcrumb,
+      },
+      orderBy: { createdAt: 'desc' as const },
+      joins: [
+        {
+          table: inventoryItems,
+          on: eq(inventoryItemQuants.inventoryItemId, inventoryItems.id),
+          type: 'inner' as const,
+        },
+        { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id), type: 'left' as const },
+        { table: locations, on: eq(inventoryItemQuants.locationId, locations.id), type: 'left' as const },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' as const },
+      ],
+    };
+  }
+
+  // The labels a quant picker may show
+  private quantLabels() {
+    return { lotNumber: inventoryItemLots.lotNumber, name: inventoryItems.name };
+  }
+
+  // The descriptions a quant picker may show
+  private quantDescriptions() {
+    return { pathBreadcrumb: locations.pathBreadcrumb, lotNumber: inventoryItemLots.lotNumber };
   }
 }

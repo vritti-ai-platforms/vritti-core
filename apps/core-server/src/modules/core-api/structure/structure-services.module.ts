@@ -1,10 +1,12 @@
 import { AppDomainModule } from '@domain/app/app.module';
 import { BankAccountDomainModule } from '@domain/bank-account/bank-account.module';
+import { CatalogDomainModule } from '@domain/catalog/catalog.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
 import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutAccountDomainModule } from '@domain/payout-account/payout-account.module';
 import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
+import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { SiteDomainModule } from '@domain/site/site.module';
 import { SiteGroupDomainModule } from '@domain/site-group/site-group.module';
 import { UserRoleDomainModule } from '@domain/user-role/user-role.module';
@@ -16,6 +18,7 @@ import { LegalEntityService } from './legal-entities/services/legal-entity-api.s
 import { PaymentGatewayConfigService } from './payment-gateway-configs/services/payment-gateway-config-api.service';
 import { PayoutAccountService } from './payout-accounts/services/payout-account-api.service';
 import { PayoutChannelService } from './payout-channels/services/payout-channel-api.service';
+import { PurchasingOrganizationService } from './purchasing-organizations/services/purchasing-organization-api.service';
 import { StructureService } from './root/services/structure-api.service';
 import { SiteGroupService } from './site-groups/services/site-group-api.service';
 import { SiteService } from './sites/services/site-api.service';
@@ -25,6 +28,7 @@ const services = [
   LegalEntityService,
   SiteService,
   SiteGroupService,
+  PurchasingOrganizationService,
   BankAccountService,
   PaymentGatewayConfigService,
   PayoutAccountService,
@@ -44,6 +48,8 @@ const services = [
     LegalEntityDomainModule,
     SiteDomainModule,
     SiteGroupDomainModule,
+    PurchasingOrganizationDomainModule,
+    CatalogDomainModule,
     OrganizationDomainModule,
     UserRoleDomainModule,
   ],

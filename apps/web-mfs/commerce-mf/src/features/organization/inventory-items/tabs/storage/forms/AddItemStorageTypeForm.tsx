@@ -39,7 +39,7 @@ export const AddItemStorageTypeForm: React.FC<AddItemStorageTypeFormProps> = ({
     <Form form={form} mutation={createMutation} resetOnSuccess onCancel={onCancel}>
       <StorageTypeSelector
         name="storageTypeId"
-        params={allowedStorageTypeIds.length > 0 ? { excludeIds: allowedStorageTypeIds.join(',') } : undefined}
+        excludeIds={allowedStorageTypeIds}
         description="Stock of this item may only be put away in locations of the allowed types."
       />
       <div className="grid grid-cols-2 gap-3">

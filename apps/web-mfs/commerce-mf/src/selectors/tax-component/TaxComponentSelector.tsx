@@ -1,25 +1,44 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { TaxComponentSelectSource } from '@/schemas/tax-components';
 
-export type TaxComponentSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+export type TaxComponentSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  TaxComponentSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
   country: string | undefined;
 };
 
-// Pre-configured Select over one country's tax components (id → name, code as description); inert until the country is known
-export const TaxComponentSelector = forwardRef<HTMLButtonElement, TaxComponentSelectorProps>(
-  ({ country, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, TaxComponentSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
+
+// A picker over one country's tax components, each described by its code; inert until the country is known
+export function TaxComponentSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  country,
+  fieldKeys,
+  ...props
+}: TaxComponentSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxComponentSelectSource, TClearable>
       label="Tax Component"
       placeholder={country ? 'Select tax component' : 'Select a country first'}
       searchable
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
       disabled={!country || props.disabled}
       optionsEndpoint={country ? 'commerce-api/select-api/tax-components' : undefined}
-      params={country ? { ...params, country } : undefined}
+      params={country ? { country } : undefined}
     />
-  ),
-);
-TaxComponentSelector.displayName = 'TaxComponentSelector';
+  );
+}

@@ -7,14 +7,15 @@ import {
   keysetSignature,
   type TableState,
 } from '@vritti/api-sdk/data-table';
-import { and, asc, desc, eq, isNotNull, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { inventoryItemUomConversions, purchaseOrderItems, supplierItems, uom, uomDimensions } from '@/db/schema';
+import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { uom } from '@/db/schema';
 import { UomDto } from '../dto/entity/uom.dto';
 import type { CreateUomDto } from '../dto/request/create-uom.dto';
+import { type UOM_SELECT_MODES, UomSelectModeValues } from '../dto/request/uom-select-query.dto';
 import type { UpdateUomDto } from '../dto/request/update-uom.dto';
 import { UomDomainRepository } from '../repositories/uom.repository';
 
@@ -183,90 +184,22 @@ export class UomDomainService {
     return entities.map((e) => UomDto.from(e, !referencedIds.has(e.id)));
   }
 
-  // Returns paginated UOM options for select dropdowns.
-  findForSelect(
-    query: SelectOptionsQueryDto,
-    options?: {
-      derivedOnly?: boolean;
-      baseOnly?: boolean;
-      dimensionId?: string;
-      inventoryItemId?: string;
-      supplierId?: string;
-      purchaseOrderId?: string;
-      // With inventoryItemId, only the units this supplier sells the item in
-      soldBySupplierId?: string;
-    },
-  ): Promise<SelectQueryResult> {
-    const conditions: SQL[] = [];
-    if (options?.derivedOnly) conditions.push(isNotNull(uom.baseUnitId));
-    if (options?.baseOnly) conditions.push(isNull(uom.baseUnitId));
-    if (options?.dimensionId) conditions.push(eq(uom.dimensionId, options.dimensionId));
-
-    if (options?.inventoryItemId && options?.supplierId && options?.purchaseOrderId) {
-      // Restrict to UOMs the supplier offers for this item, minus UOMs already on the PO for this item
-      conditions.push(sql`${uom.id} IN (
-        SELECT si.uom_id FROM ${supplierItems} si
-        WHERE si.supplier_id = ${options.supplierId}
-          AND si.inventory_item_id = ${options.inventoryItemId}
-          AND NOT EXISTS (
-            SELECT 1 FROM ${purchaseOrderItems} poi
-            WHERE poi.purchase_order_id = ${options.purchaseOrderId}
-              AND poi.inventory_item_id = ${options.inventoryItemId}
-              AND poi.uom_id = si.uom_id
-          )
-      )`);
-    } else if (options?.inventoryItemId && options?.supplierId) {
-      // Restrict to allowed UOMs for the item, excluding UOMs already linked to this supplier+item
-      conditions.push(sql`${uom.id} IN ${this.uomRepository.allowedUomIdsForItemSubquery(options.inventoryItemId)}`);
-      conditions.push(sql`${uom.id} NOT IN (
-        SELECT si.uom_id FROM ${supplierItems} si
-        WHERE si.supplier_id = ${options.supplierId}
-          AND si.inventory_item_id = ${options.inventoryItemId}
-      )`);
-    } else if (options?.inventoryItemId) {
-      conditions.push(sql`${uom.id} IN ${this.uomRepository.allowedUomIdsForItemSubquery(options.inventoryItemId)}`);
+  // Returns unit options in the request's mode: units lists the units by the picker's filters; itemUnits lists an item's
+  // units, each with its size against the item's primary unit
+  findForSelect(query: SelectModeQueryOf<typeof UOM_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case UomSelectModeValues.ITEM_UNITS:
+        return this.uomRepository.findForItemUnitSelectOptions(selectPageOptions(query), query.inventoryItemId);
+      default:
+        return this.uomRepository.findForSelectOptions(selectPageOptions(query), {
+          derivedOnly: query.derivedOnly,
+          baseOnly: query.baseOnly,
+          dimensionId: query.dimensionId,
+          inventoryItemId: query.inventoryItemId,
+          newForSupplierId: query.supplierId,
+          soldBySupplierId: query.soldBySupplierId,
+        });
     }
-    if (options?.inventoryItemId && options.soldBySupplierId) {
-      conditions.push(this.uomRepository.soldBySupplierCondition(options.soldBySupplierId, options.inventoryItemId));
-    }
-
-    const joins =
-      options?.inventoryItemId && !options?.supplierId
-        ? [
-            {
-              table: inventoryItemUomConversions,
-              on: and(
-                eq(inventoryItemUomConversions.uomId, uom.id),
-                eq(inventoryItemUomConversions.inventoryItemId, options.inventoryItemId),
-              ) as SQL,
-              type: 'left' as const,
-            },
-          ]
-        : undefined;
-
-    // COALESCE defaults null primaryUomQty/uomQty to 1 for the primary UOM (no conversion row in the LEFT JOIN)
-    const additionalExpressions =
-      options?.inventoryItemId && !options?.supplierId
-        ? {
-            primaryUomQty: sql<number>`COALESCE(${inventoryItemUomConversions.primaryUomQty}, 1)`,
-            uomQty: sql<number>`COALESCE(${inventoryItemUomConversions.uomQty}, 1)`,
-          }
-        : undefined;
-
-    return this.uomRepository.findForSelect({
-      ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      additionalExpressions,
-      groupIdKey: query.groupIdKey,
-      ...(query.groupIdKey === 'dimensionId' ? { groupTable: uomDimensions } : {}),
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
-      ...(joins && { joins }),
-      ...(conditions.length > 0 && { conditions }),
-    });
   }
 
   // Deletes a UOM by ID; throws ConflictException if referenced

@@ -2,9 +2,9 @@ import { CategoriesSelectQueryDto } from '@commerce/categories/dto/request/categ
 import { CostCategoriesSelectQueryDto } from '@commerce/cost-categories/dto/request/cost-categories-select-query.dto';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
-import { QuantsSelectQueryDto } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
+import { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
 import { SerialsSelectQueryDto } from '@commerce/inventory-item-serials/dto/request/serials-select-query.dto';
-import { InventoryItemsSelectQueryDto } from '@commerce/inventory-items/dto/request/inventory-items-select-query.dto';
+import { INVENTORY_ITEM_SELECT_MODES } from '@commerce/inventory-items/dto/request/inventory-items-select-query.dto';
 import { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
 import { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
@@ -14,17 +14,23 @@ import { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/reques
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
-import { SupplierEnrollmentSelectQueryDto } from '@commerce/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
+import { SUPPLIER_ENROLLMENT_SELECT_MODES } from '@commerce/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
 import { SupplierItemsSelectQueryDto } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
-import { SuppliersSelectQueryDto } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
+import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
-import { UomSelectQueryDto } from '@commerce/uom/dto/request/uom-select-query.dto';
+import { UOM_SELECT_MODES } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { Controller, Get, Logger, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
-import { SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import {
+  ApiSelectModes,
+  SelectModeQuery,
+  type SelectModeQueryOf,
+  SelectOptionsQueryDto,
+  type SelectQueryResult,
+} from '@vritti/api-sdk/select';
 import { SessionTypeValues } from '@/db/schema';
 import { LegalEntityId, SiteId } from '@/security/decorators';
 import {
@@ -62,7 +68,7 @@ import {
   ApiUomDimensionsSelect,
   ApiUomSelect,
 } from './docs/select-api.docs';
-import { InventoryItemMrpsSelectQueryDto } from './dto/inventory-item-mrps-select-query.dto';
+import { INVENTORY_ITEM_MRP_SELECT_MODES } from './dto/inventory-item-mrps-select-query.dto';
 import { OfferingVariantsSelectQueryDto } from './dto/offering-variants-select-query.dto';
 import { OfferingsSelectQueryDto } from './dto/offerings-select-query.dto';
 import { SelectApiGatewayService } from './services/select-api-gateway.service';
@@ -111,7 +117,10 @@ export class SelectApiController {
   // Returns an inventory item's MRP options for select dropdowns
   @Get('inventory-item-mrps')
   @ApiInventoryItemMrpsSelect()
-  selectInventoryItemMrps(@Query() query: InventoryItemMrpsSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(INVENTORY_ITEM_MRP_SELECT_MODES)
+  selectInventoryItemMrps(
+    @SelectModeQuery(INVENTORY_ITEM_MRP_SELECT_MODES) query: SelectModeQueryOf<typeof INVENTORY_ITEM_MRP_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/inventory-item-mrps');
     return this.service.selectInventoryItemMrps(query);
   }
@@ -119,7 +128,10 @@ export class SelectApiController {
   // Returns an inventory item's quant options for select dropdowns
   @Get('inventory-item-quants')
   @ApiInventoryItemQuantsSelect()
-  selectInventoryItemQuants(@Query() query: QuantsSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(QUANT_SELECT_MODES)
+  selectInventoryItemQuants(
+    @SelectModeQuery(QUANT_SELECT_MODES) query: SelectModeQueryOf<typeof QUANT_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/inventory-item-quants');
     return this.service.selectInventoryItemQuants(query);
   }
@@ -144,8 +156,9 @@ export class SelectApiController {
   // named
   @Get('inventory-items')
   @ApiInventoryItemsSelect()
+  @ApiSelectModes(INVENTORY_ITEM_SELECT_MODES)
   selectInventoryItems(
-    @Query() query: InventoryItemsSelectQueryDto,
+    @SelectModeQuery(INVENTORY_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     @SiteId() siteId: string | undefined,
     @LegalEntityId() legalEntityId: string | undefined,
   ): Promise<SelectQueryResult> {
@@ -270,7 +283,10 @@ export class SelectApiController {
   // Returns supplier options for select dropdowns, only those enrolled at one of the legal entity's sites when `enrolledAtSiteId` is given
   @Get('suppliers')
   @ApiSuppliersSelect()
-  selectSuppliers(@Query() query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(SUPPLIER_SELECT_MODES)
+  selectSuppliers(
+    @SelectModeQuery(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/suppliers');
     return this.service.selectSuppliers(query);
   }
@@ -278,7 +294,12 @@ export class SelectApiController {
   // Returns the options of the suppliers enrolled at the site for select dropdowns
   @Get('site-suppliers')
   @ApiSiteSuppliersSelect()
-  selectSiteSuppliers(@Query() query: SupplierEnrollmentSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(SUPPLIER_ENROLLMENT_SELECT_MODES)
+  selectSiteSuppliers(
+    @SelectModeQuery(SUPPLIER_ENROLLMENT_SELECT_MODES) query: SelectModeQueryOf<
+      typeof SUPPLIER_ENROLLMENT_SELECT_MODES
+    >,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/site-suppliers');
     return this.service.selectSiteSuppliers(query);
   }
@@ -376,7 +397,10 @@ export class SelectApiController {
   // Returns unit of measure options for select dropdowns
   @Get('uom')
   @ApiUomSelect()
-  selectUom(@Query() query: UomSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(UOM_SELECT_MODES)
+  selectUom(
+    @SelectModeQuery(UOM_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/uom');
     return this.service.selectUom(query);
   }

@@ -11,6 +11,7 @@ import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/s
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
 import { type LegalEntity, type SiteMetadata, type SiteType, sites } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
+import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
 import { SiteContextCacheService } from '@/site-context/site-context-cache.service';
@@ -37,6 +38,7 @@ export class SiteDomainService {
     private readonly eventEmitter: EventEmitter2,
     private readonly catalogService: CatalogDomainService,
     private readonly ownerNameCache: OwnerNameCacheService,
+    private readonly purchasingOrgContextCache: PurchasingOrgContextCacheService,
   ) {}
 
   // Creates a site after validating its links
@@ -70,6 +72,7 @@ export class SiteDomainService {
       sortOrder: dto.sortOrder ?? (await this.siteRepository.nextSortOrder(orgId, dto.legalEntityId)),
     });
 
+    await this.purchasingOrgContextCache.invalidateAll();
     this.logger.log(`Created site "${dto.name}" (${site.id})`);
     return SiteDto.from(site);
   }
@@ -205,6 +208,7 @@ export class SiteDomainService {
     if (legalEntityChanged) await this.compactSiblings(site.organizationId, site.legalEntityId);
 
     await this.siteContextCache.invalidate(id);
+    await this.purchasingOrgContextCache.invalidateAll();
     if (dto.name) await this.ownerNameCache.invalidate('site', id);
     if (code !== undefined) await this.ownerNameCache.invalidate('siteCode', id);
     this.eventEmitter.emit(AUTH_STATUS_EVENTS.SITE_UPDATED, new SiteUpdatedEvent(id));
@@ -264,6 +268,7 @@ export class SiteDomainService {
     await this.compactSiblings(organizationId, legalEntityId);
 
     await this.siteContextCache.invalidate(id);
+    await this.purchasingOrgContextCache.invalidateAll();
     this.logger.log(`Deleted site "${site.name}" (${id})`);
     return { success: true, message: 'Site deleted successfully.' };
   }

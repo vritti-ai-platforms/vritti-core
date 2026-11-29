@@ -1,19 +1,22 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import { type NoAdditionalKeys, type NoSelectFields, Select, type SelectorProps } from '@vritti/quantum-ui/Select';
 
-export type RepositorySelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type RepositorySelectorProps<TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  never,
+  never,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for git repository selection with async search; repositories are keyed by name
-export const RepositorySelector = forwardRef<HTMLButtonElement, RepositorySelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="Repository"
-    placeholder="Select repository"
-    searchable
-    optionsEndpoint="gitea-api/select-api/repositories"
-    fieldKeys={{ valueKey: 'name', labelKey: 'name' }}
-    {...props}
-  />
-));
-RepositorySelector.displayName = 'RepositorySelector';
+// A git repository picker with async search; the server builds the options keyed by name, so it takes no field keys
+export function RepositorySelector<TClearable extends boolean = false>(props: RepositorySelectorProps<TClearable>) {
+  return (
+    <Select<NoSelectFields, never, never, TClearable>
+      label="Repository"
+      placeholder="Select repository"
+      searchable
+      {...props}
+      optionsEndpoint="gitea-api/select-api/repositories"
+    />
+  );
+}

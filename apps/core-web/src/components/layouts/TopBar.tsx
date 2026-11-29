@@ -11,6 +11,7 @@ import {
   Landmark,
   type LucideIcon,
   Network,
+  ShoppingCart,
   Sparkles,
   Store,
   Warehouse,
@@ -41,6 +42,7 @@ import { UserMenu } from './UserMenu';
 const KIND_TILES: Record<WorkspaceKind, string> = {
   site: 'bg-success/10 text-success',
   group: 'bg-primary/10 text-primary',
+  purchasingOrg: 'bg-info/10 text-info',
   le: 'bg-warning/10 text-warning',
   org: 'bg-foreground/10 text-foreground',
 };
@@ -48,6 +50,7 @@ const KIND_TILES: Record<WorkspaceKind, string> = {
 const KIND_ICONS: Record<WorkspaceKind, LucideIcon> = {
   site: Store,
   group: Network,
+  purchasingOrg: ShoppingCart,
   le: Landmark,
   org: Building2,
 };
@@ -78,7 +81,7 @@ export const TopBar = () => {
   const logoImg = useLogo();
   const { org } = useAuth();
   const orgLogo = useOrgLogo();
-  const { workspace, sites, legalEntities, siteGroups } = usePermissionContext();
+  const { workspace, sites, legalEntities, siteGroups, purchasingOrganizations } = usePermissionContext();
 
   // Resolves the active workspace's display name + icon from the assigned structure
   const resolveWorkspace = (): { name: string; icon: LucideIcon } | null => {
@@ -91,6 +94,10 @@ export const TopBar = () => {
     if (workspace.kind === 'group') {
       const group = siteGroups.find((g) => g.id === workspace.id);
       return group ? { name: group.name, icon: KIND_ICONS.group } : null;
+    }
+    if (workspace.kind === 'purchasingOrg') {
+      const purchasingOrg = purchasingOrganizations.find((po) => po.id === workspace.id);
+      return purchasingOrg ? { name: purchasingOrg.name, icon: KIND_ICONS.purchasingOrg } : null;
     }
     const entity = legalEntities.find((le) => le.id === workspace.id);
     return entity ? { name: entity.name, icon: KIND_ICONS.le } : null;
@@ -106,6 +113,7 @@ export const TopBar = () => {
       (org?.id === id ? org.name : undefined) ??
       sites.find((s) => s.id === id)?.name ??
       siteGroups.find((g) => g.id === id)?.name ??
+      purchasingOrganizations.find((po) => po.id === id)?.name ??
       legalEntities.find((le) => le.id === id)?.name;
     const segments = pathname.split('/').filter(Boolean);
     const labels: Record<string, string> = {};
@@ -115,7 +123,7 @@ export const TopBar = () => {
       if (name) labels[`/${segments.slice(0, index + 1).join('/')}`] = name;
     });
     return labels;
-  }, [pathname, sites, siteGroups, legalEntities, org]);
+  }, [pathname, sites, siteGroups, purchasingOrganizations, legalEntities, org]);
 
   const renderWorkspaceIdentity = () => {
     if (!workspace || !identity) return undefined;

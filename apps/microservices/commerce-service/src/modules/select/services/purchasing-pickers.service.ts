@@ -1,18 +1,27 @@
+import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
+import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppliers.repository';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
-import type { SelectQueryResult } from '@vritti/api-sdk/select';
-import type { DisplayUnitRatios } from '@/db/schema';
-import {
-  type SiteStockDisplaySource,
-  toSiteStockDisplay,
-} from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
+import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { SupplierPickerPricesService } from '@/modules/site/purchasing-rules/services/supplier-picker-prices.service';
-import type { InventoryItemsSelectQueryDto } from '../dto/request/inventory-items-select-query.dto';
-import type { SuppliersSelectQueryDto } from '../dto/request/suppliers-select-query.dto';
+import {
+  type AtSiteInventoryItemsSelectQueryDto,
+  type ForSupplierInventoryItemsSelectQueryDto,
+  type INVENTORY_ITEM_SELECT_MODES,
+  InventoryItemSelectModeValues,
+  type InventoryItemsSelectQueryDto,
+} from '../dto/request/inventory-items-select-query.dto';
+import {
+  type PricedSuppliersSelectQueryDto,
+  SUPPLIER_SELECT_MODES,
+  SupplierSelectModeValues,
+  type SuppliersSelectQueryDto,
+} from '../dto/request/suppliers-select-query.dto';
 
 @Injectable()
 export class PurchasingPickersService {
@@ -24,85 +33,153 @@ export class PurchasingPickersService {
     private readonly supplierPickerPricesService: SupplierPickerPricesService,
   ) {}
 
-  // Returns inventory item options, leaving out those already on a purchase when one is named; with a site, only the items
-  // it carries with their stock there, and with a supplier too, those set up as its items marked and the others left out
-  // where the site's rules require supplier items
-  async findInventoryItems(
-    query: InventoryItemsSelectQueryDto,
+  // Returns inventory item options in the request's mode: plain lists the items with their unit; atSite lists a site's
+  // items with their stock there; forSupplier those too, marking the supplier's items and leaving out the ones the site's
+  // rules keep from it
+  findInventoryItems(
+    query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     leCurrencyCode: CurrencyCode,
   ): Promise<SelectQueryResult> {
-    const {
-      excludeOnSupplierId,
-      atSiteId,
-      notAtSiteId,
-      notOnPurchaseId,
-      stockStatus,
-      categoryIds,
-      supplierId,
-      ...page
-    } = query;
-    const result = await this.inventoryItemsService.findForSelect(page, {
-      excludeOnSupplierId,
-      notAtSiteId,
-      notOnPurchaseId,
-      categoryIds,
-      atSite: atSiteId ? { siteId: atSiteId, stockStatus, leCurrencyCode } : undefined,
-      supplier:
-        atSiteId && supplierId
-          ? { supplierId, siteRequires: await this.purchasingRulesService.requiresSupplierItems(atSiteId) }
-          : undefined,
-    });
-    if (!atSiteId) return result;
+    switch (query.mode) {
+      case InventoryItemSelectModeValues.AT_SITE:
+        return this.findSiteInventoryItems(query, leCurrencyCode);
+      case InventoryItemSelectModeValues.FOR_SUPPLIER:
+        return this.findSupplierSiteInventoryItems(query, leCurrencyCode);
+      default:
+        return this.findPlainInventoryItems(query);
+    }
+  }
 
-    // At a site each option's stock and levels also go out in the item's display unit, in place of the ratios
+  // Returns supplier options in the request's mode: plain lists them; priced lists them at a site for an item, each with
+  // the units it sells the item in and, when asked for, its price today for it in the picker's unit there
+  findSuppliers(query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case SupplierSelectModeValues.PRICED:
+        return this.findPricedSuppliers(query);
+      default:
+        return this.findPlainSuppliers(query);
+    }
+  }
+
+  // Lists the suppliers by the picker's filters
+  private async findPlainSuppliers(query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
+    return this.suppliersService.findForSelect(query, await this.supplierFilters(query));
+  }
+
+  // Lists the suppliers enrolled at the site for an item, adding each one's price today only when the picker asks for it
+  private async findPricedSuppliers(query: PricedSuppliersSelectQueryDto): Promise<SelectQueryResult> {
+    const filters = await this.supplierFilters(query);
+    const result = await this.suppliersService.findForPricedSelect(query, {
+      ...filters,
+      pricedItemId: query.pricedItemId,
+    });
+    if (!requestsAdditional(query, 'itemPrice')) return result;
+    return this.supplierPickerPricesService.withItemPrice(
+      result,
+      query.pricedItemId,
+      query.pricedUomId,
+      query.enrolledAtSiteId,
+    );
+  }
+
+  // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether
+  // only those suppliers stay
+  private async supplierFilters(
+    query: SuppliersSelectQueryDto | PricedSuppliersSelectQueryDto,
+  ): Promise<SupplierSelectFilters> {
+    const picker = query.enrolledAtSiteId
+      ? await this.purchasingRulesService.findSupplierPicker(query.enrolledAtSiteId, {
+          supplyingInventoryItemIds: query.supplyingInventoryItemIds,
+          forPurchaseId: query.forPurchaseId,
+          onlySupplying: query.onlySupplying,
+        })
+      : undefined;
+    return {
+      activeOnly: query.activeOnly,
+      inventoryItemId: query.inventoryItemId,
+      enrolledAtSiteId: query.enrolledAtSiteId,
+      supplyingInventoryItemIds: picker?.itemIds,
+      onlySupplying: picker?.onlySupplying,
+    };
+  }
+
+  // Lists the items with their unit, leaving out those a site carries or a supplier has in every unit when named
+  private findPlainInventoryItems(query: InventoryItemsSelectQueryDto): Promise<SelectQueryResult> {
+    return this.inventoryItemsService.findForSelect(query, {
+      excludeOnSupplierId: query.excludeOnSupplierId,
+      notAtSiteId: query.notAtSiteId,
+    });
+  }
+
+  // Lists a site's items with their stock there, leaving out those already on a purchase when one is named
+  private async findSiteInventoryItems(
+    query: AtSiteInventoryItemsSelectQueryDto,
+    leCurrencyCode: CurrencyCode,
+  ): Promise<SelectQueryResult> {
+    const result = await this.inventoryItemsService.findForSiteSelect(
+      query,
+      {
+        siteId: query.atSiteId,
+        stockStatus: query.stockStatus,
+        categoryIds: query.categoryIds,
+        notOnPurchaseId: query.notOnPurchaseId,
+      },
+      leCurrencyCode,
+    );
+    return this.withStockDisplay(query, result);
+  }
+
+  // Lists a site's items for a supplier, as far as the site's rules let it supply them, with their stock there
+  private async findSupplierSiteInventoryItems(
+    query: ForSupplierInventoryItemsSelectQueryDto,
+    leCurrencyCode: CurrencyCode,
+  ): Promise<SelectQueryResult> {
+    const result = await this.inventoryItemsService.findForSupplierSiteSelect(
+      query,
+      {
+        siteId: query.atSiteId,
+        stockStatus: query.stockStatus,
+        categoryIds: query.categoryIds,
+        supplierId: query.supplierId,
+        siteRequires: await this.purchasingRulesService.requiresSupplierItems(query.atSiteId),
+      },
+      leCurrencyCode,
+    );
+    return this.withStockDisplay(query, result);
+  }
+
+  // Adds display when asked for: the stock and its levels in the item's display unit, worked out from the ratios and the
+  // stock the select fetched for it
+  private withStockDisplay(
+    query: AtSiteInventoryItemsSelectQueryDto | ForSupplierInventoryItemsSelectQueryDto,
+    result: SiteInventoryItemSelectResult,
+  ): SelectQueryResult {
+    if (!requestsAdditional(query, 'display')) return result;
     return {
       ...result,
       options: result.options.map((option) => {
-        const { displayUnitRatios, ...additionals } = option.additionals ?? {};
+        const additionals = option.additionals ?? {};
+        const { displayUnitRatios } = additionals;
+        if (!displayUnitRatios) return option;
+        const stock = {
+          onHand: additionals.onHand ?? null,
+          safetyStock: additionals.safetyStock ?? null,
+          reorderPoint: additionals.reorderPoint ?? null,
+          maxStock: additionals.maxStock ?? null,
+          locations: additionals.locations,
+          onPoPrimaryQty: additionals.onPoPrimaryQty ?? 0,
+          requestedPrimaryQty: additionals.requestedPrimaryQty ?? 0,
+        };
         return {
           ...option,
           additionals: {
             ...additionals,
-            display: toSiteStockDisplay(additionals as SiteStockDisplaySource, (qty) =>
-              this.uomConversionsService.toDisplayUomQuantity(qty, displayUnitRatios as DisplayUnitRatios),
+            display: toSiteStockDisplay(stock, (qty) =>
+              this.uomConversionsService.toDisplayUomQuantity(qty, displayUnitRatios),
             ),
           },
         };
       }),
     };
-  }
-
-  // Returns supplier options, only those enrolled at a site with enrolledAtSiteId; there, those set up for the picker's
-  // items are marked and only they are kept where asked or where the site's rules require it; with pricedItemId each
-  // carries the units it sells that item in, and with pricedUomId too its price today for it in that unit at the site
-  async findSuppliers(query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
-    const {
-      activeOnly,
-      inventoryItemId,
-      enrolledAtSiteId,
-      supplyingInventoryItemIds,
-      forPurchaseId,
-      onlySupplying,
-      pricedItemId,
-      pricedUomId,
-      ...page
-    } = query;
-    const picker = enrolledAtSiteId
-      ? await this.purchasingRulesService.findSupplierPicker(enrolledAtSiteId, {
-          supplyingInventoryItemIds,
-          forPurchaseId,
-          onlySupplying,
-        })
-      : undefined;
-    const result = await this.suppliersService.findForSelect(page, {
-      activeOnly,
-      inventoryItemId,
-      enrolledAtSiteId,
-      supplyingInventoryItemIds: picker?.itemIds,
-      onlySupplying: picker?.onlySupplying,
-      pricedItemId,
-    });
-    if (!pricedItemId || !pricedUomId || !enrolledAtSiteId) return result;
-    return this.supplierPickerPricesService.withItemPrice(result, pricedItemId, pricedUomId, enrolledAtSiteId);
   }
 }

@@ -11,7 +11,6 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierQuotationAuthoring } from '@/components/suppliers/bindings';
-import { supplierItemsRequired } from '@/schemas/inventory-items';
 import {
   type AddSupplierQuotationItemFormData,
   addSupplierQuotationItemSchema,
@@ -79,24 +78,39 @@ export const QuotationItemDialog: React.FC<QuotationItemDialogProps> = ({
     taxInclusive: data.taxInclusive,
   });
 
+  // A newly picked item starts without a unit, offering only the supplier's units where the site requires supplier items
+  const handleItemPick = (supplierUnitsRequired: boolean) => {
+    if (item) return;
+    form.resetField('uomId');
+    setUnitLabel(undefined);
+    setSupplierUnitsOnly(supplierUnitsRequired);
+  };
+
   const body = (
     <>
       <div className="flex flex-col gap-6">
         <FormSection title="Item">
           <div className="col-span-2">
-            <InventoryItemSelector
-              name="inventoryItemId"
-              label="Item"
-              placeholder="Select item"
-              disabled={!!item}
-              {...(siteId ? { atSiteId: siteId, supplierId } : {})}
-              onOptionSelect={(option) => {
-                if (item) return;
-                form.resetField('uomId');
-                setUnitLabel(undefined);
-                setSupplierUnitsOnly(supplierItemsRequired(option?.additionals));
-              }}
-            />
+            {siteId ? (
+              <InventoryItemSelector
+                name="inventoryItemId"
+                label="Item"
+                placeholder="Select item"
+                disabled={!!item}
+                mode="forSupplier"
+                siteId={siteId}
+                supplierId={supplierId}
+                onOptionSelect={(option) => handleItemPick(option?.additionals.supplierItemsRequired === true)}
+              />
+            ) : (
+              <InventoryItemSelector
+                name="inventoryItemId"
+                label="Item"
+                placeholder="Select item"
+                disabled={!!item}
+                onOptionSelect={() => handleItemPick(false)}
+              />
+            )}
           </div>
           <UomSelector
             name="uomId"

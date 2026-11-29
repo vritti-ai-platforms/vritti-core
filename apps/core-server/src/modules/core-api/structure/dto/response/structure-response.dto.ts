@@ -1,5 +1,7 @@
 import { TaxRegistrationResponseDto } from '@commerce/tax-registrations/dto/response/tax-registration-response.dto';
 import { LegalEntityDto } from '@domain/legal-entity/dto/entity/legal-entity.dto';
+import { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization.dto';
+import { PurchasingOrganizationMembershipDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-membership.dto';
 import { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteGroupDto } from '@domain/site-group/dto/entity/site-group.dto';
 import { ApiProperty } from '@nestjs/swagger';
@@ -28,6 +30,15 @@ export class StructureResponseDto {
   @ApiProperty({ type: [SiteGroupDto] })
   siteGroups: SiteGroupDto[];
 
+  @ApiProperty({ type: [PurchasingOrganizationDto] })
+  purchasingOrganizations: PurchasingOrganizationDto[];
+
+  @ApiProperty({
+    type: [PurchasingOrganizationMembershipDto],
+    description: 'Which sites each purchasing organization buys for',
+  })
+  purchasingOrganizationSites: PurchasingOrganizationMembershipDto[];
+
   @ApiProperty({ type: [SiteDto] })
   sites: SiteDto[];
 
@@ -37,6 +48,8 @@ export class StructureResponseDto {
     legalEntities: LegalEntityDto[],
     taxRegistrations: TaxRegistrationResponseDto[],
     siteGroups: SiteGroupDto[],
+    purchasingOrganizations: PurchasingOrganizationDto[],
+    purchasingOrganizationSites: PurchasingOrganizationMembershipDto[],
     sites: SiteDto[],
   ): StructureResponseDto {
     const dto = new StructureResponseDto();
@@ -44,6 +57,8 @@ export class StructureResponseDto {
     dto.legalEntities = legalEntities;
     dto.taxRegistrations = taxRegistrations;
     dto.siteGroups = siteGroups;
+    dto.purchasingOrganizations = purchasingOrganizations;
+    dto.purchasingOrganizationSites = purchasingOrganizationSites;
     dto.sites = sites;
     return dto;
   }

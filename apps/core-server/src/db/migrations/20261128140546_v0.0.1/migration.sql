@@ -1,0 +1,1 @@
+ALTER TABLE "core"."site_groups" DROP COLUMN "color";

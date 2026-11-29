@@ -1,9 +1,7 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import type { SelectFilterProps } from '@vritti/quantum-ui/Select';
+import type { SelectorFilterComponent } from '@vritti/quantum-ui/Select';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import type { AxiosError } from 'axios';
-import type { ComponentType } from 'react';
 import type {
   CreateDirectReceiptPayload,
   CreatedDirectReceipt,
@@ -93,9 +91,7 @@ export interface PurchaseQuotationLink {
 export type PurchaseQuotationPath = (quotation: PurchaseQuotationLink) => string;
 
 export type PurchaseSupplierSelector = SupplierPicker;
-export type PurchaseSupplierFilter = ComponentType<
-  DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }
->;
+export type PurchaseSupplierFilter = SelectorFilterComponent;
 
 type Mutation<TData, TVars> = (
   options?: Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>,

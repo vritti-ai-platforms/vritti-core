@@ -69,7 +69,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
             description="Only the sites that do not carry this item yet."
             contentClassName="block"
           >
-            <SiteSelector name="siteId" params={{ notCarrying: inventoryItemId }} />
+            <SiteSelector name="siteId" notCarryingItemId={inventoryItemId} />
           </FormSection>
         )}
         {replenishmentSections({

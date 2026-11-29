@@ -28,7 +28,7 @@ export const billingBinding: SupplierBillingBinding = {
   // The supplier route is `<supplier>`, so an invoice's page is `billing/<number~id>` below it
   invoicePath: (invoice) => `billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   listPath: '../..',
-  SupplierSelector: EnrolledSiteSupplierSelector,
+  SupplierSelector: EnrolledSiteSupplierSelector<never>,
   useCreateInvoice: useCreateSupplierBilling,
   useSupplierBillingCounts,
   useUpdateInvoice: useUpdateSupplierBilling,

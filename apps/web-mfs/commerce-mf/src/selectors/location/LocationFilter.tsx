@@ -1,20 +1,37 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { LocationSelectSource } from '@/schemas/locations';
 
-export type LocationFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+export type LocationFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  LocationSelectSource,
+  TKeys
+>;
 
-export const LocationFilter = Object.assign(
-  forwardRef<HTMLButtonElement, LocationFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, LocationSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
+};
+
+// A filter by location with async search
+export function LocationFilter<TKeys extends string = never>({ fieldKeys, ...props }: LocationFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, LocationSelectSource>
       name="locationId"
       label="Location"
       placeholder="Select location"
-      optionsEndpoint="commerce-api/select-api/locations"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/locations"
     />
-  )),
-  { displayName: 'LocationFilter', defaultLabel: 'Location', defaultName: 'locationId' },
-);
+  );
+}
+LocationFilter.displayName = 'LocationFilter';
+LocationFilter.defaultLabel = 'Location';
+LocationFilter.defaultName = 'locationId';

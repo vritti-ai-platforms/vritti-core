@@ -18,6 +18,7 @@ export type RoleWithCanDelete = Role & { assignedUserCount: number; canDelete: b
 export interface RolesByScope {
   ORG: RoleWithCanDelete[];
   LE: RoleWithCanDelete[];
+  PURCHASING_ORG: RoleWithCanDelete[];
   SITE_GROUP: RoleWithCanDelete[];
   SITE: Record<SiteType, RoleWithCanDelete[]>;
 }
@@ -64,6 +65,7 @@ export class RoleDomainService {
     const result: RolesByScope = {
       ORG: [],
       LE: [],
+      PURCHASING_ORG: [],
       SITE_GROUP: [],
       SITE: { OUTLET: [], WAREHOUSE: [], PRODUCTION: [] },
     };
@@ -204,13 +206,13 @@ export class RoleDomainService {
     return roles.filter((role) => templateAssignableAtSite(templates[role.code], site.type));
   }
 
-  // Returns the org's roles assignable at a target — templates scoped to the target's type plus SITE-scoped templates (any site type); custom/unknown roles always pass
+  // Returns the org's roles assignable at a target — templates scoped to the target's type plus SITE-scoped templates (any site type); a purchasing organization takes only PURCHASING_ORG templates; custom/unknown roles always pass
   async findForTarget(orgId: string, targetType: string, targetId?: string): Promise<Role[]> {
-    const scopes: ScopeType[] = ['ORG', 'LE', 'SITE_GROUP', 'SITE'];
+    const scopes: ScopeType[] = ['ORG', 'LE', 'PURCHASING_ORG', 'SITE_GROUP', 'SITE'];
     if (!scopes.includes(targetType as ScopeType)) {
       throw new BadRequestException({
         label: 'Invalid Target Type',
-        detail: 'targetType must be one of ORG, LE, SITE_GROUP, or SITE.',
+        detail: 'targetType must be one of ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE.',
       });
     }
 
@@ -230,7 +232,10 @@ export class RoleDomainService {
 
     return roles.filter((role) => {
       const template = templates[role.code];
-      return !template || template.scope === targetType || template.scope === 'SITE';
+      if (!template) return true;
+      // A purchasing organization is not a container of sites, so site roles do not apply there
+      if (targetType === 'PURCHASING_ORG') return template.scope === 'PURCHASING_ORG';
+      return template.scope === targetType || template.scope === 'SITE';
     });
   }
 

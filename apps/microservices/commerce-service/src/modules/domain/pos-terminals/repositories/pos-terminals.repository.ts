@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { asc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { locations, type PosTerminal, posTerminals } from '@/db/schema';
 
 @Injectable()
@@ -18,11 +17,6 @@ export class PosTerminalsDomainRepository extends PrimaryBaseRepository<typeof p
       .from(posTerminals)
       .where(eq(posTerminals.isActive, true))
       .orderBy(asc(posTerminals.name));
-  }
-
-  // Returns paginated POS terminal options for select dropdowns
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Returns paginated POS terminals with storage location name for table display

@@ -68,10 +68,16 @@ export interface AssignedSiteGroup {
   parentId: string | null;
 }
 
+export interface AssignedPurchasingOrg {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface AssignedRole {
   roleCode: string;
   roleName: string;
-  targetType: 'SITE' | 'SITE_GROUP' | 'LE' | 'ORG';
+  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   targetId: string | null;
 }
 
@@ -79,6 +85,7 @@ export interface AssignedStructure {
   sites: AssignedSite[];
   legalEntities: AssignedLegalEntity[];
   siteGroups: AssignedSiteGroup[];
+  purchasingOrganizations: AssignedPurchasingOrg[];
   assignments: AssignedRole[];
 }
 
@@ -86,6 +93,7 @@ export interface AssignedStructure {
 const SCOPE_CODE_PREFIX: Record<ScopeType, string> = {
   ORG: 'org',
   LE: 'le',
+  PURCHASING_ORG: 'purchasing-org',
   SITE_GROUP: 'site-group',
   SITE: 'site',
 };
@@ -204,6 +212,16 @@ export class UserPermissionsDomainService {
           locks: group.featureLocks ?? undefined,
         };
       }
+      case 'PURCHASING_ORG': {
+        const purchasingOrganization = await this.userRoleAssignmentRepository.findPurchasingOrganizationById(ctx.id);
+        if (!purchasingOrganization) {
+          throw new ForbiddenException('Purchasing organization not found in this organization.');
+        }
+        return {
+          org: await this.organizationRepository.findById(purchasingOrganization.organizationId),
+          locks: purchasingOrganization.featureLocks ?? undefined,
+        };
+      }
       case 'LE': {
         const legalEntity = await this.siteRepository.findLegalEntityById(ctx.id);
         if (!legalEntity) throw new ForbiddenException('Legal entity not found in this organization.');
@@ -252,6 +270,8 @@ export class UserPermissionsDomainService {
         return this.getPermissions(userId, ctx.id, '', platform, availableServices);
       case 'SITE_GROUP':
         return this.getSiteGroupPermissions(userId, ctx.id, platform, availableServices);
+      case 'PURCHASING_ORG':
+        return this.getPurchasingOrgPermissions(userId, ctx.id, platform, availableServices);
       case 'LE':
         return this.getLegalEntityPermissions(userId, ctx.id, platform, availableServices);
       case 'ORG':
@@ -295,12 +315,15 @@ export class UserPermissionsDomainService {
   // Resolves the user's accessible structure — sites plus the legal entities and site groups they touch
   async getAssignedStructure(userId: string, orgId: string): Promise<AssignedStructure> {
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
-    if (grants.length === 0) return { sites: [], legalEntities: [], siteGroups: [], assignments: [] };
+    if (grants.length === 0) {
+      return { sites: [], legalEntities: [], siteGroups: [], purchasingOrganizations: [], assignments: [] };
+    }
 
-    const [sites, groups, entities, snapshot, org] = await Promise.all([
+    const [sites, groups, entities, purchasingOrganizations, snapshot, org] = await Promise.all([
       this.siteRepository.findByOrg(orgId),
       this.siteRepository.findGroupsByOrg(orgId),
       this.siteRepository.findLegalEntitiesByOrg(orgId),
+      this.userRoleAssignmentRepository.findPurchasingOrganizationsByOrg(orgId),
       this.catalogService.getActiveSnapshot(),
       this.organizationRepository.findById(orgId),
     ]);
@@ -353,11 +376,23 @@ export class UserPermissionsDomainService {
     for (const site of assigned) addGroupChain(site.groupId);
     for (const grant of grants) addGroupChain(grant.siteGroupId);
 
+    // Relevant purchasing organizations = direct purchasing-org grants, or every active one under an org-wide grant
+    const hasOrgWideGrant = grants.some((grant) => this.isOrgWide(grant));
+    const purchasingOrgIds = new Set(grants.flatMap((grant) => grant.purchasingOrganizationId ?? []));
+
     const assignments: AssignedRole[] = grants.map((grant) => ({
       roleCode: grant.code,
       roleName: grant.name,
-      targetType: grant.siteId ? 'SITE' : grant.siteGroupId ? 'SITE_GROUP' : grant.legalEntityId ? 'LE' : 'ORG',
-      targetId: grant.siteId ?? grant.siteGroupId ?? grant.legalEntityId ?? null,
+      targetType: grant.siteId
+        ? 'SITE'
+        : grant.siteGroupId
+          ? 'SITE_GROUP'
+          : grant.purchasingOrganizationId
+            ? 'PURCHASING_ORG'
+            : grant.legalEntityId
+              ? 'LE'
+              : 'ORG',
+      targetId: grant.siteId ?? grant.siteGroupId ?? grant.purchasingOrganizationId ?? grant.legalEntityId ?? null,
     }));
 
     return {
@@ -377,6 +412,9 @@ export class UserPermissionsDomainService {
       siteGroups: groups
         .filter((g) => groupIds.has(g.id))
         .map((g) => ({ id: g.id, name: g.name, code: g.code, parentId: g.parentId })),
+      purchasingOrganizations: purchasingOrganizations
+        .filter((po) => po.isActive && (hasOrgWideGrant || purchasingOrgIds.has(po.id)))
+        .map((po) => ({ id: po.id, name: po.name, code: po.code })),
     };
   }
 
@@ -455,6 +493,39 @@ export class UserPermissionsDomainService {
     );
   }
 
+  // Resolves PURCHASING_ORG-scoped features for a user at a purchasing organization: direct grant > org-wide
+  private async getPurchasingOrgPermissions(
+    userId: string,
+    purchasingOrganizationId: string,
+    platform: ClientPlatform,
+    availableServices?: ServiceCode[],
+  ): Promise<{ features: PermissionFeature[] }> {
+    const purchasingOrganization =
+      await this.userRoleAssignmentRepository.findPurchasingOrganizationById(purchasingOrganizationId);
+    if (!purchasingOrganization) {
+      throw new ForbiddenException('Purchasing organization not found in this organization.');
+    }
+
+    const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
+    const applicable = this.selectNearestChainGrants(
+      grants,
+      [purchasingOrganizationId],
+      (g) => g.purchasingOrganizationId,
+    );
+
+    return this.resolveScopedFeatures(
+      userId,
+      purchasingOrganization.organizationId,
+      applicable,
+      purchasingOrganization.featureLocks ?? undefined,
+      'PURCHASING_ORG',
+      platform,
+      `purchasing organization ${purchasingOrganizationId}`,
+      undefined,
+      availableServices,
+    );
+  }
+
   // Resolves LE-scoped features for a user at a legal entity: direct grant > nearest ancestor LE > org-wide
   private async getLegalEntityPermissions(
     userId: string,
@@ -495,7 +566,7 @@ export class UserPermissionsDomainService {
     if (!org) throw new ForbiddenException('Organization not found.');
 
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
-    const applicable = grants.filter((g) => !g.siteId && !g.siteGroupId && !g.legalEntityId);
+    const applicable = grants.filter((g) => this.isOrgWide(g));
 
     return this.resolveScopedFeatures(
       userId,
@@ -557,7 +628,7 @@ export class UserPermissionsDomainService {
       const atNode = grants.filter((g) => targetOf(g) === id);
       if (atNode.length) return atNode;
     }
-    return grants.filter((g) => !g.siteId && !g.siteGroupId && !g.legalEntityId);
+    return grants.filter((g) => this.isOrgWide(g));
   }
 
   // Drops grants whose SITE-scoped template targets a different site type; unknown/custom templates always pass
@@ -591,7 +662,12 @@ export class UserPermissionsDomainService {
       if (atLe.length) return atLe;
     }
 
-    return grants.filter((g) => !g.siteId && !g.siteGroupId && !g.legalEntityId);
+    return grants.filter((g) => this.isOrgWide(g));
+  }
+
+  // Whether an assignment targets no site, site group, legal entity or purchasing organization — an org-wide role
+  private isOrgWide(grant: AssignmentRoleGrants): boolean {
+    return !grant.siteId && !grant.siteGroupId && !grant.legalEntityId && !grant.purchasingOrganizationId;
   }
 
   // Walks a site's group chain (group + ancestors, nearest first) from a preloaded parent map

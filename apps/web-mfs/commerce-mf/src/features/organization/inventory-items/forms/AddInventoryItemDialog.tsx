@@ -60,11 +60,6 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
             <Select name="type" label="Type" placeholder="Select type" options={inventoryItemTypeOptions} />
             <CategorySelector
               name="categoryId"
-              fieldKeys={{
-                valueKey: 'id',
-                labelKey: 'name',
-                descriptionKey: 'path',
-              }}
               onOptionSelect={(option) => {
                 const defaultTaxClassId = option?.additionals.defaultTaxClassId;
                 if (defaultTaxClassId && !form.getFieldState('taxClassId').isDirty) {

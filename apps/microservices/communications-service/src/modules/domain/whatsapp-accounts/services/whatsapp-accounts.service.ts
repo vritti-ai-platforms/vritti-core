@@ -47,13 +47,10 @@ export class WhatsappAccountsDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: whatsappAccounts.id } },
+      label: { default: 'name', allowed: { name: whatsappAccounts.name } },
+      allowedAdditionals: { wabaId: whatsappAccounts.wabaId, isActive: whatsappAccounts.isActive },
+      orderBy: { name: 'asc' },
     });
   }
 

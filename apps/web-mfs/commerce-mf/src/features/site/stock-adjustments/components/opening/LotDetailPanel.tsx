@@ -337,7 +337,7 @@ const LotDetailContent = ({
         }}
         filters={[
           <ValueFilter key="quantity" name="quantity" label="Quantity" fieldType="number" />,
-          <UomFilter key="uomId" params={{ inventoryItemId }} />,
+          <UomFilter key="uomId" inventoryItemId={inventoryItemId} />,
         ]}
         toolbarActions={
           isDraft

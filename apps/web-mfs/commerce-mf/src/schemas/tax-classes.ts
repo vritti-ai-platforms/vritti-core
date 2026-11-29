@@ -54,3 +54,5 @@ export interface CreateTaxClassGroupMappingPayload extends UpdateTaxClassGroupPa
 }
 
 export type UpdateTaxClassGroupMappingPayload = UpdateTaxClassGroupPayload;
+
+export type TaxClassSelectSource = 'id' | 'name' | 'code';

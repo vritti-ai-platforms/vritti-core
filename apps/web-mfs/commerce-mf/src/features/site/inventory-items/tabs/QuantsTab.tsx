@@ -142,10 +142,7 @@ export const QuantsTab: React.FC<QuantsTabProps> = ({ inventoryItemId }) => {
     <DataTable
       table={inventoryItemQuantsTable}
       mode="tab"
-      filters={[
-        <LocationFilter key="locationId" />,
-        <LotFilter key="lotId" params={{ inventoryItemId: inventoryItemId }} />,
-      ]}
+      filters={[<LocationFilter key="locationId" />, <LotFilter key="lotId" inventoryItemId={inventoryItemId} />]}
       emptyStateConfig={{
         icon: Boxes,
         title: 'No quants',

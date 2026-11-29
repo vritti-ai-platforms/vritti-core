@@ -3,7 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } fr
 import { and, eq, exists, inArray, isNotNull, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   currentSiteId,
   hasSupplierItem,
@@ -20,12 +20,15 @@ import {
   supplierQuotationSites,
   supplierQuotations,
   supplierSiteItems,
+  supplierSoldUoms,
   suppliers,
   TaxIdIdentifierTypes,
   taxJurisdictions,
 } from '@/db/schema';
-import { SupplierEnrollmentStatusValues } from '../dto/entity/supplier-enrollment-row.dto';
-import type { SupplierEnrollmentSelectQueryDto } from '../dto/request/supplier-enrollment-select-query.dto';
+import {
+  type SupplierEnrollmentStatus,
+  SupplierEnrollmentStatusValues,
+} from '../dto/entity/supplier-enrollment-row.dto';
 import {
   orderEmail,
   orderParty,
@@ -45,6 +48,13 @@ const partyTaxIdField = <T>(column: AnyPgColumn) =>
     ORDER BY ${partyIdentifiers.isPrimary} DESC, ${partyIdentifiers.createdAt} ASC
     LIMIT 1
   )`;
+
+export type SiteSupplierSelectFilters = {
+  enrollmentStatus?: SupplierEnrollmentStatus;
+  activeOnly?: boolean;
+  supplyingInventoryItemIds?: string[];
+  onlySupplying?: boolean;
+};
 
 // The rows a supplier's list tabs show at a site: the site lists the items it carries once enrolled, the supplier's whole
 // catalog before
@@ -111,68 +121,112 @@ export class SiteSuppliersDomainRepository extends PrimaryBaseRepository<typeof 
     return row;
   }
 
-  // Paginated supplier options of the legal entity with each one's enrollment at the site and, with
-  // supplyingInventoryItemIds, whether it supplies the item there; a picked value resolves even when it no longer passes
-  // the picker's filters
-  findForSiteSelect(
-    legalEntityId: string,
-    query: SupplierEnrollmentSelectQueryDto,
-    { siteId, onlySupplying }: { siteId?: string; onlySupplying?: boolean } = {},
-  ): Promise<SelectQueryResult> {
-    const supplies = query.supplyingInventoryItemIds?.length
-      ? hasSupplierItem(suppliers.id, query.supplyingInventoryItemIds)
-      : undefined;
-    const conditions: SQL[] = [eq(suppliers.legalEntityId, legalEntityId)];
-    if (!query.values) {
-      if (query.enrollmentStatus) {
-        conditions.push(
-          query.enrollmentStatus === SupplierEnrollmentStatusValues.ENROLLED
-            ? isNotNull(supplierEnrollments.id)
-            : isNull(supplierEnrollments.id),
-        );
-      }
-      if (query.activeOnly) {
-        conditions.push(
-          eq(suppliers.isActive, true),
-          or(isNull(supplierEnrollments.id), eq(supplierEnrollments.isActive, true)) as SQL,
-        );
-      }
-      if (supplies && onlySupplying) conditions.push(supplies);
-    }
+  // Supplier options of the legal entity with each one's enrollment at the session site and, with
+  // supplyingInventoryItemIds, whether it supplies the item there
+  findForSiteSelectOptions(legalEntityId: string, page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return this.findForSelect({
-      ...selectPageOptions(query),
-      value: 'id',
-      label: 'displayName',
-      description: 'code',
-      additionalKeys: [
-        'code',
-        'currencyCode',
-        'currencyCodes',
-        'defaultPaymentTermId',
-        'paymentTermId',
-        'paymentTermName',
-        'purchasingBlocked',
-      ],
-      additionalExpressions: {
-        enrollmentStatus: sql`case when ${supplierEnrollments.id} is null then ${SupplierEnrollmentStatusValues.NOT_ENROLLED} else ${SupplierEnrollmentStatusValues.ENROLLED} end`,
-        isActive: sql`${suppliers.isActive} and coalesce(${supplierEnrollments.isActive}, true)`,
-        ...(supplies ? { suppliesItem: sql<boolean>`${supplies}` } : {}),
+      ...this.siteSupplierSelect(legalEntityId, page, filters),
+      allowedAdditionals: this.siteSupplierFields(filters),
+    });
+  }
+
+  // Supplier options for an item: the plain fields plus the units each supplier sells the item in, and its price today
+  // once the service computes it
+  findForPricedSiteSelectOptions(
+    legalEntityId: string,
+    page: SelectPageOptions,
+    filters: SiteSupplierSelectFilters & { pricedItemId: string },
+  ) {
+    return this.findForSelect({
+      ...this.siteSupplierSelect(legalEntityId, page, filters),
+      allowedAdditionals: {
+        ...this.siteSupplierFields(filters),
+        soldUomIds: {
+          value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
+          join: {
+            table: supplierSoldUoms,
+            on: and(
+              eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+              eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
+            ),
+          },
+        },
+        itemPrice: computedAdditional<object | null>(),
       },
+    });
+  }
+
+  // What every site supplier picker lists by: the legal entity's suppliers with their enrollment at the session site,
+  // narrowed by the picker's filters unless the caller resolves picked values
+  private siteSupplierSelect(legalEntityId: string, page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
+    return {
+      ...page,
+      value: { default: 'id', allowed: { id: suppliers.id } },
+      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      description: { default: 'code', allowed: { code: suppliers.code } },
       searchKeys: ['displayName', 'code'],
-      orderByKey: 'displayName',
-      orderDirection: 'asc',
+      orderBy: { displayName: 'asc' as const },
       joins: [
-        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        { table: supplierEnrollments, on: this.enrollmentAtSite(siteId), type: 'left' },
-        // The payment term in force at the site: the enrollment's, else the supplier's own default
-        {
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const },
+        { table: supplierEnrollments, on: this.enrollmentAtSite(), type: 'left' as const },
+      ],
+      conditions: [
+        eq(suppliers.legalEntityId, legalEntityId),
+        ...(page.values ? [] : this.siteSupplierConditions(filters)),
+      ],
+    };
+  }
+
+  // The fields every site supplier picker may return
+  private siteSupplierFields(filters: SiteSupplierSelectFilters) {
+    const supplies = this.suppliesAnyItem(filters);
+    return {
+      code: suppliers.code,
+      currencyCode: suppliers.currencyCode,
+      currencyCodes: suppliers.currencyCodes,
+      defaultPaymentTermId: suppliers.defaultPaymentTermId,
+      paymentTermId: supplierEnrollments.paymentTermId,
+      paymentTermName: {
+        value: sql<string | null>`${paymentTermNames.paymentTermName}`,
+        join: {
           table: paymentTermNames,
           on: sql`${paymentTermNames.paymentTermNameId} = coalesce(${supplierEnrollments.paymentTermId}, ${suppliers.defaultPaymentTermId})`,
-          type: 'left',
         },
-      ],
-      conditions,
-    });
+      },
+      purchasingBlocked: suppliers.purchasingBlocked,
+      enrollmentStatus: sql<SupplierEnrollmentStatus>`case when ${supplierEnrollments.id} is null then ${SupplierEnrollmentStatusValues.NOT_ENROLLED} else ${SupplierEnrollmentStatusValues.ENROLLED} end`,
+      isActive: sql<boolean>`${suppliers.isActive} and coalesce(${supplierEnrollments.isActive}, true)`,
+      suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
+    };
+  }
+
+  // enrollmentStatus keeps the suppliers enrolled (or not) at the site, activeOnly those active there, and onlySupplying
+  // those set up for any of supplyingInventoryItemIds
+  private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
+    const conditions: SQL[] = [];
+    if (filters.enrollmentStatus) {
+      conditions.push(
+        filters.enrollmentStatus === SupplierEnrollmentStatusValues.ENROLLED
+          ? isNotNull(supplierEnrollments.id)
+          : isNull(supplierEnrollments.id),
+      );
+    }
+    if (filters.activeOnly) {
+      conditions.push(
+        eq(suppliers.isActive, true),
+        or(isNull(supplierEnrollments.id), eq(supplierEnrollments.isActive, true)) as SQL,
+      );
+    }
+    const supplies = this.suppliesAnyItem(filters);
+    if (supplies && filters.onlySupplying) conditions.push(supplies);
+    return conditions;
+  }
+
+  // Whether the supplier was set up for any of the picker's items
+  private suppliesAnyItem(filters: SiteSupplierSelectFilters): SQL | undefined {
+    return filters.supplyingInventoryItemIds?.length
+      ? hasSupplierItem(suppliers.id, filters.supplyingInventoryItemIds)
+      : undefined;
   }
 
   // Selects the shared enrollment row columns of a supplier at a site, enrolled or not

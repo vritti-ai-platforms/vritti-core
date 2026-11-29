@@ -76,7 +76,7 @@ export const EditJurisdictionDialog: React.FC<EditJurisdictionDialogProps> = ({
           label="Parent"
           country={selectedCountry}
           description={PARENT_LEVEL_HINTS[level]}
-          params={{ excludeIds: jurisdiction.id }}
+          excludeIds={[jurisdiction.id]}
         />
       )}
       <TextField name="regionCode" label="Region Code" placeholder="e.g. TS" />

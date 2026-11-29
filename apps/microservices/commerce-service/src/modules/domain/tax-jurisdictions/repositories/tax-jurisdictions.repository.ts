@@ -3,7 +3,6 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { eq, exists, getColumns, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   parties,
   partyTaxRegistrations,
@@ -52,11 +51,6 @@ const levelList = new Intl.ListFormat('en', { type: 'disjunction' });
 export class TaxJurisdictionsDomainRepository extends PrimaryBaseRepository<typeof taxJurisdictions> {
   constructor(database: PrimaryDatabaseService) {
     super(database, taxJurisdictions);
-  }
-
-  // Returns paginated tax-jurisdiction options for the selector dropdown
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Loads a jurisdiction with its parent's name and whether children, registrations, parties or tax rates depend on it

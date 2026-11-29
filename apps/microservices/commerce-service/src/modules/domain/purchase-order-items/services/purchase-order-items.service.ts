@@ -433,16 +433,7 @@ export class PurchaseOrderItemsDomainService {
 
   // Returns the lines of one PO as select options
   findForSelectByPurchaseOrder(purchaseOrderId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    return this.repository.findForSelectByPurchaseOrder(purchaseOrderId, {
-      ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey || 'categoryId',
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
-    });
+    return this.repository.findForSelectByPurchaseOrder(purchaseOrderId, selectPageOptions(query));
   }
 
   // Returns every line of a PO

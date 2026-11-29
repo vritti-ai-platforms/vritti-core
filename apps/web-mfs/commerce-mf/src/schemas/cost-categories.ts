@@ -54,3 +54,5 @@ export type CostCategoriesTableResponse = TableResponse<CostCategoryData>;
 
 export type CreateCostCategoryPayload = CreateCostCategoryFormData;
 export type UpdateCostCategoryPayload = UpdateCostCategoryFormData;
+
+export type CostCategorySelectSource = 'id' | 'name' | 'kind';

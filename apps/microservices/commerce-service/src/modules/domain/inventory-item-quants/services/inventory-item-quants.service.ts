@@ -3,9 +3,9 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { CursorCodec, type KeysetOrderBy, KeysetProcessor, type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, asc, desc, eq, ilike, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   CostDistributionMethodValues,
   type CostSourceType,
@@ -17,18 +17,17 @@ import {
   type InventoryItemSerial,
   type InventoryTracking,
   InventoryTrackingValues,
-  inventoryItemLots,
   inventoryItemQuants,
   inventoryItems,
   inventoryStockLevels,
   locations,
   type NewInventoryItemCost,
-  uom,
 } from '@/db/schema';
 import { GoodsReceiptItemQuantsDto } from '../dto/entity/goods-receipt-item-quants.dto';
 import { InventoryItemQuantDto, LocationStockDto } from '../dto/entity/inventory-item-quant.dto';
 import { LocationItemDto } from '../dto/entity/location-item.dto';
 import { LocationItemQuantDto } from '../dto/entity/location-item-quant.dto';
+import { type QUANT_SELECT_MODES, QuantSelectModeValues } from '../dto/request/inventory-item-quants-select-query.dto';
 import { InventoryItemCostsDomainRepository } from '../repositories/inventory-item-costs.repository';
 import { InventoryItemQuantsDomainRepository } from '../repositories/inventory-item-quants.repository';
 
@@ -469,33 +468,15 @@ export class InventoryItemQuantsDomainService {
     };
   }
 
-  async findForSelect(query: SelectOptionsQueryDto & { inventoryItemId?: string }): Promise<SelectQueryResult> {
-    const search = query.search?.trim();
-    const hasItemFilter = !!query.inventoryItemId;
-    // inventoryItems is listed first so resolveColumn('name') resolves to inventoryItems.name, not locations.name
-    const joins = [
-      { table: inventoryItems, on: eq(inventoryItemQuants.inventoryItemId, inventoryItems.id), type: 'inner' as const },
-      { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id), type: 'left' as const },
-      { table: locations, on: eq(inventoryItemQuants.locationId, locations.id), type: 'left' as const },
-      { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' as const },
-    ];
-    return this.repository.findForSelect({
-      ...selectPageOptions(query),
-      search: undefined,
-      value: query.valueKey || 'id',
-      label: query.labelKey || (hasItemFilter ? 'lotNumber' : 'name'),
-      description: query.descriptionKey || (hasItemFilter ? 'pathBreadcrumb' : 'lotNumber'),
-      additionalKeys: query.additionalKeys || (hasItemFilter ? 'quantity,symbol' : 'quantity,pathBreadcrumb'),
-      orderByKey: query.orderByKey || 'createdAt',
-      orderDirection: query.orderDirection || 'desc',
-      where: hasItemFilter ? { inventoryItemId: query.inventoryItemId } : undefined,
-      joins,
-      conditions: search
-        ? hasItemFilter
-          ? [or(ilike(locations.name, `%${search}%`), ilike(inventoryItemLots.lotNumber, `%${search}%`)) as SQL]
-          : [or(ilike(inventoryItems.name, `%${search}%`), ilike(inventoryItemLots.lotNumber, `%${search}%`)) as SQL]
-        : undefined,
-    });
+  // Returns quant options in the request's mode: item lists one item's quants by lot and location, all every item's by
+  // item and lot
+  findForSelect(query: SelectModeQueryOf<typeof QUANT_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case QuantSelectModeValues.ALL:
+        return this.repository.findForSelectOptions(selectPageOptions(query));
+      default:
+        return this.repository.findForItemSelectOptions(selectPageOptions(query), query.inventoryItemId);
+    }
   }
 
   // Removes the costs the given sources booked with their allocations, in the caller's transaction

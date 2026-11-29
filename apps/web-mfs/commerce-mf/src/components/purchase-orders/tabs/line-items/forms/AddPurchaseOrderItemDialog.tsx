@@ -12,13 +12,12 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
-import { supplierItemsRequired } from '@/schemas/inventory-items';
 import {
   type AddPurchaseOrderItemFormData,
   buildAddPurchaseOrderItemSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
-import { type InventoryItemOption, InventoryItemSelector } from '@/selectors/inventory-item';
+import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { UomSelector } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
@@ -91,10 +90,10 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 
   // A new item starts from the supplier's unit for it, its primary unit's decimals until a unit is picked, and only the
   // supplier's units where the site's rules require supplier items
-  const handleItemSelect = (option: InventoryItemOption | null) => {
+  const handleItemSelect = (allowDecimal: boolean, supplierItemsRequired: boolean) => {
     form.resetField('uomId');
-    setAllowDecimal(option?.additionals.allowDecimal === true);
-    setSupplierUnitsOnly(supplierItemsRequired(option?.additionals));
+    setAllowDecimal(allowDecimal);
+    setSupplierUnitsOnly(supplierItemsRequired);
   };
 
   return (
@@ -123,9 +122,15 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
         <InventoryItemSelector
           name="inventoryItemId"
           label="Item"
-          atSiteId={purchaseOrder.siteId}
+          mode="forSupplier"
+          siteId={purchaseOrder.siteId}
           supplierId={purchaseOrder.supplierId}
-          onOptionSelect={handleItemSelect}
+          onOptionSelect={(option) =>
+            handleItemSelect(
+              option?.additionals.allowDecimal === true,
+              option?.additionals.supplierItemsRequired === true,
+            )
+          }
         />
         <UomSelector
           name="uomId"

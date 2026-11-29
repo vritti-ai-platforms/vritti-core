@@ -51,10 +51,15 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
   findOptionsForSelect(partyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'accountName',
-      description: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(${partyBankAccounts.accountNumber}, 4)`,
-      additionalKeys: ['isPrimary'],
+      value: { default: 'id', allowed: { id: partyBankAccounts.id } },
+      label: { default: 'accountName', allowed: { accountName: partyBankAccounts.accountName } },
+      description: {
+        default: 'maskedAccount',
+        allowed: {
+          maskedAccount: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(${partyBankAccounts.accountNumber}, 4)`,
+        },
+      },
+      allowedAdditionals: { isPrimary: partyBankAccounts.isPrimary },
       searchKeys: ['accountName'],
       orderBy: { isPrimary: 'desc', accountName: 'asc' },
       where: { partyId, isActive: true },

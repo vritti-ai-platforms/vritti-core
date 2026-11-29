@@ -76,7 +76,7 @@ export const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
             placeholder="None (root location)"
             clearable={!isParentLocked}
             disabled={isParentLocked}
-            params={{ locationRoles: LocationRoleValues.ZONE }}
+            roles={[LocationRoleValues.ZONE]}
           />
         </div>
       </FormSection>

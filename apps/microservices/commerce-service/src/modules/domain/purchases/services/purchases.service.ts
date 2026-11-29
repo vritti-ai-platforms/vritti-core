@@ -228,17 +228,13 @@ export class PurchasesDomainService {
 
   // Returns paginated purchase options, newest first; the `stage` description is the purchase's status
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    const describesStage = !query.descriptionKey || query.descriptionKey === 'stage';
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'purchaseNumber',
-      description: describesStage ? PurchasesDomainService.STATUS_LABEL : query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
+      value: { default: 'id', allowed: { id: purchases.id } },
+      label: { default: 'purchaseNumber', allowed: { purchaseNumber: purchases.purchaseNumber } },
+      description: { default: 'stage', allowed: { stage: PurchasesDomainService.STATUS_LABEL } },
       searchKeys: ['purchaseNumber'],
-      orderByKey: query.orderByKey || 'createdAt',
-      orderDirection: query.orderDirection || 'desc',
+      orderBy: { createdAt: 'desc' },
     });
   }
 

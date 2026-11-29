@@ -28,7 +28,7 @@ export const authenticatedRoutes: RouteObject[] = [
       },
     ],
   },
-  // One route per workspace kind — /site/<id>, /sg/<id>, /le/<id>, /org/<id> — so the word, not a slug, decides
+  // One route per workspace kind — /site/<id>, /sg/<id>, /po/<id>, /le/<id>, /org/<id> — so the word, not a slug, decides
   ...WORKSPACE_SEGMENTS.map(
     ({ segment }): RouteObject => ({
       path: `${segment}/:workspaceId/*`,

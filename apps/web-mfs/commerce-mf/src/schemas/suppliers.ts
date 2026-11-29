@@ -531,9 +531,8 @@ export function currenciesDefaultFirst(
   return [supplier.currencyCode, ...supplier.currencyCodes.filter((code) => code !== supplier.currencyCode)];
 }
 
-// What a supplier item picker's options carry, as select-api/supplier-items returns them: the item and the unit it is
-// sold in, and the price in force at the site (an order's, as of its date and in its currency) — its minor units, scheme
-// and tax treatment all null when it has none there
+export type SupplierItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId';
+
 export interface SupplierItemSelectFields {
   inventoryItemId: string;
   uomId: string;
@@ -550,6 +549,35 @@ export interface SupplierItemSelectFields {
 
 // A supplier picker's mode: plain lists the suppliers; priced lists them for an item — whether each supplies it, its
 // price today in the picker's unit (pricedUomId, or a header filter of that name) and the units it sells it in
+export type SupplierSelectSource = 'id' | 'displayName' | 'code' | 'currencyCode';
+
+export type LeSupplierSelectFields = Pick<
+  SupplierSelectFields,
+  'code' | 'currencyCode' | 'currencyCodes' | 'paymentTermName' | 'purchasingBlocked' | 'suppliesItem'
+>;
+
+export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
+  Pick<SupplierSelectFields, 'soldUomIds' | 'itemPrice'>;
+
+export type SiteSupplierSelectSource = 'id' | 'displayName' | 'code';
+
+export type SiteSupplierSelectFields = Pick<
+  SupplierSelectFields,
+  | 'code'
+  | 'currencyCode'
+  | 'currencyCodes'
+  | 'defaultPaymentTermId'
+  | 'paymentTermId'
+  | 'paymentTermName'
+  | 'purchasingBlocked'
+  | 'enrollmentStatus'
+  | 'isActive'
+  | 'suppliesItem'
+>;
+
+export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
+  Pick<SupplierSelectFields, 'soldUomIds' | 'itemPrice'>;
+
 export const SupplierPickerModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',

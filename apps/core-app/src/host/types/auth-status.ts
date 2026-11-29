@@ -1,5 +1,6 @@
 import type {
   AssignedLegalEntity,
+  AssignedPurchasingOrg,
   AssignedRole,
   AssignedSite,
   AssignedSiteGroup,
@@ -34,9 +35,11 @@ export interface AuthStatusResponse {
   sites?: AssignedSite[];
   legalEntities?: AssignedLegalEntity[];
   siteGroups?: AssignedSiteGroup[];
+  purchasingOrganizations?: AssignedPurchasingOrg[];
   assignments?: AssignedRole[];
   featuresBySiteId?: Record<string, PermissionFeature[]>;
   featuresByGroupId?: Record<string, PermissionFeature[]>;
+  featuresByPurchasingOrgId?: Record<string, PermissionFeature[]>;
   featuresByLeId?: Record<string, PermissionFeature[]>;
   orgFeatures?: PermissionFeature[];
 }

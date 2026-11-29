@@ -100,12 +100,9 @@ export class CatalogsDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: catalogs.id } },
+      label: { default: 'name', allowed: { name: catalogs.name } },
+      orderBy: { name: 'asc' },
       conditions: [eq(catalogs.isActive, true)],
     });
   }

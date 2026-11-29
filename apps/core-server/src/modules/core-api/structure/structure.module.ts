@@ -6,6 +6,7 @@ import { LegalEntityController } from './legal-entities/legal-entity.controller'
 import { PaymentGatewayConfigInternalController } from './payment-gateway-configs/payment-gateway-config-internal.controller';
 import { PayoutAccountInternalController } from './payout-accounts/payout-account-internal.controller';
 import { PayoutChannelInternalController } from './payout-channels/payout-channel-internal.controller';
+import { PurchasingOrganizationController } from './purchasing-organizations/purchasing-organization.controller';
 import { StructureController } from './root/structure.controller';
 import { SiteGroupController } from './site-groups/site-group.controller';
 import { SiteController } from './sites/site.controller';
@@ -21,6 +22,7 @@ import { TaxRegistrationInternalController } from './tax-registrations/tax-regis
     LegalEntityController,
     SiteController,
     SiteGroupController,
+    PurchasingOrganizationController,
     TaxRegistrationInternalController,
     TaxJurisdictionInternalController,
     BankAccountController,

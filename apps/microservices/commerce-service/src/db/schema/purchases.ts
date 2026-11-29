@@ -12,7 +12,13 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
 import { PurchaseStatusValues, purchaseStatusEnum } from './enums';
-import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
+import { purchasingGroups } from './purchasing-groups';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  siteDocumentColumns,
+  siteDocumentPolicies,
+} from './workspace-scope';
 
 export const purchases = commerceSchema.table(
   'purchases',
@@ -20,6 +26,8 @@ export const purchases = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     ...siteDocumentColumns(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
+    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     purchaseNumber: varchar('purchase_number', { length: 50 }).notNull(),
     quotationsRequired: boolean('quotations_required').notNull().default(false),
     minQuotations: smallint('min_quotations').notNull().default(1),
@@ -39,6 +47,7 @@ export const purchases = commerceSchema.table(
   (table) => [
     unique('uq_purchases_org_purchase_number').on(table.organizationId, table.purchaseNumber),
     index('idx_purchases_site').on(table.organizationId, table.siteId),
+    index('idx_purchases_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
     index('idx_purchases_status').on(table.organizationId, table.status),
     index('idx_purchases_site_open')
       .on(table.organizationId, table.siteId)

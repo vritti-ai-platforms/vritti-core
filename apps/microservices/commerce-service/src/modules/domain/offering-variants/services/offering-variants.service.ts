@@ -468,26 +468,10 @@ export class OfferingVariantsDomainService {
     query: SelectOptionsQueryDto & { offeringId?: string; catalogId?: string },
   ): Promise<SelectQueryResult> {
     if (query.offeringId) await this.requireReachableOffering(query.offeringId);
-    return this.repository.findVariantsForSelect(
-      {
-        ...selectPageOptions(query),
-        value: query.valueKey || 'id',
-        label: query.labelKey || 'name',
-        description: query.descriptionKey,
-        additionalKeys: query.additionalKeys,
-        // Read off the cached column rather than re-joining the junctions, which is what that column is for
-        additionalExpressions: {
-          facets: sql`(
-            select string_agg(entry->>'value', ' \u00b7 ')
-            from jsonb_array_elements(${offeringVariants.dimensions}) facet,
-                 jsonb_array_elements(facet->'values') entry
-          )`,
-        },
-        orderByKey: query.orderByKey || 'code',
-        orderDirection: query.orderDirection || 'asc',
-      },
-      { offeringId: query.offeringId, catalogId: query.catalogId },
-    );
+    return this.repository.findVariantsForSelect(selectPageOptions(query), {
+      offeringId: query.offeringId,
+      catalogId: query.catalogId,
+    });
   }
 
   // Flat rows for the file export, scoped to one offering.

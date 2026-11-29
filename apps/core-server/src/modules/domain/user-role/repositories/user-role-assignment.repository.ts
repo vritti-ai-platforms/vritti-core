@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { FeatureUnlocks, RevokedGrants } from '@vritti/api-sdk/catalog-resolver';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, isNull, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type LegalEntity,
   legalEntities,
+  type PurchasingOrganization,
+  purchasingOrganizations,
   roles,
   type SiteGroup,
   siteGroups,
   type UserRoleAssignment,
+  userRoleAssignmentPurchasingGroups,
   userRoleAssignments,
   users,
 } from '@/db/schema';
@@ -21,9 +24,26 @@ export interface AssignmentRoleGrants {
   siteId: string | null;
   siteGroupId: string | null;
   legalEntityId: string | null;
+  purchasingOrganizationId: string | null;
 }
 
-export type AssignmentWithNames = UserRoleAssignment & { userName: string; userEmail: string; roleName: string };
+export interface AssignmentTarget {
+  siteId: string | null;
+  siteGroupId: string | null;
+  legalEntityId: string | null;
+  purchasingOrganizationId: string | null;
+}
+
+export type AssignmentWithGroups = UserRoleAssignment & { purchasingGroupIds: string[] };
+
+export type AssignmentWithRoleName = AssignmentWithGroups & { roleName: string };
+
+export type AssignmentWithNames = AssignmentWithRoleName & { userName: string; userEmail: string };
+
+export interface PurchasingGroupGrant {
+  orgWide: boolean;
+  purchasingGroupIds: string[];
+}
 
 @Injectable()
 export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<typeof userRoleAssignments> {
@@ -32,7 +52,7 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Finds all role assignments for a user with the role name
-  async findByUser(userId: string): Promise<(UserRoleAssignment & { roleName: string })[]> {
+  async findByUser(userId: string): Promise<AssignmentWithRoleName[]> {
     const rows = await this.db
       .select({
         id: userRoleAssignments.id,
@@ -41,6 +61,8 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
         siteId: userRoleAssignments.siteId,
         siteGroupId: userRoleAssignments.siteGroupId,
         legalEntityId: userRoleAssignments.legalEntityId,
+        purchasingOrganizationId: userRoleAssignments.purchasingOrganizationId,
+        purchasingGroupIds: this.purchasingGroupIdsExpression(),
         assignmentType: userRoleAssignments.assignmentType,
         grantedBy: userRoleAssignments.grantedBy,
         isActive: userRoleAssignments.isActive,
@@ -52,7 +74,7 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
       .innerJoin(roles, eq(roles.id, userRoleAssignments.roleId))
       .where(eq(userRoleAssignments.userId, userId));
 
-    return rows as (UserRoleAssignment & { roleName: string })[];
+    return rows as AssignmentWithRoleName[];
   }
 
   // Finds all role assignments directly targeting a site with user and role names
@@ -65,12 +87,18 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
     return this.findWithNames(eq(userRoleAssignments.siteGroupId, siteGroupId));
   }
 
+  // Finds all role assignments directly targeting a purchasing organization with user and role names
+  async findByPurchasingOrg(purchasingOrganizationId: string): Promise<AssignmentWithNames[]> {
+    return this.findWithNames(eq(userRoleAssignments.purchasingOrganizationId, purchasingOrganizationId));
+  }
+
   // Finds all role assignments directly targeting a legal entity with user and role names
   async findByLegalEntity(legalEntityId: string): Promise<AssignmentWithNames[]> {
     return this.findWithNames(eq(userRoleAssignments.legalEntityId, legalEntityId));
   }
 
-  // Finds all org-wide role assignments (no site, group, or legal entity target) with user and role names
+  // Finds all org-wide role assignments (no site, group, legal entity or purchasing organization target) with user and
+  // role names
   async findOrgWide(orgId: string): Promise<AssignmentWithNames[]> {
     return this.findWithNames(
       and(
@@ -78,6 +106,7 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
         isNull(userRoleAssignments.siteId),
         isNull(userRoleAssignments.siteGroupId),
         isNull(userRoleAssignments.legalEntityId),
+        isNull(userRoleAssignments.purchasingOrganizationId),
       ),
     );
   }
@@ -92,6 +121,8 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
         siteId: userRoleAssignments.siteId,
         siteGroupId: userRoleAssignments.siteGroupId,
         legalEntityId: userRoleAssignments.legalEntityId,
+        purchasingOrganizationId: userRoleAssignments.purchasingOrganizationId,
+        purchasingGroupIds: this.purchasingGroupIdsExpression(),
         assignmentType: userRoleAssignments.assignmentType,
         grantedBy: userRoleAssignments.grantedBy,
         isActive: userRoleAssignments.isActive,
@@ -120,10 +151,37 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
         siteId: userRoleAssignments.siteId,
         siteGroupId: userRoleAssignments.siteGroupId,
         legalEntityId: userRoleAssignments.legalEntityId,
+        purchasingOrganizationId: userRoleAssignments.purchasingOrganizationId,
       })
       .from(userRoleAssignments)
       .innerJoin(roles, eq(roles.id, userRoleAssignments.roleId))
       .where(eq(userRoleAssignments.userId, userId));
+  }
+
+  // Finds the user's active org-wide assignments and their active assignment to a purchasing organization, each with
+  // the purchasing groups it is limited to
+  async findPurchasingGroupGrants(userId: string, purchasingOrganizationId: string): Promise<PurchasingGroupGrant[]> {
+    return this.db
+      .select({
+        orgWide: sql<boolean>`${userRoleAssignments.purchasingOrganizationId} is null`,
+        purchasingGroupIds: this.purchasingGroupIdsExpression(),
+      })
+      .from(userRoleAssignments)
+      .where(
+        and(
+          eq(userRoleAssignments.userId, userId),
+          eq(userRoleAssignments.isActive, true),
+          or(
+            eq(userRoleAssignments.purchasingOrganizationId, purchasingOrganizationId),
+            and(
+              isNull(userRoleAssignments.siteId),
+              isNull(userRoleAssignments.siteGroupId),
+              isNull(userRoleAssignments.legalEntityId),
+              isNull(userRoleAssignments.purchasingOrganizationId),
+            ),
+          ),
+        ),
+      );
   }
 
   // Finds a site group by ID for assignment-target validation
@@ -138,11 +196,27 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
     return rows[0];
   }
 
+  // Finds a purchasing organization by ID for assignment-target validation
+  async findPurchasingOrganizationById(id: string): Promise<PurchasingOrganization | undefined> {
+    const rows = await this.db
+      .select()
+      .from(purchasingOrganizations)
+      .where(eq(purchasingOrganizations.id, id))
+      .limit(1);
+    return rows[0];
+  }
+
+  // Finds the organization's purchasing organizations in display order for session-structure resolution
+  async findPurchasingOrganizationsByOrg(orgId: string): Promise<PurchasingOrganization[]> {
+    return this.db
+      .select()
+      .from(purchasingOrganizations)
+      .where(eq(purchasingOrganizations.organizationId, orgId))
+      .orderBy(asc(purchasingOrganizations.sortOrder), asc(purchasingOrganizations.name));
+  }
+
   // Finds the user's single assignment for an exact target (one role per user per target)
-  async findByUserAndTarget(
-    userId: string,
-    target: { siteId: string | null; siteGroupId: string | null; legalEntityId: string | null },
-  ): Promise<UserRoleAssignment | undefined> {
+  async findByUserAndTarget(userId: string, target: AssignmentTarget): Promise<UserRoleAssignment | undefined> {
     const rows = await this.db
       .select()
       .from(userRoleAssignments)
@@ -156,11 +230,26 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
           target.legalEntityId
             ? eq(userRoleAssignments.legalEntityId, target.legalEntityId)
             : isNull(userRoleAssignments.legalEntityId),
+          target.purchasingOrganizationId
+            ? eq(userRoleAssignments.purchasingOrganizationId, target.purchasingOrganizationId)
+            : isNull(userRoleAssignments.purchasingOrganizationId),
         ),
       )
       .limit(1);
     return rows[0] as UserRoleAssignment | undefined;
   }
+
+  // Replaces the purchasing groups an assignment is limited to; an empty list leaves it unlimited
+  async replacePurchasingGroups(roleAssignmentId: string, purchasingGroupIds: string[]): Promise<void> {
+    await this.db
+      .delete(userRoleAssignmentPurchasingGroups)
+      .where(eq(userRoleAssignmentPurchasingGroups.roleAssignmentId, roleAssignmentId));
+    if (purchasingGroupIds.length === 0) return;
+    await this.db
+      .insert(userRoleAssignmentPurchasingGroups)
+      .values(purchasingGroupIds.map((purchasingGroupId) => ({ roleAssignmentId, purchasingGroupId })));
+  }
+
   // Finds user ids holding any assignment in an organization for SSE re-push fan-out — joins only non-RLS tables
   // (roles, user_role_assignments) so it works in the RLS-less event-listener context
   async findUserIdsByOrg(orgId: string): Promise<string[]> {
@@ -170,5 +259,14 @@ export class UserRoleAssignmentDomainRepository extends PrimaryBaseRepository<ty
       .innerJoin(roles, eq(roles.id, userRoleAssignments.roleId))
       .where(eq(roles.organizationId, orgId));
     return rows.map((r) => r.userId);
+  }
+
+  // The purchasing group ids an assignment row is limited to, sorted; empty when it is not limited
+  private purchasingGroupIdsExpression() {
+    return sql<string[]>`coalesce((
+      select array_agg(${userRoleAssignmentPurchasingGroups.purchasingGroupId}::text order by ${userRoleAssignmentPurchasingGroups.purchasingGroupId})
+      from ${userRoleAssignmentPurchasingGroups}
+      where ${userRoleAssignmentPurchasingGroups.roleAssignmentId} = ${userRoleAssignments.id}
+    ), '{}'::text[])`;
   }
 }

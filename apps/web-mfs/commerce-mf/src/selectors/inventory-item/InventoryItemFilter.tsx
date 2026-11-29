@@ -1,23 +1,43 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import type { NoAdditionalKeys, SelectorKeys } from '@vritti/quantum-ui/Select';
+import {
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import {
+  InventoryItemPickerModeValues,
+  type InventoryItemSelectSource,
+  type InventoryItemUnitFields,
+} from '@/schemas/inventory-items';
 
-export type InventoryItemFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type InventoryItemFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  InventoryItemUnitFields,
+  InventoryItemSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<InventoryItemUnitFields, InventoryItemSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
-// Pre-configured SelectFilter for inventory item filtering with async search
-export const InventoryItemFilter = Object.assign(
-  forwardRef<HTMLButtonElement, InventoryItemFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by inventory item with async search
+export function InventoryItemFilter<TKeys extends string = never>({
+  fieldKeys,
+  ...props
+}: InventoryItemFilterProps<TKeys>) {
+  return (
+    <SelectFilter<InventoryItemUnitFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSelectSource>
       name="inventoryItemId"
       label="Inventory Item"
       placeholder="Select inventory item"
-      optionsEndpoint="commerce-api/select-api/inventory-items"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-items"
+      params={{ mode: InventoryItemPickerModeValues.PLAIN }}
     />
-  )),
-  { displayName: 'InventoryItemFilter', defaultLabel: 'Inventory Item', defaultName: 'inventoryItemId' },
-);
+  );
+}
+InventoryItemFilter.displayName = 'InventoryItemFilter';
+InventoryItemFilter.defaultLabel = 'Inventory Item';
+InventoryItemFilter.defaultName = 'inventoryItemId';

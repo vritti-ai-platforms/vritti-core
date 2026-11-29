@@ -165,3 +165,5 @@ export type UpdateLocationData = Partial<
   storageTypeId?: string | null;
   inheritStorageType?: boolean;
 };
+
+export type LocationSelectSource = 'id' | 'name' | 'path' | 'locationRole';

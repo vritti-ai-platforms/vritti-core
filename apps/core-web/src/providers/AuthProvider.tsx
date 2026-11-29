@@ -1,5 +1,11 @@
 import { useAuthStatusStream } from '@hooks/auth/useAuthStatusStream';
-import type { AssignedLegalEntity, AssignedRole, AssignedSite, AssignedSiteGroup } from '@services/permissions.service';
+import type {
+  AssignedLegalEntity,
+  AssignedPurchasingOrg,
+  AssignedRole,
+  AssignedSite,
+  AssignedSiteGroup,
+} from '@services/permissions.service';
 import type { AuthOrg, User } from '@services/user.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearToken } from '@vritti/quantum-ui/axios';
@@ -14,9 +20,11 @@ interface AuthContextValue {
   sites: AssignedSite[];
   legalEntities: AssignedLegalEntity[];
   siteGroups: AssignedSiteGroup[];
+  purchasingOrganizations: AssignedPurchasingOrg[];
   assignments: AssignedRole[];
   featuresBySiteId: Record<string, PermissionFeature[]>;
   featuresByGroupId: Record<string, PermissionFeature[]>;
+  featuresByPurchasingOrgId: Record<string, PermissionFeature[]>;
   featuresByLeId: Record<string, PermissionFeature[]>;
   orgFeatures: PermissionFeature[];
   isLoading: boolean;
@@ -31,9 +39,11 @@ const AuthContext = createContext<AuthContextValue>({
   sites: [],
   legalEntities: [],
   siteGroups: [],
+  purchasingOrganizations: [],
   assignments: [],
   featuresBySiteId: {},
   featuresByGroupId: {},
+  featuresByPurchasingOrgId: {},
   featuresByLeId: {},
   orgFeatures: [],
   isLoading: true,
@@ -59,9 +69,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sites = authResponse?.sites ?? [];
   const legalEntities = authResponse?.legalEntities ?? [];
   const siteGroups = authResponse?.siteGroups ?? [];
+  const purchasingOrganizations = authResponse?.purchasingOrganizations ?? [];
   const assignments = authResponse?.assignments ?? [];
   const featuresBySiteId = authResponse?.featuresBySiteId ?? {};
   const featuresByGroupId = authResponse?.featuresByGroupId ?? {};
+  const featuresByPurchasingOrgId = authResponse?.featuresByPurchasingOrgId ?? {};
   const featuresByLeId = authResponse?.featuresByLeId ?? {};
   const orgFeatures = authResponse?.orgFeatures ?? [];
 
@@ -88,9 +100,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sites,
       legalEntities,
       siteGroups,
+      purchasingOrganizations,
       assignments,
       featuresBySiteId,
       featuresByGroupId,
+      featuresByPurchasingOrgId,
       featuresByLeId,
       orgFeatures,
       isLoading,
@@ -104,9 +118,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sites,
       legalEntities,
       siteGroups,
+      purchasingOrganizations,
       assignments,
       featuresBySiteId,
       featuresByGroupId,
+      featuresByPurchasingOrgId,
       featuresByLeId,
       orgFeatures,
       isLoading,

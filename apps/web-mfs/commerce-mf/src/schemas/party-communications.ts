@@ -117,3 +117,5 @@ export interface PartyCommunicationRow {
 }
 
 export type PartyCommunicationsTableResponse = TableResponse<PartyCommunicationRow>;
+
+export type PartyCommunicationSelectSource = 'id' | 'value';

@@ -1,5 +1,6 @@
 import type {
   AssignedLegalEntity,
+  AssignedPurchasingOrg,
   AssignedRole,
   AssignedSite,
   AssignedSiteGroup,
@@ -7,14 +8,25 @@ import type {
 } from '@services/permissions.service';
 import { workspacePath } from '@utils/workspace';
 import { cn } from '@vritti/quantum-ui/cn';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
-import { Building2, ChevronRight, Factory, Landmark, type LucideIcon, Network, Store, Warehouse } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  Factory,
+  Landmark,
+  type LucideIcon,
+  Network,
+  ShoppingCart,
+  Store,
+  Warehouse,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { LAST_SITE_STORAGE_KEY, usePermissionContext } from '../providers/PermissionProvider';
 
-type Scope = 'site' | 'group' | 'le' | 'org';
+type Scope = 'site' | 'group' | 'purchasingOrg' | 'le' | 'org';
 
 interface ScopeAccent {
   rail: string;
@@ -38,6 +50,13 @@ const SCOPE_ACCENTS: Record<Scope, ScopeAccent> = {
     kind: 'bg-primary/10 text-primary border-primary/25',
     hover: 'hover:border-primary/40 hover:shadow-primary/15',
     text: 'text-primary',
+  },
+  purchasingOrg: {
+    rail: 'bg-info',
+    tile: 'bg-info/10 text-info',
+    kind: 'bg-info/10 text-info border-info/25',
+    hover: 'hover:border-info/40 hover:shadow-info/15',
+    text: 'text-info',
   },
   le: {
     rail: 'bg-warning',
@@ -92,10 +111,6 @@ function currencyLabel(code: string): string {
 function countryFlag(country: string): string {
   if (!/^[A-Za-z]{2}$/.test(country)) return '';
   return String.fromCodePoint(...[...country.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
-}
-
-function plural(count: number, singular: string, pluralForm?: string): string {
-  return `${count} ${count === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
 }
 
 // One card fills the row, two or four sit two to a row, three or more than four sit three to a row
@@ -206,8 +221,16 @@ const RoleChip = ({ roleName }: { roleName: string }) => (
 );
 
 export const WorkspaceSelectionPage = () => {
-  const { sites, legalEntities, siteGroups, assignments, isLoadingSites, selectSite, selectWorkspace } =
-    usePermissionContext();
+  const {
+    sites,
+    legalEntities,
+    siteGroups,
+    purchasingOrganizations,
+    assignments,
+    isLoadingSites,
+    selectSite,
+    selectWorkspace,
+  } = usePermissionContext();
   const { user, org } = useAuth();
   const navigate = useNavigate();
   const now = useNow(30000);
@@ -224,6 +247,14 @@ export const WorkspaceSelectionPage = () => {
     (group: AssignedSiteGroup) => {
       selectWorkspace({ kind: 'group', id: group.id });
       navigate(workspacePath('group', group.id));
+    },
+    [selectWorkspace, navigate],
+  );
+
+  const openPurchasingOrg = useCallback(
+    (purchasingOrg: AssignedPurchasingOrg) => {
+      selectWorkspace({ kind: 'purchasingOrg', id: purchasingOrg.id });
+      navigate(workspacePath('purchasingOrg', purchasingOrg.id));
     },
     [selectWorkspace, navigate],
   );
@@ -258,6 +289,18 @@ export const WorkspaceSelectionPage = () => {
         .map((assignment) => ({ assignment, group: siteGroups.find((g) => g.id === assignment.targetId) }))
         .filter((c): c is { assignment: AssignedRole; group: AssignedSiteGroup } => !!c.group),
     [assignments, siteGroups],
+  );
+
+  const purchasingOrgCards = useMemo(
+    () =>
+      assignments
+        .filter((a) => a.targetType === 'PURCHASING_ORG')
+        .map((assignment) => ({
+          assignment,
+          purchasingOrg: purchasingOrganizations.find((po) => po.id === assignment.targetId),
+        }))
+        .filter((c): c is { assignment: AssignedRole; purchasingOrg: AssignedPurchasingOrg } => !!c.purchasingOrg),
+    [assignments, purchasingOrganizations],
   );
 
   const leCards = useMemo(
@@ -335,9 +378,10 @@ export const WorkspaceSelectionPage = () => {
 
   const hasSites = siteCards.length > 0;
   const hasGroups = groupCards.length > 0;
+  const hasPurchasingOrgs = purchasingOrgCards.length > 0;
   const hasLes = leCards.length > 0;
   const hasOrg = orgAssignments.length > 0;
-  const kindCount = [hasSites, hasGroups, hasLes, hasOrg].filter(Boolean).length;
+  const kindCount = [hasSites, hasGroups, hasPurchasingOrgs, hasLes, hasOrg].filter(Boolean).length;
 
   const lede =
     kindCount > 1
@@ -348,17 +392,20 @@ export const WorkspaceSelectionPage = () => {
           ? 'Pick a legal entity'
           : hasGroups
             ? 'Pick a site group'
-            : 'Your workspace';
+            : hasPurchasingOrgs
+              ? 'Pick a purchasing organization'
+              : 'Your workspace';
 
   const subtitle =
     kindCount === 1 && hasSites
-      ? `You work at ${plural(siteCards.length, 'site')}.`
+      ? `You work at ${pluralize('site', siteCards.length, true)}.`
       : kindCount === 1 && hasLes
-        ? `You keep the books of ${plural(leCards.length, 'legal entity', 'legal entities')}.`
+        ? `You keep the books of ${pluralize('legal entity', leCards.length, true)}.`
         : [
-            hasSites ? plural(siteCards.length, 'site') : null,
-            hasGroups ? plural(groupCards.length, 'site group') : null,
-            hasLes ? plural(leCards.length, 'legal entity', 'legal entities') : null,
+            hasSites ? pluralize('site', siteCards.length, true) : null,
+            hasGroups ? pluralize('site group', groupCards.length, true) : null,
+            hasPurchasingOrgs ? pluralize('purchasing organization', purchasingOrgCards.length, true) : null,
+            hasLes ? pluralize('legal entity', leCards.length, true) : null,
             hasOrg ? 'organization' : null,
           ]
             .filter(Boolean)
@@ -469,12 +516,36 @@ export const WorkspaceSelectionPage = () => {
                     </span>
                     {members.length > 0 && (
                       <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                        {plural(members.length, 'site')} · {plural(companyCount, 'legal entity', 'legal entities')}
+                        {pluralize('site', members.length, true)} · {pluralize('legal entity', companyCount, true)}
                       </span>
                     )}
                   </WorkspaceCard>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {hasPurchasingOrgs && (
+          <section className="mt-6">
+            <SectionHead label="PURCHASING ORGANIZATIONS" count={purchasingOrgCards.length} />
+            <div className={cn('grid gap-3.5', gridColumns(purchasingOrgCards.length))}>
+              {purchasingOrgCards.map(({ assignment, purchasingOrg }, index) => (
+                <WorkspaceCard
+                  key={`${assignment.roleCode}-${purchasingOrg.id}`}
+                  scope="purchasingOrg"
+                  icon={ShoppingCart}
+                  watermark={ShoppingCart}
+                  index={index}
+                  onClick={() => openPurchasingOrg(purchasingOrg)}
+                >
+                  <CardTitle name={purchasingOrg.name} code={purchasingOrg.code} />
+                  <span className="mt-2 flex flex-wrap gap-1.5">
+                    <Chip className={SCOPE_ACCENTS.purchasingOrg.kind}>Purchasing Organization</Chip>
+                    <RoleChip roleName={assignment.roleName} />
+                  </span>
+                </WorkspaceCard>
+              ))}
             </div>
           </section>
         )}
@@ -528,11 +599,12 @@ export const WorkspaceSelectionPage = () => {
                 </span>
               </span>
               <span className="ml-auto hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
-                {legalEntities.length > 0 && (
-                  <Chip>{plural(legalEntities.length, 'legal entity', 'legal entities')}</Chip>
+                {legalEntities.length > 0 && <Chip>{pluralize('legal entity', legalEntities.length, true)}</Chip>}
+                {siteGroups.length > 0 && <Chip>{pluralize('group', siteGroups.length, true)}</Chip>}
+                {purchasingOrganizations.length > 0 && (
+                  <Chip>{pluralize('purchasing org', purchasingOrganizations.length, true)}</Chip>
                 )}
-                {siteGroups.length > 0 && <Chip>{plural(siteGroups.length, 'group')}</Chip>}
-                {sites.length > 0 && <Chip>{plural(sites.length, 'site')}</Chip>}
+                {sites.length > 0 && <Chip>{pluralize('site', sites.length, true)}</Chip>}
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>

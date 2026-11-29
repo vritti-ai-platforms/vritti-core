@@ -1,21 +1,33 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { AppSelectSource } from '@/schemas/apps';
 
-export type AppFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+export type AppFilterProps<TKeys extends string = never> = SelectorFilterProps<NoSelectFields, AppSelectSource, TKeys>;
 
-// Pre-configured SelectFilter for app filtering with async search
-export const AppFilter = Object.assign(
-  forwardRef<HTMLButtonElement, AppFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, AppSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'clientId' },
+};
+
+// A filter by app with async search
+export function AppFilter<TKeys extends string = never>({ fieldKeys, ...props }: AppFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, AppSelectSource>
       name="appId"
       label="App"
       placeholder="Select app"
-      optionsEndpoint="select-api/apps"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="select-api/apps"
     />
-  )),
-  { displayName: 'AppFilter', defaultLabel: 'App', defaultName: 'appId' },
-);
+  );
+}
+AppFilter.displayName = 'AppFilter';
+AppFilter.defaultLabel = 'App';
+AppFilter.defaultName = 'appId';

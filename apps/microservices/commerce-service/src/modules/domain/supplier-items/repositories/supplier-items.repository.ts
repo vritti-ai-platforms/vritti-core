@@ -17,7 +17,11 @@ import {
 } from '@vritti/api-sdk/drizzle-orm';
 import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import {
+  type FindForSelectConfig,
+  type SelectAdditionalDefinitions,
+  type SelectQueryResultOf,
+} from '@vritti/api-sdk/select';
 import {
   categories,
   currentSiteId,
@@ -175,15 +179,15 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Returns paginated supplier item options — one row per (inventoryItem, uom) pair
-  override async findForSelect(
-    config: FindForSelectConfig,
+  override async findForSelect<const TAllowed extends SelectAdditionalDefinitions = Record<never, never>>(
+    config: FindForSelectConfig<TAllowed>,
     options?: {
       supplierId?: string;
       siteId?: string | null;
       purchaseOrderId?: string;
       excludeOnGoodsReceiptId?: string;
     },
-  ): Promise<SelectQueryResult> {
+  ): Promise<SelectQueryResultOf<TAllowed>> {
     // An order's items come from its site, priced as of its order date in its currency (none when the item has no price
     // in it), whichever workspace raises it
     const [purchaseOrder] = options?.purchaseOrderId
@@ -242,9 +246,10 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'left' },
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
       ],
-      groupTable: config.groupIdKey === 'categoryId' ? categories : undefined,
       conditions,
-      additionalExpressions: {
+      // The price in force at the site
+      allowedAdditionals: {
+        ...config.allowedAdditionals,
         unitPrice: currentPriceSql(siteId, lookup),
         currencyCode: currentPriceColumnSql('currencyCode', siteId, lookup),
         schemeBuyQty: currentPriceColumnSql('schemeBuyQty', siteId, lookup),
@@ -252,7 +257,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         hasScheme: sql`(${currentPriceColumnSql('schemeBuyQty', siteId, lookup)} IS NOT NULL AND ${currentPriceColumnSql('schemeFreeQty', siteId, lookup)} IS NOT NULL)`,
         taxInclusive: currentPriceColumnSql('taxInclusive', siteId, lookup),
       },
-    });
+    }) as Promise<SelectQueryResultOf<TAllowed>>;
   }
 
   async findSupplierById(id: string): Promise<Supplier | undefined> {

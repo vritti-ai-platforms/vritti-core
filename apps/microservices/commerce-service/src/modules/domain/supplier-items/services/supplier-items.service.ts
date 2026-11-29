@@ -13,6 +13,7 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
+  categories,
   inventoryItems,
   type NewSupplierItem,
   type NewSupplierSiteItem,
@@ -394,13 +395,26 @@ export class SupplierItemsDomainService {
     return this.repository.findForSelect(
       {
         ...selectPageOptions(query),
-        value: query.valueKey || 'id',
-        label: query.labelKey || 'name',
-        description: query.descriptionKey,
-        additionalKeys: query.additionalKeys,
-        groupIdKey: query.groupIdKey || 'categoryId',
-        orderByKey: query.orderByKey || 'name',
-        orderDirection: query.orderDirection || 'asc',
+        value: { default: 'id', allowed: { id: supplierItems.id } },
+        label: { default: 'name', allowed: { name: inventoryItems.name } },
+        description: { default: null, allowed: { tracking: inventoryItems.tracking } },
+        groupId: {
+          default: 'categoryId',
+          allowed: {
+            categoryId: {
+              value: inventoryItems.categoryId,
+              groups: { table: categories, id: categories.id, label: categories.name },
+            },
+          },
+        },
+        allowedAdditionals: {
+          inventoryItemId: supplierItems.inventoryItemId,
+          uomId: supplierItems.uomId,
+          symbol: uom.symbol,
+          allowDecimal: uom.allowDecimal,
+          minOrderQuantity: supplierItems.minOrderQuantity,
+        },
+        orderBy: { name: 'asc' },
       },
       options,
     );

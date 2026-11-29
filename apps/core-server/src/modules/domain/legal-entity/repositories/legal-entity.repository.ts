@@ -36,9 +36,9 @@ export class LegalEntityDomainRepository extends PrimaryBaseRepository<typeof le
 
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
-      description: 'code',
+      value: { default: 'id', allowed: { id: legalEntities.id } },
+      label: { default: 'name', allowed: { name: legalEntities.name } },
+      description: { default: 'code', allowed: { code: legalEntities.code } },
       searchKeys: ['name', 'code'],
       orderBy: { name: 'asc' },
       conditions,

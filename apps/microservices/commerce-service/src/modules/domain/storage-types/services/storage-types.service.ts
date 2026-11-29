@@ -84,14 +84,11 @@ export class StorageTypesDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'code',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
+      value: { default: 'id', allowed: { id: storageTypes.id } },
+      label: { default: 'name', allowed: { name: storageTypes.name } },
+      description: { default: 'code', allowed: { code: storageTypes.code } },
       searchKeys: ['name', 'code'],
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      orderBy: { name: 'asc' },
       where: { isActive: true },
     });
   }

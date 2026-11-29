@@ -44,7 +44,7 @@ import { BillingTab } from './tabs/BillingTab';
 export const binding: PurchaseOrdersBinding = {
   permissions: SITE_PURCHASE_ORDERS,
   spansSites: false,
-  suppliers: { Selector: EnrolledSiteSupplierSelector, Filter: SiteSupplierFilter },
+  suppliers: { Selector: EnrolledSiteSupplierSelector<never>, Filter: SiteSupplierFilter },
   invoices: {
     permission: SITE_PURCHASE_ORDERS.billing.view,
     Tab: BillingTab,

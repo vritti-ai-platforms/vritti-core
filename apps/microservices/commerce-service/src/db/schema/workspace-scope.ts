@@ -7,15 +7,28 @@ export const ORG_GUC = "cast(nullif(current_setting('app.org_id', true), '') as 
 export const LE_GUC = "cast(nullif(current_setting('app.le_id', true), '') as uuid)";
 export const SITE_GUC = "cast(nullif(current_setting('app.site_id', true), '') as uuid)";
 export const SITE_GROUP_GUC = "cast(nullif(current_setting('app.site_group_id', true), '') as uuid)";
+export const PURCHASING_ORG_GUC = "cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)";
 
 const GROUP_SITE_IDS = "string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]";
 const LE_SITE_IDS = "string_to_array(nullif(current_setting('app.le_site_ids', true), ''), ',')::uuid[]";
+// The purchasing organizations a site or LE workspace reads the rows of (those serving it)
+const READ_PURCHASING_ORG_IDS =
+  "string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]";
+// The purchasing groups the caller is limited to in a purchasing organization; unset = every group
+const PURCHASING_GROUP_IDS =
+  "string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[]";
+
+// A workspace that is a set of sites — a site group or a purchasing organization: it reads what its sites (app.site_ids)
+// own and writes nothing through the generic tests
+const SITE_SET_WORKSPACE = `(${SITE_GROUP_GUC} is not null or ${PURCHASING_ORG_GUC} is not null)`;
 
 // A row's owner is the (legal_entity_id, site_id) pair on it: both null = org-owned, LE set and site null = LE-owned,
 // both set = site-owned.
 const columnNames = (table?: string) => ({
   le: table ? `${table}.legal_entity_id` : 'legal_entity_id',
   site: table ? `${table}.site_id` : 'site_id',
+  purchasingOrg: table ? `${table}.purchasing_organization_id` : 'purchasing_organization_id',
+  purchasingGroup: table ? `${table}.purchasing_group_id` : 'purchasing_group_id',
 });
 
 // Any of the tests passes
@@ -45,7 +58,7 @@ const ancestorOrSelfSql = (table?: string) => {
     when ${SITE_GUC} is not null then (${le} is null and ${site} is null)
       or (${le} = ${LE_GUC} and ${site} is null)
       or (${le} = ${LE_GUC} and ${site} = ${SITE_GUC})
-    when ${SITE_GROUP_GUC} is not null then (${le} is null and ${site} is null)
+    when ${SITE_SET_WORKSPACE} then (${le} is null and ${site} is null)
       or (${site} = any(${GROUP_SITE_IDS}))
     when ${LE_GUC} is not null then (${le} is null and ${site} is null)
       or (${le} = ${LE_GUC} and ${site} is null)
@@ -65,8 +78,8 @@ const anywhereInWorkspaceTreeSql = (table?: string, sharedWithSite?: string) => 
     when ${SITE_GUC} is not null then (${le} is null and ${site} is null)
       or ${legalEntityRowsForSiteSql(table, sharedWithSite)}
       or (${site} = ${SITE_GUC})
-    -- a site group: org-owned rows plus whatever its member sites own, and nothing else
-    when ${SITE_GROUP_GUC} is not null then (${le} is null and ${site} is null)
+    -- a site group or purchasing org: org-owned rows plus whatever its sites own, and nothing else
+    when ${SITE_SET_WORKSPACE} then (${le} is null and ${site} is null)
       or (${site} = any(${GROUP_SITE_IDS}))
     -- an LE: org-owned rows, its own rows, and everything its sites own
     when ${LE_GUC} is not null then (${le} is null and ${site} is null)
@@ -83,21 +96,21 @@ const exactlyThisWorkspaceSql = (table?: string) => {
   return `
   case
     when ${SITE_GUC} is not null then ${site} = ${SITE_GUC} and ${le} = ${LE_GUC}
-    when ${SITE_GROUP_GUC} is not null then false
+    when ${SITE_SET_WORKSPACE} then false
     when ${LE_GUC} is not null then ${le} = ${LE_GUC} and ${site} is null
     when ${ORG_GUC} is not null then ${le} is null and ${site} is null
     else false
   end`;
 };
 
-// Site-document reach: a site its own rows, a site group its member sites' rows, an LE every row of its sites, the org
-// everything. Site documents are never org- or LE-owned, so there is no upward reach.
+// Site-document reach: a site its own rows, a site group or purchasing org its sites' rows, an LE every row of its sites,
+// the org everything. Site documents are never org- or LE-owned, so there is no upward reach.
 const siteDocumentReadSql = (table?: string) => {
   const { le, site } = columnNames(table);
   return `
   case
     when ${SITE_GUC} is not null then ${site} = ${SITE_GUC}
-    when ${SITE_GROUP_GUC} is not null then ${site} = any(${GROUP_SITE_IDS})
+    when ${SITE_SET_WORKSPACE} then ${site} = any(${GROUP_SITE_IDS})
     when ${LE_GUC} is not null then ${le} = ${LE_GUC}
     when ${ORG_GUC} is not null then true
     else false
@@ -112,13 +125,14 @@ const legalEntitySiteRowSql = (table?: string) => {
       and (${LE_SITE_IDS} is null or ${site} = any(${LE_SITE_IDS}))`;
 };
 
-// Site-document writes: a site writes its own rows; an LE writes rows of its sites; a site group and the org never write.
+// Site-document writes: a site writes its own rows; an LE writes rows of its sites; a site group, a purchasing org and
+// the org never write.
 const siteDocumentWriteSql = (table?: string) => {
   const { le, site } = columnNames(table);
   return `
   case
     when ${SITE_GUC} is not null then ${site} = ${SITE_GUC} and ${le} = ${LE_GUC}
-    when ${SITE_GROUP_GUC} is not null then false
+    when ${SITE_SET_WORKSPACE} then false
     when ${LE_GUC} is not null then ${legalEntitySiteRowSql(table)}
     else false
   end`;
@@ -129,7 +143,7 @@ const siteDocumentWriteSql = (table?: string) => {
 const legalEntityWritesSiteRowsSql = (table?: string) => `
   case
     when ${SITE_GUC} is not null then false
-    when ${SITE_GROUP_GUC} is not null then false
+    when ${SITE_SET_WORKSPACE} then false
     when ${LE_GUC} is not null then ${legalEntitySiteRowSql(table)}
     else false
   end`;
@@ -146,7 +160,7 @@ const legalEntityReadSql = (table?: string) => {
   return `
   case
     when ${SITE_GUC} is not null then ${le} = ${LE_GUC}
-    when ${SITE_GROUP_GUC} is not null then true
+    when ${SITE_SET_WORKSPACE} then true
     when ${LE_GUC} is not null then ${le} = ${LE_GUC}
     when ${ORG_GUC} is not null then true
     else false
@@ -159,11 +173,74 @@ const legalEntityWriteSql = (table?: string) => {
   return `
   case
     when ${SITE_GUC} is not null then false
-    when ${SITE_GROUP_GUC} is not null then false
+    when ${SITE_SET_WORKSPACE} then false
     when ${LE_GUC} is not null then ${le} = ${LE_GUC}
     else false
   end`;
 };
+
+// The caller may work on the row's purchasing group: the row has none, the caller is limited to no groups, or the row's
+// group is one of theirs
+const purchasingGroupAllowedSql = (table?: string) => {
+  const { purchasingGroup } = columnNames(table);
+  return `(${purchasingGroup} is null or ${PURCHASING_GROUP_IDS} is null or ${purchasingGroup} = any(${PURCHASING_GROUP_IDS}))`;
+};
+
+type PurchasingOrgRowOptions = { siteRows?: boolean; purchasingGroups?: boolean };
+
+// Purchasing-org reach, for a table with purchasing_organization_id: the purchasing org reads its own rows, a site or an
+// LE the rows of the purchasing orgs serving it, a site group and the org every row. With `siteRows`, a row may also
+// name a site it overrides the purchasing org's row for: a site reads the purchasing org's rows and its own overrides,
+// never another site's. With `purchasingGroups`, the purchasing org reads only rows of the caller's groups.
+const purchasingOrgReadSql =
+  (options: PurchasingOrgRowOptions = {}) =>
+  (table?: string) => {
+    const { site, purchasingOrg } = columnNames(table);
+    const forSite = options.siteRows ? ` and (${site} is null or ${site} = ${SITE_GUC})` : '';
+    const forGroup = options.purchasingGroups ? ` and ${purchasingGroupAllowedSql(table)}` : '';
+    return `
+  case
+    when ${SITE_GUC} is not null then ${purchasingOrg} = any(${READ_PURCHASING_ORG_IDS})${forSite}
+    when ${PURCHASING_ORG_GUC} is not null then ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forGroup}
+    when ${SITE_GROUP_GUC} is not null then true
+    when ${LE_GUC} is not null then ${purchasingOrg} = any(${READ_PURCHASING_ORG_IDS})
+    when ${ORG_GUC} is not null then true
+    else false
+  end`;
+  };
+
+// Purchasing-org writes: only the owning purchasing org's own workspace — a site override only for one of its sites, a
+// grouped row only in the caller's groups; every other workspace only reads
+const purchasingOrgWriteSql =
+  (options: PurchasingOrgRowOptions = {}) =>
+  (table?: string) => {
+    const { site, purchasingOrg } = columnNames(table);
+    const forSite = options.siteRows ? ` and (${site} is null or ${site} = any(${GROUP_SITE_IDS}))` : '';
+    const forGroup = options.purchasingGroups ? ` and ${purchasingGroupAllowedSql(table)}` : '';
+    return `${PURCHASING_ORG_GUC} is not null and ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forSite}${forGroup}`;
+  };
+
+// Site documents a purchasing org keeps for its sites (POs, supplier site overrides): it writes those of one of its sites
+// raised in it — with `purchasingGroups`, only in the caller's groups
+const purchasingOrgSiteDocumentWriteSql =
+  (options: { purchasingGroups?: boolean } = {}) =>
+  (table?: string) => {
+    const { site, purchasingOrg } = columnNames(table);
+    const forGroup = options.purchasingGroups ? ` and ${purchasingGroupAllowedSql(table)}` : '';
+    return `${PURCHASING_ORG_GUC} is not null and ${site} = any(${GROUP_SITE_IDS})
+      and ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forGroup}`;
+  };
+
+// A purchasing org reads its sites' grouped documents only in the caller's groups; every other workspace is unaffected
+const purchasingOrgSiteDocumentGroupSql = (table?: string) =>
+  `${PURCHASING_ORG_GUC} is null or ${purchasingGroupAllowedSql(table)}`;
+
+// Site documents a purchasing org also writes: a site's and an LE's writes as siteDocumentWriteSql, plus the purchasing
+// org's
+const siteDocumentWithPurchasingOrgWriteSql =
+  (options: { purchasingGroups?: boolean } = {}) =>
+  (table?: string) =>
+    anyOf(siteDocumentWriteSql(table), purchasingOrgSiteDocumentWriteSql(options)(table));
 
 // Site documents whose rows may also stand for the whole legal entity: a site's rows as siteDocument*, the LE's rows as
 // legalEntity*
@@ -227,6 +304,10 @@ export const organizationIdColumn = () =>
 // The legal entity a row belongs to, defaulted from the request's legal entity
 export const legalEntityIdColumn = () => uuid('legal_entity_id').default(sql.raw(LE_GUC));
 
+// The purchasing organization a row belongs to, defaulted from the request's purchasing organization
+export const purchasingOrganizationIdColumn = () =>
+  uuid('purchasing_organization_id').default(sql.raw(PURCHASING_ORG_GUC));
+
 // The site a row belongs to, defaulted from the request's site
 export const siteIdColumn = () => uuid('site_id').default(sql.raw(SITE_GUC));
 
@@ -282,7 +363,12 @@ export const workspaceScopePolicies = (name: string) => {
 // The owner's write test a child of it inherits, named after the policies the owner uses
 const OWNER_WRITE_TESTS = {
   siteDocument: siteDocumentWriteSql,
+  siteDocumentWithLegalEntityRows: siteDocumentWithLegalEntityRowsWriteSql,
+  siteDocumentWithPurchasingOrg: siteDocumentWithPurchasingOrgWriteSql(),
+  siteDocumentWithPurchasingOrgGrouped: siteDocumentWithPurchasingOrgWriteSql({ purchasingGroups: true }),
   legalEntityWritesSites: legalEntityWritesSitesSql,
+  purchasingOrg: purchasingOrgWriteSql(),
+  purchasingOrgGrouped: purchasingOrgWriteSql({ purchasingGroups: true }),
 } as const;
 
 type SiteInsertLink<TLink extends PgTable> = {
@@ -419,24 +505,56 @@ export const legalEntityOwnedPolicies = () => {
   ];
 };
 
+// For a table owned by a purchasing organization (purchasing_organization_id set): the purchasing org writes, everything
+// else only reads (purchasingOrgReadSql / purchasingOrgWriteSql for the options)
+export const purchasingOrgOwnedPolicies = (options: PurchasingOrgRowOptions = {}) => {
+  const write = sql.raw(orFalse(purchasingOrgWriteSql(options)()));
+
+  return [
+    orgIsolationPolicy(),
+    pgPolicy('reach_read', {
+      as: 'restrictive',
+      for: 'select',
+      using: sql.raw(orFalse(purchasingOrgReadSql(options)())),
+    }),
+    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: write, withCheck: write }),
+    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
+  ];
+};
+
 // The write test siteDocumentPolicies picks from its options
-const siteDocumentWriteTest = (options?: { legalEntityRows?: boolean; legalEntityWritesOnly?: boolean }) => {
+const siteDocumentWriteTest = (options?: {
+  legalEntityRows?: boolean;
+  legalEntityWritesOnly?: boolean;
+  purchasingOrgWrites?: boolean;
+  purchasingGroups?: boolean;
+}) => {
   if (options?.legalEntityWritesOnly) return legalEntityWritesSiteRowsSql;
+  if (options?.purchasingOrgWrites) {
+    return siteDocumentWithPurchasingOrgWriteSql({ purchasingGroups: options.purchasingGroups });
+  }
   return options?.legalEntityRows ? siteDocumentWithLegalEntityRowsWriteSql : siteDocumentWriteSql;
 };
 
 // For a site-owned document table (both owner columns always set): sites write their own rows, an LE writes for its
-// sites, a site group and the org only read.
+// sites, a site group, a purchasing org and the org only read.
 // With `legalEntityRows`, a row may also leave site_id empty to stand for the whole legal entity: the LE writes it, and
 // every workspace that reads the LE's rows reads it too, so each of its sites sees it beside its own. With
 // `readByOwnerSite`, a site also reads — but does not write — the rows whose column names it. With
-// `legalEntityWritesOnly`, only the LE writes its sites' rows and each site only reads its own.
+// `legalEntityWritesOnly`, only the LE writes its sites' rows and each site only reads its own. With
+// `purchasingOrgWrites`, the document also carries purchasing_organization_id: the purchasing org writes those of its
+// sites raised in it; with `purchasingGroups` as well, the document carries purchasing_group_id and the purchasing org
+// reads and writes only the caller's groups.
 export const siteDocumentPolicies = (options?: {
   legalEntityRows?: boolean;
   readByOwnerSite?: AnyPgColumn;
   legalEntityWritesOnly?: boolean;
+  purchasingOrgWrites?: boolean;
+  purchasingGroups?: boolean;
 }) => {
-  const read = orFalse(options?.legalEntityRows ? siteDocumentWithLegalEntityRowsReadSql() : siteDocumentReadSql());
+  const reach = options?.legalEntityRows ? siteDocumentWithLegalEntityRowsReadSql() : siteDocumentReadSql();
+  const read = orFalse(options?.purchasingGroups ? `(${reach}) and (${purchasingOrgSiteDocumentGroupSql()})` : reach);
   const write = sql.raw(orFalse(siteDocumentWriteTest(options)()));
 
   return [

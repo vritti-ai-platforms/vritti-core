@@ -131,13 +131,9 @@ export class PaymentTermsDomainService {
   findForSelect(query: SelectOptionsQueryDto, options?: { allowUnpublished?: boolean }): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: paymentTerms.id } },
+      label: { default: 'name', allowed: { name: paymentTerms.name } },
+      orderBy: { name: 'asc' },
       where: options?.allowUnpublished ? undefined : { isPublished: true },
     });
   }

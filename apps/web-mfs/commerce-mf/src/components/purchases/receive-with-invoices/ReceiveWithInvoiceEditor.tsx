@@ -139,7 +139,6 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const lastSupplierIdRef = useRef<string | undefined>(pickedSupplierId);
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
-  const locationParams = invoiceSiteId ? binding.locationParams?.(invoiceSiteId) : undefined;
 
   const openLinesQuery = receiveWithInvoices.useOpenLines({
     supplierId: pickedSupplierId,
@@ -261,7 +260,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
         <LocationSelector
           name="defaultLocationId"
           label="Default Location"
-          params={locationParams}
+          siteId={binding.spansSites ? invoiceSiteId : undefined}
           description="Where the goods are put unless a line names its own"
         />
       </FormSection>

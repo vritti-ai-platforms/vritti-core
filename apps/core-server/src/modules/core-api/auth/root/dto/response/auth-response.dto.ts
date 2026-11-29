@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { type ServiceType, ServiceTypeValues } from '@/db/schema';
 import { AssignedLegalEntityResponseDto } from '../../../../user-permissions/dto/response/assigned-legal-entity-response.dto';
+import { AssignedPurchasingOrgResponseDto } from '../../../../user-permissions/dto/response/assigned-purchasing-org-response.dto';
 import { AssignedRoleResponseDto } from '../../../../user-permissions/dto/response/assigned-role-response.dto';
 import { AssignedSiteGroupResponseDto } from '../../../../user-permissions/dto/response/assigned-site-group-response.dto';
 import { AssignedSiteResponseDto } from '../../../../user-permissions/dto/response/assigned-site-response.dto';
@@ -52,6 +53,8 @@ export class AuthResponseDto {
   legalEntities?: AssignedLegalEntityResponseDto[];
   @ApiPropertyOptional({ type: [AssignedSiteGroupResponseDto] })
   siteGroups?: AssignedSiteGroupResponseDto[];
+  @ApiPropertyOptional({ type: [AssignedPurchasingOrgResponseDto] })
+  purchasingOrganizations?: AssignedPurchasingOrgResponseDto[];
   @ApiPropertyOptional({ type: [AssignedRoleResponseDto] })
   assignments?: AssignedRoleResponseDto[];
   @ApiPropertyOptional({
@@ -70,6 +73,14 @@ export class AuthResponseDto {
     },
   })
   featuresByGroupId?: Record<string, PermissionFeatureDto[]>;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: {
+      type: 'array',
+      items: { $ref: '#/components/schemas/PermissionFeatureDto' },
+    },
+  })
+  featuresByPurchasingOrgId?: Record<string, PermissionFeatureDto[]>;
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: {

@@ -154,6 +154,7 @@ export const WorkspaceSelectionScreen = () => {
       if (!e) return null;
       return { icon: SCOPE_ICON.le, name: e.name, role: roleOf('LE', e.id), workspace: { kind, id: e.id } };
     }
+    if (kind === 'purchasingOrg') return null;
     if (!org) return null;
     const role = orgAssignments.map((a) => a.roleName).join(' · ');
     return {

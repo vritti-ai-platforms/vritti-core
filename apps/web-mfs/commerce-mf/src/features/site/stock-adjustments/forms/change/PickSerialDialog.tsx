@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog, DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useDialog } from '@vritti/quantum-ui/hooks';
+import { SingleSelectRow } from '@vritti/quantum-ui/Select';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { ClipboardMinus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -53,8 +54,16 @@ const PickSerialForm = ({
         name="serialNumber"
         label="Serial Number"
         placeholder="Pick an AVAILABLE serial"
-        params={{ quantId }}
-        fieldKeys={{ valueKey: 'serialNumber', labelKey: 'serialNumber' }}
+        quantId={quantId}
+        fieldKeys={{ valueKey: 'serialNumber' }}
+        renderOption={({ option, selected, onSelect }) => (
+          <SingleSelectRow
+            name={option.label}
+            description={option.description}
+            selected={selected}
+            onSelect={onSelect}
+          />
+        )}
       />
       <p className="text-xs text-muted-foreground">The serial must belong to the picked quant and be AVAILABLE.</p>
       <DialogActions>

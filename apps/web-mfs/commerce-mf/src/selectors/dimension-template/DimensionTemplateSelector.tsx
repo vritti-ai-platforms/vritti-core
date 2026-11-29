@@ -1,34 +1,51 @@
-import { Select, type SelectedOption, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
-import type { DimensionTemplateSelectFields } from '@/schemas/dimension-templates';
+import {
+  Select,
+  type SelectedOption,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { DimensionTemplateSelectFields, DimensionTemplateSelectSource } from '@/schemas/dimension-templates';
 
 const ADDITIONAL_KEYS = 'code,description,values' as const;
 
-// A dimension template picker's option: the template's code, description and values
 export type DimensionTemplateOption = SelectedOption<DimensionTemplateSelectFields, typeof ADDITIONAL_KEYS>;
 
-export type DimensionTemplateSelectorProps = DistributiveOmit<
-  SelectProps<DimensionTemplateSelectFields, typeof ADDITIONAL_KEYS>,
-  'optionsEndpoint' | 'fieldKeys' | 'options'
+export type DimensionTemplateSelectorProps<
+  TKeys extends string = never,
+  TClearable extends boolean = false,
+> = SelectorProps<
+  DimensionTemplateSelectFields,
+  DimensionTemplateSelectSource,
+  TKeys,
+  typeof ADDITIONAL_KEYS,
+  TClearable
 >;
 
-const FIELD_KEYS = {
-  valueKey: 'id',
-  labelKey: 'name',
-  descriptionKey: 'code',
-  additionalKeys: ADDITIONAL_KEYS,
-} as const;
+const DEFAULTS: SelectorDefaults<DimensionTemplateSelectFields, DimensionTemplateSelectSource, typeof ADDITIONAL_KEYS> =
+  {
+    fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+  };
 
-export const DimensionTemplateSelector = forwardRef<HTMLButtonElement, DimensionTemplateSelectorProps>((props, ref) => (
-  <Select<DimensionTemplateSelectFields, typeof ADDITIONAL_KEYS>
-    ref={ref}
-    label="Dimension Template"
-    placeholder="Select dimension template"
-    searchable
-    optionsEndpoint="commerce-api/select-api/dimension-templates"
-    fieldKeys={FIELD_KEYS}
-    {...props}
-  />
-));
-DimensionTemplateSelector.displayName = 'DimensionTemplateSelector';
+// A dimension template picker whose options carry the template's code, description and values
+export function DimensionTemplateSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: DimensionTemplateSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<
+      DimensionTemplateSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      DimensionTemplateSelectSource,
+      TClearable
+    >
+      label="Dimension Template"
+      placeholder="Select dimension template"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/dimension-templates"
+    />
+  );
+}

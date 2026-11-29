@@ -139,7 +139,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
           ],
           searchAll: true,
         }}
-        filters={[<UomFilter key="uomId" params={{ inventoryItemId: adjustment.inventoryItemId }} />]}
+        filters={[<UomFilter key="uomId" inventoryItemId={adjustment.inventoryItemId} />]}
         toolbarActions={
           isDraft
             ? {

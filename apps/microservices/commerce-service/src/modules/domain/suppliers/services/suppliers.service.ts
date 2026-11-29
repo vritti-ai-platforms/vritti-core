@@ -188,24 +188,17 @@ export class SuppliersDomainService {
     return SupplierCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
-  // Returns paginated supplier options; activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the
-  // item, enrolledAtSiteId those actively enrolled at the site; supplyingInventoryItemIds marks those set up for any of
-  // the items and, with onlySupplying, keeps only them
-  findForSelect(query: SelectOptionsQueryDto, options?: SupplierSelectFilters): Promise<SelectQueryResult> {
-    return this.repository.findForSelect(
-      {
-        ...selectPageOptions(query),
-        value: query.valueKey || 'id',
-        label: query.labelKey || 'displayName',
-        description: query.descriptionKey,
-        additionalKeys: query.additionalKeys,
-        groupIdKey: query.groupIdKey,
-        searchKeys: ['displayName', 'code'],
-        orderByKey: query.orderByKey || 'displayName',
-        orderDirection: query.orderDirection || 'asc',
-      },
-      options,
-    );
+  // Returns supplier options by the picker's filters
+  findForSelect(query: SelectOptionsQueryDto, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
+    return this.repository.findForSelectOptions(selectPageOptions(query), filters);
+  }
+
+  // Returns supplier options for an item, with the units each supplier sells it in
+  findForPricedSelect(
+    query: SelectOptionsQueryDto,
+    filters: SupplierSelectFilters & { pricedItemId: string },
+  ): Promise<SelectQueryResult> {
+    return this.repository.findForPricedSelectOptions(selectPageOptions(query), filters);
   }
 
   // Loads a supplier by id, throwing when it does not exist

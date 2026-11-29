@@ -19,6 +19,8 @@ export * from './table-views';
 export * from './legal-entity';
 export * from './site-group';
 export * from './site';
+export * from './purchasing-organization';
+export * from './purchasing-organization-site';
 export * from './bank-account';
 export * from './payment-gateway-config';
 export * from './payout-account';
@@ -28,5 +30,6 @@ export * from './app-webhook-endpoint';
 export * from './webhook-delivery';
 export * from './role';
 export * from './user-role-assignment';
+export * from './user-role-assignment-purchasing-group';
 // Export relations last (depends on tables above)
 export * from './relations';

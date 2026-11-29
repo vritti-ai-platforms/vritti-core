@@ -57,13 +57,15 @@ export class SmsProvidersDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: smsProviders.id } },
+      label: { default: 'name', allowed: { name: smsProviders.name } },
+      allowedAdditionals: {
+        provider: smsProviders.provider,
+        type: smsProviders.type,
+        senderId: smsProviders.senderId,
+        isActive: smsProviders.isActive,
+      },
+      orderBy: { name: 'asc' },
     });
   }
 

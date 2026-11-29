@@ -1,9 +1,18 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
-import type { CommunicationChannel } from '@/schemas/party-communications';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { CommunicationChannel, PartyCommunicationSelectSource } from '@/schemas/party-communications';
 
-export type PartyCommunicationSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+export type PartyCommunicationSelectorProps<
+  TKeys extends string = never,
+  TClearable extends boolean = false,
+> = SelectorProps<NoSelectFields, PartyCommunicationSelectSource, TKeys, NoAdditionalKeys, TClearable> & {
   partyId: string | undefined;
   channel: CommunicationChannel;
 };
@@ -13,20 +22,28 @@ const CHANNEL_DEFAULTS: Record<CommunicationChannel, { label: string; placeholde
   PHONE: { label: 'Order Phone', placeholder: 'Select an order phone' },
 };
 
-// Pre-configured Select over a party's communications tagged Ordering on one channel; inert until the party is known
-export const PartyCommunicationSelector = forwardRef<HTMLButtonElement, PartyCommunicationSelectorProps>(
-  ({ partyId, channel, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, PartyCommunicationSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'value' },
+};
+
+// A picker over a party's communications tagged Ordering on one channel; inert until the party is known
+export function PartyCommunicationSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  partyId,
+  channel,
+  fieldKeys,
+  ...props
+}: PartyCommunicationSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PartyCommunicationSelectSource, TClearable>
       label={CHANNEL_DEFAULTS[channel].label}
       placeholder={partyId ? CHANNEL_DEFAULTS[channel].placeholder : 'Select a supplier first'}
       description="From the supplier's communications tagged Ordering"
       searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
       disabled={!partyId || props.disabled}
       optionsEndpoint={partyId ? 'commerce-api/select-api/party-communications' : undefined}
-      params={partyId ? { ...params, partyId, channel, function: 'ORDERING' } : undefined}
+      params={partyId ? { partyId, channel, function: 'ORDERING' } : undefined}
     />
-  ),
-);
-PartyCommunicationSelector.displayName = 'PartyCommunicationSelector';
+  );
+}

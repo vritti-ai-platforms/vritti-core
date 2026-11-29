@@ -3,14 +3,14 @@ import type { SupplierEnrollmentDetailDto } from '@domain/supplier-enrollments/d
 import type { SupplierEnrollmentRowDto } from '@domain/supplier-enrollments/dto/entity/supplier-enrollment-row.dto';
 import { CreateSupplierEnrollmentDto } from '@domain/supplier-enrollments/dto/request/create-supplier-enrollment.dto';
 import { SetSupplierEnrollmentActiveDto } from '@domain/supplier-enrollments/dto/request/set-supplier-enrollment-active.dto';
-import { SupplierEnrollmentSelectQueryDto } from '@domain/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
+import { SUPPLIER_ENROLLMENT_SELECT_MODES } from '@domain/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
 import { UpdateSupplierEnrollmentDto } from '@domain/supplier-enrollments/dto/request/update-supplier-enrollment.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
+import { type NatsHeaders, RpcNatsHeaders, SelectModePayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { SelectQueryResult } from '@vritti/api-sdk/select';
+import type { SelectModeQueryOf, SelectQueryResult } from '@vritti/api-sdk/select';
 import { SiteSuppliersService } from './services/site-suppliers.service';
 
 @Controller()
@@ -73,10 +73,12 @@ export class SiteSuppliersController {
   // Returns supplier options for a picker at the caller's site with each one's enrollment status there
   @MessagePattern({ cmd: 'site.suppliers.select' })
   select(
-    @Payload() query: SupplierEnrollmentSelectQueryDto,
+    @SelectModePayload(SUPPLIER_ENROLLMENT_SELECT_MODES) query: SelectModeQueryOf<
+      typeof SUPPLIER_ENROLLMENT_SELECT_MODES
+    >,
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SelectQueryResult> {
-    this.logger.log('site.suppliers.select');
+    this.logger.log(`site.suppliers.select — ${query.mode}`);
     return this.service.findForSelect(headers.legalEntityId, headers.siteId, query);
   }
 

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
-import type { FindForSelectConfig } from '@vritti/api-sdk/select';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   catalogListings,
   type InventoryItemMrp,
@@ -20,58 +20,46 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     super(database, inventoryItemMrps);
   }
 
+  // An inventory item's MRP options, narrowed to one unit and one currency when the picker names them
+  findForItemSelectOptions(
+    page: SelectPageOptions,
+    filters: { inventoryItemId: string; uomId?: string; currencyCode?: string },
+  ) {
+    const conditions: SQL[] = [eq(inventoryItemMrps.inventoryItemId, filters.inventoryItemId)];
+    if (filters.uomId) conditions.push(eq(inventoryItemMrps.uomId, filters.uomId));
+    if (filters.currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, filters.currencyCode));
+    return this.findForSelect({ ...this.mrpSelect(page), conditions });
+  }
+
   // The MRPs a variant could be listed at: the recorded prices of whatever its bill of materials draws on,
   // narrowed to one currency when the caller is pricing in one — a listing keyed to an MRP must be priced
   // in that MRP's currency, so offering the others only leads to a refusal
-  findForItemSelect(
-    inventoryItemId: string,
-    uomId: string | undefined,
-    currencyCode: string | undefined,
-    config: Omit<FindForSelectConfig, 'conditions' | 'joins'>,
+  findForVariantSelectOptions(
+    page: SelectPageOptions,
+    filters: { variantId: string; currencyCode?: string; catalogId?: string },
   ) {
-    const conditions: SQL[] = [eq(inventoryItemMrps.inventoryItemId, inventoryItemId) as SQL];
-    if (uomId) conditions.push(eq(inventoryItemMrps.uomId, uomId) as SQL);
-    if (currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, currencyCode) as SQL);
-    return this.findForSelect({
-      ...config,
-      joins: [{ table: uom, on: eq(uom.id, inventoryItemMrps.uomId), type: 'inner' }],
-      conditions,
-    });
-  }
-
-  findForVariantSelect(
-    variantId: string,
-    currencyCode: string | undefined,
-    catalogId: string | undefined,
-    config: Omit<FindForSelectConfig, 'conditions' | 'joins'>,
-  ) {
-    const conditions = [
+    const conditions: SQL[] = [
       // EXISTS rather than a join to offering_bom: a variant may draw on one item several times, and a
       // join would then offer the same printed price once per BOM line
       sql`exists (
         select 1 from ${offeringBom}
         where ${offeringBom.inventoryItemId} = ${inventoryItemMrps.inventoryItemId}
-          and ${offeringBom.variantId} = ${variantId}
+          and ${offeringBom.variantId} = ${filters.variantId}
       )`,
     ];
-    if (currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, currencyCode) as SQL);
+    if (filters.currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, filters.currencyCode));
     // The same variant may be listed once per MRP but never twice at one, so a taken MRP is not offered
-    if (catalogId) {
+    if (filters.catalogId) {
       conditions.push(
         sql`not exists (
         select 1 from ${catalogListings}
         where ${catalogListings.inventoryItemMrpId} = ${inventoryItemMrps.id}
-          and ${catalogListings.offeringVariantId} = ${variantId}
-          and ${catalogListings.catalogId} = ${catalogId}
-      )` as SQL,
+          and ${catalogListings.offeringVariantId} = ${filters.variantId}
+          and ${catalogListings.catalogId} = ${filters.catalogId}
+      )`,
       );
     }
-
-    return this.findForSelect({
-      ...config,
-      joins: [{ table: uom, on: eq(uom.id, inventoryItemMrps.uomId), type: 'inner' }],
-      conditions,
-    });
+    return this.findForSelect({ ...this.mrpSelect(page), conditions });
   }
 
   // Records an MRP observed at goods receipt and makes it current, keeping every prior amount
@@ -269,5 +257,32 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
       ) AS ok;
     `);
     return ((result as unknown as { rows: { ok: boolean }[] }).rows ?? [])[0]?.ok ?? false;
+  }
+
+  // What every MRP picker lists by: the MRP's amount in minor units, whether it is the one printed now, and its
+  // currency and unit; amountLabel, the amount read in its currency per its unit, is the service's
+  private mrpSelect(page: SelectPageOptions) {
+    return {
+      ...page,
+      search: undefined,
+      value: { default: 'id', allowed: { id: inventoryItemMrps.id } },
+      label: { default: 'amount', allowed: { amount: inventoryItemMrps.amount } },
+      description: {
+        default: 'printedStatus',
+        allowed: {
+          printedStatus: sql<string>`CASE WHEN ${inventoryItemMrps.isCurrent} THEN 'Currently printed' ELSE 'Older stock' END`,
+        },
+      },
+      allowedAdditionals: {
+        amount: sql<string>`${inventoryItemMrps.amount}`,
+        currencyCode: inventoryItemMrps.currencyCode,
+        isCurrent: inventoryItemMrps.isCurrent,
+        uomId: inventoryItemMrps.uomId,
+        uomSymbol: uom.symbol,
+        amountLabel: computedAdditional<string>({ needs: ['amount', 'currencyCode', 'uomSymbol'] }),
+      },
+      orderBy: { amount: 'asc' as const },
+      joins: [{ table: uom, on: eq(uom.id, inventoryItemMrps.uomId), type: 'inner' as const }],
+    };
   }
 }

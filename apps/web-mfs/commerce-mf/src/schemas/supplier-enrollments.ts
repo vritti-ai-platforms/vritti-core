@@ -14,7 +14,13 @@ export interface EnrollmentFlags {
   paymentBlocked: boolean;
 }
 
-export type SupplierEnrollmentStatus = 'ENROLLED' | 'NOT_ENROLLED';
+export const SupplierEnrollmentStatusValues = {
+  ENROLLED: 'ENROLLED',
+  NOT_ENROLLED: 'NOT_ENROLLED',
+} as const;
+
+export type SupplierEnrollmentStatus =
+  (typeof SupplierEnrollmentStatusValues)[keyof typeof SupplierEnrollmentStatusValues];
 
 export const SUPPLIER_ENROLLMENT_STATUS_OPTIONS: { value: SupplierEnrollmentStatus; label: string }[] = [
   { value: 'ENROLLED', label: 'Enrolled' },

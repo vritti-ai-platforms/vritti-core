@@ -206,15 +206,7 @@ export class InboundDeliveriesDomainService {
 
   // Returns the site's ANNOUNCED inbound deliveries a goods receipt can be created from, by delivery number
   findForSelectReceivable(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    return this.repository.findForSelectReceivable({
-      ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'deliveryNumber',
-      description: query.descriptionKey || 'displayName',
-      additionalKeys: query.additionalKeys,
-      searchKeys: ['deliveryNumber', 'displayName'],
-      orderBy: { expectedDeliveryDate: 'asc', deliveryNumber: 'asc' },
-    });
+    return this.repository.findForSelectReceivable(selectPageOptions(query));
   }
 
   // Rejects a change to a delivery's date, lines or details once it is received or cancelled, or when a purchase created it

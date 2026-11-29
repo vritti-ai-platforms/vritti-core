@@ -1,23 +1,40 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { StorageTypeSelectSource } from '@/schemas/storage-types';
 
-export type StorageTypeFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type StorageTypeFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  StorageTypeSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<NoSelectFields, StorageTypeSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
-// Pre-configured SelectFilter for storage type filtering with async search
-export const StorageTypeFilter = Object.assign(
-  forwardRef<HTMLButtonElement, StorageTypeFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by storage type with async search
+export function StorageTypeFilter<TKeys extends string = never>({
+  fieldKeys,
+  ...props
+}: StorageTypeFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, StorageTypeSelectSource>
       name="storageTypeId"
       label="Storage Type"
       placeholder="Select storage type"
-      optionsEndpoint="commerce-api/select-api/storage-types"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/storage-types"
     />
-  )),
-  { displayName: 'StorageTypeFilter', defaultLabel: 'Storage Type', defaultName: 'storageTypeId' },
-);
+  );
+}
+StorageTypeFilter.displayName = 'StorageTypeFilter';
+StorageTypeFilter.defaultLabel = 'Storage Type';
+StorageTypeFilter.defaultName = 'storageTypeId';

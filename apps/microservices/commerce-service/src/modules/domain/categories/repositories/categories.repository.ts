@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, isNull, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { type Category, categories, inventoryItems, offerings, taxClasses } from '@/db/schema';
 
 export interface CategoryWithCounts extends Category {
@@ -38,11 +37,6 @@ export class CategoriesDomainRepository extends PrimaryBaseRepository<typeof cat
         detail: `A sibling category with the name "${name}" already exists. Pick a different name.`,
       });
     }
-  }
-
-  // Returns paginated category options for the select component
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Returns total category count

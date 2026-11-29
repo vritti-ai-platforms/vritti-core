@@ -3,4 +3,6 @@ export {
   type InventoryItemOption,
   InventoryItemSelector,
   type InventoryItemSelectorProps,
+  type SiteInventoryItemOption,
+  type SupplierSiteInventoryItemOption,
 } from './InventoryItemSelector';

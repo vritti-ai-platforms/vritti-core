@@ -56,12 +56,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         },
       })}
     >
-      <InventoryItemSelector
-        label="Inventory Item"
-        value={item.inventoryItemId}
-        params={{ values: item.inventoryItemId }}
-        disabled
-      />
+      <InventoryItemSelector label="Inventory Item" value={item.inventoryItemId} disabled />
       <UomSelector
         name="uomId"
         label="Unit of Measure"

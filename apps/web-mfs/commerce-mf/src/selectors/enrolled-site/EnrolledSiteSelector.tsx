@@ -1,26 +1,46 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { SiteSelectSource } from '@/schemas/sites';
 
-export type EnrolledSiteSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+export type EnrolledSiteSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  SiteSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
   supplierId: string | undefined;
   isEnrolled?: boolean;
 };
 
-// Pre-configured Select over the legal entity's sites by one supplier's enrollments; inert until the supplier is known
-export const EnrolledSiteSelector = forwardRef<HTMLButtonElement, EnrolledSiteSelectorProps>(
-  ({ supplierId, isEnrolled = true, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, SiteSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
+
+// A picker over the legal entity's sites by one supplier's enrollments; inert until the supplier is known
+export function EnrolledSiteSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  supplierId,
+  isEnrolled = true,
+  fieldKeys,
+  ...props
+}: EnrolledSiteSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable>
       label="Site"
       placeholder={supplierId ? 'Select site' : 'Select a supplier first'}
       searchable
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
       disabled={!supplierId || props.disabled}
       optionsEndpoint={supplierId ? 'select-api/sites' : undefined}
-      params={supplierId ? { ...params, supplierId, isEnrolled, ...(isEnrolled ? { isActive: true } : {}) } : undefined}
+      params={supplierId ? { supplierId, isEnrolled, ...(isEnrolled ? { isActive: true } : {}) } : undefined}
     />
-  ),
-);
-EnrolledSiteSelector.displayName = 'EnrolledSiteSelector';
+  );
+}

@@ -34,9 +34,15 @@ export interface AssignedSiteGroup {
   parentId: string | null;
 }
 
+export interface AssignedPurchasingOrg {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface AssignedRole {
   roleCode: string;
   roleName: string;
-  targetType: 'SITE' | 'SITE_GROUP' | 'LE' | 'ORG';
+  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   targetId: string | null;
 }

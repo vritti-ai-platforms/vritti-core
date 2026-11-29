@@ -8,7 +8,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { LocationRoleValues } from '@/db/schema';
+import { LocationRoleValues, locations } from '@/db/schema';
 
 @Injectable()
 export class PosTerminalsService {
@@ -55,14 +55,10 @@ export class PosTerminalsService {
   findLocationsForSelect(data: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.locationsRepository.findForSelect({
       ...selectPageOptions(data),
-      value: data.valueKey || 'id',
-      label: data.labelKey || 'name',
-      description: data.descriptionKey,
-      additionalKeys: data.additionalKeys,
-      groupIdKey: data.groupIdKey,
+      value: { default: 'id', allowed: { id: locations.id } },
+      label: { default: 'name', allowed: { name: locations.name } },
       where: { locationRole: LocationRoleValues.RESERVED_STORAGE },
-      orderByKey: data.orderByKey || 'name',
-      orderDirection: data.orderDirection || 'asc',
+      orderBy: { name: 'asc' },
     });
   }
 

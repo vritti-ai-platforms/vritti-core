@@ -114,10 +114,10 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
     }
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: sql`coalesce(${parties.displayName}, 'Contact')`,
-      description: 'jobTitle',
-      additionalExpressions: { isPrimary: functionCode ? sql`${partyFunctions.isPrimary}` : sql`false` },
+      value: { default: 'id', allowed: { id: partyRelationships.id } },
+      label: { default: 'displayName', allowed: { displayName: sql`coalesce(${parties.displayName}, 'Contact')` } },
+      description: { default: 'jobTitle', allowed: { jobTitle: partyRelationships.jobTitle } },
+      allowedAdditionals: { isPrimary: functionCode ? sql<boolean>`${partyFunctions.isPrimary}` : sql<boolean>`false` },
       searchKeys: ['displayName'],
       orderBy: functionCode ? { isPrimary: 'desc', displayName: 'asc' } : { displayName: 'asc' },
       where: { parentPartyId: partyId, isActive: true },

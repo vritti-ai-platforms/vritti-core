@@ -37,7 +37,7 @@ export const AddInventoryItemLocationForm: React.FC<AddInventoryItemLocationForm
         name="locationId"
         label="Location"
         placeholder="Select location"
-        params={{ locationRoles: LocationRoleValues.RESERVED_STORAGE }}
+        roles={[LocationRoleValues.RESERVED_STORAGE]}
       />
       <Switch name="isBlocked" label="Blocked" description="No new stock of this item is put away here" />
       <DialogActions>

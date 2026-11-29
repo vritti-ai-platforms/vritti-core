@@ -1,19 +1,39 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { CompanySelectSource } from '@/schemas/companies';
 
-export type CompanySelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type CompanySelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  CompanySelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for company selection with async search
-export const CompanySelector = forwardRef<HTMLButtonElement, CompanySelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="Company"
-    placeholder="Search companies"
-    searchable
-    optionsEndpoint="commerce-api/select-api/companies"
-    fieldKeys={{ valueKey: 'id', labelKey: 'displayName' }}
-    {...props}
-  />
-));
-CompanySelector.displayName = 'CompanySelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, CompanySelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
+};
+
+// A company picker with async search
+export function CompanySelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: CompanySelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CompanySelectSource, TClearable>
+      label="Company"
+      placeholder="Search companies"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/companies"
+    />
+  );
+}

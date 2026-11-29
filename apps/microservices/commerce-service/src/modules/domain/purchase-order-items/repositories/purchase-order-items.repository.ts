@@ -14,7 +14,7 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   categories,
   type DisplayUnitRatios,
@@ -73,25 +73,42 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Returns the lines of one PO as select options
-  findForSelectByPurchaseOrder(purchaseOrderId: string, config: FindForSelectConfig): Promise<SelectQueryResult> {
+  findForSelectByPurchaseOrder(purchaseOrderId: string, page: SelectPageOptions): Promise<SelectQueryResult> {
     return super.findForSelect({
-      ...config,
+      ...page,
+      value: { default: 'id', allowed: { id: purchaseOrderItems.id } },
+      label: { default: 'name', allowed: { name: inventoryItems.name } },
+      description: { default: null, allowed: { tracking: inventoryItems.tracking } },
+      groupId: {
+        default: 'categoryId',
+        allowed: {
+          categoryId: {
+            value: inventoryItems.categoryId,
+            groups: { table: categories, id: categories.id, label: categories.name },
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
         { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'left' },
         { table: orderUom, on: eq(orderUom.id, purchaseOrderItems.uomId), type: 'inner' },
       ],
-      groupTable: config.groupIdKey === 'categoryId' ? categories : undefined,
       conditions: [eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId)],
-      additionalExpressions: {
-        orderedQty: sql`${purchaseOrderItems.uomQty}`,
-        primaryUomQty: sql`${purchaseOrderItems.primaryUomQty}`,
-        freePrimaryQty: sql`${purchaseOrderItems.freePrimaryQty}`,
-        receivedPrimaryQty: sql`${purchaseOrderItems.receivedPrimaryQty}`,
-        invoicedPrimaryQty: sql`${purchaseOrderItems.invoicedPrimaryQty}`,
-        cancelledPrimaryQty: sql`${purchaseOrderItems.cancelledPrimaryQty}`,
-        uomSymbol: sql`${orderUom.symbol}`,
-        allowDecimal: sql`${orderUom.allowDecimal}`,
+      allowedAdditionals: {
+        inventoryItemId: purchaseOrderItems.inventoryItemId,
+        uomId: purchaseOrderItems.uomId,
+        symbol: orderUom.symbol,
+        unitPrice: sql<string>`${purchaseOrderItems.unitPrice}`,
+        currencyCode: purchaseOrderItems.currencyCode,
+        orderedQty: sql<string>`${purchaseOrderItems.uomQty}`,
+        primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
+        freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
+        receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
+        invoicedPrimaryQty: sql<string>`${purchaseOrderItems.invoicedPrimaryQty}`,
+        cancelledPrimaryQty: sql<string>`${purchaseOrderItems.cancelledPrimaryQty}`,
+        uomSymbol: orderUom.symbol,
+        allowDecimal: orderUom.allowDecimal,
       },
     });
   }

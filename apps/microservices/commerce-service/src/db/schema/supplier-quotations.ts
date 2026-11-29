@@ -22,6 +22,7 @@ import { uom } from './uom';
 import {
   legalEntityIdColumn,
   organizationIdColumn,
+  purchasingOrganizationIdColumn,
   scopeFromOwnerPolicies,
   siteDocumentPolicies,
   siteStratum,
@@ -36,6 +37,7 @@ export const supplierQuotations = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     ...workspaceScopeColumns(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id, { onDelete: 'restrict' }),
@@ -122,6 +124,7 @@ export const supplierQuotationSites = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     legalEntityId: legalEntityIdColumn().notNull(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
     quotationId: uuid('quotation_id')
       .notNull()
       .references((): AnyPgColumn => supplierQuotations.id, { onDelete: 'cascade' }),

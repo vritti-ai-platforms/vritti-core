@@ -1,25 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { OfferingSelectSource } from '@/schemas/offerings';
 
-export type OfferingSelectorProps = SelectProps & {
+export type OfferingSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  OfferingSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
   catalogId?: string;
 };
 
-const DEFAULT_FIELD_KEYS = { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' } as const;
+const DEFAULTS: SelectorDefaults<NoSelectFields, OfferingSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
 
-// Pre-configured Select for offering selection with async search
-export const OfferingSelector = forwardRef<HTMLButtonElement, OfferingSelectorProps>(
-  ({ catalogId, fieldKeys, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+// An offering picker with async search, one catalog's offerings when `catalogId` is given
+export function OfferingSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  catalogId,
+  fieldKeys,
+  ...props
+}: OfferingSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, OfferingSelectSource, TClearable>
       label="Offering"
       placeholder="Select offering"
       searchable
-      optionsEndpoint="commerce-api/select-api/offerings"
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
-      params={{ ...params, ...(catalogId ? { catalogId } : {}) }}
-      fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
+      optionsEndpoint="commerce-api/select-api/offerings"
+      params={catalogId ? { catalogId } : {}}
     />
-  ),
-);
-OfferingSelector.displayName = 'OfferingSelector';
+  );
+}

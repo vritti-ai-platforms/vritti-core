@@ -1,20 +1,44 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import type { NoAdditionalKeys, SelectorKeys } from '@vritti/quantum-ui/Select';
+import {
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import { QuantPickerModeValues, type QuantSelectFields, type QuantSelectSource } from '@/schemas/inventory-item-quants';
 
-export type QuantFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+export type QuantFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  QuantSelectFields,
+  QuantSelectSource,
+  TKeys
+> & {
+  inventoryItemId?: string;
+};
 
-// Pre-configured SelectFilter for quant filtering; pass params={{ inventoryItemId }} to scope to a specific item
-export const QuantFilter = Object.assign(
-  forwardRef<HTMLButtonElement, QuantFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<QuantSelectFields, QuantSelectSource, NoAdditionalKeys> = {
+  fieldKeys: {},
+};
+
+// A filter by quant: one item's by lot and location when `inventoryItemId` is given, else every item's by item and lot
+export function QuantFilter<TKeys extends string = never>({
+  inventoryItemId,
+  fieldKeys,
+  ...props
+}: QuantFilterProps<TKeys>) {
+  return (
+    <SelectFilter<QuantSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, QuantSelectSource>
       name="quantId"
       label="Quant"
       placeholder="Select quant"
-      optionsEndpoint="commerce-api/select-api/inventory-item-quants"
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-item-quants"
+      params={
+        inventoryItemId ? { mode: QuantPickerModeValues.ITEM, inventoryItemId } : { mode: QuantPickerModeValues.ALL }
+      }
     />
-  )),
-  { displayName: 'QuantFilter', defaultLabel: 'Quant', defaultName: 'quantId' },
-);
+  );
+}
+QuantFilter.displayName = 'QuantFilter';
+QuantFilter.defaultLabel = 'Quant';
+QuantFilter.defaultName = 'quantId';

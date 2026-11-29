@@ -1,19 +1,39 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { AppSelectSource } from '@/schemas/apps';
 
-export type AppSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type AppSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  AppSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for app selection with async search (supports single and multi-select)
-export const AppSelector = forwardRef<HTMLButtonElement, AppSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="App"
-    placeholder="Select app"
-    searchable
-    optionsEndpoint="select-api/apps"
-    fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
-    {...props}
-  />
-));
-AppSelector.displayName = 'AppSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, AppSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'clientId' },
+};
+
+// An app picker with async search (single or multi-select)
+export function AppSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: AppSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, AppSelectSource, TClearable>
+      label="App"
+      placeholder="Select app"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="select-api/apps"
+    />
+  );
+}

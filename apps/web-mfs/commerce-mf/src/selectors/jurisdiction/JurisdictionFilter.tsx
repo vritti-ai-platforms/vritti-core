@@ -1,25 +1,43 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { TaxJurisdictionSelectFields, TaxJurisdictionSelectSource } from '@/schemas/tax-jurisdictions';
 
-export type JurisdictionFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type JurisdictionFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  TaxJurisdictionSelectFields,
+  TaxJurisdictionSelectSource,
+  TKeys
+> & {
   country: string;
 };
 
-// Pre-configured SelectFilter over one country's tax jurisdictions with async search
-export const JurisdictionFilter = Object.assign(
-  forwardRef<HTMLButtonElement, JurisdictionFilterProps>(({ country, params, ...props }, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<TaxJurisdictionSelectFields, TaxJurisdictionSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
+
+// A filter over one country's tax jurisdictions with async search
+export function JurisdictionFilter<TKeys extends string = never>({
+  country,
+  fieldKeys,
+  ...props
+}: JurisdictionFilterProps<TKeys>) {
+  return (
+    <SelectFilter<TaxJurisdictionSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, TaxJurisdictionSelectSource>
       name="jurisdiction"
       label="State"
       placeholder="Select state"
-      optionsEndpoint="commerce-api/select-api/tax-jurisdictions"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
-      params={{ ...params, country }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/tax-jurisdictions"
+      params={{ country }}
     />
-  )),
-  { displayName: 'JurisdictionFilter', defaultLabel: 'State', defaultName: 'jurisdiction' },
-);
+  );
+}
+JurisdictionFilter.displayName = 'JurisdictionFilter';
+JurisdictionFilter.defaultLabel = 'State';
+JurisdictionFilter.defaultName = 'jurisdiction';

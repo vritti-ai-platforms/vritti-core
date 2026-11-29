@@ -14,6 +14,7 @@ import { commerceSchema } from './commerce-schema';
 import { purchaseItemSourceEnum } from './enums';
 import { inventoryItems } from './inventory-items';
 import { purchases } from './purchases';
+import { purchasingGroups } from './purchasing-groups';
 import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const purchaseItems = commerceSchema.table(
@@ -24,6 +25,9 @@ export const purchaseItems = commerceSchema.table(
     purchaseId: uuid('purchase_id')
       .notNull()
       .references(() => purchases.id, { onDelete: 'cascade' }),
+    // The site the item is bought for, a site of the purchase's purchasing organization
+    siteId: uuid('site_id'),
+    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     inventoryItemId: uuid('inventory_item_id')
       .notNull()
       .references(() => inventoryItems.id, { onDelete: 'restrict' }),
@@ -44,6 +48,7 @@ export const purchaseItems = commerceSchema.table(
     unique('uq_purchase_items_purchase_item').on(table.purchaseId, table.inventoryItemId),
     uniqueIndex('uq_purchase_items_source').on(table.source, table.sourceId).where(sql`${table.sourceId} IS NOT NULL`),
     index('idx_purchase_items_inventory_item').on(table.inventoryItemId),
+    index('idx_purchase_items_site').on(table.siteId),
     check('purchase_items_primary_qty_chk', sql`${table.primaryQty} > 0`),
     ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'siteDocument' }),
   ],

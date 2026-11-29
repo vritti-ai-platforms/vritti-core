@@ -1,24 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
 
-export type SerialSelectorParams = { quantId?: string };
-
-export type SerialSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint' | 'params'> & {
-  params?: SerialSelectorParams;
+export type SerialSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  InventoryItemSerialSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
+  quantId?: string;
 };
 
-// Pre-configured Select for picking available physical serials scoped to a quant.
-export const SerialSelector = forwardRef<HTMLButtonElement, SerialSelectorProps>(({ params, ...props }, ref) => (
-  <Select
-    ref={ref}
-    label="Serial"
-    placeholder="Select serial number"
-    searchable
-    optionsEndpoint="commerce-api/select-api/inventory-item-serials"
-    params={params}
-    fieldKeys={{ valueKey: 'id', labelKey: 'serialNumber' }}
-    {...props}
-  />
-));
-SerialSelector.displayName = 'SerialSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemSerialSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'serialNumber' },
+};
+
+// A picker over the available physical serials, one quant's when `quantId` is given
+export function SerialSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  quantId,
+  fieldKeys,
+  ...props
+}: SerialSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSerialSelectSource, TClearable>
+      label="Serial"
+      placeholder="Select serial number"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-item-serials"
+      params={quantId ? { quantId } : {}}
+    />
+  );
+}

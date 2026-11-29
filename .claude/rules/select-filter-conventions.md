@@ -20,14 +20,14 @@ All select endpoints live under a `select-api/` prefix (`commerce-api/select-api
 
 ## Typed additionals (quantum-ui ≥ 0.7.0)
 
-`Select<TFields, TKeys>` types `option.additionals` from the `fieldKeys.additionalKeys` string it is given. There is no
+`Select<TFields, TKeys, TSource>` types `option.additionals` from the `fieldKeys.additionalKeys` string it is given,
+and checks `valueKey` / `labelKey` / `descriptionKey` / `groupIdKey` against `TSource`. There is no
 untyped fallback: an option's `additionals` is exactly the fields its keys name, so reads need no guards.
 
 - **`TFields`** — a field map per select endpoint, declared once next to the schemas it describes
   (`src/schemas/<entity>.ts`), mirroring what that endpoint's additionals return. Required fields, real types
   (`CurrencyCode`, enum types, `string | null` only when the column is nullable):
   ```ts
-  // What commerce-api/select-api/uom returns as additionals
   export interface UomSelectFields {
     symbol: string;
     allowDecimal: boolean;
@@ -49,35 +49,32 @@ untyped fallback: an option's `additionals` is exactly the fields its keys name,
 - **Contexts**: `useContextState<TOption>()` holds `selectedOption(s)` as that option type; a select accepts a context
   holding a narrower option view (`SelectContextInstance`).
 
-## Picker modes — one selector, a fixed `mode` that decides the option and the inputs
+## `fieldKeys` name what the endpoint allows
 
-When a selector is used with different `additionalKeys` (plain vs priced suppliers, units vs an item's units), it gets a
-`mode` prop instead of letting callers override `fieldKeys` or probing fields at runtime.
+The server decides which source may fill each part of an option (`select-queries.md`): `valueKey`, `labelKey`,
+`descriptionKey`, `groupIdKey`, `additionalKeys` and `orderByKey` must name keys the endpoint's allow-lists contain,
+or the request is a 400.
 
-- `mode` is a **fixed set of string literals** from a `XPickerModeValues` const in the schema file
-  (`SupplierPickerModeValues = { PLAIN: 'plain', PRICED: 'priced' } as const`). Callers write the literal:
-  `mode="priced"`. The default mode is optional (`mode?:`), every other mode required.
-- The props are a **union on `mode`**; each member fixes its keys, so the option type follows the mode:
-  ```ts
-  export type UomSelectorProps =
-    | (UomPickerProps<typeof ADDITIONAL_KEYS> & {
-        mode?: typeof UomPickerModeValues.UNITS;
-        inventoryItemId?: string;
-        soldBySupplierId?: string;
-        newForSupplierId?: string;
-        baseOnly?: boolean;
-        excludeId?: string;
-      })
-    | (UomPickerProps<typeof ITEM_UNIT_KEYS> & { mode: typeof UomPickerModeValues.ITEM_UNITS; inventoryItemId: string });
-  ```
-- **The mode also decides the inputs**: a mode's required inputs are required props on that member
-  (`mode="priced"` requires `pricedItemId`; `mode="itemUnits"` requires `inventoryItemId`); inputs a mode does not use
-  are not on it.
-- The component branches on `props.mode === XPickerModeValues.Y`, destructures that mode's inputs, and renders
-  `<Select<TFields, typeof Y_KEYS>>` with the mode's keys. Wrap props with `DistributiveOmit` (from
-  `@vritti/quantum-ui/types/utility`) so the union survives the omit.
-- A shared component that receives a workspace's picker through a binding types it with a shared picker type
-  (`SupplierPicker = ComponentType<SupplierPickerProps>`) over the keys every workspace's picker has in common.
+- Send only the keys the picker needs, with the endpoint's real key names (`{ valueKey: 'id', labelKey: 'name' }`).
+  Leaving a key out gets the endpoint's default.
+- Never send placeholder keys (`valueKey: 'value', labelKey: 'label', descriptionKey: 'description'`) — they are not
+  sources, so they are rejected.
+- A select whose options the server builds in memory takes no keys; its selector passes no `fieldKeys`.
+- Needing a key the endpoint does not offer (a different label, a new additional) is a server change: add it to that
+  select's allow-list, then use it.
+
+## Picker modes — the server's modes, chosen by a `mode` prop
+
+A selector whose endpoint has modes (`select-queries.md` → Modes) takes a `mode` prop and **sends it**: `params`
+carries `mode` plus that mode's inputs.
+
+- `mode` literals come from an `XPickerModeValues` const in the schema file, matching the server's mode names. The
+  default mode is optional (`mode?:`), every other mode required.
+- The props are a **union on `mode`**; each member is `SelectorProps<ModeFields, XSelectSource, TKeys, typeof MODE_KEYS>`
+  plus that mode's named inputs — required where the mode's DTO requires them, absent where it does not take them.
+- Each mode has its own field map (exactly that mode's allow-listed additionals, computed ones included) and its own
+  `SelectorDefaults`.
+- The component branches on `props.mode === XPickerModeValues.Y` and renders that mode's `<Select<…>>`.
 
 ## Named inputs, not `params`
 
@@ -99,69 +96,111 @@ props and builds the query itself, sending a filter only when it applies (e.g. s
 - No binding helpers that build params for a picker — pass the input.
 - Older selectors that still take `params` are converted when touched.
 
-## Pre-configured Selector pattern
+## Pre-configured Selector pattern — defaults a usage can replace
+
+A selector owns the endpoint, the mode, its named inputs and its **defaults**. A usage may replace any field key and
+the rendering; the option type follows the keys it asked for.
 
 ```tsx
-const ADDITIONAL_KEYS = 'currencyCode,currencyCodes,paymentTermName' as const;
+export type SupplierSelectSource = 'id' | 'displayName' | 'code' | 'currencyCode';
 
-export type LeSupplierOption = SelectedOption<SupplierSelectFields, typeof ADDITIONAL_KEYS>;
+const ADDITIONAL_KEYS = 'currencyCode,currencyCodes,paymentTermName,purchasingBlocked' as const;
 
-export type SupplierSelectorProps = DistributiveOmit<
-  SelectProps<SupplierSelectFields, typeof ADDITIONAL_KEYS>,
-  'optionsEndpoint' | 'fieldKeys' | 'options' | 'params'
+const DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSource, typeof ADDITIONAL_KEYS> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName', additionalKeys: ADDITIONAL_KEYS },
+  rendering: { transformDescription: describeSupplier },
+};
+
+export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  LeSupplierSelectFields,
+  SupplierSelectSource,
+  TKeys,
+  typeof ADDITIONAL_KEYS,
+  TClearable
 > & { activeOnly?: boolean };
 
-export const SupplierSelector = forwardRef<HTMLButtonElement, SupplierSelectorProps>(
-  ({ activeOnly = true, ...props }, ref) => (
-    <Select<SupplierSelectFields, typeof ADDITIONAL_KEYS>
-      ref={ref}
+// A legal entity's supplier picker; form pickers offer only active suppliers
+export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  activeOnly = true,
+  fieldKeys,
+  ...props
+}: SupplierSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<LeSupplierSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierSelectSource, TClearable>
       label="Supplier"
       placeholder="Select supplier"
       searchable
-      optionsEndpoint="commerce-api/select-api/suppliers"
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
-      params={activeOnly ? { activeOnly: true } : {}}
-      fieldKeys={{ valueKey: 'id', labelKey: 'displayName', additionalKeys: ADDITIONAL_KEYS }}
+      optionsEndpoint="commerce-api/select-api/suppliers"
+      params={{ mode: SupplierPickerModeValues.PLAIN, ...(activeOnly ? { activeOnly: true } : {}) }}
     />
-  ),
-);
-SupplierSelector.displayName = 'SupplierSelector';
+  );
+}
+```
+
+```tsx
+<SupplierSelector name="supplierId" />
+<SupplierSelector
+  name="supplierId"
+  fieldKeys={{ descriptionKey: 'code', additionalKeys: 'paymentTermName' }}
+  renderOption={({ option }) => <TermRow term={option.additionals.paymentTermName} />}
+/>
 ```
 
 Rules:
-- **`optionsEndpoint`, `fieldKeys` and `params` are owned by the selector** — omitted from its props, set after
-  `{...props}` so nothing overrides them. Callers never restate `fieldKeys`.
-- Defaults (`label`, `placeholder`, `searchable`) go before `{...props}` so callers can override them.
-- Destructure only the selector's own named inputs (and `mode`); pass the rest through.
-- **Never `as SelectProps` casts** — `DistributiveOmit` preserves the single/multi union.
-- `forwardRef` + `displayName`; `export const` for the component, `export type` for its props and option type.
+- **Source union** (`XSelectSource`) = the keys the server allows for value / label / description; **field map** = the
+  allow-listed additionals. Both in the schema file, mirroring the server.
+- **Defaults** (`SelectorDefaults`): the default `fieldKeys` and the rendering the selector used to hardcode
+  (`transformDescription`, `renderOption`, `anchor`, `transformLabel`). The default rendering applies only while the
+  usage keeps the default additionals. No default additionals → `NoAdditionalKeys`.
+- **Order:** `label` / `placeholder` / `searchable` → `{...selectorProps(defaults, fieldKeys)}` → `{...props}` →
+  `optionsEndpoint` and `params` last, so a usage overrides rendering but never the endpoint, mode or inputs.
+- **Usage overrides replace** a default key by key (`fieldKeys={{ labelKey: 'code' }}` keeps the other defaults);
+  `additionalKeys` replaces the whole list. Keys are type-checked against the source union and the mode's field map.
+- **A usage that passes `fieldKeys` passes `renderOption`** (a type error otherwise), so it never shows a row written
+  for other keys. Build it from the standard rows when the look is the plain one:
+  `renderOption={({ option, selected, onSelect }) => <SingleSelectRow name={option.label} description={option.description} selected={selected} onSelect={onSelect} />}`
+  (`MultiSelectRow` with `checked` / `onToggle` for `multiple`). Filters take no `renderOption`.
+- **Generic function component**, no `forwardRef` (React 19: `ref` is a prop; `SelectorProps` has it). `export function`
+  for the component, `export type` for props and option types.
+- **`TClearable`** is the usage's `clearable`, inferred: left out or `false` → `onOptionSelect` gets the option, `true`
+  or a computed boolean → the option or `null`. Every selector takes `<TKeys extends string = never, TClearable extends
+  boolean = false>` and passes it to its props type and `<Select<…, TClearable>>`. A selector clearable unless told
+  otherwise uses `ClearableSelectorProps` (`TClearable = true`) and renders `ClearableSelect` — never `clearable` itself.
+- **Bindings** that type a shared picker as a fixed component pass the selector with its defaults:
+  `SupplierSelector: SupplierSelector<never>`; shared filter types are `SelectorFilterComponent`.
+- **Never cast** to fit a type.
 
 ## Pre-configured Filter pattern
 
-Filters wrap `<SelectFilter>` with a hardcoded endpoint and default `name`, typed the same way as their selector when
-they ask for additionals (same field map, same `as const` keys).
-
 ```tsx
-export type PlanFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+const DEFAULTS: SelectorDefaults<PlanSelectFields, PlanSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
+};
 
-export const PlanFilter = Object.assign(
-  forwardRef<HTMLButtonElement, PlanFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+export type PlanFilterProps<TKeys extends string = never> = SelectorFilterProps<PlanSelectFields, PlanSelectSource, TKeys>;
+
+// A filter by plan
+export function PlanFilter<TKeys extends string = never>({ fieldKeys, ...props }: PlanFilterProps<TKeys>) {
+  return (
+    <SelectFilter<PlanSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PlanSelectSource>
       name="planId"
       label="Plan"
       placeholder="Select plan"
-      optionsEndpoint="select-api/plans"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="select-api/plans"
     />
-  )),
-  { displayName: 'PlanFilter', defaultLabel: 'Plan', defaultName: 'planId' },
-);
+  );
+}
+PlanFilter.displayName = 'PlanFilter';
+PlanFilter.defaultLabel = 'Plan';
+PlanFilter.defaultName = 'planId';
 ```
 
-- **`name` is both the form field key and the FilterResult field** — no separate `field` prop; optional with a default.
-- `optionsEndpoint` is hardcoded and omitted from the props type.
+- **`name` is both the form field key and the FilterResult field** — optional with a default.
+- Same defaults / override rules as selectors; a filter on a moded endpoint sends its `mode` in `params`.
 
 ## quantum-ui internals: SelectProps / SelectFilterProps are not mode unions
 

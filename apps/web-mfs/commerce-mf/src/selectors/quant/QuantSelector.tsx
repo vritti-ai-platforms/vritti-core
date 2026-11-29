@@ -1,27 +1,26 @@
 import { cn } from '@vritti/quantum-ui/cn';
-import {
-  Select,
-  type SelectOption,
-  type SelectProps,
-  type SingleSelectOptionRenderProps,
-} from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
+import type { SelectedOption, SelectorKeys, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
+import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
 import { Check } from 'lucide-react';
 import type React from 'react';
-import { forwardRef } from 'react';
-import type { QuantSelectFields } from '@/schemas/inventory-item-quants';
+import { QuantPickerModeValues, type QuantSelectFields, type QuantSelectSource } from '@/schemas/inventory-item-quants';
 
-// A quant picker's option: the quantity on hand, and its unit when the picker narrows to one item
-export type QuantOption = SelectOption<QuantSelectFields>;
+const ADDITIONAL_KEYS = 'quantity,symbol' as const;
 
-export type QuantSelectorProps = DistributiveOmit<
-  SelectProps<QuantSelectFields>,
-  'optionsEndpoint' | 'fieldKeys' | 'options'
->;
+export type QuantOption = SelectedOption<QuantSelectFields, typeof ADDITIONAL_KEYS>;
 
-// Custom option row: label=lotNumber (or inventoryItemName), description=locationPath (or lotNumber), qty+symbol on the right
+export type QuantSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
+  | (SelectorProps<QuantSelectFields, QuantSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> & {
+      mode?: typeof QuantPickerModeValues.ITEM;
+      inventoryItemId: string;
+    })
+  | (SelectorProps<QuantSelectFields, QuantSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> & {
+      mode: typeof QuantPickerModeValues.ALL;
+    });
+
+// A quant's row: its label and description over the quantity on hand in the item's unit on the right
 function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps<QuantOption>) {
-  const { quantity: qty, symbol } = option.additionals;
+  const { quantity, symbol } = option.additionals;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -48,12 +47,9 @@ function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRender
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{option.description}</span>
         )}
       </span>
-      {qty != null && (
-        <span className="shrink-0 pr-5 text-xs tabular-nums text-muted-foreground">
-          {String(qty)}
-          {symbol ? ` ${symbol}` : ''}
-        </span>
-      )}
+      <span className="shrink-0 pr-5 text-xs tabular-nums text-muted-foreground">
+        {quantity} {symbol}
+      </span>
       <span className="absolute right-2 flex size-3.5 items-center justify-center">
         {selected && <Check className="size-4" />}
       </span>
@@ -61,17 +57,40 @@ function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRender
   );
 }
 
-// Pre-configured Select for quant selection; pass params={{ inventoryItemId }} to scope to a specific item
-export const QuantSelector = forwardRef<HTMLButtonElement, QuantSelectorProps>((props, ref) => (
-  <Select<QuantSelectFields>
-    ref={ref}
-    label="Quant"
-    placeholder="Select quant"
-    searchable
-    optionsEndpoint="commerce-api/select-api/inventory-item-quants"
-    renderOption={(p) => <QuantOptionRow {...p} />}
-    {...props}
-  />
-));
+const DEFAULTS: SelectorDefaults<QuantSelectFields, QuantSelectSource, typeof ADDITIONAL_KEYS> = {
+  fieldKeys: { additionalKeys: ADDITIONAL_KEYS },
+  rendering: { renderOption: (row) => <QuantOptionRow {...row} /> },
+};
 
-QuantSelector.displayName = 'QuantSelector';
+// A quant picker with the quantity on hand of each: item mode lists one item's quants by lot and location, all mode every
+// item's by item and lot
+export function QuantSelector<TKeys extends string = never, TClearable extends boolean = false>(
+  props: QuantSelectorProps<TKeys, TClearable>,
+) {
+  if (props.mode === QuantPickerModeValues.ALL) {
+    const { mode, fieldKeys, ...rest } = props;
+    return (
+      <Select<QuantSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, QuantSelectSource, TClearable>
+        label="Quant"
+        placeholder="Select quant"
+        searchable
+        {...selectorProps(DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/inventory-item-quants"
+        params={{ mode }}
+      />
+    );
+  }
+  const { mode, inventoryItemId, fieldKeys, ...rest } = props;
+  return (
+    <Select<QuantSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, QuantSelectSource, TClearable>
+      label="Quant"
+      placeholder="Select quant"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...rest}
+      optionsEndpoint="commerce-api/select-api/inventory-item-quants"
+      params={{ mode: QuantPickerModeValues.ITEM, inventoryItemId }}
+    />
+  );
+}

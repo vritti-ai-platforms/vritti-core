@@ -275,16 +275,21 @@ export interface SiteStockData {
   display: SiteStockDisplay;
 }
 
-// An item's primary unit, as the inventory item picker returns it in every option's additionals
+export type InventoryItemSelectSource = 'id' | 'name' | 'sku' | 'tracking' | 'categoryId';
+
 export interface InventoryItemUnitFields {
   uomSymbol: string;
-  // Whether the unit can be counted in fractions
   allowDecimal: boolean;
 }
 
-// An item's stock at a site and how the site carries it, as the inventory item picker returns them in each option's
-// additionals once it is asked for the items at a site (atSiteId); with a supplier too (supplierId), whether that
-// supplier has the item set up there and whether the site buys it only from suppliers set up for it
+export interface DisplayUnitRatios {
+  conversion: { primaryUomQty: number; uomQty: number } | null;
+  displayUom: { symbol: string; baseUomQty: number; uomQty: number };
+  primaryUom: { symbol: string; baseUomQty: number; uomQty: number };
+  cascadeUnits: boolean;
+  packs: { symbol: string; primaryUomQty: number; uomQty: number }[];
+}
+
 export interface SiteInventoryItemFields extends InventoryItemUnitFields {
   onHand: number;
   siteItemStatus: SiteItemStatus;
@@ -294,23 +299,25 @@ export interface SiteInventoryItemFields extends InventoryItemUnitFields {
   reorderPoint: number | null;
   maxStock: number | null;
   stockStatus: StockStatus;
+  stockValueMinor: string;
   stockValue: CurrencyValue;
   locations: SiteStockLocationData[];
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  displayUnitRatios: DisplayUnitRatios;
   display: SiteStockDisplay;
-  suppliedBySupplier?: boolean;
-  supplierItemsRequired?: boolean;
 }
 
-// What an inventory item picker's options carry, as select-api/inventory-items returns them: the primary unit alone, or
-// with the stock at the site the picker lists the items of
-export type InventoryItemSelectFields = InventoryItemUnitFields | SiteInventoryItemFields;
-
-// Whether the site buys a picked item only from suppliers set up for it — known once the picker names a supplier
-export function supplierItemsRequired(item: InventoryItemSelectFields | undefined): boolean {
-  return !!item && 'supplierItemsRequired' in item && item.supplierItemsRequired === true;
+export interface SupplierSiteInventoryItemFields extends SiteInventoryItemFields {
+  suppliedBySupplier: boolean;
+  supplierItemsRequired: boolean;
 }
+
+export const InventoryItemPickerModeValues = {
+  PLAIN: 'plain',
+  AT_SITE: 'atSite',
+  FOR_SUPPLIER: 'forSupplier',
+} as const;
 
 // The status context filter both stock tables share: the server widens a shortfall to every worse one, so Below Reorder
 // also lists Below Safety Stock and Out of Stock, while Between Safety Stock and Reorder is that band alone

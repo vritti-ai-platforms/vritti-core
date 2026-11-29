@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, count, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { type SiteGroup, siteGroups, sites } from '@/db/schema';
 
@@ -10,7 +11,8 @@ export class SiteGroupDomainRepository extends PrimaryBaseRepository<typeof site
     super(database, siteGroups);
   }
 
-  // Returns site groups as select options, excluding a node and its descendant subtree entirely in SQL
+  // Returns site groups as select options with their site count and parent, excluding a node and its descendant
+  // subtree entirely in SQL
   async findForSelectOptions(query: SelectOptionsQueryDto, excludeId?: string): Promise<SelectQueryResult> {
     const conditions: SQL[] = [];
 
@@ -27,11 +29,21 @@ export class SiteGroupDomainRepository extends PrimaryBaseRepository<typeof site
       )`);
     }
 
+    const parentGroups = alias(siteGroups, 'parent_groups');
+    const siteCount = this.db.select({ value: count() }).from(sites).where(eq(sites.groupId, siteGroups.id));
+
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
-      description: 'code',
+      value: { default: 'id', allowed: { id: siteGroups.id } },
+      label: { default: 'name', allowed: { name: siteGroups.name } },
+      description: { default: 'code', allowed: { code: siteGroups.code } },
+      allowedAdditionals: {
+        siteCount: sql<number>`(${siteCount})`.mapWith(Number),
+        parentName: {
+          value: parentGroups.name,
+          join: { table: parentGroups, on: eq(parentGroups.id, siteGroups.parentId) },
+        },
+      },
       searchKeys: ['name', 'code'],
       orderBy: { name: 'asc' },
       conditions,

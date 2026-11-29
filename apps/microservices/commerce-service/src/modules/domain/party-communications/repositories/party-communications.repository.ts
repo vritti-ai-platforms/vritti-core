@@ -176,12 +176,10 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
     }
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'value',
-      additionalKeys: query.additionalKeys,
+      value: { default: 'id', allowed: { id: partyCommunications.id } },
+      label: { default: 'value', allowed: { value: partyCommunications.value } },
       searchKeys: ['value'],
-      orderByKey: 'value',
-      orderDirection: 'asc',
+      orderBy: { value: 'asc' },
       where: { partyId, channel, isActive: true },
       conditions,
     });

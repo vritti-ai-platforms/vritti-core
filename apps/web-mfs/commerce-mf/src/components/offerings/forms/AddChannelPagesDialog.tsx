@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
+import { MultiSelectRow } from '@vritti/quantum-ui/Select';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -53,6 +54,14 @@ export const AddChannelPagesDialog: React.FC<AddChannelPagesDialogProps> = ({
           multiple
           offeringId={offeringId}
           fieldKeys={{ valueKey: 'code' }}
+          renderOption={({ option, selected, onSelect }) => (
+            <MultiSelectRow
+              name={option.label}
+              description={option.description}
+              checked={selected}
+              onToggle={onSelect}
+            />
+          )}
         />
         <Typography variant="body2" intent="muted">
           {selected.length > 0

@@ -14,12 +14,12 @@ export class InventoryItemSerialsDomainService {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
       search: undefined,
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'serialNumber',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'createdAt',
-      orderDirection: query.orderDirection || 'asc',
+      value: {
+        default: 'id',
+        allowed: { id: inventoryItemSerials.id, serialNumber: inventoryItemSerials.serialNumber },
+      },
+      label: { default: 'serialNumber', allowed: { serialNumber: inventoryItemSerials.serialNumber } },
+      orderBy: { createdAt: 'asc' },
       where: query.quantId ? { inventoryItemQuantId: query.quantId } : undefined,
       conditions: [
         eq(inventoryItemSerials.status, SerialStatusValues.AVAILABLE),

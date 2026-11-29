@@ -1,19 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { StorageTypeSelectSource } from '@/schemas/storage-types';
 
-export type StorageTypeSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type StorageTypeSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  StorageTypeSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
+  excludeIds?: string[];
+};
 
-// Pre-configured Select for storage type selection (id → name, code as description)
-export const StorageTypeSelector = forwardRef<HTMLButtonElement, StorageTypeSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="Storage Type"
-    placeholder="Select storage type"
-    searchable
-    optionsEndpoint="commerce-api/select-api/storage-types"
-    fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
-    {...props}
-  />
-));
-StorageTypeSelector.displayName = 'StorageTypeSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, StorageTypeSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
+
+// A storage type picker, each described by its code; `excludeIds` leaves the types already chosen out
+export function StorageTypeSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  excludeIds,
+  fieldKeys,
+  ...props
+}: StorageTypeSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, StorageTypeSelectSource, TClearable>
+      label="Storage Type"
+      placeholder="Select storage type"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/storage-types"
+      params={excludeIds?.length ? { excludeIds: excludeIds.join(',') } : {}}
+    />
+  );
+}

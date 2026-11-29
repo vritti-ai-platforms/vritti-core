@@ -55,7 +55,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
               label="Inventory Item"
               placeholder="Select item"
               onOptionSelect={() => form.resetField('uomId')}
-              params={{ excludeOnSupplierId: supplierId }}
+              newForSupplierId={supplierId}
             />
           </div>
           <UomSelector

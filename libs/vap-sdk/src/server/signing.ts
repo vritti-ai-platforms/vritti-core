@@ -1,6 +1,6 @@
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 
-export const WORKSPACE_HEADER_ORDER = ['x-site-id', 'x-sg-id', 'x-le-id', 'x-org-id'] as const;
+export const WORKSPACE_HEADER_ORDER = ['x-site-id', 'x-po-id', 'x-sg-id', 'x-le-id', 'x-org-id'] as const;
 
 export type SignInput = {
   method: string;

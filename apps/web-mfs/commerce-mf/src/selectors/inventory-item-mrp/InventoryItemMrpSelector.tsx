@@ -1,39 +1,103 @@
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import { forwardRef } from 'react';
+import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
+import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
+import {
+  InventoryItemMrpPickerModeValues,
+  type InventoryItemMrpSelectFields,
+  type InventoryItemMrpSelectSource,
+} from '@/schemas/inventory-item-mrp';
 
-type MrpSource =
-  | { variantId: string; inventoryItemId?: never; uomId?: never }
-  | { variantId?: never; inventoryItemId: string; uomId?: string };
+export const MRP_ADDITIONAL_KEYS = 'amount,currencyCode,uomSymbol,amountLabel' as const;
 
-export type InventoryItemMrpSelectorProps = SelectProps &
-  MrpSource & {
-    currencyCode?: CurrencyCode;
-    catalogId?: string;
-  };
+export type InventoryItemMrpOption = SelectedOption<InventoryItemMrpSelectFields, typeof MRP_ADDITIONAL_KEYS>;
 
-// Only the value is named — the label and description are composed server-side, where the currency is known
-const DEFAULT_FIELD_KEYS = { valueKey: 'id' } as const;
+export type InventoryItemMrpSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
+  | (SelectorProps<
+      InventoryItemMrpSelectFields,
+      InventoryItemMrpSelectSource,
+      TKeys,
+      typeof MRP_ADDITIONAL_KEYS,
+      TClearable
+    > & {
+      mode?: typeof InventoryItemMrpPickerModeValues.ITEM;
+      inventoryItemId: string;
+      uomId?: string;
+      currencyCode?: CurrencyCode;
+    })
+  | (SelectorProps<
+      InventoryItemMrpSelectFields,
+      InventoryItemMrpSelectSource,
+      TKeys,
+      typeof MRP_ADDITIONAL_KEYS,
+      TClearable
+    > & {
+      mode: typeof InventoryItemMrpPickerModeValues.VARIANT;
+      variantId: string;
+      currencyCode?: CurrencyCode;
+      catalogId?: string;
+    });
 
-// Pre-configured Select for an item's MRPs — directly by inventory item (+ UOM), or through a variant's bill of materials
-export const InventoryItemMrpSelector = forwardRef<HTMLButtonElement, InventoryItemMrpSelectorProps>(
-  ({ variantId, inventoryItemId, uomId, currencyCode, catalogId, fieldKeys, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+// Reads an MRP as the server words it: its amount in its currency per its pack unit
+export function mrpLabel(_label: string, option: InventoryItemMrpOption): string {
+  return option.additionals.amountLabel;
+}
+
+export const MRP_DEFAULTS: SelectorDefaults<
+  InventoryItemMrpSelectFields,
+  InventoryItemMrpSelectSource,
+  typeof MRP_ADDITIONAL_KEYS
+> = {
+  fieldKeys: { valueKey: 'id', additionalKeys: MRP_ADDITIONAL_KEYS },
+  rendering: { transformLabel: mrpLabel },
+};
+
+// An MRP picker: item mode lists an inventory item's printed MRPs (in one unit when given), variant mode the ones a
+// variant's bill of materials could be listed at, hiding those a catalog already lists it at
+export function InventoryItemMrpSelector<TKeys extends string = never, TClearable extends boolean = false>(
+  props: InventoryItemMrpSelectorProps<TKeys, TClearable>,
+) {
+  if (props.mode === InventoryItemMrpPickerModeValues.VARIANT) {
+    const { mode, variantId, currencyCode, catalogId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        InventoryItemMrpSelectFields,
+        SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
+        InventoryItemMrpSelectSource,
+        TClearable
+      >
+        label="MRPs"
+        placeholder="Any batch"
+        {...selectorProps(MRP_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/inventory-item-mrps"
+        params={{
+          mode,
+          variantId,
+          ...(currencyCode ? { currencyCode } : {}),
+          ...(catalogId ? { catalogId } : {}),
+        }}
+      />
+    );
+  }
+  const { mode, inventoryItemId, uomId, currencyCode, fieldKeys, ...rest } = props;
+  return (
+    <Select<
+      InventoryItemMrpSelectFields,
+      SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
+      InventoryItemMrpSelectSource,
+      TClearable
+    >
       label="MRPs"
       placeholder="Any batch"
+      {...selectorProps(MRP_DEFAULTS, fieldKeys)}
+      {...rest}
       optionsEndpoint="commerce-api/select-api/inventory-item-mrps"
-      {...props}
       params={{
-        ...params,
-        ...(variantId ? { variantId } : {}),
-        ...(inventoryItemId ? { inventoryItemId } : {}),
+        mode: InventoryItemMrpPickerModeValues.ITEM,
+        inventoryItemId,
         ...(uomId ? { uomId } : {}),
         ...(currencyCode ? { currencyCode } : {}),
-        ...(catalogId ? { catalogId } : {}),
       }}
-      fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
     />
-  ),
-);
-InventoryItemMrpSelector.displayName = 'InventoryItemMrpSelector';
+  );
+}

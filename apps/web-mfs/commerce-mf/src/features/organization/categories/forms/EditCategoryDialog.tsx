@@ -59,7 +59,8 @@ export const EditCategoryDialog: React.FC<EditCategoryDialogProps> = ({ category
         name="parentId"
         placeholder="None (root category)"
         value={watchedParentId ?? undefined}
-        params={{ role: 'GROUP', excludeIds: [category.id, category.parentId].filter(Boolean).join(',') }}
+        role={CategoryRoleValues.GROUP}
+        excludeIds={category.parentId ? [category.id, category.parentId] : [category.id]}
         clearable
       />
       <Select

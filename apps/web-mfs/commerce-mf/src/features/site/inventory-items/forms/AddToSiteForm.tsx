@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { SingleSelectRow } from '@vritti/quantum-ui/Select';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useState } from 'react';
@@ -64,6 +65,14 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
               name="inventoryItemId"
               notAtSiteId={siteId}
               fieldKeys={{ descriptionKey: 'sku' }}
+              renderOption={({ option, selected, onSelect }) => (
+                <SingleSelectRow
+                  name={option.label}
+                  description={option.description}
+                  selected={selected}
+                  onSelect={onSelect}
+                />
+              )}
               onOptionSelect={(option) => setUnit(option.additionals)}
             />
           </FormSection>

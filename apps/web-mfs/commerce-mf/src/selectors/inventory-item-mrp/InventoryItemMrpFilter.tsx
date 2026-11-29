@@ -1,25 +1,43 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import type { SelectorKeys } from '@vritti/quantum-ui/Select';
+import { SelectFilter, type SelectorFilterProps, selectorFilterProps } from '@vritti/quantum-ui/Select';
+import {
+  InventoryItemMrpPickerModeValues,
+  type InventoryItemMrpSelectFields,
+  type InventoryItemMrpSelectSource,
+} from '@/schemas/inventory-item-mrp';
+import { MRP_ADDITIONAL_KEYS, MRP_DEFAULTS } from './InventoryItemMrpSelector';
 
-export type InventoryItemMrpFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type InventoryItemMrpFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  InventoryItemMrpSelectFields,
+  InventoryItemMrpSelectSource,
+  TKeys,
+  typeof MRP_ADDITIONAL_KEYS
+> & {
   inventoryItemId: string;
 };
 
-// Pre-configured SelectFilter over an inventory item's MRPs — labels are composed server-side, where the currency is known
-export const InventoryItemMrpFilter = Object.assign(
-  forwardRef<HTMLButtonElement, InventoryItemMrpFilterProps>(({ inventoryItemId, params, ...props }, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by an inventory item's MRPs, each read as its amount in its currency per its pack unit
+export function InventoryItemMrpFilter<TKeys extends string = never>({
+  inventoryItemId,
+  fieldKeys,
+  ...props
+}: InventoryItemMrpFilterProps<TKeys>) {
+  return (
+    <SelectFilter<
+      InventoryItemMrpSelectFields,
+      SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
+      InventoryItemMrpSelectSource
+    >
       name="mrpIds"
       label="MRP"
       placeholder="Any"
-      optionsEndpoint="commerce-api/select-api/inventory-item-mrps"
-      fieldKeys={{ valueKey: 'id' }}
+      {...selectorFilterProps(MRP_DEFAULTS, fieldKeys)}
       {...props}
-      params={{ ...params, inventoryItemId }}
+      optionsEndpoint="commerce-api/select-api/inventory-item-mrps"
+      params={{ mode: InventoryItemMrpPickerModeValues.ITEM, inventoryItemId }}
     />
-  )),
-  { displayName: 'InventoryItemMrpFilter', defaultLabel: 'MRP', defaultName: 'mrpIds' },
-);
+  );
+}
+InventoryItemMrpFilter.displayName = 'InventoryItemMrpFilter';
+InventoryItemMrpFilter.defaultLabel = 'MRP';
+InventoryItemMrpFilter.defaultName = 'mrpIds';

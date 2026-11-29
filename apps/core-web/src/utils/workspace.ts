@@ -1,16 +1,17 @@
 import { parseSlug } from '@vritti/quantum-ui/slug';
 
-export type WorkspaceKind = 'site' | 'group' | 'le' | 'org';
+export type WorkspaceKind = 'site' | 'group' | 'purchasingOrg' | 'le' | 'org';
 
 export interface ActiveWorkspace {
   kind: WorkspaceKind;
   id: string | null;
 }
 
-// The URL word for each workspace kind: /site/<id>, /sg/<id>, /le/<id>, /org/<id>
+// The URL word for each workspace kind: /site/<id>, /sg/<id>, /po/<id>, /le/<id>, /org/<id>
 export const WORKSPACE_SEGMENTS: ReadonlyArray<{ segment: string; kind: WorkspaceKind }> = [
   { segment: 'site', kind: 'site' },
   { segment: 'sg', kind: 'group' },
+  { segment: 'po', kind: 'purchasingOrg' },
   { segment: 'le', kind: 'le' },
   { segment: 'org', kind: 'org' },
 ];
@@ -37,7 +38,7 @@ export function getActiveWorkspace(): ActiveWorkspace | null {
   return extractWorkspaceFromPath(window.location.pathname);
 }
 
-// Builds the root path of a workspace: /site/<id>, /sg/<id>, /le/<id>, or /org/<id>
+// Builds the root path of a workspace: /site/<id>, /sg/<id>, /po/<id>, /le/<id>, or /org/<id>
 export function workspacePath(kind: WorkspaceKind, id: string): string {
   const entry = WORKSPACE_SEGMENTS.find((p) => p.kind === kind);
   return `/${entry?.segment ?? 'site'}/${id}`;

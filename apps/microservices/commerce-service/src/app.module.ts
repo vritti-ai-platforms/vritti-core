@@ -105,7 +105,21 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
               parts.push(`set_config('app.site_group_id', $${values.length + 1}, true)`);
               values.push(r.siteGroupId);
             }
-            // The group's member sites — absent means the group reads org-owned rows only
+            if (r.purchasingOrgId) {
+              parts.push(`set_config('app.purchasing_org_id', $${values.length + 1}, true)`);
+              values.push(r.purchasingOrgId);
+            }
+            // The purchasing orgs a site or legal entity workspace reads (a site's, or those serving an LE's sites)
+            if (r.purchasingOrgIds) {
+              parts.push(`set_config('app.purchasing_org_ids', $${values.length + 1}, true)`);
+              values.push(r.purchasingOrgIds);
+            }
+            // The purchasing groups the caller is limited to in a purchasing org — absent means every group
+            if (r.purchasingGroupIds) {
+              parts.push(`set_config('app.purchasing_group_ids', $${values.length + 1}, true)`);
+              values.push(r.purchasingGroupIds);
+            }
+            // The group's or purchasing org's member sites — absent means the workspace reads org-owned rows only
             if (r.siteIds) {
               parts.push(`set_config('app.site_ids', $${values.length + 1}, true)`);
               values.push(r.siteIds);

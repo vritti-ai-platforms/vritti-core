@@ -3,3 +3,5 @@ export interface SiteOption {
   label: string;
   description?: string;
 }
+
+export type SiteSelectSource = 'id' | 'name' | 'code';

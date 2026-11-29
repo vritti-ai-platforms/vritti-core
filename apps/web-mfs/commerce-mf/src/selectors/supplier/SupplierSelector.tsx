@@ -1,13 +1,14 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
-import { SupplierPickerModeValues, type SupplierSelectFields } from '@/schemas/suppliers';
+import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
+import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
+import {
+  type LeSupplierSelectFields,
+  type PricedLeSupplierSelectFields,
+  SupplierPickerModeValues,
+  type SupplierSelectSource,
+} from '@/schemas/suppliers';
 import {
   PRICED_SUPPLIER_ADDITIONAL_KEYS,
-  type PricedSupplierKeys,
-  type PricedSupplierOption,
   pricedSupplierParams,
-  type SupplierOption,
   SupplierPriceOptionRow,
 } from './SupplierPriceOptionRow';
 
@@ -15,55 +16,38 @@ const ADDITIONAL_KEYS = 'currencyCode,currencyCodes,paymentTermName,purchasingBl
 
 const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const;
 
-// A legal entity supplier picker's option: the supplier's currencies and payment term
-export type LeSupplierOption = SupplierOption<typeof ADDITIONAL_KEYS>;
+const FIELD_KEYS = { valueKey: 'id', labelKey: 'displayName', descriptionKey: 'currencyCode' } as const;
 
-// A priced legal entity supplier picker's option: the plain fields, whether it supplies the item, its price and sold units
-export type PricedLeSupplierOption = PricedSupplierOption<typeof ADDITIONAL_KEYS>;
+export type LeSupplierOption = SelectedOption<LeSupplierSelectFields, typeof ADDITIONAL_KEYS>;
 
-// What every mode lists the suppliers by
-type LeSupplierPickerProps<TKeys extends string> = DistributiveOmit<
-  SelectProps<SupplierSelectFields, TKeys>,
-  'optionsEndpoint' | 'fieldKeys' | 'options' | 'params'
-> & {
-  // Lists only active suppliers
+export type PricedLeSupplierOption = SelectedOption<PricedLeSupplierSelectFields, typeof PRICED_KEYS>;
+
+type LeSupplierInputs = {
   activeOnly?: boolean;
-  // Marks the suppliers already asked to quote on this purchase
   forPurchaseId?: string;
-  // Lists only the suppliers enrolled at this site, and prices them there in priced mode
   siteId?: string;
 };
 
+export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
+  | (SelectorProps<LeSupplierSelectFields, SupplierSelectSource, TKeys, typeof ADDITIONAL_KEYS, TClearable> &
+      LeSupplierInputs & { mode?: typeof SupplierPickerModeValues.PLAIN })
+  | (SelectorProps<PricedLeSupplierSelectFields, SupplierSelectSource, TKeys, typeof PRICED_KEYS, TClearable> &
+      LeSupplierInputs & {
+        mode: typeof SupplierPickerModeValues.PRICED;
+        siteId: string;
+        pricedItemId: string;
+        pricedUomId?: string;
+        pricedUomSymbol?: string;
+      });
+
 // The params every mode sends
-function leParams({
-  activeOnly,
-  forPurchaseId,
-  siteId,
-}: {
-  activeOnly: boolean;
-  forPurchaseId?: string;
-  siteId?: string;
-}) {
+function leParams({ activeOnly, forPurchaseId, siteId }: LeSupplierInputs) {
   return {
     ...(activeOnly ? { activeOnly: true } : {}),
     ...(forPurchaseId ? { forPurchaseId } : {}),
     ...(siteId ? { enrolledAtSiteId: siteId } : {}),
   };
 }
-
-// Plain mode lists the suppliers; priced mode lists them for an item at a site, each with what it charges today for the
-// item in the picker's unit there
-export type SupplierSelectorProps =
-  | (LeSupplierPickerProps<typeof ADDITIONAL_KEYS> & { mode?: typeof SupplierPickerModeValues.PLAIN })
-  | (LeSupplierPickerProps<PricedSupplierKeys<typeof ADDITIONAL_KEYS>> & {
-      mode: typeof SupplierPickerModeValues.PRICED;
-      siteId: string;
-      pricedItemId: string;
-      pricedUomId?: string;
-      pricedUomSymbol?: string;
-    });
-
-const FIELD_KEYS = { valueKey: 'id', labelKey: 'displayName', descriptionKey: 'currencyCode' } as const;
 
 // Currencies, then the payment term in force, then whether it supplies the picker's item at the site, then a purchasing
 // block
@@ -83,9 +67,39 @@ function describePricedSupplier(value: string, option: PricedLeSupplierOption): 
   return describeSupplier(value, option, option.additionals.suppliesItem);
 }
 
-// Pre-configured Select for supplier selection with async search; form pickers offer only active suppliers. In priced
-// mode each option shows what the supplier charges for the item in the picker's unit at the site
-export const SupplierSelector = forwardRef<HTMLButtonElement, SupplierSelectorProps>((props, ref) => {
+const PLAIN_DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSource, typeof ADDITIONAL_KEYS> = {
+  fieldKeys: { ...FIELD_KEYS, additionalKeys: ADDITIONAL_KEYS },
+  rendering: { transformDescription: describeSupplier },
+};
+
+// The priced defaults: the plain description, and with the picker's unit symbol the supplier's price in that unit
+function pricedDefaults(
+  pricedUomSymbol: string | undefined,
+): SelectorDefaults<PricedLeSupplierSelectFields, SupplierSelectSource, typeof PRICED_KEYS> {
+  return {
+    fieldKeys: { ...FIELD_KEYS, additionalKeys: PRICED_KEYS },
+    rendering: {
+      transformDescription: describePricedSupplier,
+      ...(pricedUomSymbol
+        ? {
+            renderOption: (row) => (
+              <SupplierPriceOptionRow
+                {...row}
+                description={describePricedSupplier(row.option.description ?? '', row.option)}
+                uomSymbol={pricedUomSymbol}
+              />
+            ),
+          }
+        : {}),
+    },
+  };
+}
+
+// A legal entity's supplier picker; form pickers offer only active suppliers. In priced mode each option shows what the
+// supplier charges for the item in the picker's unit at the site
+export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
+  props: SupplierSelectorProps<TKeys, TClearable>,
+) {
   if (props.mode === SupplierPickerModeValues.PRICED) {
     const {
       mode,
@@ -95,49 +109,35 @@ export const SupplierSelector = forwardRef<HTMLButtonElement, SupplierSelectorPr
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
+      fieldKeys,
       ...rest
     } = props;
     return (
-      <Select<SupplierSelectFields, typeof PRICED_KEYS>
-        ref={ref}
+      <Select<PricedLeSupplierSelectFields, SelectorKeys<TKeys, typeof PRICED_KEYS>, SupplierSelectSource, TClearable>
         label="Supplier"
         placeholder="Select supplier"
         searchable
-        optionsEndpoint="commerce-api/select-api/suppliers"
-        transformDescription={describePricedSupplier}
-        {...(pricedUomSymbol
-          ? {
-              renderOption: (row) => (
-                <SupplierPriceOptionRow
-                  {...row}
-                  description={describePricedSupplier(row.option.description ?? '', row.option)}
-                  uomSymbol={pricedUomSymbol}
-                />
-              ),
-            }
-          : {})}
+        {...selectorProps(pricedDefaults(pricedUomSymbol), fieldKeys)}
         {...rest}
+        optionsEndpoint="commerce-api/select-api/suppliers"
         params={{
+          mode,
           ...leParams({ activeOnly, forPurchaseId, siteId }),
           ...pricedSupplierParams(pricedItemId, pricedUomId),
         }}
-        fieldKeys={{ ...FIELD_KEYS, additionalKeys: PRICED_KEYS }}
       />
     );
   }
-  const { mode, activeOnly = true, forPurchaseId, siteId, ...rest } = props;
+  const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
   return (
-    <Select<SupplierSelectFields, typeof ADDITIONAL_KEYS>
-      ref={ref}
+    <Select<LeSupplierSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SupplierSelectSource, TClearable>
       label="Supplier"
       placeholder="Select supplier"
       searchable
-      optionsEndpoint="commerce-api/select-api/suppliers"
-      transformDescription={describeSupplier}
+      {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
-      params={leParams({ activeOnly, forPurchaseId, siteId })}
-      fieldKeys={{ ...FIELD_KEYS, additionalKeys: ADDITIONAL_KEYS }}
+      optionsEndpoint="commerce-api/select-api/suppliers"
+      params={{ mode: SupplierPickerModeValues.PLAIN, ...leParams({ activeOnly, forPurchaseId, siteId }) }}
     />
   );
-});
-SupplierSelector.displayName = 'SupplierSelector';
+}

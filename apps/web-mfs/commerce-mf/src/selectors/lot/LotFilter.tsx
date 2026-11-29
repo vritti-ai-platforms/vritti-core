@@ -1,27 +1,44 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
 
-export type LotFilterParams = { inventoryItemId?: string };
-
-export type LotFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name' | 'params'> & {
-  name?: string;
-  params?: LotFilterParams;
+export type LotFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  InventoryItemLotSelectSource,
+  TKeys
+> & {
+  inventoryItemId?: string;
 };
 
-// Pre-configured SelectFilter for inventory item lot filtering
-export const LotFilter = Object.assign(
-  forwardRef<HTMLButtonElement, LotFilterProps>(({ params, ...props }, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemLotSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'lotNumber' },
+};
+
+// A filter by inventory item lot, one item's lots when `inventoryItemId` is given
+export function LotFilter<TKeys extends string = never>({
+  inventoryItemId,
+  fieldKeys,
+  ...props
+}: LotFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemLotSelectSource>
       name="lotId"
       label="Lot"
       placeholder="Select lot"
-      optionsEndpoint="commerce-api/select-api/inventory-item-lots"
-      params={params}
-      fieldKeys={{ valueKey: 'id', labelKey: 'lotNumber' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-item-lots"
+      params={inventoryItemId ? { inventoryItemId } : {}}
     />
-  )),
-  { displayName: 'LotFilter', defaultLabel: 'Lot', defaultName: 'lotId' },
-);
+  );
+}
+LotFilter.displayName = 'LotFilter';
+LotFilter.defaultLabel = 'Lot';
+LotFilter.defaultName = 'lotId';

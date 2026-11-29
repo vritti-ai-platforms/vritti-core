@@ -69,8 +69,8 @@ export interface UpsertDimensionTemplateValuesData {
   values: { code: string; value: string }[];
 }
 
-// What a dimension template picker's options carry, as select-api/dimension-templates returns them: the template's code and
-// description, and its values in order
+export type DimensionTemplateSelectSource = 'id' | 'name' | 'code';
+
 export interface DimensionTemplateSelectFields {
   code: string;
   description: string | null;

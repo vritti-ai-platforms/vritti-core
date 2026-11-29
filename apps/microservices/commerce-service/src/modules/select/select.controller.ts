@@ -8,7 +8,9 @@ import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-del
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import { InventoryItemLotsDomainService } from '@domain/inventory-item-lots/services/inventory-item-lots.service';
+import { INVENTORY_ITEM_MRP_SELECT_MODES } from '@domain/inventory-item-mrps/dto/request/inventory-item-mrps-select-query.dto';
 import { InventoryItemMrpsDomainService } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
+import { QUANT_SELECT_MODES } from '@domain/inventory-item-quants/dto/request/inventory-item-quants-select-query.dto';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { InventoryItemSerialsDomainService } from '@domain/inventory-item-serials/services/inventory-item-serials.service';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
@@ -30,22 +32,21 @@ import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classe
 import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-components.service';
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { TaxJurisdictionsDomainService } from '@domain/tax-jurisdictions/services/tax-jurisdictions.service';
+import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
 import { UomDomainService } from '@domain/uom/services/uom.service';
 import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
-import { SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { type NatsHeaders, RpcNatsHeaders, SelectModePayload } from '@vritti/api-sdk/nats';
+import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { PartyTypeValues } from '@/db/schema';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
 import { CostCategoriesSelectQueryDto } from './dto/request/cost-categories-select-query.dto';
 import { InventoryItemLotsSelectQueryDto } from './dto/request/inventory-item-lots-select-query.dto';
-import { InventoryItemMrpsSelectQueryDto } from './dto/request/inventory-item-mrps-select-query.dto';
-import { InventoryItemQuantsSelectQueryDto } from './dto/request/inventory-item-quants-select-query.dto';
 import { InventoryItemSerialsSelectQueryDto } from './dto/request/inventory-item-serials-select-query.dto';
 import { InventoryItemUnitsQueryDto } from './dto/request/inventory-item-units-query.dto';
-import { InventoryItemsSelectQueryDto } from './dto/request/inventory-items-select-query.dto';
+import { INVENTORY_ITEM_SELECT_MODES } from './dto/request/inventory-items-select-query.dto';
 import { LocationsSelectQueryDto } from './dto/request/locations-select-query.dto';
 import { OfferingVariantsSelectQueryDto } from './dto/request/offering-variants-select-query.dto';
 import { OfferingsSelectQueryDto } from './dto/request/offerings-select-query.dto';
@@ -57,11 +58,10 @@ import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-q
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
 import { SupplierItemsSelectQueryDto } from './dto/request/supplier-items-select-query.dto';
-import { SuppliersSelectQueryDto } from './dto/request/suppliers-select-query.dto';
+import { SUPPLIER_SELECT_MODES } from './dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from './dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from './dto/request/tax-groups-select-query.dto';
 import { TaxJurisdictionsSelectQueryDto } from './dto/request/tax-jurisdictions-select-query.dto';
-import { UomSelectQueryDto } from './dto/request/uom-select-query.dto';
 import { InventoryItemUnitsService } from './services/inventory-item-units.service';
 import { PurchasingPickersService } from './services/purchasing-pickers.service';
 
@@ -113,17 +113,15 @@ export class SelectController {
     return this.categoriesService.findForSelect(data);
   }
 
-  // Returns paginated inventory item options for the select component; with a site named, only the items it carries,
-  // each with its stock and levels there valued in the legal entity's currency, or only those it does not carry
+  // Returns paginated inventory item options for the select component in the request's mode: plain, a site's items with
+  // their stock there valued in the legal entity's currency, or those for a supplier at the site
   @MessagePattern({ cmd: 'select.inventoryItems' })
   inventoryItems(
-    @Payload() data: InventoryItemsSelectQueryDto,
+    @SelectModePayload(INVENTORY_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SelectQueryResult> {
-    this.logger.log(
-      `select.inventoryItems — atSiteId: ${data.atSiteId ?? '-'}, notAtSiteId: ${data.notAtSiteId ?? '-'}, supplierId: ${data.supplierId ?? '-'}`,
-    );
-    return this.purchasingPickersService.findInventoryItems(data, headers.leCurrencyCode as CurrencyCode);
+    this.logger.log(`select.inventoryItems — ${query.mode}`);
+    return this.purchasingPickersService.findInventoryItems(query, headers.leCurrencyCode as CurrencyCode);
   }
 
   // Returns the units a quantity of the item can be entered in, with their ratios to its primary unit
@@ -160,19 +158,13 @@ export class SelectController {
     return this.attributeTemplatesService.findForSelect(query);
   }
 
-  // Returns paginated UOM options for the select component
+  // Returns paginated UOM options for the select component, or an item's units with their size against its primary unit
   @MessagePattern({ cmd: 'select.uom' })
-  async uom(@Payload() data: UomSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.uom');
-    return this.uomService.findForSelect(data, {
-      derivedOnly: data.derivedOnly,
-      baseOnly: data.baseOnly,
-      dimensionId: data.dimensionId,
-      inventoryItemId: data.inventoryItemId,
-      supplierId: data.supplierId,
-      purchaseOrderId: data.purchaseOrderId,
-      soldBySupplierId: data.soldBySupplierId,
-    });
+  uom(
+    @SelectModePayload(UOM_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.uom — ${query.mode}`);
+    return this.uomService.findForSelect(query);
   }
 
   // Returns paginated UOM dimension options for the select component
@@ -254,20 +246,25 @@ export class SelectController {
     return this.inventoryItemLotsService.findForSelect(data);
   }
 
-  // Returns the MRPs one offering variant could be listed at, found through its bill of materials
+  // Returns an inventory item's MRP options, or those one offering variant could be listed at through its bill of
+  // materials
   @MessagePattern({ cmd: 'select.inventoryItemMrps' })
-  async inventoryItemMrps(@Payload() data: InventoryItemMrpsSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log(
-      `select.inventoryItemMrps — variantId: ${data.variantId}, inventoryItemId: ${data.inventoryItemId}`,
-    );
-    return this.inventoryItemMrpsService.findForSelect(data);
+  inventoryItemMrps(
+    @SelectModePayload(INVENTORY_ITEM_MRP_SELECT_MODES) query: SelectModeQueryOf<
+      typeof INVENTORY_ITEM_MRP_SELECT_MODES
+    >,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.inventoryItemMrps — ${query.mode}`);
+    return this.inventoryItemMrpsService.findForSelect(query);
   }
 
   // Returns paginated inventory item quant options for the select component
   @MessagePattern({ cmd: 'select.inventoryItemQuants' })
-  async inventoryItemQuants(@Payload() data: InventoryItemQuantsSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log(`select.inventoryItemQuants — inventoryItemId: ${data.inventoryItemId}`);
-    return this.inventoryItemQuantsService.findForSelect(data);
+  inventoryItemQuants(
+    @SelectModePayload(QUANT_SELECT_MODES) query: SelectModeQueryOf<typeof QUANT_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.inventoryItemQuants — ${query.mode}`);
+    return this.inventoryItemQuantsService.findForSelect(query);
   }
 
   // Returns paginated inventory item serial options for the select component
@@ -341,9 +338,11 @@ export class SelectController {
 
   // Returns paginated supplier options for the select component, narrowed by enrollment at a site and by the picker's items
   @MessagePattern({ cmd: 'select.suppliers' })
-  suppliers(@Payload() data: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log(`select.suppliers — enrolledAtSiteId: ${data.enrolledAtSiteId ?? '-'}`);
-    return this.purchasingPickersService.findSuppliers(data);
+  suppliers(
+    @SelectModePayload(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.suppliers — ${query.mode}, enrolledAtSiteId: ${query.enrolledAtSiteId ?? '-'}`);
+    return this.purchasingPickersService.findSuppliers(query);
   }
 
   // Returns paginated tax class options for the select component

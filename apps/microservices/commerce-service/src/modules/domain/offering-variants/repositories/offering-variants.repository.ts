@@ -15,7 +15,7 @@ import {
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   attributesFacetSql,
   type CatalogChannelType,
@@ -440,7 +440,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
   // Active variants for a picker, joined to their offering so its name can label them; search matches the
   // offering name or the variant code, since the generic search only looks at the label column
   async findVariantsForSelect(
-    config: FindForSelectConfig,
+    page: SelectPageOptions,
     filters: { offeringId?: string; catalogId?: string },
   ): Promise<SelectQueryResult> {
     const { offeringId, catalogId } = filters;
@@ -458,7 +458,19 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       );
     }
     return super.findForSelect({
-      ...config,
+      ...page,
+      value: { default: 'id', allowed: { id: offeringVariants.id, code: offeringVariants.code } },
+      label: { default: 'name', allowed: { name: offerings.name } },
+      description: { default: null, allowed: { code: offeringVariants.code } },
+      allowedAdditionals: {
+        // Read off the cached column rather than re-joining the junctions, which is what that column is for
+        facets: sql<string | null>`(
+          select string_agg(entry->>'value', ' \u00b7 ')
+          from jsonb_array_elements(${offeringVariants.dimensions}) facet,
+               jsonb_array_elements(facet->'values') entry
+        )`,
+      },
+      orderBy: { code: 'asc' },
       searchKeys: ['name', 'code'],
       joins: [{ table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' }],
       conditions,
@@ -492,16 +504,15 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     offset: number;
   }): Promise<SelectQueryResult> {
     return this.findForSelect({
-      value: 'id',
-      label: 'code',
+      value: { default: 'id', allowed: { id: offeringVariants.id } },
+      label: { default: 'code', allowed: { code: offeringVariants.code } },
       search: options.search?.trim(),
       searchKeys: ['code', 'name'],
       limit: options.limit,
       offset: options.offset,
       excludeIds: options.excludeIds,
       withTotalCount: true,
-      orderByKey: 'code',
-      orderDirection: 'asc',
+      orderBy: { code: 'asc' },
       joins: [{ table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' }],
     });
   }

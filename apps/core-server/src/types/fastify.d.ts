@@ -5,6 +5,7 @@ declare module 'fastify' {
     organizationId?: string;
     siteId?: string;
     siteGroupId?: string;
+    purchasingOrganizationId?: string;
     legalEntityId?: string;
   }
 

@@ -1,4 +1,4 @@
-import type { CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField } from '@vritti/quantum-ui/zod';
 
@@ -15,6 +15,22 @@ export interface InventoryItemMrpData {
 }
 
 export type InventoryItemMrpTableResponse = TableResponse<InventoryItemMrpData>;
+
+export type InventoryItemMrpSelectSource = 'id' | 'amount' | 'printedStatus';
+
+export interface InventoryItemMrpSelectFields {
+  amount: string;
+  currencyCode: CurrencyCode;
+  isCurrent: boolean;
+  uomId: string;
+  uomSymbol: string;
+  amountLabel: string;
+}
+
+export const InventoryItemMrpPickerModeValues = {
+  ITEM: 'item',
+  VARIANT: 'variant',
+} as const;
 
 export const addInventoryItemMrpSchema = z.object({
   uomId: z.uuid('Unit is required'),

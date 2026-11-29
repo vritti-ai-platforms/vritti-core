@@ -1,5 +1,6 @@
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
 import { OrganizationDomainService } from '@domain/organization/services/organization.service';
+import { PurchasingOrganizationDomainService } from '@domain/purchasing-organization/services/purchasing-organization.service';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { SiteGroupDomainService } from '@domain/site-group/services/site-group.service';
 import { Injectable } from '@nestjs/common';
@@ -14,6 +15,7 @@ export class StructureService {
     private readonly legalEntityService: LegalEntityDomainService,
     private readonly siteService: SiteDomainService,
     private readonly siteGroupService: SiteGroupDomainService,
+    private readonly purchasingOrganizationService: PurchasingOrganizationDomainService,
     private readonly taxRegistrationsService: TaxRegistrationsGatewayService,
   ) {}
 
@@ -22,13 +24,24 @@ export class StructureService {
     const organization = await this.organizationService.getById(orgId);
     if (!organization) throw new NotFoundException('Organization not found.');
 
-    const [legalEntities, taxRegistrations, siteGroups, sites] = await Promise.all([
-      this.legalEntityService.listByOrg(orgId),
-      this.taxRegistrationsService.listAll(),
-      this.siteGroupService.findByOrg(orgId),
-      this.siteService.findByOrg(orgId),
-    ]);
+    const [legalEntities, taxRegistrations, siteGroups, purchasingOrganizations, purchasingOrganizationSites, sites] =
+      await Promise.all([
+        this.legalEntityService.listByOrg(orgId),
+        this.taxRegistrationsService.listAll(),
+        this.siteGroupService.findByOrg(orgId),
+        this.purchasingOrganizationService.findByOrg(orgId),
+        this.purchasingOrganizationService.findMembershipsByOrg(orgId),
+        this.siteService.findByOrg(orgId),
+      ]);
 
-    return StructureResponseDto.from(organization, legalEntities, taxRegistrations, siteGroups, sites);
+    return StructureResponseDto.from(
+      organization,
+      legalEntities,
+      taxRegistrations,
+      siteGroups,
+      purchasingOrganizations,
+      purchasingOrganizationSites,
+      sites,
+    );
   }
 }

@@ -157,9 +157,8 @@ export interface UpdateInboundDeliveryLinePayload extends InboundDeliveryLineRef
   quantity: number;
 }
 
-// What a deliverable purchase order line picker's options carry, as select-api/deliverable-purchase-order-items returns
-// them: the line's order and unit, its quantities as decimal strings (uomQty in its unit, the rest in the primary unit),
-// and what is left to deliver of it in its own unit
+export type DeliverablePurchaseOrderItemSelectSource = 'id' | 'name' | 'poNumber';
+
 export interface DeliverablePurchaseOrderItemSelectFields {
   purchaseOrderId: string;
   poNumber: string;
@@ -176,7 +175,8 @@ export interface DeliverablePurchaseOrderItemSelectFields {
   allowDecimal: boolean;
 }
 
-// What a receivable inbound delivery picker's options carry, as select-api/receivable-inbound-deliveries returns them
+export type ReceivableInboundDeliverySelectSource = 'id' | 'deliveryNumber' | 'displayName';
+
 export interface ReceivableInboundDeliverySelectFields {
   supplierId: string;
   supplierName: string;

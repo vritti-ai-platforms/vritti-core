@@ -1,19 +1,38 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { SmsProviderSelectFields, SmsProviderSelectSource } from '@/schemas/sms-providers';
 
-export type SmsProviderSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type SmsProviderSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  SmsProviderSelectFields,
+  SmsProviderSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for SMS provider selection with async search — the org's own providers plus Vritti's senders
-export const SmsProviderSelector = forwardRef<HTMLButtonElement, SmsProviderSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="SMS Provider"
-    placeholder="Select provider"
-    searchable
-    optionsEndpoint="communications-api/select-api/sms-providers"
-    fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-    {...props}
-  />
-));
-SmsProviderSelector.displayName = 'SmsProviderSelector';
+const DEFAULTS: SelectorDefaults<SmsProviderSelectFields, SmsProviderSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
+};
+
+// An SMS provider picker with async search — the org's own providers plus Vritti's senders
+export function SmsProviderSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: SmsProviderSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<SmsProviderSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SmsProviderSelectSource, TClearable>
+      label="SMS Provider"
+      placeholder="Select provider"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="communications-api/select-api/sms-providers"
+    />
+  );
+}

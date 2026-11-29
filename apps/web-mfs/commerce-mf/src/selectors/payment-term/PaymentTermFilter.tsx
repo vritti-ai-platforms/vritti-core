@@ -1,23 +1,40 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { PaymentTermSelectSource } from '@/schemas/payment-terms';
 
-export type PaymentTermFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type PaymentTermFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  PaymentTermSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<NoSelectFields, PaymentTermSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
-// Pre-configured SelectFilter for payment term filtering with async search
-export const PaymentTermFilter = Object.assign(
-  forwardRef<HTMLButtonElement, PaymentTermFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by payment term with async search
+export function PaymentTermFilter<TKeys extends string = never>({
+  fieldKeys,
+  ...props
+}: PaymentTermFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PaymentTermSelectSource>
       name="paymentTermId"
       label="Payment Term"
       placeholder="Select payment term"
-      optionsEndpoint="commerce-api/select-api/payment-terms"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/payment-terms"
     />
-  )),
-  { displayName: 'PaymentTermFilter', defaultLabel: 'Payment Term', defaultName: 'paymentTermId' },
-);
+  );
+}
+PaymentTermFilter.displayName = 'PaymentTermFilter';
+PaymentTermFilter.defaultLabel = 'Payment Term';
+PaymentTermFilter.defaultName = 'paymentTermId';

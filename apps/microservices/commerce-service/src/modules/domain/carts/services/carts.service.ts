@@ -25,7 +25,11 @@ function siteScope(headers: NatsHeaders, site: CartSiteScopeDto): NatsHeaders {
     legalEntityId: site.legalEntityId,
     siteTimezone: site.timezone,
     siteGroupId: '',
+    purchasingOrgId: '',
+    purchasingOrgIds: '',
+    purchasingGroupIds: '',
     siteIds: '',
+    siteContexts: '',
   };
 }
 
