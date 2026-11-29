@@ -1,3 +1,5 @@
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
+import { filter } from '@vritti/quantum-ui/filter';
 import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
 import {
   Select,
@@ -6,7 +8,6 @@ import {
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import { useState } from 'react';
 import {
   InventoryItemPickerModeValues,
   type InventoryItemSelectSource,
@@ -27,6 +28,8 @@ const SITE_KEYS =
 const SUPPLIER_SITE_KEYS = `${SITE_KEYS},suppliedBySupplier,supplierItemsRequired` as const;
 
 const FIELD_KEYS = { valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' } as const;
+
+const SITE_FILTER_DEFAULTS = [filter('stockStatus').isAnyOf([StockStatusFilterValues.NEEDS_ORDERING])];
 
 export type InventoryItemOption = SelectedOption<InventoryItemUnitFields, typeof UNIT_KEYS>;
 
@@ -90,41 +93,22 @@ const SUPPLIER_SITE_DEFAULTS: SelectorDefaults<
 
 // An inventory item picker grouped by category. Plain mode lists the items with their primary unit; atSite lists the
 // items a site carries, each with its stock and levels there, narrowed by category and status — starting at the ones
-// that need a purchase, and never at no status at all — the ones it has blocked buying coming disabled; forSupplier does
-// the same for a supplier, marking the items it has set up at the site and leaving out those the site buys only from
-// suppliers set up for them
+// that need a purchase each time the picker mounts, and never at no status at all — the ones it has blocked buying
+// coming disabled; forSupplier does the same for a supplier, marking the items it has set up at the site and leaving out
+// those the site buys only from suppliers set up for them
 export function InventoryItemSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: InventoryItemSelectorProps<TKeys, TClearable>,
 ) {
-  const [stockStatus, setStockStatus] = useState<string[]>([StockStatusFilterValues.NEEDS_ORDERING]);
-  const [categoryIds, setCategoryIds] = useState<string[]>([]);
-  const siteFilters = {
-    ...(stockStatus.length > 0 ? { stockStatus: stockStatus.join(',') } : {}),
-    ...(categoryIds.length > 0 ? { categoryIds: categoryIds.join(',') } : {}),
-  };
+  const siteFilters = useContextState({ defaultContext: SITE_FILTER_DEFAULTS });
   const header = (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
-      <CategoryFilter
-        name="categoryIds"
-        placeholder="All"
-        multiple
-        mode="context"
-        value={categoryIds}
-        onChange={(result) => setCategoryIds(result ? [result.value].flat().map(String) : [])}
-      />
+      <CategoryFilter name="categoryIds" placeholder="All" multiple mode="context" />
       <SelectFilter
         name="stockStatus"
         label="Status"
         multiple
-        clearable={false}
         mode="context"
         options={purchasableStatusFilterOptions}
-        value={stockStatus}
-        onChange={(result) => {
-          // Unticking the last status keeps it: the picker always narrows by at least one
-          const next = result ? [result.value].flat().map(String) : [];
-          if (next.length > 0) setStockStatus(next);
-        }}
       />
     </div>
   );
@@ -142,10 +126,11 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         placeholder="Select inventory item"
         searchable
         header={header}
+        context={siteFilters}
         {...selectorProps(SUPPLIER_SITE_DEFAULTS, fieldKeys)}
         {...rest}
         optionsEndpoint="commerce-api/select-api/inventory-items"
-        params={{ mode, atSiteId: siteId, supplierId, ...siteFilters }}
+        params={{ mode, atSiteId: siteId, supplierId }}
       />
     );
   }
@@ -157,10 +142,11 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         placeholder="Select inventory item"
         searchable
         header={header}
+        context={siteFilters}
         {...selectorProps(siteDefaults(!!notOnPurchaseId), fieldKeys)}
         {...rest}
         optionsEndpoint="commerce-api/select-api/inventory-items"
-        params={{ mode, atSiteId: siteId, ...(notOnPurchaseId ? { notOnPurchaseId } : {}), ...siteFilters }}
+        params={{ mode, atSiteId: siteId, ...(notOnPurchaseId ? { notOnPurchaseId } : {}) }}
       />
     );
   }
