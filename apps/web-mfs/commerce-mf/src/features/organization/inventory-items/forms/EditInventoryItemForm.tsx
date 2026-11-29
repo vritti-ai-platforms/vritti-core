@@ -68,14 +68,7 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
             <TextField name="name" label="Name" placeholder="e.g. Basmati Rice" />
             <TextField name="sku" label="SKU" placeholder="e.g. raw-rice-bas" />
             <Select name="type" label="Type" placeholder="Select type" options={inventoryItemTypeOptions} />
-            <CategorySelector
-              name="categoryId"
-              fieldKeys={{
-                valueKey: 'id',
-                labelKey: 'name',
-                descriptionKey: 'path',
-              }}
-            />
+            <CategorySelector name="categoryId" />
           </div>
         </FormSection>
 

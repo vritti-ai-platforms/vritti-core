@@ -6,6 +6,7 @@ import { commerceSchema } from './commerce-schema';
 import { ReplenishmentMethodValues, replenishmentMethodEnum, SiteItemStatusValues, siteItemStatusEnum } from './enums';
 import { siteStockOnHand } from './inventory-item-quants';
 import { inventoryItems } from './inventory-items';
+import { purchasingGroups } from './purchasing-groups';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const inventoryItemSites = commerceSchema.table(
@@ -25,6 +26,8 @@ export const inventoryItemSites = commerceSchema.table(
     reorderPoint: decimal('reorder_point', { precision: 12, scale: 3, mode: 'number' }),
     maxStock: decimal('max_stock', { precision: 12, scale: 3, mode: 'number' }),
     supplierItemsRequired: boolean('supplier_items_required').notNull().default(false),
+    // The buyer desk that buys the item for the site
+    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

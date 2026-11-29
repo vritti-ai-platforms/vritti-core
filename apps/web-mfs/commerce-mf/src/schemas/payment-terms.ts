@@ -158,3 +158,5 @@ export interface PaymentScheduleData {
   maxSavings: CurrencyAmount;
   instalments: PaymentScheduleInstalment[];
 }
+
+export type PaymentTermSelectSource = 'id' | 'name';

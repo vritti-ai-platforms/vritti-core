@@ -12,7 +12,7 @@ import {
   type CreateInventoryItemUomConversionFormData,
 } from '@/schemas/inventory-item-uom-conversions';
 import { BASE_MEASURE_SYMBOLS, EMPTY_MEASURE_FIGURES, MeasureValues } from '@/schemas/measures';
-import { type UomOption, UomSelector } from '@/selectors/uom';
+import { UomSelector } from '@/selectors/uom';
 
 interface AddUomConversionFormProps {
   inventoryItemId: string;
@@ -45,10 +45,6 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
 
   const createMutation = useCreateInventoryItemUomConversion(inventoryItemId, { onSuccess });
 
-  function handleOptionSelect(option: UomOption | null) {
-    setSelectedUomSymbol(option?.additionals.symbol ?? null);
-  }
-
   const showPreview = !!uomId && !!selectedUomSymbol;
 
   return (
@@ -59,7 +55,7 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         placeholder="Select unit of measure"
         baseOnly
         excludeId={itemUomId}
-        onOptionSelect={handleOptionSelect}
+        onOptionSelect={(option) => setSelectedUomSymbol(option?.additionals.symbol ?? null)}
       />
       <div className="flex flex-col gap-1">
         <div className="grid grid-cols-2 gap-3">

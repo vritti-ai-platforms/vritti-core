@@ -1,5 +1,6 @@
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
+import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { SiteDomainModule } from '@domain/site/site.module';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -7,13 +8,14 @@ import { CacheModule } from '@vritti/api-sdk/cache';
 import { OwnerNameService } from './owner-name.service';
 import { OwnerNameCacheService } from './owner-name-cache.service';
 
-// An owning organization, legal entity or site is a core concept, not a commerce one, so this sits above the gateways
+// An owning organization, legal entity, purchasing organization or site is a core concept, not a commerce one, so this sits above the gateways
 // that read it.
 @Global()
 @Module({
   imports: [
     OrganizationDomainModule,
     LegalEntityDomainModule,
+    PurchasingOrganizationDomainModule,
     SiteDomainModule,
     // Driver from validated config: lru = in-memory per-instance (default); redis = shared across instances
     CacheModule.forRootAsync({

@@ -1,23 +1,37 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { SiteSelectSource } from '@/schemas/sites';
 
-export type SiteFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type SiteFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  SiteSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<NoSelectFields, SiteSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
-// Pre-configured SelectFilter for site filtering with async search
-export const SiteFilter = Object.assign(
-  forwardRef<HTMLButtonElement, SiteFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by the legal entity's sites with async search
+export function SiteFilter<TKeys extends string = never>({ fieldKeys, ...props }: SiteFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource>
       name="siteId"
       label="Site"
       placeholder="Select site"
-      optionsEndpoint="select-api/sites"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'code' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="select-api/sites"
     />
-  )),
-  { displayName: 'SiteFilter', defaultLabel: 'Site', defaultName: 'siteId' },
-);
+  );
+}
+SiteFilter.displayName = 'SiteFilter';
+SiteFilter.defaultLabel = 'Site';
+SiteFilter.defaultName = 'siteId';

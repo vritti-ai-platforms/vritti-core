@@ -72,12 +72,10 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
         name="locationId"
         label="Location"
         placeholder="Select location"
-        params={{
-          locationRoles: `${LocationRoleValues.STORAGE},${LocationRoleValues.RESERVED_STORAGE}`,
-          inventoryItemId,
-          excludeUsedOnGoodsReceiptItemId: itemId,
-          ...(line.goodsReceiptLotId ? { goodsReceiptLotId: line.goodsReceiptLotId } : {}),
-        }}
+        roles={[LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE]}
+        inventoryItemId={inventoryItemId}
+        excludeUsedOnGoodsReceiptItemId={itemId}
+        goodsReceiptLotId={line.goodsReceiptLotId ?? undefined}
       />
       <TextField
         name="quantity"

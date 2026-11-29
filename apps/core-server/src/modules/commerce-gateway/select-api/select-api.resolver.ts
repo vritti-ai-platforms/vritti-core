@@ -1,3 +1,4 @@
+import { QuantSelectModeValues } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
 import { Logger } from '@nestjs/common';
 import { Args, ID, Query, Resolver } from '@nestjs/graphql';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
@@ -51,7 +52,13 @@ export class SelectApiResolver {
     @Args('inventoryItemId', { type: () => ID, nullable: true }) inventoryItemId?: string,
   ): Promise<SelectOptions> {
     this.logger.log(`QUERY inventoryItemQuantsOptions — inventoryItemId: ${inventoryItemId ?? 'all'}`);
-    return this.nats.send<SelectOptions>('commerce', 'select.inventoryItemQuants', { ...input, inventoryItemId });
+    return this.nats.send<SelectOptions>(
+      'commerce',
+      'select.inventoryItemQuants',
+      inventoryItemId
+        ? { ...input, mode: QuantSelectModeValues.ITEM, inventoryItemId }
+        : { ...input, mode: QuantSelectModeValues.ALL },
+    );
   }
 
   @Query(() => SelectOptions, { name: 'inventoryItemsOptions' })

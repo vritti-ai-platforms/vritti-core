@@ -1,21 +1,37 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { UserSelectSource } from '@/schemas/users';
 
-export type UserFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+export type UserFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  UserSelectSource,
+  TKeys
+>;
 
-// Pre-configured SelectFilter for user filtering
-export const UserFilter = Object.assign(
-  forwardRef<HTMLButtonElement, UserFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, UserSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' },
+};
+
+// A filter by user, the location manager by default
+export function UserFilter<TKeys extends string = never>({ fieldKeys, ...props }: UserFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource>
       name="managerId"
       label="Manager"
       placeholder="Select user"
-      optionsEndpoint="users/select"
-      fieldKeys={{ valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="users/select"
     />
-  )),
-  { displayName: 'UserFilter', defaultLabel: 'Manager', defaultName: 'managerId' },
-);
+  );
+}
+UserFilter.displayName = 'UserFilter';
+UserFilter.defaultLabel = 'Manager';
+UserFilter.defaultName = 'managerId';

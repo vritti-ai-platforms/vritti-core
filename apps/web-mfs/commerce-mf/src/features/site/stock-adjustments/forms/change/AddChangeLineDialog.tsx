@@ -73,7 +73,7 @@ const AddChangeLineForm = ({
         name="quantId"
         label="Quant (Lot @ Location)"
         placeholder="Pick the quant"
-        params={{ inventoryItemId }}
+        inventoryItemId={inventoryItemId}
         onOptionSelect={(option) => setAvailableQty(option?.additionals.quantity ?? null)}
       />
       <div className="grid grid-cols-2 gap-4">

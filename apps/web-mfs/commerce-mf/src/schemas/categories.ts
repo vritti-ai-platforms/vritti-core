@@ -49,8 +49,8 @@ export type CategoryFormData = {
 // Pre-typed resolver — casts once here so no `as any` leaks into components
 export const categoryFormResolver = zodResolver(_categorySchema) as unknown as Resolver<CategoryFormData>;
 
-// What a category picker's options carry, as select-api/categories returns them: the tax class an item or offering
-// filed under it starts with, null when it sets none
+export type CategorySelectSource = 'id' | 'name' | 'path';
+
 export interface CategorySelectFields {
   defaultTaxClassId: string | null;
 }

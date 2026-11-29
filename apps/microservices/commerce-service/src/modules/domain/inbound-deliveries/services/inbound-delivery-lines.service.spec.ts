@@ -87,3 +87,37 @@ describe('InboundDeliveryLinesDomainService.findOnDeliveryOrThrow', () => {
     await expect(setup([]).findOnDeliveryOrThrow('del-1', 'line-1')).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe('InboundDeliveryLinesDomainService.findForSelectDeliverable', () => {
+  const page = {
+    options: [
+      {
+        value: 'poi-1',
+        label: 'Paracetamol',
+        additionals: { deliverablePrimaryQty: '25', uomQty: '10', primaryUomQty: '100' },
+      },
+    ],
+    hasMore: false,
+  };
+
+  function selectSetup() {
+    const deliverable = { findForSelectOptions: jest.fn().mockResolvedValue(page) };
+    return new InboundDeliveryLinesDomainService(
+      {} as InboundDeliveryLinesDomainRepository,
+      deliverable as unknown as DeliverablePurchaseOrderItemsRepository,
+      new InboundDeliveriesDomainService({} as InboundDeliveriesDomainRepository),
+    );
+  }
+
+  it('works out deliverableQty in the line unit when asked for it with its inputs', async () => {
+    const { options } = await selectSetup().findForSelectDeliverable('del-1', {
+      additionalKeys: 'deliverablePrimaryQty,uomQty,primaryUomQty,deliverableQty',
+    });
+    expect(options[0].additionals).toMatchObject({ deliverableQty: 2.5 });
+  });
+
+  it('leaves deliverableQty out when not asked for', async () => {
+    const { options } = await selectSetup().findForSelectDeliverable('del-1', { additionalKeys: 'uomQty' });
+    expect(options[0].additionals).not.toHaveProperty('deliverableQty');
+  });
+});

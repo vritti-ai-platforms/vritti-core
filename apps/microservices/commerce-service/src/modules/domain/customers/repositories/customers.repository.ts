@@ -1,18 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { eq, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { customers, orders } from '@/db/schema';
 
 @Injectable()
 export class CustomersDomainRepository extends PrimaryBaseRepository<typeof customers> {
   constructor(database: PrimaryDatabaseService) {
     super(database, customers);
-  }
-
-  // Returns paginated customer options for the select component
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Counts orders that reference this customer

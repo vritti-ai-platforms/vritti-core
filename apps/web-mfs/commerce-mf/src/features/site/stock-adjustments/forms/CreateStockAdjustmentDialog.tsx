@@ -3,7 +3,7 @@ import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
-import { Select } from '@vritti/quantum-ui/Select';
+import { Select, SingleSelectRow } from '@vritti/quantum-ui/Select';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -63,7 +63,18 @@ export const CreateStockAdjustmentDialog: React.FC<CreateStockAdjustmentDialogPr
         label="Inventory Item"
         placeholder="Select item"
         fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'tracking' }}
-        transformDescription={(desc) => inventoryTrackingConfig[desc as InventoryTracking]?.label ?? desc}
+        renderOption={({ option, selected, onSelect }) => (
+          <SingleSelectRow
+            name={option.label}
+            description={
+              option.description
+                ? (inventoryTrackingConfig[option.description as InventoryTracking]?.label ?? option.description)
+                : undefined
+            }
+            selected={selected}
+            onSelect={onSelect}
+          />
+        )}
       />
       <Select name="type" label="Adjustment Type" placeholder="Select type" options={adjustmentTypeOptions} />
       {isOpeningStock && (

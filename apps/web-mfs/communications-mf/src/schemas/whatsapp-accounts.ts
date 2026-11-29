@@ -14,6 +14,10 @@ export interface WhatsappAccountData {
 
 export type WhatsappAccountsTableResponse = TableResponse<WhatsappAccountData>;
 
+export type WhatsappAccountSelectSource = 'id' | 'name';
+
+export type WhatsappAccountSelectFields = Pick<WhatsappAccountData, 'wabaId' | 'isActive'>;
+
 export interface UpdateWhatsappAccountData {
   legalEntityId?: string | null;
   name?: string;

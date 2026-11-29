@@ -182,13 +182,11 @@ export class CategoriesDomainService {
   findForSelect(query: CategoriesSelectQueryDto): Promise<SelectQueryResult> {
     return this.categoriesRepository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'path',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: categories.id } },
+      label: { default: 'name', allowed: { name: categories.name } },
+      description: { default: 'path', allowed: { path: categories.path } },
+      allowedAdditionals: { defaultTaxClassId: categories.defaultTaxClassId },
+      orderBy: { name: 'asc' },
       conditions: [
         eq(categories.categoryRole, query.role ?? CategoryRoleValues.CATEGORY),
         eq(categories.isActive, (query.status ?? 'active') === 'active'),

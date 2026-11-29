@@ -23,10 +23,12 @@ import {
 } from './enums';
 import { inventoryItems } from './inventory-items';
 import { paymentTerms } from './payment-terms';
+import { purchasingGroups } from './purchasing-groups';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 import {
   organizationIdColumn,
+  purchasingOrganizationIdColumn,
   scopeFromOwnerPolicies,
   siteDocumentColumns,
   siteDocumentPolicies,
@@ -45,6 +47,8 @@ export const purchaseOrders = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     ...siteDocumentColumns(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
+    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
@@ -84,6 +88,7 @@ export const purchaseOrders = commerceSchema.table(
   (table) => [
     unique('uq_purchase_orders_org_po_number').on(table.organizationId, table.poNumber),
     index('idx_purchase_orders_site').on(table.organizationId, table.siteId),
+    index('idx_purchase_orders_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
     index('idx_purchase_orders_site_open')
       .on(table.organizationId, table.siteId)
       .where(

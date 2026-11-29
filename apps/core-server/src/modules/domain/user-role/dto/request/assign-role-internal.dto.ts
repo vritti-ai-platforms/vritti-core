@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { ArrayUnique, IsArray, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { AssignmentTypeValues } from '@/db/schema';
 
 export class AssignRoleInternalDto {
@@ -27,6 +27,26 @@ export class AssignRoleInternalDto {
   @IsOptional()
   @IsUUID('7')
   legalEntityId?: string;
+
+  @ApiPropertyOptional({
+    description: "Target purchasing organization ID (the purchasing organization's own workspace)",
+    example: 'uuid-here',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingOrganizationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Purchasing groups the assignment is limited to; only with purchasingOrganizationId, omitted or empty = every group',
+    type: [String],
+    example: ['uuid-here'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('7', { each: true })
+  purchasingGroupIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Assignment type',

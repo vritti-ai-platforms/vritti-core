@@ -69,8 +69,8 @@ export interface UpsertAttributeTemplateValuesData {
   values: { code: string; value: string }[];
 }
 
-// What a attribute template picker's options carry, as select-api/attribute-templates returns them: the template's code and
-// description, and its values in order
+export type AttributeTemplateSelectSource = 'id' | 'name' | 'code';
+
 export interface AttributeTemplateSelectFields {
   code: string;
   description: string | null;

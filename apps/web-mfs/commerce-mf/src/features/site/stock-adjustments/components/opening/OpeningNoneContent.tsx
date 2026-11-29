@@ -125,7 +125,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
         table={stockAdjustmentLinesTable}
         mode="compact"
         searchConfig={{ columns: [{ id: 'locationName', label: 'Location' }], searchAll: true }}
-        filters={[<UomFilter key="uomId" params={{ inventoryItemId: adjustment.inventoryItemId }} />]}
+        filters={[<UomFilter key="uomId" inventoryItemId={adjustment.inventoryItemId} />]}
         toolbarActions={
           isDraft
             ? {

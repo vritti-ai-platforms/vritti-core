@@ -257,12 +257,10 @@ export class OfferingsDomainService {
   findForSelect(query: SelectOptionsQueryDto & { catalogId?: string }): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: offerings.id } },
+      label: { default: 'name', allowed: { name: offerings.name } },
+      description: { default: null, allowed: { code: offerings.code } },
+      orderBy: { name: 'asc' },
       conditions: [eq(offerings.isActive, true), ...this.listableInCatalog(query.catalogId)],
     });
   }

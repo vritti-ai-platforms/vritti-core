@@ -1,7 +1,7 @@
 export { SupplierItemFilter, type SupplierItemFilterProps } from './SupplierItemFilter';
 export {
+  type SupplierItemInputs,
   type SupplierItemOption,
   SupplierItemSelector,
-  type SupplierItemSelectorParams,
   type SupplierItemSelectorProps,
 } from './SupplierItemSelector';

@@ -1,6 +1,4 @@
-import type { SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import type { ComponentType } from 'react';
+import type { SelectorFilterComponent } from '@vritti/quantum-ui/Select';
 import type { SupplierPicker } from '@/selectors/supplier';
 import type {
   InboundDeliveryWritePermissions,
@@ -34,7 +32,7 @@ export interface InboundDeliveriesBinding {
   viewPermission: string;
   receivePermission: string;
   spansSites: boolean;
-  SupplierFilter: ComponentType<DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string }>;
+  SupplierFilter: SelectorFilterComponent;
 
   tableKey: readonly unknown[];
   tableSlug: string;

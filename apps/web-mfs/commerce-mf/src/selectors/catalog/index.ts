@@ -1,1 +1,1 @@
-export { CatalogSelector } from './CatalogSelector';
+export { CatalogSelector, type CatalogSelectorProps } from './CatalogSelector';

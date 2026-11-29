@@ -1,22 +1,38 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { PurchaseOrderSelectFields, PurchaseOrderSelectSource } from '@/schemas/purchase-orders';
 
-export type PurchaseOrderFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type PurchaseOrderFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  PurchaseOrderSelectFields,
+  PurchaseOrderSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<PurchaseOrderSelectFields, PurchaseOrderSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'poNumber' },
 };
 
-// Pre-configured SelectFilter for purchase order filtering with async search
-export const PurchaseOrderFilter = Object.assign(
-  forwardRef<HTMLButtonElement, PurchaseOrderFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by purchase order with async search
+export function PurchaseOrderFilter<TKeys extends string = never>({
+  fieldKeys,
+  ...props
+}: PurchaseOrderFilterProps<TKeys>) {
+  return (
+    <SelectFilter<PurchaseOrderSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseOrderSelectSource>
       name="purchaseOrderId"
       label="Purchase Order"
-      optionsEndpoint="commerce-api/select-api/purchase-orders"
-      fieldKeys={{ valueKey: 'id', labelKey: 'poNumber' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/purchase-orders"
     />
-  )),
-  { displayName: 'PurchaseOrderFilter', defaultLabel: 'Purchase Order', defaultName: 'purchaseOrderId' },
-);
+  );
+}
+PurchaseOrderFilter.displayName = 'PurchaseOrderFilter';
+PurchaseOrderFilter.defaultLabel = 'Purchase Order';
+PurchaseOrderFilter.defaultName = 'purchaseOrderId';

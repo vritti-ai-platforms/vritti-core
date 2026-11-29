@@ -175,14 +175,15 @@ export interface PurchaseOrderItemData {
   >;
 }
 
-// What a purchase order picker's options carry, as select-api/purchase-orders returns them
+export type PurchaseOrderSelectSource = 'id' | 'poNumber';
+
 export interface PurchaseOrderSelectFields {
   currencyCode: CurrencyCode;
   exchangeRate: number;
 }
 
-// What a purchase order line picker's options carry, as select-api/purchase-order-items returns them: the line's item,
-// unit and price in minor units of its currency, and its quantities (decimal strings, primary unit but orderedQty)
+export type PurchaseOrderItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId';
+
 export interface PurchaseOrderItemSelectFields {
   inventoryItemId: string;
   uomId: string;

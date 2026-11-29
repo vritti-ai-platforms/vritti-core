@@ -143,3 +143,5 @@ export interface CatalogCurrencyData {
 
 export type CatalogsTableResponse = TableResponse<CatalogData>;
 export type CatalogListingsTableResponse = TableResponse<CatalogListingData>;
+
+export type CatalogSelectSource = 'id' | 'name';

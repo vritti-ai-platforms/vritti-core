@@ -90,7 +90,7 @@ export const EditLocationDialog: React.FC<EditLocationDialogProps> = ({ location
             label="Parent Location"
             placeholder="None (root location)"
             clearable
-            params={{ locationRoles: LocationRoleValues.ZONE }}
+            roles={[LocationRoleValues.ZONE]}
           />
         </div>
       </FormSection>

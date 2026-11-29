@@ -14,7 +14,7 @@ import {
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import type { FindForSelectConfig, SelectQueryResult } from '@vritti/api-sdk/select';
+import type { SelectPageOptions, SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   GoodsReceiptStatusValues,
   goodsReceipts,
@@ -166,7 +166,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Returns the site's ANNOUNCED inbound deliveries still open, without a draft receipt and with something left to receive, for a goods receipt's delivery picker
-  findForSelectReceivable(config: FindForSelectConfig): Promise<SelectQueryResult> {
+  findForSelectReceivable(page: SelectPageOptions): Promise<SelectQueryResult> {
     const ownLines = eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveries.id);
     const openLine = this.db
       .select({ id: inboundDeliveryLines.id })
@@ -188,7 +188,12 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
       );
 
     return super.findForSelect({
-      ...config,
+      ...page,
+      value: { default: 'id', allowed: { id: inboundDeliveries.id } },
+      label: { default: 'deliveryNumber', allowed: { deliveryNumber: inboundDeliveries.deliveryNumber } },
+      description: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      searchKeys: ['deliveryNumber', 'displayName'],
+      orderBy: { expectedDeliveryDate: 'asc', deliveryNumber: 'asc' },
       joins: [
         { table: suppliers, on: eq(suppliers.id, inboundDeliveries.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
@@ -199,11 +204,11 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
         notExists(draftReceipt),
         exists(openLine),
       ],
-      additionalExpressions: {
-        supplierId: sql`${inboundDeliveries.supplierId}`,
-        supplierName: sql`${parties.displayName}`,
-        expectedDeliveryDate: sql`${inboundDeliveries.expectedDeliveryDate}`,
-        siteId: sql`${inboundDeliveries.siteId}`,
+      allowedAdditionals: {
+        supplierId: inboundDeliveries.supplierId,
+        supplierName: parties.displayName,
+        expectedDeliveryDate: inboundDeliveries.expectedDeliveryDate,
+        siteId: inboundDeliveries.siteId,
       },
     });
   }

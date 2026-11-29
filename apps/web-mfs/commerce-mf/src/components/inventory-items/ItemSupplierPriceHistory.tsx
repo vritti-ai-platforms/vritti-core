@@ -45,7 +45,7 @@ export const ItemSupplierPriceHistory: React.FC<ItemSupplierPriceHistoryProps> =
           <ContextBar state={chart.context} className="justify-end">
             {siteFilter}
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
-            <UomFilter name="uom" label="Unit" mode="context" params={{ inventoryItemId }} />
+            <UomFilter name="uom" label="Unit" mode="context" inventoryItemId={inventoryItemId} />
             <SupplierFilter
               name="supplierIds"
               label="Suppliers"

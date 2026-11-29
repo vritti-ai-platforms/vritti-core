@@ -169,7 +169,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
           name="locationId"
           label="Location (optional)"
           clearable
-          params={siteId ? binding.locationParams?.(siteId) : undefined}
+          siteId={binding.spansSites ? siteId : undefined}
           description="Otherwise the invoice's default location"
         />
       </FormSection>

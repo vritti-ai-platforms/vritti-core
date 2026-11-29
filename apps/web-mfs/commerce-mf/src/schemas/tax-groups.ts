@@ -262,3 +262,5 @@ export interface CreateTaxClassGroupPayload {
 }
 
 export type UpdateTaxClassGroupPayload = Omit<CreateTaxClassGroupPayload, 'taxClassId'>;
+
+export type TaxGroupSelectSource = 'id' | 'name' | 'code' | 'countryCode';

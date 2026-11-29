@@ -29,11 +29,11 @@ export const AssignCatalogDialog = <TData, TVariables>({
   });
 
   // The endpoint takes one comma-separated list, not repeated params
-  const excludeIds = (excludeCatalogIds ?? []).filter(Boolean).join(',');
+  const excludeIds = (excludeCatalogIds ?? []).filter((id): id is string => !!id);
 
   return (
     <Form form={form} mutation={mutation} transformSubmit={transformSubmit} resetOnSuccess onCancel={onCancel}>
-      <CatalogSelector name="catalogId" params={excludeIds ? { excludeIds } : undefined} />
+      <CatalogSelector name="catalogId" excludeIds={excludeIds} />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

@@ -15,7 +15,13 @@ import { supplierPriceSourceEnum } from './enums';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { supplierQuotationSites } from './supplier-quotations';
 import { supplierItems } from './suppliers';
-import { legalEntityIdColumn, organizationIdColumn, siteDocumentPolicies, siteStratum } from './workspace-scope';
+import {
+  legalEntityIdColumn,
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  siteDocumentPolicies,
+  siteStratum,
+} from './workspace-scope';
 
 export const supplierItemPrices = commerceSchema.table(
   'supplier_item_prices',
@@ -23,6 +29,7 @@ export const supplierItemPrices = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     legalEntityId: legalEntityIdColumn().notNull(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn(),
     // Empty for the legal entity's price, which every site without a price of its own in force uses
     siteId: uuid('site_id'),
     supplierItemId: uuid('supplier_item_id')

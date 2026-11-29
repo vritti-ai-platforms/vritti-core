@@ -1,19 +1,39 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { PersonSelectSource } from '@/schemas/people';
 
-export type PersonSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type PersonSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  PersonSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for person selection with async search
-export const PersonSelector = forwardRef<HTMLButtonElement, PersonSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="Person"
-    placeholder="Search people by name"
-    searchable
-    optionsEndpoint="commerce-api/select-api/people"
-    fieldKeys={{ valueKey: 'id', labelKey: 'displayName' }}
-    {...props}
-  />
-));
-PersonSelector.displayName = 'PersonSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, PersonSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
+};
+
+// A person picker with async search
+export function PersonSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: PersonSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PersonSelectSource, TClearable>
+      label="Person"
+      placeholder="Search people by name"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/people"
+    />
+  );
+}

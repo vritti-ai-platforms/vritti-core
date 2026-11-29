@@ -1,4 +1,10 @@
-import type { AssignedLegalEntity, AssignedRole, AssignedSite, AssignedSiteGroup } from '@services/permissions.service';
+import type {
+  AssignedLegalEntity,
+  AssignedPurchasingOrg,
+  AssignedRole,
+  AssignedSite,
+  AssignedSiteGroup,
+} from '@services/permissions.service';
 import { type ActiveWorkspace, extractWorkspaceFromPath, type WorkspaceKind } from '@utils/workspace';
 import { OrgContextProvider, type OrgContextValue } from '@vritti/quantum-ui/context';
 import { useTheme } from '@vritti/quantum-ui/hooks';
@@ -16,6 +22,7 @@ interface PermissionContextValue {
   sites: AssignedSite[];
   legalEntities: AssignedLegalEntity[];
   siteGroups: AssignedSiteGroup[];
+  purchasingOrganizations: AssignedPurchasingOrg[];
   assignments: AssignedRole[];
   workspace: ActiveWorkspace | null;
   selectWorkspace: (workspace: ActiveWorkspace) => void;
@@ -33,6 +40,7 @@ const PermissionContext = createContext<PermissionContextValue>({
   sites: [],
   legalEntities: [],
   siteGroups: [],
+  purchasingOrganizations: [],
   assignments: [],
   workspace: null,
   selectWorkspace: () => {},
@@ -97,6 +105,7 @@ function deny(featureName: string): PermissionGateResult {
 const KIND_SCOPE_PREFIX: Record<WorkspaceKind, string> = {
   site: 'site.',
   group: 'site-group.',
+  purchasingOrg: 'purchasing-org.',
   le: 'le.',
   org: 'org.',
 };
@@ -106,6 +115,7 @@ const SCOPE_PREFIXES = Object.values(KIND_SCOPE_PREFIX);
 const KIND_SCOPE: Record<WorkspaceKind, ScopeType> = {
   site: 'SITE',
   group: 'SITE_GROUP',
+  purchasingOrg: 'PURCHASING_ORG',
   le: 'LE',
   org: 'ORG',
 };
@@ -160,9 +170,11 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     sites,
     legalEntities,
     siteGroups,
+    purchasingOrganizations,
     assignments,
     featuresBySiteId,
     featuresByGroupId,
+    featuresByPurchasingOrgId,
     featuresByLeId,
     orgFeatures,
     isLoading,
@@ -190,8 +202,9 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!workspace.id) return [];
     if (workspace.kind === 'site') return featuresBySiteId[workspace.id] ?? [];
     if (workspace.kind === 'group') return featuresByGroupId[workspace.id] ?? [];
+    if (workspace.kind === 'purchasingOrg') return featuresByPurchasingOrgId[workspace.id] ?? [];
     return featuresByLeId[workspace.id] ?? [];
-  }, [workspace, featuresBySiteId, featuresByGroupId, featuresByLeId, orgFeatures]);
+  }, [workspace, featuresBySiteId, featuresByGroupId, featuresByPurchasingOrgId, featuresByLeId, orgFeatures]);
 
   const selectWorkspace = useCallback((next: ActiveWorkspace) => {
     setWorkspace(next);
@@ -208,6 +221,7 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       sites,
       legalEntities,
       siteGroups,
+      purchasingOrganizations,
       assignments,
       workspace,
       selectWorkspace,
@@ -221,6 +235,7 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       sites,
       legalEntities,
       siteGroups,
+      purchasingOrganizations,
       assignments,
       workspace,
       selectWorkspace,
@@ -240,8 +255,10 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (workspace.kind === 'site') return { label: sites.find((s) => s.id === workspace.id)?.name ?? null, scope };
     if (workspace.kind === 'group')
       return { label: siteGroups.find((g) => g.id === workspace.id)?.name ?? null, scope };
+    if (workspace.kind === 'purchasingOrg')
+      return { label: purchasingOrganizations.find((po) => po.id === workspace.id)?.name ?? null, scope };
     return { label: legalEntities.find((le) => le.id === workspace.id)?.name ?? null, scope };
-  }, [workspace, org, sites, siteGroups, legalEntities]);
+  }, [workspace, org, sites, siteGroups, purchasingOrganizations, legalEntities]);
 
   const gate = useMemo(
     () => buildGate(features, workspace ? KIND_SCOPE_PREFIX[workspace.kind] : null, workspaceIdentity),

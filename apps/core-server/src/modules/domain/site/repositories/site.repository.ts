@@ -51,9 +51,9 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
-      description: 'code',
+      value: { default: 'id', allowed: { id: sites.id } },
+      label: { default: 'name', allowed: { name: sites.name } },
+      description: { default: 'code', allowed: { code: sites.code } },
       searchKeys: ['name', 'code'],
       where: { legalEntityId, isActive: true },
       orderBy: { sortOrder: 'asc', name: 'asc' },
@@ -113,16 +113,17 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
     );
   }
 
-  // An organization's active sites as select options, optionally narrowed to one legal entity.
+  // An organization's active sites as select options with their type, legal entity and group, optionally narrowed to
+  // one legal entity.
   async findForOrgSelectOptions(
     orgId: string,
     query: SelectOptionsQueryDto & { legalEntityId?: string },
   ): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
-      description: 'code',
+      value: { default: 'id', allowed: { id: sites.id } },
+      label: { default: 'name', allowed: { name: sites.name } },
+      description: { default: 'code', allowed: { code: sites.code } },
       searchKeys: ['name', 'code'],
       where: {
         organizationId: orgId,
@@ -130,7 +131,15 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
         ...(query.legalEntityId ? { legalEntityId: query.legalEntityId } : {}),
       },
       orderBy: { sortOrder: 'asc', name: 'asc' },
-      additionalKeys: 'legalEntityId',
+      allowedAdditionals: {
+        legalEntityId: sites.legalEntityId,
+        type: sites.type,
+        legalEntityName: {
+          value: legalEntities.name,
+          join: { table: legalEntities, on: eq(legalEntities.id, sites.legalEntityId) },
+        },
+        groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
+      },
     });
   }
 
@@ -144,9 +153,9 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
-      description: 'type',
+      value: { default: 'id', allowed: { id: sites.id } },
+      label: { default: 'name', allowed: { name: sites.name } },
+      description: { default: 'type', allowed: { type: sites.type } },
       searchKeys: ['name', 'code'],
       where: { organizationId: orgId },
       orderBy: { sortOrder: 'asc', name: 'asc' },
@@ -160,11 +169,16 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'type',
-      label: sql<string>`case ${sites.type} ${sql.join(labelCases, sql` `)} else ${sites.type}::text end`,
+      value: { default: 'type', allowed: { type: sites.type } },
+      label: {
+        default: 'label',
+        allowed: {
+          label: sql<string>`case ${sites.type} ${sql.join(labelCases, sql` `)} else ${sites.type}::text end`,
+        },
+      },
       distinct: true,
       where: { organizationId: orgId, isActive: true },
-      orderByKey: 'type',
+      orderBy: { type: 'asc' },
     });
   }
 

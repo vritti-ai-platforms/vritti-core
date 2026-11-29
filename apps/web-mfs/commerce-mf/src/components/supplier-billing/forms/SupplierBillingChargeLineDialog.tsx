@@ -66,7 +66,7 @@ export const SupplierBillingChargeLineDialog: React.FC<SupplierBillingChargeLine
           <CostCategorySelector
             name="costCategoryId"
             description="Any active category except the item price one"
-            params={{ chargeOnly: true }}
+            chargeOnly
           />
           <TextField name="description" label="Description (optional)" placeholder="e.g. Inward freight, Nov lot" />
         </FormSection>

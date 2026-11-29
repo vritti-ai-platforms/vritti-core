@@ -4,6 +4,7 @@ export const AUTH_STATUS_EVENTS = {
   SITE_UPDATED: 'auth-status.site-updated',
   LEGAL_ENTITY_UPDATED: 'auth-status.legal-entity-updated',
   SITE_GROUP_UPDATED: 'auth-status.site-group-updated',
+  PURCHASING_ORG_UPDATED: 'auth-status.purchasing-org-updated',
   ORG_UPDATED: 'auth-status.org-updated',
 };
 
@@ -32,6 +33,13 @@ export class LegalEntityUpdatedEvent {
 export class SiteGroupUpdatedEvent {
   constructor(
     public readonly siteGroupId: string,
+    public readonly orgId: string,
+  ) {}
+}
+
+export class PurchasingOrgUpdatedEvent {
+  constructor(
+    public readonly purchasingOrgId: string,
     public readonly orgId: string,
   ) {}
 }

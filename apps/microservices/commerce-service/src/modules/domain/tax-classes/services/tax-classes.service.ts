@@ -118,13 +118,10 @@ export class TaxClassesDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'code',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: taxClasses.id } },
+      label: { default: 'name', allowed: { name: taxClasses.name } },
+      description: { default: 'code', allowed: { code: taxClasses.code } },
+      orderBy: { name: 'asc' },
     });
   }
 

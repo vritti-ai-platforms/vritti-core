@@ -63,10 +63,8 @@ export const EditOpeningLineForm = ({
         name="locationId"
         label="Location"
         placeholder="Select location"
-        params={{
-          locationRoles: `${LocationRoleValues.STORAGE},${LocationRoleValues.RESERVED_STORAGE}`,
-          inventoryItemId,
-        }}
+        roles={[LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE]}
+        inventoryItemId={inventoryItemId}
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField name="uomQty" label="Quantity" type="number" positive integer={isItem || !allowDecimal} />

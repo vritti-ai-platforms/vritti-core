@@ -30,6 +30,11 @@ export class SessionRepository extends PrimaryBaseRepository<typeof sessions> {
   allowed is a hardcoded schema-qualified table name inside one — interpolate the table object
   (`from ${goodsReceiptLines}`, it carries its own schema), never `commerce.<table>` as text.
 
+## Select queries
+
+`findForSelect` configs declare an allow-list for every field a caller can shape — value, label, description,
+groupId, additionals and sort — and spread `selectPageOptions(query)` for the caller's keys. See `select-queries.md`.
+
 ## Do not reimplement a base method
 
 `PrimaryBaseRepository` already provides `create`, `findById`, `findOne`, `findMany`,

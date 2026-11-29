@@ -1,19 +1,39 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { UserSelectSource } from '@/schemas/users';
 
-export type UserSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+export type UserSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  UserSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+>;
 
-// Pre-configured Select for user selection
-export const UserSelector = forwardRef<HTMLButtonElement, UserSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="User"
-    placeholder="Select user"
-    searchable
-    optionsEndpoint="users/select"
-    fieldKeys={{ valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' }}
-    {...props}
-  />
-));
-UserSelector.displayName = 'UserSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, UserSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'fullName', descriptionKey: 'email' },
+};
+
+// A user picker, each described by their email
+export function UserSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  fieldKeys,
+  ...props
+}: UserSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UserSelectSource, TClearable>
+      label="User"
+      placeholder="Select user"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="users/select"
+    />
+  );
+}

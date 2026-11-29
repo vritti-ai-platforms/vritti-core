@@ -1,10 +1,10 @@
 import { AssignRoleInternalDto } from '@domain/user-role/dto/request/assign-role-internal.dto';
+import type { AssignmentWithRoleName } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { UserRoleAssignment } from '@/db/schema';
 import { ApiAssignRole, ApiListUserRoles, ApiRemoveRoleAssignment } from '../docs/user-role.docs';
 
 @ApiTags('User Roles')
@@ -27,7 +27,7 @@ export class UserRoleController {
   // Lists all role assignments for a user
   @Get(':id/roles')
   @ApiListUserRoles()
-  async listRoles(@Param('id') id: string): Promise<(UserRoleAssignment & { roleName: string })[]> {
+  async listRoles(@Param('id') id: string): Promise<AssignmentWithRoleName[]> {
     this.logger.log(`GET /api/users/internal/${id}/roles`);
     return this.userRoleService.findRoleAssignments(id);
   }

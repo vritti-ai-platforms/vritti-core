@@ -1,31 +1,36 @@
 import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import { type NoAdditionalKeys, type NoSelectFields, Select, type SelectorProps } from '@vritti/quantum-ui/Select';
 import { CURRENCIES } from './currencies';
 
-export type CurrencySelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
+export type CurrencySelectorProps<TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  never,
+  never,
+  NoAdditionalKeys,
+  TClearable
+> & {
   excludeCodes?: CurrencyCode[];
-  // Offers only these currencies, e.g. the ones a supplier trades in
   includeCodes?: CurrencyCode[];
 };
 
-// Pre-configured Select for currency selection with local searchable options
-export const CurrencySelector = forwardRef<HTMLButtonElement, CurrencySelectorProps>(
-  ({ excludeCodes, includeCodes, ...props }, ref) => (
-    <Select
-      ref={ref}
+// A currency picker over the local ISO 4217 list, kept to `includeCodes` (e.g. a supplier's) and without `excludeCodes`
+export function CurrencySelector<TClearable extends boolean = false>({
+  excludeCodes,
+  includeCodes,
+  ...props
+}: CurrencySelectorProps<TClearable>) {
+  return (
+    <Select<NoSelectFields, never, never, TClearable>
       label="Currency"
       placeholder="Select currency"
       searchable
+      {...props}
       options={CURRENCIES.filter(
         (c) =>
           isCurrencyCode(c.value) &&
           (!includeCodes || includeCodes.includes(c.value)) &&
           !excludeCodes?.includes(c.value),
       )}
-      {...props}
     />
-  ),
-);
-CurrencySelector.displayName = 'CurrencySelector';
+  );
+}

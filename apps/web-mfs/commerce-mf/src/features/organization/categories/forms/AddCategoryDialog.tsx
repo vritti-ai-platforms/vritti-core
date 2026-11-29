@@ -65,7 +65,7 @@ export const AddCategoryDialog: React.FC<AddCategoryDialogProps> = ({
         placeholder="None (root category)"
         value={watchedParentId ?? undefined}
         disabled={!!defaultParentId}
-        params={{ role: 'GROUP' }}
+        role={CategoryRoleValues.GROUP}
         clearable
       />
       <Select

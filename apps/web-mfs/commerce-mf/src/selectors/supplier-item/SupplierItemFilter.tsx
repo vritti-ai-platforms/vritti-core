@@ -1,25 +1,45 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
-import type { SupplierItemSelectorParams } from './SupplierItemSelector';
+import {
+  type NoAdditionalKeys,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { SupplierItemSelectFields, SupplierItemSelectSource } from '@/schemas/suppliers';
+import { type SupplierItemInputs, supplierItemParams } from './SupplierItemSelector';
 
-export type SupplierItemFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name' | 'params'> & {
-  name?: string;
-  params?: SupplierItemSelectorParams;
+export type SupplierItemFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  SupplierItemSelectFields,
+  SupplierItemSelectSource,
+  TKeys
+> &
+  SupplierItemInputs;
+
+const DEFAULTS: SelectorDefaults<SupplierItemSelectFields, SupplierItemSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' },
 };
 
-// Pre-configured SelectFilter for supplier-item filtering, sharing SupplierItemSelector's params shape.
-export const SupplierItemFilter = Object.assign(
-  forwardRef<HTMLButtonElement, SupplierItemFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by supplier item, taking SupplierItemSelector's inputs
+export function SupplierItemFilter<TKeys extends string = never>({
+  supplierId,
+  purchaseOrderId,
+  excludeOnGoodsReceiptId,
+  fieldKeys,
+  ...props
+}: SupplierItemFilterProps<TKeys>) {
+  return (
+    <SelectFilter<SupplierItemSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SupplierItemSelectSource>
       name="supplierItemId"
       label="Supplier Item"
       placeholder="Select supplier item"
-      optionsEndpoint="commerce-api/select-api/supplier-items"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/supplier-items"
+      params={supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId })}
     />
-  )),
-  { displayName: 'SupplierItemFilter', defaultLabel: 'Supplier Item', defaultName: 'supplierItemId' },
-);
+  );
+}
+SupplierItemFilter.displayName = 'SupplierItemFilter';
+SupplierItemFilter.defaultLabel = 'Supplier Item';
+SupplierItemFilter.defaultName = 'supplierItemId';

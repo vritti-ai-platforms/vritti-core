@@ -21,12 +21,10 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
   async findAppsForSelect(organizationId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return super.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: 'clientId',
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: apps.id } },
+      label: { default: 'name', allowed: { name: apps.name } },
+      description: { default: 'clientId', allowed: { clientId: apps.clientId } },
+      orderBy: { name: 'asc' },
       where: { organizationId, isActive: true },
       conditions: [isNull(apps.revokedAt)],
     });

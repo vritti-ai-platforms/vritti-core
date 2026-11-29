@@ -69,7 +69,6 @@ export class SiteGroupDomainService {
       organizationId: orgId,
       name: dto.name,
       code: dto.code,
-      color: dto.color ?? null,
       parentId: dto.parentId ?? null,
       sortOrder: dto.sortOrder ?? (await this.siteGroupRepository.nextSortOrder(orgId, dto.parentId ?? null)),
     });
@@ -123,7 +122,6 @@ export class SiteGroupDomainService {
     await this.siteGroupRepository.update(id, {
       ...(dto.name && { name: dto.name }),
       ...(dto.code && { code: dto.code }),
-      ...(dto.color !== undefined && { color: dto.color }),
       ...(dto.parentId !== undefined && { parentId: dto.parentId }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),

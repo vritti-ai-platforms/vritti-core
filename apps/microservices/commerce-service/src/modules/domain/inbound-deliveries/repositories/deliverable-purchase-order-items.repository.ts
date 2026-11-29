@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, exists, inArray, ne, notExists, sql } from '@vritti/api-sdk/drizzle-orm';
-import type { FindForSelectConfig, SelectQueryResult } from '@vritti/api-sdk/select';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   inboundDeliveries,
   inboundDeliveryLines,
@@ -38,7 +38,7 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
   }
 
   // Returns the PO lines of the delivery's supplier at its site, on confirmed orders not fully received, not yet on it and with primary quantity left to put on an inbound delivery
-  findForSelectDeliverable(inboundDeliveryId: string, config: FindForSelectConfig): Promise<SelectQueryResult> {
+  findForSelectOptions(inboundDeliveryId: string, page: SelectPageOptions) {
     const delivery = (column: typeof inboundDeliveries.siteId | typeof inboundDeliveries.supplierId) =>
       this.db.select({ value: column }).from(inboundDeliveries).where(eq(inboundDeliveries.id, inboundDeliveryId));
     const onDelivery = this.db
@@ -53,7 +53,12 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
     const remaining = remainingToDeliver(this.db);
 
     return super.findForSelect({
-      ...config,
+      ...page,
+      value: { default: 'id', allowed: { id: purchaseOrderItems.id } },
+      label: { default: 'name', allowed: { name: inventoryItems.name } },
+      description: { default: 'poNumber', allowed: { poNumber: purchaseOrders.poNumber } },
+      searchKeys: ['name', 'poNumber'],
+      orderBy: { poNumber: 'asc', name: 'asc' },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
         { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId), type: 'inner' },
@@ -67,19 +72,20 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
         notExists(onDelivery),
         sql`${remaining} > 0`,
       ],
-      additionalExpressions: {
-        purchaseOrderId: sql`${purchaseOrderItems.purchaseOrderId}`,
-        poNumber: sql`${purchaseOrders.poNumber}`,
-        poStatus: sql`${purchaseOrders.status}`,
-        poReceiptStatus: sql`${purchaseOrders.receiptStatus}`,
-        expectedDeliveryDate: sql`${purchaseOrderItems.expectedDeliveryDate}`,
-        uomQty: sql`${purchaseOrderItems.uomQty}`,
-        primaryUomQty: sql`${purchaseOrderItems.primaryUomQty}`,
-        freePrimaryQty: sql`${purchaseOrderItems.freePrimaryQty}`,
-        receivedPrimaryQty: sql`${purchaseOrderItems.receivedPrimaryQty}`,
+      allowedAdditionals: {
+        purchaseOrderId: purchaseOrderItems.purchaseOrderId,
+        poNumber: purchaseOrders.poNumber,
+        poStatus: purchaseOrders.status,
+        poReceiptStatus: purchaseOrders.receiptStatus,
+        expectedDeliveryDate: purchaseOrderItems.expectedDeliveryDate,
+        uomQty: sql<string>`${purchaseOrderItems.uomQty}`,
+        primaryUomQty: sql<string>`${purchaseOrderItems.primaryUomQty}`,
+        freePrimaryQty: sql<string>`${purchaseOrderItems.freePrimaryQty}`,
+        receivedPrimaryQty: sql<string>`${purchaseOrderItems.receivedPrimaryQty}`,
         deliverablePrimaryQty: remaining,
-        uomSymbol: sql`${uom.symbol}`,
-        allowDecimal: sql`${uom.allowDecimal}`,
+        deliverableQty: computedAdditional<number>({ needs: ['deliverablePrimaryQty', 'uomQty', 'primaryUomQty'] }),
+        uomSymbol: uom.symbol,
+        allowDecimal: uom.allowDecimal,
       },
     });
   }

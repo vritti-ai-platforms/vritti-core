@@ -1,24 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { PaymentTermSelectSource } from '@/schemas/payment-terms';
 
-export type PaymentTermSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'> & {
-  // Lists draft terms too — for navigation, never for picking a term a supplier will use
+export type PaymentTermSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  PaymentTermSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
   allowUnpublished?: boolean;
 };
 
-export const PaymentTermSelector = forwardRef<HTMLButtonElement, PaymentTermSelectorProps>(
-  ({ allowUnpublished, params, ...props }, ref) => (
-    <Select
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, PaymentTermSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
+};
+
+// A published payment term picker; `allowUnpublished` lists drafts too, for navigation only
+export function PaymentTermSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  allowUnpublished,
+  fieldKeys,
+  ...props
+}: PaymentTermSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PaymentTermSelectSource, TClearable>
       label="Payment Term"
       placeholder="Select payment term"
       searchable
-      optionsEndpoint="commerce-api/select-api/payment-terms"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-      params={allowUnpublished ? { ...params, allowUnpublished: true } : params}
+      {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/payment-terms"
+      params={allowUnpublished ? { allowUnpublished: true } : {}}
     />
-  ),
-);
-PaymentTermSelector.displayName = 'PaymentTermSelector';
+  );
+}

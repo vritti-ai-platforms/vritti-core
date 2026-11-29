@@ -1,35 +1,81 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { LocationRole, LocationSelectSource } from '@/schemas/locations';
 
-export type LocationSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint'>;
+type LocationInputs = {
+  roles?: LocationRole[];
+  inventoryItemId?: string;
+  excludeUsedOnGoodsReceiptItemId?: string;
+  goodsReceiptLotId?: string;
+  siteId?: string;
+};
 
-const DEFAULT_FIELD_KEYS = {
-  valueKey: 'id',
-  labelKey: 'name',
-  descriptionKey: 'path',
-  groupIdKey: 'locationRole',
-} as const;
+export type LocationSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  LocationSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> &
+  LocationInputs;
 
-// Renders the parent breadcrumb from an ltree path, dropping the leaf segment shown as the option label.
-export const formatLocationPath = (path: string): string =>
-  path
+// Renders the parent breadcrumb from an ltree path, dropping the leaf segment shown as the option label
+export function formatLocationPath(path: string): string {
+  return path
     .split('.')
     .slice(0, -1)
     .map((segment) => segment.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()))
     .join(' › ');
+}
 
-// Pre-configured Select for location selection — server returns full ltree path as description
-export const LocationSelector = forwardRef<HTMLButtonElement, LocationSelectorProps>(({ fieldKeys, ...props }, ref) => (
-  <Select
-    ref={ref}
-    label="Location"
-    placeholder="Select location"
-    searchable
-    optionsEndpoint="commerce-api/select-api/locations"
-    transformDescription={formatLocationPath}
-    {...props}
-    fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
-  />
-));
-LocationSelector.displayName = 'LocationSelector';
+// The query params for the inputs given — `siteId` keeps one of the legal entity's sites' locations
+function locationParams({
+  roles,
+  inventoryItemId,
+  excludeUsedOnGoodsReceiptItemId,
+  goodsReceiptLotId,
+  siteId,
+}: LocationInputs) {
+  return {
+    ...(roles?.length ? { locationRoles: roles.join(',') } : {}),
+    ...(inventoryItemId ? { inventoryItemId } : {}),
+    ...(excludeUsedOnGoodsReceiptItemId ? { excludeUsedOnGoodsReceiptItemId } : {}),
+    ...(goodsReceiptLotId ? { goodsReceiptLotId } : {}),
+    ...(siteId ? { atSiteId: siteId } : {}),
+  };
+}
+
+const DEFAULTS: SelectorDefaults<NoSelectFields, LocationSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'path', groupIdKey: 'locationRole' },
+  rendering: { transformDescription: formatLocationPath },
+};
+
+// A location picker grouped by role, each described by its parent path; `roles` keeps only locations of those roles
+export function LocationSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  roles,
+  inventoryItemId,
+  excludeUsedOnGoodsReceiptItemId,
+  goodsReceiptLotId,
+  siteId,
+  fieldKeys,
+  ...props
+}: LocationSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, LocationSelectSource, TClearable>
+      label="Location"
+      placeholder="Select location"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/locations"
+      params={locationParams({ roles, inventoryItemId, excludeUsedOnGoodsReceiptItemId, goodsReceiptLotId, siteId })}
+    />
+  );
+}

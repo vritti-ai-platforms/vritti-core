@@ -105,13 +105,11 @@ export class TaxGroupsDomainService {
   findForSelect(query: SelectOptionsQueryDto, options?: { country?: string }): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'code',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: taxGroups.id } },
+      label: { default: 'name', allowed: { name: taxGroups.name } },
+      description: { default: 'code', allowed: { code: taxGroups.code } },
+      groupId: { default: null, allowed: { countryCode: { value: taxGroups.countryCode } } },
+      orderBy: { name: 'asc' },
       where: options?.country ? { countryCode: options.country } : undefined,
     });
   }

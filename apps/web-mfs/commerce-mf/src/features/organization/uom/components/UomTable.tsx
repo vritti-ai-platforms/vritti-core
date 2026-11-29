@@ -147,7 +147,7 @@ export const UomTable: React.FC<UomTableProps> = ({ dimensionId }) => {
               { label: 'Derived', value: 'derived' },
             ]}
           />,
-          <UomFilter key="baseUnitId" name="baseUnitId" label="Base Unit" params={{ baseOnly: true }} />,
+          <UomFilter key="baseUnitId" name="baseUnitId" label="Base Unit" baseOnly />,
         ]}
         toolbarActions={{
           actions: (

@@ -112,10 +112,19 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
     }
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'registrationNumber',
-      description: 'registrationType',
-      additionalKeys: ['isPrimary', 'registrationType'],
+      value: { default: 'id', allowed: { id: partyTaxRegistrations.id } },
+      label: {
+        default: 'registrationNumber',
+        allowed: { registrationNumber: partyTaxRegistrations.registrationNumber },
+      },
+      description: {
+        default: 'registrationType',
+        allowed: { registrationType: partyTaxRegistrations.registrationType },
+      },
+      allowedAdditionals: {
+        isPrimary: partyTaxRegistrations.isPrimary,
+        registrationType: partyTaxRegistrations.registrationType,
+      },
       searchKeys: ['registrationNumber'],
       orderBy: { isPrimary: 'desc', registrationNumber: 'asc' },
       where: { partyId, isActive: true },

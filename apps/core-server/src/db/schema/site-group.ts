@@ -25,7 +25,6 @@ export const siteGroups = coreSchema.table(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     code: varchar('code', { length: 100 }).notNull(),
-    color: varchar('color', { length: 20 }),
     parentId: uuid('parent_id').references((): AnyPgColumn => siteGroups.id),
     // Per-feature lock deny-list gating GROUP-scope features in this group's context; null = inherit the full plan
     featureLocks: jsonb('feature_locks').$type<FeatureLocks>(),

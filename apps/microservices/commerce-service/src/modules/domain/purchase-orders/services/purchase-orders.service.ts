@@ -461,15 +461,15 @@ export class PurchaseOrdersDomainService {
 
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'poNumber',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
+      value: { default: 'id', allowed: { id: purchaseOrders.id } },
+      label: { default: 'poNumber', allowed: { poNumber: purchaseOrders.poNumber } },
+      allowedAdditionals: {
+        currencyCode: purchaseOrders.currencyCode,
+        exchangeRate: purchaseOrders.exchangeRate,
+      },
       where: query.supplierId ? { supplierId: query.supplierId } : undefined,
       conditions: statuses.length > 0 ? [inArray(purchaseOrders.status, statuses)] : undefined,
-      orderByKey: query.orderByKey || 'poNumber',
-      orderDirection: query.orderDirection || 'desc',
+      orderBy: { poNumber: 'desc' },
     });
   }
 

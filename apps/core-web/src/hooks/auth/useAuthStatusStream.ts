@@ -12,8 +12,14 @@ type AuthEvents = {
 };
 
 // Records the org's country and every workspace's currency and timezone before the payload renders a workspace screen;
-// a site prices in its legal entity's currency, and the org and its site groups in the org default
-function recordWorkspaceSettings({ org, sites = [], legalEntities = [], siteGroups = [] }: AuthStatusResponse) {
+// a site prices in its legal entity's currency, and the org, its site groups and its purchasing orgs in the org default
+function recordWorkspaceSettings({
+  org,
+  sites = [],
+  legalEntities = [],
+  siteGroups = [],
+  purchasingOrganizations = [],
+}: AuthStatusResponse) {
   for (const site of sites) {
     setWorkspaceTimeZone(site.id, site.timezone);
     if (isCurrencyCode(site.currencyCode)) setWorkspaceCurrency(site.id, site.currencyCode);
@@ -27,6 +33,9 @@ function recordWorkspaceSettings({ org, sites = [], legalEntities = [], siteGrou
   setWorkspaceCurrency(org.id, org.defaultCurrencyCode);
   for (const group of siteGroups) {
     setWorkspaceCurrency(group.id, org.defaultCurrencyCode);
+  }
+  for (const purchasingOrg of purchasingOrganizations) {
+    setWorkspaceCurrency(purchasingOrg.id, org.defaultCurrencyCode);
   }
 }
 

@@ -66,14 +66,11 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
       <InventoryItemSelector
         name="inventoryItemId"
         label="Item"
-        atSiteId={purchase.siteId}
+        mode="atSite"
+        siteId={purchase.siteId}
         notOnPurchaseId={purchase.id}
         onOptionSelect={(option) => {
-          const site = 'siteItemStatus' in option.additionals ? option.additionals : null;
-          if (!site) {
-            setStock(null);
-            return;
-          }
+          const site = option.additionals;
           setStock(site);
           if (site.maxStock === null) {
             form.resetField('primaryQty');

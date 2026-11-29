@@ -1,13 +1,18 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 import {
   SUPPLIER_ENROLLMENT_STATUSES,
   type SupplierEnrollmentStatus,
 } from '../response/supplier-enrollment-row-response.dto';
 
-export class SupplierEnrollmentSelectQueryDto extends SelectOptionsQueryDto {
+export const SupplierEnrollmentSelectModeValues = {
+  PLAIN: 'plain',
+  PRICED: 'priced',
+} as const;
+
+class SupplierEnrollmentSelectFiltersDto extends SelectOptionsQueryDto {
   @ApiPropertyOptional({
     description: "Only suppliers with this enrollment status at the session's site",
     enum: SUPPLIER_ENROLLMENT_STATUSES,
@@ -51,19 +56,32 @@ export class SupplierEnrollmentSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at the session site (the site's own, else the legal entity's), null when it has none in that unit",
-  })
-  @IsOptional()
-  @IsUUID('7')
-  pricedItemId?: string;
-
-  @ApiPropertyOptional({ description: 'The unit pricedItemId is priced in; required with pricedItemId' })
-  @ValidateIf(
-    (query: SupplierEnrollmentSelectQueryDto) => query.pricedUomId !== undefined || query.pricedItemId !== undefined,
-  )
-  @IsUUID('7')
-  pricedUomId?: string;
 }
+
+export class SupplierEnrollmentSelectQueryDto extends SupplierEnrollmentSelectFiltersDto {
+  @ApiProperty({ enum: [SupplierEnrollmentSelectModeValues.PLAIN] })
+  @Equals(SupplierEnrollmentSelectModeValues.PLAIN)
+  mode: typeof SupplierEnrollmentSelectModeValues.PLAIN;
+}
+
+export class PricedSupplierEnrollmentSelectQueryDto extends SupplierEnrollmentSelectFiltersDto {
+  @ApiProperty({ enum: [SupplierEnrollmentSelectModeValues.PRICED] })
+  @Equals(SupplierEnrollmentSelectModeValues.PRICED)
+  mode: typeof SupplierEnrollmentSelectModeValues.PRICED;
+
+  @ApiProperty({
+    description:
+      "The inventory item priced: itemPrice is each supplier's price today for it in pricedUomId at the session site (the site's own, else the legal entity's), null when it has none in that unit",
+  })
+  @IsUUID('7')
+  pricedItemId: string;
+
+  @ApiProperty({ description: 'The unit pricedItemId is priced in' })
+  @IsUUID('7')
+  pricedUomId: string;
+}
+
+export const SUPPLIER_ENROLLMENT_SELECT_MODES = {
+  [SupplierEnrollmentSelectModeValues.PLAIN]: SupplierEnrollmentSelectQueryDto,
+  [SupplierEnrollmentSelectModeValues.PRICED]: PricedSupplierEnrollmentSelectQueryDto,
+} as const;

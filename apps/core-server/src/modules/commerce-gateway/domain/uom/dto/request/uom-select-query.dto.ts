@@ -1,9 +1,18 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+
+export const UomSelectModeValues = {
+  UNITS: 'units',
+  ITEM_UNITS: 'itemUnits',
+} as const;
 
 export class UomSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [UomSelectModeValues.UNITS] })
+  @Equals(UomSelectModeValues.UNITS)
+  mode: typeof UomSelectModeValues.UNITS;
+
   @ApiPropertyOptional({ description: 'When true, only derived units (non-base) are returned' })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -30,16 +39,11 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
   inventoryItemId?: string;
 
   @ApiPropertyOptional({
-    description: 'Restrict to UOMs the supplier offers for this item, excluding already-linked UOMs',
+    description: 'With inventoryItemId, only the units this supplier has no supplier item for yet',
   })
   @IsOptional()
   @IsUUID('7')
   supplierId?: string;
-
-  @ApiPropertyOptional({ description: 'Exclude UOMs already on this purchase order for the selected inventory item' })
-  @IsOptional()
-  @IsUUID('7')
-  purchaseOrderId?: string;
 
   @ApiPropertyOptional({
     description: "With inventoryItemId, only the units this supplier sells the item in (its supplier items')",
@@ -48,3 +52,21 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   soldBySupplierId?: string;
 }
+
+export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [UomSelectModeValues.ITEM_UNITS] })
+  @Equals(UomSelectModeValues.ITEM_UNITS)
+  mode: typeof UomSelectModeValues.ITEM_UNITS;
+
+  @ApiProperty({
+    description:
+      "The inventory item whose units are listed, each with its size against the item's primary unit (primaryUomQty per uomQty)",
+  })
+  @IsUUID('7')
+  inventoryItemId: string;
+}
+
+export const UOM_SELECT_MODES = {
+  [UomSelectModeValues.UNITS]: UomSelectQueryDto,
+  [UomSelectModeValues.ITEM_UNITS]: ItemUnitsUomSelectQueryDto,
+} as const;

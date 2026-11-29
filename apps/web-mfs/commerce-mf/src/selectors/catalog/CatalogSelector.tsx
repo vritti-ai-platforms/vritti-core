@@ -1,19 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { CatalogSelectSource } from '@/schemas/catalogs';
 
-type CatalogSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint' | 'fieldKeys'>;
+export type CatalogSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  CatalogSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
+  excludeIds?: string[];
+};
 
-export const CatalogSelector = forwardRef<HTMLButtonElement, CatalogSelectorProps>((props, ref) => (
-  <Select
-    ref={ref}
-    label="Catalog"
-    placeholder="Select catalog"
-    searchable
-    optionsEndpoint="commerce-api/select-api/catalogs"
-    fieldKeys={{ valueKey: 'id', labelKey: 'name' }}
-    {...props}
-  />
-));
+const DEFAULTS: SelectorDefaults<NoSelectFields, CatalogSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name' },
+};
 
-CatalogSelector.displayName = 'CatalogSelector';
+// An active catalog picker; `excludeIds` leaves out the catalogs already chosen
+export function CatalogSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  excludeIds,
+  fieldKeys,
+  ...props
+}: CatalogSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CatalogSelectSource, TClearable>
+      label="Catalog"
+      placeholder="Select catalog"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/catalogs"
+      params={excludeIds?.length ? { excludeIds: excludeIds.join(',') } : {}}
+    />
+  );
+}

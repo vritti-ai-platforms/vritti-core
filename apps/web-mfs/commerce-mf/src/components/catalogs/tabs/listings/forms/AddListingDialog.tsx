@@ -97,6 +97,7 @@ const AddListingForm: React.FC<AddListingFormProps> = ({ binding, catalogId, cur
           key={`${offeringVariantId}:${currencyCode}`}
           name="inventoryItemMrpId"
           label="MRP"
+          mode="variant"
           variantId={offeringVariantId}
           currencyCode={currencyCode}
           catalogId={catalogId}

@@ -1096,3 +1096,5 @@ export function buildPurchaseSupplierBillingSchema({ leCurrencyCode }: { leCurre
 }
 
 export type PurchaseSupplierBillingFormData = z.infer<ReturnType<typeof buildPurchaseSupplierBillingSchema>>;
+
+export type PurchaseSelectSource = 'id' | 'purchaseNumber' | 'stage';

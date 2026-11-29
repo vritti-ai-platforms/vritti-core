@@ -67,13 +67,6 @@ export const AddInboundDeliveryLinesDialog: React.FC<AddInboundDeliveryLinesDial
   const linesError = form.formState.errors.lines;
   const pickerError = linesError?.message ?? linesError?.root?.message;
 
-  // Remembers the counts of the options the picker reports as selected
-  const handleOptionsSelect = (options: DeliverablePurchaseOrderItemOption[]) => {
-    for (const option of options) {
-      pickedLinesRef.current.set(String(option.value), toDeliverableLine(option));
-    }
-  };
-
   // Keeps the quantity of lines still picked and starts a newly picked one at all that is left to deliver of it
   const handlePick = (values: SelectValue[]) => {
     const current = form.getValues('lines');
@@ -100,10 +93,12 @@ export const AddInboundDeliveryLinesDialog: React.FC<AddInboundDeliveryLinesDial
     >
       <DeliverablePurchaseOrderItemSelector
         multiple
-        params={{ inboundDeliveryId: deliveryId }}
+        inboundDeliveryId={deliveryId}
         value={lineFields.fields.map((field) => field.purchaseOrderItemId)}
         onChange={handlePick}
-        onOptionsSelect={handleOptionsSelect}
+        onOptionsSelect={(options) => {
+          for (const option of options) pickedLinesRef.current.set(String(option.value), toDeliverableLine(option));
+        }}
         error={pickerError}
       />
       <div className="flex flex-col gap-3">

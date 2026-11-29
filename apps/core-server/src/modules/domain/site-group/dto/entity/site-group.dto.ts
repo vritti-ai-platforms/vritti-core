@@ -14,9 +14,6 @@ export class SiteGroupDto {
   @ApiProperty({ example: 'south-zone' })
   code: string;
 
-  @ApiPropertyOptional({ example: 'blue', nullable: true })
-  color: string | null;
-
   @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
   parentId: string | null;
 
@@ -39,7 +36,6 @@ export class SiteGroupDto {
     dto.organizationId = group.organizationId;
     dto.name = group.name;
     dto.code = group.code;
-    dto.color = group.color ?? null;
     dto.parentId = group.parentId ?? null;
     dto.isActive = group.isActive;
     dto.sortOrder = group.sortOrder;

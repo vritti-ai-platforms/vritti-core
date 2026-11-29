@@ -56,13 +56,10 @@ export class UserDomainService {
 
     return this.userRepository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'fullName',
-      description: query.descriptionKey || 'email',
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'fullName',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: users.id } },
+      label: { default: 'fullName', allowed: { fullName: users.fullName } },
+      description: { default: 'email', allowed: { email: users.email } },
+      orderBy: { fullName: 'asc' },
     });
   }
 

@@ -29,8 +29,8 @@ export class RoleDomainRepository extends PrimaryBaseRepository<typeof roles> {
 
     return this.findForSelect({
       ...selectPageOptions(query),
-      value: 'id',
-      label: 'name',
+      value: { default: 'id', allowed: { id: roles.id } },
+      label: { default: 'name', allowed: { name: roles.name } },
       where: { organizationId: orgId, scope },
       orderBy: { name: 'asc' },
       conditions,

@@ -72,7 +72,7 @@ import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
 export const binding: PurchasesBinding = {
   permissions: LE_PURCHASES,
   spansSites: true,
-  SupplierSelector,
+  SupplierSelector: SupplierSelector<never>,
   SupplierFilter,
   quotations: {
     draftLabel: 'Draft',
@@ -83,7 +83,6 @@ export const binding: PurchasesBinding = {
   },
   invoicePath: (invoice) => `supplier-billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   mrpEditPermission: LE_INVENTORY_ITEMS.mrp.edit,
-  locationParams: (siteId) => ({ atSiteId: siteId }),
 
   tableKey: PURCHASES_TABLE_KEY,
   tableSlug: 'commerce-le-purchases',

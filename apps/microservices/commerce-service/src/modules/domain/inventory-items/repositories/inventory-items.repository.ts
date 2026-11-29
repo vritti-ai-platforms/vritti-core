@@ -15,7 +15,8 @@ import {
 } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias, QueryBuilder, union } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
+import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   categories,
   currentSiteId,
@@ -73,6 +74,23 @@ export type InventoryItemNames = {
 };
 
 type TableRow = InventoryItem & InventoryItemNames;
+
+export type InventoryItemSelectFilters = {
+  excludeOnSupplierId?: string;
+  notAtSiteId?: string;
+};
+
+export type SiteInventoryItemSelectFilters = {
+  siteId: string;
+  stockStatus?: string[];
+  categoryIds?: string[];
+  notOnPurchaseId?: string;
+};
+
+export type SupplierSiteInventoryItemSelectFilters = SiteInventoryItemSelectFilters & {
+  supplierId: string;
+  siteRequires: boolean;
+};
 
 // The purchase a candidate list is for: the items its site carries that it does not hold yet
 export type PurchaseCandidateScope = { siteId: string; purchaseId: string };
@@ -219,147 +237,47 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     super(database, inventoryItems);
   }
 
-  // Returns paginated inventory item options for select dropdowns.
-  override async findForSelect(
-    config: FindForSelectConfig,
-    options?: {
-      excludeOnSupplierId?: string;
-      // Only the items this site does not carry yet
-      notAtSiteId?: string;
-      notOnPurchaseId?: string;
-      // Only the items filed under one of these categories
-      categoryIds?: string[];
-      // Only the items this site carries, each with its stock and levels there
-      atSiteId?: string;
-      // With a site, only the items whose stock there has one of these statuses
-      stockStatus?: string[];
-      // With a site, marks the items the legal entity set up as the supplier's items and leaves out the others where the
-      // site's rules require them — every item while the site's own rule is on, else the ones it ties to it
-      supplier?: { supplierId: string; siteRequires: boolean };
-    },
-  ): Promise<SelectQueryResult> {
-    const conditions: SQL[] = [];
+  // Inventory item options with their primary unit, leaving out the items a site already carries or a supplier already
+  // has in every unit they allow, when one is named
+  findForSelectOptions(page: SelectPageOptions, filters: InventoryItemSelectFilters) {
+    return this.findForSelect({
+      ...this.itemSelect(page),
+      joins: [this.uomJoin()],
+      allowedAdditionals: this.unitFields(),
+      conditions: this.itemConditions(filters),
+    });
+  }
 
-    if (options?.notAtSiteId) {
-      const atSite = this.db
-        .select({ id: inventoryItemSites.id })
-        .from(inventoryItemSites)
-        .where(
-          and(
-            eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
-            eq(inventoryItemSites.siteId, options.notAtSiteId),
-          ),
-        );
-      conditions.push(notExists(atSite));
-    }
+  // A site's inventory item options, each with its stock there against its levels, how the site carries it and the
+  // ratios to the item's display unit; the stock's value and the stock in the display unit are the service's
+  findForSiteSelectOptions(page: SelectPageOptions, filters: SiteInventoryItemSelectFilters) {
+    return this.findForSelect({
+      ...this.itemSelect(page),
+      joins: this.siteJoins(filters),
+      allowedAdditionals: this.siteFields(),
+      conditions: this.siteConditions(filters),
+    });
+  }
 
-    if (options?.notOnPurchaseId) {
-      const onPurchase = this.db
-        .select({ id: purchaseItems.id })
-        .from(purchaseItems)
-        .where(
-          and(
-            eq(purchaseItems.purchaseId, options.notOnPurchaseId),
-            eq(purchaseItems.inventoryItemId, inventoryItems.id),
-          ),
-        );
-      conditions.push(notExists(onPurchase));
-    }
-
-    // Only the items the site carries, through the inner join on its site items below; each row's stock is read per
-    // item, so a page adds up only its own items' stock, not everything the site holds
-    const stock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
-    const stockStatus = stockStatusSql(stock.onHand);
-    if (options?.atSiteId) {
-      conditions.push(eq(inventoryItemSites.siteId, options.atSiteId));
-      if (options.stockStatus?.length) {
-        conditions.push(
-          siteStockStatusMatchesSql(options.stockStatus, {
-            status: stockStatus,
-            needsOrdering: needsOrderingSql(stock.onHand, siteOnOrder),
-          }),
-        );
-      }
-    }
-
-    const supplied = options?.supplier ? hasSupplierItem(options.supplier.supplierId, inventoryItems.id) : undefined;
-    if (options?.atSiteId && options.supplier && supplied) {
-      conditions.push(
-        options.supplier.siteRequires
-          ? supplied
-          : (or(eq(inventoryItemSites.supplierItemsRequired, false), supplied) as SQL),
-      );
-    }
-
-    if (options?.categoryIds?.length) conditions.push(inArray(inventoryItems.categoryId, options.categoryIds));
-
-    if (options?.excludeOnSupplierId) {
-      const allowedUoms = allowedUomsOfItem();
-      const onSupplier = new QueryBuilder()
-        .select({ id: supplierItems.id })
-        .from(supplierItems)
-        .where(
-          and(
-            eq(supplierItems.supplierId, options.excludeOnSupplierId),
-            eq(supplierItems.inventoryItemId, inventoryItems.id),
-            eq(supplierItems.uomId, allowedUoms.uomId),
-          ),
-        );
-      conditions.push(
-        exists(new QueryBuilder().select({ uomId: allowedUoms.uomId }).from(allowedUoms).where(notExists(onSupplier))),
-      );
-    }
-
-    return super.findForSelect({
-      ...config,
-      joins: [
-        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
-        ...(options?.atSiteId
-          ? [
-              {
-                table: inventoryItemSites,
-                on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
-                type: 'inner' as const,
-              },
-              ...(options.stockStatus && stockStatusReadsOnOrder(options.stockStatus)
-                ? [{ ...itemSiteOnOrderJoin, type: 'left' as const }]
-                : []),
-            ]
-          : []),
-      ],
-      // Each item's unit and, at a site, its stock there against its levels, how the site carries it and the ratios that
-      // turn its quantities into the item's display unit, for the picker to show beside it
-      additionalExpressions: {
-        uomSymbol: sql<string>`${uom.symbol}`,
-        allowDecimal: sql<boolean>`${uom.allowDecimal}`,
-        ...(options?.atSiteId
-          ? {
-              onHand: sql<number>`${stock.onHand}`.mapWith(Number),
-              siteItemStatus: sql<SiteItemStatus>`${inventoryItemSites.status}`,
-              blockedReason: sql<string | null>`${inventoryItemSites.blockedReason}`,
-              replenishment: sql<ReplenishmentMethod>`${inventoryItemSites.replenishment}`,
-              safetyStock: sql<number | null>`${inventoryItemSites.safetyStock}`.mapWith(Number),
-              reorderPoint: sql<number | null>`${inventoryItemSites.reorderPoint}`.mapWith(Number),
-              maxStock: sql<number | null>`${inventoryItemSites.maxStock}`.mapWith(Number),
-              stockStatus,
-              stockValue: stock.value,
-              locations: stock.locations,
-              displayUnitRatios: displayUnitRatios(),
-              onPoPrimaryQty: itemSiteOnOrder.onPo,
-              requestedPrimaryQty: itemSiteOnOrder.requested,
-            }
-          : {}),
-        ...(options?.atSiteId && options.supplier && supplied
-          ? {
-              suppliedBySupplier: sql<boolean>`${supplied}`,
-              supplierItemsRequired: options.supplier.siteRequires
-                ? sql<boolean>`true`
-                : sql<boolean>`${inventoryItemSites.supplierItemsRequired}`,
-            }
-          : {}),
+  // A site's inventory item options for a supplier: the site's fields, whether the legal entity set the item up as the
+  // supplier's and whether the site buys it only from suppliers set up for it, leaving out the others where the site's
+  // rules require them — every item while the site's own rule is on, else the ones it ties to it
+  findForSupplierSiteSelectOptions(page: SelectPageOptions, filters: SupplierSiteInventoryItemSelectFilters) {
+    const supplied = hasSupplierItem(filters.supplierId, inventoryItems.id);
+    return this.findForSelect({
+      ...this.itemSelect(page),
+      joins: this.siteJoins(filters),
+      allowedAdditionals: {
+        ...this.siteFields(),
+        suppliedBySupplier: sql<boolean>`${supplied}`,
+        supplierItemsRequired: filters.siteRequires
+          ? sql<boolean>`true`
+          : sql<boolean>`${inventoryItemSites.supplierItemsRequired}`,
       },
-      groupTable: config.groupIdKey === 'categoryId' ? categories : undefined,
-      conditions,
+      conditions: [
+        ...this.siteConditions(filters),
+        filters.siteRequires ? supplied : (or(eq(inventoryItemSites.supplierItemsRequired, false), supplied) as SQL),
+      ],
     });
   }
 
@@ -774,4 +692,154 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       .where(and(eq(purchaseItems.purchaseId, scope.purchaseId), eq(purchaseItems.inventoryItemId, inventoryItems.id)));
     return and(eq(inventoryItemSites.siteId, scope.siteId), notExists(onPurchase));
   }
+
+  // What every inventory item picker lists by: the item's id and name, with its SKU or tracking as the description and
+  // grouped by category when asked
+  private itemSelect(page: SelectPageOptions) {
+    return {
+      ...page,
+      value: { default: 'id', allowed: { id: inventoryItems.id } },
+      label: { default: 'name', allowed: { name: inventoryItems.name } },
+      description: { default: null, allowed: { sku: inventoryItems.sku, tracking: inventoryItems.tracking } },
+      groupId: {
+        default: null,
+        allowed: {
+          categoryId: {
+            value: inventoryItems.categoryId,
+            groups: { table: categories, id: categories.id, label: categories.name },
+          },
+        },
+      },
+      orderBy: { name: 'asc' as const },
+    };
+  }
+
+  // The join to the item's primary unit
+  private uomJoin() {
+    return { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' as const };
+  }
+
+  // The primary unit every inventory item picker may return
+  private unitFields() {
+    return { uomSymbol: uom.symbol, allowDecimal: uom.allowDecimal };
+  }
+
+  // excludeOnSupplierId leaves out the items the supplier has in every unit they allow, notAtSiteId those the site
+  // carries
+  private itemConditions(filters: InventoryItemSelectFilters): SQL[] {
+    const conditions: SQL[] = [];
+    if (filters.notAtSiteId) {
+      const atSite = this.db
+        .select({ id: inventoryItemSites.id })
+        .from(inventoryItemSites)
+        .where(
+          and(
+            eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
+            eq(inventoryItemSites.siteId, filters.notAtSiteId),
+          ),
+        );
+      conditions.push(notExists(atSite));
+    }
+    if (filters.excludeOnSupplierId) {
+      const allowedUoms = allowedUomsOfItem();
+      const onSupplier = new QueryBuilder()
+        .select({ id: supplierItems.id })
+        .from(supplierItems)
+        .where(
+          and(
+            eq(supplierItems.supplierId, filters.excludeOnSupplierId),
+            eq(supplierItems.inventoryItemId, inventoryItems.id),
+            eq(supplierItems.uomId, allowedUoms.uomId),
+          ),
+        );
+      conditions.push(
+        exists(new QueryBuilder().select({ uomId: allowedUoms.uomId }).from(allowedUoms).where(notExists(onSupplier))),
+      );
+    }
+    return conditions;
+  }
+
+  // The joins a site picker reads through: the item's unit, its site item (only the items the site carries) and, for the
+  // Needs Purchase status, what the whole site has on order
+  private siteJoins(filters: SiteInventoryItemSelectFilters) {
+    return [
+      this.uomJoin(),
+      {
+        table: inventoryItemSites,
+        on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
+        type: 'inner' as const,
+      },
+      ...(filters.stockStatus && stockStatusReadsOnOrder(filters.stockStatus)
+        ? [{ ...itemSiteOnOrderJoin, type: 'left' as const }]
+        : []),
+    ];
+  }
+
+  // The fields a site picker may return: the unit, the stock against its levels and how the site carries the item —
+  // each row's stock read per item, so a page adds up only its own items' stock — with the stock's value in minor units
+  // and the ratios to the display unit as the inputs of stockValue and display
+  private siteFields() {
+    const stock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
+    return {
+      ...this.unitFields(),
+      onHand: sql<number>`${stock.onHand}`.mapWith(Number),
+      siteItemStatus: sql<SiteItemStatus>`${inventoryItemSites.status}`,
+      blockedReason: sql<string | null>`${inventoryItemSites.blockedReason}`,
+      replenishment: sql<ReplenishmentMethod>`${inventoryItemSites.replenishment}`,
+      safetyStock: sql<number | null>`${inventoryItemSites.safetyStock}`.mapWith(Number),
+      reorderPoint: sql<number | null>`${inventoryItemSites.reorderPoint}`.mapWith(Number),
+      maxStock: sql<number | null>`${inventoryItemSites.maxStock}`.mapWith(Number),
+      stockStatus: stockStatusSql(stock.onHand),
+      stockValueMinor: stock.value,
+      stockValue: computedAdditional<CurrencyAmountDto>({ needs: ['stockValueMinor'] }),
+      locations: stock.locations,
+      onPoPrimaryQty: itemSiteOnOrder.onPo,
+      requestedPrimaryQty: itemSiteOnOrder.requested,
+      displayUnitRatios: displayUnitRatios(),
+      display: computedAdditional<object>({
+        needs: [
+          'displayUnitRatios',
+          'onHand',
+          'safetyStock',
+          'reorderPoint',
+          'maxStock',
+          'locations',
+          'onPoPrimaryQty',
+          'requestedPrimaryQty',
+        ],
+      }),
+    };
+  }
+
+  // The site's items, narrowed to the stock statuses and categories asked for and leaving out those already on a purchase
+  private siteConditions(filters: SiteInventoryItemSelectFilters): SQL[] {
+    const conditions: SQL[] = [eq(inventoryItemSites.siteId, filters.siteId)];
+    if (filters.stockStatus?.length) {
+      const stock = itemStockAtSite(inventoryItems.id, inventoryItemSites.siteId);
+      conditions.push(
+        siteStockStatusMatchesSql(filters.stockStatus, {
+          status: stockStatusSql(stock.onHand),
+          needsOrdering: needsOrderingSql(stock.onHand, siteOnOrder),
+        }),
+      );
+    }
+    if (filters.categoryIds?.length) conditions.push(inArray(inventoryItems.categoryId, filters.categoryIds));
+    if (filters.notOnPurchaseId) {
+      const onPurchase = this.db
+        .select({ id: purchaseItems.id })
+        .from(purchaseItems)
+        .where(
+          and(
+            eq(purchaseItems.purchaseId, filters.notOnPurchaseId),
+            eq(purchaseItems.inventoryItemId, inventoryItems.id),
+          ),
+        );
+      conditions.push(notExists(onPurchase));
+    }
+    return conditions;
+  }
 }
+
+export type SiteInventoryItemSelectResult = Awaited<
+  ReturnType<InventoryItemsDomainRepository['findForSiteSelectOptions']>
+>;

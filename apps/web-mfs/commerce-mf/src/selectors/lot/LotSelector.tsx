@@ -1,24 +1,43 @@
-import { Select, type SelectProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  Select,
+  type SelectorDefaults,
+  type SelectorKeys,
+  type SelectorProps,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { InventoryItemLotSelectSource } from '@/schemas/inventory-item-lots';
 
-export type LotSelectorParams = { inventoryItemId?: string };
-
-export type LotSelectorProps = DistributiveOmit<SelectProps, 'optionsEndpoint' | 'params'> & {
-  params?: LotSelectorParams;
+export type LotSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
+  NoSelectFields,
+  InventoryItemLotSelectSource,
+  TKeys,
+  NoAdditionalKeys,
+  TClearable
+> & {
+  inventoryItemId?: string;
 };
 
-// Pre-configured Select for inventory item lot selection (scoped to a single item)
-export const LotSelector = forwardRef<HTMLButtonElement, LotSelectorProps>(({ params, ...props }, ref) => (
-  <Select
-    ref={ref}
-    label="Lot"
-    placeholder="Select or type a lot number"
-    searchable
-    optionsEndpoint="commerce-api/select-api/inventory-item-lots"
-    params={params}
-    fieldKeys={{ valueKey: 'id', labelKey: 'lotNumber' }}
-    {...props}
-  />
-));
-LotSelector.displayName = 'LotSelector';
+const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemLotSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'lotNumber' },
+};
+
+// An inventory item lot picker, one item's lots when `inventoryItemId` is given
+export function LotSelector<TKeys extends string = never, TClearable extends boolean = false>({
+  inventoryItemId,
+  fieldKeys,
+  ...props
+}: LotSelectorProps<TKeys, TClearable>) {
+  return (
+    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemLotSelectSource, TClearable>
+      label="Lot"
+      placeholder="Select or type a lot number"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-item-lots"
+      params={inventoryItemId ? { inventoryItemId } : {}}
+    />
+  );
+}

@@ -10,6 +10,7 @@ import { AUTH_STATUS_EVENTS, LegalEntityUpdatedEvent } from '@/common/events/aut
 import type { TaxRegime } from '@/db/schema';
 import { LegalEntityContextCacheService } from '@/legal-entity-context/legal-entity-context-cache.service';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
+import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
 import { sequentialSortOrders } from '@/utils/sort-order';
 import { LegalEntityDto } from '../dto/entity/legal-entity.dto';
@@ -27,6 +28,7 @@ export class LegalEntityDomainService {
     private readonly eventEmitter: EventEmitter2,
     private readonly ownerNameCache: OwnerNameCacheService,
     private readonly legalEntityContextCache: LegalEntityContextCacheService,
+    private readonly purchasingOrgContextCache: PurchasingOrgContextCacheService,
   ) {}
 
   // Returns legal entities as select options, excluding a node and its descendant subtree
@@ -146,7 +148,10 @@ export class LegalEntityDomainService {
     if (reparented) await this.compactSiblings(legalEntity.organizationId, oldParentId);
 
     if (dto.name) await this.ownerNameCache.invalidate('le', id);
-    if (dto.currencyCode) await this.legalEntityContextCache.invalidate(id);
+    if (dto.currencyCode) {
+      await this.legalEntityContextCache.invalidate(id);
+      await this.purchasingOrgContextCache.invalidateAll();
+    }
 
     this.logger.log(`Updated legal entity ${id}`);
     this.eventEmitter.emit(

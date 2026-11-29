@@ -1,8 +1,13 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
 
-export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export const SupplierSelectModeValues = {
+  PLAIN: 'plain',
+  PRICED: 'priced',
+} as const;
+
+class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
@@ -12,37 +17,46 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   inventoryItemId?: string;
 
-  // Only the suppliers with an active enrollment at this site; the gateway has checked it is one of the legal entity's
-  @IsOptional()
-  @IsUUID('7')
-  enrolledAtSiteId?: string;
-  // Marks the suppliers the legal entity set up any of these items for (comma-separated); onlySupplying or the site's
-  // rules keep only them
   @IsOptional()
   @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
   @IsArray()
   @IsUUID('7', { each: true })
   supplyingInventoryItemIds?: string[];
 
-  // With supplyingInventoryItemIds, keeps only the suppliers the legal entity set up any of the items for, as the site's
-  // rules may already
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   onlySupplying?: boolean;
 
-  // Marks, and where the site's rules require it keeps, the suppliers set up for this purchase's items still to allocate
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
-
-  // With pricedUomId, adds each supplier's price today for this inventory item in that unit at the site
-  @IsOptional()
-  @IsUUID('7')
-  pricedItemId?: string;
-
-  // The unit pricedItemId's prices are for
-  @IsOptional()
-  @IsUUID('7')
-  pricedUomId?: string;
 }
+
+export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+  @Equals(SupplierSelectModeValues.PLAIN)
+  mode: typeof SupplierSelectModeValues.PLAIN;
+
+  @IsOptional()
+  @IsUUID('7')
+  enrolledAtSiteId?: string;
+}
+
+export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+  @Equals(SupplierSelectModeValues.PRICED)
+  mode: typeof SupplierSelectModeValues.PRICED;
+
+  @IsUUID('7')
+  enrolledAtSiteId: string;
+
+  @IsUUID('7')
+  pricedItemId: string;
+
+  @IsUUID('7')
+  pricedUomId: string;
+}
+
+export const SUPPLIER_SELECT_MODES = {
+  [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
+  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+} as const;

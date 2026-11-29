@@ -43,6 +43,7 @@ export const relations = defineRelations(schema, (r) => ({
     apps: r.many.apps(),
     sites: r.many.sites(),
     siteGroups: r.many.siteGroups(),
+    purchasingOrganizations: r.many.purchasingOrganizations(),
     roles: r.many.roles(),
     legalEntities: r.many.legalEntities(),
     orgServices: r.many.orgServices(),
@@ -166,6 +167,26 @@ export const relations = defineRelations(schema, (r) => ({
     sites: r.many.sites(),
   },
 
+  // Purchasing organization relations
+  purchasingOrganizations: {
+    organization: r.one.organizations({
+      from: r.purchasingOrganizations.organizationId,
+      to: r.organizations.id,
+    }),
+    sites: r.many.purchasingOrganizationSites(),
+  },
+
+  purchasingOrganizationSites: {
+    purchasingOrganization: r.one.purchasingOrganizations({
+      from: r.purchasingOrganizationSites.purchasingOrganizationId,
+      to: r.purchasingOrganizations.id,
+    }),
+    site: r.one.sites({
+      from: r.purchasingOrganizationSites.siteId,
+      to: r.sites.id,
+    }),
+  },
+
   // Site relations
   sites: {
     organization: r.one.organizations({
@@ -212,6 +233,18 @@ export const relations = defineRelations(schema, (r) => ({
     legalEntity: r.one.legalEntities({
       from: r.userRoleAssignments.legalEntityId,
       to: r.legalEntities.id,
+    }),
+    purchasingOrganization: r.one.purchasingOrganizations({
+      from: r.userRoleAssignments.purchasingOrganizationId,
+      to: r.purchasingOrganizations.id,
+    }),
+    purchasingGroups: r.many.userRoleAssignmentPurchasingGroups(),
+  },
+
+  userRoleAssignmentPurchasingGroups: {
+    roleAssignment: r.one.userRoleAssignments({
+      from: r.userRoleAssignmentPurchasingGroups.roleAssignmentId,
+      to: r.userRoleAssignments.id,
     }),
   },
 }));

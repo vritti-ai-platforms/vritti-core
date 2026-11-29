@@ -5,7 +5,7 @@ import { and, asc, eq, isNotNull, isNull, or } from '@vritti/api-sdk/drizzle-orm
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   type NewSupplierEnrollment,
   PURCHASE_TYPE_FLOWS,
@@ -30,10 +30,12 @@ import type { CreateSupplierEnrollmentDto } from '../dto/request/create-supplier
 import type { EnrollmentPurchasingSettingsDto } from '../dto/request/enrollment-purchasing-settings.dto';
 import type { SetSupplierEnrollmentActiveDto } from '../dto/request/set-supplier-enrollment-active.dto';
 import type { SupplierEnrolledSitesQueryDto } from '../dto/request/supplier-enrolled-sites-query.dto';
-import type { SupplierEnrollmentSelectQueryDto } from '../dto/request/supplier-enrollment-select-query.dto';
 import type { UpdateEnrollmentPurchasingDto } from '../dto/request/update-enrollment-purchasing.dto';
 import type { UpdateSupplierEnrollmentDto } from '../dto/request/update-supplier-enrollment.dto';
-import { SiteSuppliersDomainRepository } from '../repositories/site-suppliers.repository';
+import {
+  type SiteSupplierSelectFilters,
+  SiteSuppliersDomainRepository,
+} from '../repositories/site-suppliers.repository';
 import { SupplierEnrollmentsDomainRepository } from '../repositories/supplier-enrollments.repository';
 
 @Injectable()
@@ -196,10 +198,23 @@ export class SupplierEnrollmentsDomainService {
   // supplyingInventoryItemIds, each marked when it supplies the item there and, with onlySupplying, only those
   findSuppliersForSelect(
     legalEntityId: string,
-    query: SupplierEnrollmentSelectQueryDto,
-    options: { siteId?: string; onlySupplying?: boolean } = {},
+    query: SelectOptionsQueryDto,
+    filters: SiteSupplierSelectFilters,
   ): Promise<SelectQueryResult> {
-    return this.siteSuppliersRepository.findForSiteSelect(legalEntityId, query, options);
+    return this.siteSuppliersRepository.findForSiteSelectOptions(legalEntityId, selectPageOptions(query), filters);
+  }
+
+  // Returns supplier options for a site picker for an item, with the units each supplier sells it in
+  findPricedSuppliersForSelect(
+    legalEntityId: string,
+    query: SelectOptionsQueryDto,
+    filters: SiteSupplierSelectFilters & { pricedItemId: string },
+  ): Promise<SelectQueryResult> {
+    return this.siteSuppliersRepository.findForPricedSiteSelectOptions(
+      legalEntityId,
+      selectPageOptions(query),
+      filters,
+    );
   }
 
   // Returns the purchase types a supplier may be set to, each with its flow's steps and whether it is available; a type

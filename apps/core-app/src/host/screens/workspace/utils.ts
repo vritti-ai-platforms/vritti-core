@@ -18,6 +18,7 @@ export const SITE_TYPE_ICON: Record<SiteType, PlatformIconDescriptor> = {
 
 export const SCOPE_ICON: Record<Exclude<WorkspaceKind, 'site'>, PlatformIconDescriptor> = {
   group: { sfSymbol: 'point.3.connected.trianglepath.dotted', materialSymbol: 'hub' },
+  purchasingOrg: { sfSymbol: 'cart.fill', materialSymbol: 'shopping_cart' },
   le: { sfSymbol: 'building.columns.fill', materialSymbol: 'account_balance' },
   org: { sfSymbol: 'building.2.fill', materialSymbol: 'corporate_fare' },
 };
@@ -45,6 +46,7 @@ export interface ScopeAccent {
 export const SCOPE_ACCENTS: Record<WorkspaceKind, ScopeAccent> = {
   site: { rail: 'bg-success', tile: 'bg-success/10', icon: 'text-success' },
   group: { rail: 'bg-primary', tile: 'bg-primary/10', icon: 'text-primary' },
+  purchasingOrg: { rail: 'bg-info', tile: 'bg-info/10', icon: 'text-info' },
   le: { rail: 'bg-warning', tile: 'bg-warning/10', icon: 'text-warning' },
   org: { rail: 'bg-foreground', tile: 'bg-foreground/10', icon: 'text-foreground' },
 };

@@ -1,7 +1,13 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { OrgService } from '@vritti/quantum-ui/context';
 import type { PermissionFeature } from '@vritti/quantum-ui/types/catalog-resolver';
-import type { AssignedLegalEntity, AssignedRole, AssignedSite, AssignedSiteGroup } from './permissions.service';
+import type {
+  AssignedLegalEntity,
+  AssignedPurchasingOrg,
+  AssignedRole,
+  AssignedSite,
+  AssignedSiteGroup,
+} from './permissions.service';
 
 export interface User {
   id: string;
@@ -39,9 +45,11 @@ export interface AuthStatusResponse {
   sites?: AssignedSite[];
   legalEntities?: AssignedLegalEntity[];
   siteGroups?: AssignedSiteGroup[];
+  purchasingOrganizations?: AssignedPurchasingOrg[];
   assignments?: AssignedRole[];
   featuresBySiteId?: Record<string, PermissionFeature[]>;
   featuresByGroupId?: Record<string, PermissionFeature[]>;
+  featuresByPurchasingOrgId?: Record<string, PermissionFeature[]>;
   featuresByLeId?: Record<string, PermissionFeature[]>;
   orgFeatures?: PermissionFeature[];
 }

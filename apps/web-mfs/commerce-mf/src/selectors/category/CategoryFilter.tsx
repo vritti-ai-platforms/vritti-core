@@ -1,24 +1,39 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import { CategoryRoleValues, type CategorySelectFields, type CategorySelectSource } from '@/schemas/categories';
 import { formatCategoryPath } from './CategorySelector';
 
-export type CategoryFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & { name?: string };
+export type CategoryFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  CategorySelectFields,
+  CategorySelectSource,
+  TKeys
+>;
 
-// Pre-configured SelectFilter for category filtering with async search
-export const CategoryFilter = Object.assign(
-  forwardRef<HTMLButtonElement, CategoryFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<CategorySelectFields, CategorySelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'path' },
+  rendering: { transformDescription: formatCategoryPath },
+};
+
+// A filter by active leaf category with async search
+export function CategoryFilter<TKeys extends string = never>({ fieldKeys, ...props }: CategoryFilterProps<TKeys>) {
+  return (
+    <SelectFilter<CategorySelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, CategorySelectSource>
       name="categoryId"
       label="Category"
       placeholder="Select category"
-      optionsEndpoint="commerce-api/select-api/categories"
-      fieldKeys={{ valueKey: 'id', labelKey: 'name', descriptionKey: 'path' }}
-      transformDescription={formatCategoryPath}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
-      params={{ role: 'CATEGORY', status: 'active', ...props.params }}
+      optionsEndpoint="commerce-api/select-api/categories"
+      params={{ role: CategoryRoleValues.CATEGORY, status: 'active' }}
     />
-  )),
-  { displayName: 'CategoryFilter', defaultLabel: 'Category', defaultName: 'categoryId' },
-);
+  );
+}
+CategoryFilter.displayName = 'CategoryFilter';
+CategoryFilter.defaultLabel = 'Category';
+CategoryFilter.defaultName = 'categoryId';

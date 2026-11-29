@@ -60,19 +60,19 @@ export function ApiCustomersSelect() {
 export function ApiInventoryItemMrpsSelect() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Get the MRP options for one offering variant',
+      summary: 'Get the MRP options of an inventory item or an offering variant',
       description:
-        "Returns the printed MRPs a variant could be listed at — the recorded prices of whatever its bill of materials draws on, labelled by amount and pack unit. Empty when nothing in the BOM has an MRP recorded, which the form reads as 'list for any batch'.",
+        "Item mode returns an inventory item's printed MRPs; variant mode the MRPs a variant could be listed at — the recorded prices of whatever its bill of materials draws on, empty when nothing in the BOM has one, which the form reads as 'list for any batch'. Each option is labelled by its amount in minor units; amountLabel (asked for with amount, currencyCode and uomSymbol) reads it in its currency per its pack unit.",
     }),
     ...BASE_SELECT_QUERIES,
     ApiQuery({
       name: 'variantId',
-      description: 'Variant whose bill of materials decides the options; required without inventoryItemId',
+      description: 'Variant whose bill of materials decides the options; variant mode only, and required there',
       required: false,
     }),
     ApiQuery({
       name: 'inventoryItemId',
-      description: 'Inventory item whose MRPs to list, instead of a variant',
+      description: 'Inventory item whose MRPs to list; item mode only, and required there',
       required: false,
     }),
     ApiQuery({
@@ -82,7 +82,7 @@ export function ApiInventoryItemMrpsSelect() {
     }),
     ApiQuery({
       name: 'catalogId',
-      description: 'Hide the MRPs this catalog already lists the variant at',
+      description: 'Hide the MRPs this catalog already lists the variant at; variant mode only',
       required: false,
     }),
     ApiResponse({ status: 200, description: 'MRP select options retrieved successfully.' }),
@@ -107,13 +107,14 @@ export function ApiInventoryItemQuantsSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get inventory item batch select options',
-      description: 'Returns paginated batch (quant) options for the select component, scoped to an inventory item.',
+      description:
+        "Returns paginated batch (quant) options for the select component: item mode an inventory item's, by lot and location; all mode every item's, by item and lot.",
     }),
     ...BASE_SELECT_QUERIES,
     ApiQuery({
       name: 'inventoryItemId',
-      description: 'Inventory item whose batches populate the select',
-      required: true,
+      description: 'Inventory item whose batches populate the select; item mode only, and required there',
+      required: false,
     }),
     ApiResponse({ status: 200, description: 'Inventory item batch select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
@@ -150,7 +151,8 @@ export function ApiInventoryItemsSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get inventory item select options',
-      description: 'Returns paginated inventory item options, optionally excluding those fully linked to a supplier.',
+      description:
+        "Returns paginated inventory item options: plain mode with their primary unit; atSite mode a site's items with their stock and levels there (display, asked for with its inputs, in the item's display unit), blocked ones disabled; forSupplier mode those too, marking the supplier's items.",
     }),
     ...BASE_SELECT_QUERIES,
     ApiQuery({
@@ -160,18 +162,17 @@ export function ApiInventoryItemsSelect() {
     }),
     ApiQuery({
       name: 'atSiteId',
-      description:
-        "Only the items this site carries, each with its stock and levels there, also in the item's display unit under additionals.display; blocked ones come disabled",
+      description: 'The site whose items are listed; atSite and forSupplier modes, and required there',
       required: false,
     }),
     ApiQuery({
       name: 'notAtSiteId',
-      description: 'Only the items this site does not carry yet',
+      description: 'Only the items this site does not carry yet; plain mode only',
       required: false,
     }),
     ApiQuery({
       name: 'notOnPurchaseId',
-      description: 'Only the items not on this purchase yet',
+      description: 'Only the items not on this purchase yet; atSite mode only',
       required: false,
     }),
     ApiResponse({ status: 200, description: 'Inventory item select options retrieved successfully.' }),
@@ -422,7 +423,11 @@ export function ApiSuppliersSelect() {
         "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at enrolledAtSiteId (both required with it), the site's own else the legal entity's — null when it has none in that unit",
       required: false,
     }),
-    ApiQuery({ name: 'pricedUomId', description: 'The unit pricedItemId is priced in', required: false }),
+    ApiQuery({
+      name: 'pricedUomId',
+      description: 'The unit pricedItemId is priced in; priced mode only, and required there',
+      required: false,
+    }),
     ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
     ApiResponse({ status: 200, description: 'Supplier select options retrieved successfully.' }),
@@ -537,17 +542,13 @@ export function ApiUomSelect() {
     ApiQuery({ name: 'dimensionId', description: 'Filter to UOMs sharing the given dimension', required: false }),
     ApiQuery({
       name: 'inventoryItemId',
-      description: 'Restrict to UOMs the given inventory item can transact in',
+      description:
+        "Restrict to UOMs the given inventory item can transact in; required in itemUnits mode, which adds each unit's primaryUomQty and uomQty",
       required: false,
     }),
     ApiQuery({
       name: 'supplierId',
-      description: 'Restrict to UOMs the supplier offers for this item',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'purchaseOrderId',
-      description: 'Exclude UOMs already on this purchase order for the item',
+      description: 'With inventoryItemId, only the units this supplier has no supplier item for yet',
       required: false,
     }),
     ApiResponse({ status: 200, description: 'UOM select options retrieved successfully.' }),
@@ -588,10 +589,14 @@ export function ApiSiteSuppliersSelect() {
     ApiQuery({
       name: 'pricedItemId',
       description:
-        "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId (required with it) at the session site, the site's own else the legal entity's — null when it has none in that unit",
+        "Priced mode only, and required there: itemPrice is each supplier's price today for this inventory item in pricedUomId at the session site, the site's own else the legal entity's — null when it has none in that unit",
       required: false,
     }),
-    ApiQuery({ name: 'pricedUomId', description: 'The unit pricedItemId is priced in', required: false }),
+    ApiQuery({
+      name: 'pricedUomId',
+      description: 'The unit pricedItemId is priced in; priced mode only, and required there',
+      required: false,
+    }),
     ApiResponse({ status: 200, description: 'Site supplier select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );

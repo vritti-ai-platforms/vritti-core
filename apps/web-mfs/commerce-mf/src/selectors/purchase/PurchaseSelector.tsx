@@ -1,25 +1,36 @@
-import { type ClearableSelectProps, Select } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  ClearableSelect,
+  type ClearableSelectorProps,
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  type SelectorDefaults,
+  type SelectorKeys,
+  selectorProps,
+} from '@vritti/quantum-ui/Select';
+import type { PurchaseSelectSource } from '@/schemas/purchases';
 
-export type PurchaseSelectorProps = DistributiveOmit<ClearableSelectProps, 'optionsEndpoint'>;
+export type PurchaseSelectorProps<
+  TKeys extends string = never,
+  TClearable extends boolean = true,
+> = ClearableSelectorProps<NoSelectFields, PurchaseSelectSource, TKeys, NoAdditionalKeys, TClearable>;
 
-const DEFAULT_FIELD_KEYS = {
-  valueKey: 'id',
-  labelKey: 'purchaseNumber',
-  descriptionKey: 'stage',
-} as const;
+const DEFAULTS: SelectorDefaults<NoSelectFields, PurchaseSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'purchaseNumber', descriptionKey: 'stage' },
+};
 
-export const PurchaseSelector = forwardRef<HTMLButtonElement, PurchaseSelectorProps>(({ fieldKeys, ...props }, ref) => (
-  <Select
-    ref={ref}
-    label="Purchase"
-    placeholder="Select purchase"
-    searchable
-    clearable
-    optionsEndpoint="commerce-api/select-api/purchases"
-    {...props}
-    fieldKeys={{ ...DEFAULT_FIELD_KEYS, ...fieldKeys }}
-  />
-));
-PurchaseSelector.displayName = 'PurchaseSelector';
+// A clearable purchase picker, each described by its stage
+export function PurchaseSelector<TKeys extends string = never, TClearable extends boolean = true>({
+  fieldKeys,
+  ...props
+}: PurchaseSelectorProps<TKeys, TClearable>) {
+  return (
+    <ClearableSelect<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseSelectSource, TClearable>
+      label="Purchase"
+      placeholder="Select purchase"
+      searchable
+      {...selectorProps(DEFAULTS, fieldKeys)}
+      {...props}
+      optionsEndpoint="commerce-api/select-api/purchases"
+    />
+  );
+}

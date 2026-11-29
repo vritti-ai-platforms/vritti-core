@@ -20,7 +20,12 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import {
+  requestsAdditional,
+  type SelectOptionsQueryDto,
+  type SelectQueryResult,
+  selectPageOptions,
+} from '@vritti/api-sdk/select';
 import {
   inventoryItems,
   SiteItemStatusValues,
@@ -38,10 +43,14 @@ import type { CreateInventoryItemDto } from '../dto/request/create-inventory-ite
 import type { UpdateInventoryItemDto } from '../dto/request/update-inventory-item.dto';
 import {
   carriedAtSitesSql,
+  type InventoryItemSelectFilters,
   InventoryItemsDomainRepository,
   type PurchaseCandidateRow,
   type PurchaseCandidateScope,
   purchaseCandidateStock,
+  type SiteInventoryItemSelectFilters,
+  type SiteInventoryItemSelectResult,
+  type SupplierSiteInventoryItemSelectFilters,
   siteStockTableStock,
   stockHeldUnderLocationsSql,
 } from '../repositories/inventory-items.repository';
@@ -390,49 +399,38 @@ export class InventoryItemsDomainService {
     };
   }
 
-  async findForSelect(
-    query: SelectOptionsQueryDto,
-    options?: {
-      excludeOnSupplierId?: string;
-      // Only the items the site does not carry yet
-      notAtSiteId?: string;
-      notOnPurchaseId?: string;
-      categoryIds?: string[];
-      // Only the items the site carries, each with its stock and levels there; one whose purchasing the site has blocked
-      // comes disabled
-      atSite?: { siteId: string; stockStatus?: string[]; leCurrencyCode: CurrencyCode };
-      // At the site, marks the items the supplier supplies there and leaves out the ones its rules keep from it
-      supplier?: { supplierId: string; siteRequires: boolean };
-    },
-  ): Promise<SelectQueryResult> {
-    const { atSite, ...filters } = options ?? {};
-    const result = await this.repository.findForSelect(
-      {
-        ...selectPageOptions(query),
-        value: query.valueKey || 'id',
-        label: query.labelKey || 'name',
-        description: query.descriptionKey,
-        additionalKeys: query.additionalKeys,
-        groupIdKey: query.groupIdKey,
-        orderByKey: query.orderByKey || 'name',
-        orderDirection: query.orderDirection || 'asc',
-      },
-      { ...filters, atSiteId: atSite?.siteId, stockStatus: atSite?.stockStatus },
-    );
-    if (!atSite) return result;
+  // Returns inventory item options with their primary unit, leaving out the items a site carries or a supplier has in
+  // every unit when one is named
+  findForSelect(query: SelectOptionsQueryDto, filters: InventoryItemSelectFilters): Promise<SelectQueryResult> {
+    return this.repository.findForSelectOptions(selectPageOptions(query), filters);
+  }
 
-    // The stock's value comes in minor units of the legal entity's currency and goes out as an amount in it
-    return {
-      ...result,
-      options: result.options.map((option) => ({
-        ...option,
-        disabled: option.additionals?.siteItemStatus === SiteItemStatusValues.BLOCKED,
-        additionals: {
-          ...option.additionals,
-          stockValue: CurrencyAmountDto.from(BigInt(String(option.additionals?.stockValue)), atSite.leCurrencyCode),
-        },
-      })),
-    };
+  // Returns a site's inventory item options with their stock there, valued in the legal entity's currency when
+  // stockValue is asked for; the ones whose purchasing the site has blocked come disabled
+  async findForSiteSelect(
+    query: SelectOptionsQueryDto,
+    filters: SiteInventoryItemSelectFilters,
+    leCurrencyCode: CurrencyCode,
+  ): Promise<SiteInventoryItemSelectResult> {
+    return this.withSiteStock(
+      query,
+      await this.repository.findForSiteSelectOptions(selectPageOptions(query), filters),
+      leCurrencyCode,
+    );
+  }
+
+  // Returns a site's inventory item options for a supplier, each marked when the supplier has it set up there, with the
+  // site picker's stock
+  async findForSupplierSiteSelect(
+    query: SelectOptionsQueryDto,
+    filters: SupplierSiteInventoryItemSelectFilters,
+    leCurrencyCode: CurrencyCode,
+  ): Promise<SiteInventoryItemSelectResult> {
+    return this.withSiteStock(
+      query,
+      await this.repository.findForSupplierSiteSelectOptions(selectPageOptions(query), filters),
+      leCurrencyCode,
+    );
   }
 
   // Returns the UOM IDs the given item can transact in: primary + per-item conversions + globally derivable family
@@ -508,5 +506,28 @@ export class InventoryItemsDomainService {
     const dtos = rows.map((row) => InventoryItemDto.from(row));
 
     return { result: dtos, count };
+  }
+
+  // Disables the options whose purchasing the site has blocked and, when stockValue is asked for, turns the stock's value
+  // in minor units of the legal entity's currency into an amount in it
+  private withSiteStock(
+    query: SelectOptionsQueryDto,
+    result: SiteInventoryItemSelectResult,
+    leCurrencyCode: CurrencyCode,
+  ): SiteInventoryItemSelectResult {
+    const valued = requestsAdditional(query, 'stockValue');
+    return {
+      ...result,
+      options: result.options.map((option) => ({
+        ...option,
+        disabled: option.additionals?.siteItemStatus === SiteItemStatusValues.BLOCKED,
+        ...(valued && {
+          additionals: {
+            ...option.additionals,
+            stockValue: CurrencyAmountDto.from(BigInt(option.additionals?.stockValueMinor ?? '0'), leCurrencyCode),
+          },
+        }),
+      })),
+    };
   }
 }

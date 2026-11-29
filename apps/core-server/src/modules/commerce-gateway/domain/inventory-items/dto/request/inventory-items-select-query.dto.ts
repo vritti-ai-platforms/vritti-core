@@ -1,21 +1,23 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsArray, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Equals, IsArray, IsOptional, IsString, IsUUID } from 'class-validator';
+
+export const InventoryItemSelectModeValues = {
+  PLAIN: 'plain',
+  AT_SITE: 'atSite',
+  FOR_SUPPLIER: 'forSupplier',
+} as const;
 
 export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
-  @ApiPropertyOptional({ description: 'Exclude items already linked to this supplier' })
+  @ApiProperty({ enum: [InventoryItemSelectModeValues.PLAIN] })
+  @Equals(InventoryItemSelectModeValues.PLAIN)
+  mode: typeof InventoryItemSelectModeValues.PLAIN;
+
+  @ApiPropertyOptional({ description: 'Exclude items already linked to this supplier in every unit they allow' })
   @IsOptional()
   @IsUUID('7')
   excludeOnSupplierId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      "Only the items this site carries, each with its stock and levels there — the user's site, or one of the legal entity's sites",
-  })
-  @IsOptional()
-  @IsUUID('7')
-  atSiteId?: string;
 
   @ApiPropertyOptional({
     description: "Only the items this site does not carry yet — the user's site, or one of the legal entity's sites",
@@ -23,15 +25,19 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   notAtSiteId?: string;
+}
 
-  @ApiPropertyOptional({ description: 'Only the items not on this purchase yet' })
-  @IsOptional()
+class SiteInventoryItemsSelectFiltersDto extends SelectOptionsQueryDto {
+  @ApiProperty({
+    description:
+      "The site whose items are listed, each with its stock and levels there — the user's site, or one of the legal entity's sites",
+  })
   @IsUUID('7')
-  notOnPurchaseId?: string;
+  atSiteId: string;
 
   @ApiPropertyOptional({
     type: [String],
-    description: 'With atSiteId, only the items whose stock there has one of these statuses (comma-separated)',
+    description: 'Only the items whose stock at the site has one of these statuses (comma-separated)',
   })
   @IsOptional()
   @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
@@ -48,12 +54,34 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsArray()
   @IsUUID('7', { each: true })
   categoryIds?: string[];
+}
 
-  @ApiPropertyOptional({
-    description:
-      "With atSiteId, marks the items this supplier supplies there and leaves out those the site's rules keep from it",
-  })
+export class AtSiteInventoryItemsSelectQueryDto extends SiteInventoryItemsSelectFiltersDto {
+  @ApiProperty({ enum: [InventoryItemSelectModeValues.AT_SITE] })
+  @Equals(InventoryItemSelectModeValues.AT_SITE)
+  mode: typeof InventoryItemSelectModeValues.AT_SITE;
+
+  @ApiPropertyOptional({ description: 'Only the items not on this purchase yet' })
   @IsOptional()
   @IsUUID('7')
-  supplierId?: string;
+  notOnPurchaseId?: string;
 }
+
+export class ForSupplierInventoryItemsSelectQueryDto extends SiteInventoryItemsSelectFiltersDto {
+  @ApiProperty({ enum: [InventoryItemSelectModeValues.FOR_SUPPLIER] })
+  @Equals(InventoryItemSelectModeValues.FOR_SUPPLIER)
+  mode: typeof InventoryItemSelectModeValues.FOR_SUPPLIER;
+
+  @ApiProperty({
+    description:
+      "Marks the items this supplier supplies at the site and leaves out those the site's rules keep from it",
+  })
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export const INVENTORY_ITEM_SELECT_MODES = {
+  [InventoryItemSelectModeValues.PLAIN]: InventoryItemsSelectQueryDto,
+  [InventoryItemSelectModeValues.AT_SITE]: AtSiteInventoryItemsSelectQueryDto,
+  [InventoryItemSelectModeValues.FOR_SUPPLIER]: ForSupplierInventoryItemsSelectQueryDto,
+} as const;

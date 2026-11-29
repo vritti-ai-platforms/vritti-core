@@ -6,7 +6,12 @@ import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import {
+  requestsAdditional,
+  type SelectOptionsQueryDto,
+  type SelectQueryResult,
+  selectPageOptions,
+} from '@vritti/api-sdk/select';
 import {
   type InboundDelivery,
   type InboundDeliveryLine,
@@ -182,29 +187,19 @@ export class InboundDeliveryLinesDomainService {
   }
 
   // Returns the PO lines that can still go on a delivery, by PO number, with what is left to deliver in the line unit
+  // when deliverableQty is asked for
   async findForSelectDeliverable(inboundDeliveryId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    const result = await this.deliverableRepository.findForSelectDeliverable(inboundDeliveryId, {
-      ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey || 'poNumber',
-      additionalKeys: query.additionalKeys,
-      searchKeys: ['name', 'poNumber'],
-      orderBy: { poNumber: 'asc', name: 'asc' },
-    });
+    const result = await this.deliverableRepository.findForSelectOptions(inboundDeliveryId, selectPageOptions(query));
+    if (!requestsAdditional(query, 'deliverableQty')) return result;
     return {
       ...result,
       options: result.options.map((option) => {
-        const additionals = option.additionals ?? {};
-        const primaryUomQty = new Decimal(String(additionals.primaryUomQty ?? 0));
-        const deliverableQty = primaryUomQty.isZero()
+        const { deliverablePrimaryQty = '0', uomQty = '0', primaryUomQty = '0' } = option.additionals ?? {};
+        const primary = new Decimal(primaryUomQty);
+        const deliverableQty = primary.isZero()
           ? 0
-          : new Decimal(String(additionals.deliverablePrimaryQty ?? 0))
-              .times(String(additionals.uomQty ?? 0))
-              .div(primaryUomQty)
-              .toDecimalPlaces(3)
-              .toNumber();
-        return { ...option, additionals: { ...additionals, deliverableQty } };
+          : new Decimal(deliverablePrimaryQty).times(uomQty).div(primary).toDecimalPlaces(3).toNumber();
+        return { ...option, additionals: { ...option.additionals, deliverableQty } };
       }),
     };
   }

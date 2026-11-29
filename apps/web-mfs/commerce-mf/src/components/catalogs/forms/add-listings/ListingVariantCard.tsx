@@ -3,7 +3,6 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Card } from '@vritti/quantum-ui/Card';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import type { SelectOption } from '@vritti/quantum-ui/Select';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { X } from 'lucide-react';
 import type React from 'react';
@@ -57,13 +56,6 @@ export const ListingVariantCard: React.FC<ListingVariantCardProps> = ({
     if (!unchanged) rows.replace(next);
   }, [key, index]);
 
-  // Merged, never replaced — a price row still needs the amount its MRP was labelled with after a search
-  const handleMrpOptions = (options: SelectOption[]) =>
-    setMrpLabels((previous) => ({
-      ...previous,
-      ...Object.fromEntries(options.map((option) => [String(option.value), option.label])),
-    }));
-
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-3">
@@ -95,10 +87,18 @@ export const ListingVariantCard: React.FC<ListingVariantCardProps> = ({
               onChange={field.onChange}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
+              mode="variant"
               variantId={offeringVariantId}
               currencyCode={currencyCode}
               catalogId={catalogId}
-              onOptionsSelect={handleMrpOptions}
+              onOptionsSelect={(options) =>
+                setMrpLabels((previous) => ({
+                  ...previous,
+                  ...Object.fromEntries(
+                    options.map((option) => [String(option.value), option.additionals.amountLabel]),
+                  ),
+                }))
+              }
               description="Leave empty to sell every batch at one price. Choose printed MRPs to price each one separately."
             />
           )}

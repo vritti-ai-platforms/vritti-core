@@ -5,8 +5,8 @@ export class AssignedRoleResponseDto {
   roleCode: string;
   @ApiProperty({ example: 'Store Manager' })
   roleName: string;
-  @ApiProperty({ example: 'SITE', enum: ['SITE', 'SITE_GROUP', 'LE', 'ORG'] })
-  targetType: 'SITE' | 'SITE_GROUP' | 'LE' | 'ORG';
+  @ApiProperty({ example: 'SITE', enum: ['SITE', 'SITE_GROUP', 'PURCHASING_ORG', 'LE', 'ORG'] })
+  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
   targetId: string | null;
 }

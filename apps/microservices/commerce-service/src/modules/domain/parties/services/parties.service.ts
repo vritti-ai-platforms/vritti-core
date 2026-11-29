@@ -341,14 +341,10 @@ export class PartiesDomainService {
   findForSelect(query: SelectOptionsQueryDto, partyType: PartyType): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'displayName',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
+      value: { default: 'id', allowed: { id: parties.id } },
+      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
       where: { partyType },
-      orderByKey: query.orderByKey || 'displayName',
-      orderDirection: query.orderDirection || 'asc',
+      orderBy: { displayName: 'asc' },
     });
   }
 

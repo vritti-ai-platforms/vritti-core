@@ -15,6 +15,7 @@ import {
   type CreateSupplierEnrollmentFormData,
   createSupplierEnrollmentSchema,
   type SupplierEnrollmentKey,
+  SupplierEnrollmentStatusValues,
   toPurchasingPayload,
 } from '@/schemas/supplier-enrollments';
 import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
@@ -101,7 +102,7 @@ export const EnrollDialog: React.FC<EnrollDialogProps> = ({ binding, pair, onSuc
               <div className="sm:col-span-2">
                 <SiteSupplierSelector
                   name="supplierId"
-                  enrollmentStatus="NOT_ENROLLED"
+                  enrollmentStatus={SupplierEnrollmentStatusValues.NOT_ENROLLED}
                   onOptionSelect={(option) => {
                     if (option?.value === supplierId) return;
                     form.resetField('paymentTermId');

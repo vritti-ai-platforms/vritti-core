@@ -4,6 +4,7 @@ import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { uomDimensions } from '@/db/schema';
 import { UomDimensionDto } from '../dto/entity/uom-dimension.dto';
 import type { CreateUomDimensionDto } from '../dto/request/create-uom-dimension.dto';
 import type { UpdateUomDimensionDto } from '../dto/request/update-uom-dimension.dto';
@@ -73,13 +74,9 @@ export class UomDimensionsDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      groupIdKey: query.groupIdKey,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
+      value: { default: 'id', allowed: { id: uomDimensions.id } },
+      label: { default: 'name', allowed: { name: uomDimensions.name } },
+      orderBy: { name: 'asc' },
     });
   }
 

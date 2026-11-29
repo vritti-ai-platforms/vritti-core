@@ -1,17 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, asc, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type CurrencyCode, majorToMinor, minorToMajor } from '@vritti/api-sdk/money';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { and, asc } from '@vritti/api-sdk/drizzle-orm';
+import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
+import {
+  requestsAdditional,
+  type SelectModeQueryOf,
+  type SelectQueryResult,
+  selectPageOptions,
+} from '@vritti/api-sdk/select';
 import { type InventoryItemMrp, inventoryItemMrps, uom } from '@/db/schema';
 import { InventoryItemMrpDto } from '../dto/entity/inventory-item-mrp.dto';
 import type { AddInventoryItemMrpDto } from '../dto/request/add-inventory-item-mrp.dto';
+import {
+  INVENTORY_ITEM_MRP_SELECT_MODES,
+  InventoryItemMrpSelectModeValues,
+} from '../dto/request/inventory-item-mrps-select-query.dto';
 import type { UpdateInventoryItemMrpDto } from '../dto/request/update-inventory-item-mrp.dto';
 import {
   InventoryItemMrpsDomainRepository,
   type InventoryItemMrpWithUom,
 } from '../repositories/inventory-item-mrps.repository';
+
+type InventoryItemMrpSelectResult = Awaited<ReturnType<InventoryItemMrpsDomainRepository['findForItemSelectOptions']>>;
 
 @Injectable()
 export class InventoryItemMrpsDomainService {
@@ -89,46 +100,30 @@ export class InventoryItemMrpsDomainService {
     return { result: result.map((row) => InventoryItemMrpDto.from(row)), count };
   }
 
-  // The options the Add Listings form offers for one variant, labelled the way a pack is read
-  async findForSelect(
-    query: SelectOptionsQueryDto & {
-      variantId?: string;
-      inventoryItemId?: string;
-      uomId?: string;
-      currencyCode?: string;
-      catalogId?: string;
-    },
-  ): Promise<SelectQueryResult> {
-    const config = {
-      ...selectPageOptions(query),
-      search: undefined,
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'amount',
-      additionalKeys: ['currencyCode', 'isCurrent', 'uomId'],
-      additionalExpressions: { uomSymbol: sql`${uom.symbol}` },
-      orderByKey: query.orderByKey || 'amount',
-      orderDirection: query.orderDirection || ('asc' as const),
-    };
-    const result = query.inventoryItemId
-      ? await this.repository.findForItemSelect(query.inventoryItemId, query.uomId, query.currencyCode, config)
-      : await this.repository.findForVariantSelect(query.variantId ?? '', query.currencyCode, query.catalogId, config);
-
-    // The label is built here rather than in the browser: an amount is minor units and a currency decides
-    // how many decimals it has, so formatting it anywhere else is a second place to get a pack's price wrong
-    return {
-      ...result,
-      options: result.options.map((option) => {
-        const currencyCode = String(option.additionals?.currencyCode ?? '') as CurrencyCode;
-        const symbol = option.additionals?.uomSymbol;
-        const major = minorToMajor(BigInt(String(option.label)), currencyCode);
-        const amount = query.currencyCode ? major : `${currencyCode} ${major}`;
-        return {
-          ...option,
-          label: symbol ? `${amount} / ${symbol}` : amount,
-          description: option.additionals?.isCurrent ? 'Currently printed' : 'Older stock',
-        };
-      }),
-    };
+  // Returns MRP options in the request's mode: item lists an inventory item's printed MRPs, variant the ones a variant
+  // could be listed at through its bill of materials; each reads as its amount per its pack unit when amountLabel is
+  // asked for
+  async findForSelect(query: SelectModeQueryOf<typeof INVENTORY_ITEM_MRP_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case InventoryItemMrpSelectModeValues.VARIANT:
+        return this.withAmountLabel(
+          query,
+          await this.repository.findForVariantSelectOptions(selectPageOptions(query), {
+            variantId: query.variantId,
+            currencyCode: query.currencyCode,
+            catalogId: query.catalogId,
+          }),
+        );
+      default:
+        return this.withAmountLabel(
+          query,
+          await this.repository.findForItemSelectOptions(selectPageOptions(query), {
+            inventoryItemId: query.inventoryItemId,
+            uomId: query.uomId,
+            currencyCode: query.currencyCode,
+          }),
+        );
+    }
   }
 
   // Returns the MRP a supplier quoted for an (item, uom, currency) — reusing an equal amount, recording a new one —
@@ -150,5 +145,23 @@ export class InventoryItemMrpsDomainService {
   // Deletes an MRP row by id; resolves the deleted row or undefined when none matched
   delete(id: string): Promise<InventoryItemMrp | undefined> {
     return this.repository.deleteOne(id);
+  }
+
+  // Adds amountLabel when asked for: the amount in major units of its currency — which decides how many decimals it has,
+  // so it is read here and nowhere else — per its unit, the currency left out when the picker names it
+  private withAmountLabel(
+    query: SelectModeQueryOf<typeof INVENTORY_ITEM_MRP_SELECT_MODES>,
+    result: InventoryItemMrpSelectResult,
+  ): SelectQueryResult {
+    if (!requestsAdditional(query, 'amountLabel')) return result;
+    return {
+      ...result,
+      options: result.options.map((option) => {
+        const { amount = '0', currencyCode = '', uomSymbol = '' } = option.additionals ?? {};
+        const price = CurrencyAmountDto.from(BigInt(amount), currencyCode);
+        const shown = query.currencyCode ? price.value : `${price.currency} ${price.value}`;
+        return { ...option, additionals: { ...option.additionals, amountLabel: `${shown} / ${uomSymbol}` } };
+      }),
+    };
   }
 }

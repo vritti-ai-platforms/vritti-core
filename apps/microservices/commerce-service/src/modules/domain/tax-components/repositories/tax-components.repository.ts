@@ -3,7 +3,6 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, count, eq, getColumns, gte, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { type TaxComponent, taxComponents, taxGroupRates } from '@/db/schema';
 
 export type TaxComponentDetail = TaxComponent & {
@@ -20,11 +19,6 @@ const standIns = alias(taxComponents, 'stand_ins');
 export class TaxComponentsDomainRepository extends PrimaryBaseRepository<typeof taxComponents> {
   constructor(database: PrimaryDatabaseService) {
     super(database, taxComponents);
-  }
-
-  // Paginated tax-component options for the selector dropdown
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Loads a tax component with how many tax-group rates use it

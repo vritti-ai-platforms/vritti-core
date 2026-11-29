@@ -1,27 +1,40 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { InventoryItemSerialSelectSource } from '@/schemas/inventory-item-serials';
 
-export type SerialFilterParams = { quantId?: string };
-
-export type SerialFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name' | 'params'> & {
-  name?: string;
-  params?: SerialFilterParams;
+export type SerialFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  InventoryItemSerialSelectSource,
+  TKeys
+> & {
+  quantId?: string;
 };
 
-// Pre-configured SelectFilter for filtering serials within a quant
-export const SerialFilter = Object.assign(
-  forwardRef<HTMLButtonElement, SerialFilterProps>(({ params, ...props }, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<NoSelectFields, InventoryItemSerialSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'serialNumber' },
+};
+
+// A filter by serial, one quant's serials when `quantId` is given
+export function SerialFilter<TKeys extends string = never>({ quantId, fieldKeys, ...props }: SerialFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, InventoryItemSerialSelectSource>
       name="serialId"
       label="Serial"
       placeholder="Select serial"
-      optionsEndpoint="commerce-api/select-api/inventory-item-serials"
-      params={params}
-      fieldKeys={{ valueKey: 'id', labelKey: 'serialNumber' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/inventory-item-serials"
+      params={quantId ? { quantId } : {}}
     />
-  )),
-  { displayName: 'SerialFilter', defaultLabel: 'Serial', defaultName: 'serialId' },
-);
+  );
+}
+SerialFilter.displayName = 'SerialFilter';
+SerialFilter.defaultLabel = 'Serial';
+SerialFilter.defaultName = 'serialId';

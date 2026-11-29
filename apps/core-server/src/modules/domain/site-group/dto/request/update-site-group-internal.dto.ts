@@ -1,6 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min, ValidateIf } from 'class-validator';
-import { SITE_GROUP_COLOR_KEYS } from '../../site-group-colors';
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min, ValidateIf } from 'class-validator';
 
 export class UpdateSiteGroupInternalDto {
   @ApiPropertyOptional({ example: 'South Zone' })
@@ -14,17 +13,6 @@ export class UpdateSiteGroupInternalDto {
   @IsString()
   @IsNotEmpty()
   code?: string;
-
-  @ApiPropertyOptional({
-    description: 'Color key tag; null clears the color',
-    example: 'blue',
-    enum: SITE_GROUP_COLOR_KEYS,
-    nullable: true,
-  })
-  @IsOptional()
-  @ValidateIf((o) => o.color !== null)
-  @IsIn(SITE_GROUP_COLOR_KEYS)
-  color?: string | null;
 
   @ApiPropertyOptional({
     description: 'Parent site group ID; null makes the group a root',

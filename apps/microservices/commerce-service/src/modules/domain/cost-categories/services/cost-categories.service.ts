@@ -131,13 +131,10 @@ export class CostCategoriesDomainService {
     return this.repository.findForSelect(
       {
         ...selectPageOptions(query),
-        value: query.valueKey || 'id',
-        label: query.labelKey || 'name',
-        description: query.descriptionKey || 'kind',
-        additionalKeys: query.additionalKeys,
-        groupIdKey: query.groupIdKey,
-        orderByKey: query.orderByKey || 'name',
-        orderDirection: query.orderDirection || 'asc',
+        value: { default: 'id', allowed: { id: costCategories.id } },
+        label: { default: 'name', allowed: { name: costCategories.name } },
+        description: { default: 'kind', allowed: { kind: costCategories.kind } },
+        orderBy: { name: 'asc' },
       },
       options,
     );

@@ -105,6 +105,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `backend-service.md` — Service business logic rules
 - `method-order.md` — Controller/service method order: create → update → update-related → findById → table → other finds → delete
 - `backend-repository.md` — Repository data access rules
+- `select-queries.md` — select endpoints: allow-lists for value/label/description/groupId/additionals/sort (unknown keys are a 400), computed additionals, modes (one endpoint, a DTO per mode)
 - `backend-dto.md` — DTO organization (request/response/entity)
 - `db-schema.md` — Drizzle schema + RLS policy conventions (workspace-scope helpers, no hardcoded table/column names, migration rules)
 - `backend-module-structure.md` — module folder split + dependency direction (domain owns its boundary DTOs; API layer imports them downward; domain NEVER imports up from an API layer)
@@ -113,7 +114,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `frontend-service.md` — Axios service conventions
 - `value-formatting.md` — DetailField / DataTable cells / useFormatters for dates, currency, numbers
 - `money-handling.md` — money as `bigint` minor units + `{currency,value}` wire shape; never `Number(majorToMinor(...))`
-- `select-filter-conventions.md` — app-local selectors: typed additionals (field map + `as const` keys → `SelectedOption`), fixed-literal `mode` that decides the option and the inputs, named inputs instead of `params`
+- `select-filter-conventions.md` — app-local selectors on the quantum-ui selector toolkit: source union + field map mirroring the server, defaults a usage can replace (keys + rendering), `mode` sent to the server, named inputs instead of `params`
 - `pluralize.md` — use `pluralize` from `@vritti/quantum-ui/pluralize`; never hand-roll `${n === 1 ? '' : 's'}`
 - `comment-style.md` — Comment style rules
 - `export-conventions.md` — Export patterns

@@ -1,23 +1,37 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import {
+  type NoAdditionalKeys,
+  type NoSelectFields,
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  type SelectorKeys,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import type { PurchaseSelectSource } from '@/schemas/purchases';
 
-export type PurchaseFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type PurchaseFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  NoSelectFields,
+  PurchaseSelectSource,
+  TKeys
+>;
+
+const DEFAULTS: SelectorDefaults<NoSelectFields, PurchaseSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'purchaseNumber', descriptionKey: 'stage' },
 };
 
-// Pre-configured SelectFilter for purchase filtering with async search
-export const PurchaseFilter = Object.assign(
-  forwardRef<HTMLButtonElement, PurchaseFilterProps>((props, ref) => (
-    <SelectFilter
-      ref={ref}
+// A filter by purchase with async search
+export function PurchaseFilter<TKeys extends string = never>({ fieldKeys, ...props }: PurchaseFilterProps<TKeys>) {
+  return (
+    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, PurchaseSelectSource>
       name="purchaseId"
       label="Purchase"
       placeholder="Select purchase"
-      optionsEndpoint="commerce-api/select-api/purchases"
-      fieldKeys={{ valueKey: 'id', labelKey: 'purchaseNumber', descriptionKey: 'stage' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
+      optionsEndpoint="commerce-api/select-api/purchases"
     />
-  )),
-  { displayName: 'PurchaseFilter', defaultLabel: 'Purchase', defaultName: 'purchaseId' },
-);
+  );
+}
+PurchaseFilter.displayName = 'PurchaseFilter';
+PurchaseFilter.defaultLabel = 'Purchase';
+PurchaseFilter.defaultName = 'purchaseId';

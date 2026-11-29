@@ -95,12 +95,9 @@ export class InventoryItemLotsDomainService {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
       search: undefined,
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'lotNumber',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'createdAt',
-      orderDirection: query.orderDirection || 'desc',
+      value: { default: 'id', allowed: { id: inventoryItemLots.id } },
+      label: { default: 'lotNumber', allowed: { lotNumber: inventoryItemLots.lotNumber } },
+      orderBy: { createdAt: 'desc' },
       where: query.inventoryItemId ? { inventoryItemId: query.inventoryItemId } : undefined,
       conditions: search ? [ilike(inventoryItemLots.lotNumber, `%${search}%`)] : undefined,
     });

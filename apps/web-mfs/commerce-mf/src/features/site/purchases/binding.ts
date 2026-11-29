@@ -72,7 +72,7 @@ import { EnrolledSiteSupplierSelector, SiteSupplierFilter } from '@/selectors/si
 export const binding: PurchasesBinding = {
   permissions: SITE_PURCHASES,
   spansSites: false,
-  SupplierSelector: EnrolledSiteSupplierSelector,
+  SupplierSelector: EnrolledSiteSupplierSelector<never>,
   SupplierFilter: SiteSupplierFilter,
   quotations: {
     draftLabel: 'Draft',

@@ -113,3 +113,5 @@ export function toStorageTypeForm(storageType: StorageTypeData): StorageTypeForm
     isActive: storageType.isActive,
   };
 }
+
+export type StorageTypeSelectSource = 'id' | 'name' | 'code';

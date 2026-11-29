@@ -1,0 +1,1 @@
+ALTER TABLE "core"."purchasing_organizations" DROP COLUMN "currency_code";

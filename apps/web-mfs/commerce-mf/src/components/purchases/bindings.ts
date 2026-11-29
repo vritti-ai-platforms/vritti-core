@@ -105,8 +105,6 @@ export interface PurchasesBinding {
   // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Billing at the LE
   invoicePath: SupplierBillingPath;
   mrpEditPermission: string;
-  // Narrows a location picker to the invoice's site where the session has no site
-  locationParams?: (siteId: string) => Record<string, string>;
 
   tableKey: readonly unknown[];
   tableSlug: string;

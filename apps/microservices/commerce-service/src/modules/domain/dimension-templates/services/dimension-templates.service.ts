@@ -109,22 +109,20 @@ export class DimensionTemplatesDomainService {
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
-      value: query.valueKey || 'id',
-      label: query.labelKey || 'name',
-      description: query.descriptionKey,
-      additionalKeys: query.additionalKeys,
-      orderByKey: query.orderByKey || 'name',
-      orderDirection: query.orderDirection || 'asc',
-      conditions: [eq(dimensionTemplates.isActive, true)],
-      additionalExpressions: {
-        code: sql`${dimensionTemplates.code}`,
-        description: sql`${dimensionTemplates.description}`,
-        values: sql`(
-          SELECT COALESCE(json_agg(json_build_object('code', v.code, 'value', v.value) ORDER BY v.sort_order), '[]'::json)
-          FROM ${dimensionTemplateValues} v
-          WHERE v.template_id = ${dimensionTemplates}.id
+      value: { default: 'id', allowed: { id: dimensionTemplates.id } },
+      label: { default: 'name', allowed: { name: dimensionTemplates.name } },
+      description: { default: null, allowed: { code: dimensionTemplates.code } },
+      allowedAdditionals: {
+        code: dimensionTemplates.code,
+        description: dimensionTemplates.description,
+        values: sql<{ code: string; value: string }[]>`(
+          SELECT COALESCE(json_agg(json_build_object('code', ${dimensionTemplateValues.code}, 'value', ${dimensionTemplateValues.value}) ORDER BY ${dimensionTemplateValues.sortOrder}), '[]'::json)
+          FROM ${dimensionTemplateValues}
+          WHERE ${dimensionTemplateValues.templateId} = ${dimensionTemplates.id}
         )`,
       },
+      orderBy: { name: 'asc' },
+      conditions: [eq(dimensionTemplates.isActive, true)],
     });
   }
 

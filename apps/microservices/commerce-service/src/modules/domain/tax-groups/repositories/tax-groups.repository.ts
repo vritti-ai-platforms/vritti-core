@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, getColumns, gte, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { type TaxGroup, taxClassGroups, taxGroupRates, taxGroups } from '@/db/schema';
 
 export type TaxGroupCounts = {
@@ -19,11 +18,6 @@ export type TaxGroupDetail = TaxGroup &
 export class TaxGroupsDomainRepository extends PrimaryBaseRepository<typeof taxGroups> {
   constructor(database: PrimaryDatabaseService) {
     super(database, taxGroups);
-  }
-
-  // Returns paginated tax-group options for the selector dropdown
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Loads a tax group, throwing when it is out of reach

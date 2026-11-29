@@ -201,3 +201,5 @@ export type CompanyTaxRegistrationRow = PartyTaxRegistrationRow;
 export type CompaniesTableResponse = TableResponse<CompanyData>;
 export type CompanyPeopleTableResponse = TableResponse<CompanyPersonRow>;
 export type CompanyRegistrationsTableResponse = PartyRegistrationsTableResponse;
+
+export type CompanySelectSource = 'id' | 'displayName';

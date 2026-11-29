@@ -3,7 +3,6 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, exists, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type FindForSelectConfig, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   CONTACTABLE_CHANNELS,
   offeringVariants,
@@ -82,11 +81,6 @@ export type PersonCounts = PartyCounts & {
 export class PartiesDomainRepository extends PrimaryBaseRepository<typeof parties> {
   constructor(database: PrimaryDatabaseService) {
     super(database, parties);
-  }
-
-  // Paginated party options for the selector dropdown
-  findForSelect(config: FindForSelectConfig): Promise<SelectQueryResult> {
-    return super.findForSelect(config);
   }
 
   // Whether any supplier references this party (the only FK that restricts party deletion; party_* children cascade).

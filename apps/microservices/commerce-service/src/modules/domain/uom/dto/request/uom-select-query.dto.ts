@@ -1,8 +1,16 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+
+export const UomSelectModeValues = {
+  UNITS: 'units',
+  ITEM_UNITS: 'itemUnits',
+} as const;
 
 export class UomSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(UomSelectModeValues.UNITS)
+  mode: typeof UomSelectModeValues.UNITS;
+
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
@@ -27,10 +35,18 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
 
   @IsOptional()
   @IsUUID('7')
-  purchaseOrderId?: string;
-
-  // With inventoryItemId, only the units this supplier sells the item in — its supplier items' units
-  @IsOptional()
-  @IsUUID('7')
   soldBySupplierId?: string;
 }
+
+export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(UomSelectModeValues.ITEM_UNITS)
+  mode: typeof UomSelectModeValues.ITEM_UNITS;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+}
+
+export const UOM_SELECT_MODES = {
+  [UomSelectModeValues.UNITS]: UomSelectQueryDto,
+  [UomSelectModeValues.ITEM_UNITS]: ItemUnitsUomSelectQueryDto,
+} as const;

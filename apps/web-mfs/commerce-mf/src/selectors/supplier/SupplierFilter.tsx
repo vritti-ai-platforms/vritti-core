@@ -1,25 +1,42 @@
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import type { NoAdditionalKeys, SelectorKeys } from '@vritti/quantum-ui/Select';
+import {
+  SelectFilter,
+  type SelectorDefaults,
+  type SelectorFilterProps,
+  selectorFilterProps,
+} from '@vritti/quantum-ui/Select';
+import { type LeSupplierSelectFields, SupplierPickerModeValues, type SupplierSelectSource } from '@/schemas/suppliers';
 
-export type SupplierFilterProps = DistributiveOmit<SelectFilterProps, 'optionsEndpoint' | 'name'> & {
-  name?: string;
+export type SupplierFilterProps<TKeys extends string = never> = SelectorFilterProps<
+  LeSupplierSelectFields,
+  SupplierSelectSource,
+  TKeys
+> & {
   inventoryItemId?: string;
 };
 
-// Pre-configured SelectFilter for supplier filtering with async search; `inventoryItemId` keeps the suppliers of one item
-export const SupplierFilter = Object.assign(
-  forwardRef<HTMLButtonElement, SupplierFilterProps>(({ inventoryItemId, params, ...props }, ref) => (
-    <SelectFilter
-      ref={ref}
+const DEFAULTS: SelectorDefaults<LeSupplierSelectFields, SupplierSelectSource, NoAdditionalKeys> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
+};
+
+// A filter by supplier; `inventoryItemId` keeps the suppliers of one item
+export function SupplierFilter<TKeys extends string = never>({
+  inventoryItemId,
+  fieldKeys,
+  ...props
+}: SupplierFilterProps<TKeys>) {
+  return (
+    <SelectFilter<LeSupplierSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SupplierSelectSource>
       name="supplierId"
       label="Supplier"
       placeholder="Select supplier"
-      optionsEndpoint="commerce-api/select-api/suppliers"
-      fieldKeys={{ valueKey: 'id', labelKey: 'displayName' }}
+      {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
-      params={inventoryItemId ? { ...params, inventoryItemId } : params}
+      optionsEndpoint="commerce-api/select-api/suppliers"
+      params={{ mode: SupplierPickerModeValues.PLAIN, ...(inventoryItemId ? { inventoryItemId } : {}) }}
     />
-  )),
-  { displayName: 'SupplierFilter', defaultLabel: 'Supplier', defaultName: 'supplierId' },
-);
+  );
+}
+SupplierFilter.displayName = 'SupplierFilter';
+SupplierFilter.defaultLabel = 'Supplier';
+SupplierFilter.defaultName = 'supplierId';

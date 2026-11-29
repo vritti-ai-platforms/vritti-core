@@ -1,10 +1,15 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 import { IsLeSite } from '@/security/validators/is-le-site.validator';
 
-export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export const SupplierSelectModeValues = {
+  PLAIN: 'plain',
+  PRICED: 'priced',
+} as const;
+
+class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
   @ApiPropertyOptional({ description: 'Only active suppliers' })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -15,21 +20,6 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   inventoryItemId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with supplyingInventoryItemIds, forPurchaseId or pricedItemId",
-  })
-  @ValidateIf(
-    (query: SuppliersSelectQueryDto) =>
-      query.enrolledAtSiteId !== undefined ||
-      query.supplyingInventoryItemIds !== undefined ||
-      query.forPurchaseId !== undefined ||
-      query.pricedItemId !== undefined,
-  )
-  @IsUUID('7')
-  @IsLeSite()
-  enrolledAtSiteId?: string;
 
   @ApiPropertyOptional({
     type: [String],
@@ -58,17 +48,51 @@ export class SuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
+}
+
+export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.PLAIN] })
+  @Equals(SupplierSelectModeValues.PLAIN)
+  mode: typeof SupplierSelectModeValues.PLAIN;
 
   @ApiPropertyOptional({
     description:
-      "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at enrolledAtSiteId (the site's own, else the legal entity's), null when it has none in that unit",
+      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with supplyingInventoryItemIds or forPurchaseId",
   })
-  @IsOptional()
+  @ValidateIf(
+    (query: SuppliersSelectQueryDto) =>
+      query.enrolledAtSiteId !== undefined ||
+      query.supplyingInventoryItemIds !== undefined ||
+      query.forPurchaseId !== undefined,
+  )
   @IsUUID('7')
-  pricedItemId?: string;
-
-  @ApiPropertyOptional({ description: 'The unit pricedItemId is priced in; required with pricedItemId' })
-  @ValidateIf((query: SuppliersSelectQueryDto) => query.pricedUomId !== undefined || query.pricedItemId !== undefined)
-  @IsUUID('7')
-  pricedUomId?: string;
+  @IsLeSite()
+  enrolledAtSiteId?: string;
 }
+
+export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.PRICED] })
+  @Equals(SupplierSelectModeValues.PRICED)
+  mode: typeof SupplierSelectModeValues.PRICED;
+
+  @ApiProperty({ description: "The legal entity's site the suppliers are enrolled at and priced for" })
+  @IsUUID('7')
+  @IsLeSite()
+  enrolledAtSiteId: string;
+
+  @ApiProperty({
+    description:
+      "The inventory item priced: itemPrice is each supplier's price today for it in pricedUomId at the site (the site's own, else the legal entity's), null when it has none in that unit",
+  })
+  @IsUUID('7')
+  pricedItemId: string;
+
+  @ApiProperty({ description: 'The unit pricedItemId is priced in' })
+  @IsUUID('7')
+  pricedUomId: string;
+}
+
+export const SUPPLIER_SELECT_MODES = {
+  [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
+  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+} as const;

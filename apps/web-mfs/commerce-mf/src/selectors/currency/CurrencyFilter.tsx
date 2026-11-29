@@ -1,34 +1,28 @@
 import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
-import { SelectFilter, type SelectFilterProps } from '@vritti/quantum-ui/Select';
-import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
-import { forwardRef } from 'react';
+import { type NoSelectFields, SelectFilter, type SelectorFilterProps } from '@vritti/quantum-ui/Select';
 import { CURRENCIES } from './currencies';
 
-export type CurrencyFilterProps = DistributiveOmit<SelectFilterProps, 'options' | 'name'> & {
-  name?: string;
+export type CurrencyFilterProps = SelectorFilterProps<NoSelectFields, never> & {
   excludeCodes?: CurrencyCode[];
   includeCodes?: CurrencyCode[];
 };
 
-// Pre-configured SelectFilter for currency filtering with static local options
-export const CurrencyFilter = Object.assign(
-  forwardRef<HTMLButtonElement, CurrencyFilterProps>(({ excludeCodes, includeCodes, ...props }, ref) => {
-    const options = CURRENCIES.filter(
-      (c) =>
-        isCurrencyCode(c.value) &&
-        (!includeCodes || includeCodes.includes(c.value)) &&
-        !excludeCodes?.includes(c.value),
-    );
-    return (
-      <SelectFilter
-        ref={ref}
-        name="currency"
-        label="Currency"
-        placeholder="Select currency"
-        options={options}
-        {...props}
-      />
-    );
-  }),
-  { displayName: 'CurrencyFilter', defaultLabel: 'Currency', defaultName: 'currency' },
-);
+// A filter by currency over the local ISO 4217 list
+export function CurrencyFilter({ excludeCodes, includeCodes, ...props }: CurrencyFilterProps) {
+  const options = CURRENCIES.filter(
+    (c) =>
+      isCurrencyCode(c.value) && (!includeCodes || includeCodes.includes(c.value)) && !excludeCodes?.includes(c.value),
+  );
+  return (
+    <SelectFilter<NoSelectFields, never, never>
+      name="currency"
+      label="Currency"
+      placeholder="Select currency"
+      {...props}
+      options={options}
+    />
+  );
+}
+CurrencyFilter.displayName = 'CurrencyFilter';
+CurrencyFilter.defaultLabel = 'Currency';
+CurrencyFilter.defaultName = 'currency';

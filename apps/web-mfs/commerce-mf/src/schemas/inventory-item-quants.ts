@@ -21,12 +21,17 @@ export interface InventoryItemQuantData {
   display: Record<'quantity' | 'reservedQuantity' | 'availableQuantity', DisplayQuantity | null>;
 }
 
-// What a quant picker's options carry, as select-api/inventory-item-quants returns them: the quantity on hand, with its
-// unit's symbol when the picker narrows to one item (inventoryItemId) and its location's path otherwise
+export type QuantSelectSource = 'id' | 'lotNumber' | 'name' | 'pathBreadcrumb';
+
 export interface QuantSelectFields {
   quantity: number;
-  symbol?: string;
-  pathBreadcrumb?: string | null;
+  symbol: string;
+  pathBreadcrumb: string | null;
 }
+
+export const QuantPickerModeValues = {
+  ITEM: 'item',
+  ALL: 'all',
+} as const;
 
 export type InventoryItemQuantsTableResponse = TableResponse<InventoryItemQuantData>;
