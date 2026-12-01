@@ -108,6 +108,7 @@ export class PurchasingPickersService {
     return this.inventoryItemsService.findForSelect(query, {
       excludeOnSupplierId: query.excludeOnSupplierId,
       notAtSiteId: query.notAtSiteId,
+      types: query.types,
     });
   }
 

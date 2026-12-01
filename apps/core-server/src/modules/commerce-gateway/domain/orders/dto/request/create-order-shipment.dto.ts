@@ -1,0 +1,64 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsEmail, IsInt, IsOptional, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { OrderAddressDto } from './order-address.dto';
+
+export class CreateOrderShipmentDto {
+  @ApiProperty({ description: 'The courier account to book with, one of those enabled for the site' })
+  @IsUUID()
+  accountId: string;
+
+  @ApiProperty({ description: 'Parcel weight in grams', example: 800 })
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  weightGrams: number;
+
+  @ApiPropertyOptional({ description: 'Parcel length in cm' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  lengthCm?: number;
+
+  @ApiPropertyOptional({ description: 'Parcel width in cm' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  widthCm?: number;
+
+  @ApiPropertyOptional({ description: 'Parcel height in cm' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  heightCm?: number;
+
+  @ApiPropertyOptional({
+    description: 'The delivery address to ship to, for an order whose own address lacks a city, state or pincode',
+    type: OrderAddressDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OrderAddressDto)
+  deliveryAddress?: OrderAddressDto;
+
+  @ApiPropertyOptional({
+    description: 'The day the courier is asked to collect, for a courier that must be asked (Delhivery)',
+    example: '2026-11-28',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Pickup date must be a date' })
+  pickupDate?: string;
+
+  @ApiPropertyOptional({ description: 'The time of that day, on the 24-hour clock', example: '14:00' })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Pickup time must be a time' })
+  pickupTime?: string;
+
+  @ApiPropertyOptional({
+    description: 'A contact email for the site, needed the first time a courier registers it as a pickup place',
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(255)
+  pickupEmail?: string;
+}

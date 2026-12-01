@@ -1,17 +1,81 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z } from '@vritti/quantum-ui/zod';
+import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 
 const zOptionalNonNegativeNumber = z.number().nonnegative().optional().catch(undefined);
 
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
 export type OrderChannel = 'ONLINE' | 'WALK_IN';
-export type OrderStatus = 'PENDING' | 'ACCEPTED' | 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED';
+export type OrderStatus =
+  | 'UNFULFILLED'
+  | 'PACKING_IN_PROGRESS'
+  | 'SHIPMENT_PENDING'
+  | 'READY_FOR_PICKUP'
+  | 'FULFILLED'
+  | 'PARTIALLY_FULFILLED'
+  | 'CANCELLED_BEFORE_FULFILLMENT'
+  | 'CANCELLED_AFTER_FULFILLMENT'
+  | 'RETURN_INITIATED'
+  | 'RETURNED';
+export type OrderShipmentStatus =
+  | 'NOT_SHIPPED'
+  | 'PICKUP_PENDING'
+  | 'IN_TRANSIT'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'DELIVERY_FAILED'
+  | 'RETURNING'
+  | 'RETURNED'
+  | 'LOST'
+  | 'CANCELLED';
+// Where the order's money stands; a payment's own status is OrderPaymentStatus below
+export type OrderMoneyStatus =
+  | 'PAID'
+  | 'PARTIALLY_PAID'
+  | 'COD'
+  | 'COD_PAID'
+  | 'REFUND_INITIATED'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED'
+  | 'REFUND_FAILED';
+
+// Where the order stands on its way to the customer, read from its order and shipment status together
+export type OrderStep =
+  | 'PLACED'
+  | 'PACKING'
+  | 'READY_FOR_PICKUP'
+  | 'IN_TRANSIT'
+  | 'OUT_FOR_DELIVERY'
+  | 'HANDED_OVER'
+  | 'DELIVERED'
+  | 'RETURNING'
+  | 'RETURNED';
+
+// What staff can do to an order; the server says which of them an order offers
+export type OrderAction =
+  | 'START_PACKING'
+  | 'MARK_PACKED'
+  | 'HAND_OVER'
+  | 'SEND_OUT_FOR_DELIVERY'
+  | 'MARK_DELIVERED'
+  | 'MARK_DELIVERY_FAILED'
+  | 'RETURN_TO_ORIGIN'
+  | 'MARK_RETURN_RECEIVED'
+  | 'MARK_LOST'
+  | 'START_RETURN'
+  | 'MARK_RETURNED'
+  | 'CANCEL'
+  | 'HOLD'
+  | 'RELEASE_HOLD';
 
 export interface OrderItemData {
   id: string;
   name: string;
   quantity: number;
+  // How many are packed to go, then handed over; fewer than ordered when stock ran short
+  fulfilledQuantity: number;
+  // How many have stock set aside for them; fewer than ordered while stock is short
+  allocatedQuantity: number;
   unitPrice: string;
   taxRate: number;
   taxAmount: string;
@@ -26,6 +90,13 @@ export interface OrderData {
   type: OrderType;
   channel: OrderChannel;
   status: OrderStatus;
+  // Null for an order nobody ships
+  shipmentStatus: OrderShipmentStatus | null;
+  paymentStatus: OrderMoneyStatus;
+  // Paused: nothing moves until staff lift the hold
+  onHold: boolean;
+  step: OrderStep;
+  availableActions: OrderAction[];
   customerName: string | null;
   customerPhone: string | null;
   subtotal: string;
@@ -42,17 +113,117 @@ export interface OrderData {
   updatedAt: string;
 }
 
+// Where a delivery order goes. A courier needs the city, state and pincode; an order placed before they were kept holds
+// its whole address in line1
+export interface OrderAddress {
+  name?: string | null;
+  phone?: string | null;
+  line1: string;
+  line2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  country?: string | null;
+}
+
+// The address as one line to read: the street lines, then "City, State Pincode"
+export function formatOrderAddress(address: OrderAddress | null): string | null {
+  if (!address) return null;
+  const place = [address.city, [address.state, address.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [address.line1, address.line2, place].filter(Boolean).join(', ');
+}
+
 export interface OrderDetail extends OrderData {
   items: OrderItemData[];
-  deliveryAddress: string | null;
+  shipmentAddress: OrderAddress | null;
   notes: string | null;
-  confirmedAt: string | null;
-  readyAt: string | null;
+  holdReason: string | null;
+  fulfilledAt: string | null;
+  deliveredAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
+  // True when the customer cancelled it, false when staff did; null on an order nobody cancelled
+  cancelledByCustomer: boolean | null;
   // The payment the order was paid with, and the checkout it was paid through
   paymentIntentId: string | null;
   checkoutId: string | null;
+}
+
+// One place a stock item can be picked from
+export interface OrderPickLocation {
+  quantId: string;
+  locationName: string;
+  // The location's full path, e.g. "Main Store › Rack A › Shelf 2"
+  locationPath: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  // On hand less reserved, in the item's stock unit
+  availableQuantity: number;
+  // The units free to pick here, for an item tracked by serial number; empty otherwise
+  serials: { id: string; serialNumber: string }[];
+}
+
+// One stock item an order line needs, from its bill of materials
+export interface OrderPickComponent {
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  // Null when the bill's unit has no conversion to the item's stock unit
+  requiredQuantity: number | null;
+  uomSymbol: string | null;
+  // Grams per stock unit
+  weight: number | null;
+  locations: OrderPickLocation[];
+}
+
+// One pick of an order: stock set aside for it at one place. Once packed, the place is where the stock waits to go
+export interface OrderPick {
+  allocationId: string;
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  // In the item's stock unit
+  quantity: number;
+  uomSymbol: string | null;
+  quantId: string;
+  locationName: string;
+  locationPath: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  // The exact unit to pick, for an item tracked by serial number
+  serialId: string | null;
+  serialNumber: string | null;
+  // Null while the stock is still on the shelf, held for the order
+  packedAt: string | null;
+  // Null until the stock has left the store and is taken out of stock
+  issuedAt: string | null;
+  // When whoever packs checked the picked stock against this pick; null until then
+  verifiedAt: string | null;
+}
+
+export interface OrderPickLine {
+  itemId: string;
+  name: string;
+  code: string | null;
+  quantity: number;
+  // How many of the ordered quantity have stock set aside
+  allocatedQuantity: number;
+  // Where to pick the line's stock from
+  picks: OrderPick[];
+  // Empty when the line's variant has no bill of materials
+  components: OrderPickComponent[];
+}
+
+// Packaging material held for the order, with the other places its item can be taken from
+export interface OrderPackaging extends OrderPick {
+  locations: OrderPickLocation[];
+}
+
+export interface OrderPickList {
+  orderId: string;
+  lines: OrderPickLine[];
+  // The packaging material the order goes out in, added by whoever packs
+  packaging: OrderPackaging[];
 }
 
 export type OrderPaymentStatus =
@@ -105,17 +276,371 @@ const orderItemSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const createOrderSchema = z.object({
-  type: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], { message: 'Order type is required' }),
-  channel: z.enum(['ONLINE', 'WALK_IN'], { message: 'Channel is required' }),
-  customerName: z.string().optional(),
-  customerPhone: z.string().optional(),
-  deliveryAddress: z.string().optional(),
-  notes: z.string().optional(),
-  serviceCharge: zOptionalNonNegativeNumber,
-  deliveryCharge: zOptionalNonNegativeNumber,
-  discountAmount: zOptionalNonNegativeNumber,
-  items: z.array(orderItemSchema).optional(),
+const orderAddressFormSchema = z.object({
+  line1: z.string().trim().max(255, 'Address must be 255 characters or less'),
+  line2: z.string().trim().max(255, 'Area must be 255 characters or less'),
+  city: z.string().trim().max(120, 'City must be 120 characters or less'),
+  state: z.string().trim().max(120, 'State must be 120 characters or less'),
+  pincode: z.string().trim(),
 });
 
+// The address is asked for on a delivery order only, and then a courier needs every part of it but the area
+const DELIVERY_ADDRESS_REQUIRED = [
+  ['line1', 'Address is required'],
+  ['city', 'City is required'],
+  ['state', 'State is required'],
+] as const;
+
+export const createOrderSchema = z
+  .object({
+    type: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], { message: 'Order type is required' }),
+    channel: z.enum(['ONLINE', 'WALK_IN'], { message: 'Channel is required' }),
+    customerName: z.string().optional(),
+    customerPhone: z.string().optional(),
+    shipmentAddress: orderAddressFormSchema,
+    notes: z.string().optional(),
+    serviceCharge: zOptionalNonNegativeNumber,
+    deliveryCharge: zOptionalNonNegativeNumber,
+    discountAmount: zOptionalNonNegativeNumber,
+    items: z.array(orderItemSchema).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type !== 'DELIVERY') return;
+    for (const [field, message] of DELIVERY_ADDRESS_REQUIRED) {
+      if (!data.shipmentAddress[field]) ctx.addIssue({ code: 'custom', path: ['shipmentAddress', field], message });
+    }
+    if (!/^\d{6}$/.test(data.shipmentAddress.pincode)) {
+      ctx.addIssue({ code: 'custom', path: ['shipmentAddress', 'pincode'], message: 'Pincode must be 6 digits' });
+    }
+  });
+
+// The typed address as the API takes it, sent on a delivery order only; a blank area is left out
+export function toOrderAddressPayload(data: CreateOrderFormData): OrderAddress | undefined {
+  if (data.type !== 'DELIVERY') return undefined;
+  const { line1, line2, city, state, pincode } = data.shipmentAddress;
+  return { line1, ...(line2 ? { line2 } : {}), city, state, pincode, country: 'IN' };
+}
+
 export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
+
+export const holdOrderSchema = z.object({
+  reason: z.string().trim().min(1, 'Reason is required').max(500, 'Reason must be 500 characters or fewer'),
+});
+
+export type HoldOrderFormData = z.infer<typeof holdOrderSchema>;
+
+// The other stock a pick can move to. `target` names a quant, with the unit after a colon for a serial-tracked item
+// What becomes of stock an order gives up: back on the shelf, or written off as damaged
+export const PICK_OUTCOME_OPTIONS = [
+  { value: 'AVAILABLE', label: 'Back to available' },
+  { value: 'DAMAGED', label: 'Damaged' },
+];
+const pickOutcomeSchema = z.enum(['AVAILABLE', 'DAMAGED']);
+const pickNoteSchema = z.string().trim().max(500, 'Keep the note under 500 characters');
+
+export const changeOrderPickSchema = z.object({
+  target: z.string().min(1, 'Choose where to pick from'),
+  // What becomes of the stock picked before
+  outcome: pickOutcomeSchema,
+  note: pickNoteSchema,
+});
+
+export type ChangeOrderPickFormData = z.infer<typeof changeOrderPickSchema>;
+
+export interface ChangeOrderPickPayload {
+  quantId: string;
+  serialId?: string;
+  damaged?: boolean;
+  note?: string;
+}
+
+export function toChangeOrderPickPayload(data: ChangeOrderPickFormData): ChangeOrderPickPayload {
+  const [quantId, serialId] = data.target.split(':');
+  return {
+    quantId,
+    ...(serialId && { serialId }),
+    ...(data.outcome === 'DAMAGED' && { damaged: true, ...(data.note && { note: data.note }) }),
+  };
+}
+
+// The end of an order's packing. Each unverified pick goes back to stock unless it is marked damaged; an order that
+// is shipped names the shipping location it waits in for its courier
+export const completeOrderPackingSchema = z
+  .object({
+    shipped: z.boolean(),
+    shippingLocationId: z.string(),
+    picks: z.array(z.object({ allocationId: z.string(), outcome: pickOutcomeSchema, note: pickNoteSchema })),
+  })
+  .refine((data) => !data.shipped || data.shippingLocationId !== '', {
+    path: ['shippingLocationId'],
+    message: 'Choose a shipping location',
+  });
+
+export type CompleteOrderPackingFormData = z.infer<typeof completeOrderPackingSchema>;
+
+export interface DamagedOrderPick {
+  allocationId: string;
+  note?: string;
+}
+
+export function toDamagedOrderPicks(data: CompleteOrderPackingFormData): DamagedOrderPick[] {
+  return data.picks
+    .filter((pick) => pick.outcome === 'DAMAGED')
+    .map((pick) => ({ allocationId: pick.allocationId, ...(pick.note && { note: pick.note }) }));
+}
+
+// The picks still on the shelf that whoever packs has not checked, each with the order line it belongs to
+export function unverifiedOrderPicks(lines: OrderPickLine[]): { line: OrderPickLine; pick: OrderPick }[] {
+  return lines.flatMap((line) =>
+    line.picks.filter((pick) => !pick.packedAt && !pick.issuedAt && !pick.verifiedAt).map((pick) => ({ line, pick })),
+  );
+}
+
+// The serial number typed off a unit, for a store that packs without a scanner
+export const verifyOrderPickSchema = z.object({
+  code: z.string().trim().min(1, 'Enter the serial number').max(100),
+});
+
+export type VerifyOrderPickFormData = z.infer<typeof verifyOrderPickSchema>;
+
+// A pick is verified by the code read off its stock, or by naming it
+export interface VerifyOrderPickPayload {
+  code?: string;
+  allocationId?: string;
+}
+
+// The picks of the order still on the shelf, and how many of them whoever packs has checked
+export function orderPickProgress(lines: OrderPickLine[]): { total: number; verified: number } {
+  const held = lines.flatMap((line) => line.picks).filter((pick) => !pick.packedAt && !pick.issuedAt);
+  return { total: held.length, verified: held.filter((pick) => pick.verifiedAt).length };
+}
+
+// Packaging material the order goes out in: so much of one packaging item
+export const addOrderPackagingSchema = z.object({
+  inventoryItemId: z.string().min(1, 'Choose a packaging item'),
+  quantity: zodNumericField({ required: 'Quantity is required', positive: true }),
+});
+
+export type AddOrderPackagingFormData = z.infer<typeof addOrderPackagingSchema>;
+
+// Every place a line's pick can be taken from: where the line's bill of materials finds that stock item
+export function orderPickLocations(line: OrderPickLine, pick: OrderPick): OrderPickLocation[] {
+  return line.components.find((component) => component.inventoryItemId === pick.inventoryItemId)?.locations ?? [];
+}
+
+// Where else a pick's stock can come from, of the places its item is stored: other units of a serial-tracked item,
+// or for any other item the locations with enough free stock for the whole pick
+export function orderPickTargets(
+  locations: OrderPickLocation[],
+  pick: OrderPick,
+): { value: string; location: OrderPickLocation; serialNumber: string | null }[] {
+  if (pick.serialId) {
+    return locations.flatMap((location) =>
+      location.serials.map((serial) => ({
+        value: `${location.quantId}:${serial.id}`,
+        location,
+        serialNumber: serial.serialNumber,
+      })),
+    );
+  }
+  return locations
+    .filter((location) => location.quantId !== pick.quantId && location.availableQuantity >= pick.quantity)
+    .map((location) => ({ value: location.quantId, location, serialNumber: null }));
+}
+
+// The courier's side of the order's shipment status: the same words, less the order's own Not shipped
+export type ShipmentStatus =
+  | 'PICKUP_PENDING'
+  | 'IN_TRANSIT'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'DELIVERY_FAILED'
+  | 'RETURNING'
+  | 'RETURNED'
+  | 'CANCELLED'
+  | 'LOST';
+
+export interface ShipmentAddress {
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
+}
+
+export interface ShipmentEvent {
+  id: string;
+  status: ShipmentStatus;
+  providerStatus: string;
+  providerStatusText: string | null;
+  remarks: string | null;
+  location: string | null;
+  occurredAt: string;
+}
+
+export interface OrderShipment {
+  id: string;
+  accountId: string;
+  providerCode: string;
+  mode: 'TEST' | 'LIVE';
+  status: ShipmentStatus;
+  awbNumber: string | null;
+  paymentMode: 'PREPAID' | 'COD';
+  // Minor units
+  codAmount: string;
+  weightGrams: number;
+  pickupAddress: ShipmentAddress;
+  deliveryAddress: ShipmentAddress;
+  labelUrl: string | null;
+  trackingUrl: string | null;
+  // What the courier said when the parcel was booked, e.g. about its pickup request
+  remarks: string | null;
+  expectedDeliveryAt: string | null;
+  bookedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  // Oldest first
+  events: ShipmentEvent[];
+}
+
+export interface OrderCourierOption {
+  accountId: string;
+  providerCode: string;
+  label: string;
+  mode: 'TEST' | 'LIVE';
+  // The courier's logos as uploaded to the provider catalog in Vritti Cloud; null when none is on file
+  logoLightUrl: string | null;
+  logoDarkUrl: string | null;
+}
+
+export interface OrderShipping {
+  couriers: OrderCourierOption[];
+  // The site, once its address is complete
+  pickupAddress: ShipmentAddress | null;
+  // What the site's address still lacks, e.g. ['pincode']
+  pickupMissing: string[];
+  // Newest first
+  shipments: OrderShipment[];
+}
+
+// One courier's price for carrying the order: a price, or why there is none
+export interface OrderCourierEstimate {
+  accountId: string;
+  status: 'ESTIMATED' | 'NOT_SERVICEABLE' | 'UNAVAILABLE';
+  // The charge with its tax, in minor units
+  amount: number | null;
+  taxAmount: number | null;
+  currencyCode: CurrencyCode;
+}
+
+export interface OrderShippingEstimates {
+  // The weight the couriers priced, in grams
+  weightGrams: number;
+  // True when no weight was given and half a kilo was priced
+  isDefaultWeight: boolean;
+  // The site's pincode and the order's shipment pincode; null while one is missing, and then nothing is priced
+  pickupPincode: string | null;
+  deliveryPincode: string | null;
+  paymentMode: 'COD' | 'PREPAID';
+  estimates: OrderCourierEstimate[];
+}
+
+// A shipment that was called off leaves the order free to book again
+export function isLiveShipment(shipment: OrderShipment): boolean {
+  return shipment.status !== 'CANCELLED';
+}
+
+const shipmentWeightKg = z.number({ message: 'Weight is required' }).positive('Weight must be more than 0').max(100);
+
+// What Shadowfax is booked with: the parcel's weight, and the address when the order lacks a part of it
+export const shadowfaxShipmentSchema = z
+  .object({
+    weightKg: shipmentWeightKg,
+    // Asked for only when the order's own address lacks a part Shadowfax needs
+    askAddress: z.boolean(),
+    deliveryAddress: z.object({
+      line1: z.string().trim(),
+      city: z.string().trim(),
+      state: z.string().trim(),
+      pincode: z.string().trim(),
+      phone: z.string().trim(),
+    }),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.askAddress) return;
+    const required = [
+      ['line1', 'Address is required'],
+      ['city', 'City is required'],
+      ['state', 'State is required'],
+      ['phone', 'Phone is required'],
+    ] as const;
+    for (const [field, message] of required) {
+      if (!data.deliveryAddress[field]) ctx.addIssue({ code: 'custom', path: ['deliveryAddress', field], message });
+    }
+    if (!/^\d{6}$/.test(data.deliveryAddress.pincode)) {
+      ctx.addIssue({ code: 'custom', path: ['deliveryAddress', 'pincode'], message: 'Pincode must be 6 digits' });
+    }
+  });
+
+export type ShadowfaxShipmentFormData = z.infer<typeof shadowfaxShipmentSchema>;
+
+// What Delhivery is booked with: the parcel's weight and size, when it should collect, and an email the first time
+// the site ships with it
+export const delhiveryShipmentSchema = z.object({
+  weightKg: shipmentWeightKg,
+  lengthCm: zOptionalNonNegativeNumber,
+  widthCm: zOptionalNonNegativeNumber,
+  heightCm: zOptionalNonNegativeNumber,
+  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pickup date is required'),
+  pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pickup time is required'),
+  pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
+});
+
+export type DelhiveryShipmentFormData = z.infer<typeof delhiveryShipmentSchema>;
+
+export interface CreateOrderShipmentPayload {
+  accountId: string;
+  weightGrams: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
+  deliveryAddress?: OrderAddress;
+  // For a courier that must be asked to collect: the day and the time, on India's clock
+  pickupDate?: string;
+  pickupTime?: string;
+  // Needed the first time a courier registers the site as a pickup place
+  pickupEmail?: string;
+}
+
+// The Shadowfax form as the API takes it: the weight in grams, the address only when it was asked for
+export function toShadowfaxShipmentPayload(
+  accountId: string,
+  data: ShadowfaxShipmentFormData,
+): CreateOrderShipmentPayload {
+  return {
+    accountId,
+    weightGrams: Math.round(data.weightKg * 1000),
+    ...(data.askAddress ? { deliveryAddress: { ...data.deliveryAddress, country: 'IN' } } : {}),
+  };
+}
+
+// The Delhivery form as the API takes it: the weight in grams, sizes and the email only when given
+export function toDelhiveryShipmentPayload(
+  accountId: string,
+  data: DelhiveryShipmentFormData,
+): CreateOrderShipmentPayload {
+  const size = (value: number | undefined) => (value ? Math.round(value) : undefined);
+  return {
+    accountId,
+    weightGrams: Math.round(data.weightKg * 1000),
+    ...(size(data.lengthCm) ? { lengthCm: size(data.lengthCm) } : {}),
+    ...(size(data.widthCm) ? { widthCm: size(data.widthCm) } : {}),
+    ...(size(data.heightCm) ? { heightCm: size(data.heightCm) } : {}),
+    pickupDate: data.pickupDate,
+    pickupTime: data.pickupTime,
+    ...(data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
+  };
+}

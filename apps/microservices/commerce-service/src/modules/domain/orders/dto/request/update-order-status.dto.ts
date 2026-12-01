@@ -1,11 +1,20 @@
-import { IsNotEmpty, IsString, IsUUID } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsIn, IsNotEmpty, IsOptional, IsUUID, ValidateNested } from 'class-validator';
+import { type OrderStatus, orderStatusEnum } from '@/db/schema';
+import { DamagedOrderPickDto } from './damaged-order-pick.dto';
 
 export class UpdateOrderStatusDto {
   @IsUUID('7')
   @IsNotEmpty()
   id: string;
 
-  @IsString()
-  @IsNotEmpty()
-  status: string;
+  @IsIn(orderStatusEnum.enumValues)
+  status: OrderStatus;
+
+  // The unverified picks to write off as damaged when this change ends the order's packing; the rest are freed
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DamagedOrderPickDto)
+  damagedPicks?: DamagedOrderPickDto[];
 }

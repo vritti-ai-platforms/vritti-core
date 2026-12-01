@@ -68,6 +68,8 @@ import { UserRoleDomainModule } from './modules/domain/user-role/user-role.modul
 import { VerificationDomainModule } from './modules/domain/verification/verification.module';
 import { GiteaGatewayModule } from './modules/gitea-gateway/gitea-gateway.module';
 import { GiteaInternalModule } from './modules/gitea-gateway/internal/gitea-internal.module';
+import { LogisticsEventsModule } from './modules/logistics-gateway/events/logistics-events.module';
+import { LogisticsWebhookModule } from './modules/logistics-gateway/webhooks/logistics-webhook.module';
 import { CheckoutCallbackModule } from './modules/payments-gateway/checkout-callback/checkout-callback.module';
 import { PaymentsAppGatewayModule } from './modules/payments-gateway/payments-app-gateway.module';
 import { PaymentWebhookModule } from './modules/payments-gateway/webhooks/payment-webhook.module';
@@ -334,7 +336,7 @@ const graphqlBaseOptions = {
         purchasingOrgContextResolver: PurchasingOrgContextResolverService,
       ) => ({
         natsUrl: config.get<string>('NATS_URL'),
-        services: [{ name: 'commerce' }, { name: 'communications' }, { name: 'payments' }],
+        services: [{ name: 'commerce' }, { name: 'communications' }, { name: 'payments' }, { name: 'logistics' }],
         contextResolver: async (request) => {
           const auth = request.auth;
           // A cloud-signed call without an organization IS the platform scope: the send goes out with no RLS headers,
@@ -476,6 +478,9 @@ const graphqlBaseOptions = {
     WhatsappEmbeddedSignupBrokerModule,
     // Public payment-provider callbacks — unprefixed so the path matches the URL registered with the provider
     PaymentWebhookModule,
+    // Public logistics-provider callbacks — unprefixed for the same reason
+    LogisticsWebhookModule,
+    LogisticsEventsModule,
     // The hosted checkout callback an embedded gateway checkout posts its result to — unprefixed for the same reason
     CheckoutCallbackModule,
     // Forwards requests to the self-hosted Gitea instance over HTTP

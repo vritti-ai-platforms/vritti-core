@@ -8,6 +8,7 @@ export const LocationRoleValues = {
   STORAGE: 'STORAGE',
   RESERVED_STORAGE: 'RESERVED_STORAGE',
   ZONE: 'ZONE',
+  SHIPPING: 'SHIPPING',
 } as const;
 export type LocationRole = (typeof LocationRoleValues)[keyof typeof LocationRoleValues];
 
@@ -15,6 +16,7 @@ export const LocationRoleLabels: Record<LocationRole, string> = {
   STORAGE: 'Storage',
   RESERVED_STORAGE: 'Reserved Storage',
   ZONE: 'Zone',
+  SHIPPING: 'Shipping Area',
 };
 
 const locationRoleEnumValues = Object.values(LocationRoleValues) as [LocationRole, ...LocationRole[]];

@@ -1,4 +1,4 @@
-import type { OrderType } from '@/db/schema';
+import type { OrderAddress, OrderType } from '@/db/schema';
 
 // One line of a paid order, priced as the checkout froze it
 export interface PaidOrderLine {
@@ -17,7 +17,7 @@ export interface PaidOrderInput {
   type: OrderType;
   customerName: string | null;
   customerPhone: string | null;
-  deliveryAddress: string | null;
+  shipmentAddress: OrderAddress | null;
   notes: string | null;
   lines: PaidOrderLine[];
   checkoutId: string;

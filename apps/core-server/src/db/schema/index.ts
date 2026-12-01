@@ -22,6 +22,8 @@ export * from './site';
 export * from './purchasing-organization';
 export * from './purchasing-organization-site';
 export * from './bank-account';
+export * from './logistics-provider-account';
+export * from './logistics-provider-assignment';
 export * from './payment-gateway-config';
 export * from './payout-account';
 export * from './payout-channel';

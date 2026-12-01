@@ -1,0 +1,84 @@
+import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
+import type { ReleasedStock } from '@domain/order-allocations/services/order-allocations.service';
+import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repository';
+import { StockAdjustmentLineItemsDomainService } from '@domain/stock-adjustment-line-items/services/stock-adjustment-line-items.service';
+import { StockAdjustmentLinesDomainRepository } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
+import { StockAdjustmentLinesDomainService } from '@domain/stock-adjustment-lines/services/stock-adjustment-lines.service';
+import { StockAdjustmentsDomainRepository } from '@domain/stock-adjustments/repositories/stock-adjustments.repository';
+import { Injectable, Logger } from '@nestjs/common';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import Decimal from '@vritti/api-sdk/decimal';
+import { NotFoundException } from '@vritti/api-sdk/exceptions';
+import { SerialStatusValues, StockAdjustmentTypeValues } from '@/db/schema';
+import { StockAdjustmentsService } from '../../../stock-adjustments/root/services/stock-adjustments-root.service';
+
+// Stock an order gave up because it is damaged, with what staff noted about it
+export type DamagedStock = ReleasedStock & { note?: string };
+
+// Writes off stock an order gave up as damaged. The stock is already free again when it gets here, so it leaves the
+// shelf the way any damaged stock does: through a published Damage stock adjustment, one for each stock item, which
+// records the quantity, the lot and location it sat in and what it cost. A serial-numbered unit is then marked
+// damaged rather than consumed, so the unit itself says what became of it
+@Injectable()
+export class OrdersDamageService {
+  private readonly logger = new Logger(OrdersDamageService.name);
+
+  constructor(
+    private readonly database: PrimaryDatabaseService,
+    private readonly ordersRepository: OrdersDomainRepository,
+    private readonly quantsRepository: InventoryItemQuantsDomainRepository,
+    private readonly adjustmentsService: StockAdjustmentsService,
+    private readonly adjustmentsRepository: StockAdjustmentsDomainRepository,
+    private readonly linesService: StockAdjustmentLinesDomainService,
+    private readonly linesRepository: StockAdjustmentLinesDomainRepository,
+    private readonly lineItemsService: StockAdjustmentLineItemsDomainService,
+  ) {}
+
+  // Runs in the caller's transaction, so a write-off that fails takes the order's change back with it
+  async writeOff(orderId: string, stock: DamagedStock[], leCurrencyCode: string): Promise<void> {
+    if (stock.length === 0) return;
+    return this.database.runInTransaction(async () => {
+      const order = await this.ordersRepository.findById(orderId);
+      if (!order) throw new NotFoundException('Order not found.');
+
+      for (const inventoryItemId of new Set(stock.map((row) => row.inventoryItemId))) {
+        const ofItem = stock.filter((row) => row.inventoryItemId === inventoryItemId);
+        const notes = [...new Set(ofItem.flatMap((row) => (row.note ? [row.note] : [])))];
+        const created = await this.adjustmentsService.create({
+          inventoryItemId,
+          type: StockAdjustmentTypeValues.DAMAGE,
+          reason: [`Order ${order.orderNumber} — damaged while packing`, ...notes].join('. '),
+        });
+        const adjustment = await this.adjustmentsRepository.findByIdWithItem(created.data.id);
+        if (!adjustment) throw new NotFoundException('Stock adjustment not found.');
+
+        const serialIds: string[] = [];
+        for (const quantId of new Set(ofItem.map((row) => row.quantId))) {
+          const ofQuant = ofItem.filter((row) => row.quantId === quantId);
+          const quantity = ofQuant.reduce((total, row) => total.plus(row.quantity), new Decimal(0)).toNumber();
+          const line = await this.linesService.addChangeLine(adjustment, {
+            quantId,
+            uomId: adjustment.inventoryItemUomId,
+            uomQty: quantity,
+            primaryUomQty: quantity,
+          });
+          for (const row of ofQuant) {
+            if (!row.serialId) continue;
+            const unit = await this.quantsRepository.findSerialForUpdate(row.serialId);
+            if (!unit) throw new NotFoundException('Serial number not found.');
+            await this.lineItemsService.addLineItem(adjustment, line.id, { serialNumber: unit.serialNumber });
+            serialIds.push(unit.id);
+          }
+          await this.linesRepository.refreshIsBalanced(line.id, adjustment.inventoryItemTracking);
+        }
+
+        await this.adjustmentsService.publish(adjustment.id, leCurrencyCode);
+        // Publishing marks the units consumed, as it does for any stock leaving; these left because they are damaged
+        await this.quantsRepository.setSerialStatus(serialIds, SerialStatusValues.DAMAGED);
+        this.logger.log(
+          `Order ${order.orderNumber} — ${ofItem.length} damaged pick(s) written off as adjustment ${adjustment.code}`,
+        );
+      }
+    });
+  }
+}

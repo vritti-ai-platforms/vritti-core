@@ -1,0 +1,1 @@
+ALTER TYPE "commerce"."quant_item_status" ADD VALUE 'DAMAGED';

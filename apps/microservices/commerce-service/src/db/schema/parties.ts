@@ -65,7 +65,7 @@ export const partyAddresses = commerceSchema.table(
       .references(() => parties.id, { onDelete: 'cascade' }),
     line1: varchar('line1', { length: 255 }).notNull(),
     line2: varchar('line2', { length: 255 }),
-    city: varchar('city', { length: 120 }),
+    city: varchar('city', { length: 120 }).notNull(),
     region: varchar('region', { length: 120 }),
     postalCode: varchar('postal_code', { length: 20 }),
     countryCode: varchar('country_code', { length: 2 }).notNull(),

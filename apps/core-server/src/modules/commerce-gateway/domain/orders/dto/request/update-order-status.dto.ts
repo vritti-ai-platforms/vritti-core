@@ -1,13 +1,22 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsArray, IsIn, IsOptional, ValidateNested } from 'class-validator';
+import { ORDER_STATUSES, type OrderStatusValue } from '../../order-statuses';
+import { DamagedOrderPickDto } from './damaged-order-pick.dto';
 
 export class UpdateOrderStatusDto {
-  @ApiProperty({
-    description: 'Target order status',
-    example: 'ACCEPTED',
-    enum: ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'],
+  @ApiProperty({ description: 'Target order status', example: 'PACKING_IN_PROGRESS', enum: ORDER_STATUSES })
+  @IsIn(ORDER_STATUSES)
+  status: OrderStatusValue;
+
+  @ApiPropertyOptional({
+    description:
+      'The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock',
+    type: [DamagedOrderPickDto],
   })
-  @IsString()
-  @IsNotEmpty()
-  status: string;
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DamagedOrderPickDto)
+  damagedPicks?: DamagedOrderPickDto[];
 }

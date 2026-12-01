@@ -43,5 +43,7 @@ import { StockAdjustmentsRootController } from './root/stock-adjustments-root.co
     StockAdjustmentsLinesService,
     StockAdjustmentsLineItemsTransactionService,
   ],
+  // Orders write damaged stock off through a published adjustment
+  exports: [StockAdjustmentsService],
 })
 export class SiteStockAdjustmentsModule {}

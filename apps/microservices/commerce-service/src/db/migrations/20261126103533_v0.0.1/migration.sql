@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."order_item_quant_allocations" ADD COLUMN "verified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "commerce"."orders" ALTER COLUMN "status" SET DEFAULT 'UNFULFILLED'::"commerce"."order_status";

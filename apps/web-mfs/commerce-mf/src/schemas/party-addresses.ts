@@ -23,15 +23,38 @@ export const ADDRESS_FUNCTION_OPTIONS: PartyFunctionOption[] = ADDRESS_FUNCTIONS
   label: ADDRESS_FUNCTION_LABELS[value],
 }));
 
-export const addAddressSchema = z.object({
-  line1: z.string().min(1, 'Address line 1 is required').max(255, 'Address line 1 must be at most 255 characters'),
-  line2: z.string().max(255).optional(),
-  city: z.string().max(255).optional(),
-  region: z.string().max(255).optional(),
-  postalCode: z.string().max(20).optional(),
-  countryCode: z.string({ error: 'Select a country' }).length(2, 'Select a country'),
-  functions: z.array(partyFunctionAssignmentSchema),
-});
+interface AddressParts {
+  city?: string | null;
+  region?: string | null;
+  postalCode?: string | null;
+}
+
+// Flags what an address still lacks, each on its own field: every address has a city, and one in India a state and a
+// six-digit PIN code — what a courier needs to deliver to it. The server checks the same rule
+export function refineAddressParts(
+  address: AddressParts,
+  countryCode: string | null | undefined,
+  ctx: z.RefinementCtx,
+) {
+  if (!address.city?.trim()) ctx.addIssue({ code: 'custom', path: ['city'], message: 'City is required' });
+  if (countryCode !== 'IN') return;
+  if (!address.region?.trim()) ctx.addIssue({ code: 'custom', path: ['region'], message: 'State is required' });
+  if (!/^\d{6}$/.test(address.postalCode?.trim() ?? '')) {
+    ctx.addIssue({ code: 'custom', path: ['postalCode'], message: 'Enter a 6-digit PIN code' });
+  }
+}
+
+export const addAddressSchema = z
+  .object({
+    line1: z.string().min(1, 'Address line 1 is required').max(255, 'Address line 1 must be at most 255 characters'),
+    line2: z.string().max(255).optional(),
+    city: z.string().max(120, 'City must be at most 120 characters').optional(),
+    region: z.string().max(120, 'State must be at most 120 characters').optional(),
+    postalCode: z.string().max(20).optional(),
+    countryCode: z.string({ error: 'Select a country' }).length(2, 'Select a country'),
+    functions: z.array(partyFunctionAssignmentSchema),
+  })
+  .superRefine((data, ctx) => refineAddressParts(data, data.countryCode, ctx));
 
 export type AddAddressFormData = z.infer<typeof addAddressSchema>;
 

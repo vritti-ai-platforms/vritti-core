@@ -8,6 +8,7 @@ import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PartyFunctionTypeValues, partyAddresses } from '@/db/schema';
+import { assertAddressComplete } from '../address-rules';
 import { PartyAddressDto } from '../dto/entity/party-address.dto';
 import { AddPartyAddressDto } from '../dto/request/add-party-address.dto';
 import { UpdatePartyAddressDto } from '../dto/request/update-party-address.dto';
@@ -39,6 +40,7 @@ export class PartyAddressesDomainService {
   // Adds an address to a party.
   async add(partyId: string, data: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressDto>> {
     const { functions, ...address } = data;
+    assertAddressComplete(address);
     const isFirst = (await this.repository.countByParty(partyId)) === 0;
 
     const entity = await this.database.runInTransaction(async () => {
@@ -46,7 +48,8 @@ export class PartyAddressesDomainService {
         partyId,
         line1: address.line1,
         line2: address.line2,
-        city: address.city,
+        // Checked above: every address has a city
+        city: address.city as string,
         region: address.region,
         postalCode: address.postalCode,
         countryCode: address.countryCode,
@@ -72,6 +75,15 @@ export class PartyAddressesDomainService {
     if (!existing) throw new NotFoundException('Address not found.');
 
     const { functions, ...address } = data;
+    // The address as it will stand: what is being changed over what is saved
+    if (Object.keys(address).length > 0) {
+      assertAddressComplete({
+        city: address.city !== undefined ? address.city : existing.city,
+        region: address.region !== undefined ? address.region : existing.region,
+        postalCode: address.postalCode !== undefined ? address.postalCode : existing.postalCode,
+        countryCode: address.countryCode ?? existing.countryCode,
+      });
+    }
     await this.database.runInTransaction(async () => {
       if (Object.keys(address).length > 0) await this.repository.update(id, address);
       if (functions) {

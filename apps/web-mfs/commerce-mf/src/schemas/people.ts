@@ -1,5 +1,6 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
+import { refineAddressParts } from './party-addresses';
 import { identifierTypeSchema } from './party-identifiers';
 
 export const createPersonSchema = z
@@ -26,6 +27,8 @@ export const createPersonSchema = z
         message: 'Country is required when an address is entered',
       });
     }
+    // An address is optional here, but one that is entered is entered whole
+    if (data.line1) refineAddressParts(data, data.countryCode, ctx);
   });
 
 export const updatePersonSchema = z.object({

@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { CartItemDto, type CartItemRow } from '@domain/carts/dto/entity/cart.dto';
 import { CartsDomainService } from '@domain/carts/services/carts.service';
+import { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
 import type { CheckoutCustomerDto } from '@domain/orders/dto/entity/order-checkout.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { PartiesDomainRepository } from '@domain/parties/repositories/parties.repository';
+import { addressGaps } from '@domain/party-addresses/address-rules';
 import { PartyAddressesDomainRepository } from '@domain/party-addresses/repositories/party-addresses.repository';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -15,6 +17,7 @@ import {
   type Checkout,
   type CheckoutLine,
   CheckoutStatusValues,
+  type OrderAddress,
   OrderTypeValues,
   PartyCommunicationChannelValues,
   variantLabel,
@@ -53,6 +56,7 @@ export class CheckoutsDomainService {
     private readonly database: PrimaryDatabaseService,
     private readonly cartsService: CartsDomainService,
     private readonly ordersService: OrdersDomainService,
+    private readonly allocationsService: OrderAllocationsDomainService,
     private readonly partiesRepository: PartiesDomainRepository,
     private readonly addressesRepository: PartyAddressesDomainRepository,
     private readonly communicationsService: PartyCommunicationsDomainService,
@@ -185,9 +189,37 @@ export class CheckoutsDomainService {
     return { cancelled };
   }
 
-  // Records the captured payment and turns the checkout into one paid order per store, all in one transaction.
-  // Idempotent per payment intent
+  // Records the captured payment and turns the checkout into one paid order per store, all in one transaction, then
+  // sets stock aside for those orders. Idempotent per payment intent
   async complete(dto: CompleteCheckoutDto): Promise<CheckoutStatusDto> {
+    const status = await this.convert(dto);
+    await this.allocateOrders(status);
+    return status;
+  }
+
+  // Sets stock aside for each of the checkout's orders, under its own store and in its own transaction: the payment is
+  // already recorded, and a stock problem must not undo it. An order left without stock here has it set aside when
+  // staff start packing it
+  private async allocateOrders(status: CheckoutStatusDto): Promise<void> {
+    if (status.orders.length === 0) return;
+    const lines = await this.repository.findLines(status.checkoutId);
+    for (const order of status.orders) {
+      const store = lines.find((line) => line.siteId === order.siteId);
+      if (!store) continue;
+      try {
+        await this.database.runInTransaction(async () => {
+          await this.enterStore(store.siteId, store.legalEntityId);
+          await this.allocationsService.allocate(order.orderId);
+        });
+      } catch (error) {
+        this.logger.error(
+          `Checkout ${status.checkoutId} — no stock set aside for order ${order.orderNumber}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  private async convert(dto: CompleteCheckoutDto): Promise<CheckoutStatusDto> {
     return this.database.runInTransaction(async () => {
       const checkout = await this.repository.findByIdForUpdate(dto.checkoutId);
       if (!checkout) throw new NotFoundException('Checkout not found.');
@@ -251,17 +283,17 @@ export class CheckoutsDomainService {
 
       const lines = await this.repository.findLines(checkout.id);
       // The address as it stands now, read once for every store's order
-      const deliveryAddress = await this.deliveryAddressOf(checkout);
+      const shipmentAddress = await this.shipmentAddressOf(checkout);
       const orders: CheckoutOrderRefDto[] = [];
       for (const share of groupByStore(lines)) {
         await this.enterStore(share.siteId, share.legalEntityId);
         const order = await this.ordersService.createPaid({
           partyId: checkout.partyId,
           currencyCode: checkout.currencyCode,
-          type: deliveryAddress ? OrderTypeValues.DELIVERY : OrderTypeValues.TAKEAWAY,
+          type: shipmentAddress ? OrderTypeValues.DELIVERY : OrderTypeValues.TAKEAWAY,
           customerName: checkout.customerName,
           customerPhone: checkout.customerPhone,
-          deliveryAddress,
+          shipmentAddress,
           notes: null,
           lines: share.lines.map((line) => ({
             offeringId: line.offeringId,
@@ -423,18 +455,31 @@ export class CheckoutsDomainService {
         errors: [{ field: 'addressId', message: 'Address not found' }],
       });
     }
+    // An address saved before these were required may lack what a courier needs
+    if (addressGaps(address).length > 0) {
+      throw new BadRequestException({
+        label: 'Address Incomplete',
+        detail: 'Add the city, state and 6-digit PIN code to this address, then choose it again.',
+        errors: [{ field: 'addressId', message: 'Address incomplete' }],
+      });
+    }
   }
 
-  // The checkout's delivery address as one text, for the orders it becomes — the saved address as it stands now, even
-  // if the party has since retired it, since it is the one they chose. None when the checkout is for takeaway, or the
-  // address row is gone
-  private async deliveryAddressOf(checkout: Checkout): Promise<string | null> {
+  // The checkout's shipment address, for the orders it becomes — the saved address as it stands now, even if the party
+  // has since retired it, since it is the one they chose. None when the checkout is for takeaway, or the address row is
+  // gone
+  private async shipmentAddressOf(checkout: Checkout): Promise<OrderAddress | null> {
     if (!checkout.partyAddressId) return null;
     const address = await this.addressesRepository.findById(checkout.partyAddressId);
     if (!address) return null;
-    return [address.line1, address.line2, address.city, address.region, address.postalCode, address.countryCode]
-      .filter((part): part is string => Boolean(part))
-      .join(', ');
+    return {
+      line1: address.line1,
+      line2: address.line2,
+      city: address.city,
+      state: address.region,
+      pincode: address.postalCode,
+      country: address.countryCode,
+    };
   }
 }
 

@@ -1,7 +1,7 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
 import { Equals, IsArray, IsIn, IsOptional, IsUUID } from 'class-validator';
-import { StockStatusFilterValues } from '@/db/schema';
+import { type InventoryItemType, inventoryItemTypeEnum, StockStatusFilterValues } from '@/db/schema';
 
 export const InventoryItemSelectModeValues = {
   PLAIN: 'plain',
@@ -20,6 +20,13 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   notAtSiteId?: string;
+
+  // Only the items of one of these types
+  @IsOptional()
+  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
+  @IsArray()
+  @IsIn(inventoryItemTypeEnum.enumValues, { each: true })
+  types?: InventoryItemType[];
 }
 
 class SiteInventoryItemsSelectFiltersDto extends SelectOptionsQueryDto {

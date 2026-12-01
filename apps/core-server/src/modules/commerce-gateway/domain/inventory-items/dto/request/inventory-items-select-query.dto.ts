@@ -25,6 +25,16 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   notAtSiteId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Only the items of one of these types, e.g. PACKAGING (comma-separated)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
+  @IsArray()
+  @IsString({ each: true })
+  types?: string[];
 }
 
 class SiteInventoryItemsSelectFiltersDto extends SelectOptionsQueryDto {

@@ -1,19 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, ilike, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   type DisplayUnitRatios,
   displayUnitRatios,
   type InventoryItemQuant,
   type InventoryItemSerial,
+  type InventoryItemType,
+  type InventoryPickStrategy,
   type InventoryTracking,
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItemSerials,
   inventoryItems,
   inventoryStockLevels,
+  LocationRoleValues,
   locations,
+  type SerialStatus,
   SerialStatusValues,
   uom,
 } from '@/db/schema';
@@ -26,6 +30,30 @@ export type InventoryItemQuantWithRefs = InventoryItemQuant & {
   expiryDate: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
+
+// What picking needs to know of a stock item: its unit and the order its stock is taken in
+export interface PickItemRow {
+  inventoryItemId: string;
+  type: InventoryItemType;
+  uomSymbol: string | null;
+  pickStrategy: InventoryPickStrategy;
+  tracking: InventoryTracking;
+  // Grams per stock unit
+  weight: number | null;
+}
+
+// One quant an item can be picked from, with where it is and the lot it belongs to
+export interface PickQuantRow {
+  quantId: string;
+  inventoryItemId: string;
+  locationName: string | null;
+  locationPath: string | null;
+  lotNumber: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  reservedQuantity: number;
+  createdAt: Date;
+}
 
 export interface LocationItemRow {
   inventoryItemId: string;
@@ -194,6 +222,14 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return results[0] as InventoryItemQuant;
   }
 
+  // Moves how much of the quant is set aside for orders: up when stock is held, down when it is freed or leaves
+  async adjustReserved(id: string, delta: number): Promise<void> {
+    await this.db
+      .update(inventoryItemQuants)
+      .set({ reservedQuantity: sql`GREATEST(0, ${inventoryItemQuants.reservedQuantity} + ${delta}::decimal)` })
+      .where(eq(inventoryItemQuants.id, id));
+  }
+
   // Decrements quant_value by ROUND(unit_cost × qtyOut); clears it to 0 once quantity has reached 0 (read
   // post-decrement), absorbing the rounding residual on final depletion.
   async applyOutflowValue(quantId: string, qtyOut: number): Promise<InventoryItemQuant> {
@@ -360,6 +396,69 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return rows as InventoryItemSerial[];
   }
 
+  // How many units each quant still has free, for the quants of serial-tracked items
+  async countAvailableSerials(quantIds: string[]): Promise<Map<string, number>> {
+    if (quantIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ quantId: inventoryItemSerials.inventoryItemQuantId, count: sql<number>`count(*)`.mapWith(Number) })
+      .from(inventoryItemSerials)
+      .where(
+        and(
+          inArray(inventoryItemSerials.inventoryItemQuantId, quantIds),
+          eq(inventoryItemSerials.status, SerialStatusValues.AVAILABLE),
+        ),
+      )
+      .groupBy(inventoryItemSerials.inventoryItemQuantId);
+    return new Map(rows.flatMap((row) => (row.quantId ? [[row.quantId, row.count] as const] : [])));
+  }
+
+  // The free units of the given quants, lowest serial number first. `limit` and `lock` take that many of one quant and
+  // hold them for the caller's transaction
+  async findAvailableSerials(
+    quantIds: string[],
+    options: { limit?: number; lock?: boolean } = {},
+  ): Promise<InventoryItemSerial[]> {
+    if (quantIds.length === 0) return [];
+    const base = this.db
+      .select()
+      .from(inventoryItemSerials)
+      .where(
+        and(
+          inArray(inventoryItemSerials.inventoryItemQuantId, quantIds),
+          eq(inventoryItemSerials.status, SerialStatusValues.AVAILABLE),
+        ),
+      )
+      .orderBy(asc(inventoryItemSerials.serialNumber));
+    const limited = options.limit === undefined ? base : base.limit(options.limit);
+    return (await (options.lock ? limited.for('update') : limited)) as InventoryItemSerial[];
+  }
+
+  // One serial, held for the caller's transaction
+  async findSerialForUpdate(id: string): Promise<InventoryItemSerial | undefined> {
+    const rows = await this.db.select().from(inventoryItemSerials).where(eq(inventoryItemSerials.id, id)).for('update');
+    return rows[0] as InventoryItemSerial | undefined;
+  }
+
+  async setSerialStatus(ids: string[], status: SerialStatus): Promise<void> {
+    if (ids.length === 0) return;
+    await this.db.update(inventoryItemSerials).set({ status }).where(inArray(inventoryItemSerials.id, ids));
+  }
+
+  // Moves the units to another quant of their item, as their stock moves with them
+  async moveSerials(ids: string[], quantId: string): Promise<void> {
+    if (ids.length === 0) return;
+    await this.db
+      .update(inventoryItemSerials)
+      .set({ inventoryItemQuantId: quantId })
+      .where(inArray(inventoryItemSerials.id, ids));
+  }
+
+  // One quant, held for the caller's transaction
+  async findQuantForUpdate(id: string): Promise<InventoryItemQuant | undefined> {
+    const rows = await this.db.select().from(inventoryItemQuants).where(eq(inventoryItemQuants.id, id)).for('update');
+    return rows[0] as InventoryItemQuant | undefined;
+  }
+
   // Marks the given serials as CONSUMED (by id)
   async consumeQuantItems(quantItemIds: string[]): Promise<void> {
     if (quantItemIds.length === 0) return;
@@ -423,6 +522,53 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
 
     const hasMore = rows.length > options.limit;
     return { rows: hasMore ? rows.slice(0, options.limit) : rows, hasMore };
+  }
+
+  // The stock unit and pick strategy of each item
+  async findPickItems(inventoryItemIds: string[]): Promise<PickItemRow[]> {
+    if (inventoryItemIds.length === 0) return [];
+    return this.db
+      .select({
+        inventoryItemId: inventoryItems.id,
+        type: inventoryItems.type,
+        uomSymbol: uom.symbol,
+        pickStrategy: inventoryItems.pickStrategy,
+        tracking: inventoryItems.tracking,
+        weight: inventoryItems.weight,
+      })
+      .from(inventoryItems)
+      .leftJoin(uom, eq(inventoryItems.uomId, uom.id))
+      .where(inArray(inventoryItems.id, inventoryItemIds));
+  }
+
+  // Every quant of the items that still holds stock at the site in context, oldest first, with its location and lot.
+  // Stock in a shipping location is left out: it is packed for an order and waits for its courier. `lock` holds the quants for the caller's transaction, so two orders packed at once cannot take the same stock
+  async findPickQuants(inventoryItemIds: string[], lock = false): Promise<PickQuantRow[]> {
+    if (inventoryItemIds.length === 0) return [];
+    const query = this.db
+      .select({
+        quantId: inventoryItemQuants.id,
+        inventoryItemId: inventoryItemQuants.inventoryItemId,
+        locationName: locations.name,
+        locationPath: locations.pathBreadcrumb,
+        lotNumber: inventoryItemLots.lotNumber,
+        expiryDate: inventoryItemLots.expiryDate,
+        quantity: inventoryItemQuants.quantity,
+        reservedQuantity: inventoryItemQuants.reservedQuantity,
+        createdAt: inventoryItemQuants.createdAt,
+      })
+      .from(inventoryItemQuants)
+      .innerJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
+      .leftJoin(inventoryItemLots, eq(inventoryItemQuants.lotId, inventoryItemLots.id))
+      .where(
+        and(
+          inArray(inventoryItemQuants.inventoryItemId, inventoryItemIds),
+          gt(inventoryItemQuants.quantity, 0),
+          ne(locations.locationRole, LocationRoleValues.SHIPPING),
+        ),
+      )
+      .orderBy(asc(inventoryItemQuants.createdAt));
+    return lock ? query.for('update', { of: inventoryItemQuants }) : query;
   }
 
   // Groups a location's non-zero quants by inventory item: SUM(quantity), SUM(reserved), SUM(quant_value), COUNT(*) as

@@ -546,12 +546,14 @@ export class LocationsDomainService {
     STORAGE: 'Storage',
     RESERVED_STORAGE: 'Reserved Storage',
     ZONE: 'Zone',
+    SHIPPING: 'Shipping Area',
   };
 
   // Display order for role groups in select dropdowns.
   private static readonly LOCATION_ROLE_GROUP_ORDER: LocationRole[] = [
     LocationRoleValues.RESERVED_STORAGE,
     LocationRoleValues.STORAGE,
+    LocationRoleValues.SHIPPING,
     LocationRoleValues.ZONE,
   ];
 

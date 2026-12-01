@@ -1,0 +1,521 @@
+import { HttpException, Logger } from '@nestjs/common';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import type { ShipmentAddress } from '@/db/schema';
+import type { DelhiveryAuth, DelhiveryHttpService } from '@/providers/delhivery/services/delhivery-http.service';
+import {
+  type LogisticsProviderTransport,
+  type ProviderAccountMode,
+  type ProviderBooking,
+  type ProviderBookingInput,
+  ProviderCodeValues,
+  type ProviderEstimate,
+  type ProviderEstimateInput,
+  type ProviderShipmentUpdate,
+  type WebhookTestResult,
+} from '../provider-transport';
+import { clip, fingerprint, isRecord, parseJsonObject, readText } from '../webhook-payload';
+import { mapDelhiveryStatus, parseDelhiveryTime } from './delhivery-status';
+
+const API_TOKEN_FIELD = 'api_token';
+
+// The serviceability read the token is proved with: one pincode, at most one row
+const VERIFY_PINCODE = '110001';
+
+// The dummy shipment a webhook test books: one cheap prepaid parcel from a test warehouse to a customer, both in
+// pincodes Delhivery lists as serviceable on its test system
+const TEST_WAREHOUSE = {
+  name: 'Vritti Webhook Test',
+  phone: '9999999998',
+  address: 'Webhook test pickup, Sector 14',
+  city: 'Gurugram',
+  pin: '122001',
+  country: 'India',
+  return_address: 'Webhook test pickup, Sector 14',
+  return_city: 'Gurugram',
+  return_pin: '122001',
+  return_state: 'Haryana',
+  return_country: 'India',
+};
+const TEST_CUSTOMER = {
+  name: 'Webhook Test',
+  add: 'Webhook test delivery, Okhla',
+  pin: '110044',
+  city: 'New Delhi',
+  state: 'Delhi',
+  country: 'India',
+  phone: '9999999999',
+};
+
+// Delhivery takes a moment to finish creating a shipment, so the cancel is tried again this often and given up after
+// this many tries
+const TEST_CANCEL_RETRY_MS = 10_000;
+const TEST_CANCEL_ATTEMPTS = 6;
+
+// Delhivery answers a refused shipment with HTTP 200 and `success: false`, the reason in `rmk` or on the package
+interface DelhiveryCreateResponse {
+  success?: boolean;
+  rmk?: string;
+  packages?: { waybill?: string; status?: string; remarks?: unknown }[];
+}
+
+// What a cancel answers: `status` true once the parcel is cancelled, the reason in `remark` otherwise
+interface DelhiveryCancelResponse {
+  status?: boolean;
+  remark?: string;
+  error?: string;
+}
+
+// What registering a warehouse answers
+interface DelhiveryWarehouseResponse {
+  success?: boolean;
+  error?: string;
+}
+
+// What a pickup request answers: its id once taken, or the reason against the field it is about
+interface DelhiveryPickupResponse {
+  pickup_id?: number | string;
+  error?: unknown;
+  pickup_location?: unknown;
+  pr_exist?: unknown;
+  message?: unknown;
+}
+
+// Where anyone can follow a waybill
+const TRACKING_PAGE = 'https://www.delhivery.com/track-v2/package/';
+
+// One pincode of a serviceability read; a pincode Delhivery does not serve is left out of `delivery_codes`
+interface DelhiveryPincodeResponse {
+  delivery_codes?: { postal_code?: { pin?: number | string; pre_paid?: string; cod?: string } }[];
+}
+
+// What the shipping charge read answers for one parcel, in rupees
+interface DelhiveryChargeRow {
+  total_amount?: number | string;
+  tax_data?: Record<string, number | string>;
+}
+
+// Delhivery prices in rupees
+const RATE_CURRENCY = 'INR';
+
+// Delhivery's B2C API (one.delhivery.com/developer-portal), authenticated with the account's static API token
+export class DelhiveryTransport implements LogisticsProviderTransport {
+  readonly code = ProviderCodeValues.DELHIVERY;
+  readonly credentialFields = [API_TOKEN_FIELD] as const;
+
+  private readonly logger = new Logger(DelhiveryTransport.name);
+
+  constructor(private readonly http: DelhiveryHttpService) {}
+
+  // Proves the token works with a one-pincode serviceability read — Delhivery has no whoami, and this read is cheap,
+  // changes nothing, and is answered with 401 when the token is wrong or belongs to the other system
+  async verifyCredentials(credentials: Record<string, string>, mode: ProviderAccountMode): Promise<void> {
+    await this.http.get<unknown>(
+      this.auth(credentials, mode),
+      '/c/api/pin-codes/json/',
+      { filter_codes: VERIFY_PINCODE },
+      { credentialField: `credentials.${API_TOKEN_FIELD}` },
+    );
+    this.logger.log(`Credentials verified (${mode})`);
+  }
+
+  // Books a dummy shipment on the test system and cancels it as soon as Delhivery allows. Creating it is a status
+  // change (Manifested), which Delhivery pushes to the account's webhook once its team has switched the webhook on.
+  // The shipment ships from a test warehouse, registered first since Delhivery refuses one from an unknown warehouse.
+  // Never run on the live system, where it would be a real booking
+  async sendWebhookTest(credentials: Record<string, string>, mode: ProviderAccountMode): Promise<WebhookTestResult> {
+    if (mode !== 'TEST') {
+      throw new BadRequestException({
+        label: 'Test Accounts Only',
+        detail: "A webhook test books a shipment, so it only runs on Delhivery's test system.",
+      });
+    }
+    const auth = this.auth(credentials, mode);
+    await this.ensureTestWarehouse(auth);
+
+    const order = `VRITTI-WH-TEST-${Date.now()}`;
+    const created = await this.http.postForm<DelhiveryCreateResponse>(auth, '/api/cmu/create.json', {
+      shipments: [
+        {
+          ...TEST_CUSTOMER,
+          order,
+          payment_mode: 'Prepaid',
+          products_desc: 'Webhook test item',
+          hsn_code: '85183000',
+          cod_amount: '0',
+          total_amount: '100',
+          quantity: '1',
+          weight: '500',
+          shipment_width: '10',
+          shipment_height: '10',
+          shipment_length: '10',
+          shipping_mode: 'Surface',
+          seller_name: TEST_WAREHOUSE.name,
+          seller_add: TEST_WAREHOUSE.address,
+          seller_inv: `INV-${order}`,
+        },
+      ],
+      pickup_location: { name: TEST_WAREHOUSE.name },
+    });
+    const reference = created.packages?.[0]?.waybill;
+    if (!created.success || !reference) {
+      this.logger.warn(
+        `Webhook test booking refused :: ${JSON.stringify(created.rmk ?? created.packages?.[0]?.remarks ?? null)}`,
+      );
+      throw new BadRequestException({
+        label: 'Provider Rejected Request',
+        detail: 'Delhivery did not accept the test shipment, so no update was sent. Please try again.',
+      });
+    }
+
+    this.logger.log(`Webhook test shipment ${reference} booked`);
+    void this.cancelTestShipment(auth, reference);
+    return { reference };
+  }
+
+  // Books one forward parcel. Delhivery only takes a parcel from a pickup place it has on record, so the site is
+  // registered as a warehouse the first time Delhivery says it does not know it, and the booking is tried once more.
+  // Delhivery picks nothing up unasked, so a pickup is requested for the warehouse once the parcel is booked; a refused
+  // pickup request leaves the booking standing and is told in the remarks. Amounts go in rupees, the weight in grams
+  async bookShipment(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    shipment: ProviderBookingInput,
+  ): Promise<ProviderBooking> {
+    const auth = this.auth(credentials, mode);
+    const warehouse = warehouseName(shipment);
+
+    let created = await this.createOrder(auth, shipment, warehouse);
+    if (!created.success && isUnknownWarehouse(created)) {
+      await this.registerWarehouse(auth, shipment, warehouse);
+      created = await this.createOrder(auth, shipment, warehouse);
+    }
+
+    const booked = created.packages?.[0];
+    const awbNumber = booked?.waybill;
+    if (!created.success || !awbNumber) {
+      const reason = refusalOf(created);
+      this.logger.warn(`Booking ${shipment.reference} refused :: ${reason ?? 'no reason'}`);
+      throw new BadRequestException({
+        label: 'Booking Refused',
+        detail: reason ? `Delhivery refused the booking: ${reason}` : 'Delhivery refused the booking.',
+      });
+    }
+
+    this.logger.log(`Booked ${shipment.reference} as ${awbNumber} (${mode})`);
+    return {
+      awbNumber,
+      providerOrderId: null,
+      providerStatus: `UD:${booked.status ?? 'Manifested'}`,
+      labelUrl: null,
+      trackingUrl: `${TRACKING_PAGE}${encodeURIComponent(awbNumber)}`,
+      expectedDeliveryAt: null,
+      remarks: await this.requestPickup(auth, shipment, warehouse),
+    };
+  }
+
+  // Cancels a parcel. Delhivery takes a cancel while the parcel is manifested, in transit or pending
+  async cancelShipment(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumber: string,
+  ): Promise<void> {
+    const answer = await this.http.post<DelhiveryCancelResponse>(this.auth(credentials, mode), '/api/p/edit', {
+      waybill: awbNumber,
+      cancellation: 'true',
+    });
+    if (answer.status !== true) {
+      const reason = answer.remark ?? answer.error;
+      this.logger.warn(`Cancel of ${awbNumber} refused :: ${reason ?? 'no reason'}`);
+      throw new BadRequestException({
+        label: 'Cancel Refused',
+        detail: reason ? `Delhivery refused to cancel: ${reason}` : 'Delhivery refused to cancel the shipment.',
+      });
+    }
+    this.logger.log(`Cancelled ${awbNumber} (${mode})`);
+  }
+
+  // Sends the parcel's details to Delhivery, which answers with its waybill
+  private createOrder(
+    auth: DelhiveryAuth,
+    shipment: ProviderBookingInput,
+    warehouse: string,
+  ): Promise<DelhiveryCreateResponse> {
+    const isCod = shipment.paymentMode === 'COD';
+    const to = shipment.deliveryAddress;
+    const back = shipment.returnAddress;
+    const hsnCodes = [...new Set(shipment.items.map((item) => item.hsnCode).filter(Boolean))];
+    return this.http.postForm<DelhiveryCreateResponse>(auth, '/api/cmu/create.json', {
+      shipments: [
+        {
+          name: clean(to.name),
+          add: clean([to.line1, to.line2].filter(Boolean).join(', ')),
+          pin: to.pincode,
+          city: clean(to.city),
+          state: clean(to.state),
+          country: 'India',
+          phone: tenDigits(to.phone),
+          order: shipment.reference,
+          payment_mode: isCod ? 'COD' : 'Prepaid',
+          cod_amount: isCod ? toRupees(shipment.codAmount) : '0',
+          total_amount: toRupees(shipment.declaredValue),
+          products_desc: clip(clean(shipment.items.map((item) => item.name).join(', ')), 200),
+          quantity: String(shipment.items.reduce((sum, item) => sum + item.quantity, 0)),
+          weight: String(shipment.weightGrams),
+          ...(shipment.lengthCm ? { shipment_length: String(shipment.lengthCm) } : {}),
+          ...(shipment.widthCm ? { shipment_width: String(shipment.widthCm) } : {}),
+          ...(shipment.heightCm ? { shipment_height: String(shipment.heightCm) } : {}),
+          ...(hsnCodes.length > 0 ? { hsn_code: hsnCodes.join(',') } : {}),
+          shipping_mode: 'Surface',
+          seller_name: clean(shipment.pickupAddress.name),
+          seller_add: clean(oneLine(shipment.pickupAddress)),
+          seller_inv: shipment.invoiceNumber,
+          return_name: clean(back.name),
+          return_add: clean([back.line1, back.line2].filter(Boolean).join(', ')),
+          return_pin: back.pincode,
+          return_city: clean(back.city),
+          return_state: clean(back.state),
+          return_country: 'India',
+          return_phone: tenDigits(back.phone),
+        },
+      ],
+      pickup_location: { name: warehouse },
+    });
+  }
+
+  // Puts the site on record at Delhivery as a warehouse, which it needs a contact email for
+  private async registerWarehouse(
+    auth: DelhiveryAuth,
+    shipment: ProviderBookingInput,
+    warehouse: string,
+  ): Promise<void> {
+    if (!shipment.pickupEmail) {
+      throw new BadRequestException({
+        label: 'Pickup Email Needed',
+        detail:
+          'Delhivery does not know this site as a pickup place yet, and needs a contact email to register it. Enter one and book again.',
+        errors: [{ field: 'pickupEmail', message: 'Required the first time' }],
+      });
+    }
+    const from = shipment.pickupAddress;
+    const back = shipment.returnAddress;
+    const answer = await this.http.post<DelhiveryWarehouseResponse>(auth, '/api/backend/clientwarehouse/create/', {
+      name: warehouse,
+      registered_name: warehouse,
+      email: shipment.pickupEmail,
+      phone: tenDigits(from.phone),
+      address: clean([from.line1, from.line2].filter(Boolean).join(', ')),
+      city: clean(from.city),
+      pin: from.pincode,
+      country: 'India',
+      return_address: clean([back.line1, back.line2].filter(Boolean).join(', ')),
+      return_pin: back.pincode,
+      return_city: clean(back.city),
+      return_state: clean(back.state),
+      return_country: 'India',
+    });
+    if (answer.success === false) {
+      throw new BadRequestException({
+        label: 'Pickup Place Refused',
+        detail: answer.error
+          ? `Delhivery refused to register this site as a pickup place: ${answer.error}`
+          : 'Delhivery refused to register this site as a pickup place.',
+      });
+    }
+    this.logger.log(`Warehouse "${warehouse}" registered`);
+  }
+
+  // Asks Delhivery to collect from the warehouse at the time staff chose, and says how that went in words staff can
+  // act on. Never throws: the parcel is booked either way, and Delhivery refuses a second request for a warehouse while
+  // one is still open, which then covers this parcel too
+  private async requestPickup(auth: DelhiveryAuth, shipment: ProviderBookingInput, warehouse: string): Promise<string> {
+    if (!shipment.pickupDate || !shipment.pickupTime) {
+      return 'No pickup was requested. Ask Delhivery to collect the parcel.';
+    }
+    const when = `${shipment.pickupDate} ${shipment.pickupTime}`;
+    try {
+      const answer = await this.http.post<DelhiveryPickupResponse>(auth, '/fm/request/new/', {
+        pickup_date: shipment.pickupDate,
+        pickup_time: `${shipment.pickupTime}:00`,
+        pickup_location: warehouse,
+        expected_package_count: 1,
+      });
+      if (answer.pickup_id !== undefined) return `Pickup requested for ${when} (request ${answer.pickup_id}).`;
+      const reason = pickupRefusalOf(answer);
+      return `Delhivery did not take the pickup request for ${when}${reason ? `: ${reason}` : ''}. An open request for this site covers the parcel; otherwise ask Delhivery to collect it.`;
+    } catch (error) {
+      const reason = error instanceof HttpException ? error.message : null;
+      return `Delhivery did not take the pickup request for ${when}${reason ? `: ${reason}` : ''}. An open request for this site covers the parcel; otherwise ask Delhivery to collect it.`;
+    }
+  }
+
+  // Prices a parcel with Delhivery's shipping charge read, after a pincode read says it delivers there the way the
+  // order is paid. The read takes the weight in grams, surface mode, and answers the charge with its tax in rupees
+  async estimateCharge(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    parcel: ProviderEstimateInput,
+  ): Promise<ProviderEstimate> {
+    const auth = this.auth(credentials, mode);
+    const isCod = parcel.paymentMode === 'COD';
+    const [served, charges] = await Promise.all([
+      this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', { filter_codes: parcel.deliveryPincode }),
+      this.http.get<DelhiveryChargeRow[]>(auth, '/api/kinko/v1/invoice/charges/.json', {
+        md: 'S',
+        ss: 'Delivered',
+        o_pin: parcel.pickupPincode,
+        d_pin: parcel.deliveryPincode,
+        cgm: parcel.weightGrams,
+        pt: isCod ? 'COD' : 'Pre-paid',
+      }),
+    ]);
+
+    const pincode = served.delivery_codes?.[0]?.postal_code;
+    const carries = isCod ? pincode?.cod === 'Y' : pincode?.pre_paid === 'Y';
+    if (!carries) return { serviceable: false, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+
+    const row = Array.isArray(charges) ? charges[0] : undefined;
+    const total = Number(row?.total_amount);
+    if (row?.total_amount === undefined || !Number.isFinite(total) || total < 0) {
+      return { serviceable: true, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+    }
+    const tax = Object.values(row.tax_data ?? {}).reduce<number>((sum, part) => sum + (Number(part) || 0), 0);
+    return {
+      serviceable: true,
+      amount: Math.round(total * 100),
+      taxAmount: row.tax_data ? Math.round(tax * 100) : null,
+      currency: RATE_CURRENCY,
+    };
+  }
+
+  // Reads the one scan a status push reports. Delhivery's standard body is
+  // { Shipment: { AWB, Status: { Status, StatusType, StatusDateTime, StatusLocation, Instructions } } }; the status
+  // is kept with its type ("UD:In Transit"), since the same word means a forward or a returning parcel by its type.
+  // Delhivery does not sign a push. A scan is keyed by its time, so a repeat is stored once
+  parseWebhook(rawBody: string): ProviderShipmentUpdate[] {
+    const body = parseJsonObject(rawBody);
+    const shipment = body && isRecord(body.Shipment) ? body.Shipment : null;
+    const scan = shipment && isRecord(shipment.Status) ? shipment.Status : null;
+    if (!shipment || !scan) return [];
+
+    const awbNumber = readText(shipment, 'AWB');
+    const statusText = readText(scan, 'Status');
+    const statusType = readText(scan, 'StatusType');
+    if (!awbNumber || !statusText || !statusType) return [];
+
+    const providerStatus = `${statusType}:${statusText}`;
+    const time = readText(scan, 'StatusDateTime');
+    const occurredAt = time ? parseDelhiveryTime(time) : null;
+    const moment = occurredAt ? occurredAt.toISOString() : `${fingerprint(rawBody)}:${Date.now()}`;
+    return [
+      {
+        dedupeKey: clip(`${awbNumber}:${providerStatus}:${moment}`, 150) as string,
+        awbNumber: clip(awbNumber, 100) as string,
+        providerStatus: clip(providerStatus, 100) as string,
+        providerStatusText: clip(statusText, 200),
+        status: mapDelhiveryStatus(statusType, statusText),
+        remarks: readText(scan, 'Instructions'),
+        location: clip(readText(scan, 'StatusLocation'), 200),
+        occurredAt,
+        raw: body,
+      },
+    ];
+  }
+
+  // Registers the warehouse the dummy shipment ships from. Delhivery refuses a name it already holds, which is every
+  // test after the first, so a refusal here is only logged: a warehouse that is really missing fails the booking
+  private async ensureTestWarehouse(auth: DelhiveryAuth): Promise<void> {
+    try {
+      await this.http.post<unknown>(auth, '/api/backend/clientwarehouse/create/', TEST_WAREHOUSE);
+      this.logger.log('Webhook test warehouse registered');
+    } catch {
+      // The refusal is logged by the error mapper
+    }
+  }
+
+  // Cancels a webhook test's dummy shipment, trying again while Delhivery is still creating it. Runs detached from the
+  // request, so a failure is only logged: the shipment then stays open on the test system
+  private async cancelTestShipment(auth: DelhiveryAuth, reference: string): Promise<void> {
+    for (let attempt = 1; attempt <= TEST_CANCEL_ATTEMPTS; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, TEST_CANCEL_RETRY_MS));
+      try {
+        await this.http.post<unknown>(auth, '/api/p/edit', { waybill: reference, cancellation: 'true' });
+        this.logger.log(`Webhook test shipment ${reference} cancelled`);
+        return;
+      } catch {
+        // The refusal is logged by the error mapper; the next try follows
+      }
+    }
+    this.logger.warn(`Webhook test shipment ${reference} could not be cancelled and stays open on the test system`);
+  }
+
+  // Reads the token out of the credential set core decrypted for this one call
+  private auth(credentials: Record<string, string>, mode: ProviderAccountMode): DelhiveryAuth {
+    const apiToken = credentials[API_TOKEN_FIELD];
+    if (!apiToken) {
+      throw new BadRequestException({
+        label: 'Invalid Credentials',
+        detail: 'Delhivery needs an API token.',
+        errors: [{ field: `credentials.${API_TOKEN_FIELD}`, message: 'Required' }],
+      });
+    }
+    return { apiToken, mode };
+  }
+}
+
+// The name the site is on record under at Delhivery: its own name with the end of its id, so two sites of one name
+// stay apart. Delhivery matches the name letter for letter and takes no underscore in it
+function warehouseName(shipment: ProviderBookingInput): string {
+  const name = clean(shipment.pickupAddress.name).replace(/_/g, ' ').slice(0, 40).trim();
+  const tail = shipment.siteId ? shipment.siteId.replace(/-/g, '').slice(-6) : shipment.pickupAddress.pincode;
+  return `${name} ${tail}`;
+}
+
+// True when Delhivery refused the parcel because it has no warehouse of that name
+function isUnknownWarehouse(created: DelhiveryCreateResponse): boolean {
+  return /clientwarehouse matching|warehouse[^.]*(does not exist|doesn't exist|not found|mismatch)|invalid pickup location/i.test(
+    refusalOf(created) ?? '',
+  );
+}
+
+// Delhivery's own reason for a refused parcel, from the parcel when it names one, else from the answer as a whole
+function refusalOf(created: DelhiveryCreateResponse): string | null {
+  const remarks = created.packages?.[0]?.remarks;
+  const fromPackage = Array.isArray(remarks)
+    ? remarks.filter(Boolean).join('; ')
+    : typeof remarks === 'string'
+      ? remarks
+      : '';
+  return fromPackage || created.rmk || null;
+}
+
+// Delhivery's reason for a refused pickup request, whichever field it put it in
+function pickupRefusalOf(answer: DelhiveryPickupResponse): string | null {
+  for (const part of [answer.error, answer.pickup_location, answer.pr_exist, answer.message]) {
+    if (typeof part === 'string' && part) return part;
+    if (isRecord(part) && typeof part.message === 'string') return part.message;
+  }
+  return null;
+}
+
+// Delhivery's parser drops a body carrying any of & # % ; \\, so they are taken out of free text
+function clean(value: string): string {
+  return value
+    .replace(/[&#%;\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// An address on one line
+function oneLine(address: ShipmentAddress): string {
+  return [address.line1, address.line2, address.city, address.state, address.pincode].filter(Boolean).join(', ');
+}
+
+// A phone number as Delhivery takes it: its last ten digits
+function tenDigits(phone: string): string {
+  return phone.replace(/\D/g, '').slice(-10);
+}
+
+// Minor units (paise) as rupees
+function toRupees(minor: bigint): string {
+  return (Number(minor) / 100).toFixed(2);
+}
