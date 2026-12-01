@@ -1,5 +1,6 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
+import { refineAddressParts } from './party-addresses';
 import {
   type PartyFunctionAssignment,
   type PartyFunctionOption,
@@ -57,6 +58,8 @@ export const createCompanySchema = z
         message: 'Country is required when an address is entered',
       });
     }
+    // An address is optional here, but one that is entered is entered whole
+    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });
 
 export const updateCompanySchema = z
@@ -84,6 +87,8 @@ export const updateCompanySchema = z
         message: 'Country is required when an address is entered',
       });
     }
+    // An address is optional here, but one that is entered is entered whole
+    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });
 
 export const addCompanyPersonSchema = z.object({

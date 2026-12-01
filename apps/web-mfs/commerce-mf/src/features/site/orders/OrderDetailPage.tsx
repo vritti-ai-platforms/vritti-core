@@ -1,112 +1,97 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
-import { useConfirm, useSlugParams } from '@vritti/quantum-ui/hooks';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog, useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
-import { Tabs } from '@vritti/quantum-ui/Tabs';
-import { CheckCircle, ChefHat, PackageCheck, ThumbsUp, XCircle } from 'lucide-react';
-import { useCallback, useState } from 'react';
-import { useOrder, useOrderCounts, useUpdateOrderStatus } from '@/hooks/site/orders';
-import type { OrderStatus } from '@/schemas/orders';
+import { CreditCard, Eye } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useOrder } from '@/hooks/site/orders';
 import { OrderAttentionAlerts } from './components/OrderAttentionAlerts';
-import { ORDER_CHANNEL_LABELS, ORDER_STATUS, ORDER_TYPE_LABELS } from './components/order-labels';
-import { ItemsTab } from './tabs/ItemsTab';
-import { OverviewTab } from './tabs/OverviewTab';
-import { PaymentsTab } from './tabs/PaymentsTab';
+import { OrderDangerZone } from './components/OrderDangerZone';
+import { OrderHoldActions } from './components/OrderHoldActions';
+import { OrderStatusBadges } from './components/OrderStatusBadges';
+import { OrderStepBadge } from './components/OrderStepBadge';
+import { OrderStepBar } from './components/OrderStepBar';
+import { orderStatusStep } from './components/order-flow';
+import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
+import { OrderOverview } from './views/OrderOverview';
+import { OrderStepView } from './views/OrderStepView';
 
-const nextStatusActions: Partial<
-  Record<OrderStatus, { label: string; status: OrderStatus; icon: typeof CheckCircle }>
-> = {
-  PENDING: { label: 'Accept', status: 'ACCEPTED', icon: ThumbsUp },
-  ACCEPTED: { label: 'Start Preparing', status: 'PREPARING', icon: ChefHat },
-  PREPARING: { label: 'Mark Ready', status: 'READY', icon: PackageCheck },
-  READY: { label: 'Complete', status: 'COMPLETED', icon: CheckCircle },
-};
-
+// `…/orders/<number~id>` — an order's header, its statuses as steps and the view of the status looked at: the one it
+// is on by default; one behind it opens read-only
 export const OrderDetailPage = () => {
+  const fmt = useFormatters();
+  const navigate = useNavigate();
   const { id } = useSlugParams('orderSlug');
   const { data: order } = useOrder(id);
-  const { data: counts, isLoading: countsLoading } = useOrderCounts(id);
-  const [activeTab, setActiveTab] = useState('overview');
-  const statusMutation = useUpdateOrderStatus();
-  const confirm = useConfirm();
-
-  const handleStatusChange = useCallback(
-    async (nextStatus: OrderStatus, label: string) => {
-      const confirmed = await confirm({
-        title: `${label}?`,
-        description: `This will change the order status to "${ORDER_STATUS[nextStatus].label}".`,
-        confirmLabel: label,
-        variant: nextStatus === 'CANCELLED' ? 'destructive' : undefined,
-      });
-      if (confirmed) statusMutation.mutate({ id: order.id, status: nextStatus });
-    },
-    [order.id, confirm, statusMutation],
-  );
-
-  const badgeConfig = ORDER_STATUS[order.status];
-  const nextAction = nextStatusActions[order.status];
-  const canCancel = order.status !== 'CANCELLED' && order.status !== 'COMPLETED';
+  const infoDialog = useDialog();
+  const current = orderStatusStep(order);
+  // The step picked on the bar, dropped once the order moves on so the new step opens
+  const [selection, setSelection] = useState({ step: current, viewed: current });
+  const viewed = selection.step === current ? selection.viewed : current;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={order.orderNumber}
-        description={`${ORDER_TYPE_LABELS[order.type]} - ${ORDER_CHANNEL_LABELS[order.channel]}`}
+        titleSlot={
+          <div className="flex items-center gap-2">
+            <OrderStepBadge order={order} />
+            <OrderStatusBadges order={order} show={['payment']} />
+          </div>
+        }
+        description={[
+          ORDER_TYPE_LABELS[order.type],
+          ORDER_CHANNEL_LABELS[order.channel],
+          `Placed ${fmt.date(order.placedAt).primary}`,
+        ].join(' · ')}
         actions={
           <div className="flex items-center gap-2">
-            <Badge variant={badgeConfig.variant} className={badgeConfig.className}>
-              {badgeConfig.label}
-            </Badge>
-            {nextAction && (
-              <Button
-                size="sm"
-                permission={SITE_ORDERS.edit}
-                startAdornment={<nextAction.icon className="size-4" />}
-                onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
-              >
-                {nextAction.label}
-              </Button>
-            )}
-            {canCancel && (
-              <Button
-                variant="destructive"
-                size="sm"
-                permission={SITE_ORDERS.edit}
-                startAdornment={<XCircle className="size-4" />}
-                onClick={() => handleStatusChange('CANCELLED', 'Cancel Order')}
-              >
-                Cancel
-              </Button>
-            )}
+            <Button
+              size="sm"
+              variant="outline"
+              permission={SITE_ORDERS.view}
+              startAdornment={<Eye className="size-4" />}
+              onClick={infoDialog.open}
+            >
+              View
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              permission={SITE_ORDERS.payments.view}
+              startAdornment={<CreditCard className="size-4" />}
+              onClick={() => navigate('payments')}
+            >
+              Payments
+            </Button>
+            <OrderHoldActions order={order} />
           </div>
         }
       />
 
       <OrderAttentionAlerts order={order} />
 
-      <Tabs
-        tabs={[
-          { value: 'overview', label: 'Overview', content: <OverviewTab order={order} /> },
-          {
-            value: 'items',
-            label: 'Items',
-            count: counts?.itemCount,
-            countLoading: countsLoading,
-            content: <ItemsTab order={order} />,
-          },
-          {
-            value: 'payments',
-            label: 'Payments',
-            count: counts?.paymentCount,
-            countLoading: countsLoading,
-            permission: SITE_ORDERS.payments.view,
-            content: <PaymentsTab orderId={order.id} />,
-          },
-        ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
+      <OrderStepBar
+        order={order}
+        viewed={viewed}
+        onView={(status) => setSelection({ step: current, viewed: status })}
       />
+
+      <OrderStepView order={order} viewed={viewed} />
+
+      <OrderDangerZone order={order} />
+
+      <Dialog
+        handle={infoDialog}
+        icon={Eye}
+        title={order.orderNumber}
+        description="The order, its customer and how its total is made up."
+        className="max-w-4xl"
+      >
+        <OrderOverview order={order} />
+      </Dialog>
     </div>
   );
 };

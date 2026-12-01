@@ -13,6 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { OrderAddressDto } from './order-address.dto';
 
 export class CreateOrderItemDto {
   @ApiProperty({ description: 'Offering variant ID' })
@@ -67,11 +68,11 @@ export class CreateOrderDto {
   @MaxLength(20)
   customerPhone?: string | null;
 
-  @Trim()
-  @ApiPropertyOptional({ description: 'Delivery address (required for DELIVERY type)' })
+  @ApiPropertyOptional({ description: 'Shipment address (required for DELIVERY type)', type: OrderAddressDto })
   @IsOptional()
-  @IsString()
-  deliveryAddress?: string | null;
+  @ValidateNested()
+  @Type(() => OrderAddressDto)
+  shipmentAddress?: OrderAddressDto | null;
 
   @Trim()
   @ApiPropertyOptional({ description: 'Order notes' })

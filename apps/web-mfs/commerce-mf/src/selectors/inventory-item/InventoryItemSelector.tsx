@@ -12,6 +12,7 @@ import {
   InventoryItemPickerModeValues,
   type InventoryItemSelectSort,
   type InventoryItemSelectSource,
+  type InventoryItemType,
   type InventoryItemUnitFields,
   purchasableStatusFilterOptions,
   type SiteInventoryItemFields,
@@ -53,6 +54,8 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       mode?: typeof InventoryItemPickerModeValues.PLAIN;
       newForSupplierId?: string;
       notAtSiteId?: string;
+      // Only the items of these types, e.g. the packaging an order goes out in
+      types?: InventoryItemType[];
     })
   | (SelectorProps<
       SiteInventoryItemFields,
@@ -179,7 +182,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
       />
     );
   }
-  const { mode, newForSupplierId, notAtSiteId, fieldKeys, ...rest } = props;
+  const { mode, newForSupplierId, notAtSiteId, types, fieldKeys, ...rest } = props;
   return (
     <Select<
       InventoryItemUnitFields,
@@ -198,6 +201,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         mode: InventoryItemPickerModeValues.PLAIN,
         ...(newForSupplierId ? { excludeOnSupplierId: newForSupplierId } : {}),
         ...(notAtSiteId ? { notAtSiteId } : {}),
+        ...(types?.length ? { types: types.join(',') } : {}),
       }}
     />
   );

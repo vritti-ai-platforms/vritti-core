@@ -22,6 +22,8 @@ export interface SiteMetadata {
   address?: string;
   city?: string;
   state?: string;
+  // Six digits; a courier collecting from the site needs it
+  pincode?: string;
   country?: string;
   lat?: number;
   lng?: number;

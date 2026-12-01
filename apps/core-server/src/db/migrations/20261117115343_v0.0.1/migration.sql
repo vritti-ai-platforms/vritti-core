@@ -1,0 +1,3 @@
+ALTER TABLE "core"."logistics_provider_accounts" ADD COLUMN "webhook_token" varchar(64) DEFAULT replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') NOT NULL;--> statement-breakpoint
+ALTER TABLE "core"."logistics_provider_accounts" ADD COLUMN "webhook_verified_at" timestamp;--> statement-breakpoint
+ALTER TABLE "core"."logistics_provider_accounts" ADD COLUMN "last_webhook_at" timestamp;

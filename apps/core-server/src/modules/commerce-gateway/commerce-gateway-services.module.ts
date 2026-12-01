@@ -1,5 +1,7 @@
 import { AppDomainModule } from '@domain/app/app.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
+import { LogisticsProviderAccountDomainModule } from '@domain/logistics-provider-account/logistics-provider-account.module';
+import { LogisticsProviderAssignmentDomainModule } from '@domain/logistics-provider-assignment/logistics-provider-assignment.module';
 import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
 import { SiteDomainModule } from '@domain/site/site.module';
@@ -56,6 +58,7 @@ import { SiteInventoryItemPricesGatewayService } from './site-api/inventory-item
 import { SiteInventoryItemsGatewayService } from './site-api/inventory-items/services/inventory-items-gateway.service';
 import { LocationsGatewayService } from './site-api/locations/services/locations-gateway.service';
 import { SiteOfferingsGatewayService } from './site-api/offerings/services/offerings-gateway.service';
+import { OrderShipmentsGatewayService } from './site-api/orders/services/order-shipments-gateway.service';
 import { OrdersGatewayService } from './site-api/orders/services/orders-gateway.service';
 import { PosTerminalsGatewayService } from './site-api/pos-terminals/services/pos-terminals-gateway.service';
 import { PurchaseOrdersGatewayService } from './site-api/purchase-orders/services/purchase-orders-gateway.service';
@@ -92,6 +95,7 @@ const services = [
   LeCatalogsGatewayService,
   SiteCatalogsGatewayService,
   OrdersGatewayService,
+  OrderShipmentsGatewayService,
   PosTerminalsGatewayService,
   PurchaseOrdersGatewayService,
   LePurchaseOrdersGatewayService,
@@ -138,6 +142,8 @@ const services = [
     PayoutChannelDomainModule,
     PaymentGatewayConfigDomainModule,
     UserDomainModule,
+    LogisticsProviderAssignmentDomainModule,
+    LogisticsProviderAccountDomainModule,
   ],
   providers: services,
   exports: services,

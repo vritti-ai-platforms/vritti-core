@@ -24,6 +24,7 @@ import {
   displayUnitRatios,
   hasSupplierItem,
   type InventoryItem,
+  type InventoryItemType,
   inexactConversion,
   inventoryItemLedger,
   inventoryItemLocations,
@@ -78,6 +79,8 @@ type TableRow = InventoryItem & InventoryItemNames;
 export type InventoryItemSelectFilters = {
   excludeOnSupplierId?: string;
   notAtSiteId?: string;
+  // Only the items of one of these types, e.g. the packaging an order goes out in
+  types?: InventoryItemType[];
 };
 
 export type SiteInventoryItemSelectFilters = {
@@ -730,6 +733,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // carries
   private itemConditions(filters: InventoryItemSelectFilters): SQL[] {
     const conditions: SQL[] = [];
+    if (filters.types?.length) conditions.push(inArray(inventoryItems.type, filters.types));
     if (filters.notAtSiteId) {
       const atSite = this.db
         .select({ id: inventoryItemSites.id })

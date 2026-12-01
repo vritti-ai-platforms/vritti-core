@@ -8,7 +8,7 @@ export class LocationTreeResponseDto {
   @ApiProperty({ description: 'Location name' })
   name: string;
 
-  @ApiProperty({ description: 'Location role (ZONE / STORAGE / RESERVED_STORAGE)' })
+  @ApiProperty({ description: 'Location role (ZONE / STORAGE / RESERVED_STORAGE / SHIPPING)' })
   locationRole: string;
 
   @ApiProperty({ description: 'Storage type of the location; null when it has none', type: String, nullable: true })

@@ -1,4 +1,5 @@
-import type { Order, OrderItem } from '@/db/schema';
+import type { Order, OrderAddress, OrderItem } from '@/db/schema';
+import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
 
 export class OrderItemDto {
   id: string;
@@ -6,6 +7,10 @@ export class OrderItemDto {
   name: string;
   code: string | null;
   quantity: number;
+  // How many were handed over
+  fulfilledQuantity: number;
+  // How many of the ordered quantity have stock set aside for them
+  allocatedQuantity: number;
   unitPrice: string;
   taxRate: number;
   taxAmount: string;
@@ -19,6 +24,8 @@ export class OrderItemDto {
     dto.name = entity.name;
     dto.code = entity.code ?? null;
     dto.quantity = entity.quantity;
+    dto.fulfilledQuantity = entity.fulfilledQuantity;
+    dto.allocatedQuantity = entity.allocatedQuantity;
     dto.unitPrice = entity.unitPrice.toString();
     dto.taxRate = entity.taxRate;
     dto.taxAmount = entity.taxAmount.toString();
@@ -35,6 +42,14 @@ export class OrderDto {
   type: string;
   channel: string;
   status: string;
+  // Null for an order nobody ships
+  shipmentStatus: string | null;
+  paymentStatus: string;
+  onHold: boolean;
+  // Where the order stands on its way to the customer, read from its order and shipment status together
+  step: OrderStep;
+  // What staff can do to it now
+  availableActions: OrderAction[];
   customerName: string | null;
   customerPhone: string | null;
   subtotal: string;
@@ -57,6 +72,11 @@ export class OrderDto {
     dto.type = entity.type;
     dto.channel = entity.channel;
     dto.status = entity.status;
+    dto.shipmentStatus = entity.shipmentStatus ?? null;
+    dto.paymentStatus = entity.paymentStatus;
+    dto.onHold = entity.onHold;
+    dto.step = orderStep(entity);
+    dto.availableActions = orderActions(entity);
     dto.customerName = entity.customerName ?? null;
     dto.customerPhone = entity.customerPhone ?? null;
     dto.subtotal = entity.subtotal.toString();
@@ -75,12 +95,15 @@ export class OrderDto {
 }
 
 export class OrderDetailDto extends OrderDto {
-  deliveryAddress: string | null;
+  shipmentAddress: OrderAddress | null;
   notes: string | null;
-  confirmedAt: string | null;
-  readyAt: string | null;
+  holdReason: string | null;
+  fulfilledAt: string | null;
+  deliveredAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
+  // True when the customer cancelled it, false when staff did; null on an order nobody cancelled
+  cancelledByCustomer: boolean | null;
   partyId: string | null;
   paymentIntentId: string | null;
   // The checkout it was paid through, whose payments the order's payments tab lists
@@ -90,12 +113,14 @@ export class OrderDetailDto extends OrderDto {
   static fromDetail(entity: Order, items: OrderItemDto[]): OrderDetailDto {
     const dto = new OrderDetailDto();
     Object.assign(dto, OrderDto.from(entity));
-    dto.deliveryAddress = entity.deliveryAddress ?? null;
+    dto.shipmentAddress = entity.shipmentAddress ?? null;
     dto.notes = entity.notes ?? null;
-    dto.confirmedAt = entity.confirmedAt?.toISOString() ?? null;
-    dto.readyAt = entity.readyAt?.toISOString() ?? null;
+    dto.holdReason = entity.holdReason ?? null;
+    dto.fulfilledAt = entity.fulfilledAt?.toISOString() ?? null;
+    dto.deliveredAt = entity.deliveredAt?.toISOString() ?? null;
     dto.completedAt = entity.completedAt?.toISOString() ?? null;
     dto.cancelledAt = entity.cancelledAt?.toISOString() ?? null;
+    dto.cancelledByCustomer = entity.cancelledByCustomer ?? null;
     dto.partyId = entity.partyId ?? null;
     dto.paymentIntentId = entity.paymentIntentId ?? null;
     dto.checkoutId = entity.checkoutId ?? null;

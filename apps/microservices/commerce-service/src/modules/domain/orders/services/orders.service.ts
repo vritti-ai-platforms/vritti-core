@@ -3,14 +3,19 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, desc } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  type NewOrder,
   type Order,
+  OrderPaymentStatusValues,
+  type OrderShipmentStatus,
+  OrderShipmentStatusValues,
   type OrderSource,
   OrderSourceValues,
   type OrderStatus,
   OrderStatusValues,
   type OrderType,
+  OrderTypeValues,
   orders,
   variantLabel,
 } from '@/db/schema';
@@ -18,7 +23,18 @@ import { OrderDetailDto, OrderDto, OrderItemDto } from '../dto/entity/order.dto'
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import type { CreateOrderDto, CreateOrderItemDto } from '../dto/request/create-order.dto';
 import type { PaidOrderInput } from '../dto/request/paid-order-input.dto';
-import type { UpdateOrderStatusDto } from '../dto/request/update-order-status.dto';
+import { isOpenToStaff } from '../order-flow';
+import {
+  BEFORE_FULFILLMENT_STATUSES,
+  CANCELLED_STATUSES,
+  COURIER_DRIVEN_STATUSES,
+  COURIER_REPORTED_STATUSES,
+  HOLDABLE_STATUSES,
+  ORDER_STATUS_TRANSITIONS,
+  SHIPMENT_ORDER_EFFECT,
+  SHIPMENT_REQUIRES_ORDER,
+  SHIPMENT_STATUS_TRANSITIONS,
+} from '../order-transitions';
 import { OrdersDomainRepository } from '../repositories/orders.repository';
 
 @Injectable()
@@ -28,18 +44,10 @@ export class OrdersDomainService {
   private static readonly FIELD_MAP: FieldMap = {
     orderNumber: { column: orders.orderNumber, type: 'string' },
     status: { column: orders.status, type: 'string' },
+    shipmentStatus: { column: orders.shipmentStatus, type: 'string' },
+    paymentStatus: { column: orders.paymentStatus, type: 'string' },
     channel: { column: orders.channel, type: 'string' },
     type: { column: orders.type, type: 'string' },
-  };
-
-  // Valid status transitions: current status -> allowed next statuses
-  private static readonly STATUS_TRANSITIONS: Record<string, string[]> = {
-    [OrderStatusValues.PENDING]: [OrderStatusValues.ACCEPTED, OrderStatusValues.CANCELLED],
-    [OrderStatusValues.ACCEPTED]: [OrderStatusValues.PREPARING, OrderStatusValues.CANCELLED],
-    [OrderStatusValues.PREPARING]: [OrderStatusValues.READY, OrderStatusValues.CANCELLED],
-    [OrderStatusValues.READY]: [OrderStatusValues.COMPLETED, OrderStatusValues.CANCELLED],
-    [OrderStatusValues.COMPLETED]: [],
-    [OrderStatusValues.CANCELLED]: [],
   };
 
   constructor(private readonly repository: OrdersDomainRepository) {}
@@ -61,10 +69,15 @@ export class OrdersDomainService {
       orderNumber,
       type: data.type as OrderType,
       channel: data.channel as OrderSource,
+      shipmentStatus: initialShipmentStatus(data.type as OrderType),
+      // Staff place it without a payment recorded against it
+      paymentStatus: OrderPaymentStatusValues.COD,
       customerId: data.customerId,
       customerName: data.customerName,
       customerPhone: data.customerPhone,
-      deliveryAddress: data.deliveryAddress,
+      // A plain copy: the validated input is a class instance
+      shipmentAddress: data.shipmentAddress ? { ...data.shipmentAddress } : null,
+      shipmentPincode: data.shipmentAddress?.pincode ?? null,
       notes: data.notes,
       currencyCode,
       subtotal: toMinorBigInt(subtotal),
@@ -108,11 +121,14 @@ export class OrdersDomainService {
         orderNumber,
         type: input.type,
         channel: OrderSourceValues.ONLINE,
-        status: OrderStatusValues.PENDING,
+        status: OrderStatusValues.UNFULFILLED,
+        shipmentStatus: initialShipmentStatus(input.type),
+        paymentStatus: OrderPaymentStatusValues.PAID,
         partyId: input.partyId,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
-        deliveryAddress: input.deliveryAddress,
+        shipmentAddress: input.shipmentAddress,
+        shipmentPincode: input.shipmentAddress?.pincode ?? null,
         notes: input.notes,
         checkoutId: input.checkoutId,
         currencyCode: input.currencyCode,
@@ -152,36 +168,187 @@ export class OrdersDomainService {
     return entity;
   }
 
-  // Transitions order to a new status with validation
-  async updateStatus(id: string, data: Omit<UpdateOrderStatusDto, 'id'>): Promise<OrderDto> {
+  // Moves the order to a status staff may set by hand. A paused order only takes a cancellation, and on a shipped
+  // order the hand-over and the delivery are the courier's to report through the shipment status
+  async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
+    const existing = await this.requireOrder(id);
+    if (existing.onHold && !CANCELLED_STATUSES.includes(status)) throw onHold();
+
+    if (!ORDER_STATUS_TRANSITIONS[existing.status].includes(status)) {
+      throw new BadRequestException({
+        label: 'Status Change Not Allowed',
+        detail: `An order that is ${existing.status} cannot be moved to ${status}.`,
+      });
+    }
+    if (existing.shipmentStatus && COURIER_DRIVEN_STATUSES.includes(status)) {
+      throw new BadRequestException({
+        label: 'Set By The Delivery',
+        detail: 'This order is shipped. Update its shipment status and the order follows it.',
+      });
+    }
+
+    if (existing.shipmentStatus && !isOpenToStaff(status, existing.shipmentStatus)) {
+      throw new BadRequestException({
+        label: 'Status Change Not Allowed',
+        detail:
+          status === OrderStatusValues.CANCELLED_AFTER_FULFILLMENT
+            ? 'This order has been delivered. Start a return instead of cancelling it.'
+            : 'A return can start only after the order has been delivered.',
+      });
+    }
+
+    const patch = this.statusPatch(existing, await this.resolveHandOver(existing.id, status));
+    // Cancelling the order cancels a shipment the courier never collected
+    if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT && existing.shipmentStatus) {
+      patch.shipmentStatus = OrderShipmentStatusValues.CANCELLED;
+    }
+    const entity = await this.repository.update(existing.id, patch);
+    this.logger.log(`Order ${entity.orderNumber} status ${existing.status} -> ${entity.status}`);
+    return OrderDto.from(entity);
+  }
+
+  // Moves the shipment to its next shipment status, and the order with it where the status says so — in transit
+  // fulfils it, delivered delivers it, a return to origin returns it
+  async updateShipmentStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<OrderDto> {
+    const existing = await this.requireOrder(id);
+    if (!existing.shipmentStatus) {
+      throw new BadRequestException({
+        label: 'Not A Delivery Order',
+        detail: 'This order is not shipped, so it has no shipment status. Change the order status instead.',
+      });
+    }
+    if (existing.onHold && shipmentStatus !== OrderShipmentStatusValues.CANCELLED) throw onHold();
+
+    if (!SHIPMENT_STATUS_TRANSITIONS[existing.shipmentStatus].includes(shipmentStatus)) {
+      throw new BadRequestException({
+        label: 'Status Change Not Allowed',
+        detail: `A shipment that is ${existing.shipmentStatus} cannot be moved to ${shipmentStatus}.`,
+      });
+    }
+    const requiredStatus = SHIPMENT_REQUIRES_ORDER[shipmentStatus];
+    if (requiredStatus && existing.status !== requiredStatus) {
+      throw new BadRequestException({
+        label: 'Order Not Ready',
+        detail: `The order must be ${requiredStatus} before its shipment can be moved to ${shipmentStatus}.`,
+      });
+    }
+
+    const effect = SHIPMENT_ORDER_EFFECT[shipmentStatus];
+    const patch: Partial<NewOrder> =
+      effect?.from.includes(existing.status) === true
+        ? this.statusPatch(existing, await this.resolveHandOver(existing.id, effect.to))
+        : {};
+    patch.shipmentStatus = shipmentStatus;
+    if (shipmentStatus === OrderShipmentStatusValues.DELIVERED) Object.assign(patch, this.deliveredPatch(existing));
+
+    const entity = await this.repository.update(existing.id, patch);
+    this.logger.log(
+      `Order ${entity.orderNumber} delivery ${existing.shipmentStatus} -> ${shipmentStatus} (order ${entity.status})`,
+    );
+    return OrderDto.from(entity);
+  }
+
+  // Sets the shipment status to what the courier reports, whichever status the order's shipment stood on: a courier
+  // may skip a step, and its word is taken as it comes. The first report that it has the parcel fulfils an order
+  // still waiting in the store, and a delivery delivers it. Null when there is nothing to do: the status is not
+  // one a courier reports, the order is not shipped or waits for no courier, or it already stands there
+  async applyCourierStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<OrderDto | null> {
+    const existing = await this.requireOrder(id);
+    if (!COURIER_REPORTED_STATUSES.includes(shipmentStatus)) return null;
+    if (
+      !existing.shipmentStatus ||
+      existing.shipmentStatus === OrderShipmentStatusValues.NOT_SHIPPED ||
+      existing.shipmentStatus === OrderShipmentStatusValues.CANCELLED ||
+      existing.shipmentStatus === shipmentStatus
+    ) {
+      return null;
+    }
+
+    const patch: Partial<NewOrder> = BEFORE_FULFILLMENT_STATUSES.includes(existing.status)
+      ? this.statusPatch(existing, await this.resolveHandOver(existing.id, OrderStatusValues.FULFILLED))
+      : {};
+    patch.shipmentStatus = shipmentStatus;
+    if (shipmentStatus === OrderShipmentStatusValues.DELIVERED && !existing.deliveredAt) {
+      Object.assign(patch, this.deliveredPatch(existing));
+    }
+
+    const entity = await this.repository.update(existing.id, patch);
+    this.logger.log(
+      `Order ${entity.orderNumber} shipment ${existing.shipmentStatus} -> ${shipmentStatus} by courier (order ${entity.status})`,
+    );
+    return OrderDto.from(entity);
+  }
+
+  // Pauses an order that still waits or is being packed; nothing moves until the hold is lifted
+  async hold(id: string, reason: string): Promise<OrderDto> {
+    const existing = await this.requireOrder(id);
+    if (existing.onHold) {
+      throw new ConflictException({ label: 'Already On Hold', detail: 'This order is already on hold.' });
+    }
+    if (!HOLDABLE_STATUSES.includes(existing.status)) {
+      throw new BadRequestException({
+        label: 'Cannot Hold Order',
+        detail: 'Only an order that has not been handed over can be put on hold.',
+      });
+    }
+    const entity = await this.repository.update(id, { onHold: true, holdReason: reason });
+    this.logger.log(`Order ${entity.orderNumber} put on hold`);
+    return OrderDto.from(entity);
+  }
+
+  // Lifts the hold; the order carries on from the status it was paused at
+  async releaseHold(id: string): Promise<OrderDto> {
+    const existing = await this.requireOrder(id);
+    if (!existing.onHold) {
+      throw new ConflictException({ label: 'Not On Hold', detail: 'This order is not on hold.' });
+    }
+    const entity = await this.repository.update(id, { onHold: false, holdReason: null });
+    this.logger.log(`Order ${entity.orderNumber} hold lifted`);
+    return OrderDto.from(entity);
+  }
+
+  private async requireOrder(id: string): Promise<Order> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Order not found.');
+    return existing;
+  }
 
-    const allowedNext = OrdersDomainService.STATUS_TRANSITIONS[existing.status] ?? [];
-    if (!allowedNext.includes(data.status)) {
-      throw new BadRequestException(`Cannot transition from ${existing.status} to ${data.status}.`);
-    }
+  // A hand-over that leaves part of a line behind — stock ran short when it was packed — makes the order partially
+  // fulfilled. Any other status passes through unchanged
+  private async resolveHandOver(orderId: string, status: OrderStatus): Promise<OrderStatus> {
+    if (status !== OrderStatusValues.FULFILLED) return status;
+    const items = await this.repository.findItemsByOrderId(orderId);
+    return items.some((item) => item.fulfilledQuantity < item.quantity)
+      ? OrderStatusValues.PARTIALLY_FULFILLED
+      : OrderStatusValues.FULFILLED;
+  }
 
-    const updatePayload: Record<string, unknown> = {
-      status: data.status as OrderStatus,
-    };
-
-    // Set the appropriate timestamp based on the new status
+  // What reaching a status writes besides the status itself: the moment it happened, and on a cancelled order who
+  // cancelled it and the end of its hold. Only staff move an order here, so a cancellation is theirs
+  private statusPatch(order: Order, status: OrderStatus): Partial<NewOrder> {
     const now = new Date();
-    if (data.status === OrderStatusValues.ACCEPTED) {
-      updatePayload.confirmedAt = now;
-    } else if (data.status === OrderStatusValues.READY) {
-      updatePayload.readyAt = now;
-    } else if (data.status === OrderStatusValues.COMPLETED) {
-      updatePayload.completedAt = now;
-      // TODO: Create RECEIVABLE invoice when invoice module integration is ready
-    } else if (data.status === OrderStatusValues.CANCELLED) {
-      updatePayload.cancelledAt = now;
+    const patch: Partial<NewOrder> = { status };
+    if (isHandedOver(status)) {
+      patch.fulfilledAt = now;
+      // An order nobody ships reaches its customer as it is handed over
+      if (!order.shipmentStatus) Object.assign(patch, this.deliveredPatch(order));
+    } else if (CANCELLED_STATUSES.includes(status)) {
+      patch.cancelledAt = now;
+      patch.cancelledByCustomer = false;
+      patch.onHold = false;
     }
+    return patch;
+  }
 
-    const entity = await this.repository.update(id, updatePayload);
-    this.logger.log(`Updated order status: ${entity.orderNumber} -> ${data.status}`);
-    return OrderDto.from(entity);
+  // What the customer having the goods writes: the moment, and the money collected at the door
+  private deliveredPatch(order: Order): Partial<NewOrder> {
+    const patch: Partial<NewOrder> = { deliveredAt: new Date() };
+    if (order.paymentStatus === OrderPaymentStatusValues.COD) {
+      patch.paymentStatus = OrderPaymentStatusValues.COD_PAID;
+    } else if (order.paymentStatus === OrderPaymentStatusValues.PARTIALLY_PAID) {
+      patch.paymentStatus = OrderPaymentStatusValues.PAID;
+    }
+    return patch;
   }
 
   // Returns order detail with items
@@ -286,4 +453,20 @@ export class OrdersDomainService {
 
 function toMinorBigInt(value: Decimal): bigint {
   return BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+}
+
+// A delivery order starts with its shipment not yet handed to a courier; any other order has no shipment
+function initialShipmentStatus(type: OrderType): OrderShipmentStatus | null {
+  return type === OrderTypeValues.DELIVERY ? OrderShipmentStatusValues.NOT_SHIPPED : null;
+}
+
+function onHold(): ConflictException {
+  return new ConflictException({
+    label: 'Order On Hold',
+    detail: 'This order is on hold. Lift the hold before changing it.',
+  });
+}
+
+function isHandedOver(status: OrderStatus): boolean {
+  return status === OrderStatusValues.FULFILLED || status === OrderStatusValues.PARTIALLY_FULFILLED;
 }

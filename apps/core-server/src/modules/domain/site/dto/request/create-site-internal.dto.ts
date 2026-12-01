@@ -49,7 +49,7 @@ export class CreateSiteInternalDto {
   registrationId?: string;
 
   @ApiPropertyOptional({
-    description: 'Site metadata (address, city, state, country, phone, etc.)',
+    description: 'Site metadata (address, city, state, pincode, country, phone, etc.)',
     example: { city: 'Mysore' },
   })
   @IsOptional()

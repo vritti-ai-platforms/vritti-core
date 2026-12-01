@@ -21,7 +21,9 @@ import { useNavigate } from 'react-router-dom';
 import { ORDERS_TABLE_KEY, useOrdersTable } from '@/hooks/site/orders';
 import type { OrderData } from '@/schemas/orders';
 import { OrderAmount } from './components/OrderAmount';
-import { ORDER_CHANNEL_LABELS, ORDER_STATUS, ORDER_TYPE_LABELS } from './components/order-labels';
+import { OrderStatusBadges } from './components/OrderStatusBadges';
+import { OrderStepBadge } from './components/OrderStepBadge';
+import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
 import { CreateOrderDialog } from './forms/CreateOrderDialog';
 
 export const OrdersPage = () => {
@@ -49,24 +51,15 @@ export const OrdersPage = () => {
         cell: ({ row }) => ORDER_CHANNEL_LABELS[row.original.channel],
       },
       {
-        accessorKey: 'status',
-        header: 'Status',
-        cell: ({ row }) => {
-          const config = ORDER_STATUS[row.original.status];
-          return (
-            <div className="flex items-center gap-1.5">
-              <Badge variant={config.variant} className={config.className}>
-                {config.label}
-              </Badge>
-              {/* Paid after it was cancelled: staff check with the shopper before preparing it */}
-              {row.original.needsReview && (
-                <Badge variant="secondary" className="bg-warning/15 text-warning">
-                  Review
-                </Badge>
-              )}
-            </div>
-          );
-        },
+        id: 'step',
+        header: 'Progress',
+        cell: ({ row }) => <OrderStepBadge order={row.original} />,
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'paymentStatus',
+        header: 'Payment',
+        cell: ({ row }) => <OrderStatusBadges order={row.original} show={['payment']} />,
       },
       {
         accessorKey: 'customerName',

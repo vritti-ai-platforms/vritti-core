@@ -9775,6 +9775,753 @@
         ]
       }
     },
+    "/logistics-provider-accounts/internal": {
+      "get": {
+        "description": "Every account the organization holds at a logistics provider, without its credentials.",
+        "operationId": "LogisticsProviderAccountInternalController_list",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogisticsProviderAccountDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "List the organization's logistics provider accounts",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      },
+      "post": {
+        "description": "Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label.",
+        "operationId": "LogisticsProviderAccountInternalController_create",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLogisticsProviderAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported provider, wrong credential fields or credentials the provider rejects."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "409": {
+            "description": "The provider already has an account with this label."
+          }
+        },
+        "summary": "Add a logistics provider account",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-accounts/internal/table": {
+      "post": {
+        "description": "Resolves one page of the organization's logistics provider accounts from the page request (filters, search, sort, pagination) cloud sends for the view state it holds. Credentials are never included.",
+        "operationId": "LogisticsProviderAccountInternalController_findForTable",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InternalTablePageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logistics provider accounts page retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogisticsProviderAccountsPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid table page request."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "Logistics provider accounts table",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-accounts/internal/{id}": {
+      "patch": {
+        "description": "Changes the label, mode, credentials or webhook secret; the provider is fixed. New credentials or a new mode are checked with the provider first.",
+        "operationId": "LogisticsProviderAccountInternalController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLogisticsProviderAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong credential fields or credentials the provider rejects."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider account not found."
+          },
+          "409": {
+            "description": "The provider already has an account with this label."
+          }
+        },
+        "summary": "Change a logistics provider account",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      },
+      "delete": {
+        "description": "Refused while the organization, a legal entity or a site still ships with it.",
+        "operationId": "LogisticsProviderAccountInternalController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider account not found."
+          },
+          "409": {
+            "description": "The account is still in use."
+          }
+        },
+        "summary": "Remove a logistics provider account",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-accounts/internal/{id}/verify": {
+      "post": {
+        "description": "Has the provider check the stored credentials and records when they passed.",
+        "operationId": "LogisticsProviderAccountInternalController_verify",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Credentials accepted by the provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogisticsProviderAccountVerificationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The provider rejected the credentials."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider account not found."
+          }
+        },
+        "summary": "Check a logistics provider account's credentials",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-accounts/internal/{id}/webhook-check": {
+      "post": {
+        "description": "Books a dummy shipment on the provider's test system and cancels it at once, so the provider sends an update to the account's registered webhook. Refused for a live account.",
+        "operationId": "LogisticsProviderAccountInternalController_startWebhookCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test shipment booked and cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogisticsWebhookCheckStartedResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Credentials not verified, a live account, or the provider refused."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider account not found."
+          }
+        },
+        "summary": "Send a test update to a logistics provider account's webhook",
+        "tags": [
+          "Structure - Logistics Provider Accounts (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-assignments/internal": {
+      "get": {
+        "description": "Every level's own setting: the organization's, its legal entities' and its sites'. A level without a row for a provider follows the next wider one.",
+        "operationId": "LogisticsProviderAssignmentInternalController_list",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogisticsProviderAssignmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "List the organization's logistics provider settings",
+        "tags": [
+          "Structure - Logistics Provider Assignments (internal)"
+        ]
+      },
+      "post": {
+        "description": "Sets the account the organization, a legal entity or a site ships with at one provider, or switches the provider off there. A level has one setting per provider.",
+        "operationId": "LogisticsProviderAssignmentInternalController_create",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLogisticsProviderAssignmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Setting added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid level or account."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "409": {
+            "description": "This level already has a setting for the provider."
+          }
+        },
+        "summary": "Give a level its own setting for a logistics provider",
+        "tags": [
+          "Structure - Logistics Provider Assignments (internal)"
+        ]
+      }
+    },
+    "/logistics-provider-assignments/internal/{id}": {
+      "patch": {
+        "description": "Picks another account of the same provider, or switches the provider on or off at the level.",
+        "operationId": "LogisticsProviderAssignmentInternalController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider assignment ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLogisticsProviderAssignmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Setting updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider setting not found."
+          }
+        },
+        "summary": "Change a level's logistics provider setting",
+        "tags": [
+          "Structure - Logistics Provider Assignments (internal)"
+        ]
+      },
+      "delete": {
+        "description": "The level follows the next wider one again.",
+        "operationId": "LogisticsProviderAssignmentInternalController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Logistics provider assignment ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Setting removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Logistics provider setting not found."
+          }
+        },
+        "summary": "Remove a level's logistics provider setting",
+        "tags": [
+          "Structure - Logistics Provider Assignments (internal)"
+        ]
+      }
+    },
     "/catalog/internal": {
       "put": {
         "description": "Receives the signed version snapshot (catalog license) from cloud-server, verifies its Ed25519 signature and snapshot hash, stores it append-only, and activates it. Idempotent by snapshot hash. Requires Ed25519 signature headers (x-timestamp, x-signature).",
@@ -26958,6 +27705,304 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/shipment-status": {
+      "post": {
+        "operationId": "OrdersGatewayController_updateShipmentStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderShipmentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/hold": {
+      "post": {
+        "operationId": "OrdersGatewayController_hold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/hold/release": {
+      "post": {
+        "operationId": "OrdersGatewayController_releaseHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/allocations/{allocationId}/change": {
+      "post": {
+        "operationId": "OrdersGatewayController_changeAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOrderAllocationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/allocations/verify": {
+      "post": {
+        "operationId": "OrdersGatewayController_verifyAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOrderAllocationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/allocations/{allocationId}/unverify": {
+      "post": {
+        "operationId": "OrdersGatewayController_unverifyAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packaging": {
+      "post": {
+        "operationId": "OrdersGatewayController_addPackaging",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOrderPackagingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packaging/{allocationId}/remove": {
+      "post": {
+        "operationId": "OrdersGatewayController_removePackaging",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/payments/{paymentIntentId}/refund": {
       "post": {
         "operationId": "OrdersGatewayController_refundPayment",
@@ -27008,6 +28053,146 @@
           },
           {
             "name": "paymentIntentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipments": {
+      "post": {
+        "operationId": "OrdersGatewayController_createShipment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderShipmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/cancel": {
+      "post": {
+        "operationId": "OrdersGatewayController_cancelShipment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipping/estimates": {
+      "get": {
+        "operationId": "OrdersGatewayController_getShippingEstimates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weightGrams",
+            "required": false,
+            "in": "query",
+            "description": "The parcel weight to price, in grams. Half a kilo when left out",
+            "schema": {
+              "example": 800,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipping": {
+      "get": {
+        "operationId": "OrdersGatewayController_getShipping",
+        "parameters": [
+          {
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -27113,6 +28298,34 @@
           }
         ],
         "summary": "Count an order's items and payments",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/pick-list": {
+      "get": {
+        "operationId": "OrdersGatewayController_getPickList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "Commerce - Orders"
         ]
@@ -63956,7 +65169,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Site metadata (address, city, state, country, phone, etc.)",
+            "description": "Site metadata (address, city, state, pincode, country, phone, etc.)",
             "example": {
               "city": "Mysore"
             }
@@ -65458,6 +66671,366 @@
         "required": [
           "switchedOn"
         ]
+      },
+      "LogisticsProviderAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-here"
+          },
+          "providerCode": {
+            "type": "string",
+            "example": "shadowfax"
+          },
+          "label": {
+            "type": "string",
+            "description": "The name staff tell the provider's accounts apart by",
+            "example": "Main"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Whether the account belongs to the provider's test system or its live one",
+            "enum": [
+              "TEST",
+              "LIVE"
+            ],
+            "example": "LIVE"
+          },
+          "hasWebhookSecret": {
+            "type": "boolean",
+            "description": "Whether a webhook signing secret is on file",
+            "example": false
+          },
+          "logoLightUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for light backgrounds",
+            "nullable": true
+          },
+          "logoDarkUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for dark backgrounds",
+            "nullable": true
+          },
+          "verifiedAt": {
+            "type": "object",
+            "description": "When the stored credentials last passed the provider check",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "webhookCode": {
+            "type": "string",
+            "description": "The last segment of the account's webhook URL, for cloud to build the URL staff register",
+            "example": "k3v9x2m7q8w4e6r1t5y0"
+          },
+          "webhookVerifiedAt": {
+            "type": "object",
+            "description": "When the first update reached the account's webhook URL",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "lastWebhookAt": {
+            "type": "object",
+            "description": "When the latest update arrived",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE ships; CREDENTIALS_NOT_VERIFIED does not",
+            "enum": [
+              "CREDENTIALS_NOT_VERIFIED",
+              "ACTIVE"
+            ],
+            "example": "ACTIVE"
+          },
+          "assignmentCount": {
+            "type": "number",
+            "description": "How many levels ship with this account",
+            "example": 2
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "providerCode",
+          "label",
+          "mode",
+          "hasWebhookSecret",
+          "webhookCode",
+          "status",
+          "assignmentCount",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LogisticsProviderAccountsPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogisticsProviderAccountDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "result",
+          "count"
+        ]
+      },
+      "CreateLogisticsProviderAccountDto": {
+        "type": "object",
+        "properties": {
+          "providerCode": {
+            "type": "string",
+            "description": "Logistics provider code",
+            "example": "shadowfax"
+          },
+          "label": {
+            "type": "string",
+            "description": "The name staff tell the provider's accounts apart by",
+            "example": "Main"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Whether the account belongs to the provider's test system or its live one",
+            "enum": [
+              "TEST",
+              "LIVE"
+            ],
+            "example": "LIVE"
+          },
+          "credentials": {
+            "type": "object",
+            "description": "Provider credentials keyed by field name; the required keys depend on providerCode",
+            "example": {
+              "api_token": "xxxxxxxxxxxxxxxx"
+            }
+          },
+          "webhookCode": {
+            "type": "string",
+            "description": "The last segment of the account's webhook URL. Reuse the code of an account removed earlier to keep the URL the provider already holds. The URL has no other secret",
+            "example": "k3v9x2m7q8w4e6r1t5y0"
+          },
+          "webhookSecret": {
+            "type": "object",
+            "description": "Webhook signing secret agreed with the provider"
+          },
+          "logoLightUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for light backgrounds, set by Vritti Cloud"
+          },
+          "logoDarkUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for dark backgrounds, set by Vritti Cloud"
+          }
+        },
+        "required": [
+          "providerCode",
+          "label",
+          "mode",
+          "credentials",
+          "webhookCode"
+        ]
+      },
+      "UpdateLogisticsProviderAccountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The name staff tell the provider's accounts apart by",
+            "example": "Main"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Whether the account belongs to the provider's test system or its live one",
+            "enum": [
+              "TEST",
+              "LIVE"
+            ],
+            "example": "LIVE"
+          },
+          "credentials": {
+            "type": "object",
+            "description": "Provider credentials keyed by field name; the required keys depend on providerCode",
+            "example": {
+              "api_token": "xxxxxxxxxxxxxxxx"
+            }
+          },
+          "webhookSecret": {
+            "type": "object",
+            "description": "Webhook signing secret agreed with the provider"
+          },
+          "logoLightUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for light backgrounds, set by Vritti Cloud"
+          },
+          "logoDarkUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for dark backgrounds, set by Vritti Cloud"
+          }
+        }
+      },
+      "LogisticsProviderAccountVerificationDto": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "description": "When the credentials passed the provider check",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        },
+        "required": [
+          "verifiedAt"
+        ]
+      },
+      "LogisticsProviderAccountVerificationResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Main verified successfully."
+          },
+          "data": {
+            "$ref": "#/components/schemas/LogisticsProviderAccountVerificationDto"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "data"
+        ]
+      },
+      "LogisticsWebhookCheckStartedResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Test shipment SF18935264635 booked and cancelled."
+          },
+          "reference": {
+            "type": "string",
+            "description": "The provider's number for the dummy shipment whose updates should reach the webhook",
+            "example": "SF18935264635"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "reference"
+        ]
+      },
+      "LogisticsProviderAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-here"
+          },
+          "legalEntityId": {
+            "type": "object",
+            "description": "Set on a legal entity's row",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "object",
+            "description": "Set on a site's row",
+            "nullable": true
+          },
+          "providerCode": {
+            "type": "string",
+            "example": "shadowfax"
+          },
+          "logisticsProviderAccountId": {
+            "type": "object",
+            "description": "The account this level ships with; may be empty when off",
+            "nullable": true
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "False switches the provider off at this level and below",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "providerCode",
+          "isEnabled",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateLogisticsProviderAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "description": "The legal entity the row is for; leave out with siteId for the organization",
+            "example": "uuid-here"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "The site the row is for; not sent together with legalEntityId"
+          },
+          "providerCode": {
+            "type": "string",
+            "description": "Logistics provider code",
+            "example": "shadowfax"
+          },
+          "logisticsProviderAccountId": {
+            "type": "object",
+            "description": "The account to ship with; required unless isEnabled is false"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "False switches the provider off at this level and below",
+            "default": true
+          }
+        },
+        "required": [
+          "providerCode"
+        ]
+      },
+      "UpdateLogisticsProviderAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "logisticsProviderAccountId": {
+            "type": "object",
+            "description": "The account to ship with; required unless isEnabled is false"
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "False switches the provider off at this level and below",
+            "default": true
+          }
+        }
       },
       "ReceiveCatalogInternalDto": {
         "type": "object",
@@ -71231,7 +72804,8 @@
             "enum": [
               "STORAGE",
               "RESERVED_STORAGE",
-              "ZONE"
+              "ZONE",
+              "SHIPPING"
             ],
             "default": "STORAGE"
           },
@@ -71290,7 +72864,8 @@
             "enum": [
               "STORAGE",
               "RESERVED_STORAGE",
-              "ZONE"
+              "ZONE",
+              "SHIPPING"
             ]
           },
           "isActive": {
@@ -72543,6 +74118,57 @@
           "ids"
         ]
       },
+      "OrderAddressDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "object",
+            "description": "Who receives it, when not the customer named on the order",
+            "nullable": true
+          },
+          "phone": {
+            "type": "object",
+            "description": "The receiver's phone",
+            "nullable": true
+          },
+          "line1": {
+            "type": "string",
+            "description": "House, building and street",
+            "example": "Flat 4B, Lake View Apartments"
+          },
+          "line2": {
+            "type": "object",
+            "description": "Area or landmark",
+            "example": "Madhapur",
+            "nullable": true
+          },
+          "city": {
+            "type": "object",
+            "example": "Hyderabad",
+            "nullable": true
+          },
+          "state": {
+            "type": "object",
+            "example": "Telangana",
+            "nullable": true
+          },
+          "pincode": {
+            "type": "object",
+            "description": "Six digits",
+            "example": "500081",
+            "nullable": true
+          },
+          "country": {
+            "type": "object",
+            "description": "ISO 3166-1 alpha-2",
+            "example": "IN",
+            "nullable": true
+          }
+        },
+        "required": [
+          "line1"
+        ]
+      },
       "CreateOrderItemDto": {
         "type": "object",
         "properties": {
@@ -72603,9 +74229,13 @@
             "type": "object",
             "description": "Customer phone number"
           },
-          "deliveryAddress": {
-            "type": "object",
-            "description": "Delivery address (required for DELIVERY type)"
+          "shipmentAddress": {
+            "description": "Shipment address (required for DELIVERY type)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderAddressDto"
+              }
+            ]
           },
           "notes": {
             "type": "object",
@@ -72640,25 +74270,211 @@
           "items"
         ]
       },
+      "DamagedOrderPickDto": {
+        "type": "object",
+        "properties": {
+          "allocationId": {
+            "type": "string",
+            "description": "The unverified pick whose stock is damaged"
+          },
+          "note": {
+            "type": "string",
+            "description": "What is wrong with the stock",
+            "example": "Dented box"
+          }
+        },
+        "required": [
+          "allocationId"
+        ]
+      },
       "UpdateOrderStatusDto": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
             "description": "Target order status",
-            "example": "ACCEPTED",
+            "example": "PACKING_IN_PROGRESS",
             "enum": [
-              "PENDING",
-              "ACCEPTED",
-              "PREPARING",
-              "READY",
-              "COMPLETED",
-              "CANCELLED"
+              "UNFULFILLED",
+              "PACKING_IN_PROGRESS",
+              "SHIPMENT_PENDING",
+              "READY_FOR_PICKUP",
+              "FULFILLED",
+              "PARTIALLY_FULFILLED",
+              "CANCELLED_BEFORE_FULFILLMENT",
+              "CANCELLED_AFTER_FULFILLMENT",
+              "RETURN_INITIATED",
+              "RETURNED"
             ]
+          },
+          "damagedPicks": {
+            "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DamagedOrderPickDto"
+            }
           }
         },
         "required": [
           "status"
+        ]
+      },
+      "UpdateOrderShipmentStatusDto": {
+        "type": "object",
+        "properties": {
+          "shipmentStatus": {
+            "type": "string",
+            "description": "Target shipment status",
+            "example": "IN_TRANSIT",
+            "enum": [
+              "NOT_SHIPPED",
+              "PICKUP_PENDING",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "RETURNING",
+              "RETURNED",
+              "LOST",
+              "CANCELLED"
+            ]
+          },
+          "damagedPicks": {
+            "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DamagedOrderPickDto"
+            }
+          },
+          "shippingLocationId": {
+            "type": "string",
+            "description": "The shipping location the packed order waits in for its courier. Needed when the status moves to PICKUP_PENDING"
+          }
+        },
+        "required": [
+          "shipmentStatus"
+        ]
+      },
+      "HoldOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order is paused",
+            "example": "Address needs confirming with the customer"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ChangeOrderAllocationDto": {
+        "type": "object",
+        "properties": {
+          "quantId": {
+            "type": "string",
+            "description": "The quant to pick from instead: other stock of the same item at this store"
+          },
+          "serialId": {
+            "type": "string",
+            "description": "The unit to pick instead, for an item tracked by serial number"
+          },
+          "damaged": {
+            "type": "boolean",
+            "description": "True when the stock picked before is damaged: it is written off as damaged rather than freed"
+          },
+          "note": {
+            "type": "string",
+            "description": "What is wrong with the damaged stock",
+            "example": "Dented box"
+          }
+        },
+        "required": [
+          "quantId"
+        ]
+      },
+      "VerifyOrderAllocationDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The serial number, lot number or SKU read off the picked stock. Given when the pick is not named",
+            "example": "SN0002"
+          },
+          "allocationId": {
+            "type": "string",
+            "description": "The pick to mark verified without a code. Refused for a unit tracked by serial number"
+          }
+        }
+      },
+      "AddOrderPackagingDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The packaging item the order goes out in: an inventory item of type Packaging"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it, in the item’s stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "CreateOrderShipmentDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The courier account to book with, one of those enabled for the site"
+          },
+          "weightGrams": {
+            "type": "number",
+            "description": "Parcel weight in grams",
+            "example": 800
+          },
+          "lengthCm": {
+            "type": "number",
+            "description": "Parcel length in cm"
+          },
+          "widthCm": {
+            "type": "number",
+            "description": "Parcel width in cm"
+          },
+          "heightCm": {
+            "type": "number",
+            "description": "Parcel height in cm"
+          },
+          "deliveryAddress": {
+            "description": "The delivery address to ship to, for an order whose own address lacks a city, state or pincode",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderAddressDto"
+              }
+            ]
+          },
+          "pickupDate": {
+            "type": "string",
+            "description": "The day the courier is asked to collect, for a courier that must be asked (Delhivery)",
+            "example": "2026-11-28"
+          },
+          "pickupTime": {
+            "type": "string",
+            "description": "The time of that day, on the 24-hour clock",
+            "example": "14:00"
+          },
+          "pickupEmail": {
+            "type": "string",
+            "description": "A contact email for the site, needed the first time a courier registers it as a pickup place"
+          }
+        },
+        "required": [
+          "accountId",
+          "weightGrams"
         ]
       },
       "OrderCountsResponseDto": {
@@ -87880,6 +89696,13 @@
           "notAtSiteId": {
             "type": "string",
             "description": "Only the items this site does not carry yet — the user's site, or one of the legal entity's sites"
+          },
+          "types": {
+            "description": "Only the items of one of these types, e.g. PACKAGING (comma-separated)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

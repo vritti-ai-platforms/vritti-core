@@ -1,4 +1,5 @@
 import { CartsDomainModule } from '@domain/carts/carts.module';
+import { OrderAllocationsDomainModule } from '@domain/order-allocations/order-allocations.module';
 import { OrdersDomainModule } from '@domain/orders/orders.module';
 import { PartiesDomainModule } from '@domain/parties/parties.module';
 import { PartyAddressesDomainModule } from '@domain/party-addresses/party-addresses.module';
@@ -10,6 +11,7 @@ import { CheckoutsDomainService } from './services/checkouts.service';
 @Module({
   imports: [
     CartsDomainModule,
+    OrderAllocationsDomainModule,
     OrdersDomainModule,
     PartiesDomainModule,
     PartyAddressesDomainModule,

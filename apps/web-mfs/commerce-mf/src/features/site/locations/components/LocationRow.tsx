@@ -1,7 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import type { TreeDataItem, TreeRenderItemParams } from '@vritti/quantum-ui/TreeView';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Box, type LucideIcon, MapPin, PackageCheck, Warehouse } from 'lucide-react';
+import { Box, type LucideIcon, MapPin, PackageCheck, Truck, Warehouse } from 'lucide-react';
 import type React from 'react';
 import { type LocationRole, LocationRoleValues, type LocationTreeNode } from '@/schemas/locations';
 import { LocationFillPercent } from './LocationFill';
@@ -11,6 +11,7 @@ export const LOCATION_ROLE_ICON: Record<LocationRole, LucideIcon> = {
   [LocationRoleValues.ZONE]: Warehouse,
   [LocationRoleValues.STORAGE]: Box,
   [LocationRoleValues.RESERVED_STORAGE]: PackageCheck,
+  [LocationRoleValues.SHIPPING]: Truck,
 };
 
 // Custom tree row: role-based icon, name, fill percentage, and child-count pill.

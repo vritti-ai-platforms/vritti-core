@@ -8,7 +8,7 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useCreateOrder } from '@/hooks/site/orders';
-import { type CreateOrderFormData, createOrderSchema } from '@/schemas/orders';
+import { type CreateOrderFormData, createOrderSchema, toOrderAddressPayload } from '@/schemas/orders';
 
 interface CreateOrderDialogProps {
   onSuccess: () => void;
@@ -34,7 +34,7 @@ export const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ onSuccess,
       channel: 'WALK_IN',
       customerName: '',
       customerPhone: '',
-      deliveryAddress: '',
+      shipmentAddress: { line1: '', line2: '', city: '', state: '', pincode: '' },
       notes: '',
       serviceCharge: undefined,
       deliveryCharge: undefined,
@@ -56,7 +56,7 @@ export const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ onSuccess,
         channel: data.channel,
         customerName: data.customerName,
         customerPhone: data.customerPhone,
-        deliveryAddress: data.deliveryAddress,
+        shipmentAddress: toOrderAddressPayload(data),
         notes: data.notes,
         serviceCharge: data.serviceCharge,
         deliveryCharge: data.deliveryCharge,
@@ -68,7 +68,23 @@ export const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ onSuccess,
       <TextField name="customerName" label="Customer Name" placeholder="Optional" />
       <TextField name="customerPhone" label="Customer Phone" placeholder="Optional" />
       {orderType === 'DELIVERY' && (
-        <TextArea name="deliveryAddress" label="Delivery Address" placeholder="Full delivery address" />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2">
+            <TextField name="shipmentAddress.line1" label="Address" placeholder="House, building and street" />
+          </div>
+          <div className="col-span-2">
+            <TextField name="shipmentAddress.line2" label="Area" placeholder="Area or landmark (optional)" />
+          </div>
+          <TextField name="shipmentAddress.city" label="City" placeholder="e.g. Hyderabad" />
+          <TextField name="shipmentAddress.state" label="State" placeholder="e.g. Telangana" />
+          <TextField
+            name="shipmentAddress.pincode"
+            label="Pincode"
+            placeholder="e.g. 500081"
+            inputMode="numeric"
+            maxLength={6}
+          />
+        </div>
       )}
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <div className="grid grid-cols-3 gap-3">

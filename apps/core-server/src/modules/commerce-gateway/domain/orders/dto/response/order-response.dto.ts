@@ -1,4 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ORDER_ACTIONS,
+  ORDER_PAYMENT_STATUSES,
+  ORDER_SHIPMENT_STATUSES,
+  ORDER_STATUSES,
+  ORDER_STEPS,
+} from '../../order-statuses';
+import { OrderAddressDto } from '../request/order-address.dto';
 
 export class OrderItemResponseDto {
   @ApiProperty({ description: 'Order item ID' })
@@ -9,6 +17,12 @@ export class OrderItemResponseDto {
 
   @ApiProperty({ description: 'Quantity ordered' })
   quantity: number;
+
+  @ApiProperty({ description: 'How many of the ordered quantity are packed to go, then handed over' })
+  fulfilledQuantity: number;
+
+  @ApiProperty({ description: 'How many of the ordered quantity have stock set aside for them' })
+  allocatedQuantity: number;
 
   @ApiProperty({ description: 'Unit price at time of order, in minor units (bigint serialized as string)' })
   unitPrice: string;
@@ -45,8 +59,31 @@ export class OrderResponseDto {
   @ApiPropertyOptional({ description: 'Sales channel ID used for catalog price resolution', nullable: true })
   channelId: string | null;
 
-  @ApiProperty({ description: 'Current order status', example: 'PENDING' })
+  @ApiProperty({ description: 'Current order status', example: 'UNFULFILLED', enum: ORDER_STATUSES })
   status: string;
+
+  @ApiPropertyOptional({
+    description: 'Where the shipment stands; null for an order nobody ships',
+    enum: ORDER_SHIPMENT_STATUSES,
+    nullable: true,
+  })
+  shipmentStatus: string | null;
+
+  @ApiProperty({ description: 'Where the order’s money stands', example: 'PAID', enum: ORDER_PAYMENT_STATUSES })
+  paymentStatus: string;
+
+  @ApiProperty({ description: 'True while the order is paused; nothing moves until the hold is lifted' })
+  onHold: boolean;
+
+  @ApiProperty({
+    description: 'Where the order stands on its way to the customer, read from its order and shipment status together',
+    example: 'PACKING',
+    enum: ORDER_STEPS,
+  })
+  step: string;
+
+  @ApiProperty({ description: 'What staff can do to the order now', enum: ORDER_ACTIONS, isArray: true })
+  availableActions: string[];
 
   @ApiPropertyOptional({ description: 'Customer name', nullable: true })
   customerName: string | null;
@@ -91,23 +128,32 @@ export class OrderResponseDto {
 }
 
 export class OrderDetailResponseDto extends OrderResponseDto {
-  @ApiPropertyOptional({ description: 'Delivery address', nullable: true })
-  deliveryAddress: string | null;
+  @ApiPropertyOptional({ description: 'Shipment address', type: OrderAddressDto, nullable: true })
+  shipmentAddress: OrderAddressDto | null;
 
   @ApiPropertyOptional({ description: 'Order notes', nullable: true })
   notes: string | null;
 
-  @ApiPropertyOptional({ description: 'ISO timestamp when order was confirmed', nullable: true })
-  confirmedAt: string | null;
+  @ApiPropertyOptional({ description: 'Why the order is on hold', nullable: true })
+  holdReason: string | null;
 
-  @ApiPropertyOptional({ description: 'ISO timestamp when order was ready', nullable: true })
-  readyAt: string | null;
+  @ApiPropertyOptional({ description: 'ISO timestamp when the order was handed over', nullable: true })
+  fulfilledAt: string | null;
+
+  @ApiPropertyOptional({ description: 'ISO timestamp when the customer received the order', nullable: true })
+  deliveredAt: string | null;
 
   @ApiPropertyOptional({ description: 'ISO timestamp when order was completed', nullable: true })
   completedAt: string | null;
 
   @ApiPropertyOptional({ description: 'ISO timestamp when order was cancelled', nullable: true })
   cancelledAt: string | null;
+
+  @ApiPropertyOptional({
+    description: 'True when the customer cancelled the order, false when staff did; null on an order nobody cancelled',
+    nullable: true,
+  })
+  cancelledByCustomer: boolean | null;
 
   @ApiPropertyOptional({ description: 'The payment intent that paid the order', nullable: true })
   paymentIntentId: string | null;

@@ -37,17 +37,49 @@ export const checkoutStatusEnum = commerceSchema.enum('checkout_status', [
   'EXPIRED',
   'CANCELLED',
 ]);
+// Where the order stands with the seller: waiting, being packed, handed over, received, closed. A pause is the order's
+// on_hold flag, not a status, so lifting it leaves the order where it was
 export const orderStatusEnum = commerceSchema.enum('order_status', [
-  'PENDING',
-  'ACCEPTED',
-  'PREPARING',
-  'READY',
-  'COMPLETED',
+  'UNFULFILLED',
+  'PACKING_IN_PROGRESS',
+  'SHIPMENT_PENDING',
+  'READY_FOR_PICKUP',
+  'FULFILLED',
+  'PARTIALLY_FULFILLED',
+  'CANCELLED_BEFORE_FULFILLMENT',
+  'CANCELLED_AFTER_FULFILLMENT',
+  'RETURN_INITIATED',
+  'RETURNED',
+]);
+// Where the shipment stands with the courier; an order nobody ships (dine-in, takeaway) has none
+export const orderShipmentStatusEnum = commerceSchema.enum('order_shipment_status', [
+  'NOT_SHIPPED',
+  'PICKUP_PENDING',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'RETURNING',
+  'RETURNED',
+  'LOST',
   'CANCELLED',
+]);
+// Where the order's money stands. COD is an order placed without payment, COD_PAID one collected at delivery
+export const orderPaymentStatusEnum = commerceSchema.enum('order_payment_status', [
+  'PAID',
+  'PARTIALLY_PAID',
+  'COD',
+  'COD_PAID',
+  'REFUND_INITIATED',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'REFUND_FAILED',
 ]);
 
 export type OrderSource = (typeof orderSourceEnum.enumValues)[number];
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
+export type OrderShipmentStatus = (typeof orderShipmentStatusEnum.enumValues)[number];
+export type OrderPaymentStatus = (typeof orderPaymentStatusEnum.enumValues)[number];
 export type CheckoutStatus = (typeof checkoutStatusEnum.enumValues)[number];
 
 export const OrderSourceValues = {
@@ -56,12 +88,42 @@ export const OrderSourceValues = {
 };
 
 export const OrderStatusValues = {
-  PENDING: 'PENDING' as const,
-  ACCEPTED: 'ACCEPTED' as const,
-  PREPARING: 'PREPARING' as const,
-  READY: 'READY' as const,
-  COMPLETED: 'COMPLETED' as const,
+  UNFULFILLED: 'UNFULFILLED' as const,
+  PACKING_IN_PROGRESS: 'PACKING_IN_PROGRESS' as const,
+  SHIPMENT_PENDING: 'SHIPMENT_PENDING' as const,
+  READY_FOR_PICKUP: 'READY_FOR_PICKUP' as const,
+  FULFILLED: 'FULFILLED' as const,
+  PARTIALLY_FULFILLED: 'PARTIALLY_FULFILLED' as const,
+  CANCELLED_BEFORE_FULFILLMENT: 'CANCELLED_BEFORE_FULFILLMENT' as const,
+  CANCELLED_AFTER_FULFILLMENT: 'CANCELLED_AFTER_FULFILLMENT' as const,
+  RETURN_INITIATED: 'RETURN_INITIATED' as const,
+  RETURNED: 'RETURNED' as const,
+};
+
+export const OrderShipmentStatusValues = {
+  NOT_SHIPPED: 'NOT_SHIPPED' as const,
+  PICKUP_PENDING: 'PICKUP_PENDING' as const,
+  IN_TRANSIT: 'IN_TRANSIT' as const,
+  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY' as const,
+  DELIVERED: 'DELIVERED' as const,
+  // A delivery attempt failed; the courier tries again or sends the parcel back
+  DELIVERY_FAILED: 'DELIVERY_FAILED' as const,
+  // On its way back to the store
+  RETURNING: 'RETURNING' as const,
+  RETURNED: 'RETURNED' as const,
+  LOST: 'LOST' as const,
   CANCELLED: 'CANCELLED' as const,
+};
+
+export const OrderPaymentStatusValues = {
+  PAID: 'PAID' as const,
+  PARTIALLY_PAID: 'PARTIALLY_PAID' as const,
+  COD: 'COD' as const,
+  COD_PAID: 'COD_PAID' as const,
+  REFUND_INITIATED: 'REFUND_INITIATED' as const,
+  PARTIALLY_REFUNDED: 'PARTIALLY_REFUNDED' as const,
+  REFUNDED: 'REFUNDED' as const,
+  REFUND_FAILED: 'REFUND_FAILED' as const,
 };
 
 export const CheckoutStatusValues = {
@@ -72,11 +134,18 @@ export const CheckoutStatusValues = {
   CANCELLED: 'CANCELLED' as const,
 };
 
-export const locationRoleEnum = commerceSchema.enum('location_role', ['STORAGE', 'RESERVED_STORAGE', 'ZONE']);
+// SHIPPING is where a packed order waits for its courier: stock there is still on hand, held for the order
+export const locationRoleEnum = commerceSchema.enum('location_role', [
+  'STORAGE',
+  'RESERVED_STORAGE',
+  'ZONE',
+  'SHIPPING',
+]);
 export const LocationRoleValues = {
   STORAGE: 'STORAGE' as const,
   RESERVED_STORAGE: 'RESERVED_STORAGE' as const,
   ZONE: 'ZONE' as const,
+  SHIPPING: 'SHIPPING' as const,
 };
 export type LocationRole = (typeof locationRoleEnum.enumValues)[number];
 
@@ -143,11 +212,18 @@ export const InventoryPickStrategyValues = {
   FEFO: 'FEFO',
 } as const satisfies Record<InventoryPickStrategy, InventoryPickStrategy>;
 
-export const serialStatusEnum = commerceSchema.enum('quant_item_status', ['AVAILABLE', 'RESERVED', 'CONSUMED']);
+// DAMAGED is a unit written off as damaged: it has left stock like a consumed one, and keeps saying why
+export const serialStatusEnum = commerceSchema.enum('quant_item_status', [
+  'AVAILABLE',
+  'RESERVED',
+  'CONSUMED',
+  'DAMAGED',
+]);
 export const SerialStatusValues = {
   AVAILABLE: 'AVAILABLE' as const,
   RESERVED: 'RESERVED' as const,
   CONSUMED: 'CONSUMED' as const,
+  DAMAGED: 'DAMAGED' as const,
 };
 export type SerialStatus = (typeof serialStatusEnum.enumValues)[number];
 

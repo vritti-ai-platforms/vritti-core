@@ -1,16 +1,22 @@
+import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
+import type { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import type { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
+import type { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
+import type { UpdateOrderShipmentStatusDto } from '@commerce/orders/dto/request/update-order-shipment-status.dto';
 import type { UpdateOrderStatusDto } from '@commerce/orders/dto/request/update-order-status.dto';
+import type { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/verify-order-allocation.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
   OrderPaymentResponseDto,
 } from '@commerce/orders/dto/response/order-payment-response.dto';
+import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto, OrderResponseDto } from '@commerce/orders/dto/response/order-response.dto';
 import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
 import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-config/services/payment-gateway-config.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -39,6 +45,71 @@ export class OrdersGatewayService {
   async updateStatus(id: string, dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
     this.logger.log(`orders.updateStatus — id: ${id}, status: ${dto.status}`);
     return this.nats.send('commerce', 'site.orders.updateStatus', { id, ...dto });
+  }
+
+  // Moves the order's shipment to its next shipment status; commerce moves the order with it
+  async updateShipmentStatus(id: string, dto: UpdateOrderShipmentStatusDto): Promise<OrderResponseDto> {
+    this.logger.log(`orders.updateShipmentStatus — id: ${id}, shipmentStatus: ${dto.shipmentStatus}`);
+    return this.nats.send('commerce', 'site.orders.updateShipmentStatus', { id, ...dto });
+  }
+
+  // Pauses an order that has not been handed over
+  async hold(id: string, dto: HoldOrderDto): Promise<OrderResponseDto> {
+    this.logger.log(`orders.hold — id: ${id}`);
+    return this.nats.send('commerce', 'site.orders.hold', { id, ...dto });
+  }
+
+  // Lifts the hold on an order
+  async releaseHold(id: string): Promise<OrderResponseDto> {
+    this.logger.log(`orders.releaseHold — id: ${id}`);
+    return this.nats.send('commerce', 'site.orders.releaseHold', { id });
+  }
+
+  // What to pick for the order and where each item is stored
+  async getPickList(id: string): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.pickList — id: ${id}`);
+    return this.nats.send('commerce', 'site.orders.pickList', { id });
+  }
+
+  // Moves one pick of the order to other stock of the same item, and answers with the pick list as it now reads
+  async changeAllocation(
+    id: string,
+    allocationId: string,
+    dto: ChangeOrderAllocationDto,
+  ): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.changeAllocation — id: ${id}, allocation: ${allocationId}`);
+    return this.nats.send('commerce', 'site.orders.changeAllocation', { id, allocationId, ...dto });
+  }
+
+  // Marks one pick of the order checked while packing, and answers with the pick list as it now reads
+  async verifyAllocation(id: string, dto: VerifyOrderAllocationDto): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.verifyAllocation — id: ${id}`);
+    if (!dto.code && !dto.allocationId) {
+      throw new BadRequestException({
+        label: 'Nothing to Verify',
+        detail: 'Scan a code or choose the pick to verify.',
+        errors: [{ field: 'code', message: 'Scan or enter a code' }],
+      });
+    }
+    return this.nats.send('commerce', 'site.orders.verifyAllocation', { id, ...dto });
+  }
+
+  // Takes back the check of one pick of the order, and answers with the pick list as it now reads
+  async unverifyAllocation(id: string, allocationId: string): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.unverifyAllocation — id: ${id}, allocation: ${allocationId}`);
+    return this.nats.send('commerce', 'site.orders.unverifyAllocation', { id, allocationId });
+  }
+
+  // Holds packaging material for the order while it is packed, and answers with the pick list as it now reads
+  async addPackaging(id: string, dto: AddOrderPackagingDto): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.addPackaging — id: ${id}, item: ${dto.inventoryItemId}`);
+    return this.nats.send('commerce', 'site.orders.addPackaging', { id, ...dto });
+  }
+
+  // Gives up packaging material held for the order, and answers with the pick list as it now reads
+  async removePackaging(id: string, allocationId: string): Promise<OrderPickListResponseDto> {
+    this.logger.log(`orders.removePackaging — id: ${id}, allocation: ${allocationId}`);
+    return this.nats.send('commerce', 'site.orders.removePackaging', { id, allocationId });
   }
 
   // Retries the refund of a payment of the order's checkout that no order uses, after the gateway refused it. Such a

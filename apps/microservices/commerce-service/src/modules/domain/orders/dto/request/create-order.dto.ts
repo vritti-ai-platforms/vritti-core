@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { OrderAddressInputDto } from './order-address-input.dto';
 
 export class CreateOrderItemDto {
   @IsString()
@@ -50,8 +51,9 @@ export class CreateOrderDto {
   customerPhone?: string;
 
   @IsOptional()
-  @IsString()
-  deliveryAddress?: string;
+  @ValidateNested()
+  @Type(() => OrderAddressInputDto)
+  shipmentAddress?: OrderAddressInputDto;
 
   @IsOptional()
   @IsString()
