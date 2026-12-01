@@ -1,0 +1,429 @@
+import { type GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/response/goods-receipt-table-response.dto';
+import { type InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
+import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/add-purchase-order-item.dto';
+import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
+import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
+import { PoCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/po-create-purchase-order.dto';
+import { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
+import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
+import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
+import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
+import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
+import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
+import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
+import { type CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
+import { type PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import { type PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
+import { type PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
+import { type PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
+import { type PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
+import { type PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
+import { type PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
+import { type PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
+import { type PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
+import { type SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { PO_PURCHASE_ORDERS } from '@vritti/commerce-permissions/purchase-orders';
+import { type FastifyReply } from 'fastify';
+import { SessionTypeValues } from '@/db/schema';
+import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
+import {
+  ApiAddItem,
+  ApiApprove,
+  ApiBackToDraft,
+  ApiCancelScheduleLine,
+  ApiChangeExchangeRate,
+  ApiChangeSupplier,
+  ApiCompleteDelivery,
+  ApiCreate,
+  ApiDelete,
+  ApiDownloadPdf,
+  ApiFindById,
+  ApiFindForTablePurchaseOrderBilling,
+  ApiFindGoodsReceiptTable,
+  ApiFindInboundDeliveryTable,
+  ApiFindItemDefaults,
+  ApiFindItemIds,
+  ApiFindItemsTable,
+  ApiFindProblems,
+  ApiFindPurchaseOrderBillingSummary,
+  ApiFindPurchaseOrderCounts,
+  ApiFindScheduleLines,
+  ApiGetTable,
+  ApiReject,
+  ApiRemoveItem,
+  ApiRemoveScheduleLine,
+  ApiSend,
+  ApiSendEmail,
+  ApiSetConversionRate,
+  ApiUpdateItem,
+  ApiUpdateNotes,
+  ApiUpdateStatus,
+  ApiUpdateTaxDate,
+} from './docs/po-purchase-orders-gateway.docs';
+import { PoPurchaseOrdersGatewayService } from './services/po-purchase-orders-gateway.service';
+@ApiTags('Commerce - Purchasing Org Purchase Orders')
+@ApiBearerAuth()
+@Require(AuthType.Session, SessionTypeValues.WEB)
+@RequireFeature(PO_PURCHASE_ORDERS.featureCode)
+@Controller('po/purchase-orders')
+export class PoPurchaseOrdersGatewayController {
+  private readonly logger = new Logger(PoPurchaseOrdersGatewayController.name);
+
+  constructor(private readonly service: PoPurchaseOrdersGatewayService) {}
+
+  // Updates a purchase order's notes
+  @Patch(':id/notes')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiUpdateNotes()
+  updateNotes(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdatePurchaseOrderNotesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/notes`);
+    return this.service.updateNotes(id, dto);
+  }
+
+  // Sends a draft purchase order, for approval first when the supplier's buying terms ask for it, or an approved one
+  @Post(':id/send')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSend()
+  send(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/send`);
+    return this.service.send(id);
+  }
+
+  // Approves a purchase order waiting for approval
+  @Post(':id/approve')
+  @RequirePermission(PO_PURCHASE_ORDERS.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiApprove()
+  approve(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/approve`);
+    return this.service.approve(id);
+  }
+
+  // Rejects a purchase order waiting for approval back to draft with a reason
+  @Post(':id/reject')
+  @RequirePermission(PO_PURCHASE_ORDERS.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiReject()
+  reject(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RejectPurchaseOrderDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/reject`);
+    return this.service.reject(id, dto);
+  }
+
+  // Moves an approved purchase order back to draft so it can be changed
+  @Post(':id/back-to-draft')
+  @RequirePermission(PO_PURCHASE_ORDERS.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiBackToDraft()
+  backToDraft(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/back-to-draft`);
+    return this.service.backToDraft(id);
+  }
+
+  // Returns one purchase order with its approval history and what the user may do with its approval
+  @Get(':id')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindById()
+  findById(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @OrgId() orgId: string,
+  ): Promise<PurchaseOrderDetailResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}`);
+    return this.service.findById(id, orgId);
+  }
+
+  // Returns the purchasing organization's purchase orders for the data table
+  @Get('table')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiGetTable()
+  getTable(@UserId() userId: string): Promise<PurchaseOrderTableResponseDto> {
+    this.logger.log('GET /commerce-api/po/purchase-orders/table');
+    return this.service.findForTable(userId);
+  }
+
+  // Returns a purchase order's lines for the data table
+  @Get(':id/items/table')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindItemsTable()
+  findItemsTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+  ): Promise<PurchaseOrderItemTableResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/items/table`);
+    return this.service.findItemsTable(id, userId);
+  }
+
+  // Returns the goods receipts counted against a purchase order, for the data table
+  @Get(':id/goods-receipts/table')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindGoodsReceiptTable()
+  findGoodsReceiptTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+  ): Promise<GoodsReceiptTableResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/goods-receipts/table`);
+    return this.service.findGoodsReceiptTable(id, userId);
+  }
+
+  // Returns the inbound deliveries carrying a line of a purchase order, for the data table
+  @Get(':id/inbound-deliveries/table')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindInboundDeliveryTable()
+  findInboundDeliveryTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+  ): Promise<InboundDeliveryTableResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/inbound-deliveries/table`);
+    return this.service.findInboundDeliveryTable(id, userId);
+  }
+
+  // Returns the invoices with a line invoicing the purchase order for the data table
+  @Get(':id/billing/table')
+  @RequirePermission(PO_PURCHASE_ORDERS.billing.view)
+  @ApiFindForTablePurchaseOrderBilling()
+  getInvoicesTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+    @OrgId() orgId: string,
+  ): Promise<SupplierBillingTableResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/billing/table`);
+    return this.service.findInvoicesTable(id, userId, orgId);
+  }
+
+  // Returns the schedule lines of a purchase order line with the purchases they order for and how far each is filled
+  @Get(':id/items/:itemId/schedule-lines')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindScheduleLines()
+  findScheduleLines(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+  ): Promise<PurchaseOrderScheduleLineResponseDto[]> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/items/${itemId}/schedule-lines`);
+    return this.service.findScheduleLines(id, itemId);
+  }
+
+  // Returns the flags raised on a purchase order's receipts and the open holds on its invoice lines, grouped by order line
+  @Get(':id/problems')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindProblems()
+  findProblems(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderProblemsResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/problems`);
+    return this.service.findProblems(id);
+  }
+
+  // Rolls the purchase order's invoices up into counts and the share of the due quantity invoiced
+  @Get(':id/billing/summary')
+  @RequirePermission(PO_PURCHASE_ORDERS.billing.view)
+  @ApiFindPurchaseOrderBillingSummary()
+  getInvoicesSummary(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderBillingSummaryResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/billing/summary`);
+    return this.service.findInvoicesSummary(id);
+  }
+
+  // Counts a purchase order's lines and the deliveries, receipts and invoices on them, one per tab of its detail page
+  @Get(':id/counts')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindPurchaseOrderCounts()
+  findCounts(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderCountsResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/counts`);
+    return this.service.findCounts(id);
+  }
+
+  // Deletes a draft purchase order
+  @Delete(':id')
+  @RequirePermission(PO_PURCHASE_ORDERS.delete)
+  @ApiDelete()
+  delete(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}`);
+    return this.service.delete(id);
+  }
+  // Creates a purchase order at the site
+  @Post()
+  @RequirePermission(PO_PURCHASE_ORDERS.add)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreate()
+  create(@Body() dto: PoCreatePurchaseOrderDto): Promise<CreateResponseDto<PurchaseOrderResponseDto>> {
+    this.logger.log('POST /commerce-api/po/purchase-orders');
+    return this.service.create(dto);
+  }
+  // Adds a line to a purchase order
+  @Post(':id/items')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiAddItem()
+  addItem(
+    @Param('id') id: string,
+    @Body() dto: AddPurchaseOrderItemDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseOrderItemResponseDto>> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/items`);
+    return this.service.addItem(id, dto);
+  }
+  // Updates a line of a purchase order
+  @Patch(':id/items/:itemId')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiUpdateItem()
+  updateItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() dto: UpdatePurchaseOrderItemDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
+    return this.service.updateItem(id, itemId, dto);
+  }
+  // Sets a purchase order's tax date and moves the lines that follow it
+  @Patch(':id/tax-date')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiUpdateTaxDate()
+  updateTaxDate(@Param('id') id: string, @Body() dto: UpdatePurchaseOrderTaxDateDto): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/tax-date`);
+    return this.service.updateTaxDate(id, dto);
+  }
+  // Confirms or cancels a purchase order
+  @Patch(':id/status')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiUpdateStatus()
+  updateStatus(@Param('id') id: string, @Body() dto: UpdatePurchaseOrderStatusDto): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/status`);
+    return this.service.updateStatus(id, dto.status);
+  }
+  // Moves a draft purchase order to another supplier
+  @Patch(':id/supplier')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiChangeSupplier()
+  changeSupplier(@Param('id') id: string, @Body() dto: ChangePurchaseOrderSupplierDto): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/supplier`);
+    return this.service.changeSupplier(id, dto);
+  }
+  // Changes the exchange rate of a purchase order in another currency than the legal entity's
+  @Patch(':id/exchange-rate')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiChangeExchangeRate()
+  changeExchangeRate(
+    @Param('id') id: string,
+    @Body() dto: ChangePurchaseOrderExchangeRateDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/exchange-rate`);
+    return this.service.changeExchangeRate(id, dto);
+  }
+  // Sets the rate from another of the supplier's currencies into the PO currency and converts its lines in it again
+  @Patch(':id/conversion-rates')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiSetConversionRate()
+  setConversionRate(
+    @Param('id') id: string,
+    @Body() dto: SetPurchaseOrderConversionRateDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/conversion-rates`);
+    return this.service.setConversionRate(id, dto);
+  }
+  // Cancels what a schedule line of a purchase order past its draft still has open
+  @Post(':id/items/:itemId/schedule-lines/:scheduleLineId/cancel')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiCancelScheduleLine()
+  cancelScheduleLine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Param('scheduleLineId', new ParseUUIDPipe()) scheduleLineId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `POST /commerce-api/po/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}/cancel`,
+    );
+    return this.service.cancelScheduleLine(id, itemId, scheduleLineId);
+  }
+  // Emails the purchase order with its PDF to the supplier
+  @Post(':id/send-email')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSendEmail()
+  sendEmail(@Param('id') id: string, @Body() dto: SendPurchaseOrderEmailDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/send-email`);
+    return this.service.sendEmail(id, dto);
+  }
+  // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
+  @Get(':id/items/defaults')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiFindItemDefaults()
+  findItemDefaults(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: PurchaseOrderItemDefaultsQueryDto,
+  ): Promise<PurchaseOrderItemDefaultsResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/items/defaults`);
+    return this.service.findItemDefaults(id, query);
+  }
+  // Removes a line from a purchase order
+  @Delete(':id/items/:itemId')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiRemoveItem()
+  removeItem(@Param('id') id: string, @Param('itemId') itemId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
+    return this.service.removeItem(id, itemId);
+  }
+  // Takes a schedule line off a draft purchase order
+  @Delete(':id/items/:itemId/schedule-lines/:scheduleLineId')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiRemoveScheduleLine()
+  removeScheduleLine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Param('scheduleLineId', new ParseUUIDPipe()) scheduleLineId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}`);
+    return this.service.removeScheduleLine(id, itemId, scheduleLineId);
+  }
+  // Marks a purchase order delivery completed — no further receipts expected
+  @Patch(':id/complete-delivery')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiCompleteDelivery()
+  completeDelivery(@Param('id') id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/complete-delivery`);
+    return this.service.completeDelivery(id);
+  }
+  // Streams the purchase order as a PDF
+  @Get(':id/pdf')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiDownloadPdf()
+  async downloadPdf(@Param('id') id: string, @Res() reply: FastifyReply): Promise<void> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/pdf`);
+    const { buffer, filename } = await this.service.downloadPdf(id);
+    void reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `inline; filename="${filename}"`)
+      .send(buffer);
+  }
+  // Returns the inventory items ordered on a purchase order
+  @Get(':id/items/ids')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindItemIds()
+  findItemIds(@Param('id') id: string): Promise<string[]> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/items/ids`);
+    return this.service.findItemIds(id);
+  }
+}

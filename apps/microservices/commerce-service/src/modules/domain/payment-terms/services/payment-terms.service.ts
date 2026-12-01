@@ -182,9 +182,9 @@ export class PaymentTermsDomainService {
     });
   }
 
-  // Suppliers depend on a term they use as their default or on a site enrollment; the detail returns both counts
+  // Suppliers depend on a term their purchasing org or legal entity terms use; the detail counts both
   private assertNotInUse(term: PaymentTermDetail, action: 'delete' | 'unpublish'): void {
-    if (term.supplierCount === 0 && term.enrollmentCount === 0) return;
+    if (term.supplierCount === 0) return;
     throw new ConflictException({
       label: 'Payment term in use',
       detail: `Suppliers use this payment term. Move them to another payment term before you ${action} it.`,

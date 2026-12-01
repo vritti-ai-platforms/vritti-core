@@ -5,6 +5,13 @@ export class PurchaseItemFieldsDto {
   @IsUUID('7')
   inventoryItemId: string;
 
+  @IsUUID()
+  siteId: string;
+
+  @IsOptional()
+  @IsUUID('7')
+  purchasingGroupId?: string | null;
+
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   primaryQty: number;

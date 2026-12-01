@@ -33,11 +33,7 @@ export const PaymentTermDetailPage = () => {
   const confirm = useConfirm();
   const publishMutation = usePublishPaymentTerm();
   const unpublishMutation = useUnpublishPaymentTerm();
-  const usedBy = [
-    paymentTerm.supplierCount > 0 && `${pluralize('supplier', paymentTerm.supplierCount, true)} (as their default)`,
-    paymentTerm.enrollmentCount > 0 && pluralize('site enrollment', paymentTerm.enrollmentCount, true),
-  ].filter(Boolean);
-  const inUseTip = `Used by ${usedBy.join(' and ')}. Move them to another payment term first.`;
+  const inUseTip = `Used by the terms of ${pluralize('supplier', paymentTerm.supplierCount, true)}. Move them to another payment term first.`;
   const deleteMutation = useDeletePaymentTerm();
 
   const handlePublish = useCallback(async () => {

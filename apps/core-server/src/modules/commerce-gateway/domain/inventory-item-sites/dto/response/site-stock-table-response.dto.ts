@@ -81,6 +81,20 @@ export class SiteStockTableRowDto extends SiteInventoryItemResponseDto {
   requestedPrimaryQty: number;
 
   @ApiProperty({
+    description:
+      'The purchasing group buying the item for the site; null when it has none or the site does not carry it',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
+
+  @ApiProperty({ description: "The purchasing group's name", type: String, nullable: true, example: 'Pharma desk' })
+  purchasingGroupName: string | null;
+
+  @ApiProperty({ description: "The purchasing group's code", type: String, nullable: true, example: 'pharma' })
+  purchasingGroupCode: string | null;
+
+  @ApiProperty({
     description: "On hand, the levels and what is on order in the item's display unit; a level not set is null",
     type: SiteStockDisplayResponseDto,
   })

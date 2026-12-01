@@ -12,19 +12,21 @@ import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { Supplier } from '@/db/schema';
+import type { PurchaseOrder } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
 
 export interface PurchaseOrderSite {
   siteId?: string;
+  legalEntityId?: string;
   leCurrencyCode: string;
 }
 
@@ -37,7 +39,7 @@ export class PurchaseOrdersService {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly itemsService: PurchaseOrderItemsDomainService,
     private readonly suppliersService: SuppliersDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
     private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
     private readonly purchaseOrdersRepository: PurchaseOrdersDomainRepository,
@@ -45,18 +47,21 @@ export class PurchaseOrdersService {
     private readonly purchaseProgressService: PurchaseProgressService,
   ) {}
 
-  // Creates a draft PO at a site the supplier may be purchased from, in one of the supplier's currencies, on the payment
-  // term of the supplier's enrollment at the site; refused while the supplier already has a draft there in that currency
+  // Creates a draft PO, without a purchasing group, at a site the supplier may be purchased from, in the purchasing
+  // organization whose terms the supplier is bought on there, in one of the currencies of those terms and on their
+  // payment term; refused while the supplier already has such a draft there in that currency
   async create(dto: CreatePurchaseOrderDto, site: PurchaseOrderSite): Promise<CreateResponseDto<PurchaseOrderDto>> {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
-    await this.supplierEnrollmentsService.assertPurchasable(supplier.id, site.siteId);
-    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId);
-    const currencyCode = dto.currencyCode ?? supplier.currencyCode;
-    this.assertTradesIn(supplier, currencyCode);
+    const scope = site.legalEntityId ? { legalEntityId: site.legalEntityId } : {};
+    await this.supplierTermsService.assertPurchasable(supplier.id, site.siteId, scope);
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId, scope);
+    const currencyCode = dto.currencyCode ?? terms.currencyCode;
+    this.assertTradesIn(terms.currencyCodes, currencyCode);
     this.purchaseOrdersService.assertNoOtherDraft(
       await this.purchaseOrdersRepository.findOpenDraft({
-        siteId: enrollment.siteId,
+        siteId: terms.siteId,
         supplierId: supplier.id,
+        purchasingGroupId: null,
         currencyCode,
       }),
     );
@@ -64,9 +69,10 @@ export class PurchaseOrdersService {
     this.logger.log(`purchaseOrders.create — supplier: ${supplier.id}, currency: ${currencyCode}`);
     return this.purchaseOrdersService.create(dto, {
       ...site,
+      purchasingOrganizationId: terms.purchasingOrganizationId,
       currencyCode,
-      paymentTermId: enrollment.paymentTermId,
-      enrollment,
+      paymentTermId: terms.paymentTermId,
+      enrollment: terms,
     });
   }
 
@@ -97,7 +103,8 @@ export class PurchaseOrdersService {
   }
 
   // Moves a draft PO no purchase's allocation is scheduled on to another supplier its site may purchase from, on that
-  // supplier's payment term at the site; refused while that supplier already has a draft there in the PO's currency
+  // supplier's terms in force at the site; refused while that supplier already has a draft there for the PO's purchasing
+  // group in the PO's currency
   async changeSupplier(dto: ChangePurchaseOrderSupplierDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
     if (await this.scheduleLinesService.hasAllocationLines(po.id)) {
@@ -107,11 +114,17 @@ export class PurchaseOrdersService {
       });
     }
     const supplier = await this.suppliersService.findWithPartyOrThrow(dto.supplierId);
-    await this.supplierEnrollmentsService.assertPurchasable(supplier.id, po.siteId);
-    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId);
-    const currencyCode = supplier.currencyCodes.includes(po.currencyCode) ? po.currencyCode : supplier.currencyCode;
+    const scope = this.termsScopeOf(po);
+    await this.supplierTermsService.assertPurchasable(supplier.id, po.siteId, scope);
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId, scope);
+    const currencyCode = terms.currencyCodes.includes(po.currencyCode) ? po.currencyCode : terms.currencyCode;
     this.purchaseOrdersService.assertNoOtherDraft(
-      await this.purchaseOrdersRepository.findOpenDraft({ siteId: po.siteId, supplierId: supplier.id, currencyCode }),
+      await this.purchaseOrdersRepository.findOpenDraft({
+        siteId: po.siteId,
+        supplierId: supplier.id,
+        purchasingGroupId: po.purchasingGroupId,
+        currencyCode,
+      }),
       po.id,
     );
 
@@ -120,9 +133,9 @@ export class PurchaseOrdersService {
       {
         id: supplier.id,
         name: supplier.partyName,
-        currencyCode: supplier.currencyCode,
-        currencyCodes: supplier.currencyCodes,
-        paymentTermId: enrollment.paymentTermId,
+        currencyCode: terms.currencyCode,
+        currencyCodes: terms.currencyCodes,
+        paymentTermId: terms.paymentTermId,
       },
       leCurrencyCode,
       dto.exchangeRate,
@@ -132,8 +145,12 @@ export class PurchaseOrdersService {
   // Sets the rate from another of the supplier's currencies into the PO currency and converts its lines in it again
   async setConversionRate(dto: SetPurchaseOrderConversionRateDto): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
-    const supplier = await this.suppliersService.findByIdOrThrow(po.supplierId);
-    this.assertTradesIn(supplier, dto.currencyCode);
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
+      po.supplierId,
+      po.siteId,
+      this.termsScopeOf(po),
+    );
+    this.assertTradesIn(terms.currencyCodes, dto.currencyCode);
 
     const repricedCount = await this.database.runInTransaction(async () => {
       const rate = await this.purchaseOrdersService.setConversionRate(po, dto.currencyCode, dto.rate);
@@ -177,13 +194,17 @@ export class PurchaseOrdersService {
     };
   }
 
-  // Returns one PO with what the user may do with its approval: approve as one of its supplier's enrollment approvers
-  // at the site who did not ask to send it, reject as any of them
-  async findById(id: string, userId: string | null, leCurrencyCode: string): Promise<PurchaseOrderDetailDto> {
+  // Returns one PO with what the user may do with its approval: approve as one of the approvers of its supplier's terms
+  // in force at the site who did not ask to send it, reject as any of them
+  async findById(id: string, userId: string | null): Promise<PurchaseOrderDetailDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
-    const enrollment = await this.supplierEnrollmentsService.findPurchasingSnapshot(po.supplierId, po.siteId);
-    const approvers = { userId, approverUserIds: enrollment?.approverUserIds ?? [] };
-    return PurchaseOrderDetailDto.fromDetail(po, leCurrencyCode, {
+    const terms = await this.supplierTermsService.findPurchasingSnapshot(
+      po.supplierId,
+      po.siteId,
+      this.termsScopeOf(po),
+    );
+    const approvers = { userId, approverUserIds: terms?.approverUserIds ?? [] };
+    return PurchaseOrderDetailDto.fromDetail(po, {
       canApprove: this.purchaseOrdersService.mayApprove(po, approvers),
       canReject: this.purchaseOrdersService.isApprover(approvers),
     });
@@ -208,12 +229,19 @@ export class PurchaseOrdersService {
     });
   }
 
-  // Rejects a currency the supplier does not trade in
-  private assertTradesIn(supplier: Supplier, currencyCode: string): void {
-    if (supplier.currencyCodes.includes(currencyCode)) return;
+  // The purchasing organization whose terms a PO's supplier is bought on, the PO's own when it was raised in one
+  private termsScopeOf(po: Pick<PurchaseOrder, 'purchasingOrganizationId' | 'legalEntityId'>): SupplierTermsScope {
+    return po.purchasingOrganizationId
+      ? { purchasingOrganizationId: po.purchasingOrganizationId, legalEntityId: po.legalEntityId }
+      : { legalEntityId: po.legalEntityId };
+  }
+
+  // Rejects a currency the supplier's terms do not order in
+  private assertTradesIn(currencyCodes: string[], currencyCode: string): void {
+    if (currencyCodes.includes(currencyCode)) return;
     throw new BadRequestException({
       label: 'Currency Not Accepted',
-      detail: `This supplier trades in ${supplier.currencyCodes.join(', ')}, not ${currencyCode}.`,
+      detail: `This supplier is ordered from in ${currencyCodes.join(', ')}, not ${currencyCode}.`,
       errors: [{ field: 'currencyCode', message: "Not one of the supplier's currencies" }],
     });
   }

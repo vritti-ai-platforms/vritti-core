@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { buildCreatePurchaseOrderSchema, type CreatePurchaseOrderFormData } from '@/schemas/purchase-orders';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
-import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
+import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchaseOrdersBinding } from '../bindings';
 
@@ -45,7 +45,6 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   const createMutation = binding.useCreate({ onSuccess });
 
   const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
-  const supplierId = useWatch({ control: form.control, name: 'supplierId' });
   const siteId = useWatch({ control: form.control, name: 'siteId' });
   const today = isoTodayDate(useWorkspaceTimeZone(siteId));
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
@@ -94,7 +93,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         contentClassName={binding.spansSites ? undefined : 'block'}
       >
         <SupplierSelector name="supplierId" onOptionSelect={handleSupplierSelect} />
-        {binding.spansSites && <EnrolledSiteSelector name="siteId" supplierId={supplierId} />}
+        {binding.spansSites && <SiteSelector name="siteId" />}
       </FormSection>
 
       <FormSection

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PurchaseSettingsResponseDto {
   @ApiProperty()
@@ -11,6 +11,16 @@ export class PurchaseSettingsResponseDto {
     description: 'A sent purchase order sets up the supplier items it orders at the site, with its price',
   })
   updateSupplierItemsFromOrders: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Where receipts wait while quality check holds them',
+    type: String,
+    nullable: true,
+  })
+  quarantineLocationId: string | null;
+
+  @ApiPropertyOptional({ description: 'Quarantine location name', type: String, nullable: true })
+  quarantineLocationName: string | null;
 }
 
 export class PurchaseSettingsRowResponseDto extends PurchaseSettingsResponseDto {

@@ -35,4 +35,13 @@ export class InventoryItemSiteResponseDto {
     description: "Buying the item here needs the supplier's item set up here, whatever the site's own rule says",
   })
   supplierItemsRequired: boolean;
+
+  @ApiProperty({ description: 'The purchasing group buying the item for the site', type: String, nullable: true })
+  purchasingGroupId: string | null;
+
+  @ApiProperty({ description: "The purchasing group's name", type: String, nullable: true, example: 'Pharma desk' })
+  purchasingGroupName: string | null;
+
+  @ApiProperty({ description: "The purchasing group's code", type: String, nullable: true, example: 'pharma' })
+  purchasingGroupCode: string | null;
 }

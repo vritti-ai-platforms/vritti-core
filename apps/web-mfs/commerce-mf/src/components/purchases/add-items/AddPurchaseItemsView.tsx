@@ -10,6 +10,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import type { AxiosError } from 'axios';
 import { ListPlus, PackageSearch } from 'lucide-react';
 import type React from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CandidateQuantitiesProvider,
@@ -22,6 +23,7 @@ import { purchasableStatusFilterOptions, StockStatusFilterValues } from '@/schem
 import type { PurchaseItemCandidateRow } from '@/schemas/purchases';
 import { SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
+import { SiteSelector } from '@/selectors/site';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
 import { purchasePath } from '../documentPaths';
@@ -137,7 +139,9 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
   const queryClient = useQueryClient();
   const purchaseSlug = useSlugParams('purchaseSlug');
   const { data: purchase } = binding.usePurchase(purchaseSlug.id);
-  const query = binding.usePurchaseItemCandidatesTable(purchase.id);
+  // The site whose items and stock levels the table lists; each item added is needed there
+  const [siteId, setSiteId] = useState<string>();
+  const query = binding.usePurchaseItemCandidatesTable(purchase.id, siteId);
   const bulkAddMutation = binding.useBulkAddItems();
   const quantities = useCandidateQuantitiesStore();
 
@@ -163,8 +167,9 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
       const primaryQty = quantityOf(quantities.getState(), row);
       return primaryQty === null ? [] : [{ inventoryItemId: row.id, primaryQty }];
     });
+    if (!siteId) return;
     bulkAddMutation.mutate(
-      { id: purchase.id, items },
+      { id: purchase.id, siteId, items },
       {
         onSuccess: () => {
           selection.clear();
@@ -179,7 +184,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Add Items"
-        description={`${purchase.purchaseNumber} · ${purchase.siteName} — the items this site carries that the purchase doesn't have yet; select them and check their quantities`}
+        description={`${purchase.purchaseNumber} — pick a site, then the items it carries that the purchase doesn't hold for it yet, with their quantities`}
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate(itemsPath)}>
             Cancel
@@ -191,6 +196,18 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         permission={binding.permissions.edit}
         contextBar={
           <>
+            <div className="w-64">
+              <SiteSelector
+                name="addItemsSiteId"
+                label="Site"
+                placeholder="Pick a site"
+                value={siteId}
+                onOptionSelect={(option) => {
+                  setSiteId(option ? String(option.value) : undefined);
+                  selection.clear();
+                }}
+              />
+            </div>
             <SelectFilter
               key="stockStatus"
               name="stockStatus"
@@ -222,8 +239,10 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         }}
         emptyStateConfig={{
           icon: PackageSearch,
-          title: 'Nothing to add',
-          description: 'Every item this site carries at these stock levels is already on the purchase.',
+          title: siteId ? 'Nothing to add' : 'Pick a site',
+          description: siteId
+            ? 'Every item this site carries at these stock levels is already on the purchase for it.'
+            : "The items and stock levels listed are the site's.",
         }}
       />
     </div>

@@ -21,6 +21,12 @@ export class PurchaseItemViewDisplayResponseDto {
 }
 
 export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
+  @ApiProperty({ description: 'Site name (gateway-enriched)' })
+  siteName: string;
+
+  @ApiProperty({ description: 'Site code (gateway-enriched)' })
+  siteCode: string;
+
   @ApiProperty({ description: "The item's category" })
   categoryName: string;
 

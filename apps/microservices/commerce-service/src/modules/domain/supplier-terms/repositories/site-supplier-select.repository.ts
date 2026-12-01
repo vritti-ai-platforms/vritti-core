@@ -1,0 +1,131 @@
+import { Injectable } from '@nestjs/common';
+import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
+import {
+  currentPurchasingOrgId,
+  hasSupplierItem,
+  parties,
+  paymentTermNames,
+  readPurchasingOrgIds,
+  supplierPurchasingOrgs,
+  supplierSoldUoms,
+  suppliers,
+} from '@/db/schema';
+
+export type SiteSupplierSelectFilters = {
+  activeOnly?: boolean;
+  supplyingInventoryItemIds?: string[];
+  onlySupplying?: boolean;
+};
+
+// The purchasing org a workspace buys for: a purchasing org's own, else the first a site or LE reads (a site's standard)
+const workspacePurchasingOrgId = () => sql`coalesce(${currentPurchasingOrgId()}, (${readPurchasingOrgIds()})[1])`;
+
+@Injectable()
+export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof suppliers> {
+  constructor(database: PrimaryDatabaseService) {
+    super(database, suppliers);
+  }
+
+  // Options of the suppliers extended to the site's purchasing org with their terms there and, with
+  // supplyingInventoryItemIds, whether each supplies the item
+  findForSiteSelectOptions(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
+    return this.findForSelect({
+      ...this.siteSupplierSelect(page, filters),
+      additionals: { allowed: this.siteSupplierFields(filters) },
+    });
+  }
+
+  // Supplier options for an item: the plain fields plus the units each supplier sells the item in, and its price today
+  // once the service computes it
+  findForPricedSiteSelectOptions(
+    page: SelectPageOptions,
+    filters: SiteSupplierSelectFilters & { pricedItemId: string },
+  ) {
+    return this.findForSelect({
+      ...this.siteSupplierSelect(page, filters),
+      additionals: {
+        allowed: {
+          ...this.siteSupplierFields(filters),
+          soldUomIds: {
+            value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
+            join: {
+              table: supplierSoldUoms,
+              on: and(
+                eq(supplierSoldUoms.soldSupplierId, suppliers.id),
+                eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
+              ),
+            },
+          },
+          itemPrice: computedAdditional<object | null>(),
+        },
+      },
+    });
+  }
+
+  // What every site supplier picker lists by: the suppliers extended to the site's purchasing org, narrowed by the
+  // picker's filters unless the caller resolves picked values
+  private siteSupplierSelect(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
+    return {
+      ...page,
+      value: { default: 'id', allowed: { id: suppliers.id } },
+      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      description: { default: 'code', allowed: { code: suppliers.code } },
+      searchKeys: ['displayName', 'code'],
+      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName, code: suppliers.code } },
+      joins: [
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const },
+        {
+          table: supplierPurchasingOrgs,
+          on: and(
+            eq(supplierPurchasingOrgs.supplierId, suppliers.id),
+            eq(supplierPurchasingOrgs.purchasingOrganizationId, workspacePurchasingOrgId()),
+          ) as SQL,
+          type: 'inner' as const,
+        },
+      ],
+      conditions: page.values ? [] : this.siteSupplierConditions(filters),
+    };
+  }
+
+  // The fields every site supplier picker may return
+  private siteSupplierFields(filters: SiteSupplierSelectFilters) {
+    const supplies = this.suppliesAnyItem(filters);
+    return {
+      code: suppliers.code,
+      currencyCode: supplierPurchasingOrgs.currencyCode,
+      currencyCodes: supplierPurchasingOrgs.currencyCodes,
+      paymentTermId: supplierPurchasingOrgs.paymentTermId,
+      paymentTermName: {
+        value: sql<string | null>`${paymentTermNames.paymentTermName}`,
+        join: {
+          table: paymentTermNames,
+          on: eq(paymentTermNames.paymentTermNameId, supplierPurchasingOrgs.paymentTermId),
+        },
+      },
+      purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or ${supplierPurchasingOrgs.purchasingBlocked}`,
+      isActive: sql<boolean>`${suppliers.isActive} and ${supplierPurchasingOrgs.isActive}`,
+      suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
+    };
+  }
+
+  // activeOnly keeps the suppliers active in the purchasing org, onlySupplying those set up for any of
+  // supplyingInventoryItemIds
+  private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
+    const conditions: SQL[] = [];
+    if (filters.activeOnly) {
+      conditions.push(eq(suppliers.isActive, true), eq(supplierPurchasingOrgs.isActive, true));
+    }
+    const supplies = this.suppliesAnyItem(filters);
+    if (supplies && filters.onlySupplying) conditions.push(supplies);
+    return conditions;
+  }
+
+  // Whether the supplier was set up for any of the picker's items
+  private suppliesAnyItem(filters: SiteSupplierSelectFilters): SQL | undefined {
+    return filters.supplyingInventoryItemIds?.length
+      ? hasSupplierItem(suppliers.id, filters.supplyingInventoryItemIds)
+      : undefined;
+  }
+}

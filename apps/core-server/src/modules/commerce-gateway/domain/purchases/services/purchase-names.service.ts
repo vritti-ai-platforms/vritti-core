@@ -1,10 +1,6 @@
 import type { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable } from '@nestjs/common';
-import { OwnerNameService } from '@/owner-names/owner-name.service';
-import type { PurchaseDetailResponseDto } from '../dto/response/purchase-detail-response.dto';
-
-export type UnnamedPurchase = Omit<PurchaseDetailResponseDto, 'siteName' | 'siteCode'>;
 
 type PurchaseOrderApprovalNames = Pick<
   PurchaseOrderDetailResponseDto,
@@ -15,16 +11,7 @@ export type UnnamedPurchaseOrderDetail = Omit<PurchaseOrderDetailResponseDto, ke
 
 @Injectable()
 export class PurchaseNamesService {
-  constructor(
-    private readonly ownerNames: OwnerNameService,
-    private readonly userService: UserDomainService,
-  ) {}
-
-  // Fills a purchase's site name and code
-  async withSiteName(orgId: string, purchase: UnnamedPurchase): Promise<PurchaseDetailResponseDto> {
-    const [named] = await this.ownerNames.withSiteNames(orgId, [purchase]);
-    return named;
-  }
+  constructor(private readonly userService: UserDomainService) {}
 
   // Fills who last asked to send a purchase order, approved it and last rejected it from one batched user lookup
   async withOrderApprovalNames<T extends UnnamedPurchaseOrderDetail>(

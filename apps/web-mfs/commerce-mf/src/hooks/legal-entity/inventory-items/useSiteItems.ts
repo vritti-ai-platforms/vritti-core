@@ -5,6 +5,7 @@ import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/a
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type {
+  AddToSitePayload,
   BlockSiteItemFormData,
   InventoryItemSiteData,
   ReplenishmentPayload,
@@ -15,12 +16,12 @@ import {
   blockLeSiteItem,
   getLeSiteItemsTable,
   removeFromLeSite,
-  setLeSiteItemSupplierItemsRequired,
   unblockLeSiteItem,
   updateLeSiteReplenishment,
 } from '@/services/legal-entity/inventory-items.service';
 import { LE_SITE_ITEMS_KEY } from './keys';
 
+type AddToSiteVariables = { siteId: string; data: AddToSitePayload };
 type ReplenishmentVariables = { siteId: string; data: ReplenishmentPayload };
 type BlockVariables = { siteId: string; data: BlockSiteItemFormData };
 
@@ -28,12 +29,12 @@ type BlockVariables = { siteId: string; data: BlockSiteItemFormData };
 export function useAddToLeSite(
   inventoryItemId: string,
   options?: Omit<
-    UseMutationOptions<CreateResponse<InventoryItemSiteData>, AxiosError, ReplenishmentVariables>,
+    UseMutationOptions<CreateResponse<InventoryItemSiteData>, AxiosError, AddToSiteVariables>,
     'mutationFn'
   >,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<CreateResponse<InventoryItemSiteData>, AxiosError, ReplenishmentVariables>({
+  return useMutation<CreateResponse<InventoryItemSiteData>, AxiosError, AddToSiteVariables>({
     ...options,
     mutationFn: ({ siteId, data }) => addToLeSite(inventoryItemId, siteId, data),
     onSuccess: (...args) => {
@@ -84,23 +85,6 @@ export function useUnblockLeSiteItem(
   return useMutation<SuccessResponse, AxiosError, string>({
     ...options,
     mutationFn: (siteId) => unblockLeSiteItem(inventoryItemId, siteId),
-    onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.inventoryItemSites]);
-      options?.onSuccess?.(...args);
-    },
-  });
-}
-
-// Ties buying the item at one of the legal entity's sites to the supplier's item set up there, or frees it, and refreshes
-// the sites table
-export function useSetLeSiteItemSupplierItemsRequired(
-  inventoryItemId: string,
-  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, { siteId: string; required: boolean }>, 'mutationFn'>,
-) {
-  const queryClient = useQueryClient();
-  return useMutation<SuccessResponse, AxiosError, { siteId: string; required: boolean }>({
-    ...options,
-    mutationFn: ({ siteId, required }) => setLeSiteItemSupplierItemsRequired(inventoryItemId, siteId, required),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.inventoryItemSites]);
       options?.onSuccess?.(...args);

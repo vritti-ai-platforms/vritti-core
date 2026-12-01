@@ -16,9 +16,20 @@ export function ApiSelectSites() {
     ApiOperation({
       summary: 'Site options',
       description:
-        "The session legal entity's active sites, ordered by sort order. `ids` keeps only the given sites. `supplierId` (or `inventoryItemId`, for any supplier of that item) lists the sites enrolled at — `isActive` keeps only active enrollments of active suppliers — or, with `isEnrolled=false`, the sites with no enrollment yet.",
+        "The session workspace's active sites — a purchasing organization's, else the legal entity's — ordered by sort order. `ids` keeps only the given sites; `notCarrying` keeps the legal entity's sites that do not carry an item yet.",
     }),
     ApiResponse({ status: 200, description: 'Select options.' }),
     ApiResponse({ status: 400, description: 'Enrollment filters without a supplier or item, or conflicting ones.' }),
+  );
+}
+
+export function ApiSelectPurchasingOrganizations() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Select purchasing organizations',
+      description:
+        "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description.",
+    }),
+    ApiResponse({ status: 200, description: 'Purchasing organization options.' }),
   );
 }

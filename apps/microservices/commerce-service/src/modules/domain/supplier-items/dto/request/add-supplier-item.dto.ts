@@ -1,17 +1,5 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import {
-  ArrayNotEmpty,
-  IsArray,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class AddSupplierItemDto {
   @IsUUID('7')
@@ -36,14 +24,9 @@ export class AddSupplierItemDto {
   @Min(0)
   minOrderQuantity?: number;
 
-  // Days from order to delivery; every site of the item that does not set its own follows it
+  // Days from order to delivery; every purchasing org without its own follows it
   @IsInt()
   @Min(0)
   @Max(365)
   defaultLeadTimeDays: number;
-
-  @IsArray()
-  @ArrayNotEmpty()
-  @IsUUID('7', { each: true })
-  siteIds: string[];
 }

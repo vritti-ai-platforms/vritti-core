@@ -1,6 +1,6 @@
 import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
+import { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
 import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
-import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { LegalEntityInventoryItemCountsResponseDto } from '@commerce/inventory-items/dto/response/legal-entity-inventory-item-counts-response.dto';
@@ -51,7 +51,7 @@ export function ApiAddToSite() {
     }),
     ApiParam(ID),
     ApiParam(SITE_ID),
-    ApiBody({ type: ReplenishmentDto }),
+    ApiBody({ type: CreateLeSiteItemDto }),
     ApiResponse({ status: 201, description: 'Item added to the site.', type: InventoryItemSiteResponseDto }),
     ApiResponse({
       status: 400,
@@ -127,22 +127,6 @@ export function ApiUnblockSiteItem() {
     ApiResponse({ status: 200, description: 'Purchasing unblocked at the site.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
     ApiResponse({ status: 409, description: 'Purchasing is not blocked.' }),
-  );
-}
-
-export function ApiSetSupplierItemsRequired() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Require supplier items to buy an inventory item at a site',
-      description:
-        "Ties buying the item at one of the legal entity's sites to the supplier's item set up there (SAP's source list " +
-        "requirement per material at a plant), or leaves it to the site's own rule.",
-    }),
-    ApiParam(ID),
-    ApiParam(SITE_ID),
-    ApiBody({ type: SetSupplierItemsRequiredDto }),
-    ApiResponse({ status: 200, description: 'Rule set.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
   );
 }
 

@@ -53,19 +53,13 @@ export const addSupplierQuotationItemSchema = z
 
 export type AddSupplierQuotationItemFormData = z.infer<typeof addSupplierQuotationItemSchema>;
 
-// No site posts the quotation as the legal entity's prices, which every site without its own price in force uses
-export const postSupplierQuotationSiteSchema = z.object({ siteId: z.uuid().optional() });
-export type PostSupplierQuotationSiteFormData = z.infer<typeof postSupplierQuotationSiteSchema>;
-
 export interface SupplierQuotationData {
   id: string;
   supplierId: string;
-  // The legal entity, or the site with it, that owns the quotation
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: 'ORG' | 'LE' | 'SITE';
-  ownerName: string;
-  // Whether this workspace changes it: its owner, or the legal entity for its sites' quotations
+  // The purchasing organization that owns the quotation
+  purchasingOrganizationId: string;
+  purchasingOrganizationName: string;
+  // Whether this workspace changes it: its purchasing organization
   canWrite: boolean;
   quotationNumber: string;
   quotationDate: string;
@@ -76,9 +70,23 @@ export interface SupplierQuotationData {
   note: string | null;
   status: SupplierQuotationStatus;
   itemCount: number;
-  siteCount: number;
+  postedAt: string | null;
+  postedBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// What recording a quotation returns
+export type CreatedSupplierQuotation = Omit<SupplierQuotationData, 'purchasingOrganizationName'>;
+
+export interface AddSupplierQuotationItemVars extends SupplierQuotationItemPayload {
+  inventoryItemId: string;
+  uomId: string;
+}
+
+export interface UpdateSupplierQuotationItemVars {
+  itemId: string;
+  data: SupplierQuotationItemPayload;
 }
 
 export interface SupplierQuotationItemData {
@@ -96,30 +104,20 @@ export interface SupplierQuotationItemData {
   taxInclusive: boolean;
 }
 
-// A quotation posted to one named site, or to all of the legal entity's sites (no site)
-export type SupplierQuotationSiteData = {
-  id: string;
-  postedBy: string | null;
-  postedAt: string;
-  // Whether this workspace removes it: the site it is posted to, or the legal entity
-  canRemove: boolean;
-} & ({ siteId: string; siteName: string; siteCode: string } | { siteId: null; siteName: null; siteCode: null });
-
 export interface SupplierQuotationDetail extends SupplierQuotationData {
   items: SupplierQuotationItemData[];
-  sites: SupplierQuotationSiteData[];
 }
 
-// How many rows each tab of a quotation's page lists: its lines and the sites it is posted to
+// How many rows each tab of a quotation's page lists: its lines
 export interface SupplierQuotationCounts {
   itemCount: number;
-  siteCount: number;
 }
 
 export type SupplierQuotationsTableResponse = TableResponse<SupplierQuotationData>;
 
 export interface SupplierQuotationPayload {
   quotationNumber: string;
+  currencyCode: CurrencyCode;
   quotationDate: string;
   validFrom: string;
   validTo: string | null;

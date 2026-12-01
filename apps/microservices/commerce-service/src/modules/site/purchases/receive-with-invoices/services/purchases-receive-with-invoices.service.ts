@@ -25,7 +25,7 @@ import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/s
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import type { InvoiceForLines } from '@domain/supplier-billing/services/supplier-billing-lines.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -84,6 +84,8 @@ interface ReceivableSources {
   orders: PurchaseOrderRow[];
 }
 
+type SiteSupplierBillingRow = SupplierBillingRow & { siteId: string };
+
 @Injectable()
 export class PurchasesReceiveWithInvoicesService {
   private readonly logger = new Logger(PurchasesReceiveWithInvoicesService.name);
@@ -99,7 +101,7 @@ export class PurchasesReceiveWithInvoicesService {
     private readonly receiptLinesService: GoodsReceiptLinesDomainService,
     private readonly invoicesService: SupplierBillingDomainService,
     private readonly holdsService: SupplierBillingHoldsDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly locationsService: LocationsDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
@@ -186,6 +188,7 @@ export class PurchasesReceiveWithInvoicesService {
         }
         const posted = await this.invoicesService.findDraftOrThrow(invoice.id, 'post');
         await this.invoicesService.assertPostable(posted, leCurrencyCode);
+        await this.supplierBillingService.assertSupplierPostable(posted);
         await this.supplierBillingService.postDraft(posted, leCurrencyCode, actorId);
         await this.progressService.notifyOrderLines(
           documents.lines.flatMap((line) => (line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [])),
@@ -303,7 +306,9 @@ export class PurchasesReceiveWithInvoicesService {
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
   ): Promise<ReceiveWithInvoicePlan> {
-    await this.supplierEnrollmentsService.assertPurchasable(dto.supplierId, site.siteId);
+    const terms = this.supplierTermsService.requireActiveSnapshot(
+      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId),
+    );
     const exchangeRate = this.purchaseOrdersService.resolveExchangeRateOrThrow(
       dto.currencyCode,
       site.leCurrencyCode,
@@ -336,6 +341,8 @@ export class PurchasesReceiveWithInvoicesService {
         directLines.length > 0
           ? {
               siteId: site.siteId,
+              purchasingOrganizationId: terms.purchasingOrganizationId,
+              purchasingGroupId: null,
               supplierId: dto.supplierId,
               currencyCode: dto.currencyCode,
               exchangeRate,
@@ -568,14 +575,17 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Loads a Receive with Invoice, throwing when the invoice is out of reach, cancelled or not received with its invoice
-  private async findReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierBillingRow> {
+  private async findReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SiteSupplierBillingRow> {
     const invoice = await this.invoicesService.findDetailOrThrow(invoiceId);
-    if (invoice.isReceiveWithInvoice && invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;
+    const { siteId } = invoice;
+    if (siteId && invoice.isReceiveWithInvoice && invoice.status !== SupplierBillingStatusValues.CANCELLED) {
+      return { ...invoice, siteId };
+    }
     throw new NotFoundException('Receive with Invoice not found.');
   }
 
   // Loads a draft Receive with Invoice, the only state it changes, posts or is discarded in
-  private async findDraftReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SupplierBillingRow> {
+  private async findDraftReceiveWithInvoiceOrThrow(invoiceId: string): Promise<SiteSupplierBillingRow> {
     const invoice = await this.findReceiveWithInvoiceOrThrow(invoiceId);
     if (invoice.status === SupplierBillingStatusValues.DRAFT) return invoice;
     throw new ConflictException({

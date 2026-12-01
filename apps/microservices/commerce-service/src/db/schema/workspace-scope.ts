@@ -231,6 +231,13 @@ const purchasingOrgSiteDocumentWriteSql =
       and ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forGroup}`;
   };
 
+// A purchasing org updates rows of its sites that carry no purchasing org of their own (an item's purchasing group at a
+// site): only rows of a site in app.site_ids
+const purchasingOrgSiteRowsUpdateSql = (table?: string) => {
+  const { site } = columnNames(table);
+  return `${PURCHASING_ORG_GUC} is not null and ${site} = any(${GROUP_SITE_IDS})`;
+};
+
 // A purchasing org reads its sites' grouped documents only in the caller's groups; every other workspace is unaffected
 const purchasingOrgSiteDocumentGroupSql = (table?: string) =>
   `${PURCHASING_ORG_GUC} is null or ${purchasingGroupAllowedSql(table)}`;
@@ -286,6 +293,10 @@ export const writableWithLegalEntitySitesExpression = (table: PgTable) =>
 export const siteDocumentWithLegalEntityRowsWritableExpression = (table: PgTable) =>
   selectableTest(table, siteDocumentWithLegalEntityRowsWriteSql);
 
+// The write test of purchasingOrgOwnedPolicies(options)
+export const purchasingOrgWritableExpression = (table: PgTable, options: PurchasingOrgRowOptions = {}) =>
+  selectableTest(table, purchasingOrgWriteSql(options));
+
 export const WorkspaceScopeValues = {
   ORG: 'ORG',
   LE: 'LE',
@@ -313,6 +324,15 @@ export const siteIdColumn = () => uuid('site_id').default(sql.raw(SITE_GUC));
 
 // The request's site as a SQL value, for a filter or insert the caller named no site for
 export const currentSiteId = () => sql.raw(SITE_GUC);
+
+// The request's legal entity as a SQL value — a site's LE in a site workspace
+export const currentLegalEntityId = () => sql.raw(LE_GUC);
+
+// The request's purchasing organization as a SQL value, NULL outside a purchasing-org workspace
+export const currentPurchasingOrgId = () => sql.raw(PURCHASING_ORG_GUC);
+
+// The purchasing organizations a site or LE workspace reads, as a uuid[] (a site's standard one first)
+export const readPurchasingOrgIds = () => sql.raw(READ_PURCHASING_ORG_IDS);
 
 // The owner columns of a row the org, a legal entity or a site may own, defaulted from the request's workspace so a
 // plain insert stamps itself
@@ -505,10 +525,21 @@ export const legalEntityOwnedPolicies = () => {
   ];
 };
 
+// A site or LE workspace the row's purchasing org serves: its app.purchasing_org_ids name the row's purchasing org
+const servedByPurchasingOrgSql = (table?: string) => {
+  const { purchasingOrg } = columnNames(table);
+  return `${PURCHASING_ORG_GUC} is null and ${purchasingOrg} = any(${READ_PURCHASING_ORG_IDS})`;
+};
+
 // For a table owned by a purchasing organization (purchasing_organization_id set): the purchasing org writes, everything
-// else only reads (purchasingOrgReadSql / purchasingOrgWriteSql for the options)
-export const purchasingOrgOwnedPolicies = (options: PurchasingOrgRowOptions = {}) => {
+// else only reads (purchasingOrgReadSql / purchasingOrgWriteSql for the options). With `servedUpdates`, a site or LE the
+// purchasing org serves also updates its rows — a receipt or invoice there completes the purchase it fulfils — but never
+// inserts or deletes them
+export const purchasingOrgOwnedPolicies = (options: PurchasingOrgRowOptions & { servedUpdates?: boolean } = {}) => {
   const write = sql.raw(orFalse(purchasingOrgWriteSql(options)()));
+  const update = options.servedUpdates
+    ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), servedByPurchasingOrgSql())))
+    : write;
 
   return [
     orgIsolationPolicy(),
@@ -517,6 +548,21 @@ export const purchasingOrgOwnedPolicies = (options: PurchasingOrgRowOptions = {}
       for: 'select',
       using: sql.raw(orFalse(purchasingOrgReadSql(options)())),
     }),
+    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: update, withCheck: update }),
+    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
+  ];
+};
+
+// For a legal-entity document a site may also own (legal_entity_id always set, site_id set when the document is one
+// site's): the LE reads and writes all its rows; a site reads and writes its own; a site group or purchasing org reads
+// its sites' rows; the org reads every row. Children use scopeFromOwnerPolicies({ ownerIs: 'siteDocumentWithLegalEntityRows' }).
+export const legalEntityDocumentPolicies = () => {
+  const write = sql.raw(orFalse(siteDocumentWithLegalEntityRowsWriteSql()));
+
+  return [
+    orgIsolationPolicy(),
+    pgPolicy('reach_read', { as: 'restrictive', for: 'select', using: sql.raw(orFalse(siteDocumentReadSql())) }),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
     pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: write, withCheck: write }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
@@ -528,9 +574,11 @@ const siteDocumentWriteTest = (options?: {
   legalEntityRows?: boolean;
   legalEntityWritesOnly?: boolean;
   purchasingOrgWrites?: boolean;
+  purchasingOrgWritesOnly?: boolean;
   purchasingGroups?: boolean;
 }) => {
   if (options?.legalEntityWritesOnly) return legalEntityWritesSiteRowsSql;
+  if (options?.purchasingOrgWritesOnly) return purchasingOrgSiteDocumentWriteSql();
   if (options?.purchasingOrgWrites) {
     return siteDocumentWithPurchasingOrgWriteSql({ purchasingGroups: options.purchasingGroups });
   }
@@ -545,17 +593,24 @@ const siteDocumentWriteTest = (options?: {
 // `legalEntityWritesOnly`, only the LE writes its sites' rows and each site only reads its own. With
 // `purchasingOrgWrites`, the document also carries purchasing_organization_id: the purchasing org writes those of its
 // sites raised in it; with `purchasingGroups` as well, the document carries purchasing_group_id and the purchasing org
-// reads and writes only the caller's groups.
+// reads and writes only the caller's groups. With `purchasingOrgWritesOnly`, the document carries
+// purchasing_organization_id and only that purchasing org writes it, for its sites; sites and LEs only read. With
+// `purchasingOrgUpdates`, a purchasing org also updates the rows of its sites (never inserts or deletes them).
 export const siteDocumentPolicies = (options?: {
   legalEntityRows?: boolean;
   readByOwnerSite?: AnyPgColumn;
   legalEntityWritesOnly?: boolean;
   purchasingOrgWrites?: boolean;
+  purchasingOrgWritesOnly?: boolean;
+  purchasingOrgUpdates?: boolean;
   purchasingGroups?: boolean;
 }) => {
   const reach = options?.legalEntityRows ? siteDocumentWithLegalEntityRowsReadSql() : siteDocumentReadSql();
   const read = orFalse(options?.purchasingGroups ? `(${reach}) and (${purchasingOrgSiteDocumentGroupSql()})` : reach);
   const write = sql.raw(orFalse(siteDocumentWriteTest(options)()));
+  const update = options?.purchasingOrgUpdates
+    ? sql.raw(orFalse(anyOf(siteDocumentWriteTest(options)(), purchasingOrgSiteRowsUpdateSql())))
+    : write;
 
   return [
     orgIsolationPolicy(),
@@ -565,7 +620,7 @@ export const siteDocumentPolicies = (options?: {
       using: sql.raw(options?.readByOwnerSite ? `${read} or ${namedSiteSql(options.readByOwnerSite.name)}` : read),
     }),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
-    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: write, withCheck: write }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: update, withCheck: update }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
   ];
 };

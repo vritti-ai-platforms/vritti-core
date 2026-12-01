@@ -94,13 +94,9 @@ export class LePurchaseOrdersRootController {
 
   // Returns one purchase order with what the user may do with its approval
   @MessagePattern({ cmd: 'le.purchaseOrders.findById' })
-  findById(
-    @Payload() data: { id: string },
-    @RpcNatsHeaders() headers: NatsHeaders,
-    @RpcLeCurrencyCode() leCurrencyCode: string,
-  ): Promise<PurchaseOrderDetailDto> {
+  findById(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<PurchaseOrderDetailDto> {
     this.logger.log(`le.purchaseOrders.findById — id: ${data.id}`);
-    return this.service.findById(data.id, headers.userId || null, leCurrencyCode);
+    return this.service.findById(data.id, headers.userId || null);
   }
 
   // Returns one page of the purchase orders of the legal entity's sites

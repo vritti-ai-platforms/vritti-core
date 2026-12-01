@@ -27,6 +27,7 @@ import {
   selectPageOptions,
 } from '@vritti/api-sdk/select';
 import {
+  inventoryItemSites,
   inventoryItems,
   SiteItemStatusValues,
   siteStockStatusMatchesSql,
@@ -96,6 +97,7 @@ export class InventoryItemsDomainService {
       },
       type: 'string',
     },
+    purchasingGroupId: { column: inventoryItemSites.purchasingGroupId, type: 'string' },
   };
 
   // The legal entity's master-item filters: the sites carrying the item
@@ -288,6 +290,9 @@ export class InventoryItemsDomainService {
         displayUnitRatios: row.displayUnitRatios,
         onPoPrimaryQty: row.onPoPrimaryQty,
         requestedPrimaryQty: row.requestedPrimaryQty,
+        purchasingGroupId: row.purchasingGroupId,
+        purchasingGroupName: row.purchasingGroupName,
+        purchasingGroupCode: row.purchasingGroupCode,
       })),
       count,
     };
@@ -313,6 +318,27 @@ export class InventoryItemsDomainService {
       orderBy: orderBy.length > 0 ? orderBy : [asc(inventoryItems.name)],
       limit,
       offset,
+    });
+  }
+
+  // Every item the site stock table's saved filters and search match that the site carries, minus the excluded ones —
+  // the rows a "select all matching" action reaches; RLS narrows everything to the request's site
+  findSiteStockTableCarriedIds(
+    state: Pick<TableState, 'filters' | 'search'>,
+    leCurrencyCode: CurrencyCode,
+    excludedIds: string[],
+  ): Promise<string[]> {
+    const filterFields: FieldMap = {
+      ...InventoryItemsDomainService.SITE_FILTER_FIELD_MAP,
+      stockValue: { moneyExpression: compareMoney(siteStockValue, leCurrencyCode), type: 'number' },
+    };
+    return this.repository.findSiteStockTableCarriedIds({
+      withOnOrder: stockStatusReadsOnOrder(stockStatusCondition(state.filters).options),
+      where: and(
+        FilterProcessor.buildWhere(state.filters, filterFields),
+        FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
+      ),
+      excludedIds,
     });
   }
 

@@ -1,0 +1,71 @@
+import type { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/add-supplier-item-price.dto';
+import type { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
+import type { SupplierItemPriceHistoryResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
+import type { SupplierItemPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-response.dto';
+import type { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
+import { withDefaultPeriod } from '@commerce/supplier-item-prices/price-period';
+import { Injectable, Logger } from '@nestjs/common';
+import { ContextStateService } from '@vritti/api-sdk/context-state';
+import { TableStateService } from '@vritti/api-sdk/data-table';
+import { NatsClientService } from '@vritti/api-sdk/nats';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+
+@Injectable()
+export class PoSupplierPricesGatewayService {
+  private readonly logger = new Logger(PoSupplierPricesGatewayService.name);
+
+  constructor(
+    private readonly nats: NatsClientService,
+    private readonly tableStateService: TableStateService,
+    private readonly contextStateService: ContextStateService,
+  ) {}
+
+  // Adds a price of the purchasing organization
+  createPrice(
+    supplierItemId: string,
+    dto: AddSupplierItemPriceDto,
+  ): Promise<CreateResponseDto<SupplierItemPriceResponseDto>> {
+    this.logger.log(`po.suppliers.prices.create — supplierItemId: ${supplierItemId}, validFrom: ${dto.validFrom}`);
+    return this.nats.send('commerce', 'po.suppliers.prices.create', { supplierItemId, ...dto });
+  }
+
+  // Updates a price row
+  updatePrice(priceId: string, dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.update — id: ${priceId}`);
+    return this.nats.send('commerce', 'po.suppliers.prices.update', { id: priceId, ...dto });
+  }
+
+  // A supplier item's prices in the purchasing organization
+  async findPricesTable(supplierItemId: string, userId: string): Promise<SupplierItemPriceTableResponseDto> {
+    this.logger.log(`po.suppliers.prices.table — supplierItemId: ${supplierItemId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-supplier-item-${supplierItemId}-prices`,
+    );
+    const { result, count } = await this.nats.send<{ result: SupplierItemPriceResponseDto[]; count: number }>(
+      'commerce',
+      'po.suppliers.prices.table',
+      { supplierItemId, ...state },
+    );
+    return { result, count, state, activeViewId };
+  }
+
+  // A supplier item's price windows in one currency in the purchasing organization, at the history's saved context
+  async findPriceHistory(supplierItemId: string, userId: string): Promise<SupplierItemPriceHistoryResponseDto> {
+    this.logger.log(`po.suppliers.prices.priceHistory — supplierItemId: ${supplierItemId}`);
+    const context = await this.contextStateService.getContextState(
+      userId,
+      `commerce-po-supplier-item-${supplierItemId}-price-history`,
+    );
+    return this.nats.send<SupplierItemPriceHistoryResponseDto>('commerce', 'po.suppliers.prices.priceHistory', {
+      supplierItemId,
+      context: withDefaultPeriod(context),
+    });
+  }
+
+  // Deletes a future price row
+  deletePrice(priceId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.delete — id: ${priceId}`);
+    return this.nats.send('commerce', 'po.suppliers.prices.delete', { id: priceId });
+  }
+}

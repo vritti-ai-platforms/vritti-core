@@ -31,7 +31,7 @@ export const PurchaseDetail: React.FC<PurchaseDetailProps> = ({ binding }) => {
             />
           </div>
         }
-        description={[purchase.siteName, `Created ${fmt.date(purchase.createdAt).primary}`].filter(Boolean).join(' · ')}
+        description={`Created ${fmt.date(purchase.createdAt).primary}`}
         actions={<PurchaseDetailActions binding={binding} purchase={purchase} />}
       />
 

@@ -105,13 +105,14 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     };
   }
 
-  // Builds the lateral subquery of each supplier item's price in force at its site on the day — its own, else its legal
-  // entity's — with every per-unit and after-scheme figure that filters and sorts read
+  // Builds the lateral subquery of each source list entry's price in force on the day — its purchasing organization's —
+  // with every per-unit and after-scheme figure that filters and sorts
+  // read
   currentPriceOn(asOf: string) {
     return this.db
       .select({
         id: supplierItemPrices.id,
-        siteId: supplierItemPrices.siteId,
+        purchasingOrganizationId: supplierItemPrices.purchasingOrganizationId,
         currencyCode: supplierItemPrices.currencyCode,
         unitPrice: supplierItemPrices.unitPrice,
         validFrom: supplierItemPrices.validFrom,
@@ -138,17 +139,17 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierSiteItems.supplierItemId),
-          or(eq(supplierItemPrices.siteId, supplierSiteItems.siteId), isNull(supplierItemPrices.siteId)),
+          eq(supplierItemPrices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
           lte(supplierItemPrices.validFrom, asOf),
           or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, asOf)),
         ),
       )
-      .orderBy(sql`${supplierItemPrices.siteId} is null`, desc(supplierItemPrices.validFrom))
+      .orderBy(desc(supplierItemPrices.validFrom))
       .limit(1)
       .as('current_price');
   }
 
-  // The price the one in force replaced in its own stratum (the site's, or the legal entity's), and the move between them in percent when both are in one currency
+  // The price the one in force replaced in its purchasing organization, and the move between them in percent when both are in one currency
   previousPriceBefore(current: ReturnType<ItemSupplierPriceComparisonsRepository['currentPriceOn']>) {
     return this.db
       .select({
@@ -165,7 +166,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .where(
         and(
           eq(earlierPrices.supplierItemId, supplierSiteItems.supplierItemId),
-          sql`${earlierPrices.siteId} is not distinct from ${current.siteId}`,
+          eq(earlierPrices.purchasingOrganizationId, current.purchasingOrganizationId),
           lt(earlierPrices.validFrom, current.validFrom),
         ),
       )
@@ -174,8 +175,9 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .as('previous_price');
   }
 
-  // Every supplier item of an inventory item that has prices at a site or for its legal entity, one row each with its standing on the day;
-  // the where (the site in the table's context, the user's filters and search) is built by the caller
+  // Every supplier item of an inventory item that has prices at a site or for a purchasing organization, one row each with
+  // its standing on the day; the where (the site in the table's context, the user's filters and search) is built by the
+  // caller
   findForTable(options: {
     inventoryItemId: string;
     standing: ItemSupplierPriceStanding;
@@ -209,7 +211,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         priceCount: sql<number>`(
           select count(*)::int from ${supplierItemPrices}
           where ${supplierItemPrices.supplierItemId} = ${supplierSiteItems.supplierItemId}
-            and (${supplierItemPrices.siteId} = ${supplierSiteItems.siteId} or ${supplierItemPrices.siteId} is null)
+            and ${supplierItemPrices.purchasingOrganizationId} = ${supplierSiteItems.purchasingOrganizationId}
         )`.mapWith(Number),
       },
       joins: [
@@ -239,7 +241,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
             .where(
               and(
                 eq(supplierItemPrices.supplierItemId, supplierSiteItems.supplierItemId),
-                or(eq(supplierItemPrices.siteId, supplierSiteItems.siteId), isNull(supplierItemPrices.siteId)),
+                eq(supplierItemPrices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
               ),
             ),
         ),

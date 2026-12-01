@@ -63,7 +63,7 @@ export const purchaseItemAllocations = commerceSchema.table(
       owner: purchases,
       fk: table.purchaseItemId,
       through: [{ table: purchaseItems, fk: (items) => items.purchaseId }],
-      ownerIs: 'siteDocument',
+      ownerIs: 'purchasingOrgGrouped',
     }),
   ],
 );

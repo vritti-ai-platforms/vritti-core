@@ -1,6 +1,7 @@
 import { Card, CardContent } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
-import { useInventoryItemStocks } from '@/hooks/site/inventory-items';
+import { Typography } from '@vritti/quantum-ui/Typography';
+import { useInventoryItemStocks, useSiteItem } from '@/hooks/site/inventory-items';
 import {
   type InventoryItemData,
   inventoryItemTypeConfig,
@@ -14,6 +15,7 @@ interface OverviewTabProps {
 
 export const OverviewTab = ({ item }: OverviewTabProps) => {
   const { data: stocks = [] } = useInventoryItemStocks(item.id);
+  const { data: siteItem } = useSiteItem(item.id);
 
   const totalStocked = stocks.reduce((sum, row) => sum + row.stockedQuantity, 0);
   const totalReserved = stocks.reduce((sum, row) => sum + row.reservedQuantity, 0);
@@ -37,6 +39,16 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
             <DetailField label="HSN Code" type="string" value={item.hsnCode} mono />
             <DetailField label="Tax Class" type="string" value={item.taxClassName} />
             <DetailField label="Description" type="string" value={item.description} className="col-span-full" />
+          </div>
+        </div>
+
+        <div className="border-t pt-6">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <Typography variant="subtitle2">Purchasing at This Site</Typography>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            <DetailField label="Purchasing Group" type="string" value={siteItem?.purchasingGroupName} />
+            <DetailField label="Group Code" type="string" value={siteItem?.purchasingGroupCode} mono />
           </div>
         </div>
 

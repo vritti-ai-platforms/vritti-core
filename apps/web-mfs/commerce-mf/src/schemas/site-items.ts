@@ -44,6 +44,9 @@ export interface InventoryItemSiteData {
   reorderPoint: number | null;
   maxStock: number | null;
   supplierItemsRequired: boolean;
+  purchasingGroupId: string | null;
+  purchasingGroupName: string | null;
+  purchasingGroupCode: string | null;
 }
 
 export interface SiteItemRowData {
@@ -66,6 +69,9 @@ export interface SiteItemRowData {
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
   display: SiteStockDisplay;
+  purchasingGroupId: string | null;
+  purchasingGroupName: string | null;
+  purchasingGroupCode: string | null;
 }
 
 export type SiteItemsTableResponse = TableResponse<SiteItemRowData>;
@@ -125,14 +131,14 @@ export function buildReplenishmentSchema(bounds: ReplenishmentBounds) {
 // Adds an item picked from those the current site does not carry
 export function buildAddToSiteSchema(bounds: ReplenishmentBounds) {
   return replenishmentFields(bounds)
-    .extend({ inventoryItemId: z.uuid('Inventory item is required') })
+    .extend({ inventoryItemId: z.uuid('Inventory item is required'), purchasingGroupId: z.uuid().nullish() })
     .superRefine(checkReplenishment);
 }
 
 // Adds the item to a site picked from those of the legal entity that do not carry it
 export function buildAddToLeSiteSchema(bounds: ReplenishmentBounds) {
   return replenishmentFields(bounds)
-    .extend({ siteId: z.uuid('Site is required') })
+    .extend({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish() })
     .superRefine(checkReplenishment);
 }
 
@@ -147,6 +153,8 @@ export type AddToLeSiteFormData = z.infer<ReturnType<typeof buildAddToLeSiteSche
 export type BlockSiteItemFormData = z.infer<typeof blockSiteItemSchema>;
 
 export type ReplenishmentPayload = ReplenishmentFields;
+
+export type AddToSitePayload = ReplenishmentPayload & { purchasingGroupId?: string };
 
 // The levels sent for the form's method: manual replenishment sends none
 export function replenishmentPayload(fields: ReplenishmentFields): ReplenishmentPayload {

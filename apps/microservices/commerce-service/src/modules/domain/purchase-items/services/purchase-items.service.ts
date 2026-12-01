@@ -35,6 +35,13 @@ import {
 
 export type ItemsPurchase = Pick<Purchase, 'id' | 'purchaseNumber' | 'status'>;
 
+export interface PurchaseItemLine {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  primaryQty: number;
+  purchasingGroupId: string | null;
+}
+
 export type QuotedPurchase = Pick<Purchase, 'id' | 'quotationsRequired' | 'minQuotations'>;
 
 @Injectable()
@@ -51,7 +58,8 @@ export class PurchaseItemsDomainService {
       expression: (value) => allocationRowBucketCondition(String(value) as PurchaseItemBucket),
       type: 'string',
     },
-    siteId: { column: purchases.siteId, type: 'string' },
+    siteId: { column: purchaseItems.siteId, type: 'string' },
+    purchasingGroupId: { column: purchaseItems.purchasingGroupId, type: 'string' },
     supplierId: { column: purchaseItemAllocations.supplierId, type: 'string' },
     categoryId: { column: inventoryItems.categoryId, type: 'string' },
     neededBy: { column: purchaseItems.neededBy, type: 'string' },
@@ -65,45 +73,52 @@ export class PurchaseItemsDomainService {
 
   constructor(private readonly repository: PurchaseItemsDomainRepository) {}
 
-  // Adds an item the purchase does not have yet to its items, needed by the purchase's date unless it names its own
-  async add(purchase: ItemsPurchase, fields: PurchaseItemFieldsDto): Promise<PurchaseItem> {
+  // Adds an item the purchase does not have yet for the site to its items, for the purchasing group the caller resolved,
+  // needed by the purchase's date unless it names its own
+  async add(
+    purchase: ItemsPurchase,
+    fields: PurchaseItemFieldsDto,
+    purchasingGroupId: string | null,
+  ): Promise<PurchaseItem> {
     this.isPurchaseOpen(purchase);
-    const existing = await this.repository.findForInventoryItem(purchase.id, fields.inventoryItemId);
+    const existing = await this.repository.findForInventoryItem(purchase.id, fields.siteId, fields.inventoryItemId);
     if (existing) {
       throw new ConflictException({
         label: 'Item Already Added',
-        detail: `"${purchase.purchaseNumber}" already has this item; change its quantity there instead.`,
-        errors: [{ field: 'inventoryItemId', message: 'Already on this purchase' }],
+        detail: `"${purchase.purchaseNumber}" already has this item for this site; change its quantity there instead.`,
+        errors: [{ field: 'inventoryItemId', message: 'Already on this purchase for this site' }],
       });
     }
     const item = await this.repository.create({
       purchaseId: purchase.id,
+      siteId: fields.siteId,
+      purchasingGroupId,
       inventoryItemId: fields.inventoryItemId,
       primaryQty: fields.primaryQty,
       neededBy: fields.neededBy ?? null,
       notes: fields.notes ?? null,
     });
-    this.logger.log(`Added item ${fields.inventoryItemId} to purchase ${purchase.purchaseNumber}`);
+    this.logger.log(
+      `Added item ${fields.inventoryItemId} for site ${fields.siteId} to purchase ${purchase.purchaseNumber}`,
+    );
     return item;
   }
 
-  // Adds many items to an open purchase in one insert, each a line of its own; refused whole, naming each item, while the
-  // purchase already holds any of them
-  async addMany(
-    purchase: ItemsPurchase,
-    lines: { inventoryItemId: string; inventoryItemName: string; primaryQty: number }[],
-  ): Promise<PurchaseItem[]> {
+  // Adds many items for one site to an open purchase in one insert, each a line of its own; refused whole, naming each
+  // item, while the purchase already holds any of them for the site
+  async addMany(purchase: ItemsPurchase, siteId: string, lines: PurchaseItemLine[]): Promise<PurchaseItem[]> {
     this.isPurchaseOpen(purchase);
     const held = new Set(
       await this.repository.findOnPurchaseItemIds(
         purchase.id,
+        siteId,
         lines.map((line) => line.inventoryItemId),
       ),
     );
     if (held.size > 0) {
       throw new ConflictException({
         label: 'Items Already Added',
-        detail: `"${purchase.purchaseNumber}" already has ${pluralize('selected item', held.size, true)}; untick them and add the rest.`,
+        detail: `"${purchase.purchaseNumber}" already has ${pluralize('selected item', held.size, true)} for this site; untick them and add the rest.`,
         errors: lines
           .filter((line) => held.has(line.inventoryItemId))
           .map((line) => ({ field: `items.${line.inventoryItemId}`, message: 'Already on this purchase' })),
@@ -112,20 +127,30 @@ export class PurchaseItemsDomainService {
     const items = await this.repository.createMany(
       lines.map((line) => ({
         purchaseId: purchase.id,
+        siteId,
+        purchasingGroupId: line.purchasingGroupId,
         inventoryItemId: line.inventoryItemId,
         primaryQty: line.primaryQty,
       })),
     );
-    this.logger.log(`Added ${items.length} items to purchase ${purchase.purchaseNumber}`);
+    this.logger.log(`Added ${items.length} items for site ${siteId} to purchase ${purchase.purchaseNumber}`);
     return items;
   }
 
-  // Changes a purchase item's quantity, never below what is already allocated nor once it is released, needed-by date or
-  // note; null clears the date or note; the quantity's field message names the allocated amount as {{qty:<primary>}}
-  // for the quantity field to show in the unit being entered
+  // Changes a purchase item's quantity, never below what is already allocated nor once it is released, its purchasing
+  // group until it is released, its needed-by date or note; null clears the date or note; the quantity's field message
+  // names the allocated amount as {{qty:<primary>}} for the quantity field to show in the unit being entered
   async update(purchase: ItemsPurchase, item: PurchaseItemRow, dto: UpdatePurchaseItemDto): Promise<void> {
     this.isPurchaseOpen(purchase);
     const isQtyChange = dto.primaryQty !== undefined && !new Decimal(dto.primaryQty).eq(item.primaryQty);
+    const isGroupChange = dto.purchasingGroupId !== undefined && dto.purchasingGroupId !== item.purchasingGroupId;
+    if (isGroupChange && item.releasedAt !== null) {
+      throw new ConflictException({
+        label: 'Item Released',
+        detail: `${item.inventoryItemName} is released for ordering; unrelease it to change its purchasing group.`,
+        errors: [{ field: 'purchasingGroupId', message: 'Released for ordering' }],
+      });
+    }
     if (isQtyChange && item.releasedAt !== null) {
       throw new ConflictException({
         label: 'Item Released',
@@ -142,6 +167,7 @@ export class PurchaseItemsDomainService {
     }
     await this.repository.update(item.id, {
       primaryQty: dto.primaryQty,
+      purchasingGroupId: dto.purchasingGroupId,
       neededBy: dto.neededBy,
       notes: dto.notes,
     });

@@ -1,9 +1,10 @@
 import { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import type { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
+import type { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
-import type { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import type { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
+import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
@@ -17,10 +18,13 @@ export class LeInventoryItemSitesService {
   constructor(
     private readonly siteItemsService: InventoryItemSitesDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
+    private readonly purchasingGroupsService: PurchasingGroupsDomainService,
   ) {}
 
   // Adds the item to one of the legal entity's sites with how it is replenished there
-  async create(dto: ReplenishmentDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  async create(dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+    if (dto.purchasingGroupId)
+      await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
     const entity = await this.siteItemsService.create(dto);
     return { success: true, message: 'Item added to the site.', data: InventoryItemSiteDto.from(entity) };
   }
@@ -38,11 +42,6 @@ export class LeInventoryItemSitesService {
   // Lets one of the legal entity's sites buy the item again
   unblock(dto: SiteItemRefDto): Promise<SuccessResponseDto> {
     return this.siteItemsService.unblock(dto);
-  }
-
-  // Ties buying the item at one of the legal entity's sites to the supplier's item set up there, or frees it
-  setSupplierItemsRequired(dto: SetSupplierItemsRequiredDto): Promise<SuccessResponseDto> {
-    return this.siteItemsService.setSupplierItemsRequired(dto);
   }
 
   // The legal entity's sites that carry the item, with the stock each holds by location and whether each passes the

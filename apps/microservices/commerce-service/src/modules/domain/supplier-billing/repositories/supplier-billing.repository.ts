@@ -12,6 +12,7 @@ import {
   orderLinePurchases,
   type PurchaseRef,
   parties,
+  partyTaxRegistrations,
   paymentTerms,
   purchaseOrderItems,
   purchaseOrders,
@@ -22,6 +23,7 @@ import {
   supplierBilling,
   supplierBillingHolds,
   supplierBillingLines,
+  supplierLegalEntities,
   suppliers,
 } from '@/db/schema';
 
@@ -201,7 +203,31 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     await this.update(id, { openHoldCount });
   }
 
-  // Selects an invoice with its supplier's name and payment block, payment term, the numbers of the orders its lines
+  // Whether the tax registration belongs to the supplier's party
+  async isRegistrationOfSupplier(supplierId: string, partyTaxRegistrationId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: partyTaxRegistrations.id })
+      .from(partyTaxRegistrations)
+      .innerJoin(suppliers, eq(suppliers.partyId, partyTaxRegistrations.partyId))
+      .where(and(eq(suppliers.id, supplierId), eq(partyTaxRegistrations.id, partyTaxRegistrationId)))
+      .limit(1);
+    return row !== undefined;
+  }
+
+  // Returns the payment term of the first PO the invoice's lines invoice
+  async findOrderPaymentTermId(supplierBillingId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ paymentTermId: purchaseOrders.paymentTermId })
+      .from(supplierBillingLines)
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+      .where(eq(supplierBillingLines.supplierBillingId, supplierBillingId))
+      .orderBy(asc(supplierBillingLines.createdAt))
+      .limit(1);
+    return row?.paymentTermId;
+  }
+
+  // Selects an invoice with its supplier's name and its payment block at the invoice's LE, payment term, the numbers of the orders its lines
   // invoice and the purchases those lines are scheduled for, whether it is a Receive with Invoice (a line on a receipt of
   // a delivery its invoice created) and its line count
   private selection() {
@@ -226,7 +252,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return {
       ...getColumns(supplierBilling),
       supplierName: parties.displayName,
-      isSupplierPaymentBlocked: suppliers.paymentBlocked,
+      isSupplierPaymentBlocked: sql<boolean>`coalesce(${supplierLegalEntities.paymentBlocked}, false)`,
       paymentTermName: paymentTerms.name,
       poNumbers: sql<string[]>`coalesce((${poNumbers}), '{}')`,
       purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
@@ -243,11 +269,18 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     };
   }
 
-  // Joins the supplier with its party for its name, and the payment term
+  // Joins the supplier with its party for its name, its record at the invoice's LE, and the payment term
   private joins() {
     return [
       { table: suppliers, on: eq(suppliers.id, supplierBilling.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
+      {
+        table: supplierLegalEntities,
+        on: and(
+          eq(supplierLegalEntities.supplierId, supplierBilling.supplierId),
+          eq(supplierLegalEntities.legalEntityId, supplierBilling.legalEntityId),
+        ),
+      },
       { table: paymentTerms, on: eq(paymentTerms.id, supplierBilling.paymentTermId) },
     ];
   }

@@ -5,12 +5,7 @@ import { and, asc, desc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import {
-  type SupplierQuotation,
-  type SupplierQuotationItem,
-  type SupplierQuotationSite,
-  supplierQuotations,
-} from '@/db/schema';
+import { type SupplierQuotation, type SupplierQuotationItem, supplierQuotations } from '@/db/schema';
 import {
   PurchaseItemQuotationLineDto,
   PurchaseQuotationDto,
@@ -23,10 +18,7 @@ import type { CreatePurchaseQuotationDraftDto } from '../dto/request/create-purc
 import type { CreateSupplierQuotationDto } from '../dto/request/create-supplier-quotation.dto';
 import type { SupplierQuotationItemFieldsDto } from '../dto/request/supplier-quotation-item-fields.dto';
 import type { UpdateSupplierQuotationDto } from '../dto/request/update-supplier-quotation.dto';
-import {
-  type SiteOwnedQuotation,
-  SupplierQuotationsDomainRepository,
-} from '../repositories/supplier-quotations.repository';
+import { SupplierQuotationsDomainRepository } from '../repositories/supplier-quotations.repository';
 
 @Injectable()
 export class SupplierQuotationsDomainService {
@@ -41,7 +33,8 @@ export class SupplierQuotationsDomainService {
 
   constructor(private readonly repository: SupplierQuotationsDomainRepository) {}
 
-  // Records a draft quotation in a currency the caller has checked is one of the supplier's
+  // Records a draft quotation of the request's purchasing organization in a currency the caller has checked it orders
+  // from the supplier in
   async create(data: CreateSupplierQuotationDto, currencyCode: string): Promise<SupplierQuotationDto> {
     SupplierQuotationsDomainService.assertValidity(data.validFrom, data.validTo ?? null);
     await this.assertNumberFree(data.supplierId, data.quotationNumber);
@@ -55,10 +48,11 @@ export class SupplierQuotationsDomainService {
       note: data.note,
     });
     this.logger.log(`Created supplier quotation ${entity.quotationNumber} (${entity.id})`);
-    return SupplierQuotationDto.from({ ...entity, itemCount: 0, siteCount: 0, canWrite: true });
+    return SupplierQuotationDto.from({ ...entity, itemCount: 0, canWrite: true });
   }
 
-  // Records a draft quotation the purchase's site owns, one unpriced line per purchase item, numbered after the purchase
+  // Records a draft quotation the purchase's purchasing organization owns, one unpriced line per purchase item, numbered
+  // after the purchase
   async createDraftForPurchase(input: CreatePurchaseQuotationDraftDto): Promise<{ quotationId: string }> {
     if (input.lines.length === 0) {
       throw new BadRequestException({
@@ -72,7 +66,6 @@ export class SupplierQuotationsDomainService {
     );
     const quotation = await this.repository.transaction(async () => {
       const created = await this.repository.create({
-        siteId: input.siteId,
         supplierId: input.supplierId,
         purchaseId: input.purchaseId,
         quotationNumber,
@@ -164,24 +157,19 @@ export class SupplierQuotationsDomainService {
     });
   }
 
-  recordSite(
-    quotation: SupplierQuotation,
-    siteId: string | null,
-    postedBy: string | null,
-  ): Promise<SupplierQuotationSite> {
-    return this.repository.insertSite({ quotationId: quotation.id, siteId, ownerSiteId: quotation.siteId, postedBy });
+  // Marks the quotation posted to its purchasing organization by the user
+  post(quotation: SupplierQuotation, postedBy: string | null): Promise<void> {
+    return this.repository.setPosting(quotation.id, postedBy, true);
   }
 
-  // Returns a supplier's quotations for the data table, only those posted to the named site when one is named
+  // Returns a supplier's quotations for the data table
   async findForSupplierTable(
     supplierId: string,
     state: TableState,
-    siteId?: string,
   ): Promise<{ result: SupplierQuotationDto[]; count: number }> {
     const fieldMap = SupplierQuotationsDomainService.FIELD_MAP;
     const { limit = 20, offset = 0 } = state.pagination;
     const { result, count } = await this.repository.findForSupplierTable(supplierId, {
-      siteId,
       where: and(
         FilterProcessor.buildWhere(state.filters, fieldMap),
         FilterProcessor.buildSearch(state.search, fieldMap),
@@ -193,28 +181,23 @@ export class SupplierQuotationsDomainService {
     return { result: result.map(SupplierQuotationDto.from), count };
   }
 
-  // Counts a quotation's lines and the sites it is posted to, one per tab of its page; a named supplier must own it
+  // Counts a quotation's lines; a named supplier must own it
   async findCounts(quotationId: string, supplierId?: string): Promise<SupplierQuotationCountsDto> {
     return SupplierQuotationCountsDto.from(await this.repository.findCountsOrThrow(quotationId, supplierId));
   }
 
-  // Returns a quotation with its lines and the sites it is posted to
+  // Returns a quotation with its lines
   async findDetail(id: string): Promise<SupplierQuotationDetailDto> {
     const quotation = await this.repository.findRow(id);
     if (!quotation) throw new NotFoundException('Quotation not found.');
-    const [items, sites] = await Promise.all([this.repository.findItems(id), this.repository.findSites(id)]);
-    return SupplierQuotationDetailDto.fromDetail(quotation, items, sites);
+    return SupplierQuotationDetailDto.fromDetail(quotation, await this.repository.findItems(id));
   }
 
-  // Returns one of a supplier's quotations the request can read, with its lines and the sites it is posted to
+  // Returns one of a supplier's quotations the request can read, with its lines
   async findDetailOfSupplier(supplierId: string, quotationId: string): Promise<SupplierQuotationDetailDto> {
     const quotation = await this.repository.findForSupplier(supplierId, quotationId);
     if (!quotation) throw new NotFoundException('Quotation not found.');
-    const [items, sites] = await Promise.all([
-      this.repository.findItems(quotationId),
-      this.repository.findSites(quotationId),
-    ]);
-    return SupplierQuotationDetailDto.fromDetail(quotation, items, sites);
+    return SupplierQuotationDetailDto.fromDetail(quotation, await this.repository.findItems(quotationId));
   }
 
   async requireQuotation(id: string): Promise<SupplierQuotation> {
@@ -223,12 +206,9 @@ export class SupplierQuotationsDomainService {
     return quotation;
   }
 
-  // Returns the quotations a purchase requested with their lines, each marked posted when it is posted to the site or
-
   // Returns one page of the quotations a purchase requested, newest first, without their lines
   async findForPurchaseTable(
     purchaseId: string,
-    siteId: string,
     state: TableState,
   ): Promise<{ result: PurchaseQuotationTableRowDto[]; count: number }> {
     const fieldMap: FieldMap = {
@@ -238,7 +218,7 @@ export class SupplierQuotationsDomainService {
     };
     const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
     const { limit = 50, offset = 0 } = state.pagination;
-    const { result, count } = await this.repository.findForPurchaseTable(purchaseId, siteId, {
+    const { result, count } = await this.repository.findForPurchaseTable(purchaseId, {
       where: and(
         FilterProcessor.buildWhere(state.filters, fieldMap),
         FilterProcessor.buildSearch(state.search, { quotationNumber: fieldMap.quotationNumber }),
@@ -259,7 +239,6 @@ export class SupplierQuotationsDomainService {
   // table's state
   async findForPurchaseItemTable(
     purchaseId: string,
-    siteId: string,
     purchaseItemId: string,
     state: TableState,
   ): Promise<{ result: PurchaseItemQuotationLineDto[]; count: number }> {
@@ -270,7 +249,7 @@ export class SupplierQuotationsDomainService {
     };
     const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
     const { limit = 50, offset = 0 } = state.pagination;
-    const { result, count } = await this.repository.findForPurchaseItemTable(purchaseId, purchaseItemId, siteId, {
+    const { result, count } = await this.repository.findForPurchaseItemTable(purchaseId, purchaseItemId, {
       where: FilterProcessor.buildWhere(state.filters, fieldMap),
       orderBy: orderBy.length > 0 ? orderBy : [asc(supplierQuotations.quotationNumber)],
       limit,
@@ -280,47 +259,34 @@ export class SupplierQuotationsDomainService {
   }
 
   // Returns the quotations a purchase requested that quote any of the given purchase items, each with only those lines
-  async findForPurchaseItems(
-    purchaseId: string,
-    siteId: string,
-    purchaseItemIds: string[],
-  ): Promise<PurchaseQuotationDto[]> {
+  async findForPurchaseItems(purchaseId: string, purchaseItemIds: string[]): Promise<PurchaseQuotationDto[]> {
     const lines = await this.repository.findItemsForPurchaseItems(purchaseId, [...new Set(purchaseItemIds)]);
     if (lines.length === 0) return [];
-    const quotations = await this.repository.findForPurchase(purchaseId, siteId);
+    const quotations = await this.repository.findForPurchase(purchaseId);
     return quotations.flatMap((quotation) => {
       const quoted = lines.filter((line) => line.quotationId === quotation.id);
       return quoted.length > 0 ? [PurchaseQuotationDto.from(quotation, quoted)] : [];
     });
   }
 
-  // Returns the terms of the given lines of the purchase's quotations posted to the site or its legal entity and valid
-  // on the day; lines that are not are left out
+  // Returns the terms of the given lines of the purchase's quotations posted and valid on the day; lines that are not are left out
   async findPostedItemsForPurchase(
     purchaseId: string,
-    siteId: string,
     quotationItemIds: string[],
     onDate: string,
   ): Promise<PurchaseQuotationItemTermsDto[]> {
     if (quotationItemIds.length === 0) return [];
-    const rows = await this.repository.findPostedItemsForPurchase(
-      purchaseId,
-      siteId,
-      [...new Set(quotationItemIds)],
-      onDate,
-    );
+    const rows = await this.repository.findPostedItemsForPurchase(purchaseId, [...new Set(quotationItemIds)], onDate);
     return rows.map(PurchaseQuotationItemTermsDto.from);
   }
 
-  // Counts, per purchase item, the suppliers whose quotation for the purchase quotes it, is posted to the site or its legal
-  // entity and is valid on the day
+  // Counts, per purchase item, the suppliers whose quotation for the purchase quotes it, is posted and is valid on the day
   countQuotingSuppliersByItem(
     purchaseId: string,
-    siteId: string,
     purchaseItemIds: string[],
     onDate: string,
   ): Promise<Map<string, number>> {
-    return this.repository.countQuotingSuppliersByItem(purchaseId, siteId, [...new Set(purchaseItemIds)], onDate);
+    return this.repository.countQuotingSuppliersByItem(purchaseId, [...new Set(purchaseItemIds)], onDate);
   }
 
   // Counts the quotations the purchase requested that the workspace can read, drafts included
@@ -338,33 +304,10 @@ export class SupplierQuotationsDomainService {
     return this.repository.findItems(quotationId);
   }
 
-  findSite(quotationId: string, siteId: string | null): Promise<SupplierQuotationSite | undefined> {
-    return this.repository.findSite(quotationId, siteId);
-  }
-
-  // Loads a quotation the request's site owns, rejecting one another site posted to it
-  findOwnedByRequestSiteOrThrow(quotationId: string): Promise<SiteOwnedQuotation> {
-    return this.repository.findOwnedByRequestSiteOrThrow(quotationId);
-  }
-
-  // Rejects changing a quotation the request's site does not own
-  assertOwnedByRequestSite(quotationId: string): Promise<void> {
-    return this.repository.assertOwnedByRequestSite(quotationId);
-  }
-
-  // The quotation's posting to the request's site, throwing when it is not posted here
-  findPostingAtRequestSiteOrThrow(quotationId: string): Promise<SupplierQuotationSite> {
-    return this.repository.findPostingAtRequestSiteOrThrow(quotationId);
-  }
-
-  findSites(quotationId: string): Promise<SupplierQuotationSite[]> {
-    return this.repository.findSites(quotationId);
-  }
-
-  // Deletes a quotation that is not posted to any site
+  // Deletes a quotation that is posted nowhere
   async delete(id: string): Promise<void> {
     const existing = await this.requireQuotation(id);
-    await this.assertDraft(existing, 'Remove the quotation from every site before deleting it.');
+    await this.assertDraft(existing, 'Remove every posting of the quotation before deleting it.');
     await this.repository.delete(id);
     this.logger.log(`Deleted supplier quotation ${existing.quotationNumber} (${id})`);
   }
@@ -375,16 +318,17 @@ export class SupplierQuotationsDomainService {
     await this.repository.deleteItem(item.id);
   }
 
-  removeSiteRecord(quotationSiteId: string): Promise<void> {
-    return this.repository.deleteSite(quotationSiteId);
+  // Marks the quotation no longer posted
+  removePosting(quotation: SupplierQuotation): Promise<void> {
+    return this.repository.setPosting(quotation.id, null, false);
   }
 
-  // Lines and validity are fixed once the quotation's prices exist at any site
+  // Lines and validity are fixed once the quotation's prices exist anywhere
   private async assertDraft(
     quotation: SupplierQuotation,
-    detail = 'The quotation is posted to sites, so its lines and validity are fixed. Remove it from every site to change them.',
+    detail = 'The quotation is posted, so its lines and validity are fixed. Remove its posting to change them.',
   ): Promise<void> {
-    if ((await this.repository.countSites(quotation.id)) === 0) return;
+    if (!quotation.postedAt) return;
     throw new BadRequestException({ label: 'Quotation Posted', detail });
   }
 

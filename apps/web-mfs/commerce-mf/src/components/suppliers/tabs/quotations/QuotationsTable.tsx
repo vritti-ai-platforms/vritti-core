@@ -53,9 +53,9 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
         enableSorting: true,
       },
       {
-        accessorKey: 'ownerName',
-        header: 'Owner',
-        cell: ({ row }) => <Badge variant="secondary">{row.original.ownerName}</Badge>,
+        accessorKey: 'purchasingOrganizationName',
+        header: 'Purchasing Organization',
+        cell: ({ row }) => <Badge variant="secondary">{row.original.purchasingOrganizationName}</Badge>,
       },
       {
         accessorKey: 'quotationDate',
@@ -83,11 +83,6 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
       { accessorKey: 'itemCount', header: 'Lines', cell: ({ row }) => <NumberCell value={row.original.itemCount} /> },
       ...(showPosting
         ? [
-            {
-              accessorKey: 'siteCount',
-              header: 'Sites',
-              cell: ({ row }) => <NumberCell value={row.original.siteCount} />,
-            } satisfies ColumnDef<SupplierQuotationData>,
             {
               accessorKey: 'status',
               header: 'Status',

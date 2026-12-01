@@ -1,7 +1,7 @@
 import { type NoAdditionalKeys, type NoSelectFields, Select, type SelectorProps } from '@vritti/quantum-ui/Select';
 import type { DistributiveOmit } from '@vritti/quantum-ui/types/utility';
 import { useMemo } from 'react';
-import { useSupplierSiteItemsTable } from '@/hooks/legal-entity/suppliers';
+import { useSupplierSiteItemsTable } from '@/hooks/purchasing-org/suppliers';
 
 export type SupplierSiteItemSelectorProps<TClearable extends boolean = false> = DistributiveOmit<
   SelectorProps<NoSelectFields, never, never, NoAdditionalKeys, TClearable>,

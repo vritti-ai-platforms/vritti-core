@@ -26,7 +26,7 @@ export const QuotationOverview = ({ quotation, supplierName, showPostedSites = f
         <DetailField label="Valid From" type="date" value={quotation.validFrom} />
         <DetailField label="Valid To" type="date" value={quotation.validTo} />
         <DetailField label="Lines" type="number" value={quotation.items.length} />
-        {showPostedSites && <DetailField label="Posted Sites" type="number" value={quotation.sites.length} />}
+        {showPostedSites && <DetailField label="Posted" type="dateTime" value={quotation.postedAt} />}
         <div className="col-span-2">
           <DetailField label="Note" type="string" value={quotation.note} />
         </div>

@@ -27,6 +27,7 @@ export interface SentOrder {
   supplierId: string;
   poNumber: string;
   orderDate: string;
+  purchasingOrgId?: string;
 }
 
 export interface SupplierPick {
@@ -55,8 +56,9 @@ export class PurchasingRulesService {
   ) {}
 
   // Records what a sent purchase order bought when the site's Info Update rule is on: each line's supplier item —
-  // created with the order's lead time when the supplier has none in that unit — set up at the site, and what it paid
-  // as the site's price from the order date. Runs inside the caller's transaction
+  // created with the order's lead time when the supplier has none in that unit — set up at the site, and, when the
+  // order is sent from its purchasing organization's workspace (the only one that writes prices), what it paid as that
+  // purchasing organization's override price at the site from the order date. Runs inside the caller's transaction
   async recordSentOrder(order: SentOrder, lines: OrderedLine[]): Promise<void> {
     const settings = await this.settingsService.findForSite(order.siteId);
     if (!settings.updateSupplierItemsFromOrders) return;
@@ -73,14 +75,19 @@ export class PurchasingRulesService {
         },
         order.siteId,
       );
-      const recorded = await this.supplierItemPricesService.recordOrderPrice(supplierItemId, order.siteId, {
-        unitPrice: line.sourceUnitPrice ?? line.unitPrice,
-        currencyCode: line.sourceCurrencyCode ?? line.currencyCode,
-        schemeBuyQty: line.schemeBuyQty,
-        schemeFreeQty: line.schemeFreeQty,
-        orderDate: order.orderDate,
-        poNumber: order.poNumber,
-      });
+      if (!order.purchasingOrgId) continue;
+      const recorded = await this.supplierItemPricesService.recordOrderPrice(
+        supplierItemId,
+        { purchasingOrgId: order.purchasingOrgId, siteId: order.siteId },
+        {
+          unitPrice: line.sourceUnitPrice ?? line.unitPrice,
+          currencyCode: line.sourceCurrencyCode ?? line.currencyCode,
+          schemeBuyQty: line.schemeBuyQty,
+          schemeFreeQty: line.schemeFreeQty,
+          orderDate: order.orderDate,
+          poNumber: order.poNumber,
+        },
+      );
       if (recorded) priced += 1;
     }
     this.logger.log(`Info Update from ${order.poNumber}: ${unique.length} supplier items, ${priced} prices recorded`);

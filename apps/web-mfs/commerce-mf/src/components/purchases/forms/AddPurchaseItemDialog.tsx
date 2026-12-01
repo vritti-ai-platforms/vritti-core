@@ -15,6 +15,7 @@ import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
 import type { SiteInventoryItemFields } from '@/schemas/inventory-items';
 import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type PurchaseDetail } from '@/schemas/purchases';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { SiteSelector } from '@/selectors/site';
 import type { PurchasesBinding } from '../bindings';
 
 interface AddPurchaseItemDialogProps {
@@ -39,7 +40,10 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
       zodResolver(buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true }))(values, context, options),
     defaultValues: { notes: '' },
   });
-  const [inventoryItemId, primaryQty] = useWatch({ control: form.control, name: ['inventoryItemId', 'primaryQty'] });
+  const [siteId, inventoryItemId, primaryQty] = useWatch({
+    control: form.control,
+    name: ['siteId', 'inventoryItemId', 'primaryQty'],
+  });
   // The quantity being entered, drawn on the item's stock gauge after what is already on order; the item's units, which
   // the quantity field loads too, turn it into the display unit
   const { data: units } = useInventoryItemUnits(inventoryItemId);
@@ -57,17 +61,28 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
       onCancel={onCancel}
       transformSubmit={(data) => ({
         id: purchase.id,
+        siteId: data.siteId,
         inventoryItemId: data.inventoryItemId,
         primaryQty: data.primaryQty,
         neededBy: data.neededBy || undefined,
         notes: data.notes.trim() || undefined,
       })}
     >
+      <SiteSelector
+        name="siteId"
+        label="Site"
+        description="The site the item is needed at; its stock shows below"
+        onOptionSelect={() => {
+          form.resetField('inventoryItemId');
+          setStock(null);
+        }}
+      />
       <InventoryItemSelector
         name="inventoryItemId"
         label="Item"
         mode="atSite"
-        siteId={purchase.siteId}
+        siteId={siteId}
+        disabled={!siteId}
         notOnPurchaseId={purchase.id}
         onOptionSelect={(option) => {
           const site = option.additionals;

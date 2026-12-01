@@ -42,7 +42,7 @@ export const purchaseOrderScheduleLines = commerceSchema.table(
       owner: purchaseOrders,
       fk: table.purchaseOrderItemId,
       through: [{ table: purchaseOrderItems, fk: (items) => items.purchaseOrderId }],
-      ownerIs: 'siteDocument',
+      ownerIs: 'siteDocumentWithPurchasingOrgGrouped',
     }),
   ],
 );

@@ -25,4 +25,7 @@ export type SiteStockTableItemDto = InventoryItemDto & {
   displayUnitRatios: DisplayUnitRatios;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  purchasingGroupId: string | null;
+  purchasingGroupName: string | null;
+  purchasingGroupCode: string | null;
 };

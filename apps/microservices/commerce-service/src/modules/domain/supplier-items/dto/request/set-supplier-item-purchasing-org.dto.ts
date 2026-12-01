@@ -1,0 +1,17 @@
+import { IsInt, IsNumber, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+
+export class SetSupplierItemPurchasingOrgDto {
+  @IsUUID('7')
+  supplierItemId: string;
+
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  leadTimeDays: number | null;
+
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  minOrderQuantity: number | null;
+}

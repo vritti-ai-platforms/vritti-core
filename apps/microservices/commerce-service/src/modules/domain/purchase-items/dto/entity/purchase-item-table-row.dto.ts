@@ -29,6 +29,8 @@ export function purchaseItemProblemsOf(row: { purchasingBlockedReason: string | 
 export class PurchaseItemTableRowDto {
   id: string;
   inventoryItemId: string;
+  siteId: string;
+  purchasingGroupId: string | null;
   inventoryItemName: string;
   inventoryItemCode: string;
   categoryName: string;
@@ -54,6 +56,8 @@ export class PurchaseItemTableRowDto {
     const dto = new PurchaseItemTableRowDto();
     dto.id = row.id;
     dto.inventoryItemId = row.inventoryItemId;
+    dto.siteId = row.siteId;
+    dto.purchasingGroupId = row.purchasingGroupId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.inventoryItemCode = row.inventoryItemCode;
     dto.categoryName = row.categoryName;

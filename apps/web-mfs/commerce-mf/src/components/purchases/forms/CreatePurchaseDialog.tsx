@@ -8,23 +8,21 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { CreatedPurchase } from '@/schemas/purchases';
-import { buildCreatePurchaseSchema, type CreatePurchaseFormData } from '@/schemas/purchases';
-import { SiteSelector } from '@/selectors/site';
+import { type CreatePurchaseFormData, createPurchaseSchema } from '@/schemas/purchases';
+import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
 import type { PurchasesBinding } from '../bindings';
 
 interface CreatePurchaseDialogProps {
   binding: PurchasesBinding;
-  // The site picked in the list's context, which the site field starts with
-  siteId?: string;
   onSuccess: (purchase: CreatedPurchase) => void;
   onCancel: () => void;
 }
 
 // Creates a purchase — its items are added next and suppliers chosen when sourcing
-export const CreatePurchaseDialog: React.FC<CreatePurchaseDialogProps> = ({ binding, siteId, onSuccess, onCancel }) => {
+export const CreatePurchaseDialog: React.FC<CreatePurchaseDialogProps> = ({ binding, onSuccess, onCancel }) => {
   const form = useForm<CreatePurchaseFormData>({
-    resolver: zodResolver(buildCreatePurchaseSchema({ requiresSite: binding.spansSites })),
-    defaultValues: { ...(siteId && { siteId }), notes: '', quotationsRequired: false, minQuotations: 1 },
+    resolver: zodResolver(createPurchaseSchema),
+    defaultValues: { notes: '', quotationsRequired: false, minQuotations: 1 },
   });
   const createMutation = binding.useCreate({ onSuccess: (response) => onSuccess(response.data) });
   const quotationsRequired = useWatch({ control: form.control, name: 'quotationsRequired' });
@@ -36,13 +34,18 @@ export const CreatePurchaseDialog: React.FC<CreatePurchaseDialogProps> = ({ bind
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
-        siteId: data.siteId,
+        purchasingGroupId: data.purchasingGroupId ?? null,
         notes: data.notes.trim() || undefined,
         quotationsRequired: data.quotationsRequired,
         minQuotations: data.quotationsRequired ? data.minQuotations : undefined,
       })}
     >
-      {binding.spansSites && <SiteSelector name="siteId" />}
+      <PurchasingGroupSelector
+        name="purchasingGroupId"
+        label="Purchasing Group"
+        clearable
+        description="The desk that owns the purchase; its items default to their site item's group, else this one"
+      />
       <Switch
         name="quotationsRequired"
         label="Request quotations"

@@ -68,7 +68,7 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
         }
         description={[
           purchase.purchaseNumber,
-          purchase.siteName,
+          item.siteName,
           item.neededBy && `Needed by ${fmt.date(item.neededBy).primary}`,
         ]
           .filter(Boolean)

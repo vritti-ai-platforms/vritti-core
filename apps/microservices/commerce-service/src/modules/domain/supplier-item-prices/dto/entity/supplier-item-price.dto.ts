@@ -1,12 +1,10 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import { type SupplierItemPrice, type SupplierPriceSource, type WorkspaceScope, workspaceScopeOf } from '@/db/schema';
+import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
 
 export class SupplierItemPriceDto {
   id: string;
   supplierItemId: string;
-  legalEntityId: string;
-  siteId: string | null;
-  ownerScope: WorkspaceScope;
+  purchasingOrganizationId: string;
   unitPrice: CurrencyAmountDto;
   mrpId: string | null;
   mrp: CurrencyAmountDto | null;
@@ -16,7 +14,7 @@ export class SupplierItemPriceDto {
   validFrom: string;
   validTo: string | null;
   source: SupplierPriceSource;
-  quotationSiteId: string | null;
+  quotationId: string | null;
   note: string | null;
   createdAt: string;
 
@@ -25,9 +23,7 @@ export class SupplierItemPriceDto {
     const dto = new SupplierItemPriceDto();
     dto.id = entity.id;
     dto.supplierItemId = entity.supplierItemId;
-    dto.legalEntityId = entity.legalEntityId;
-    dto.siteId = entity.siteId;
-    dto.ownerScope = workspaceScopeOf(entity);
+    dto.purchasingOrganizationId = entity.purchasingOrganizationId;
     dto.unitPrice = CurrencyAmountDto.from(entity.unitPrice, entity.currencyCode);
     dto.mrpId = entity.mrpId ?? null;
     dto.mrp = entity.mrpAmount != null ? CurrencyAmountDto.from(entity.mrpAmount, entity.currencyCode) : null;
@@ -37,7 +33,7 @@ export class SupplierItemPriceDto {
     dto.validFrom = entity.validFrom;
     dto.validTo = entity.validTo ?? null;
     dto.source = entity.source;
-    dto.quotationSiteId = entity.quotationSiteId ?? null;
+    dto.quotationId = entity.quotationId ?? null;
     dto.note = entity.note ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     return dto;

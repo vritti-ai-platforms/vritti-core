@@ -2,6 +2,7 @@ import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/blo
 import { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
+import { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import { UpdateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item-location.dto';
 import type { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
@@ -60,7 +61,7 @@ export class SiteInventoryItemsGatewayController {
   @HttpCode(HttpStatus.CREATED)
   addToSite(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: ReplenishmentDto,
+    @Body() dto: CreateSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.addToSite(id, dto);

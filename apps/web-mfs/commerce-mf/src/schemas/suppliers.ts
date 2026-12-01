@@ -1,39 +1,21 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { IdentifierType } from './party-identifiers';
 import type { PartyLicenseType } from './party-licenses';
-import type { SupplierEnrollmentStatus } from './supplier-enrollments';
 
-const currencyCodeField = zodCurrencyCode('Currency is required');
-const currencyCodesField = z
-  .array(currencyCodeField, { error: 'Select at least one currency' })
-  .min(1, 'Select at least one currency');
-
-// The default currency is one of the supplier's currencies
-const defaultCurrencyListed = {
-  check: (data: { currencyCode: CurrencyCode; currencyCodes: CurrencyCode[] }) =>
-    data.currencyCodes.includes(data.currencyCode),
-  params: { path: ['currencyCode'], message: 'Pick the default from the selected currencies' },
-};
-
-export const createSupplierSchema = z
-  .object({
-    partyId: z.uuid('Supplier is required'),
-    code: z.string().min(1, 'Code is required').max(100),
-    currencyCodes: currencyCodesField,
-    currencyCode: currencyCodeField,
-    defaultPaymentTermId: z.uuid('Default payment term is required'),
-    notes: z.string().optional(),
-    purchasingBlocked: z.boolean(),
-    paymentBlocked: z.boolean(),
-    isActive: z.boolean(),
-  })
-  .refine(defaultCurrencyListed.check, defaultCurrencyListed.params);
+export const createSupplierSchema = z.object({
+  partyId: z.uuid('Supplier is required'),
+  code: zodCodeField({ max: 100 }),
+  notes: z.string().max(500, 'Notes must be at most 500 characters'),
+  purchasingBlocked: z.boolean(),
+  postingBlocked: z.boolean(),
+  isActive: z.boolean(),
+});
 
 export const updateSupplierSchema = z.object({
-  code: z.string().min(1).max(100).optional(),
-  notes: z.string().nullable().optional(),
+  code: zodCodeField({ max: 100 }),
+  notes: z.string().max(500, 'Notes must be at most 500 characters'),
 });
 
 const siteIdsField = z.array(z.uuid(), { error: 'Select at least one site' }).min(1, 'Select at least one site');
@@ -42,20 +24,20 @@ const leadTimeDaysField = zodNumericField({ integer: true, min: 0, max: 365, max
 
 export const addSupplierItemSchema = z.object({
   inventoryItemId: z.uuid('Inventory item is required'),
-  supplierItemCode: z.string().max(100).optional(),
+  supplierItemCode: z.string().max(100),
   uomId: z.uuid('Unit of measure is required'),
   minOrderQuantity: zodNumericField({ positive: true }).optional(),
   defaultLeadTimeDays: leadTimeDaysField,
-  siteIds: siteIdsField,
 });
 
-// Adds a supplier to an inventory item: the same terms as adding the item from the supplier, with the supplier picked
+// Adds a supplier to an inventory item: the same terms as adding the item from the supplier, with the supplier and the
+// sites that buy it picked
 export const addInventoryItemSupplierSchema = addSupplierItemSchema
   .omit({ inventoryItemId: true })
   .extend({ supplierId: z.uuid('Supplier is required') });
 
 export const updateSupplierItemSchema = z.object({
-  supplierItemCode: z.string().max(100).optional(),
+  supplierItemCode: z.string().max(100),
   uomId: z.uuid('Unit of measure is required'),
   minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
   defaultLeadTimeDays: leadTimeDaysField,
@@ -81,15 +63,79 @@ export const setSupplierItemDefaultLeadTimeSchema = z.object({
 export type SetSupplierItemDefaultLeadTimeFormData = z.infer<typeof setSupplierItemDefaultLeadTimeSchema>;
 
 export type CreateSupplierFormData = z.infer<typeof createSupplierSchema>;
-export const editSupplierFormSchema = updateSupplierSchema.extend({
-  partyId: z.uuid(),
-  currencyCode: zodCurrencyCode(),
-});
-
 export type UpdateSupplierFormData = z.infer<typeof updateSupplierSchema>;
-export type EditSupplierFormData = z.infer<typeof editSupplierFormSchema>;
 export type AddSupplierItemFormData = z.infer<typeof addSupplierItemSchema>;
 export type AddInventoryItemSupplierFormData = z.infer<typeof addInventoryItemSupplierSchema>;
+export type UpdateSupplierItemFormData = z.infer<typeof updateSupplierItemSchema>;
+
+export interface CreateSupplierPayload {
+  partyId: string;
+  code: string;
+  notes: string | null;
+  purchasingBlocked: boolean;
+  postingBlocked: boolean;
+  isActive: boolean;
+}
+
+export interface UpdateSupplierPayload {
+  code: string;
+  notes: string | null;
+}
+
+export interface UpdateSupplierVars {
+  id: string;
+  data: UpdateSupplierPayload;
+}
+
+export interface SetSupplierActiveVars {
+  id: string;
+  isActive: boolean;
+}
+
+export interface BulkSetSupplierActiveVars {
+  ids: string[];
+  isActive: boolean;
+}
+
+export interface SetSupplierPurchasingBlockedVars {
+  id: string;
+  purchasingBlocked: boolean;
+}
+
+export interface SetSupplierPostingBlockedVars {
+  id: string;
+  postingBlocked: boolean;
+}
+
+export interface AddSupplierItemPayload {
+  inventoryItemId: string;
+  supplierItemCode: string | null;
+  uomId: string;
+  minOrderQuantity?: number;
+  defaultLeadTimeDays: number;
+}
+
+export interface UpdateSupplierItemPayload {
+  supplierItemCode: string | null;
+  uomId: string;
+  minOrderQuantity: number | null;
+  defaultLeadTimeDays: number;
+}
+
+export interface UpdateSupplierItemVars {
+  itemId: string;
+  data: UpdateSupplierItemPayload;
+}
+
+export interface BulkSetSupplierItemMinOrderPayload {
+  supplierItemIds: string[];
+  minOrderQuantity: number | null;
+}
+
+export interface BulkSetSupplierItemDefaultLeadTimePayload {
+  supplierItemIds: string[];
+  defaultLeadTimeDays: number;
+}
 
 export interface AddInventoryItemSupplierPayload {
   supplierId: string;
@@ -97,9 +143,8 @@ export interface AddInventoryItemSupplierPayload {
   uomId: string;
   minOrderQuantity?: number;
   defaultLeadTimeDays: number;
-  siteIds: string[];
 }
-export type UpdateSupplierItemFormData = z.infer<typeof updateSupplierItemSchema>;
+
 export type SuppliersTableResponse = TableResponse<SupplierData>;
 export type SupplierItemsTableResponse = TableResponse<SupplierItemData>;
 export type SupplierSiteItemDataTableResponse = TableResponse<SupplierSiteItemData>;
@@ -110,27 +155,22 @@ export interface CreatedSupplier {
   code: string;
 }
 
+// A supplier of the organization; its blocks stop buying in every purchasing organization and posting in every legal
+// entity
 export interface SupplierData {
   id: string;
   partyId: string;
   partyName: string;
-  partyType: 'COMPANY' | 'PERSON';
   code: string;
-  // The default currency; new items, quotations and POs start in it
-  currencyCode: CurrencyCode;
-  // Every currency the supplier trades in, the default included
-  currencyCodes: CurrencyCode[];
-  defaultPaymentTermId: string;
-  defaultPaymentTermName: string;
   notes: string | null;
   purchasingBlocked: boolean;
-  paymentBlocked: boolean;
+  postingBlocked: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type SupplierPartyType = SupplierData['partyType'];
+export type SupplierPartyType = 'COMPANY' | 'PERSON';
 
 export const SUPPLIER_PARTY_TYPE_OPTIONS: { value: SupplierPartyType; label: string }[] = [
   { value: 'COMPANY', label: 'Company' },
@@ -163,19 +203,29 @@ export interface SupplierItemData {
   uomSymbol: string;
   // The least the supplier sells per order, in the item's unit
   minOrderQuantity: number | null;
-  // Days from order to delivery, which every site follows unless it sets its own
+  // Days from order to delivery, which every purchasing org follows unless it sets its own
   defaultLeadTimeDays: number;
   siteCount: number;
   // Sites where this supplier is the preferred one for the item
   preferredSiteCount: number;
 }
 
+// A supplier item on its page: an item with any price can neither be deleted nor change its unit
+export interface SupplierItemDetail extends SupplierItemData {
+  priceCount: number;
+  pricedPurchasingOrgCount: number;
+  canDelete: boolean;
+}
+
+// A site's source list entry for a supplier item, and the lead time, minimum order and price in force in the purchasing
+// org it buys through
 export interface SupplierSiteItemTerms {
   supplierSiteItemId: string | null;
   isPreferred: boolean;
+  isBlocked: boolean;
+  validFrom: string | null;
+  validTo: string | null;
   leadTimeDays: number;
-  // True when the site sets its own lead time instead of following the supplier item's default
-  isLeadTimeOverridden: boolean;
   minOrderQuantity: number | null;
   unitPrice: CurrencyValue | null;
   schemeBuyQty: number | null;
@@ -184,27 +234,18 @@ export interface SupplierSiteItemTerms {
   taxInclusive: boolean;
 }
 
-export interface SupplierSiteItemData extends SupplierItemData, SupplierSiteItemTerms {}
-
-export interface SupplierSiteItemDetail extends SupplierSiteItemData {
-  supplierId: string;
-  supplierCode: string;
-  // The supplier's default currency, which new prices start in, and every currency a price may be in
-  supplierCurrencyCode: CurrencyCode;
-  supplierCurrencyCodes: CurrencyCode[];
+// A supplier item as the session site buys it: the supplier's item with the site's terms and its price in force there
+export interface SupplierSiteItemData extends SupplierSiteItemTerms {
+  id: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  supplierItemCode: string | null;
+  uomId: string;
+  uomSymbol: string;
+  defaultLeadTimeDays: number;
 }
 
-export interface SupplierItemDetail extends SupplierItemData {
-  supplierId: string;
-  supplierCode: string;
-  // The supplier's default currency, which new prices start in, and every currency a price may be in
-  supplierCurrencyCode: CurrencyCode;
-  supplierCurrencyCodes: CurrencyCode[];
-  // Price history: an item with any can neither be deleted nor change its unit
-  priceCount: number;
-  pricedSiteCount: number;
-  canDelete: boolean;
-}
+export type SupplierSiteItemDetail = SupplierSiteItemData;
 
 // How many rows each tab of a supplier item's page lists: the sites it is set up at and its prices, as far as the
 // workspace reads them
@@ -228,33 +269,23 @@ export interface InventoryItemSupplierData extends SupplierSiteItemTerms {
 export type InventoryItemSuppliersTableResponse = TableResponse<InventoryItemSupplierData>;
 
 export interface SupplierDetail extends SupplierData {
+  partyType: SupplierPartyType;
   partyTaxId: string | null;
   partyTaxIdType: IdentifierType | null;
   registrations: SupplierRegistrationData[];
   licenses: SupplierLicenseData[];
-  enrolledSiteCount: number;
+  // How many purchasing organizations and legal entities the supplier is extended to
+  purchasingOrgCount: number;
+  legalEntityCount: number;
   itemCount: number;
 }
 
-// How many rows each tab of a supplier's detail page lists; enrollments are every site of the legal entity
+// How many rows each tab of a supplier's detail page lists
 export interface SupplierCounts {
   itemCount: number;
-  enrollmentCount: number;
   quotationCount: number;
   personCount: number;
 }
-
-export const changeSupplierCurrencySchema = z
-  .object({ currencyCodes: currencyCodesField, currencyCode: currencyCodeField })
-  .refine(defaultCurrencyListed.check, defaultCurrencyListed.params);
-
-export type ChangeSupplierCurrencyFormData = z.infer<typeof changeSupplierCurrencySchema>;
-
-export const setSupplierDefaultPaymentTermSchema = z.object({
-  defaultPaymentTermId: z.uuid('Default payment term is required'),
-});
-
-export type SetSupplierDefaultPaymentTermFormData = z.infer<typeof setSupplierDefaultPaymentTermSchema>;
 
 const PRICE_SOURCES = ['QUOTATION', 'MANUAL'] as const;
 export type SupplierPriceSource = (typeof PRICE_SOURCES)[number];
@@ -266,10 +297,7 @@ export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
 export interface SupplierItemPriceRow {
   id: string;
   supplierItemId: string;
-  legalEntityId: string;
-  siteId: string | null;
-  ownerScope: 'SITE' | 'LE';
-  ownerName: string;
+  purchasingOrganizationId: string;
   unitPrice: CurrencyValue;
   mrpId: string | null;
   mrp: CurrencyValue | null;
@@ -280,17 +308,13 @@ export interface SupplierItemPriceRow {
   validTo: string | null;
   source: SupplierPriceSource;
   // Set when a quotation posted the price; it then changes only through the quotation
-  quotationSiteId: string | null;
+  quotationId: string | null;
   note: string | null;
   createdAt: string;
 }
 
-// One site's price timeline of an LE supplier item
-// A supplier item's price timeline at one site
+// A supplier item's price timeline in the purchasing organization
 export type SupplierItemPricesTableResponse = TableResponse<SupplierItemPriceRow>;
-
-// The session site's price timeline of a supplier item
-export type SupplierSiteItemPricesTableResponse = TableResponse<SupplierItemPriceRow>;
 
 // A price row of one supplier for an inventory item, with the supplier and the unit the price is per
 export interface ItemSupplierPriceRow extends SupplierItemPriceRow {
@@ -309,10 +333,7 @@ export interface PriceWindow {
   validTo: string | null;
 }
 
-export interface SitePriceHistory {
-  siteId: string;
-  siteName: string;
-  siteCode: string;
+export interface PriceTimeline {
   current: PriceWindow | null;
   previous: PriceWindow | null;
   next: PriceWindow | null;
@@ -347,7 +368,7 @@ export type ItemSupplierPriceComparisonTableResponse = TableResponse<ItemSupplie
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
 export interface SupplierItemPriceHistory {
   currency: CurrencyCode | null;
-  sites: SitePriceHistory[];
+  timeline: PriceTimeline | null;
 }
 
 const supplierItemPriceFields = {
@@ -371,14 +392,6 @@ export const addSupplierItemPriceSchema = z
   .object(supplierItemPriceFields)
   .refine(validToAfterValidFrom.check, validToAfterValidFrom.params);
 
-// No sites prices the item for the whole legal entity, which every site without a price of its own uses
-export const addLeSupplierItemPriceSchema = z
-  .object({
-    ...supplierItemPriceFields,
-    siteIds: z.array(z.uuid()),
-  })
-  .refine(validToAfterValidFrom.check, validToAfterValidFrom.params);
-
 export const updateSupplierItemPriceSchema = z.object({
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
   mrpId: z.uuid().optional(),
@@ -389,7 +402,6 @@ export const updateSupplierItemPriceSchema = z.object({
 });
 
 export type AddSupplierItemPriceFormData = z.infer<typeof addSupplierItemPriceSchema>;
-export type AddLeSupplierItemPriceFormData = z.infer<typeof addLeSupplierItemPriceSchema>;
 export type UpdateSupplierItemPriceFormData = z.infer<typeof updateSupplierItemPriceSchema>;
 
 export interface SupplierSiteItemRow {
@@ -400,34 +412,36 @@ export interface SupplierSiteItemRow {
   inventoryItemId: string;
   siteName: string;
   siteCode: string;
+  purchasingOrganizationId: string;
   isPreferred: boolean;
-  leadTimeDays: number;
-  // True when the site sets its own lead time instead of following the supplier item's default
-  isLeadTimeOverridden: boolean;
+  isBlocked: boolean;
+  validFrom: string | null;
+  validTo: string | null;
   createdAt: string;
 }
 
 export type SupplierSiteItemsTableResponse = TableResponse<SupplierSiteItemRow>;
 
-export const addSupplierSiteItemSchema = z.object({
-  siteId: z.uuid('Site is required'),
-  isPreferred: z.boolean(),
-  // Blank: the site follows the supplier item's default lead time
-  leadTimeDays: zodNumericField({
-    integer: true,
-    min: 0,
-    max: 365,
-    maxMessage: 'At most 365 days',
-    nullable: true,
-  }).optional(),
-});
+const sourceValidityAfterStart = {
+  check: (data: { validFrom?: string | null; validTo?: string | null }) =>
+    !data.validFrom || !data.validTo || data.validTo >= data.validFrom,
+  params: { message: 'Valid to must be on or after valid from', path: ['validTo'] },
+};
 
-export const updateSupplierSiteItemSchema = z.object({
+const sourceListFields = {
   isPreferred: z.boolean(),
-  // On: the site follows the supplier item's default lead time; off: the lead time below is the site's own
-  followDefaultLeadTime: z.boolean(),
-  leadTimeDays: leadTimeDaysField.optional(),
-});
+  isBlocked: z.boolean(),
+  validFrom: z.string().nullable().optional(),
+  validTo: z.string().nullable().optional(),
+};
+
+export const addSupplierSiteItemSchema = z
+  .object({ siteId: z.uuid('Site is required'), ...sourceListFields })
+  .refine(sourceValidityAfterStart.check, sourceValidityAfterStart.params);
+
+export const updateSupplierSiteItemSchema = z
+  .object(sourceListFields)
+  .refine(sourceValidityAfterStart.check, sourceValidityAfterStart.params);
 
 export type AddSupplierSiteItemFormData = z.infer<typeof addSupplierSiteItemSchema>;
 export type UpdateSupplierSiteItemFormData = z.infer<typeof updateSupplierSiteItemSchema>;
@@ -435,13 +449,43 @@ export type UpdateSupplierSiteItemFormData = z.infer<typeof updateSupplierSiteIt
 export interface AddSupplierSiteItemPayload {
   siteId: string;
   isPreferred?: boolean;
-  leadTimeDays?: number;
+  isBlocked?: boolean;
+  validFrom?: string | null;
+  validTo?: string | null;
 }
 
 export interface UpdateSupplierSiteItemPayload {
   isPreferred?: boolean;
-  leadTimeDays?: number;
-  followDefaultLeadTime?: boolean;
+  isBlocked?: boolean;
+  validFrom?: string | null;
+  validTo?: string | null;
+}
+
+// A supplier item's own lead time and minimum order in the purchasing org beside the organization defaults
+export interface SupplierItemPurchasingData {
+  supplierItemId: string;
+  leadTimeDays: number | null;
+  minOrderQuantity: number | null;
+  defaultLeadTimeDays: number;
+  defaultMinOrderQuantity: number | null;
+}
+
+export const supplierItemPurchasingDataSchema = z.object({
+  leadTimeDays: zodNumericField({
+    integer: true,
+    min: 0,
+    max: 365,
+    maxMessage: 'At most 365 days',
+    nullable: true,
+  }).optional(),
+  minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
+});
+
+export type SupplierItemPurchasingDataFormData = z.infer<typeof supplierItemPurchasingDataSchema>;
+
+export interface SetSupplierItemPurchasingDataPayload {
+  leadTimeDays: number | null;
+  minOrderQuantity: number | null;
 }
 
 export interface UpdateSupplierSiteItemVars {
@@ -455,24 +499,29 @@ export interface BulkSetSupplierSiteItemPreferredPayload {
   isPreferred: boolean;
 }
 
-export interface AddSupplierSiteItemPricePayload {
-  unitPrice?: CurrencyValue;
+export interface AddSupplierItemPricePayload {
+  unitPrice: CurrencyValue;
   mrpId?: string;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
-  taxInclusive?: boolean;
+  taxInclusive: boolean;
   validFrom: string;
   validTo?: string | null;
   note?: string;
 }
 
-export interface UpdateSupplierSiteItemPricePayload {
+export interface UpdateSupplierItemPricePayload {
   unitPrice?: CurrencyValue;
   mrpId?: string | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
   taxInclusive?: boolean;
   validTo?: string | null;
+}
+
+export interface UpdateSupplierItemPriceVars {
+  priceId: string;
+  data: UpdateSupplierItemPricePayload;
 }
 
 export interface PriceHistoryLine {
@@ -490,24 +539,17 @@ export interface InventoryItemPriceHistory {
   lines: PriceHistoryLine[];
 }
 
-export const SupplierPriceLevelValues = {
-  SITE: 'SITE',
-  LE: 'LE',
-} as const;
-export type SupplierPriceLevel = (typeof SupplierPriceLevelValues)[keyof typeof SupplierPriceLevelValues];
-
 export const supplierItemPriceSchema = z.object({
   unitPrice: z.object({ currency: zodCurrencyCode(), value: z.string() }),
   uomId: z.string(),
   uomSymbol: z.string(),
-  level: z.enum(SupplierPriceLevelValues),
   schemeBuyQty: z.number().nullable(),
   schemeFreeQty: z.number().nullable(),
 });
 export type SupplierItemPrice = z.infer<typeof supplierItemPriceSchema>;
 
-// What a supplier picker's options carry, as select-api/suppliers and select-api/site-suppliers return them: the site
-// picker's enrollment fields, and in priced mode whether it supplies the picker's item, its price today in the picker's
+// What a supplier picker's options carry, as select-api/suppliers and select-api/site-suppliers return them: the terms
+// in force, and in priced mode whether it supplies the picker's item, its price today in the picker's
 // unit (null when it has none there) and the units it sells the item in (null when set up in none)
 export interface SupplierSelectFields {
   code: string;
@@ -517,7 +559,6 @@ export interface SupplierSelectFields {
   paymentTermId: string | null;
   paymentTermName: string | null;
   purchasingBlocked: boolean;
-  enrollmentStatus: SupplierEnrollmentStatus;
   isActive: boolean;
   suppliesItem: boolean;
   itemPrice: SupplierItemPrice | null;
@@ -572,11 +613,9 @@ export type SiteSupplierSelectFields = Pick<
   | 'code'
   | 'currencyCode'
   | 'currencyCodes'
-  | 'defaultPaymentTermId'
   | 'paymentTermId'
   | 'paymentTermName'
   | 'purchasingBlocked'
-  | 'enrollmentStatus'
   | 'isActive'
   | 'suppliesItem'
 >;

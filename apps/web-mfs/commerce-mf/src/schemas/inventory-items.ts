@@ -371,6 +371,9 @@ export interface SiteStockTableItemData extends InventoryItemData {
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
   display: SiteStockDisplay;
+  purchasingGroupId: string | null;
+  purchasingGroupName: string | null;
+  purchasingGroupCode: string | null;
 }
 
 export interface InventoryItemStockData {

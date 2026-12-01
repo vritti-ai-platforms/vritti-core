@@ -18,8 +18,10 @@ import {
   type NewInventoryItemSite,
   needsOrderingSql,
   PurchaseStatusValues,
+  type PurchasingGroupNames,
   purchaseItems,
   purchases,
+  purchasingGroupNamesSql,
   type SiteItemStatus,
   SiteItemStatusValues,
   type SiteStockLocation,
@@ -71,7 +73,12 @@ export const itemSiteStock: SiteStockStatusSql = {
   needsOrdering: needsOrderingSql(siteStockOnHand, siteOnOrder),
 };
 
-export type ItemSiteStockRow = InventoryItemSite & {
+export type InventoryItemSiteWithGroup = InventoryItemSite & PurchasingGroupNames;
+
+// The name and code of the purchasing group the site item read buys through
+const siteItemGroup = purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId);
+
+export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
   onHand: number;
   stockValue: bigint;
   stockStatus: StockStatus;
@@ -127,9 +134,46 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return rows.length;
   }
 
+  // Sets the purchasing group on the given items the named site, else the request's site, carries; returns how many
+  // changed
+  async setPurchasingGroupMany(
+    inventoryItemIds: string[],
+    purchasingGroupId: string | null,
+    siteId?: string,
+  ): Promise<number> {
+    const { count } = await this.updateMany(
+      and(
+        inArray(inventoryItemSites.inventoryItemId, inventoryItemIds),
+        eq(inventoryItemSites.siteId, siteId ?? currentSiteId()),
+      ) as SQL,
+      { purchasingGroupId },
+    );
+    return count;
+  }
+
+  // Sets the purchasing group on the item at every site the request reaches that carries it; returns how many changed
+  async setPurchasingGroupOfItem(inventoryItemId: string, purchasingGroupId: string | null): Promise<number> {
+    const { count } = await this.updateMany(eq(inventoryItemSites.inventoryItemId, inventoryItemId), {
+      purchasingGroupId,
+    });
+    return count;
+  }
+
   // Returns how the named site, else the request's site, carries the item, if it does
   async findByCompositeKey(inventoryItemId: string, siteId?: string): Promise<InventoryItemSite | undefined> {
     const [siteItem] = await this.findAllWithSelect<InventoryItemSite>({
+      where: and(
+        eq(inventoryItemSites.inventoryItemId, inventoryItemId),
+        eq(inventoryItemSites.siteId, siteId ?? currentSiteId()),
+      ),
+    });
+    return siteItem;
+  }
+
+  // Returns how the named site, else the request's site, carries the item with its purchasing group's name, if it does
+  async findWithGroup(inventoryItemId: string, siteId?: string): Promise<InventoryItemSiteWithGroup | undefined> {
+    const [siteItem] = await this.findAllWithSelect<InventoryItemSiteWithGroup>({
+      select: { ...getColumns(inventoryItemSites), ...siteItemGroup },
       where: and(
         eq(inventoryItemSites.inventoryItemId, inventoryItemId),
         eq(inventoryItemSites.siteId, siteId ?? currentSiteId()),
@@ -165,6 +209,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return this.db
       .select({
         ...getColumns(inventoryItemSites),
+        ...siteItemGroup,
         onHand: sql<number>`${siteStockOnHand}`.mapWith(Number),
         stockValue: sql<bigint>`${siteStockValue}`.mapWith(BigInt),
         stockStatus: sql<StockStatus>`${siteStockStatus}`,
@@ -234,6 +279,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     const [row] = await this.db
       .select({
         ...getColumns(inventoryItemSites),
+        ...siteItemGroup,
         onHand: sql<number>`${stock.onHand}`.mapWith(Number),
         stockValue: sql<bigint>`${stock.value}`.mapWith(BigInt),
         stockStatus: sql<StockStatus>`${stockStatusSql(stock.onHand)}`,
@@ -311,7 +357,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
           .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
           .where(
             and(
-              eq(purchases.siteId, siteId),
+              eq(purchaseItems.siteId, siteId),
               eq(purchases.status, PurchaseStatusValues.OPEN),
               eq(purchaseItems.inventoryItemId, inventoryItemId),
             ),

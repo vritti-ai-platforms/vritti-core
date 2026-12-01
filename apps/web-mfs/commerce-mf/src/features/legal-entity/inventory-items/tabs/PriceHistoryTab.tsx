@@ -14,7 +14,7 @@ import {
   useInventoryItemPriceHistoryQuery,
 } from '@/hooks/legal-entity/inventory-items';
 import type { InventoryItemPriceHistory } from '@/schemas/suppliers';
-import { EnrolledSiteFilter } from '@/selectors/enrolled-site';
+import { SiteFilter } from '@/selectors/site';
 import { defaultPriceRange, selectItemPriceHistory } from '@/utils/supplierPrice';
 
 interface PriceHistoryTabProps {
@@ -57,16 +57,7 @@ export const PriceHistoryTab: React.FC<PriceHistoryTabProps> = ({ inventoryItemI
       inventoryItemId={inventoryItemId}
       chart={chart}
       mrpPermission={LE_INVENTORY_ITEMS.mrp.view}
-      siteFilter={
-        <EnrolledSiteFilter
-          name="site"
-          label="Site"
-          mode="context"
-          inventoryItemId={inventoryItemId}
-          clearable={false}
-          selectFirst
-        />
-      }
+      siteFilter={<SiteFilter name="site" label="Site" mode="context" clearable={false} selectFirst />}
       emptyState={{
         title: siteId ? 'No prices for these filters' : 'No prices yet',
         description: siteId

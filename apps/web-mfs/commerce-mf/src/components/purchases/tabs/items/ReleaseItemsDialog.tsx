@@ -3,7 +3,6 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -20,7 +19,7 @@ import {
 } from '@/schemas/purchases';
 import type { PurchasesBinding } from '../../bindings';
 
-type ReleasedItem = Pick<PurchaseItemTableRow, 'id' | 'inventoryItemName'>;
+type ReleasedItem = Pick<PurchaseItemTableRow, 'id' | 'inventoryItemName' | 'siteId' | 'siteName'>;
 
 interface ReleaseItemsDialogProps {
   binding: PurchasesBinding;
@@ -75,7 +74,8 @@ function itemNames(items: ReleasedItem[], ids: string[]): string {
     .join(', ');
 }
 
-// The preview and a rate for each foreign currency a new draft PO is made in; only the items nothing keeps back are
+// The preview and a rate for each currency pair a new draft PO needs (a supplier's currency into its site's legal
+// entity's); only the items nothing keeps back are
 // released
 const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
   binding,
@@ -85,12 +85,13 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const leCurrencyCode = useWorkspaceCurrency();
   const blockedIds = preview.blockers.map((blocker) => blocker.itemId);
   const releasable = items.filter((item) => !blockedIds.includes(item.id));
   const form = useForm<ReleasePurchaseItemsFormData>({
     resolver: zodResolver(releasePurchaseItemsSchema),
-    defaultValues: { exchangeRates: preview.ratesNeeded.map((currencyCode) => ({ currencyCode })) },
+    defaultValues: {
+      exchangeRates: preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }) => ({ currencyCode, toCurrencyCode })),
+    },
   });
   const releaseMutation = binding.useReleaseItems({ onSuccess });
 
@@ -114,11 +115,12 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
           </Typography>
           {preview.drafts.map((draft) => (
             <div
-              key={`${draft.supplierId}-${draft.currencyCode}`}
+              key={`${draft.siteId}-${draft.supplierId}-${draft.purchasingGroupId}-${draft.currencyCode}`}
               className="flex flex-col gap-1 rounded-lg border bg-card p-3"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{draft.supplierName}</span>
+                <Badge variant="secondary">{items.find((item) => item.siteId === draft.siteId)?.siteName}</Badge>
                 <Badge variant="outline">{draft.currencyCode}</Badge>
                 {draft.isNew ? (
                   <Badge variant="info">New draft</Badge>
@@ -148,17 +150,24 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
           description={
             <ul className="list-disc pl-4">
               {preview.blockers.map((blocker) => (
-                <li key={blocker.itemId}>{`${itemNames(items, [blocker.itemId])}: ${blocker.problems.join('; ')}`}</li>
+                <li key={blocker.itemId}>
+                  {`${itemNames(items, [blocker.itemId])}: ${[
+                    ...blocker.problems,
+                    ...blocker.missingLegalEntities.map(
+                      (missing) => `${missing.supplierName} is not set up in the legal entity of the item's site`,
+                    ),
+                  ].join('; ')}`}
+                </li>
               ))}
             </ul>
           }
         />
       )}
-      {preview.ratesNeeded.map((currencyCode, index) => (
+      {preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }, index) => (
         <TextField
-          key={currencyCode}
+          key={`${currencyCode}-${toCurrencyCode}`}
           name={`exchangeRates.${index}.rate`}
-          label={`1 ${currencyCode} in ${leCurrencyCode}`}
+          label={`1 ${currencyCode} in ${toCurrencyCode}`}
           description="The rate the new draft purchase order is made at"
           type="number"
           positive

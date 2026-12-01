@@ -48,12 +48,14 @@ import { SupplierBillingHoldsDomainRepository } from '../repositories/supplier-b
 import { SupplierBillingLinesDomainRepository } from '../repositories/supplier-billing-lines.repository';
 
 export interface SupplierBillingCreateContext {
-  siteId?: string;
+  siteId?: string | null;
+  legalEntityId?: string;
   leCurrencyCode: string;
   supplierCurrencyCode: string;
   supplierCurrencyCodes: string[];
   paymentTermId: string;
   dueDate: string;
+  partyTaxRegistrationId: string | null;
   // SELF_INVOICED when we bill ourselves on the supplier's behalf from its receipts; ENTERED otherwise
   source?: SupplierBillingSource;
 }
@@ -93,7 +95,8 @@ export class SupplierBillingDomainService {
     private readonly invoiceableRepository: InvoiceableGoodsReceiptsRepository,
   ) {}
 
-  // Records a draft invoice of a supplier at a site in one of the supplier's currencies, due by its enrollment's payment term
+  // Records a draft invoice of a supplier at the legal entity (for one of its sites when named) in one of the supplier's
+  // currencies, due by the payment term the caller resolved
   async create(
     dto: CreateSupplierBillingDto,
     context: SupplierBillingCreateContext,
@@ -104,8 +107,10 @@ export class SupplierBillingDomainService {
     await this.assertDocumentNumberFree(dto.supplierId, SupplierBillingDocumentTypeValues.INVOICE, dto.documentNumber);
 
     const entity = await this.repository.create({
-      siteId: context.siteId,
+      ...(context.legalEntityId ? { legalEntityId: context.legalEntityId } : {}),
+      siteId: context.siteId ?? null,
       supplierId: dto.supplierId,
+      partyTaxRegistrationId: context.partyTaxRegistrationId,
       documentType: SupplierBillingDocumentTypeValues.INVOICE,
       source: context.source ?? SupplierBillingSourceValues.ENTERED,
       documentNumber: dto.documentNumber,
@@ -136,6 +141,12 @@ export class SupplierBillingDomainService {
     await this.repository.update(id, { ...fields, dueDate });
     this.logger.log(`Updated supplier invoice ${invoice.documentNumber} (${id})`);
     return { success: true, message: `Invoice "${fields.documentNumber ?? invoice.documentNumber}" updated.` };
+  }
+
+  // Puts a draft invoice on a payment term and the due date it gives, in the caller's transaction
+  async setPaymentTerm(invoice: SupplierBillingRow, paymentTermId: string, dueDate: string): Promise<void> {
+    await this.repository.update(invoice.id, { paymentTermId, dueDate });
+    this.logger.log(`Moved supplier invoice ${invoice.documentNumber} onto payment term ${paymentTermId}`);
   }
 
   // Marks a draft posted by the given user, in the caller's transaction
@@ -202,6 +213,11 @@ export class SupplierBillingDomainService {
     return SupplierBillingCountsDto.from(await this.repository.findCountsOrThrow(id, scope));
   }
 
+  // Returns the payment term of the first PO the invoice's lines invoice, or undefined when no line is on a PO
+  findOrderPaymentTermId(supplierBillingId: string): Promise<string | undefined> {
+    return this.repository.findOrderPaymentTermId(supplierBillingId);
+  }
+
   // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice by hand —
   // self-invoiced orders are billed by our self-invoice instead — each with what turns its item into its display unit
   async findInvoiceableGoodsReceipts(
@@ -241,7 +257,7 @@ export class SupplierBillingDomainService {
   }
 
   // Rejects a header change that repeats another invoice number of the supplier, moves the tax date of an invoice that is
-  // no longer a draft, or sets a rate that does not fit the invoice's currency
+  // no longer a draft, sets a rate that does not fit the invoice's currency or a registration not the supplier's
   async assertUpdatable(
     invoice: SupplierBillingRow,
     data: UpdateSupplierBillingDto,
@@ -256,6 +272,9 @@ export class SupplierBillingDomainService {
     }
     if (data.exchangeRate !== undefined) {
       this.assertExchangeRateFits(invoice.currencyCode, leCurrencyCode, data.exchangeRate);
+    }
+    if (data.partyTaxRegistrationId) {
+      await this.assertRegistrationOfSupplier(invoice.supplierId, data.partyTaxRegistrationId);
     }
   }
 
@@ -433,6 +452,16 @@ export class SupplierBillingDomainService {
       label: 'Exchange rate is 1',
       detail: `The invoice is in ${leCurrencyCode}, the legal entity's currency, so its exchange rate is always 1.`,
       errors: [{ field: 'exchangeRate', message: 'Must be 1' }],
+    });
+  }
+
+  // Rejects a tax registration that is not one of the supplier's party
+  private async assertRegistrationOfSupplier(supplierId: string, partyTaxRegistrationId: string): Promise<void> {
+    if (await this.repository.isRegistrationOfSupplier(supplierId, partyTaxRegistrationId)) return;
+    throw new BadRequestException({
+      label: 'Invalid Registration',
+      detail: 'The selected tax registration does not belong to this supplier.',
+      errors: [{ field: 'partyTaxRegistrationId', message: 'Not a registration of this supplier' }],
     });
   }
 }

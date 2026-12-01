@@ -1,7 +1,7 @@
 import { RejectPurchaseOrderDto } from '@domain/purchase-orders/dto/request/reject-purchase-order.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/api-sdk/nats';
+import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PurchaseOrdersApprovalService } from '@/modules/site/purchase-orders/approval/services/purchase-orders-approval.service';
 
@@ -11,15 +11,11 @@ export class LePurchaseOrdersApprovalController {
 
   constructor(private readonly service: PurchaseOrdersApprovalService) {}
 
-  // Sends a purchase order at one of the legal entity's sites, for approval first when its supplier's enrollment asks
+  // Sends a purchase order at one of the legal entity's sites, for approval first when its supplier's terms ask for it
   @MessagePattern({ cmd: 'le.purchaseOrders.send' })
-  send(
-    @Payload() data: { id: string },
-    @RpcNatsHeaders() headers: NatsHeaders,
-    @RpcLeCurrencyCode() leCurrencyCode: string,
-  ): Promise<SuccessResponseDto> {
+  send(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.send — id: ${data.id}`);
-    return this.service.send(data.id, headers, leCurrencyCode);
+    return this.service.send(data.id, headers);
   }
 
   // Approves a purchase order waiting for approval

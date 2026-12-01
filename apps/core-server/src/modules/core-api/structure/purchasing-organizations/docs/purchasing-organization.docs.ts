@@ -186,6 +186,21 @@ export function ApiSelectPurchasingOrganizations() {
   );
 }
 
+export function ApiSelectPurchasingOrganizationPurchasingGroups() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Select purchasing groups for a purchasing organization role assignment',
+      description:
+        "Returns the organization's purchasing groups (commerce, org-wide buyer desks) as select options — value id, label name, description code, ordered by name — to limit a role assignment in the purchasing organization to some groups. Only active groups unless includeInactive=true; `values` resolves the labels of chosen ids.",
+    }),
+    ApiSignedRequest(),
+    ApiParam({ name: 'id', description: 'Purchasing organization ID' }),
+    ApiResponse({ status: 200, description: 'Purchasing group options retrieved successfully.' }),
+    ApiResponse({ status: 400, description: 'A select key the endpoint does not allow.' }),
+    ApiResponse({ status: 404, description: 'Purchasing organization not found.' }),
+  );
+}
+
 export function ApiListPurchasingOrganizationSites() {
   return applyDecorators(
     ApiOperation({

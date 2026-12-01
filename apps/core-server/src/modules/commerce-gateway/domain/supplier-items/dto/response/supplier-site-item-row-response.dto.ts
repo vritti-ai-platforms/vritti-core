@@ -33,17 +33,23 @@ export class SupplierSiteItemRowResponseDto {
   @ApiProperty({ description: 'UOM symbol' })
   uomSymbol: string;
 
-  @ApiPropertyOptional({ description: "This site's minimum order quantity", nullable: true })
+  @ApiPropertyOptional({ description: 'Minimum order quantity in force in the purchasing org', nullable: true })
   minOrderQuantity: number | null;
 
   @ApiProperty({ description: "The supplier item's default lead time in whole days", minimum: 0, maximum: 365 })
   defaultLeadTimeDays: number;
 
-  @ApiProperty({ description: 'Effective lead time in whole days at this site', minimum: 0, maximum: 365 })
+  @ApiProperty({ description: 'Lead time in whole days in force in the purchasing org', minimum: 0, maximum: 365 })
   leadTimeDays: number;
 
-  @ApiProperty({ description: "True when the site sets its own lead time instead of following the supplier item's" })
-  isLeadTimeOverridden: boolean;
+  @ApiProperty({ description: 'Whether buying the item from this supplier at the site is blocked' })
+  isBlocked: boolean;
+
+  @ApiPropertyOptional({ description: 'First day the source is valid (ISO date)', type: String, nullable: true })
+  validFrom: string | null;
+
+  @ApiPropertyOptional({ description: 'Last day the source is valid (ISO date)', type: String, nullable: true })
+  validTo: string | null;
 
   @ApiProperty({ description: 'Whether this is the preferred supplier for this item' })
   isPreferred: boolean;
@@ -63,8 +69,8 @@ export class SupplierSiteItemRowResponseDto {
   @ApiPropertyOptional({ description: 'Price rows of the item at all sites (item detail only)' })
   priceCount?: number;
 
-  @ApiPropertyOptional({ description: 'Sites the item has prices at (item detail only)' })
-  pricedSiteCount?: number;
+  @ApiPropertyOptional({ description: 'Purchasing organizations the item has prices in (item detail only)' })
+  pricedPurchasingOrgCount?: number;
 
   @ApiPropertyOptional({
     description: 'False once the item has any price — price history is never deleted (item detail only)',

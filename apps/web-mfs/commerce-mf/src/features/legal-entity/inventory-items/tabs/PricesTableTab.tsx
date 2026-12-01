@@ -1,25 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
-import { LE_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
-import { type ColumnDef, CurrencyCell, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, CurrencyCell, DataTable, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { DateFilter } from '@vritti/quantum-ui/DateFilter';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
-import { Eye, Scale } from 'lucide-react';
+import { Scale } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { PriceTrendChip } from '@/components/inventory-items/PriceTrendChip';
 import { LE_INVENTORY_ITEM_PRICES_TABLE_KEY, useInventoryItemPricesTable } from '@/hooks/legal-entity/inventory-items';
 import type { ItemSupplierPriceComparisonRow } from '@/schemas/suppliers';
-import { EnrolledSiteFilter } from '@/selectors/enrolled-site';
-import { workspaceBase } from '@/utils/workspace';
+import { SiteFilter } from '@/selectors/site';
 
 interface PricesTableTabProps {
   inventoryItemId: string;
@@ -35,10 +31,8 @@ const YES_NO = [
 
 // Every supplier's standing for the item at one site on a date (today by default), cheapest per unit first: the price in
 // force in its own unit, per the item's primary unit and after its free-goods scheme, and how it last moved
-export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId, itemName, uomSymbol }) => {
+export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId, uomSymbol }) => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const fmt = useFormatters();
   const timeZone = useWorkspaceTimeZone();
   const inventoryItemPricesTableQuery = useInventoryItemPricesTable(inventoryItemId);
@@ -146,30 +140,8 @@ export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId,
           </div>
         ),
       },
-      {
-        id: 'actions',
-        header: '',
-        enableSorting: false,
-        enableHiding: false,
-        cell: ({ row }) => (
-          <RowActions
-            actions={[
-              {
-                id: 'view',
-                icon: Eye,
-                label: 'View Supplier Item',
-                permission: LE_SUPPLIERS.items.view,
-                onClick: () =>
-                  navigate(
-                    `${workspaceBase(pathname)}/suppliers/${buildSlug(row.original.supplierName, row.original.supplierId)}/items/${buildSlug(itemName, row.original.supplierItemId)}/overview`,
-                  ),
-              },
-            ]}
-          />
-        ),
-      },
     ],
-    [showMrp, fmt, priceLines, navigate, pathname, itemName],
+    [showMrp, fmt, priceLines],
   );
 
   // The site and day are context saved with the table: until a site is saved the filter picks the first site the item's
@@ -198,14 +170,7 @@ export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId,
       }}
       contextBar={
         <>
-          <EnrolledSiteFilter
-            name="site"
-            label="Site"
-            mode="context"
-            inventoryItemId={inventoryItemId}
-            clearable={false}
-            selectFirst
-          />
+          <SiteFilter name="site" label="Site" mode="context" clearable={false} selectFirst />
           <DateFilter name="asOf" label="As of" mode="context" />
         </>
       }

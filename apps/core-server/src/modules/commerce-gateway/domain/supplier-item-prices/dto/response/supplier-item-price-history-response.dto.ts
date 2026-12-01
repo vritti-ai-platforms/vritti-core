@@ -15,16 +15,7 @@ export class PriceWindowResponseDto {
   validTo: string | null;
 }
 
-export class SitePriceHistoryResponseDto {
-  @ApiProperty({ description: "Site the windows belong to — its own prices, else the legal entity's" })
-  siteId: string;
-
-  @ApiProperty({ description: 'Site name (gateway-enriched)' })
-  siteName: string;
-
-  @ApiProperty({ description: 'Site code (gateway-enriched)' })
-  siteCode: string;
-
+export class PriceTimelineResponseDto {
   @ApiPropertyOptional({ type: PriceWindowResponseDto, description: 'Price in force today', nullable: true })
   current: PriceWindowResponseDto | null;
 
@@ -50,6 +41,10 @@ export class SupplierItemPriceHistoryResponseDto {
   })
   currency: string | null;
 
-  @ApiProperty({ type: [SitePriceHistoryResponseDto], description: 'The charted sites with prices in the period' })
-  sites: SitePriceHistoryResponseDto[];
+  @ApiPropertyOptional({
+    type: PriceTimelineResponseDto,
+    description: "The purchasing organization's prices in the period; null when it has none",
+    nullable: true,
+  })
+  timeline: PriceTimelineResponseDto | null;
 }

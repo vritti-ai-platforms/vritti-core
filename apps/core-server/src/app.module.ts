@@ -36,6 +36,10 @@ import { validate } from './config/env.validation';
 import { AccountModule } from './modules/account/account.module';
 import { CommerceAppGatewayModule } from './modules/commerce-gateway/commerce-app-gateway.module';
 import { CommerceGatewayModule } from './modules/commerce-gateway/commerce-gateway.module';
+import { PoPurchaseOrdersGatewayModule } from './modules/commerce-gateway/po-api/purchase-orders/po-purchase-orders-gateway.module';
+import { PoPurchasesGatewayModule } from './modules/commerce-gateway/po-api/purchases/po-purchases-gateway.module';
+import { PoSupplierPricingGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-supplier-pricing-gateway.module';
+import { PoSuppliersGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-suppliers-gateway.module';
 import { CommunicationsAppGatewayModule } from './modules/communications-gateway/communications-app-gateway.module';
 import { CommunicationsGatewayModule } from './modules/communications-gateway/communications-gateway.module';
 import { WhatsappEmbeddedSignupBrokerModule } from './modules/communications-gateway/embedded-signup/whatsapp-embedded-signup-broker.module';
@@ -491,7 +495,18 @@ const graphqlBaseOptions = {
     // Signed internal storage endpoint (org-storage) — deliberately unprefixed so its path matches the Ed25519-signed
     // request path, same as GiteaInternalModule
     StorageInternalModule,
-    RouterModule.register([{ path: 'commerce-api', module: CommerceGatewayModule }]),
+    RouterModule.register([
+      {
+        path: 'commerce-api',
+        module: CommerceGatewayModule,
+        children: [
+          PoSuppliersGatewayModule,
+          PoSupplierPricingGatewayModule,
+          PoPurchasesGatewayModule,
+          PoPurchaseOrdersGatewayModule,
+        ],
+      },
+    ]),
     RouterModule.register([{ path: 'communications-api', module: CommunicationsGatewayModule }]),
     RouterModule.register([{ path: 'gitea-api', module: GiteaGatewayModule }]),
     RouterModule.register([{ path: 'account', module: AccountModule }]),

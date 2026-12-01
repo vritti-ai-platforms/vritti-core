@@ -44,7 +44,13 @@ function setup(
   return { service, findOrCreateItemAtSite, assertSetUp, recordOrderPrice };
 }
 
-const order = { siteId: 'site-1', supplierId: 'sup-1', poNumber: 'PO-202611-0001', orderDate: '2026-11-17' };
+const order = {
+  siteId: 'site-1',
+  supplierId: 'sup-1',
+  poNumber: 'PO-202611-0001',
+  orderDate: '2026-11-17',
+  purchasingOrgId: 'po-1',
+};
 
 const line = (overrides: Partial<OrderedLine> = {}): OrderedLine => ({
   inventoryItemId: 'item-1',
@@ -152,14 +158,18 @@ describe('PurchasingRulesService.recordSentOrder', () => {
       },
       'site-1',
     );
-    expect(recordOrderPrice).toHaveBeenCalledWith('si-1', 'site-1', {
-      unitPrice: 2850n,
-      currencyCode: 'INR',
-      schemeBuyQty: 10,
-      schemeFreeQty: 1,
-      orderDate: '2026-11-17',
-      poNumber: 'PO-202611-0001',
-    });
+    expect(recordOrderPrice).toHaveBeenCalledWith(
+      'si-1',
+      { purchasingOrgId: 'po-1', siteId: 'site-1' },
+      {
+        unitPrice: 2850n,
+        currencyCode: 'INR',
+        schemeBuyQty: 10,
+        schemeFreeQty: 1,
+        orderDate: '2026-11-17',
+        poNumber: 'PO-202611-0001',
+      },
+    );
   });
 
   it('records the price in the currency the supplier quoted when the order converted it', async () => {
@@ -167,8 +177,15 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     await service.recordSentOrder(order, [line({ sourceUnitPrice: 3400n, sourceCurrencyCode: 'USD' })]);
     expect(recordOrderPrice).toHaveBeenCalledWith(
       'si-1',
-      'site-1',
+      { purchasingOrgId: 'po-1', siteId: 'site-1' },
       expect.objectContaining({ unitPrice: 3400n, currencyCode: 'USD' }),
     );
+  });
+
+  it('sets the items up but records no price for an order sent outside its purchasing organization', async () => {
+    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
+    await service.recordSentOrder({ ...order, purchasingOrgId: undefined }, [line()]);
+    expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
+    expect(recordOrderPrice).not.toHaveBeenCalled();
   });
 });

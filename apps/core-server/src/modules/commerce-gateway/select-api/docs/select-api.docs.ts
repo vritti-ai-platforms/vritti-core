@@ -460,6 +460,20 @@ export function ApiPurchaseTypesSelect() {
   );
 }
 
+export function ApiPurchasingGroupsSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get purchasing group select options',
+      description:
+        'Returns paginated purchasing group options of the organization for the select component: value id, label name, description code, ordered by name (or code). Only active groups unless includeInactive=true.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({ name: 'includeInactive', required: false, type: Boolean, description: 'List inactive groups too' }),
+    ApiResponse({ status: 200, description: 'Purchasing group select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
 export function ApiStorageTypesSelect() {
   return applyDecorators(
     ApiOperation({

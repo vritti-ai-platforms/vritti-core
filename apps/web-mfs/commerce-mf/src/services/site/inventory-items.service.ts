@@ -9,7 +9,12 @@ import type {
   SiteInventoryItemCounts,
   SiteStockTableResponse,
 } from '@/schemas/inventory-items';
-import type { BlockSiteItemFormData, InventoryItemSiteData, ReplenishmentPayload } from '@/schemas/site-items';
+import type {
+  AddToSitePayload,
+  BlockSiteItemFormData,
+  InventoryItemSiteData,
+  ReplenishmentPayload,
+} from '@/schemas/site-items';
 import type {
   InventoryItemPriceHistory,
   InventoryItemSuppliersTableResponse,
@@ -22,10 +27,10 @@ export function getInventoryItemsStockTable(): Promise<SiteStockTableResponse> {
   return axios.get<SiteStockTableResponse>(`${BASE}/stock-table`).then((r) => r.data);
 }
 
-// Adds an item to the current site with how the site replenishes it
+// Adds an item to the current site with how the site replenishes it and, optionally, its purchasing group
 export function addToSite(
   inventoryItemId: string,
-  data: ReplenishmentPayload,
+  data: AddToSitePayload,
 ): Promise<CreateResponse<InventoryItemSiteData>> {
   return axios
     .post<CreateResponse<InventoryItemSiteData>>(`${BASE}/${inventoryItemId}/setup`, data)

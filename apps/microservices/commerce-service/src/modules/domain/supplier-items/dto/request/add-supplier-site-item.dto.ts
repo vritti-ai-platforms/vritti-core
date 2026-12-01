@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsOptional, IsUUID } from 'class-validator';
 
 export class AddSupplierSiteItemDto {
   @IsUUID('7')
@@ -11,10 +11,15 @@ export class AddSupplierSiteItemDto {
   @IsBoolean()
   isPreferred?: boolean;
 
-  // The site's own lead time; omitted, the site follows the supplier item's default
-  @ValidateIf((_, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  @Max(365)
-  leadTimeDays?: number;
+  @IsOptional()
+  @IsBoolean()
+  isBlocked?: boolean;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  validFrom?: string | null;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  validTo?: string | null;
 }

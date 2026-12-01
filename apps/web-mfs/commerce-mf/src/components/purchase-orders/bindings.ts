@@ -50,6 +50,9 @@ export interface PurchaseOrderBillingBinding {
 export interface PurchaseOrdersBinding {
   permissions: PurchaseOrderPermissions;
   spansSites: boolean;
+  // A site reads its orders, prints them, receives against them and marks their delivery completed; its purchasing org
+  // raises, changes, sends and approves them
+  receiveOnly?: boolean;
   suppliers: PurchaseOrderSuppliersBinding;
   invoices?: PurchaseOrderBillingBinding;
 

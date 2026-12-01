@@ -143,7 +143,7 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.tableKey }),
   });
 
-  const newPurchaseOrderAction = (
+  const newPurchaseOrderAction = !binding.receiveOnly && (
     <Button
       size="sm"
       permission={permissions.add}

@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddInventoryItemSupplier } from '@/hooks/legal-entity/inventory-items';
 import { type AddInventoryItemSupplierFormData, addInventoryItemSupplierSchema } from '@/schemas/suppliers';
-import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
 import { SupplierSelector } from '@/selectors/supplier';
 import { UomSelector } from '@/selectors/uom';
 
@@ -29,7 +28,6 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
     defaultValues: {
       supplierItemCode: '',
       defaultLeadTimeDays: 0,
-      siteIds: [],
     },
   });
 
@@ -49,7 +47,6 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
         uomId: data.uomId,
         minOrderQuantity: data.minOrderQuantity,
         defaultLeadTimeDays: data.defaultLeadTimeDays,
-        siteIds: data.siteIds,
       })}
     >
       <div className="space-y-6">
@@ -59,7 +56,6 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
               name="supplierId"
               onOptionSelect={() => {
                 form.resetField('uomId');
-                form.resetField('siteIds');
               }}
             />
           </div>
@@ -99,17 +95,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
             min={0}
             max={365}
             placeholder="e.g. 5"
-            description="0 is the same day as the order; every site follows it unless the site sets its own"
-          />
-        </FormSection>
-
-        <FormSection title="Sites" contentClassName="block">
-          <EnrolledSiteSelector
-            name="siteIds"
-            label="Sites"
-            supplierId={supplierId}
-            multiple
-            description="Sites enrolled with the supplier that buy this item from them. Preferred and lead time can be set per site."
+            description="0 is the same day as the order; every purchasing org follows it unless it sets its own"
           />
         </FormSection>
       </div>

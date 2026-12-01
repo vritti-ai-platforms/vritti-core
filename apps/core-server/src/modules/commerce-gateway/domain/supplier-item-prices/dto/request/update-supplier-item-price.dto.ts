@@ -1,8 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { IsBoolean, IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
-import { FieldPermission } from '@/rbac/decorators';
 
 export class UpdateSupplierItemPriceDto {
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
@@ -32,7 +30,6 @@ export class UpdateSupplierItemPriceDto {
   @IsDateString()
   validTo?: string | null;
 
-  @FieldPermission([LE_INVENTORY_ITEMS.mrp.edit])
   @ApiPropertyOptional({ description: 'MRP this price was agreed against (inventory item MRP id)', nullable: true })
   @IsOptional()
   @IsUUID('7')

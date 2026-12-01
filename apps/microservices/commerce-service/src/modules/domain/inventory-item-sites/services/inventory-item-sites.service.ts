@@ -9,6 +9,7 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type InventoryItemSite,
   notAtSiteMatches,
+  type PurchasingGroup,
   ReplenishmentMethodValues,
   SiteItemStatusValues,
   siteStockStatusMatchesSql,
@@ -18,12 +19,19 @@ import type { ItemStockBySiteDto, SiteItemStockDto } from '../dto/entity/item-si
 import type { BlockSiteItemDto } from '../dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '../dto/request/bulk-block-site-items.dto';
 import type { BulkSiteItemsDto } from '../dto/request/bulk-site-items.dto';
+import type { CreateSiteItemDto } from '../dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '../dto/request/replenishment.dto';
 import type { SetSupplierItemsRequiredDto } from '../dto/request/set-supplier-items-required.dto';
 import type { SiteItemRefDto } from '../dto/request/site-item-ref.dto';
-import { InventoryItemSitesDomainRepository, itemSiteStock } from '../repositories/inventory-item-sites.repository';
+import {
+  InventoryItemSitesDomainRepository,
+  type InventoryItemSiteWithGroup,
+  itemSiteStock,
+} from '../repositories/inventory-item-sites.repository';
 
 type Replenishment = Pick<InventoryItemSite, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
+
+export type AssignedPurchasingGroup = Pick<PurchasingGroup, 'id' | 'name'>;
 
 @Injectable()
 export class InventoryItemSitesDomainService {
@@ -42,14 +50,18 @@ export class InventoryItemSitesDomainService {
   constructor(private readonly repository: InventoryItemSitesDomainRepository) {}
 
   // Adds the item to a site with how it is replenished there, which lets the site buy and stock it; the request's legal
-  // entity stamps the row
-  async create(dto: ReplenishmentDto): Promise<InventoryItemSite> {
+  // entity stamps the row. It takes the given purchasing group, else the one a reference site buys the item through
+  async create(dto: CreateSiteItemDto): Promise<InventoryItemSite> {
     const existing = await this.repository.findByCompositeKey(dto.inventoryItemId, dto.siteId);
     if (existing) throw new ConflictException('The site already carries this item.');
+    const purchasingGroupId =
+      dto.purchasingGroupId ??
+      (dto.referenceSiteId ? await this.purchasingGroupAt(dto.inventoryItemId, dto.referenceSiteId) : null);
     const allowsDecimal = await this.repository.findUnitAllowsDecimal(dto.inventoryItemId);
     const entity = await this.repository.create({
       inventoryItemId: dto.inventoryItemId,
       siteId: dto.siteId,
+      purchasingGroupId,
       ...this.replenishmentOf(dto, allowsDecimal),
     });
     this.logger.log(`Added inventory item ${dto.inventoryItemId} to site ${entity.siteId}`);
@@ -190,6 +202,74 @@ export class InventoryItemSitesDomainService {
     };
   }
 
+  // Sets the purchasing group that buys the item for the site, or clears it
+  async setPurchasingGroup(ref: SiteItemRefDto, group: AssignedPurchasingGroup | null): Promise<SuccessResponseDto> {
+    const existing = await this.repository.findAtSiteOrThrow(ref.inventoryItemId, ref.siteId);
+    await this.repository.update(existing.id, { purchasingGroupId: group?.id ?? null });
+    this.logger.log(
+      `Set purchasing group ${group?.id ?? 'none'} for item ${ref.inventoryItemId} at site ${existing.siteId}`,
+    );
+    return {
+      success: true,
+      message: group ? `Purchasing group set to "${group.name}".` : 'Purchasing group cleared.',
+    };
+  }
+
+  // Sets one purchasing group on the item at every site the request reaches that carries it, or clears it there
+  async setPurchasingGroupOnAllSites(
+    inventoryItemId: string,
+    group: AssignedPurchasingGroup | null,
+  ): Promise<SuccessResponseDto> {
+    const changed = await this.repository.setPurchasingGroupOfItem(inventoryItemId, group?.id ?? null);
+    if (changed === 0) {
+      throw new ConflictException({
+        label: 'Not Carried at Any Site',
+        detail: 'No site carries this item yet. Add it to a site first.',
+      });
+    }
+    this.logger.log(`Set purchasing group ${group?.id ?? 'none'} for item ${inventoryItemId} at ${changed} sites`);
+    const sites = pluralize('site', changed, true);
+    return {
+      success: true,
+      message: group ? `Purchasing group "${group.name}" set at ${sites}.` : `Purchasing group cleared at ${sites}.`,
+    };
+  }
+
+  // Sets one purchasing group on the given items the named site, else the request's site, carries, or clears it; the
+  // others are skipped, and nothing changes when the site carries none of them
+  async setPurchasingGroupMany(
+    inventoryItemIds: string[],
+    group: AssignedPurchasingGroup | null,
+    siteId?: string,
+  ): Promise<SuccessResponseDto> {
+    const requested = [...new Set(inventoryItemIds)];
+    if (requested.length === 0) {
+      throw new BadRequestException({
+        label: 'Nothing Selected',
+        detail: 'Select the items to set the purchasing group on.',
+      });
+    }
+    const changed = await this.repository.setPurchasingGroupMany(requested, group?.id ?? null, siteId);
+    if (changed === 0) {
+      throw new ConflictException({
+        label: 'Nothing to Set',
+        detail: 'None of the selected items is carried here.',
+      });
+    }
+    const skipped = requested.length - changed;
+    this.logger.log(`Set purchasing group ${group?.id ?? 'none'} on ${changed} items at a site, skipped ${skipped}`);
+    const items = pluralize('item', changed, true);
+    return {
+      success: true,
+      message: [
+        group ? `Purchasing group "${group.name}" set on ${items}.` : `Purchasing group cleared on ${items}.`,
+        skipped > 0 && `Skipped ${pluralize('item', skipped, true)} not carried here.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    };
+  }
+
   // Every site of the legal entity that carries the item, with the stock held there by location, valued in the legal
   // entity's currency and marked with whether the row passes the status filter; also whether the sites that do not
   // carry it pass it, which core needs to page the legal entity's sites. RLS narrows the rows to the legal entity's sites
@@ -218,6 +298,12 @@ export class InventoryItemSitesDomainService {
   ): Promise<SiteItemStockDto | null> {
     const row = await this.repository.findStockAtSite(inventoryItemId, siteId);
     return row ? { ...row, stockValue: CurrencyAmountDto.from(row.stockValue, leCurrencyCode) } : null;
+  }
+
+  // How the named site, else the request's site, carries the item with its purchasing group's name; undefined while it
+  // does not
+  findWithGroup(inventoryItemId: string, siteId?: string): Promise<InventoryItemSiteWithGroup | undefined> {
+    return this.repository.findWithGroup(inventoryItemId, siteId);
   }
 
   // The sites that already carry the item, which the add dialog's site picker leaves out
@@ -301,6 +387,17 @@ export class InventoryItemSitesDomainService {
     await this.repository.delete(existing.id);
     this.logger.log(`Removed inventory item ${dto.inventoryItemId} from site ${existing.siteId}`);
     return { success: true, message: 'Item removed from the site.' };
+  }
+
+  // The purchasing group a reference site buys the item through, rejecting a site that does not carry it
+  private async purchasingGroupAt(inventoryItemId: string, referenceSiteId: string): Promise<string | null> {
+    const reference = await this.repository.findByCompositeKey(inventoryItemId, referenceSiteId);
+    if (reference) return reference.purchasingGroupId;
+    throw new BadRequestException({
+      label: 'Reference Site Does Not Carry the Item',
+      detail: 'The reference site does not carry this item. Pick a site that does.',
+      errors: [{ field: 'referenceSiteId', message: 'Does not carry this item' }],
+    });
   }
 
   // Names documents by kind and number, e.g. open purchases "PUR-1", "PUR-2"

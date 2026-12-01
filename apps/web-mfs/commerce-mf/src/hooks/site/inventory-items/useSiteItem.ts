@@ -5,7 +5,12 @@ import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type { BlockSiteItemFormData, InventoryItemSiteData, ReplenishmentPayload } from '@/schemas/site-items';
+import type {
+  AddToSitePayload,
+  BlockSiteItemFormData,
+  InventoryItemSiteData,
+  ReplenishmentPayload,
+} from '@/schemas/site-items';
 import {
   addToSite,
   blockSiteItem,
@@ -19,6 +24,7 @@ import {
 } from '@/services/site/inventory-items.service';
 import { INVENTORY_ITEM_SETUP_KEY } from './keys';
 
+type AddToSiteVariables = { inventoryItemId: string; data: AddToSitePayload };
 type ReplenishmentVariables = { inventoryItemId: string; data: ReplenishmentPayload };
 type BlockVariables = { inventoryItemId: string; data: BlockSiteItemFormData };
 type BulkBlockVariables = { inventoryItemIds: string[]; data: BlockSiteItemFormData };
@@ -26,13 +32,13 @@ type BulkBlockVariables = { inventoryItemIds: string[]; data: BlockSiteItemFormD
 // Adds an item to the current site and invalidates the table and how the site carries it
 export function useAddToSite(
   options?: Omit<
-    UseMutationOptions<CreateResponse<InventoryItemSiteData>, AxiosError, ReplenishmentVariables>,
+    UseMutationOptions<CreateResponse<InventoryItemSiteData>, AxiosError, AddToSiteVariables>,
     'mutationFn'
   >,
 ) {
   const queryClient = useQueryClient();
 
-  return useMutation<CreateResponse<InventoryItemSiteData>, AxiosError, ReplenishmentVariables>({
+  return useMutation<CreateResponse<InventoryItemSiteData>, AxiosError, AddToSiteVariables>({
     ...options,
     mutationFn: ({ inventoryItemId, data }) => addToSite(inventoryItemId, data),
     onSuccess: (...args) => {

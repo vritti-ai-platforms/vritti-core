@@ -35,8 +35,9 @@ export class PurchasingOrganizationDomainRepository extends PrimaryBaseRepositor
   }
 
   // Returns purchasing organizations as select options (label name, description code) with the sites and legal
-  // entities each one buys for
-  async findForSelectOptions(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  // entities each one buys for; with ids only those
+  async findForSelectOptions(query: SelectOptionsQueryDto, ids?: string[]): Promise<SelectQueryResult> {
+    if (ids?.length === 0) return { options: [], hasMore: false, totalCount: 0 };
     const coverage = (column: typeof sites.id | typeof sites.legalEntityId) =>
       this.db
         .select({ value: countDistinct(column) })
@@ -60,6 +61,7 @@ export class PurchasingOrganizationDomainRepository extends PrimaryBaseRepositor
         default: 'name',
         allowed: { name: purchasingOrganizations.name, code: purchasingOrganizations.code },
       },
+      conditions: ids ? [inArray(purchasingOrganizations.id, ids)] : [],
     });
   }
 

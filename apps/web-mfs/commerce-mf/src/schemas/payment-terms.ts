@@ -107,7 +107,6 @@ export interface PaymentTermData {
 export interface PaymentTermDetailData extends PaymentTermData {
   ruleCount: number;
   supplierCount: number;
-  enrollmentCount: number;
   canPublish: boolean;
   canUnpublish: boolean;
   canDelete: boolean;

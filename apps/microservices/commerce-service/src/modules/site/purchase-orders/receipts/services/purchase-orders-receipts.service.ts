@@ -2,7 +2,7 @@ import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/se
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { ReceivePurchaseOrderDto } from '@domain/purchase-orders/dto/request/receive-purchase-order.dto';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
@@ -20,7 +20,7 @@ export class PurchaseOrdersReceiptsService {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly orderingService: PurchaseOrderingService,
     private readonly progressService: PurchaseProgressService,
   ) {}
@@ -35,7 +35,7 @@ export class PurchaseOrdersReceiptsService {
         detail: `"${po.poNumber}" is not confirmed; goods are received only against a confirmed purchase order.`,
       });
     }
-    await this.supplierEnrollmentsService.assertPurchasable(po.supplierId, po.siteId);
+    await this.supplierTermsService.assertPurchasable(po.supplierId, po.siteId);
     const orderLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
     const orderLineIds = orderLines.map((line) => line.id);
     const remainingByLine = await this.deliveryLinesService.findRemainingToDeliver(orderLineIds);

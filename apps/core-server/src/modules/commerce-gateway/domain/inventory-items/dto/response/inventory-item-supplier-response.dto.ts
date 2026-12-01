@@ -13,10 +13,16 @@ export class InventoryItemSupplierResponseDto {
   @ApiProperty() uomSymbol: string;
   @ApiProperty({ description: 'Number of sites the supplier item is set up at' }) siteCount: number;
   @ApiProperty({ nullable: true }) minOrderQuantity: number | null;
-  @ApiProperty({ description: 'Lead time in whole days at the site', minimum: 0, maximum: 365 }) leadTimeDays: number;
-  @ApiProperty({ description: "True when the site sets its own lead time instead of following the supplier item's" })
-  isLeadTimeOverridden: boolean;
+  @ApiProperty({
+    description: "Lead time in whole days in force in the site's purchasing org",
+    minimum: 0,
+    maximum: 365,
+  })
+  leadTimeDays: number;
   @ApiProperty() isPreferred: boolean;
+  @ApiProperty({ description: 'Whether buying the item from this supplier at the site is blocked' }) isBlocked: boolean;
+  @ApiProperty({ nullable: true, type: String }) validFrom: string | null;
+  @ApiProperty({ nullable: true, type: String }) validTo: string | null;
 }
 
 export class InventoryItemSupplierTableResponseDto extends TableResponseDto<InventoryItemSupplierResponseDto> {

@@ -47,11 +47,11 @@ export class PaymentTermDetailResponseDto extends PaymentTermResponseDto {
   @ApiProperty({ description: 'Number of rules on the term', example: 2 })
   ruleCount: number;
 
-  @ApiProperty({ description: 'Number of suppliers with this as their default payment term', example: 2 })
+  @ApiProperty({
+    description: "Number of suppliers' purchasing-org terms and legal-entity records on this payment term",
+    example: 2,
+  })
   supplierCount: number;
-
-  @ApiProperty({ description: 'Number of supplier site enrollments on this payment term', example: 3 })
-  enrollmentCount: number;
 
   @ApiProperty({ description: 'Whether the term is a draft whose rules total exactly 100%', example: true })
   canPublish: boolean;

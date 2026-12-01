@@ -7,7 +7,7 @@ import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/servi
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -24,7 +24,7 @@ export class GoodsReceiptsService {
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly orderingService: PurchaseOrderingService,
@@ -37,7 +37,7 @@ export class GoodsReceiptsService {
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     const delivery = await this.deliveriesService.findDetailOrThrow(dto.inboundDeliveryId);
     this.deliveriesService.assertReceivable(delivery);
-    await this.supplierEnrollmentsService.assertPurchasable(delivery.supplierId, delivery.siteId);
+    await this.supplierTermsService.assertPurchasable(delivery.supplierId, delivery.siteId);
     const lines = await this.deliveryLinesService.findReceivableOrThrow(delivery);
 
     this.logger.log(`goodsReceipts.createFromDelivery — ${delivery.deliveryNumber}, lines: ${lines.length}`);

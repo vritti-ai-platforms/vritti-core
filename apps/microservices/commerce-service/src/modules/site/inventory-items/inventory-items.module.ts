@@ -5,6 +5,7 @@ import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/i
 import { InventoryItemSerialsDomainModule } from '@domain/inventory-item-serials/inventory-item-serials.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
+import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
@@ -39,6 +40,7 @@ import { InventoryItemsSupplierItemsController } from './supplier-items/inventor
     SuppliersDomainModule,
     InventoryItemMrpsDomainModule,
     InventoryItemsLedgerModule,
+    PurchasingGroupsDomainModule,
   ],
   controllers: [
     InventoryItemsRootController,

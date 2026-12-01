@@ -10,7 +10,7 @@ import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inv
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
-import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
+import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
@@ -37,7 +37,7 @@ import { GoodsReceiptsService } from './root/services/goods-receipts-root.servic
     InboundDeliveriesDomainModule,
     PurchaseOrdersDomainModule,
     PurchaseOrderItemsDomainModule,
-    SupplierEnrollmentsDomainModule,
+    SupplierTermsDomainModule,
     InventoryItemQuantsDomainModule,
     InventoryItemLedgerDomainModule,
     InventoryItemLotsDomainModule,

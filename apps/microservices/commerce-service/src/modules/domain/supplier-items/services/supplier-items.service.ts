@@ -27,14 +27,14 @@ import {
   uom,
 } from '@/db/schema';
 import { SupplierItemCountsDto } from '../dto/entity/supplier-item-counts.dto';
+import { SupplierItemPurchasingOrgDto } from '../dto/entity/supplier-item-purchasing-org.dto';
 import { SupplierSiteItemDto } from '../dto/entity/supplier-site-item.dto';
-import { SupplierSiteItemDetailDto } from '../dto/entity/supplier-site-item-detail.dto';
-import { SupplierSiteItemRowDto } from '../dto/entity/supplier-site-item-row.dto';
 import type { AddSupplierItemDto } from '../dto/request/add-supplier-item.dto';
 import type { AddSupplierSiteItemDto } from '../dto/request/add-supplier-site-item.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '../dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import type { BulkSetSupplierItemMinOrderDto } from '../dto/request/bulk-set-supplier-item-min-order.dto';
 import type { BulkSetSupplierSiteItemPreferredDto } from '../dto/request/bulk-set-supplier-site-item-preferred.dto';
+import type { SetSupplierItemPurchasingOrgDto } from '../dto/request/set-supplier-item-purchasing-org.dto';
 import type { UpdateSupplierItemDto } from '../dto/request/update-supplier-item.dto';
 import type { UpdateSupplierSiteItemDto } from '../dto/request/update-supplier-site-item.dto';
 import { SupplierItemsDomainRepository } from '../repositories/supplier-items.repository';
@@ -81,14 +81,6 @@ export class SupplierItemsDomainService {
     },
   };
 
-  // Field map for the site's view of a supplier's items (adds the joined supplier_site_items row)
-  private static readonly SITE_ITEM_FIELD_MAP: FieldMap = {
-    ...SupplierItemsDomainService.FIELD_MAP,
-    leadTimeDays: { column: supplierSiteItems.leadTimeDays, type: 'number' },
-    minOrderQuantity: { column: supplierItems.minOrderQuantity, type: 'number' },
-    isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
-  };
-
   // Field map for the inventory-item-rooted "suppliers carrying this item" view (joins suppliers + uom)
   private static readonly SUPPLIERS_FOR_ITEM_FIELD_MAP: FieldMap = {
     supplierName: { column: parties.displayName, type: 'string' },
@@ -96,14 +88,13 @@ export class SupplierItemsDomainService {
     supplierItemCode: { column: supplierItems.supplierItemCode, type: 'string' },
     uomSymbol: { column: uom.symbol, type: 'string' },
     minOrderQuantity: { column: supplierItems.minOrderQuantity, type: 'number' },
-    leadTimeDays: { column: supplierSiteItems.leadTimeDays, type: 'number' },
     isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
   };
 
   // Field map for the supplier item's site items table
   private static readonly SITE_ITEMS_OF_ITEM_FIELD_MAP: FieldMap = {
     isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
-    leadTimeDays: { column: supplierSiteItems.leadTimeDays, type: 'number' },
+    isBlocked: { column: supplierSiteItems.isBlocked, type: 'boolean' },
   };
 
   constructor(
@@ -117,7 +108,7 @@ export class SupplierItemsDomainService {
     data: Omit<AddSupplierItemDto, 'supplierId'>,
     inventoryItemName: string,
   ): Promise<CreateResponseDto<SupplierItemDto>> {
-    const supplier = await this.requireSupplier(supplierId);
+    await this.requireSupplier(supplierId);
 
     const existing = await this.repository.findItemBySupplierInventoryItemAndUom(
       supplierId,
@@ -130,45 +121,31 @@ export class SupplierItemsDomainService {
         detail: 'This item with the selected UOM is already linked to this supplier.',
       });
     }
-    const siteIds = [...new Set(data.siteIds)];
-    await this.assertEnrolled(supplierId, siteIds);
     await this.repository.assertMinOrderFitsUnit(data.uomId, data.minOrderQuantity);
 
     const uomSymbol = await this.repository.findUomSymbol(data.uomId);
-    const created = await this.database.runInTransaction(async () => {
-      const item = await this.repository.createSupplierItem({
-        supplierId,
-        inventoryItemId: data.inventoryItemId,
-        supplierItemCode: data.supplierItemCode,
-        minOrderQuantity: data.minOrderQuantity,
-        defaultLeadTimeDays: data.defaultLeadTimeDays,
-        uomId: data.uomId,
-      });
-      await this.repository.insertSiteItems(
-        siteIds.map((siteId) => ({
-          legalEntityId: supplier.legalEntityId,
-          siteId,
-          supplierItemId: item.id,
-          inventoryItemId: item.inventoryItemId,
-          leadTimeDays: item.defaultLeadTimeDays,
-        })),
-      );
-      return item;
+    const created = await this.repository.createSupplierItem({
+      supplierId,
+      inventoryItemId: data.inventoryItemId,
+      supplierItemCode: data.supplierItemCode,
+      minOrderQuantity: data.minOrderQuantity,
+      defaultLeadTimeDays: data.defaultLeadTimeDays,
+      uomId: data.uomId,
     });
-
     return {
       success: true,
-      message: `"${inventoryItemName}" (${uomSymbol}) added to supplier for ${pluralize('site', siteIds.length, true)}.`,
-      data: SupplierItemDto.from({ ...created, siteCount: siteIds.length }, inventoryItemName, uomSymbol),
+      message: `"${inventoryItemName}" (${uomSymbol}) added to supplier.`,
+      data: SupplierItemDto.from({ ...created, siteCount: 0 }, inventoryItemName, uomSymbol),
     };
   }
 
-  // Sets a supplier item up at an enrolled site
+  // Adds a supplier item to a site's source list in the request's purchasing org
   async createSiteItem(dto: AddSupplierSiteItemDto): Promise<CreateResponseDto<SupplierSiteItemDto>> {
     const item = await this.repository.findById(dto.supplierItemId);
     if (!item) throw new NotFoundException('Supplier item not found.');
-    const supplier = await this.requireSupplier(item.supplierId);
-    await this.assertEnrolled(item.supplierId, [dto.siteId]);
+    await this.requireSupplier(item.supplierId);
+    await this.assertExtended(item.supplierId);
+    SupplierItemsDomainService.assertValidity(dto.validFrom, dto.validTo);
     if (await this.repository.findSiteItem(dto.supplierItemId, dto.siteId)) {
       throw new BadRequestException({
         label: 'Already At Site',
@@ -180,28 +157,21 @@ export class SupplierItemsDomainService {
     const supplierSiteItem = await this.database.runInTransaction(async () => {
       const [created] = await this.repository.insertSiteItems([
         {
-          legalEntityId: supplier.legalEntityId,
           siteId: dto.siteId,
           supplierItemId: dto.supplierItemId,
           inventoryItemId: item.inventoryItemId,
-          // A lead time given here is the site's own; otherwise the site follows the item's default
-          leadTimeDays: dto.leadTimeDays ?? item.defaultLeadTimeDays,
-          isLeadTimeOverridden: dto.leadTimeDays !== undefined,
+          isBlocked: dto.isBlocked ?? false,
+          validFrom: dto.validFrom ?? null,
+          validTo: dto.validTo ?? null,
         },
       ]);
       return dto.isPreferred ? this.applySiteItemSettings(created, { isPreferred: true }) : created;
     });
     return {
       success: true,
-      message: 'Item set up at site successfully.',
+      message: "Item added to the site's source list.",
       data: SupplierSiteItemDto.from(supplierSiteItem),
     };
-  }
-
-  // Sets supplier items up at sites as planned by findMissingSiteItems, inside the caller's transaction
-  async addSiteItems(siteItems: NewSupplierSiteItem[]): Promise<void> {
-    if (siteItems.length === 0) return;
-    await this.repository.insertSiteItems(siteItems);
   }
 
   async updateItem(
@@ -241,46 +211,41 @@ export class SupplierItemsDomainService {
       return { success: true, message: 'No changes to apply.' };
     }
 
-    // A new default lead time reaches every site still following the item; sites with their own keep it
-    const defaultLeadTimeDays = update.defaultLeadTimeDays;
-    const defaultLeadTimeChanged =
-      defaultLeadTimeDays !== undefined && defaultLeadTimeDays !== existing.defaultLeadTimeDays;
-    const cascaded = await this.database.runInTransaction(async () => {
-      await this.repository.updateSupplierItem(supplierItemId, update);
-      return defaultLeadTimeChanged
-        ? this.repository.applyDefaultLeadTimeToSiteItems([supplierItemId], defaultLeadTimeDays)
-        : 0;
-    });
-    const name = `"${existing.inventoryItemName}" (${existing.uomSymbol})`;
-    if (!defaultLeadTimeChanged) return { success: true, message: `${name} updated successfully.` };
-    const kept = (await this.repository.findSiteIdsOfItem(supplierItemId)).length - cascaded;
-    return {
-      success: true,
-      message: `${name} updated; lead time applied to ${pluralize('site', cascaded, true)}${
-        kept > 0 ? `, ${pluralize('site', kept, true)} kept their own` : ''
-      }.`,
-    };
+    await this.repository.updateSupplierItem(supplierItemId, update);
+    return { success: true, message: `"${existing.inventoryItemName}" (${existing.uomSymbol}) updated successfully.` };
   }
 
-  // Updates a supplier item's settings at one site; an omitted field is left as it is
+  // Updates a site's source list entry; an omitted field is left as it is
   async updateSiteItem(dto: UpdateSupplierSiteItemDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findSiteItemById(dto.id);
-    if (!existing) throw new NotFoundException('Site item not found.');
-    const item = dto.followDefaultLeadTime ? await this.repository.findById(existing.supplierItemId) : undefined;
-    if (dto.followDefaultLeadTime && !item) throw new NotFoundException('Supplier item not found.');
-    // Following the default takes the item's default lead time back; setting one pins it to this site
-    const leadTime = item
-      ? { leadTimeDays: item.defaultLeadTimeDays, isLeadTimeOverridden: false }
-      : dto.leadTimeDays !== undefined
-        ? { leadTimeDays: dto.leadTimeDays, isLeadTimeOverridden: true }
-        : {};
+    if (!existing) throw new NotFoundException('Source list entry not found.');
+    SupplierItemsDomainService.assertValidity(
+      dto.validFrom !== undefined ? dto.validFrom : existing.validFrom,
+      dto.validTo !== undefined ? dto.validTo : existing.validTo,
+    );
     await this.database.runInTransaction(() =>
       this.applySiteItemSettings(existing, {
         isPreferred: dto.isPreferred,
-        ...leadTime,
+        isBlocked: dto.isBlocked,
+        validFrom: dto.validFrom,
+        validTo: dto.validTo,
       }),
     );
-    return { success: true, message: 'Site item updated successfully.' };
+    return { success: true, message: 'Source list entry updated successfully.' };
+  }
+
+  // Sets the supplier item's own lead time and minimum order in the request's purchasing org; null follows the
+  // organization default
+  async setPurchasingOrgData(dto: SetSupplierItemPurchasingOrgDto): Promise<SuccessResponseDto> {
+    const item = await this.repository.findById(dto.supplierItemId);
+    if (!item) throw new NotFoundException('Supplier item not found.');
+    await this.repository.assertMinOrderFitsUnit(item.uomId, dto.minOrderQuantity);
+    await this.repository.upsertPurchasingOrgData({
+      supplierItemId: dto.supplierItemId,
+      leadTimeDays: dto.leadTimeDays,
+      minOrderQuantity: dto.minOrderQuantity,
+    });
+    return { success: true, message: 'Purchasing data saved.' };
   }
 
   // Marks the selected supplier items preferred (or not) at the selected sites; items not set up at a site are skipped
@@ -311,19 +276,15 @@ export class SupplierItemsDomainService {
     };
   }
 
-  // Sets the default lead time of the selected supplier items and applies it to their sites that do not set their own
+  // Sets the default lead time of the selected supplier items; purchasing orgs without their own follow it
   async bulkSetDefaultLeadTime(dto: BulkSetSupplierItemDefaultLeadTimeDto): Promise<SuccessResponseDto> {
     await this.requireSupplier(dto.supplierId);
-    const { updated, cascaded } = await this.database.runInTransaction(async () => {
-      const updated = await this.repository.bulkUpdateSupplierItems(dto.supplierId, dto.supplierItemIds, {
-        defaultLeadTimeDays: dto.defaultLeadTimeDays,
-      });
-      const cascaded = await this.repository.applyDefaultLeadTimeToSiteItems(updated, dto.defaultLeadTimeDays);
-      return { updated, cascaded };
+    const updated = await this.repository.bulkUpdateSupplierItems(dto.supplierId, dto.supplierItemIds, {
+      defaultLeadTimeDays: dto.defaultLeadTimeDays,
     });
     return {
       success: true,
-      message: `Default lead time set to ${pluralize('day', dto.defaultLeadTimeDays, true)} on ${pluralize('item', updated.length, true)} and applied to ${pluralize('site', cascaded, true)}.`,
+      message: `Default lead time set to ${pluralize('day', dto.defaultLeadTimeDays, true)} on ${pluralize('item', updated.length, true)}.`,
     };
   }
 
@@ -340,27 +301,6 @@ export class SupplierItemsDomainService {
       SupplierItemsDomainService.tableOptions(state, SupplierItemsDomainService.ITEM_FIELD_MAP),
     );
     return { result: result.map((row) => SupplierItemDto.from(row, row.inventoryItemName, row.uomSymbol)), count };
-  }
-
-  // Returns paginated supplier items carried by an enrolled site with that site's terms and price in force; a site
-  // not yet enrolled sees the supplier's whole catalog with no site terms
-  async findSiteItemsAtSiteForTable(
-    supplierId: string,
-    state: TableState,
-    siteId?: string,
-  ): Promise<{ result: SupplierSiteItemRowDto[]; count: number }> {
-    await this.requireSupplier(supplierId);
-    const enrolled = await this.repository.isEnrolledAt(supplierId, siteId);
-    const { result, count } = await this.repository.findSiteItemsAtSiteForTable(
-      supplierId,
-      SupplierItemsDomainService.tableOptions(state, SupplierItemsDomainService.SITE_ITEM_FIELD_MAP),
-      { carriedOnly: enrolled },
-      siteId,
-    );
-    return {
-      result: result.map((row) => SupplierSiteItemRowDto.fromSite(row, row.inventoryItemName, row.uomSymbol)),
-      count,
-    };
   }
 
   // Returns the paginated site items of a supplier item
@@ -520,11 +460,12 @@ export class SupplierItemsDomainService {
     return SupplierItemDetailDto.fromDetail(row, row.inventoryItemName, row.uomSymbol);
   }
 
-  // Returns a supplier item carried by a site with that site's terms and price in force
-  async findSiteItemDetail(supplierItemId: string, siteId?: string): Promise<SupplierSiteItemDetailDto> {
-    const row = await this.repository.findSiteItemDetailById(supplierItemId, siteId);
-    if (!row) throw new NotFoundException('Supplier item not found.');
-    return SupplierSiteItemDetailDto.fromSiteDetail(row, row.inventoryItemName, row.uomSymbol);
+  // Returns the supplier item's own lead time and minimum order in the request's purchasing org beside the organization
+  // defaults
+  async findPurchasingOrgData(supplierItemId: string): Promise<SupplierItemPurchasingOrgDto> {
+    const item = await this.repository.findById(supplierItemId);
+    if (!item) throw new NotFoundException('Supplier item not found.');
+    return SupplierItemPurchasingOrgDto.from(item, await this.repository.findPurchasingOrgData(supplierItemId));
   }
 
   // Finds the supplier's item for a quoted item and unit — creating it when the supplier does not have it yet — and sets
@@ -536,7 +477,7 @@ export class SupplierItemsDomainService {
       line.inventoryItemId,
       line.uomId,
     );
-    const supplier = await this.requireSupplier(line.supplierId);
+    await this.requireSupplier(line.supplierId);
     if (!item) {
       item = await this.repository.createSupplierItem({
         supplierId: line.supplierId,
@@ -548,36 +489,10 @@ export class SupplierItemsDomainService {
     }
     if (siteId && !(await this.repository.findSiteItem(item.id, siteId))) {
       await this.repository.insertSiteItems([
-        {
-          legalEntityId: supplier.legalEntityId,
-          siteId,
-          supplierItemId: item.id,
-          inventoryItemId: item.inventoryItemId,
-          leadTimeDays: item.defaultLeadTimeDays,
-        },
+        { siteId, supplierItemId: item.id, inventoryItemId: item.inventoryItemId },
       ]);
     }
     return item.id;
-  }
-
-  // Returns the site items a supplier item still needs at the given sites, following its default lead time; refuses a
-  // site the supplier is not enrolled at
-  async findMissingSiteItems(supplierItemId: string, siteIds: string[]): Promise<NewSupplierSiteItem[]> {
-    if (siteIds.length === 0) return [];
-    const item = await this.repository.findById(supplierItemId);
-    if (!item) throw new NotFoundException('Supplier item not found.');
-    const supplier = await this.requireSupplier(item.supplierId);
-    await this.assertEnrolled(item.supplierId, siteIds);
-    const carried = new Set(await this.repository.findCarriedSiteIds(supplierItemId));
-    return [...new Set(siteIds)]
-      .filter((siteId) => !carried.has(siteId))
-      .map((siteId) => ({
-        legalEntityId: supplier.legalEntityId,
-        siteId,
-        supplierItemId,
-        inventoryItemId: item.inventoryItemId,
-        leadTimeDays: item.defaultLeadTimeDays,
-      }));
   }
 
   // Returns the supplier's item for an inventory item in a unit, or undefined when it has none
@@ -600,9 +515,8 @@ export class SupplierItemsDomainService {
     return new Map(rows.map((row) => [row.inventoryItemId, row.uomId]));
   }
 
-  // Returns the supplier's lead time at the site for each item in its unit, keyed by item and unit: the site item in that
-  // unit, else the item's preferred (or first) site item, else its supplier item's default; items the supplier has no
-  // item for are left out
+  // Returns the supplier's lead time at the site for each item in its unit, keyed by item and unit — in force in the
+  // purchasing org the site buys it through; items the supplier has no item for are left out
   async findSiteLeadTimes(
     supplierId: string,
     siteId: string,
@@ -654,12 +568,12 @@ export class SupplierItemsDomainService {
     };
   }
 
-  // Removes a supplier item from a site; its price history at the site is kept
+  // Removes a supplier item from a site's source list
   async deleteSiteItem(id: string): Promise<SuccessResponseDto> {
     const existing = await this.repository.findSiteItemById(id);
-    if (!existing) throw new NotFoundException('Site item not found.');
+    if (!existing) throw new NotFoundException('Source list entry not found.');
     await this.repository.deleteSiteItem(id);
-    return { success: true, message: 'Item removed from site successfully.' };
+    return { success: true, message: "Item removed from the site's source list." };
   }
 
   // Keys a lead time by item and unit
@@ -670,7 +584,7 @@ export class SupplierItemsDomainService {
   // Writes site item settings; marking preferred first clears the flag from the item's other suppliers at that site
   private async applySiteItemSettings(
     supplierSiteItem: SupplierSiteItem,
-    data: Partial<Pick<NewSupplierSiteItem, 'isPreferred' | 'leadTimeDays' | 'isLeadTimeOverridden'>>,
+    data: Partial<Pick<NewSupplierSiteItem, 'isPreferred' | 'isBlocked' | 'validFrom' | 'validTo'>>,
   ): Promise<SupplierSiteItem> {
     const update = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value !== undefined),
@@ -689,11 +603,11 @@ export class SupplierItemsDomainService {
 
   // A supplier item with any price history cannot be deleted — the history is kept, so only an unpriced item goes
   private async assertUnpriced(supplierItemIds: string[]): Promise<void> {
-    const { prices, sites } = await this.repository.countPrices(supplierItemIds);
+    const { prices, purchasingOrgs } = await this.repository.countPrices(supplierItemIds);
     if (prices === 0) return;
     throw new ConflictException({
       label: 'Item Has Prices',
-      detail: `${supplierItemIds.length === 1 ? 'This item has' : 'These items have'} ${pluralize('price', prices, true)} across ${pluralize('site', sites, true)}. Price history is kept, so only an item that was never priced can be deleted.`,
+      detail: `${supplierItemIds.length === 1 ? 'This item has' : 'These items have'} ${pluralize('price', prices, true)} across ${pluralize('purchasing organization', purchasingOrgs, true)}. Price history is kept, so only an item that was never priced can be deleted.`,
     });
   }
 
@@ -703,15 +617,24 @@ export class SupplierItemsDomainService {
     return supplier;
   }
 
-  private async assertEnrolled(supplierId: string, siteIds: string[]): Promise<void> {
-    const enrolled = new Set(await this.repository.findEnrolledSiteIds(supplierId));
-    if (siteIds.some((siteId) => !enrolled.has(siteId))) {
-      throw new BadRequestException({
-        label: 'Supplier Not Enrolled',
-        detail: 'The supplier must be enrolled at a site before its items can be set up there.',
-        errors: [{ field: 'siteIds', message: 'Supplier is not enrolled at every selected site' }],
-      });
-    }
+  // Rejects adding a supplier's items to a source list before the supplier is extended to the purchasing org
+  private async assertExtended(supplierId: string): Promise<void> {
+    if (await this.repository.isExtendedToPurchasingOrg(supplierId)) return;
+    throw new BadRequestException({
+      label: 'Supplier Not Extended',
+      detail: 'Extend the supplier to this purchasing organization before adding its items to a source list.',
+      errors: [{ field: 'supplierItemId', message: 'Supplier not extended' }],
+    });
+  }
+
+  // Rejects a validity window that ends before it starts
+  private static assertValidity(validFrom: string | null | undefined, validTo: string | null | undefined): void {
+    if (!validFrom || !validTo || validTo >= validFrom) return;
+    throw new BadRequestException({
+      label: 'Invalid Validity',
+      detail: 'The source list entry cannot end before it starts.',
+      errors: [{ field: 'validTo', message: 'Before the start date' }],
+    });
   }
 
   private static tableOptions(state: TableState, fieldMap: FieldMap) {

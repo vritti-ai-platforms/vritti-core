@@ -21,8 +21,8 @@ import {
   type PurchaseOrderEnrollmentSnapshot,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -56,6 +56,7 @@ export interface OpenLinesReceipt {
 
 export interface OrderingSite {
   siteId: string;
+  legalEntityId: string;
   leCurrencyCode: string;
   siteTimezone?: string;
   exchangeRates?: Map<string, number>;
@@ -64,14 +65,20 @@ export interface OrderingSite {
 export interface DraftOrderRef {
   id: string;
   poNumber: string;
+  siteId: string;
   supplierId: string;
+  purchasingGroupId: string | null;
   currencyCode: string;
   isNew: boolean;
 }
 
 export interface DraftOrderPlan {
+  siteId: string;
   supplierId: string;
+  purchasingGroupId: string | null;
   currencyCode: string;
+  legalEntityId: string;
+  leCurrencyCode: string;
   draft: Pick<PurchaseOrder, 'id' | 'poNumber'> | null;
   needsRate: boolean;
   allocationIds: string[];
@@ -86,6 +93,8 @@ export interface DirectOrderLine {
 
 export interface DirectOrder {
   siteId: string;
+  purchasingOrganizationId: string | null;
+  purchasingGroupId: string | null;
   supplierId: string;
   currencyCode: string;
   exchangeRate: number;
@@ -111,6 +120,7 @@ interface OpenAllocation {
 
 interface DraftGroup {
   key: OpenDraftKey;
+  purchasingOrganizationId: string;
   allocations: OpenAllocation[];
 }
 
@@ -133,7 +143,7 @@ export class PurchaseOrderingService {
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly allocationsRepository: PurchaseItemAllocationsDomainRepository,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
@@ -141,22 +151,24 @@ export class PurchaseOrderingService {
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
   ) {}
 
-  // Puts what each allocation still has to order onto its supplier's open draft PO at the site in its currency, one
-  // supplier and currency at a time in a fixed order: under a lock on that draft it joins the draft (copying the
-  // supplier's enrollment again) or creates one dated today at the site, each allocation a schedule line on a line of
-  // its item, unit, price and scheme, expected when its item is needed or after the supplier's lead time. A second draft
-  // made by a racing request is retried once. In the caller's transaction
+  // Puts what each allocation still has to order onto its supplier's open draft PO at its item's site for its item's
+  // purchasing group in its currency, one site, supplier, group and currency at a time in a fixed order: under a lock on
+  // that draft it joins the draft (copying the supplier's terms in force at the site again) or creates one dated today
+  // at the site in the site's legal entity, each allocation a schedule line on a line of its item, unit, price and
+  // scheme, expected when its item is needed or after the supplier's lead time. A second draft made by a racing request
+  // is retried once. In the caller's transaction; the allocations are all of the given site
   async addAllocations(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderRef[]> {
-    const groups = this.groupForDrafts(allocations, site.siteId);
+    const groups = this.groupForDrafts(allocations);
     const joined: DraftOrderRef[] = [];
     for (const group of groups) {
-      const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(
+      const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
         group.key.supplierId,
-        site.siteId,
+        group.key.siteId,
+        { purchasingOrganizationId: group.purchasingOrganizationId, legalEntityId: site.legalEntityId },
       );
       const leadTimes = await this.supplierItemsService.findSiteLeadTimes(
         group.key.supplierId,
-        site.siteId,
+        group.key.siteId,
         group.allocations.map(({ allocation }) => allocation),
       );
       const join = () =>
@@ -164,7 +176,9 @@ export class PurchaseOrderingService {
       joined.push(
         await join().catch((error: unknown) => {
           if (!this.purchaseOrdersRepository.isOpenDraftConflict(error)) throw error;
-          this.logger.warn(`Retrying a draft PO for ${group.key.supplierId} in ${group.key.currencyCode}`);
+          this.logger.warn(
+            `Retrying a draft PO for ${group.key.supplierId} at ${group.key.siteId} in ${group.key.currencyCode}`,
+          );
           return join();
         }),
       );
@@ -172,16 +186,20 @@ export class PurchaseOrderingService {
     return joined;
   }
 
-  // Creates one confirmed PO of a supplier at a site for what was received or invoiced without an order, each
-  // allocation a schedule line at the received quantity on a line of its item, unit, price and scheme, then records
-  // what it ordered when the site updates supplier items from its orders, in the caller's transaction
+  // Creates one confirmed PO of a supplier at a site for what was received or invoiced without an order, in the
+  // purchasing organization and group of its allocations' purchase items, each allocation a schedule line at the
+  // received quantity on a line of its item, unit, price and scheme, then records what it ordered when the site updates
+  // supplier items from its orders, in the caller's transaction
   async createDirectOrder(order: DirectOrder): Promise<CreatedDirectOrder> {
-    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(
+    const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
       order.supplierId,
       order.siteId,
+      order.purchasingOrganizationId ? { purchasingOrganizationId: order.purchasingOrganizationId } : {},
     );
     const po = await this.purchaseOrdersService.createForPurchase({
       siteId: order.siteId,
+      purchasingOrganizationId: order.purchasingOrganizationId,
+      purchasingGroupId: order.purchasingGroupId,
       supplierId: order.supplierId,
       paymentTermId: enrollment.paymentTermId,
       currencyCode: order.currencyCode,
@@ -324,14 +342,19 @@ export class PurchaseOrderingService {
   }
 
   // Moves a PO back to draft through the given change, first taking over a sibling draft the supplier got meanwhile for
-  // the same site and currency: the sibling is deleted before the PO becomes a draft and its lines then join the PO with
-  // their schedule lines, so there is never a second draft. In the caller's transaction; returns the change's result and
-  // the sibling's number when one was merged
+  // the same site, purchasing group and currency: the sibling is deleted before the PO becomes a draft and its lines then
+  // join the PO with their schedule lines, so there is never a second draft. In the caller's transaction; returns the
+  // change's result and the sibling's number when one was merged
   async backToDraftMerging<T>(
-    po: Pick<PurchaseOrder, 'id' | 'siteId' | 'supplierId' | 'currencyCode'>,
+    po: Pick<PurchaseOrder, 'id' | 'siteId' | 'supplierId' | 'purchasingGroupId' | 'currencyCode'>,
     toDraft: () => Promise<T>,
   ): Promise<{ result: T; mergedNumber: string | null }> {
-    const key = { siteId: po.siteId, supplierId: po.supplierId, currencyCode: po.currencyCode };
+    const key = {
+      siteId: po.siteId,
+      supplierId: po.supplierId,
+      purchasingGroupId: po.purchasingGroupId,
+      currencyCode: po.currencyCode,
+    };
     await this.purchaseOrdersRepository.lockOpenDraft(key);
     const sibling = await this.purchaseOrdersRepository.findOpenDraftForUpdate(key);
     const isSibling = sibling !== undefined && sibling.id !== po.id;
@@ -374,16 +397,20 @@ export class PurchaseOrderingService {
     return { result, mergedNumber: sibling.poNumber };
   }
 
-  // Plans which open draft each supplier and currency of the allocations joins, or that a new one is made and whether it
-  // needs a rate into the legal entity's currency
+  // Plans which open draft each site, supplier, purchasing group and currency of the allocations joins, or that a new
+  // one is made and whether it needs a rate into the site's legal entity's currency
   async planDrafts(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderPlan[]> {
-    const groups = this.groupForDrafts(allocations, site.siteId);
+    const groups = this.groupForDrafts(allocations);
     return Promise.all(
       groups.map(async (group) => {
         const draft = await this.purchaseOrdersRepository.findOpenDraft(group.key);
         return {
+          siteId: group.key.siteId,
           supplierId: group.key.supplierId,
+          purchasingGroupId: group.key.purchasingGroupId,
           currencyCode: group.key.currencyCode,
+          legalEntityId: site.legalEntityId,
+          leCurrencyCode: site.leCurrencyCode,
           draft: draft ? { id: draft.id, poNumber: draft.poNumber } : null,
           needsRate: draft === undefined && group.key.currencyCode !== site.leCurrencyCode,
           allocationIds: group.allocations.map(({ allocation }) => allocation.id),
@@ -402,7 +429,19 @@ export class PurchaseOrderingService {
     return purchaseType !== null && purchaseTypeOrdersFirst(purchaseType);
   }
 
-  // Rejects ordering in a currency other than the legal entity's without its rate, naming the currencies
+  // Returns the rates given into a legal entity's currency, keyed by the currency they convert from: a rate naming that
+  // currency wins over one naming none
+  ratesInto(
+    rates: { currencyCode: string; toCurrencyCode?: string; rate: number }[] | undefined,
+    leCurrencyCode: string,
+  ): Map<string, number> {
+    const applicable = (rates ?? []).filter((rate) => !rate.toCurrencyCode || rate.toCurrencyCode === leCurrencyCode);
+    return new Map(
+      _.sortBy(applicable, (rate) => (rate.toCurrencyCode ? 1 : 0)).map((rate) => [rate.currencyCode, rate.rate]),
+    );
+  }
+
+  // Rejects ordering in a currency other than the given legal entity's without its rate, naming the currencies
   assertRatesGiven(currencyCodes: string[], rates: Map<string, number>, leCurrencyCode: string): void {
     const missing = _.uniq(currencyCodes).filter(
       (currencyCode) => currencyCode !== leCurrencyCode && !rates.has(currencyCode),
@@ -473,8 +512,8 @@ export class PurchaseOrderingService {
     }
   }
 
-  // Joins one supplier and currency's allocations onto its open draft PO under a lock, creating the draft when there is
-  // none, and returns it
+  // Joins one site, supplier, purchasing group and currency's allocations onto its open draft PO under a lock, creating
+  // the draft in the site's legal entity and the purchases' purchasing organization when there is none, and returns it
   private async joinDraft(
     group: DraftGroup,
     enrollment: PurchaseOrderEnrollmentSnapshot & { paymentTermId: string; leadTimes: Map<string, number> },
@@ -485,7 +524,10 @@ export class PurchaseOrderingService {
     const po =
       existing ??
       (await this.purchaseOrdersService.createForPurchase({
-        siteId: site.siteId,
+        siteId: group.key.siteId,
+        legalEntityId: site.legalEntityId,
+        purchasingOrganizationId: group.purchasingOrganizationId,
+        purchasingGroupId: group.key.purchasingGroupId,
         supplierId: group.key.supplierId,
         paymentTermId: enrollment.paymentTermId,
         currencyCode: group.key.currencyCode,
@@ -530,24 +572,37 @@ export class PurchaseOrderingService {
     return {
       id: po.id,
       poNumber: po.poNumber,
+      siteId: po.siteId,
       supplierId: po.supplierId,
+      purchasingGroupId: po.purchasingGroupId,
       currencyCode: po.currencyCode,
       isNew: !existing,
     };
   }
 
-  // Groups the allocations with quantity still to order by supplier and currency, in a fixed order so concurrent
+  // Groups the allocations with quantity still to order by their item's site, supplier, their item's purchasing group and
+  // currency — one PO each (SAP ME59N's per-plant and per-purchasing-group splits) — in a fixed order so concurrent
   // requests lock their drafts the same way round
-  private groupForDrafts(allocations: OrderingAllocationRow[], siteId: string): DraftGroup[] {
+  private groupForDrafts(allocations: OrderingAllocationRow[]): DraftGroup[] {
     const open = allocations.flatMap((allocation): OpenAllocation[] => {
       const primaryUomQty = this.openToOrder(allocation);
       return primaryUomQty.gt(0) ? [{ allocation, primaryUomQty }] : [];
     });
-    const byKey = _.groupBy(open, ({ allocation }) => `${allocation.supplierId}|${allocation.currencyCode}`);
+    const byKey = _.groupBy(
+      open,
+      ({ allocation }) =>
+        `${allocation.siteId}|${allocation.supplierId}|${allocation.purchasingGroupId ?? ''}|${allocation.currencyCode}`,
+    );
     return _.sortBy(Object.keys(byKey)).map((key) => {
       const [{ allocation }] = byKey[key];
       return {
-        key: { siteId, supplierId: allocation.supplierId, currencyCode: allocation.currencyCode },
+        key: {
+          siteId: allocation.siteId,
+          supplierId: allocation.supplierId,
+          purchasingGroupId: allocation.purchasingGroupId,
+          currencyCode: allocation.currencyCode,
+        },
+        purchasingOrganizationId: allocation.purchasingOrganizationId,
         allocations: byKey[key],
       };
     });

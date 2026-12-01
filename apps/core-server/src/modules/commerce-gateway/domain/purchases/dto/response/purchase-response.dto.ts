@@ -11,11 +11,15 @@ export class PurchaseResponseDto {
   @ApiProperty({ description: 'Purchase status', enum: PURCHASE_STATUSES })
   status: PurchaseStatus;
 
-  @ApiProperty({ description: 'Site the purchase is for' })
-  siteId: string;
+  @ApiProperty({ description: 'Purchasing organization the purchase belongs to' })
+  purchasingOrganizationId: string;
 
-  @ApiProperty({ description: 'Legal entity the purchase belongs to' })
-  legalEntityId: string;
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) that handles the purchase; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
 
   @ApiProperty({ description: 'Whether an item needs posted quotations before it is released' })
   quotationsRequired: boolean;

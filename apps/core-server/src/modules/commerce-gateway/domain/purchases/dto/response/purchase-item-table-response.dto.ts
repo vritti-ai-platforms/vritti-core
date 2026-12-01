@@ -86,6 +86,22 @@ export class PurchaseItemTableRowResponseDto {
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;
 
+  @ApiProperty({ description: 'Site the item is bought for' })
+  siteId: string;
+
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) the item goes to; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
+
+  @ApiProperty({ description: 'Site name (gateway-enriched)' })
+  siteName: string;
+
+  @ApiProperty({ description: 'Site code (gateway-enriched)' })
+  siteCode: string;
+
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
 

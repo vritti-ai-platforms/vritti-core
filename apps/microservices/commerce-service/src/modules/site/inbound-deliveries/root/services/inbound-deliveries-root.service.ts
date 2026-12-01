@@ -4,7 +4,7 @@ import type { SetInboundDeliveryStatusDto } from '@domain/inbound-deliveries/dto
 import type { UpdateInboundDeliveryDto } from '@domain/inbound-deliveries/dto/request/update-inbound-delivery.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InboundDeliverySourceValues } from '@/db/schema';
@@ -15,13 +15,13 @@ export class InboundDeliveriesService {
 
   constructor(
     private readonly deliveriesService: InboundDeliveriesDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
   ) {}
 
   // Creates a planned delivery of a supplier the site still buys from
   async create(dto: CreateInboundDeliveryDto): Promise<CreateResponseDto<InboundDeliveryDto>> {
-    await this.supplierEnrollmentsService.assertPurchasable(dto.supplierId);
+    await this.supplierTermsService.assertPurchasable(dto.supplierId);
     this.logger.log(`inboundDeliveries.create — supplier: ${dto.supplierId}`);
     return this.deliveriesService.create(dto);
   }

@@ -5,11 +5,12 @@ export class SupplierSiteItemDto {
   supplierItemId: string;
   legalEntityId: string;
   siteId: string;
+  purchasingOrganizationId: string;
   inventoryItemId: string;
   isPreferred: boolean;
-  leadTimeDays: number;
-  // True when the site sets its own lead time instead of following the supplier item's
-  isLeadTimeOverridden: boolean;
+  isBlocked: boolean;
+  validFrom: string | null;
+  validTo: string | null;
   createdAt: string;
   updatedAt: string;
 
@@ -20,10 +21,12 @@ export class SupplierSiteItemDto {
     dto.supplierItemId = entity.supplierItemId;
     dto.legalEntityId = entity.legalEntityId;
     dto.siteId = entity.siteId;
+    dto.purchasingOrganizationId = entity.purchasingOrganizationId;
     dto.inventoryItemId = entity.inventoryItemId;
     dto.isPreferred = entity.isPreferred;
-    dto.leadTimeDays = entity.leadTimeDays;
-    dto.isLeadTimeOverridden = entity.isLeadTimeOverridden;
+    dto.isBlocked = entity.isBlocked;
+    dto.validFrom = entity.validFrom ?? null;
+    dto.validTo = entity.validTo ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

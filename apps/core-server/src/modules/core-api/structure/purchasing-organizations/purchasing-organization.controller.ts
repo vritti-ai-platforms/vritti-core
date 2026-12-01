@@ -1,3 +1,4 @@
+import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization.dto';
 import { PurchasingOrganizationSiteDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-site.dto';
 import { AddPurchasingOrganizationSiteInternalDto } from '@domain/purchasing-organization/dto/request/add-purchasing-organization-site-internal.dto';
@@ -39,6 +40,7 @@ import {
   ApiListPurchasingOrganizations,
   ApiRemovePurchasingOrganizationSite,
   ApiReorderPurchasingOrganizations,
+  ApiSelectPurchasingOrganizationPurchasingGroups,
   ApiSelectPurchasingOrganizations,
   ApiSetPurchasingOrganizationLocks,
   ApiSetPurchasingOrganizationStandard,
@@ -156,6 +158,17 @@ export class PurchasingOrganizationController {
   async listRoleAssignments(@Param('id') id: string): Promise<AssignmentWithNames[]> {
     this.logger.log(`GET /purchasing-organizations/internal/${id}/role-assignments`);
     return this.purchasingOrganizationApiService.findRoleAssignments(id);
+  }
+
+  // Returns the organization's purchasing groups a role assignment in the purchasing organization may be limited to
+  @Get(':id/purchasing-groups/select')
+  @ApiSelectPurchasingOrganizationPurchasingGroups()
+  async findPurchasingGroupsForSelect(
+    @Param('id') id: string,
+    @Query() query: PurchasingGroupsSelectQueryDto,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`GET /purchasing-organizations/internal/${id}/purchasing-groups/select`);
+    return this.purchasingOrganizationApiService.findPurchasingGroupsForSelect(id, query);
   }
 
   // Returns the purchasing organization's feature lock deny-list

@@ -14,7 +14,7 @@ import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/servi
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import type { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
@@ -70,7 +70,7 @@ function setup(row: InboundDeliveryRow, lines: DeliveryLineReceivability[]) {
     {} as GoodsReceiptItemsDomainService,
     deliveriesService,
     deliveryLinesService,
-    { assertPurchasable: jest.fn() } as unknown as SupplierEnrollmentsDomainService,
+    { assertPurchasable: jest.fn() } as unknown as SupplierTermsDomainService,
     {} as PurchasesDomainRepository,
     {} as PurchaseOrdersDomainService,
     {} as PurchaseOrderingService,

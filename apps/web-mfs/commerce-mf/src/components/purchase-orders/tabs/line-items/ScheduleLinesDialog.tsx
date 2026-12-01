@@ -164,6 +164,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                   icon: Trash2,
                   label: 'Remove',
                   variant: 'destructive',
+                  hidden: binding.receiveOnly,
                   permission: permissions.edit,
                   disabled: removeReason !== undefined,
                   disabledTip: removeReason,
@@ -187,6 +188,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                   icon: Ban,
                   label: 'Cancel Open Quantity',
                   variant: 'destructive',
+                  hidden: binding.receiveOnly,
                   permission: permissions.edit,
                   disabled: cancelReason !== undefined,
                   disabledTip: cancelReason,
@@ -216,6 +218,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
       removesDraft,
       removeMutation.mutate,
       cancelMutation.mutate,
+      binding.receiveOnly,
     ],
   );
 

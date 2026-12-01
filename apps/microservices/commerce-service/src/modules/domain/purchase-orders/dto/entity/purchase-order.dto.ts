@@ -12,6 +12,8 @@ export class PurchaseOrderDto {
   id: string;
   legalEntityId: string;
   siteId: string;
+  purchasingOrganizationId: string | null;
+  purchasingGroupId: string | null;
   supplierId: string;
   supplierName: string;
   poNumber: string;
@@ -47,6 +49,8 @@ export class PurchaseOrderDto {
     dto.id = row.id;
     dto.legalEntityId = row.legalEntityId;
     dto.siteId = row.siteId;
+    dto.purchasingOrganizationId = row.purchasingOrganizationId;
+    dto.purchasingGroupId = row.purchasingGroupId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
     dto.poNumber = row.poNumber;

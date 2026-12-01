@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { ReceiveWithInvoiceDetail } from '@/schemas/receive-with-invoices';
 import { SupplierBillingHoldStatusValues } from '@/schemas/supplier-billing';
 import { workspaceBase } from '@/utils/workspace';
-import type { PurchasesBinding } from '../bindings';
+import type { ReceivingBinding } from '../bindings';
 import { goodsReceiptPath } from '../documentPaths';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
 import { ReceiveWithInvoiceHoldsTable } from './ReceiveWithInvoiceHoldsTable';
@@ -21,7 +21,7 @@ import { ReceiveWithInvoiceTotalsCard } from './ReceiveWithInvoiceTotalsCard';
 import { receiveWithInvoiceTotals } from './receiveWithInvoiceLines';
 
 interface ReceiveWithInvoicePostedProps {
-  binding: PurchasesBinding;
+  binding: ReceivingBinding;
   invoice: ReceiveWithInvoiceDetail;
 }
 

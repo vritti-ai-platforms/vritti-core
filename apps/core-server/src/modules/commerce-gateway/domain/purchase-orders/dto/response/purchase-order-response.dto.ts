@@ -39,6 +39,20 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ description: 'Site the purchase order is raised for' })
   siteId: string;
 
+  @ApiPropertyOptional({
+    description: 'Purchasing organization the purchase order belongs to; null for one raised outside any',
+    type: String,
+    nullable: true,
+  })
+  purchasingOrganizationId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) that handles the purchase order; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
+
   @ApiProperty({ description: 'Supplier ID' })
   supplierId: string;
 

@@ -324,6 +324,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
+                hidden: binding.receiveOnly,
                 permission: permissions.edit,
                 disabled: areLinesLocked,
                 disabledTip: lockedReason,
@@ -347,6 +348,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 icon: Trash2,
                 label: 'Remove',
                 variant: 'destructive',
+                hidden: binding.receiveOnly,
                 permission: permissions.edit,
                 disabled: areLinesLocked,
                 disabledTip: lockedReason,
@@ -391,7 +393,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemsTableKey(purchaseOrderId) }),
   });
 
-  const addLineItemAction = (
+  const addLineItemAction = !binding.receiveOnly && (
     <Button
       size="sm"
       permission={permissions.edit}

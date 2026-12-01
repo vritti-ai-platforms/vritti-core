@@ -14,8 +14,9 @@ import { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/reques
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
-import { SUPPLIER_ENROLLMENT_SELECT_MODES } from '@commerce/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
+import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import { SupplierItemsSelectQueryDto } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
@@ -56,6 +57,7 @@ import {
   ApiPurchaseOrdersSelect,
   ApiPurchasesSelect,
   ApiPurchaseTypesSelect,
+  ApiPurchasingGroupsSelect,
   ApiReceivableInboundDeliveriesSelect,
   ApiSiteSuppliersSelect,
   ApiStorageTypesSelect,
@@ -294,11 +296,9 @@ export class SelectApiController {
   // Returns the options of the suppliers enrolled at the site for select dropdowns
   @Get('site-suppliers')
   @ApiSiteSuppliersSelect()
-  @ApiSelectModes(SUPPLIER_ENROLLMENT_SELECT_MODES)
+  @ApiSelectModes(SITE_SUPPLIER_SELECT_MODES)
   selectSiteSuppliers(
-    @SelectModeQuery(SUPPLIER_ENROLLMENT_SELECT_MODES) query: SelectModeQueryOf<
-      typeof SUPPLIER_ENROLLMENT_SELECT_MODES
-    >,
+    @SelectModeQuery(SITE_SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/site-suppliers');
     return this.service.selectSiteSuppliers(query);
@@ -310,6 +310,14 @@ export class SelectApiController {
   selectPaymentTerms(@Query() query: PaymentTermsSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/payment-terms');
     return this.service.selectPaymentTerms(query);
+  }
+
+  // Returns purchasing group options for select dropdowns, only the active ones unless includeInactive
+  @Get('purchasing-groups')
+  @ApiPurchasingGroupsSelect()
+  selectPurchasingGroups(@Query() query: PurchasingGroupsSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/purchasing-groups');
+    return this.service.selectPurchasingGroups(query);
   }
 
   // Returns storage type options for select dropdowns

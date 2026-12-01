@@ -61,7 +61,7 @@ export class SupplierItemDetailDto extends SupplierItemDto {
   supplierCurrencyCodes: string[];
   // Price history: an item with any can neither be deleted nor change its unit
   priceCount: number;
-  pricedSiteCount: number;
+  pricedPurchasingOrgCount: number;
   canDelete: boolean;
 
   static fromDetail(
@@ -72,7 +72,7 @@ export class SupplierItemDetailDto extends SupplierItemDto {
       supplierCurrencyCode: string;
       supplierCurrencyCodes: string[];
       priceCount: number;
-      pricedSiteCount: number;
+      pricedPurchasingOrgCount: number;
     },
     itemName: string | null,
     uomSymbol: string,
@@ -84,7 +84,7 @@ export class SupplierItemDetailDto extends SupplierItemDto {
     dto.supplierCurrencyCode = entity.supplierCurrencyCode;
     dto.supplierCurrencyCodes = entity.supplierCurrencyCodes;
     dto.priceCount = entity.priceCount;
-    dto.pricedSiteCount = entity.pricedSiteCount;
+    dto.pricedPurchasingOrgCount = entity.pricedPurchasingOrgCount;
     dto.canDelete = entity.priceCount === 0;
     return dto;
   }
@@ -103,8 +103,10 @@ export class InventoryItemSupplierDto {
   siteCount: number;
   supplierSiteItemId: string | null;
   isPreferred: boolean;
+  isBlocked: boolean;
+  validFrom: string | null;
+  validTo: string | null;
   leadTimeDays: number;
-  isLeadTimeOverridden: boolean;
   minOrderQuantity: number | null;
   unitPrice: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
@@ -183,13 +185,9 @@ export class SupplierDto {
   partyId: string;
   partyName: string;
   code: string;
-  currencyCode: string;
-  currencyCodes: string[];
-  defaultPaymentTermId: string;
-  defaultPaymentTermName: string;
   notes: string | null;
   purchasingBlocked: boolean;
-  paymentBlocked: boolean;
+  postingBlocked: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -200,13 +198,9 @@ export class SupplierDto {
     dto.partyId = entity.partyId;
     dto.partyName = entity.partyName;
     dto.code = entity.code;
-    dto.currencyCode = entity.currencyCode;
-    dto.currencyCodes = entity.currencyCodes;
-    dto.defaultPaymentTermId = entity.defaultPaymentTermId;
-    dto.defaultPaymentTermName = entity.defaultPaymentTermName;
     dto.notes = entity.notes ?? null;
     dto.purchasingBlocked = entity.purchasingBlocked;
-    dto.paymentBlocked = entity.paymentBlocked;
+    dto.postingBlocked = entity.postingBlocked;
     dto.isActive = entity.isActive;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
@@ -220,7 +214,8 @@ export class SupplierDetailDto extends SupplierDto {
   partyTaxIdType: PartyIdentifierType | null;
   registrations: SupplierRegistrationDto[];
   licenses: SupplierLicenseDto[];
-  enrolledSiteCount: number;
+  purchasingOrgCount: number;
+  legalEntityCount: number;
   itemCount: number;
 
   static fromDetail(entity: SupplierDetailRow): SupplierDetailDto {
@@ -231,7 +226,8 @@ export class SupplierDetailDto extends SupplierDto {
     dto.partyTaxIdType = entity.partyTaxIdType ?? null;
     dto.registrations = entity.registrations.map(SupplierRegistrationDto.from);
     dto.licenses = entity.licenses.map(SupplierLicenseDto.from);
-    dto.enrolledSiteCount = entity.enrolledSiteCount;
+    dto.purchasingOrgCount = entity.purchasingOrgCount;
+    dto.legalEntityCount = entity.legalEntityCount;
     dto.itemCount = entity.itemCount;
     return dto;
   }

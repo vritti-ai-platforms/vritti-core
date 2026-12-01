@@ -18,7 +18,6 @@ import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-delive
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
-import { LePurchasesModule } from './modules/legal-entity/purchases/purchases.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { LeTaxRegistrationsModule } from './modules/legal-entity/tax-registrations/tax-registrations.module';
@@ -34,13 +33,20 @@ import { OrgInventoryItemsModule } from './modules/organization/inventory-items/
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
 import { OrgPaymentTermsModule } from './modules/organization/payment-terms/payment-terms.module';
 import { OrgPeopleModule } from './modules/organization/people/people.module';
+import { OrgPurchasingGroupsModule } from './modules/organization/purchasing-groups/purchasing-groups.module';
 import { OrgStorageTypesModule } from './modules/organization/storage-types/storage-types.module';
+import { OrgSuppliersModule } from './modules/organization/suppliers/suppliers.module';
 import { OrgTaxClassesModule } from './modules/organization/tax-classes/tax-classes.module';
 import { OrgTaxComponentsModule } from './modules/organization/tax-components/tax-components.module';
 import { OrgTaxGroupsModule } from './modules/organization/tax-groups/tax-groups.module';
 import { OrgTaxJurisdictionsModule } from './modules/organization/tax-jurisdictions/tax-jurisdictions.module';
 import { OrgUomModule } from './modules/organization/uom/uom.module';
 import { OrgWishlistModule } from './modules/organization/wishlist/wishlist.module';
+import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items/inventory-items.module';
+import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
+import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.module';
+import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
+import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SelectModule } from './modules/select/select.module';
 import { SiteAttributeTemplatesModule } from './modules/site/attribute-templates/attribute-templates.module';
 import { SiteCartsModule } from './modules/site/carts/carts.module';
@@ -146,8 +152,10 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgWishlistModule,
     OrgCheckoutsModule,
     OrgPeopleModule,
+    OrgPurchasingGroupsModule,
     OrgCompaniesModule,
     OrgPaymentTermsModule,
+    OrgSuppliersModule,
     OrgStorageTypesModule,
     OrgTaxClassesModule,
     OrgTaxComponentsModule,
@@ -170,7 +178,6 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     LeSuppliersModule,
     LeSupplierBillingModule,
     LePurchaseOrdersModule,
-    LePurchasesModule,
     LeGoodsReceiptsModule,
     LeInboundDeliveriesModule,
     LeAttributeTemplatesModule,
@@ -182,6 +189,11 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     SiteInventoryItemsModule,
     SitePurchaseOrdersModule,
     SitePurchasesModule,
+    PoInventoryItemsModule,
+    PoPurchasesModule,
+    PoPurchaseOrdersModule,
+    PoSupplierPricingModule,
+    PoSuppliersModule,
     SiteGoodsReceiptsModule,
     SiteInboundDeliveriesModule,
     SiteLocationsModule,

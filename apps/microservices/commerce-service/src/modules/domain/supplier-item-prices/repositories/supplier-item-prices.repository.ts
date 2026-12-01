@@ -10,22 +10,20 @@ import {
   inArray,
   isNull,
   lte,
-  notExists,
   or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import { alias } from '@vritti/api-sdk/drizzle-pg-core';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import {
-  currentSiteId,
   type InventoryItemMrp,
   inventoryItemMrps,
   type NewSupplierItemPrice,
   parties,
+  readPurchasingOrgIds,
   type SupplierItemPrice,
   supplierItemPrices,
   supplierItems,
+  supplierPurchasingOrgs,
   supplierSiteItems,
   suppliers,
   uom,
@@ -40,11 +38,9 @@ export type ItemSupplierPriceRow = SupplierItemPriceRow & {
   uomSymbol: string;
 };
 
-export type PriceHistoryRow = SupplierItemPrice & { requestSiteId: string | null };
-
 export type PriceInForceRow = Pick<
   SupplierItemPrice,
-  'siteId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
+  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
 > & {
   supplierId: string;
   uomId: string;
@@ -60,16 +56,27 @@ export type ItemPriceAtSiteRow = SupplierItemPrice & {
   mrpAmount: bigint | null;
 };
 
-// One stratum of prices: a site's own, the legal entity's when the site is empty, the request's own when undefined
-function inStratum(siteId: string | null | undefined): SQL {
-  if (siteId === undefined) return sql`${supplierItemPrices.siteId} is not distinct from ${currentSiteId()}`;
-  return siteId ? eq(supplierItemPrices.siteId, siteId) : isNull(supplierItemPrices.siteId);
+export type PriceStratum = { purchasingOrgId: string };
+
+export type PriceAtSite = { siteId: string; purchasingOrgId?: string };
+
+export type PriceContext = { supplierId: string; inventoryItemId: string; uomId: string };
+
+export type OrderCurrencies = { currencyCode: string; currencyCodes: string[] };
+
+// One purchasing organization's prices
+function inStratum({ purchasingOrgId }: PriceStratum): SQL {
+  return eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId);
 }
 
-// What a site reads: its own prices and the legal entity's it falls back to where it has none in force
-function atSiteOrLegalEntity(siteId: string | SQL): SQL {
-  return or(eq(supplierItemPrices.siteId, siteId), isNull(supplierItemPrices.siteId)) as SQL;
+// What a site pays: the prices of the named purchasing organization, else of any the workspace reads
+function ofPurchasingOrg({ purchasingOrgId }: PriceAtSite): SQL | undefined {
+  return purchasingOrgId ? eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId) : undefined;
 }
+
+// The purchasing organizations a site reads in order, its standard one first
+const purchasingOrgPreference = () =>
+  sql`array_position(${readPurchasingOrgIds()}, ${supplierItemPrices.purchasingOrganizationId}) nulls last`;
 
 // A price whose validity window takes in today
 function inForceToday(): SQL {
@@ -88,7 +95,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   // Returns paginated price timeline rows of a supplier item, as the given site reads them when one is given
   findPricesForTable(
     supplierItemId: string,
-    readingSiteId: string | undefined,
+    reading: PriceAtSite | undefined,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
   ): Promise<{ result: SupplierItemPriceRow[]; count: number }> {
     return this.findAllAndCount<SupplierItemPriceRow>({
@@ -96,7 +103,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       joins: [{ table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) }],
       where: and(
         eq(supplierItemPrices.supplierItemId, supplierItemId),
-        readingSiteId ? atSiteOrLegalEntity(readingSiteId) : undefined,
+        reading ? ofPurchasingOrg(reading) : undefined,
         options.where,
       ),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
@@ -109,8 +116,8 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   // each quotes in
   findItemPricesAtSiteForTable(
     inventoryItemId: string,
+    at: PriceAtSite,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
-    siteId?: string,
   ): Promise<{ result: ItemSupplierPriceRow[]; count: number }> {
     return this.findAllAndCount<ItemSupplierPriceRow>({
       select: {
@@ -128,38 +135,30 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
       ],
-      where: and(
-        eq(supplierItems.inventoryItemId, inventoryItemId),
-        atSiteOrLegalEntity(siteId ?? currentSiteId()),
-        options.where,
-      ),
+      where: and(eq(supplierItems.inventoryItemId, inventoryItemId), ofPurchasingOrg(at), options.where),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
       limit: options.limit,
       offset: options.offset,
     });
   }
 
-  // A supplier item's price windows at the given sites (every site when none are given) and the legal entity's,
-  // overlapping a date range, unpaged, ordered by site (the legal entity's first) then start date; each row carries the
-  // request's site, empty outside a site workspace
-  async findPriceHistory(supplierItemId: string, where: SQL | undefined): Promise<PriceHistoryRow[]> {
-    const rows = await this.db
-      .select({ ...getColumns(supplierItemPrices), requestSiteId: sql<string | null>`${currentSiteId()}` })
+  // A supplier item's price windows overlapping a date range, unpaged, ordered by purchasing organization then start
+  // date
+  findPriceHistory(supplierItemId: string, where: SQL | undefined): Promise<SupplierItemPrice[]> {
+    return this.db
+      .select()
       .from(supplierItemPrices)
       .where(and(eq(supplierItemPrices.supplierItemId, supplierItemId), where))
-      .orderBy(sql`${supplierItemPrices.siteId} asc nulls first`, asc(supplierItemPrices.validFrom));
-    return rows as PriceHistoryRow[];
+      .orderBy(asc(supplierItemPrices.purchasingOrganizationId), asc(supplierItemPrices.validFrom));
   }
 
-  // Every supplier's price rows for an inventory item at one site, with the supplier and the unit each quotes in,
-  // ordered per supplier item then by start date; a supplier item the site has never priced shows the legal entity's
+  // Every supplier's price rows for an inventory item in the site's purchasing organization, with the supplier and the
+  // unit each quotes in, ordered per supplier item then by start date
   async findItemPriceHistoryAtSite(
     inventoryItemId: string,
+    at: PriceAtSite,
     where: SQL | undefined,
-    siteId?: string,
   ): Promise<ItemPriceAtSiteRow[]> {
-    const ownPrices = alias(supplierItemPrices, 'own_prices');
-    const site = siteId ?? currentSiteId();
     const rows = await this.db
       .select({
         ...getColumns(supplierItemPrices),
@@ -176,47 +175,28 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
       .innerJoin(uom, eq(uom.id, supplierItems.uomId))
       .leftJoin(inventoryItemMrps, eq(inventoryItemMrps.id, supplierItemPrices.mrpId))
-      .where(
-        and(
-          eq(supplierItems.inventoryItemId, inventoryItemId),
-          or(
-            eq(supplierItemPrices.siteId, site),
-            and(
-              isNull(supplierItemPrices.siteId),
-              notExists(
-                this.db
-                  .select({ one: sql`1` })
-                  .from(ownPrices)
-                  .where(
-                    and(eq(ownPrices.supplierItemId, supplierItemPrices.supplierItemId), eq(ownPrices.siteId, site)),
-                  ),
-              ),
-            ),
-          ),
-          where,
-        ),
-      )
+      .where(and(eq(supplierItems.inventoryItemId, inventoryItemId), ofPurchasingOrg(at), where))
       .orderBy(asc(parties.displayName), asc(supplierItemPrices.supplierItemId), asc(supplierItemPrices.validFrom));
     return rows as ItemPriceAtSiteRow[];
   }
 
   // The supplier items set up as preferred for an inventory item at a site
-  async findPreferredSupplierItemIdsAtSite(inventoryItemId: string, siteId?: string): Promise<string[]> {
+  async findPreferredSupplierItemIdsAtSite(inventoryItemId: string, siteId: string): Promise<string[]> {
     const rows = await this.db
       .select({ supplierItemId: supplierSiteItems.supplierItemId })
       .from(supplierSiteItems)
       .where(
         and(
           eq(supplierSiteItems.inventoryItemId, inventoryItemId),
-          eq(supplierSiteItems.siteId, siteId ?? currentSiteId()),
+          eq(supplierSiteItems.siteId, siteId),
           eq(supplierSiteItems.isPreferred, true),
         ),
       );
     return rows.map((row) => row.supplierItemId);
   }
 
-  // Resolves the price a site pays on a date: its own in force, else the legal entity's in force
-  async resolvePrice(supplierItemId: string, siteId: string, onDate?: string): Promise<SupplierItemPrice | undefined> {
+  // Resolves the price a site pays on a date: its purchasing organization's in force (its standard one first)
+  async resolvePrice(supplierItemId: string, at: PriceAtSite, onDate?: string): Promise<SupplierItemPrice | undefined> {
     const dateExpr = onDate ? sql`${onDate}::date` : sql`CURRENT_DATE`;
     const [row] = await this.db
       .select()
@@ -224,27 +204,26 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierItemId),
-          atSiteOrLegalEntity(siteId),
+          ofPurchasingOrg(at),
           sql`${supplierItemPrices.validFrom} <= ${dateExpr}`,
           sql`(${supplierItemPrices.validTo} IS NULL OR ${supplierItemPrices.validTo} >= ${dateExpr})`,
         ),
       )
-      .orderBy(sql`${supplierItemPrices.siteId} is null`, desc(supplierItemPrices.validFrom))
+      .orderBy(purchasingOrgPreference(), desc(supplierItemPrices.validFrom))
       .limit(1);
     return row as SupplierItemPrice | undefined;
   }
 
-  // Every price in force today that the site reads for the suppliers' items of an inventory item in one unit — the
-  // site's own and the legal entity's — with the supplier and the unit's symbol, in one read
+  // Every price in force today that the site reads for the suppliers' items of an inventory item in one unit, with the
+  // supplier and the unit's symbol, in one read
   findPricesInForceAtSite(
     inventoryItemId: string,
     uomId: string,
     supplierIds: string[],
-    siteId: string,
+    at: PriceAtSite,
   ): Promise<PriceInForceRow[]> {
     return this.db
       .select({
-        siteId: supplierItemPrices.siteId,
         unitPrice: supplierItemPrices.unitPrice,
         currencyCode: supplierItemPrices.currencyCode,
         schemeBuyQty: supplierItemPrices.schemeBuyQty,
@@ -262,51 +241,36 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
           eq(supplierItems.inventoryItemId, inventoryItemId),
           eq(supplierItems.uomId, uomId),
           inArray(supplierItems.supplierId, supplierIds),
-          atSiteOrLegalEntity(siteId),
+          ofPurchasingOrg(at),
           inForceToday(),
         ),
       );
   }
 
-  // Returns true when the stratum (a site, or the legal entity when empty) has a row starting on or after the date
-  async hasPriceOnOrAfter(
-    supplierItemId: string,
-    siteId: string | null | undefined,
-    validFrom: string,
-  ): Promise<boolean> {
+  // Returns true when the stratum has a row starting on or after the date
+  async hasPriceOnOrAfter(supplierItemId: string, stratum: PriceStratum, validFrom: string): Promise<boolean> {
     return this.priceExists(
       and(
         eq(supplierItemPrices.supplierItemId, supplierItemId),
-        inStratum(siteId),
+        inStratum(stratum),
         sql`${supplierItemPrices.validFrom} >= ${validFrom}::date`,
       ) as SQL,
     );
   }
 
   // Closes the stratum's open-ended row to the day before the new price takes effect
-  async closeOpenPrice(supplierItemId: string, siteId: string | null | undefined, newValidFrom: string): Promise<void> {
+  async closeOpenPrice(supplierItemId: string, stratum: PriceStratum, newValidFrom: string): Promise<void> {
     await this.db
       .update(supplierItemPrices)
       .set({ validTo: sql`${newValidFrom}::date - 1` })
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierItemId),
-          inStratum(siteId),
+          inStratum(stratum),
           sql`${supplierItemPrices.validTo} IS NULL`,
           sql`${supplierItemPrices.validFrom} < ${newValidFrom}::date`,
         ),
       );
-  }
-
-  // Inserts a price row in its stratum: the named site, the legal entity's when empty, the request's when undefined
-  async insertPrice(
-    data: Omit<NewSupplierItemPrice, 'organizationId' | 'siteId'> & { siteId: string | null | undefined },
-  ): Promise<SupplierItemPrice> {
-    const [row] = await this.db
-      .insert(supplierItemPrices)
-      .values({ ...data, siteId: data.siteId === undefined ? currentSiteId() : data.siteId })
-      .returning();
-    return row as SupplierItemPrice;
   }
 
   // Loads a single price row by id
@@ -318,7 +282,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   // Returns the stratum's row that was delimited to exactly the day before the given validity start
   async findContiguousPreviousPrice(
     supplierItemId: string,
-    siteId: string | null,
+    stratum: PriceStratum,
     validFrom: string,
   ): Promise<SupplierItemPrice | undefined> {
     const [row] = await this.db
@@ -327,7 +291,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierItemId),
-          inStratum(siteId),
+          inStratum(stratum),
           sql`${supplierItemPrices.validTo} = ${validFrom}::date - 1`,
         ),
       )
@@ -351,19 +315,16 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     return Boolean(row);
   }
 
-  // Returns the price rows a quotation posted at one site
-  async findPricesByQuotationSite(quotationSiteId: string): Promise<SupplierItemPrice[]> {
-    const rows = await this.db
-      .select()
-      .from(supplierItemPrices)
-      .where(eq(supplierItemPrices.quotationSiteId, quotationSiteId));
+  // Returns the price rows a quotation posted
+  async findPricesByQuotation(quotationId: string): Promise<SupplierItemPrice[]> {
+    const rows = await this.db.select().from(supplierItemPrices).where(eq(supplierItemPrices.quotationId, quotationId));
     return rows as SupplierItemPrice[];
   }
 
   // Returns the stratum's earliest row starting after the given date
   async findNextPrice(
     supplierItemId: string,
-    siteId: string | null,
+    stratum: PriceStratum,
     validFrom: string,
   ): Promise<SupplierItemPrice | undefined> {
     const [row] = await this.db
@@ -372,7 +333,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierItemId),
-          inStratum(siteId),
+          inStratum(stratum),
           sql`${supplierItemPrices.validFrom} > ${validFrom}::date`,
         ),
       )
@@ -382,39 +343,45 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Returns true when the stratum has a later-starting row
-  async hasLaterPrice(supplierItemId: string, siteId: string | null, validFrom: string): Promise<boolean> {
+  async hasLaterPrice(supplierItemId: string, stratum: PriceStratum, validFrom: string): Promise<boolean> {
     return this.priceExists(
       and(
         eq(supplierItemPrices.supplierItemId, supplierItemId),
-        inStratum(siteId),
+        inStratum(stratum),
         sql`${supplierItemPrices.validFrom} > ${validFrom}::date`,
       ) as SQL,
     );
   }
 
-  async findPriceContext(supplierItemId: string): Promise<
-    | {
-        supplierId: string;
-        legalEntityId: string;
-        inventoryItemId: string;
-        uomId: string;
-        currencyCode: string;
-        currencyCodes: string[];
-      }
-    | undefined
-  > {
+  // Returns the supplier, inventory item and unit of a supplier item
+  async findPriceContext(supplierItemId: string): Promise<PriceContext | undefined> {
     const [row] = await this.db
       .select({
         supplierId: supplierItems.supplierId,
-        legalEntityId: suppliers.legalEntityId,
         inventoryItemId: supplierItems.inventoryItemId,
         uomId: supplierItems.uomId,
-        currencyCode: suppliers.currencyCode,
-        currencyCodes: suppliers.currencyCodes,
       })
       .from(supplierItems)
-      .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
       .where(eq(supplierItems.id, supplierItemId))
+      .limit(1);
+    return row;
+  }
+
+  // Returns the order currency and every currency a purchasing organization orders from a supplier in, or undefined
+  // when the supplier is not extended to it
+  async findOrderCurrencies(supplierId: string, purchasingOrgId: string): Promise<OrderCurrencies | undefined> {
+    const [row] = await this.db
+      .select({
+        currencyCode: supplierPurchasingOrgs.currencyCode,
+        currencyCodes: supplierPurchasingOrgs.currencyCodes,
+      })
+      .from(supplierPurchasingOrgs)
+      .where(
+        and(
+          eq(supplierPurchasingOrgs.supplierId, supplierId),
+          eq(supplierPurchasingOrgs.purchasingOrganizationId, purchasingOrgId),
+        ),
+      )
       .limit(1);
     return row;
   }
@@ -422,28 +389,6 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   async findMrp(mrpId: string): Promise<InventoryItemMrp | undefined> {
     const [row] = await this.db.select().from(inventoryItemMrps).where(eq(inventoryItemMrps.id, mrpId)).limit(1);
     return row as InventoryItemMrp | undefined;
-  }
-
-  // Returns true when the supplier item is set up at the request's site
-  async isCarriedAtRequestSite(supplierItemId: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ one: sql`1` })
-      .from(supplierSiteItems)
-      .where(and(eq(supplierSiteItems.supplierItemId, supplierItemId), eq(supplierSiteItems.siteId, currentSiteId())))
-      .limit(1);
-    return Boolean(row);
-  }
-
-  // A site reads the legal entity's prices but changes only its own; it overrides one by adding a price of its own
-  async assertChangeableFromWorkspace(id: string): Promise<void> {
-    const legalEntityPriceAtSite = await this.priceExists(
-      and(eq(supplierItemPrices.id, id), isNull(supplierItemPrices.siteId), sql`${currentSiteId()} is not null`) as SQL,
-    );
-    if (!legalEntityPriceAtSite) return;
-    throw new BadRequestException({
-      label: 'Legal Entity Price',
-      detail: "This is the legal entity's price for all sites. Add a price for this site to override it.",
-    });
   }
 
   // The sites a supplier item is set up at — a price can only be added where the item is carried

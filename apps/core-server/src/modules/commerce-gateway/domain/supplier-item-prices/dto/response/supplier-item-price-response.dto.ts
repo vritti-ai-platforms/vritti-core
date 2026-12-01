@@ -8,21 +8,8 @@ export class SupplierItemPriceResponseDto {
   @ApiProperty({ description: 'Supplier item ID the price belongs to' })
   supplierItemId: string;
 
-  @ApiProperty({ description: 'Legal entity of the supplier' })
-  legalEntityId: string;
-
-  @ApiProperty({
-    description: "Site the price applies to; null for the legal entity's price",
-    nullable: true,
-    type: String,
-  })
-  siteId: string | null;
-
-  @ApiProperty({ description: "SITE for a site's own price, LE for the legal entity's", enum: ['SITE', 'LE'] })
-  ownerScope: 'SITE' | 'LE';
-
-  @ApiProperty({ description: 'Name of the site or legal entity that owns the price' })
-  ownerName: string;
+  @ApiProperty({ description: 'Purchasing organization the price belongs to' })
+  purchasingOrganizationId: string;
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
   unitPrice: CurrencyAmountDto;
@@ -46,11 +33,11 @@ export class SupplierItemPriceResponseDto {
   source: string;
 
   @ApiPropertyOptional({
-    description: 'Quotation posting that created the price; it then changes only through the quotation',
+    description: 'Quotation whose posting created the price; it then changes only through the quotation',
     type: String,
     nullable: true,
   })
-  quotationSiteId: string | null;
+  quotationId: string | null;
 
   @ApiPropertyOptional({ description: 'MRP this price was agreed against', nullable: true })
   mrpId: string | null;

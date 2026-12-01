@@ -6,10 +6,11 @@ import {
   type PurchaseOrderApprovers,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
+import { type NatsHeaders, parseSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PurchaseOrderStatusValues } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
@@ -23,37 +24,39 @@ export class PurchaseOrdersApprovalService {
     private readonly database: PrimaryDatabaseService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly itemsService: PurchaseOrderItemsDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly orderingService: PurchaseOrderingService,
   ) {}
 
   // Sends a PO: a draft needs every line set up for the supplier where the site's rules require it and waits for
-  // approval when its supplier's enrollment at the site asks for it; an approved PO goes out as approved. Once sent, what
-  // it ordered is recorded when the site updates supplier items from its orders, all in one transaction
-  async send(id: string, headers: NatsHeaders, leCurrencyCode: string): Promise<SuccessResponseDto> {
+  // approval when its supplier's terms in force at the site ask for it, the threshold compared in the currency of the
+  // supplier's purchasing-org record; an approved PO goes out as approved. Once sent, what it ordered is recorded when
+  // the site updates supplier items from its orders, all in one transaction
+  async send(id: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     if (po.status === PurchaseOrderStatusValues.APPROVED) {
       await this.database.runInTransaction(async () => {
         await this.purchaseOrdersService.sendApproved(po);
-        await this.recordSentOrder(po, lines);
+        await this.recordSentOrder(po, lines, headers);
       });
       this.logger.log(`purchaseOrders.send — ${po.poNumber} approved → SENT`);
       return { success: true, message: `Purchase order "${po.poNumber}" sent.` };
     }
 
-    await this.supplierEnrollmentsService.assertPurchasable(po.supplierId, po.siteId);
-    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId);
+    const scope = this.termsScopeOf(po);
+    await this.supplierTermsService.assertPurchasable(po.supplierId, po.siteId, scope);
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId, scope);
     await this.purchasingRulesService.assertSourced(po.supplierId, po.siteId, lines, 'status');
     const status = await this.database.runInTransaction(async () => {
       const reached = await this.purchaseOrdersService.requestSend(
         po,
-        enrollment,
+        terms,
         headers.userId || null,
-        leCurrencyCode,
+        this.legalEntityCurrencyOf(po, headers),
       );
-      if (reached === PurchaseOrderStatusValues.SENT) await this.recordSentOrder(po, lines);
+      if (reached === PurchaseOrderStatusValues.SENT) await this.recordSentOrder(po, lines, headers);
       return reached;
     });
     this.logger.log(`purchaseOrders.send — ${po.poNumber} → ${status}`);
@@ -66,7 +69,7 @@ export class PurchaseOrdersApprovalService {
     };
   }
 
-  // Approves a PO waiting for approval as one of its supplier's current enrollment approvers at the site
+  // Approves a PO waiting for approval as one of the current approvers of its supplier's terms at the site
   async approve(id: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
     const approvers = await this.findApprovers(po, headers);
@@ -107,17 +110,42 @@ export class PurchaseOrdersApprovalService {
     return { ...result, message: `${result.message} Draft "${siblingNumber}" was merged into it.` };
   }
 
-  // Gathers the caller and the current approvers on the supplier's enrollment at the PO's site
+  // Gathers the caller and the current approvers of the supplier's terms in force at the PO's site
   private async findApprovers(po: PurchaseOrderRow, headers: NatsHeaders): Promise<PurchaseOrderApprovers> {
-    const enrollment = await this.supplierEnrollmentsService.findPurchasingSnapshot(po.supplierId, po.siteId);
-    return { userId: headers.userId || null, approverUserIds: enrollment?.approverUserIds ?? [] };
+    const terms = await this.supplierTermsService.findPurchasingSnapshot(
+      po.supplierId,
+      po.siteId,
+      this.termsScopeOf(po),
+    );
+    return { userId: headers.userId || null, approverUserIds: terms?.approverUserIds ?? [] };
   }
 
-  // Records what a sent PO ordered when the site updates supplier items from its orders
-  private recordSentOrder(po: PurchaseOrderRow, lines: PurchaseOrderItemRow[]): Promise<void> {
+  // The purchasing organization whose terms a PO's supplier is bought on, the PO's own when it was raised in one
+  private termsScopeOf(po: PurchaseOrderRow): SupplierTermsScope {
+    return po.purchasingOrganizationId
+      ? { purchasingOrganizationId: po.purchasingOrganizationId, legalEntityId: po.legalEntityId }
+      : { legalEntityId: po.legalEntityId };
+  }
+
+  // Records what a sent PO ordered when the site updates supplier items from its orders; sent from its purchasing
+  // organization's workspace, what it paid becomes that purchasing organization's price at the site too
+  private recordSentOrder(po: PurchaseOrderRow, lines: PurchaseOrderItemRow[], headers: NatsHeaders): Promise<void> {
+    const isPurchasingOrg = Boolean(headers.purchasingOrgId) && headers.purchasingOrgId === po.purchasingOrganizationId;
     return this.purchasingRulesService.recordSentOrder(
-      { siteId: po.siteId, supplierId: po.supplierId, poNumber: po.poNumber, orderDate: po.orderDate },
+      {
+        siteId: po.siteId,
+        supplierId: po.supplierId,
+        poNumber: po.poNumber,
+        orderDate: po.orderDate,
+        purchasingOrgId: isPurchasingOrg ? headers.purchasingOrgId : undefined,
+      },
       lines,
     );
+  }
+
+  // The currency of the PO's site's legal entity: the request's in a site or LE workspace, else the site's context
+  private legalEntityCurrencyOf(po: PurchaseOrderRow, headers: NatsHeaders): string | undefined {
+    if (headers.leCurrencyCode) return headers.leCurrencyCode;
+    return parseSiteContexts(headers.siteContexts).find((site) => site.siteId === po.siteId)?.currencyCode;
   }
 }

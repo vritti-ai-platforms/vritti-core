@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 
 export class UpdateSitePurchasingSettingsDto {
   @IsUUID('7')
@@ -13,4 +13,9 @@ export class UpdateSitePurchasingSettingsDto {
   @IsOptional()
   @IsBoolean()
   updateSupplierItemsFromOrders?: boolean;
+
+  // Where receipts of suppliers with quality check on wait until released; null clears it
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsUUID('7')
+  quarantineLocationId?: string | null;
 }

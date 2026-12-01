@@ -16,14 +16,15 @@ export class CreateSupplierQuotationDto {
   quotationDate: string;
 
   @ApiPropertyOptional({
-    description: "One of the supplier's currencies every line is priced in; the supplier's default when omitted",
+    description:
+      'One of the currencies the purchasing organization orders from the supplier in, every line priced in it; its order currency when omitted',
     example: 'USD',
   })
   @IsOptional()
   @IsCurrencyCode()
   currencyCode?: string;
 
-  @ApiProperty({ description: 'First day the quoted prices apply at the sites it is posted to', example: '2026-11-01' })
+  @ApiProperty({ description: 'First day the quoted prices apply where it is posted', example: '2026-11-01' })
   @IsDateString()
   validFrom: string;
 

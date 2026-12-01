@@ -32,7 +32,7 @@ import { allocationCaps, allocationLimit, type FreeGoodsScheme, schemeInUnit } f
 interface AddAllocationDialogProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty'> & {
+  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId'> & {
     allocatedPrimaryQty: number;
     supplierItemsRequired: boolean;
   };
@@ -240,10 +240,10 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           pricedUomSymbol={pickerUnit?.symbol}
           description={
             onlySupplying
-              ? "Suppliers enrolled at the purchase's site that the legal entity set this item up for"
-              : "Every supplier enrolled at the purchase's site; those the legal entity set this item up for are marked"
+              ? "Suppliers orderable at the item's site that are set up for this item"
+              : "Every supplier orderable at the item's site; those set up for this item are marked"
           }
-          siteId={purchase.siteId}
+          siteId={item.siteId}
           header={
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
               <SwitchFilter

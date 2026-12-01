@@ -192,6 +192,7 @@ const enrollment = (overrides: Partial<PurchaseOrderEnrollmentSnapshot> = {}): P
   purchaseType: 'STANDARD',
   approvalEnabled: true,
   approvalThreshold: 100_000n,
+  approvalCurrencyCode: 'INR',
   qualityCheckEnabled: false,
   ...overrides,
 });
@@ -201,24 +202,32 @@ describe('PurchaseOrdersDomainService.requiresApproval', () => {
   const amount = (total: bigint | null, currencyCodes = ['INR']) => ({ currencyCodes, total });
 
   it('never applies while approval is off', () => {
-    expect(service.requiresApproval(enrollment({ approvalEnabled: false }), amount(1_000_000n), 'INR')).toBe(false);
+    expect(service.requiresApproval(enrollment({ approvalEnabled: false }), amount(1_000_000n))).toBe(false);
   });
 
   it('skips approval below the threshold and needs it at or above', () => {
-    expect(service.requiresApproval(enrollment(), amount(99_999n), 'INR')).toBe(false);
-    expect(service.requiresApproval(enrollment(), amount(100_000n), 'INR')).toBe(true);
+    expect(service.requiresApproval(enrollment(), amount(99_999n))).toBe(false);
+    expect(service.requiresApproval(enrollment(), amount(100_000n))).toBe(true);
   });
 
   it('always needs approval without a threshold', () => {
-    expect(service.requiresApproval(enrollment({ approvalThreshold: null }), amount(1n), 'INR')).toBe(true);
+    expect(service.requiresApproval(enrollment({ approvalThreshold: null }), amount(1n))).toBe(true);
   });
 
-  it("always needs approval in another currency than the legal entity's", () => {
-    expect(service.requiresApproval(enrollment(), amount(1n, ['USD']), 'INR')).toBe(true);
+  it("always needs approval in another currency than the supplier's purchasing-org record's", () => {
+    expect(service.requiresApproval(enrollment(), amount(1n, ['USD']))).toBe(true);
+  });
+
+  it("compares a total in the site's legal entity currency through the PO's rate when the threshold is in it", () => {
+    const usd = { currencyCode: 'USD', exchangeRate: 83, totalAmount: 1_000n };
+    const amount = service.approvalAmountOf(usd, 'INR', 'INR');
+    expect(amount).toEqual({ currencyCodes: ['INR'], total: 83_000n });
+    expect(service.requiresApproval(enrollment(), amount)).toBe(false);
+    expect(service.requiresApproval(enrollment(), service.approvalAmountOf(usd, 'INR', 'OMR'))).toBe(true);
   });
 
   it('needs approval while the total is unknown', () => {
-    expect(service.requiresApproval(enrollment(), amount(null), 'INR')).toBe(true);
+    expect(service.requiresApproval(enrollment(), amount(null))).toBe(true);
   });
 });
 
@@ -232,7 +241,6 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
       po({ totalAmount: 150_000n }),
       enrollment({ purchaseType: 'ANNOUNCED', qualityCheckEnabled: true }),
       'user-1',
-      'INR',
     );
     expect(reached).toBe('PENDING_APPROVAL');
     expect(update).toHaveBeenCalledWith(
@@ -254,20 +262,16 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
 
   it('sends at once below the threshold or with approval off', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.requestSend(po({ totalAmount: 99_999n }), enrollment(), 'user-1', 'INR')).resolves.toBe(
-      'SENT',
-    );
-    await expect(service.requestSend(po(), enrollment({ approvalEnabled: false }), 'user-1', 'INR')).resolves.toBe(
-      'SENT',
-    );
+    await expect(service.requestSend(po({ totalAmount: 99_999n }), enrollment(), 'user-1')).resolves.toBe('SENT');
+    await expect(service.requestSend(po(), enrollment({ approvalEnabled: false }), 'user-1')).resolves.toBe('SENT');
   });
 
   it('sends only a draft with a priced total', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.requestSend(po({ totalAmount: 0n }), enrollment(), 'user-1', 'INR')).rejects.toMatchObject(
+    await expect(service.requestSend(po({ totalAmount: 0n }), enrollment(), 'user-1')).rejects.toMatchObject(
       rejection('Cannot Send'),
     );
-    await expect(service.requestSend(po({ status: 'APPROVED' }), enrollment(), 'user-1', 'INR')).rejects.toMatchObject({
+    await expect(service.requestSend(po({ status: 'APPROVED' }), enrollment(), 'user-1')).rejects.toMatchObject({
       status: 409,
     });
   });

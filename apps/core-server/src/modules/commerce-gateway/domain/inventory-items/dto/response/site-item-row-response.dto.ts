@@ -80,6 +80,20 @@ export class SiteItemRowResponseDto {
   requestedPrimaryQty: number;
 
   @ApiProperty({
+    description:
+      'The purchasing group buying the item for the site; null when it has none or the site does not carry it',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
+
+  @ApiProperty({ description: "The purchasing group's name", type: String, nullable: true, example: 'Pharma desk' })
+  purchasingGroupName: string | null;
+
+  @ApiProperty({ description: "The purchasing group's code", type: String, nullable: true, example: 'pharma' })
+  purchasingGroupCode: string | null;
+
+  @ApiProperty({
     type: SiteStockDisplayResponseDto,
     description: "On hand and the levels in the item's display unit; each null when not set or not carried",
   })
@@ -104,6 +118,9 @@ export class ItemSiteStockResponseDto {
   @ApiProperty({ description: 'Open on purchase orders, in the primary unit' }) onPoPrimaryQty: number;
   @ApiProperty({ description: 'Still only requested on open purchases, in the primary unit' })
   requestedPrimaryQty: number;
+  @ApiProperty({ type: String, nullable: true }) purchasingGroupId: string | null;
+  @ApiProperty({ type: String, nullable: true }) purchasingGroupName: string | null;
+  @ApiProperty({ type: String, nullable: true }) purchasingGroupCode: string | null;
   @ApiProperty({ type: SiteStockDisplayResponseDto }) display: SiteStockDisplayResponseDto;
   @ApiProperty() matchesFilter: boolean;
 }

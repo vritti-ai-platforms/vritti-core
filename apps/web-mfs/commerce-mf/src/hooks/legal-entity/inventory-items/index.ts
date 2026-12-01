@@ -23,7 +23,6 @@ export {
   useAddToLeSite,
   useBlockLeSiteItem,
   useRemoveFromLeSite,
-  useSetLeSiteItemSupplierItemsRequired,
   useSiteItemsTable,
   useUnblockLeSiteItem,
   useUpdateLeSiteReplenishment,

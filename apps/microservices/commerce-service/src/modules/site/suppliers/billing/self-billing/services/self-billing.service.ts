@@ -32,7 +32,10 @@ export class SelfBillingService {
   // Drafts the self-invoices of a posted receipt's lots on self-invoiced orders still open to invoice, one per order
   // currency and rate, in the caller's transaction; returns their ids, none when nothing on the receipt is self-invoiced
   async draftForReceipt(goodsReceiptId: string, site: SupplierBillingSite): Promise<string[]> {
-    const rows = await this.invoicesService.findInvoiceableGoodsReceiptRows({ goodsReceiptId, siteId: site.siteId });
+    const rows = await this.invoicesService.findInvoiceableGoodsReceiptRows({
+      goodsReceiptId,
+      siteId: site.siteId ?? undefined,
+    });
     const selfInvoiced = rows.filter(
       (row) =>
         SELF_INVOICED_PURCHASE_TYPES.includes(row.poPurchaseType) &&

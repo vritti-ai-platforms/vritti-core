@@ -204,9 +204,9 @@ export class PurchasingOrganizationDomainService {
     return rows.map(PurchasingOrganizationMembershipDto.from);
   }
 
-  // Returns purchasing organizations as select options
-  findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    return this.purchasingOrganizationRepository.findForSelectOptions(query);
+  // Returns purchasing organizations as select options; with ids only those
+  findForSelect(query: SelectOptionsQueryDto, ids?: string[]): Promise<SelectQueryResult> {
+    return this.purchasingOrganizationRepository.findForSelectOptions(query, ids);
   }
 
   // Lists the purchasing organization's sites with their legal entities

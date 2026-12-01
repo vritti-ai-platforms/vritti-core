@@ -17,6 +17,7 @@ import {
   InboundDeliveryStatusValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
+  type PurchaseType,
   SupplierBillingLineTypeValues,
 } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
@@ -30,8 +31,8 @@ import { CLOSED_PURCHASE_ORDER_STATUSES, purchaseOrderItems, purchaseOrders } fr
 import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
-import { supplierEnrollments } from './supplier-enrollments';
-import { supplierQuotationItems, supplierQuotationSites, supplierQuotations } from './supplier-quotations';
+import { supplierPurchasingOrgs } from './supplier-purchasing-orgs';
+import { supplierQuotationItems, supplierQuotations } from './supplier-quotations';
 import { suppliers } from './suppliers';
 
 // How far each purchase item has got, in primary units, as correlated subqueries on the outer purchase item: what is
@@ -324,26 +325,32 @@ const allocationsToOrder = (condition?: SQL) =>
     .from(purchaseItemAllocations)
     .where(and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), condition));
 
+// The purchase type the outer allocation's supplier sells on: its terms in the purchase's purchasing organization; null
+// where it has none
+export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuilder()
+  .select({ purchaseType: supplierPurchasingOrgs.purchaseType })
+  .from(supplierPurchasingOrgs)
+  .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+  .where(
+    and(
+      eq(supplierPurchasingOrgs.supplierId, purchaseItemAllocations.supplierId),
+      eq(supplierPurchasingOrgs.purchasingOrganizationId, purchases.purchasingOrganizationId),
+    ),
+  )})`;
+
 // Whether the outer released item has an allocation to a supplier that orders on purchase orders (not a direct type at
-// the purchase's site) with quantity still to put on one, on a purchase still receiving
+// the item's site) with quantity still to put on one, on a purchase still receiving
 const readyToOrder = () =>
   sql`exists (${new QueryBuilder()
     .select({ one: sql`1` })
     .from(purchaseItemAllocations)
     .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
-    .innerJoin(
-      supplierEnrollments,
-      and(
-        eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
-        eq(supplierEnrollments.siteId, purchases.siteId),
-      ),
-    )
     .where(
       and(
         eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
         isNotNull(purchaseItems.releasedAt),
         isNull(purchases.receivingClosedAt),
-        notInArray(supplierEnrollments.purchaseType, DIRECT_PURCHASE_TYPES),
+        notInArray(allocationPurchaseType, DIRECT_PURCHASE_TYPES),
         sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
       ),
     )})`;
@@ -362,9 +369,9 @@ export const purchaseItemProgress = {
   inTransit: () => overScheduleLines((progress) => sql`${progress.inTransit}`),
   received: () => overScheduleLines((progress) => sql`${progress.received}`),
   invoiced: () => overScheduleLines((progress) => sql`${progress.invoiced}`),
-  // The suppliers whose quotation for the item's purchase quotes it, is posted to the site or its legal entity and is
-  // valid on the day
-  quotingSuppliers: (siteId: string, onDate: string) =>
+  // The suppliers whose quotation for the item's purchase quotes it, is posted to the item's site or its purchasing
+  // organization and is valid on the day
+  quotingSuppliers: (onDate: string) =>
     sql<number>`(${new QueryBuilder()
       .select({ total: sql`count(distinct ${supplierQuotations.supplierId})::int` })
       .from(supplierQuotationItems)
@@ -375,15 +382,7 @@ export const purchaseItemProgress = {
           eq(supplierQuotations.purchaseId, purchaseItems.purchaseId),
           lte(supplierQuotations.validFrom, onDate),
           or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
-          sql`exists (${new QueryBuilder()
-            .select({ one: sql`1` })
-            .from(supplierQuotationSites)
-            .where(
-              and(
-                eq(supplierQuotationSites.quotationId, supplierQuotations.id),
-                or(eq(supplierQuotationSites.siteId, siteId), isNull(supplierQuotationSites.siteId)),
-              ),
-            )})`,
+          isNotNull(supplierQuotations.postedAt),
         ),
       )})`.mapWith(Number),
   // Each supplier the item is allocated to, by name, with how far its share has got
@@ -448,7 +447,7 @@ const requestedLines = () =>
     .select(
       onOrderLine({
         inventoryItemId: sql`${purchaseItems.inventoryItemId}`,
-        siteId: sql`${purchases.siteId}`,
+        siteId: sql`${purchaseItems.siteId}`,
         onPo: sql`0`,
         requested: stillRequestedQty,
       }),
@@ -522,7 +521,7 @@ export type PurchaseItemBucket = (typeof PurchaseItemBucketValues)[keyof typeof 
 // sent, ordered but not on its way, on its way, received but not invoiced, or fully invoiced
 export const purchaseItemBucketCondition = (
   bucket: PurchaseItemBucket,
-  quoting: { required: boolean; minimum: number; siteId: string; onDate: string },
+  quoting: { required: boolean; minimum: number; onDate: string },
 ): SQL => {
   const progress = purchaseItemProgress;
   const notAllocated = sql`${purchaseItems.primaryQty} > ${progress.allocated()}`;
@@ -531,7 +530,7 @@ export const purchaseItemBucketCondition = (
       return notAllocated;
     case PurchaseItemBucketValues.NEEDS_QUOTATIONS:
       return quoting.required
-        ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.siteId, quoting.onDate)} < ${quoting.minimum}`
+        ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.onDate)} < ${quoting.minimum}`
         : sql`false`;
     case PurchaseItemBucketValues.ALLOCATED:
       return sql`${purchaseItems.releasedAt} is null and ${progress.allocated()} > 0`;

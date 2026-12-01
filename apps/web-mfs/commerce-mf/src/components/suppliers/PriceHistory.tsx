@@ -11,8 +11,7 @@ import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import type { SupplierItemPriceHistory } from '@/schemas/suppliers';
-import { EnrolledSiteFilter } from '@/selectors/enrolled-site';
-import { defaultPriceRange, NO_PRICES_IN_RANGE, selectSitePriceHistory } from '@/utils/supplierPrice';
+import { defaultPriceRange, NO_PRICES_IN_RANGE, selectPurchasingOrgPriceHistory } from '@/utils/supplierPrice';
 import type { SupplierItemPricesBinding } from './bindings';
 import { PriceKeyDetail } from './PriceKeyDetail';
 
@@ -24,8 +23,8 @@ interface PriceHistoryProps {
   siteId?: string;
 }
 
-// A supplier item's price history in one currency, at the context saved in its context bar: a line per site on one chart,
-// and a key below with each site's price in force
+// A supplier item's price history in one currency in the purchasing organization, at the context saved in its context
+// bar, with its price in force below
 export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, itemId, currencyCode, siteId }) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
@@ -34,7 +33,8 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
   const historyQuery = prices.usePriceHistoryQuery(supplierId, itemId);
 
   const select = useCallback(
-    (data: SupplierItemPriceHistory, context: ContextStateInstance) => selectSitePriceHistory(data, context, today),
+    (data: SupplierItemPriceHistory, context: ContextStateInstance) =>
+      selectPurchasingOrgPriceHistory(data, context, today),
     [today],
   );
   const chart = useChart({
@@ -56,16 +56,6 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
         contextBar={
           <ContextBar state={chart.context} className="justify-end">
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
-            {prices.spansSites && (
-              <EnrolledSiteFilter
-                name="sites"
-                label="Sites"
-                placeholder="All sites"
-                mode="context"
-                multiple
-                supplierId={supplierId}
-              />
-            )}
             <DateRangeFilter name="period" label="Period" mode="context" />
           </ContextBar>
         }
@@ -82,8 +72,8 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
       <ChartKey
         chart={chart}
         title="Prices in Force"
-        value={(site) => (site.current ? fmt.currency(site.current.unitPrice).primary : '—')}
-        detail={(site) => <PriceKeyDetail price={site} />}
+        value={(line) => (line.current ? fmt.currency(line.current.unitPrice).primary : '—')}
+        detail={(line) => <PriceKeyDetail price={line} />}
       />
     </div>
   );

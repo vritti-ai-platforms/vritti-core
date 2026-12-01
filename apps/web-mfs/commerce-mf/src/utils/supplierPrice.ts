@@ -6,7 +6,7 @@ import type { LineChartSelection } from '@vritti/quantum-ui/LineChart';
 import type {
   InventoryItemPriceHistory,
   PriceHistoryLine,
-  SitePriceHistory,
+  PriceTimeline,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
 } from '@/schemas/suppliers';
@@ -178,17 +178,17 @@ export function selectItemPriceHistory(
   return { ...selectPriceLines(data.lines, contextPriceRange(context, today), today), currency: data.currency };
 }
 
-export type SitePriceLine = SitePriceHistory & { id: string; label: string };
-export type SitePriceHistorySelection = LineChartSelection<SitePriceLine> & { currency: CurrencyCode | null };
+export type PurchasingOrgPriceLine = PriceTimeline & { id: string; label: string };
+export type PurchasingOrgPriceHistorySelection = LineChartSelection<PurchasingOrgPriceLine> & {
+  currency: CurrencyCode | null;
+};
 
-// A supplier item's price history as a chart: a line per site, by site name, over the context's window
-export function selectSitePriceHistory(
+// A supplier item's price history as a chart: the purchasing organization's one line over the context's window
+export function selectPurchasingOrgPriceHistory(
   data: SupplierItemPriceHistory,
   context: ContextStateInstance,
   today: string,
-): SitePriceHistorySelection {
-  const lines = data.sites
-    .map((site) => ({ ...site, id: site.siteId, label: site.siteName }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+): PurchasingOrgPriceHistorySelection {
+  const lines = data.timeline ? [{ ...data.timeline, id: 'purchasing-org', label: 'Purchasing organization' }] : [];
   return { ...selectPriceLines(lines, contextPriceRange(context, today), today), currency: data.currency };
 }

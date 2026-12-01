@@ -1,6 +1,6 @@
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
-import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
+import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { InboundDeliveriesLinesController } from './lines/inbound-deliveries-lines.controller';
@@ -11,7 +11,7 @@ import { InboundDeliveriesService } from './root/services/inbound-deliveries-roo
 @Module({
   imports: [
     InboundDeliveriesDomainModule,
-    SupplierEnrollmentsDomainModule,
+    SupplierTermsDomainModule,
     PurchasesDomainModule,
     UomConversionsDomainModule,
   ],

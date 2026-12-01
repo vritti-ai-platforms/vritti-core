@@ -39,11 +39,13 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
   // Returns a legal entity's active sites as select options, kept to the scope's sites and without its excluded ones
   async findForSelectOptions(
-    legalEntityId: string,
+    legalEntityId: string | null,
     query: SelectOptionsQueryDto,
     scope: SiteIdScope = {},
   ): Promise<SelectQueryResult> {
-    if (scope.siteIds?.length === 0) return { options: [], hasMore: false, totalCount: 0 };
+    if (scope.siteIds?.length === 0 || (!legalEntityId && !scope.siteIds)) {
+      return { options: [], hasMore: false, totalCount: 0 };
+    }
 
     const conditions: SQL[] = [];
     if (scope.siteIds) conditions.push(inArray(sites.id, scope.siteIds));
@@ -55,7 +57,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
       label: { default: 'name', allowed: { name: sites.name } },
       description: { default: 'code', allowed: { code: sites.code } },
       searchKeys: ['name', 'code'],
-      where: { legalEntityId, isActive: true },
+      where: legalEntityId ? { legalEntityId, isActive: true } : { isActive: true },
       orderBy: {
         default: 'order',
         allowed: { order: [sites.sortOrder, sites.name], name: sites.name, code: sites.code },

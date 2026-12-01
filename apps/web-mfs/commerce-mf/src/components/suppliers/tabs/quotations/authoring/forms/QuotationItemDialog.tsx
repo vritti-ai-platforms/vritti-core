@@ -24,8 +24,6 @@ interface QuotationItemDialogProps {
   authoring: SupplierQuotationAuthoring;
   supplierId: string;
   quotationId: string;
-  // The site that owns the quotation, whose rules may require the supplier's items; null for a legal entity's
-  siteId: string | null;
   currencyCode: CurrencyCode;
   // Edits this line; without it the dialog adds a line for an item and unit the quotation does not have yet
   item?: SupplierQuotationItemData;
@@ -37,7 +35,6 @@ export const QuotationItemDialog: React.FC<QuotationItemDialogProps> = ({
   authoring,
   supplierId,
   quotationId,
-  siteId,
   currencyCode,
   item,
   onSuccess,
@@ -91,26 +88,13 @@ export const QuotationItemDialog: React.FC<QuotationItemDialogProps> = ({
       <div className="flex flex-col gap-6">
         <FormSection title="Item">
           <div className="col-span-2">
-            {siteId ? (
-              <InventoryItemSelector
-                name="inventoryItemId"
-                label="Item"
-                placeholder="Select item"
-                disabled={!!item}
-                mode="forSupplier"
-                siteId={siteId}
-                supplierId={supplierId}
-                onOptionSelect={(option) => handleItemPick(option?.additionals.supplierItemsRequired === true)}
-              />
-            ) : (
-              <InventoryItemSelector
-                name="inventoryItemId"
-                label="Item"
-                placeholder="Select item"
-                disabled={!!item}
-                onOptionSelect={() => handleItemPick(false)}
-              />
-            )}
+            <InventoryItemSelector
+              name="inventoryItemId"
+              label="Item"
+              placeholder="Select item"
+              disabled={!!item}
+              onOptionSelect={() => handleItemPick(false)}
+            />
           </div>
           <UomSelector
             name="uomId"

@@ -1,55 +1,37 @@
 import { SITE_PURCHASE_ORDERS } from '@vritti/commerce-permissions/purchase-orders';
 import type { PurchaseOrdersBinding } from '@/components/purchase-orders/bindings';
+import { readOnlyMutation } from '@/components/purchase-orders/readOnly';
 import {
   PURCHASE_ORDER_GOODS_RECEIPTS_TABLE_KEY,
   PURCHASE_ORDER_INBOUND_DELIVERIES_TABLE_KEY,
   PURCHASE_ORDER_ITEMS_TABLE_KEY,
   PURCHASE_ORDERS_TABLE_KEY,
-  useAddPurchaseOrderItem,
-  useApprovePurchaseOrder,
-  useCancelPurchaseOrderScheduleLine,
-  useChangePurchaseOrderExchangeRate,
-  useChangePurchaseOrderSupplier,
   useCompletePurchaseOrderDelivery,
-  useCreatePurchaseOrder,
-  useDeletePurchaseOrder,
   useDownloadPurchaseOrderPdf,
-  useMovePurchaseOrderBackToDraft,
   usePurchaseOrder,
   usePurchaseOrderCounts,
   usePurchaseOrderGoodsReceiptsTable,
   usePurchaseOrderInboundDeliveriesTable,
-  usePurchaseOrderItemDefaults,
   usePurchaseOrderItemIds,
   usePurchaseOrderItemsTable,
   usePurchaseOrderProblems,
   usePurchaseOrderScheduleLines,
   usePurchaseOrdersTable,
-  useRejectPurchaseOrder,
-  useRemovePurchaseOrderItem,
-  useRemovePurchaseOrderScheduleLine,
-  useSendPurchaseOrder,
-  useSendPurchaseOrderEmail,
-  useSetPurchaseOrderConversionRate,
-  useUpdatePurchaseOrderItem,
-  useUpdatePurchaseOrderNotes,
-  useUpdatePurchaseOrderStatus,
-  useUpdatePurchaseOrderTaxDate,
 } from '@/hooks/site/purchase-orders';
-import { EnrolledSiteSupplierSelector, SiteSupplierFilter } from '@/selectors/site-supplier';
-import { billingBinding } from './billingBinding';
-import { BillingTab } from './tabs/BillingTab';
+import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
 
-// The session site's purchase orders; the site also enters the supplier's invoices from each order
+// A site never asks for a new line's defaults: its purchasing org changes its orders' lines
+function useNoItemDefaults() {
+  return { data: undefined, isFetching: false };
+}
+
+// The session site's purchase orders: it reads them, receives against them and marks their delivery completed; its
+// purchasing org raises and changes them
 export const binding: PurchaseOrdersBinding = {
   permissions: SITE_PURCHASE_ORDERS,
   spansSites: false,
-  suppliers: { Selector: EnrolledSiteSupplierSelector, Filter: SiteSupplierFilter },
-  invoices: {
-    permission: SITE_PURCHASE_ORDERS.billing.view,
-    Tab: BillingTab,
-    invoicePath: billingBinding.invoicePath,
-  },
+  receiveOnly: true,
+  suppliers: { Selector: SiteSupplierSelector, Filter: SiteSupplierFilter },
 
   tableKey: PURCHASE_ORDERS_TABLE_KEY,
   tableSlug: 'commerce-site-purchase-orders',
@@ -64,31 +46,31 @@ export const binding: PurchaseOrdersBinding = {
   usePurchaseOrder,
   usePurchaseOrderCounts,
   useItemIds: usePurchaseOrderItemIds,
-  useItemDefaults: usePurchaseOrderItemDefaults,
+  useItemDefaults: useNoItemDefaults,
   useItemsTable: usePurchaseOrderItemsTable,
   useGoodsReceiptsTable: usePurchaseOrderGoodsReceiptsTable,
   useInboundDeliveriesTable: usePurchaseOrderInboundDeliveriesTable,
   useProblems: usePurchaseOrderProblems,
   useScheduleLines: usePurchaseOrderScheduleLines,
 
-  useCreate: useCreatePurchaseOrder,
-  useAddItem: useAddPurchaseOrderItem,
-  useUpdateItem: useUpdatePurchaseOrderItem,
-  useRemoveItem: useRemovePurchaseOrderItem,
-  useRemoveScheduleLine: useRemovePurchaseOrderScheduleLine,
-  useCancelScheduleLine: useCancelPurchaseOrderScheduleLine,
-  useUpdateNotes: useUpdatePurchaseOrderNotes,
-  useChangeSupplier: useChangePurchaseOrderSupplier,
-  useChangeExchangeRate: useChangePurchaseOrderExchangeRate,
-  useSetConversionRate: useSetPurchaseOrderConversionRate,
-  useUpdateStatus: useUpdatePurchaseOrderStatus,
-  useSend: useSendPurchaseOrder,
-  useApprove: useApprovePurchaseOrder,
-  useReject: useRejectPurchaseOrder,
-  useBackToDraft: useMovePurchaseOrderBackToDraft,
-  useUpdateTaxDate: useUpdatePurchaseOrderTaxDate,
-  useSendEmail: useSendPurchaseOrderEmail,
+  useCreate: readOnlyMutation(),
+  useAddItem: readOnlyMutation(),
+  useUpdateItem: readOnlyMutation(),
+  useRemoveItem: readOnlyMutation(),
+  useRemoveScheduleLine: readOnlyMutation(),
+  useCancelScheduleLine: readOnlyMutation(),
+  useUpdateNotes: readOnlyMutation(),
+  useChangeSupplier: readOnlyMutation(),
+  useChangeExchangeRate: readOnlyMutation(),
+  useSetConversionRate: readOnlyMutation(),
+  useUpdateStatus: readOnlyMutation(),
+  useSend: readOnlyMutation(),
+  useApprove: readOnlyMutation(),
+  useReject: readOnlyMutation(),
+  useBackToDraft: readOnlyMutation(),
+  useUpdateTaxDate: readOnlyMutation(),
+  useSendEmail: readOnlyMutation(),
   useCompleteDelivery: useCompletePurchaseOrderDelivery,
-  useDelete: useDeletePurchaseOrder,
+  useDelete: readOnlyMutation(),
   useDownloadPdf: useDownloadPurchaseOrderPdf,
 };
