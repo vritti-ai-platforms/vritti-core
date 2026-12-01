@@ -93,7 +93,7 @@ export const supplierPurchasingOrgs = commerceSchema.table(
       'supplier_purchasing_orgs_tolerances_chk',
       sql`${table.priceTolerancePct} >= 0 AND ${table.qtyTolerancePct} >= 0 AND ${table.amountTolerance} >= 0`,
     ),
-    ...purchasingOrgOwnedPolicies(),
+    ...purchasingOrgOwnedPolicies({ orgInserts: true }),
   ],
 );
 

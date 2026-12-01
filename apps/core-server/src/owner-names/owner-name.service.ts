@@ -108,6 +108,20 @@ export class OwnerNameService {
     });
   }
 
+  // Fills each row's legal entity name; one that no longer exists is an error
+  async withLegalEntityNames<T extends { legalEntityId: string }>(
+    orgId: string,
+    rows: T[],
+  ): Promise<(T & { legalEntityName: string })[]> {
+    const ids = [...new Set(rows.map((row) => row.legalEntityId))];
+    const names = await this.namesFor('le', ids, (missing) => this.legalEntityRepository.findByIds(orgId, missing));
+    return rows.map((row) => {
+      const name = names.get(row.legalEntityId);
+      if (name === undefined) throw new NotFoundException(`Legal entity ${row.legalEntityId} was not found.`);
+      return { ...row, legalEntityName: name };
+    });
+  }
+
   // Names the given purchasing organizations; one that no longer exists is an error
   async requirePurchasingOrgNames(orgId: string, purchasingOrgIds: string[]): Promise<Map<string, string>> {
     const unique = [...new Set(purchasingOrgIds)];

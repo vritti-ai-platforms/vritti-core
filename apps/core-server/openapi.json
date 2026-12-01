@@ -1513,145 +1513,57 @@
         ]
       }
     },
+    "/select-api/legal-entities": {
+      "get": {
+        "description": "The organization's legal entities by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+        "operationId": "CoreSelectApiController_selectLegalEntities",
+        "parameters": [
+          {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → LegalEntitiesSelectQueryDto, notExtendedForSupplier → NotExtendedLegalEntitiesSelectQueryDto.",
+            "schema": {
+              "enum": [
+                "plain",
+                "notExtendedForSupplier"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Legal entity options."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Select legal entities",
+        "tags": [
+          "Core - Select"
+        ]
+      }
+    },
     "/select-api/purchasing-organizations": {
       "get": {
-        "description": "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description.",
+        "description": "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
         "operationId": "CoreSelectApiController_selectPurchasingOrganizations",
         "parameters": [
           {
-            "name": "search",
+            "name": "mode",
             "required": false,
             "in": "query",
-            "description": "Search term to filter by label",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PurchasingOrganizationsSelectQueryDto, notExtendedForSupplier → NotExtendedPurchasingOrganizationsSelectQueryDto.",
             "schema": {
-              "example": "united",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Maximum number of results",
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "withTotalCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "offset",
-            "required": false,
-            "in": "query",
-            "description": "Number of results to skip",
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "values",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated values to fetch specific options",
-            "schema": {
-              "example": "1,2,3",
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeIds",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated IDs to exclude from results (already selected)",
-            "schema": {
-              "example": "5,10",
-              "type": "string"
-            }
-          },
-          {
-            "name": "valueKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option value; the select's default when left out",
-            "schema": {
-              "example": "id",
-              "type": "string"
-            }
-          },
-          {
-            "name": "labelKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option label; the select's default when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "descriptionKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option description",
-            "schema": {
-              "example": "description",
-              "type": "string"
-            }
-          },
-          {
-            "name": "additionalKeys",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
-            "schema": {
-              "example": "locationName,availableQuantity",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupIdKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the grouping the select allows",
-            "schema": {
-              "example": "regionId",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderByKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of a sort the select allows; the select's default sort when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderDirection",
-            "required": false,
-            "in": "query",
-            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
-            "schema": {
-              "example": "asc",
-              "type": "string",
               "enum": [
-                "asc",
-                "desc"
-              ]
+                "plain",
+                "notExtendedForSupplier"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -39408,6 +39320,120 @@
         ]
       }
     },
+    "/commerce-api/org/suppliers/{id}/purchasing-orgs": {
+      "post": {
+        "description": "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
+        "operationId": "OrgSuppliersGatewayController_createPurchasingOrg",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrgSupplierPurchasingOrgDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSupplierPurchasingOrgResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The purchasing organization is inactive, or a term is invalid."
+          },
+          "404": {
+            "description": "The supplier or purchasing organization was not found."
+          },
+          "409": {
+            "description": "The supplier is already extended to the purchasing organization."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Extend a supplier to a purchasing organization",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/legal-entities": {
+      "post": {
+        "description": "The organization adds the supplier's invoice and payment data in a legal entity it names — default payment term for invoices without a purchase order, payment method, pay-to account and blocks. The legal entity keeps them from then on.",
+        "operationId": "OrgSuppliersGatewayController_createLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrgSupplierLegalEntityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSupplierLegalEntityResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The legal entity is inactive, or the payment term or account is unusable."
+          },
+          "404": {
+            "description": "The supplier or legal entity was not found."
+          },
+          "409": {
+            "description": "The supplier is already extended to the legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Extend a supplier to a legal entity",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
     "/commerce-api/org/suppliers/{id}": {
       "patch": {
         "operationId": "OrgSuppliersGatewayController_update",
@@ -40037,6 +40063,82 @@
         ]
       }
     },
+    "/commerce-api/org/suppliers/{id}/purchasing-orgs/table": {
+      "get": {
+        "description": "The supplier's buying terms in each purchasing organization of the org — currency, payment term, purchase type, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
+        "operationId": "OrgSuppliersGatewayController_getPurchasingOrgsTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierPurchasingOrgTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the purchasing orgs a supplier is extended to",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/legal-entities/table": {
+      "get": {
+        "description": "The supplier's invoice and payment data in each legal entity of the org — default payment term, payment method, pay-to account and blocks — with each legal entity's name. Server-stored table state.",
+        "operationId": "OrgSuppliersGatewayController_getLegalEntitiesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSupplierLegalEntityTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the legal entities a supplier is extended to",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
     "/commerce-api/org/suppliers/{id}/counts": {
       "get": {
         "description": "One count per list tab of the supplier's detail page.",
@@ -40072,7 +40174,7 @@
             "bearer": []
           }
         ],
-        "summary": "Count a supplier's items, quotations and people",
+        "summary": "Count a supplier's items, people, purchasing orgs and legal entities",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -48795,139 +48897,16 @@
         "operationId": "SelectApiController_selectPeople",
         "parameters": [
           {
-            "name": "search",
+            "name": "mode",
             "required": false,
             "in": "query",
-            "description": "Search term to filter by label",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto.",
             "schema": {
-              "example": "united",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Maximum number of results",
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "withTotalCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "offset",
-            "required": false,
-            "in": "query",
-            "description": "Number of results to skip",
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "values",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated values to fetch specific options",
-            "schema": {
-              "example": "1,2,3",
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeIds",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated IDs to exclude from results (already selected)",
-            "schema": {
-              "example": "5,10",
-              "type": "string"
-            }
-          },
-          {
-            "name": "valueKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option value; the select's default when left out",
-            "schema": {
-              "example": "id",
-              "type": "string"
-            }
-          },
-          {
-            "name": "labelKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option label; the select's default when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "descriptionKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option description",
-            "schema": {
-              "example": "description",
-              "type": "string"
-            }
-          },
-          {
-            "name": "additionalKeys",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
-            "schema": {
-              "example": "locationName,availableQuantity",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupIdKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the grouping the select allows",
-            "schema": {
-              "example": "regionId",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderByKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of a sort the select allows; the select's default sort when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderDirection",
-            "required": false,
-            "in": "query",
-            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
-            "schema": {
-              "example": "asc",
-              "type": "string",
               "enum": [
-                "asc",
-                "desc"
-              ]
+                "plain",
+                "notSupplier"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -48951,139 +48930,16 @@
         "operationId": "SelectApiController_selectCompanies",
         "parameters": [
           {
-            "name": "search",
+            "name": "mode",
             "required": false,
             "in": "query",
-            "description": "Search term to filter by label",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto.",
             "schema": {
-              "example": "united",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Maximum number of results",
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "withTotalCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "offset",
-            "required": false,
-            "in": "query",
-            "description": "Number of results to skip",
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "values",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated values to fetch specific options",
-            "schema": {
-              "example": "1,2,3",
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeIds",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated IDs to exclude from results (already selected)",
-            "schema": {
-              "example": "5,10",
-              "type": "string"
-            }
-          },
-          {
-            "name": "valueKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option value; the select's default when left out",
-            "schema": {
-              "example": "id",
-              "type": "string"
-            }
-          },
-          {
-            "name": "labelKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option label; the select's default when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "descriptionKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option description",
-            "schema": {
-              "example": "description",
-              "type": "string"
-            }
-          },
-          {
-            "name": "additionalKeys",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
-            "schema": {
-              "example": "locationName,availableQuantity",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupIdKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the grouping the select allows",
-            "schema": {
-              "example": "regionId",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderByKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of a sort the select allows; the select's default sort when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderDirection",
-            "required": false,
-            "in": "query",
-            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
-            "schema": {
-              "example": "asc",
-              "type": "string",
               "enum": [
-                "asc",
-                "desc"
-              ]
+                "plain",
+                "notSupplier"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -61026,6 +60882,356 @@
         },
         "required": [
           "publicKey"
+        ]
+      },
+      "LegalEntitiesSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plain"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "NotExtendedLegalEntitiesSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "notExtendedForSupplier"
+            ]
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier whose legal entities are left out — those it can still be extended to"
+          }
+        },
+        "required": [
+          "mode",
+          "supplierId"
+        ]
+      },
+      "PurchasingOrganizationsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plain"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "NotExtendedPurchasingOrganizationsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "notExtendedForSupplier"
+            ]
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier whose purchasing orgs are left out — those it can still be extended to"
+          }
+        },
+        "required": [
+          "mode",
+          "supplierId"
         ]
       },
       "LoginDto": {
@@ -79462,30 +79668,60 @@
         "properties": {
           "accountName": {
             "type": "string",
-            "description": "Account holder name",
-            "example": "Priya Sharma"
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "object",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR",
+            "nullable": true
           },
           "accountNumber": {
-            "type": "string",
-            "description": "Bank account number",
-            "example": "50100123456789"
-          },
-          "ifscCode": {
             "type": "object",
-            "description": "IFSC code",
+            "description": "Bank account number — required unless an IBAN is given",
+            "example": "50100123456789",
+            "nullable": true
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — its country must be the bank country",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
             "example": "HDFC0001234",
             "nullable": true
           },
-          "upiId": {
+          "swiftCode": {
             "type": "object",
-            "description": "UPI ID",
-            "example": "priya@hdfcbank",
+            "description": "SWIFT / BIC code",
+            "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
             "type": "object",
             "description": "Bank name",
             "example": "HDFC Bank",
+            "nullable": true
+          },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
             "nullable": true
           },
           "isPrimary": {
@@ -79500,7 +79736,7 @@
         },
         "required": [
           "accountName",
-          "accountNumber"
+          "countryCode"
         ]
       },
       "PartyCommunicationAppDto": {
@@ -79751,24 +79987,42 @@
         "properties": {
           "accountName": {
             "type": "string",
-            "description": "Account holder name",
-            "example": "Priya Sharma"
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "object",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR",
+            "nullable": true
           },
           "accountNumber": {
-            "type": "string",
-            "description": "Bank account number",
-            "example": "50100123456789"
-          },
-          "ifscCode": {
             "type": "object",
-            "description": "IFSC code",
+            "description": "Bank account number — required unless an IBAN is given",
+            "example": "50100123456789",
+            "nullable": true
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — its country must be the bank country",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
             "example": "HDFC0001234",
             "nullable": true
           },
-          "upiId": {
+          "swiftCode": {
             "type": "object",
-            "description": "UPI ID",
-            "example": "priya@hdfcbank",
+            "description": "SWIFT / BIC code",
+            "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
@@ -79777,15 +80031,32 @@
             "example": "HDFC Bank",
             "nullable": true
           },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary account for the party"
           },
           "isActive": {
             "type": "boolean",
-            "description": "Whether the account is active"
+            "description": "Whether the account is active",
+            "default": true
           }
-        }
+        },
+        "required": [
+          "accountName",
+          "countryCode"
+        ]
       },
       "UpdatePersonCommunicationDto": {
         "type": "object",
@@ -80256,30 +80527,60 @@
         "properties": {
           "accountName": {
             "type": "string",
-            "description": "Account holder name",
+            "description": "Account holder name, as the bank holds it",
             "example": "Acme Foods Pvt Ltd"
           },
-          "accountNumber": {
+          "countryCode": {
             "type": "string",
-            "description": "Bank account number",
-            "example": "50100123456789"
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
           },
-          "ifscCode": {
+          "currencyCode": {
             "type": "object",
-            "description": "IFSC code",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR",
+            "nullable": true
+          },
+          "accountNumber": {
+            "type": "object",
+            "description": "Bank account number — required unless an IBAN is given",
+            "example": "50100123456789",
+            "nullable": true
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — its country must be the bank country",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
             "example": "HDFC0001234",
             "nullable": true
           },
-          "upiId": {
+          "swiftCode": {
             "type": "object",
-            "description": "UPI ID",
-            "example": "acme@hdfcbank",
+            "description": "SWIFT / BIC code",
+            "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
             "type": "object",
             "description": "Bank name",
             "example": "HDFC Bank",
+            "nullable": true
+          },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
             "nullable": true
           },
           "isPrimary": {
@@ -80294,7 +80595,7 @@
         },
         "required": [
           "accountName",
-          "accountNumber"
+          "countryCode"
         ]
       },
       "CreateCompanyCommunicationDto": {
@@ -80563,24 +80864,42 @@
         "properties": {
           "accountName": {
             "type": "string",
-            "description": "Account holder name",
+            "description": "Account holder name, as the bank holds it",
             "example": "Acme Foods Pvt Ltd"
           },
-          "accountNumber": {
+          "countryCode": {
             "type": "string",
-            "description": "Bank account number",
-            "example": "50100123456789"
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
           },
-          "ifscCode": {
+          "currencyCode": {
             "type": "object",
-            "description": "IFSC code",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR",
+            "nullable": true
+          },
+          "accountNumber": {
+            "type": "object",
+            "description": "Bank account number — required unless an IBAN is given",
+            "example": "50100123456789",
+            "nullable": true
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — its country must be the bank country",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
             "example": "HDFC0001234",
             "nullable": true
           },
-          "upiId": {
+          "swiftCode": {
             "type": "object",
-            "description": "UPI ID",
-            "example": "acme@hdfcbank",
+            "description": "SWIFT / BIC code",
+            "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
@@ -80589,15 +80908,32 @@
             "example": "HDFC Bank",
             "nullable": true
           },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary account for the party"
           },
           "isActive": {
             "type": "boolean",
-            "description": "Whether the account is active"
+            "description": "Whether the account is active",
+            "default": true
           }
-        }
+        },
+        "required": [
+          "accountName",
+          "countryCode"
+        ]
       },
       "UpdateCompanyCommunicationDto": {
         "type": "object",
@@ -80904,6 +81240,220 @@
           "defaultLeadTimeDays"
         ]
       },
+      "CreateOrgSupplierPurchasingOrgDto": {
+        "type": "object",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "description": "Order currency new quotations and POs start in (ISO 4217)",
+            "example": "INR"
+          },
+          "currencyCodes": {
+            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
+            "example": [
+              "INR",
+              "USD"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paymentTermId": {
+            "type": "string",
+            "description": "Published payment term POs to the supplier carry"
+          },
+          "purchaseType": {
+            "type": "string",
+            "description": "The documents purchases from the supplier go through; see select-api/purchase-types",
+            "enum": [
+              "DIRECT_PURCHASE",
+              "DIRECT_RECEIPT",
+              "ORDER_INVOICE_WITH_GOODS",
+              "STANDARD",
+              "ANNOUNCED",
+              "PREPAID",
+              "SELF_INVOICING"
+            ],
+            "example": "STANDARD"
+          },
+          "approvalEnabled": {
+            "type": "boolean",
+            "description": "Whether the supplier's purchases need approval before release"
+          },
+          "approverUserIds": {
+            "description": "Users any one of whom approves; required when approval is on",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approvalThreshold": {
+            "description": "Total from which approval is needed, in the order currency; null or zero means every purchase",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "qualityCheckEnabled": {
+            "type": "boolean",
+            "description": "Whether receipts go through quality check"
+          },
+          "priceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may exceed the ordered price before it is held",
+            "example": 2
+          },
+          "qtyTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice quantity may exceed the received quantity before it is held"
+          },
+          "amountTolerance": {
+            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "orderRelationshipId": {
+            "type": "object",
+            "description": "Order contact (company-person relationship) of the supplier",
+            "nullable": true
+          },
+          "orderEmailCommunicationId": {
+            "type": "object",
+            "description": "The supplier's ORDERING email communication POs go to",
+            "nullable": true
+          },
+          "orderPhoneCommunicationId": {
+            "type": "object",
+            "description": "The supplier's ORDERING phone communication",
+            "nullable": true
+          },
+          "incoterms": {
+            "type": "object",
+            "description": "Incoterms rule (three letters)",
+            "example": "FOB",
+            "nullable": true
+          },
+          "incotermsPlace": {
+            "type": "object",
+            "description": "Named place of the Incoterms rule",
+            "example": "Mumbai",
+            "nullable": true
+          },
+          "minOrderValue": {
+            "description": "Least a PO to the supplier may total, in the order currency",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "confirmationRequired": {
+            "type": "boolean",
+            "description": "Whether the supplier must confirm each PO"
+          },
+          "purchasingBlocked": {
+            "type": "boolean",
+            "description": "Start blocked from purchasing in this purchasing organization",
+            "default": false
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Start active in this purchasing organization",
+            "default": true
+          },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "The purchasing organization of the org to extend the supplier to"
+          }
+        },
+        "required": [
+          "currencyCode",
+          "currencyCodes",
+          "paymentTermId",
+          "purchaseType",
+          "approvalEnabled",
+          "approverUserIds",
+          "qualityCheckEnabled",
+          "priceTolerancePct",
+          "qtyTolerancePct",
+          "amountTolerance",
+          "confirmationRequired",
+          "purchasingOrganizationId"
+        ]
+      },
+      "CreatedSupplierPurchasingOrgResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The supplier's new purchasing organization record"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "CreateOrgSupplierLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "defaultPaymentTermId": {
+            "type": "string",
+            "description": "Payment term for the supplier's invoices that follow no purchase order"
+          },
+          "defaultPaymentMethod": {
+            "type": "string",
+            "description": "How the legal entity pays the supplier",
+            "enum": [
+              "BANK_TRANSFER",
+              "CHEQUE",
+              "CASH",
+              "UPI",
+              "CARD"
+            ],
+            "nullable": true
+          },
+          "partyBankAccountId": {
+            "type": "object",
+            "description": "The supplier's bank account payments go to unless a site names another",
+            "nullable": true
+          },
+          "paymentBlocked": {
+            "type": "boolean",
+            "description": "Hold payments to the supplier from this legal entity",
+            "example": false
+          },
+          "postingBlocked": {
+            "type": "boolean",
+            "description": "Stop posting the supplier's invoices and payments in this legal entity",
+            "example": false
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the supplier is active in this legal entity",
+            "example": true
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "The legal entity of the org to extend the supplier to"
+          }
+        },
+        "required": [
+          "defaultPaymentTermId",
+          "paymentBlocked",
+          "postingBlocked",
+          "isActive",
+          "legalEntityId"
+        ]
+      },
       "UpdateSupplierDto": {
         "type": "object",
         "properties": {
@@ -81184,6 +81734,187 @@
           "state"
         ]
       },
+      "SupplierPurchasingOrgTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierPurchasingOrgResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "OrgSupplierLegalEntityResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The supplier's legal-entity record"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Supplier ID"
+          },
+          "supplierCode": {
+            "type": "string",
+            "description": "Supplier code",
+            "example": "sup-001"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party the supplier represents"
+          },
+          "partyName": {
+            "type": "string",
+            "description": "Display name of the party",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "partyType": {
+            "type": "string",
+            "description": "Type of the party (COMPANY or PERSON)"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "Legal entity the record belongs to"
+          },
+          "defaultPaymentTermId": {
+            "type": "string",
+            "description": "Payment term for the supplier's invoices that follow no purchase order"
+          },
+          "defaultPaymentTermName": {
+            "type": "string",
+            "description": "Name of that payment term"
+          },
+          "defaultPaymentMethod": {
+            "type": "string",
+            "description": "How the legal entity pays the supplier",
+            "enum": [
+              "BANK_TRANSFER",
+              "CHEQUE",
+              "CASH",
+              "UPI",
+              "CARD"
+            ],
+            "nullable": true
+          },
+          "partyBankAccountId": {
+            "type": "object",
+            "description": "The supplier's default pay-to bank account",
+            "nullable": true
+          },
+          "bankAccountName": {
+            "type": "object",
+            "description": "Account name of that bank account",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "object",
+            "description": "Bank of that account",
+            "nullable": true
+          },
+          "paymentBlocked": {
+            "type": "boolean",
+            "description": "Whether payments to the supplier are held in this legal entity"
+          },
+          "postingBlocked": {
+            "type": "boolean",
+            "description": "Whether posting the supplier's invoices is blocked in this legal entity"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the supplier is active in this legal entity"
+          },
+          "supplierIsActive": {
+            "type": "boolean",
+            "description": "Whether the supplier is active in the organization"
+          },
+          "supplierPurchasingBlocked": {
+            "type": "boolean",
+            "description": "Whether buying from the supplier is blocked centrally"
+          },
+          "supplierPostingBlocked": {
+            "type": "boolean",
+            "description": "Whether posting for the supplier is blocked centrally"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "legalEntityName": {
+            "type": "string",
+            "description": "Name of the legal entity",
+            "example": "PVS Pharma Pvt Ltd"
+          }
+        },
+        "required": [
+          "id",
+          "supplierId",
+          "supplierCode",
+          "partyId",
+          "partyName",
+          "partyType",
+          "legalEntityId",
+          "defaultPaymentTermId",
+          "defaultPaymentTermName",
+          "paymentBlocked",
+          "postingBlocked",
+          "isActive",
+          "supplierIsActive",
+          "supplierPurchasingBlocked",
+          "supplierPostingBlocked",
+          "createdAt",
+          "updatedAt",
+          "legalEntityName"
+        ]
+      },
+      "OrgSupplierLegalEntityTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrgSupplierLegalEntityResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
       "SupplierCountsResponseDto": {
         "type": "object",
         "properties": {
@@ -81192,21 +81923,27 @@
             "description": "Inventory items the supplier sells, one row per item and unit",
             "example": 24
           },
-          "quotationCount": {
-            "type": "number",
-            "description": "The supplier's quotations the workspace reads",
-            "example": 5
-          },
           "personCount": {
             "type": "number",
             "description": "People linked to the supplier's party (company suppliers only)",
+            "example": 2
+          },
+          "purchasingOrgCount": {
+            "type": "number",
+            "description": "Purchasing organizations the supplier is extended to",
+            "example": 3
+          },
+          "legalEntityCount": {
+            "type": "number",
+            "description": "Legal entities the supplier is extended to",
             "example": 2
           }
         },
         "required": [
           "itemCount",
-          "quotationCount",
-          "personCount"
+          "personCount",
+          "purchasingOrgCount",
+          "legalEntityCount"
         ]
       },
       "SupplierItemCountsResponseDto": {
@@ -84509,6 +85246,177 @@
           "pricedUomId"
         ]
       },
+      "PartiesSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plain"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "NotSupplierPartiesSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "notSupplier"
+            ],
+            "description": "Only companies or people without a supplier record in the organization"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
       "UomSelectQueryDto": {
         "type": "object",
         "properties": {
@@ -84858,18 +85766,6 @@
           "supplierId"
         ]
       },
-      "CreatedSupplierPurchasingOrgResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The supplier's new purchasing organization record"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      },
       "UpdateSupplierPurchasingOrgDto": {
         "type": "object",
         "properties": {
@@ -85028,33 +85924,6 @@
         },
         "required": [
           "isActive"
-        ]
-      },
-      "SupplierPurchasingOrgTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplierPurchasingOrgResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
         ]
       },
       "AddSupplierItemPriceDto": {

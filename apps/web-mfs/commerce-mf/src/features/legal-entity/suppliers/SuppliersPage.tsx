@@ -13,10 +13,10 @@ import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SupplierBlockIcons } from '@/components/suppliers/SupplierBlockIcons';
 import {
   SUPPLIERS_TABLE_KEY,
   useSetSupplierLegalEntityActive,
+  useSetSupplierLegalEntityPostingBlocked,
   useSupplierLegalEntitiesTable,
 } from '@/hooks/legal-entity/suppliers';
 import { SUPPLIER_PAYMENT_METHOD_LABELS, type SupplierLegalEntity } from '@/schemas/supplier-legal-entities';
@@ -30,6 +30,7 @@ export const SuppliersPage = () => {
   const tableQuery = useSupplierLegalEntitiesTable();
   const extendDialog = useDialog();
   const setActiveMutation = useSetSupplierLegalEntityActive();
+  const setPostingBlockedMutation = useSetSupplierLegalEntityPostingBlocked();
 
   const columns = useMemo<ColumnDef<SupplierLegalEntity>[]>(
     () => [
@@ -68,18 +69,6 @@ export const SuppliersPage = () => {
           ),
       },
       {
-        id: 'blocks',
-        header: 'Blocks',
-        cell: ({ row }) => (
-          <SupplierBlockIcons
-            purchasingBlocked={row.original.supplierPurchasingBlocked}
-            postingBlocked={row.original.postingBlocked || row.original.supplierPostingBlocked}
-            paymentBlocked={row.original.paymentBlocked}
-          />
-        ),
-        enableSorting: false,
-      },
-      {
         accessorKey: 'isActive',
         header: 'Status',
         cell: ({ row }) => (
@@ -91,6 +80,47 @@ export const SuppliersPage = () => {
             }
             onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: row.original.supplierId, isActive })}
             ariaLabel={`Mark ${row.original.partyName} active in this legal entity`}
+          />
+        ),
+      },
+      {
+        accessorKey: 'supplierPurchasingBlocked',
+        header: 'Purchasing',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusSwitch
+            tone="destructive"
+            activeLabel="Blocked"
+            inactiveLabel="Allowed"
+            checked={row.original.supplierPurchasingBlocked}
+            disabled
+            disabledTip="Purchasing is blocked or allowed for the whole organization in Organization → Suppliers"
+            onCheckedChange={() => undefined}
+            ariaLabel={`Purchasing from ${row.original.partyName}, set for the whole organization`}
+          />
+        ),
+      },
+      {
+        accessorKey: 'postingBlocked',
+        header: 'Posting',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusSwitch
+            tone="destructive"
+            activeLabel="Blocked"
+            inactiveLabel="Allowed"
+            checked={row.original.postingBlocked || row.original.supplierPostingBlocked}
+            permission={LE_SUPPLIERS.postingBlock}
+            disabled={row.original.supplierPostingBlocked}
+            disabledTip="Posting is blocked for the whole organization; lift it in Organization → Suppliers"
+            isLoading={
+              setPostingBlockedMutation.isPending &&
+              setPostingBlockedMutation.variables?.supplierId === row.original.supplierId
+            }
+            onCheckedChange={(postingBlocked) =>
+              setPostingBlockedMutation.mutate({ supplierId: row.original.supplierId, postingBlocked })
+            }
+            ariaLabel={`Block posting ${row.original.partyName}'s invoices and payments in this legal entity`}
           />
         ),
       },
@@ -114,7 +144,7 @@ export const SuppliersPage = () => {
         enableHiding: false,
       },
     ],
-    [navigate, setActiveMutation],
+    [navigate, setActiveMutation, setPostingBlockedMutation],
   );
 
   const suppliersTable = useDataTable({

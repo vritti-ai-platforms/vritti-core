@@ -23,12 +23,23 @@ export function ApiSelectSites() {
   );
 }
 
+export function ApiSelectLegalEntities() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Select legal entities',
+      description:
+        "The organization's legal entities by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+    }),
+    ApiResponse({ status: 200, description: 'Legal entity options.' }),
+  );
+}
+
 export function ApiSelectPurchasingOrganizations() {
   return applyDecorators(
     ApiOperation({
       summary: 'Select purchasing organizations',
       description:
-        "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description.",
+        "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
     }),
     ApiResponse({ status: 200, description: 'Purchasing organization options.' }),
   );

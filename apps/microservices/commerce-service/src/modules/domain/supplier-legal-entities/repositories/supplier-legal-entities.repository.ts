@@ -73,6 +73,30 @@ export class SupplierLegalEntitiesDomainRepository extends PrimaryBaseRepository
     });
   }
 
+  // Returns one page of a supplier's records in the legal entities the workspace reads, with their term and account
+  findForSupplierTable(
+    supplierId: string,
+    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+  ): Promise<{ result: SupplierLegalEntityRow[]; count: number }> {
+    return this.findAllAndCount<SupplierLegalEntityRow>({
+      select: rowSelect,
+      joins: rowJoins,
+      where: and(eq(supplierLegalEntities.supplierId, supplierId), options.where),
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
+  // The legal entities a supplier is extended to, every one the workspace reads
+  async findLegalEntityIds(supplierId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: supplierLegalEntities.legalEntityId })
+      .from(supplierLegalEntities)
+      .where(eq(supplierLegalEntities.supplierId, supplierId));
+    return rows.map((row) => row.id);
+  }
+
   // Loads the supplier's record at a legal entity (the request's when none is named) with its joins
   async findRow(supplierId: string, legalEntityId?: string): Promise<SupplierLegalEntityRow | undefined> {
     const { result } = await this.findAllAndCount<SupplierLegalEntityRow>({

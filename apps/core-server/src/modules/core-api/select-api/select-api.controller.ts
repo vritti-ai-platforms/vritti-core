@@ -1,12 +1,26 @@
 import { Controller, Get, Logger, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
-import { SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import {
+  ApiSelectModes,
+  SelectModeQuery,
+  type SelectModeQueryOf,
+  SelectOptionsQueryDto,
+  type SelectQueryResult,
+} from '@vritti/api-sdk/select';
 import { SessionTypeValues } from '@/db/schema';
 import { AppDomainService } from '@/modules/domain/app/services/app.service';
 import { LegalEntityId, OrgId, PurchasingOrgId, SiteId } from '@/security/decorators';
-import { ApiSelectApps, ApiSelectPurchasingOrganizations, ApiSelectSites } from './docs/select-api.docs';
+import {
+  ApiSelectApps,
+  ApiSelectLegalEntities,
+  ApiSelectPurchasingOrganizations,
+  ApiSelectSites,
+} from './docs/select-api.docs';
+import { LEGAL_ENTITY_SELECT_MODES } from './dto/legal-entity-select-query.dto';
+import { PURCHASING_ORGANIZATION_SELECT_MODES } from './dto/purchasing-organization-select-query.dto';
 import { SiteSelectQueryDto } from './dto/site-select-query.dto';
+import { LegalEntitySelectApiService } from './services/legal-entity-select-api.service';
 import { PurchasingOrgSelectApiService } from './services/purchasing-org-select-api.service';
 import { SiteSelectApiService } from './services/site-select-api.service';
 
@@ -20,6 +34,7 @@ export class CoreSelectApiController {
   constructor(
     private readonly appService: AppDomainService,
     private readonly siteSelectApiService: SiteSelectApiService,
+    private readonly legalEntitySelectApiService: LegalEntitySelectApiService,
     private readonly purchasingOrgSelectApiService: PurchasingOrgSelectApiService,
   ) {}
 
@@ -44,16 +59,30 @@ export class CoreSelectApiController {
     return this.siteSelectApiService.findForSelect({ legalEntityId, purchasingOrganizationId }, query);
   }
 
+  // Returns the organization's legal entities as select options, in the request's mode
+  @Get('legal-entities')
+  @ApiSelectLegalEntities()
+  @ApiSelectModes(LEGAL_ENTITY_SELECT_MODES)
+  selectLegalEntities(
+    @SelectModeQuery(LEGAL_ENTITY_SELECT_MODES) query: SelectModeQueryOf<typeof LEGAL_ENTITY_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`GET /select-api/legal-entities — ${query.mode} (search=${query.search ?? 'none'})`);
+    return this.legalEntitySelectApiService.findForSelect(query);
+  }
+
   // Returns the purchasing organizations the session workspace reads for select dropdowns: a site's, those serving a
   // legal entity, else the organization's
   @Get('purchasing-organizations')
   @ApiSelectPurchasingOrganizations()
+  @ApiSelectModes(PURCHASING_ORGANIZATION_SELECT_MODES)
   selectPurchasingOrganizations(
     @LegalEntityId() legalEntityId: string | undefined,
     @SiteId() siteId: string | undefined,
-    @Query() query: SelectOptionsQueryDto,
+    @SelectModeQuery(PURCHASING_ORGANIZATION_SELECT_MODES) query: SelectModeQueryOf<
+      typeof PURCHASING_ORGANIZATION_SELECT_MODES
+    >,
   ): Promise<SelectQueryResult> {
-    this.logger.log(`GET /select-api/purchasing-organizations (search=${query.search ?? 'none'})`);
+    this.logger.log(`GET /select-api/purchasing-organizations — ${query.mode} (search=${query.search ?? 'none'})`);
     return this.purchasingOrgSelectApiService.findForSelect({ legalEntityId, siteId }, query);
   }
 }

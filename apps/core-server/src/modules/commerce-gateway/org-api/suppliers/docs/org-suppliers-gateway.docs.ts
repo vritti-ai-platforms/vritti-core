@@ -1,4 +1,10 @@
 import { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
+import { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
+import { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
+import { OrgSupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-table-response.dto';
+import { CreateOrgSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-org-supplier-purchasing-org.dto';
+import { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
+import { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
 import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
@@ -33,6 +39,41 @@ export function ApiCreateOrgSupplier() {
     ApiBody({ type: CreateSupplierDto }),
     ApiResponse({ status: 201, type: CreatedSupplierResponseDto }),
     ApiResponse({ status: 409, description: 'The party is already a supplier, or the code is taken.' }),
+  );
+}
+
+export function ApiCreateOrgSupplierPurchasingOrg() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Extend a supplier to a purchasing organization',
+      description:
+        "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
+    }),
+    supplierParam,
+    ApiBody({ type: CreateOrgSupplierPurchasingOrgDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierPurchasingOrgResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchasing organization is inactive, or a term is invalid.' }),
+    ApiResponse({ status: 404, description: 'The supplier or purchasing organization was not found.' }),
+    ApiResponse({ status: 409, description: 'The supplier is already extended to the purchasing organization.' }),
+  );
+}
+
+export function ApiCreateOrgSupplierLegalEntity() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Extend a supplier to a legal entity',
+      description:
+        "The organization adds the supplier's invoice and payment data in a legal entity it names — default payment term for invoices without a purchase order, payment method, pay-to account and blocks. The legal entity keeps them from then on.",
+    }),
+    supplierParam,
+    ApiBody({ type: CreateOrgSupplierLegalEntityDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierLegalEntityResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'The legal entity is inactive, or the payment term or account is unusable.',
+    }),
+    ApiResponse({ status: 404, description: 'The supplier or legal entity was not found.' }),
+    ApiResponse({ status: 409, description: 'The supplier is already extended to the legal entity.' }),
   );
 }
 
@@ -164,10 +205,34 @@ export function ApiFindOrgSupplierItemsTable() {
   );
 }
 
+export function ApiFindOrgSupplierPurchasingOrgsTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List the purchasing orgs a supplier is extended to',
+      description:
+        "The supplier's buying terms in each purchasing organization of the org — currency, payment term, purchase type, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
+    }),
+    supplierParam,
+    ApiResponse({ status: 200, type: SupplierPurchasingOrgTableResponseDto }),
+  );
+}
+
+export function ApiFindOrgSupplierLegalEntitiesTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List the legal entities a supplier is extended to',
+      description:
+        "The supplier's invoice and payment data in each legal entity of the org — default payment term, payment method, pay-to account and blocks — with each legal entity's name. Server-stored table state.",
+    }),
+    supplierParam,
+    ApiResponse({ status: 200, type: OrgSupplierLegalEntityTableResponseDto }),
+  );
+}
+
 export function ApiFindOrgSupplierCounts() {
   return applyDecorators(
     ApiOperation({
-      summary: "Count a supplier's items, quotations and people",
+      summary: "Count a supplier's items, people, purchasing orgs and legal entities",
       description: "One count per list tab of the supplier's detail page.",
     }),
     supplierParam,

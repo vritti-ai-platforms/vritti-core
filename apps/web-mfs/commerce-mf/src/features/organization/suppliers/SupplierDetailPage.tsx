@@ -22,7 +22,9 @@ import {
 } from '@/hooks/organization/suppliers';
 import { EditSupplierForm } from './forms/EditSupplierForm';
 import { ItemsTab } from './tabs/items/ItemsTab';
+import { LegalEntitiesTab } from './tabs/legal-entities/LegalEntitiesTab';
 import { OverviewTab } from './tabs/OverviewTab';
+import { PurchasingOrgsTab } from './tabs/purchasing-orgs/PurchasingOrgsTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
@@ -143,6 +145,22 @@ export const SupplierDetailPage = () => {
                 },
               ]
             : []),
+          {
+            value: 'purchasing-orgs',
+            label: 'Purchasing Orgs',
+            count: counts?.purchasingOrgCount,
+            countLoading: countsLoading,
+            permission: ORG_SUPPLIERS.view,
+            content: <PurchasingOrgsTab supplierId={supplier.id} />,
+          },
+          {
+            value: 'legal-entities',
+            label: 'Legal Entities',
+            count: counts?.legalEntityCount,
+            countLoading: countsLoading,
+            permission: ORG_SUPPLIERS.view,
+            content: <LegalEntitiesTab supplierId={supplier.id} partyId={supplier.partyId} />,
+          },
         ]}
       />
 

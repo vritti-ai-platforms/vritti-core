@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, desc, eq, exists, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, exists, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   CONTACTABLE_CHANNELS,
   offeringVariants,
@@ -10,6 +11,7 @@ import {
   type PartyAddress,
   PartyCommunicationChannelValues,
   PartyFunctionTypeValues,
+  type PartyType,
   PartyTypeValues,
   parties,
   partyAddresses,
@@ -81,6 +83,32 @@ export type PersonCounts = PartyCounts & {
 export class PartiesDomainRepository extends PrimaryBaseRepository<typeof parties> {
   constructor(database: PrimaryDatabaseService) {
     super(database, parties);
+  }
+
+  // Companies or people of the organization, by display name
+  findForSelectOptions(page: SelectPageOptions, partyType: PartyType) {
+    return this.findForSelect(this.partySelect(page, partyType, []));
+  }
+
+  // Companies or people with no supplier record yet — the ones Add Supplier can still pick
+  findForNotSupplierSelectOptions(page: SelectPageOptions, partyType: PartyType) {
+    return this.findForSelect(
+      this.partySelect(page, partyType, [
+        notExists(this.db.select({ one: sql`1` }).from(suppliers).where(eq(suppliers.partyId, parties.id))),
+      ]),
+    );
+  }
+
+  // What every party picker lists by: the party's id and display name, of one party type
+  private partySelect(page: SelectPageOptions, partyType: PartyType, conditions: SQL[]) {
+    return {
+      ...page,
+      value: { default: 'id', allowed: { id: parties.id } },
+      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      where: { partyType },
+      conditions,
+      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName } },
+    };
   }
 
   // Whether any supplier references this party (the only FK that restricts party deletion; party_* children cascade).

@@ -66,8 +66,9 @@ export type SupplierDetailRow = SupplierWithParty & {
 
 export type SupplierCounts = {
   itemCount: number;
-  quotationCount: number;
   personCount: number;
+  purchasingOrgCount: number;
+  legalEntityCount: number;
 };
 
 @Injectable()
@@ -136,6 +137,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     const supplies = this.suppliesAnyItem(filters);
     return {
       code: suppliers.code,
+      partyId: suppliers.partyId,
       currencyCode: supplierPurchasingOrgField<string | null>(supplierPurchasingOrgs.currencyCode, suppliers.id),
       currencyCodes: supplierPurchasingOrgField<string[] | null>(supplierPurchasingOrgs.currencyCodes, suppliers.id),
       purchasingBlocked: suppliers.purchasingBlocked,
@@ -263,7 +265,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     };
   }
 
-  // Counts a supplier's items, quotations and its party's people, throwing when it is out of reach
+  // Counts a supplier's items, its party's people and the purchasing orgs and legal entities it is extended to, throwing
+  // when it is out of reach
   async findCountsOrThrow(id: string): Promise<SupplierCounts> {
     const counts = await this.findById<SupplierCounts>(id, { select: this.counts() });
     if (!counts) throw new NotFoundException('Supplier not found.');
@@ -309,12 +312,14 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return rows.length;
   }
 
-  // Counts the rows each of a supplier's list tabs shows: its items, its quotations and the people of its party
+  // Counts the rows each of a supplier's list tabs shows: its items, the people of its party, and its purchasing org and
+  // legal entity records
   private counts() {
     return {
       itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, suppliers.id)),
-      quotationCount: this.db.$count(supplierQuotations, eq(supplierQuotations.supplierId, suppliers.id)),
       personCount: this.db.$count(partyRelationships, eq(partyRelationships.parentPartyId, suppliers.partyId)),
+      purchasingOrgCount: this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.supplierId, suppliers.id)),
+      legalEntityCount: this.db.$count(supplierLegalEntities, eq(supplierLegalEntities.supplierId, suppliers.id)),
     };
   }
 }

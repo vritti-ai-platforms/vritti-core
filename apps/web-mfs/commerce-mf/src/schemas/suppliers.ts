@@ -5,7 +5,7 @@ import type { IdentifierType } from './party-identifiers';
 import type { PartyLicenseType } from './party-licenses';
 
 export const createSupplierSchema = z.object({
-  partyId: z.uuid('Supplier is required'),
+  partyId: z.uuid('Company or person is required'),
   code: zodCodeField({ max: 100 }),
   notes: z.string().max(500, 'Notes must be at most 500 characters'),
   purchasingBlocked: z.boolean(),
@@ -283,8 +283,9 @@ export interface SupplierDetail extends SupplierData {
 // How many rows each tab of a supplier's detail page lists
 export interface SupplierCounts {
   itemCount: number;
-  quotationCount: number;
   personCount: number;
+  purchasingOrgCount: number;
+  legalEntityCount: number;
 }
 
 const PRICE_SOURCES = ['QUOTATION', 'MANUAL'] as const;
@@ -553,6 +554,7 @@ export type SupplierItemPrice = z.infer<typeof supplierItemPriceSchema>;
 // unit (null when it has none there) and the units it sells the item in (null when set up in none)
 export interface SupplierSelectFields {
   code: string;
+  partyId: string;
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
   defaultPaymentTermId: string;
@@ -598,7 +600,7 @@ export type SupplierSelectSort = 'displayName' | 'code';
 
 export type LeSupplierSelectFields = Pick<
   SupplierSelectFields,
-  'code' | 'currencyCode' | 'currencyCodes' | 'paymentTermName' | 'purchasingBlocked' | 'suppliesItem'
+  'code' | 'partyId' | 'currencyCode' | 'currencyCodes' | 'paymentTermName' | 'purchasingBlocked' | 'suppliesItem'
 >;
 
 export type PricedLeSupplierSelectFields = LeSupplierSelectFields &

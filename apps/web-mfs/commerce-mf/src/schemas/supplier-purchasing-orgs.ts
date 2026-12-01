@@ -112,6 +112,18 @@ export interface CreateSupplierPurchasingOrgPayload extends BuyingTermsPayload {
   isActive: boolean;
 }
 
+// A supplier extended to a purchasing org from the organization, which names the purchasing org
+export interface CreateOrgSupplierPurchasingOrgPayload extends BuyingTermsPayload {
+  purchasingOrganizationId: string;
+  purchasingBlocked: boolean;
+  isActive: boolean;
+}
+
+export interface CreateOrgSupplierPurchasingOrgVars {
+  supplierId: string;
+  data: CreateOrgSupplierPurchasingOrgPayload;
+}
+
 export interface UpdateSupplierPurchasingOrgVars {
   supplierId: string;
   data: BuyingTermsPayload;
@@ -192,6 +204,17 @@ export const createSupplierPurchasingOrgSchema = z
 export type BuyingTermsFormData = z.infer<typeof buyingTermsSchema>;
 export type CreateSupplierPurchasingOrgFormData = z.infer<typeof createSupplierPurchasingOrgSchema>;
 
+export const createOrgSupplierPurchasingOrgSchema = z
+  .object({
+    purchasingOrganizationId: z.uuid('Purchasing organization is required'),
+    ...buyingTermsFields,
+    purchasingBlocked: z.boolean(),
+    isActive: z.boolean(),
+  })
+  .superRefine(refineBuyingTerms);
+
+export type CreateOrgSupplierPurchasingOrgFormData = z.infer<typeof createOrgSupplierPurchasingOrgSchema>;
+
 // The buying terms a form holds, as the server takes them: approvers and a threshold only while approval is on, no
 // threshold as none (every purchase order), and amounts in the terms' currency
 export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayload {
@@ -246,3 +269,10 @@ export function buyingTermsFormValues(terms: SupplierPurchasingOrg): BuyingTerms
 export type PurchasingOrganizationSelectSource = 'id' | 'name' | 'code';
 
 export type PurchasingOrganizationSelectSort = 'name' | 'code';
+
+// The purchasing organizations select's modes, matching the server's: notExtendedForSupplier leaves out those a supplier
+// is already extended to
+export const PurchasingOrganizationPickerModeValues = {
+  PLAIN: 'plain',
+  NOT_EXTENDED_FOR_SUPPLIER: 'notExtendedForSupplier',
+} as const;

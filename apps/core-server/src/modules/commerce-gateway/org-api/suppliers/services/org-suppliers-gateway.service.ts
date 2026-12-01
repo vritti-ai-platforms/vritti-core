@@ -1,4 +1,12 @@
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
+import type { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
+import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
+import type { OrgSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-response.dto';
+import type { OrgSupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-table-response.dto';
+import type { CreateOrgSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-org-supplier-purchasing-org.dto';
+import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
+import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
+import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
 import type { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import type { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
@@ -12,10 +20,24 @@ import type { SupplierItemResponseDto } from '@commerce/suppliers/dto/response/s
 import type { SupplierItemTableResponseDto } from '@commerce/suppliers/dto/response/supplier-item-table-response.dto';
 import type { SupplierResponseDto } from '@commerce/suppliers/dto/response/supplier-response.dto';
 import type { SupplierTableResponseDto } from '@commerce/suppliers/dto/response/supplier-table-response.dto';
+import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
+import { PurchasingOrganizationDomainService } from '@domain/purchasing-organization/services/purchasing-organization.service';
+import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
+import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OwnerNameService } from '@/owner-names/owner-name.service';
+
+type UnnamedLegalEntityRecord = Omit<OrgSupplierLegalEntityResponseDto, 'legalEntityName'> & {
+  purchasingOrganizationIds: string[];
+};
+
+type UnnamedPurchasingOrgRecord = Omit<
+  SupplierPurchasingOrgResponseDto,
+  'approverNames' | 'purchasingOrganizationName'
+>;
 
 @Injectable()
 export class OrgSuppliersGatewayService {
@@ -24,6 +46,10 @@ export class OrgSuppliersGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
+    private readonly ownerNames: OwnerNameService,
+    private readonly userService: UserDomainService,
+    private readonly purchasingOrganizationService: PurchasingOrganizationDomainService,
+    private readonly legalEntityService: LegalEntityDomainService,
   ) {}
 
   // Creates a supplier of the organization
@@ -36,6 +62,49 @@ export class OrgSuppliersGatewayService {
   addItem(supplierId: string, dto: AddOrgSupplierItemDto): Promise<CreateResponseDto<SupplierItemResponseDto>> {
     this.logger.log(`org.suppliers.items.add — supplierId: ${supplierId}, item: ${dto.inventoryItemId}`);
     return this.nats.send('commerce', 'org.suppliers.items.add', { ...dto, supplierId });
+  }
+
+  // Extends a supplier to an active purchasing organization of the org with its buying terms there
+  async createPurchasingOrg(
+    supplierId: string,
+    dto: CreateOrgSupplierPurchasingOrgDto,
+    orgId: string,
+  ): Promise<CreateResponseDto<CreatedSupplierPurchasingOrgResponseDto>> {
+    this.logger.log(
+      `org.suppliers.purchasingOrgs.create — supplierId: ${supplierId}, purchasingOrganizationId: ${dto.purchasingOrganizationId}`,
+    );
+    const purchasingOrganization = await this.purchasingOrganizationService.findById(dto.purchasingOrganizationId);
+    if (purchasingOrganization.organizationId !== orgId) {
+      throw new NotFoundException('Purchasing organization not found.');
+    }
+    if (!purchasingOrganization.isActive) {
+      throw new BadRequestException({
+        label: 'Purchasing Org Inactive',
+        detail: `"${purchasingOrganization.name}" is inactive; activate it before extending suppliers to it.`,
+        errors: [{ field: 'purchasingOrganizationId', message: 'Inactive' }],
+      });
+    }
+    return this.nats.send('commerce', 'org.suppliers.purchasingOrgs.create', { ...dto, supplierId });
+  }
+
+  // Extends a supplier to an active legal entity of the org with its invoice and payment data there
+  async createLegalEntity(
+    supplierId: string,
+    dto: CreateOrgSupplierLegalEntityDto,
+    orgId: string,
+  ): Promise<CreateResponseDto<CreatedSupplierLegalEntityResponseDto>> {
+    this.logger.log(
+      `org.suppliers.legalEntities.create — supplierId: ${supplierId}, legalEntityId: ${dto.legalEntityId}`,
+    );
+    const legalEntity = await this.legalEntityService.findInOrgOrThrow(orgId, dto.legalEntityId);
+    if (!legalEntity.isActive) {
+      throw new BadRequestException({
+        label: 'Legal Entity Inactive',
+        detail: `"${legalEntity.name}" is inactive; activate it before extending suppliers to it.`,
+        errors: [{ field: 'legalEntityId', message: 'Inactive' }],
+      });
+    }
+    return this.nats.send('commerce', 'org.suppliers.legalEntities.create', { ...dto, supplierId });
   }
 
   // Updates a supplier's code or notes
@@ -121,12 +190,46 @@ export class OrgSuppliersGatewayService {
     return { result, count, state, activeViewId };
   }
 
+  // The purchasing orgs a supplier is extended to, with its buying terms in each, each purchasing org and approver named
+  async findPurchasingOrgsTable(
+    supplierId: string,
+    userId: string,
+    orgId: string,
+  ): Promise<SupplierPurchasingOrgTableResponseDto> {
+    this.logger.log(`org.suppliers.purchasingOrgs.table — supplierId: ${supplierId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-org-supplier-${supplierId}-purchasing-orgs`,
+    );
+    const { result, count } = await this.nats.send<{ result: UnnamedPurchasingOrgRecord[]; count: number }>(
+      'commerce',
+      'org.suppliers.purchasingOrgs.table',
+      { supplierId, ...state },
+    );
+    const [named, names] = await Promise.all([
+      this.ownerNames.withPurchasingOrgNames(orgId, result),
+      this.userService.findNamesByIds(
+        orgId,
+        result.flatMap((row) => row.approverUserIds),
+      ),
+    ]);
+    return {
+      result: named.map((row) => ({
+        ...row,
+        approverNames: row.approverUserIds.flatMap((id) => names.get(id) ?? []),
+      })),
+      count,
+      state,
+      activeViewId,
+    };
+  }
+
   // Returns a supplier's items with the caller's stored table state
   async findItemsTable(supplierId: string, userId: string): Promise<SupplierItemTableResponseDto> {
     this.logger.log(`org.suppliers.items.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-supplier-${supplierId}-items`,
+      `commerce-org-supplier-${supplierId}-items`,
     );
     const { result, count } = await this.nats.send<{ result: SupplierItemResponseDto[]; count: number }>(
       'commerce',
@@ -136,7 +239,32 @@ export class OrgSuppliersGatewayService {
     return { result, count, state, activeViewId };
   }
 
-  // Counts a supplier's items, quotations and people
+  // The legal entities a supplier is extended to, with its invoice and payment data in each, each legal entity named
+  async findLegalEntitiesTable(
+    supplierId: string,
+    userId: string,
+    orgId: string,
+  ): Promise<OrgSupplierLegalEntityTableResponseDto> {
+    this.logger.log(`org.suppliers.legalEntities.table — supplierId: ${supplierId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-org-supplier-${supplierId}-legal-entities`,
+    );
+    const { result, count } = await this.nats.send<{ result: UnnamedLegalEntityRecord[]; count: number }>(
+      'commerce',
+      'org.suppliers.legalEntities.table',
+      { supplierId, ...state },
+    );
+    const named = await this.ownerNames.withLegalEntityNames(orgId, result);
+    return {
+      result: named.map(({ purchasingOrganizationIds: _purchasingOrganizationIds, ...row }) => row),
+      count,
+      state,
+      activeViewId,
+    };
+  }
+
+  // Counts a supplier's items, people, purchasing orgs and legal entities
   findCounts(id: string): Promise<SupplierCountsResponseDto> {
     this.logger.log(`org.suppliers.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'org.suppliers.findCounts', { id });

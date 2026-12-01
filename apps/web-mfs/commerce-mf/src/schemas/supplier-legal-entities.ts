@@ -54,6 +54,11 @@ export interface SupplierLegalEntity {
 
 export type SupplierLegalEntitiesTableResponse = TableResponse<SupplierLegalEntity>;
 
+// A supplier's record in one legal entity as the organization reads it, named by its legal entity
+export type OrgSupplierLegalEntity = Omit<SupplierLegalEntity, 'purchasingOrganizations'> & { legalEntityName: string };
+
+export type OrgSupplierLegalEntitiesTableResponse = TableResponse<OrgSupplierLegalEntity>;
+
 // What extending a supplier to the legal entity returns
 export interface CreatedSupplierLegalEntity {
   id: string;
@@ -96,6 +101,16 @@ export interface SetSupplierLegalEntityPostingBlockedVars {
   postingBlocked: boolean;
 }
 
+// A supplier extended to a legal entity from the organization, which names the legal entity
+export interface CreateOrgSupplierLegalEntityPayload extends Omit<CreateSupplierLegalEntityPayload, 'supplierId'> {
+  legalEntityId: string;
+}
+
+export interface CreateOrgSupplierLegalEntityVars {
+  supplierId: string;
+  data: CreateOrgSupplierLegalEntityPayload;
+}
+
 const legalEntityFields = {
   defaultPaymentTermId: z.uuid('Default payment term is required'),
   defaultPaymentMethod: z.enum(SupplierPaymentMethodValues).optional(),
@@ -114,3 +129,24 @@ export const createSupplierLegalEntitySchema = z.object({
 
 export type UpdateSupplierLegalEntityFormData = z.infer<typeof updateSupplierLegalEntitySchema>;
 export type CreateSupplierLegalEntityFormData = z.infer<typeof createSupplierLegalEntitySchema>;
+
+export const createOrgSupplierLegalEntitySchema = z.object({
+  legalEntityId: z.uuid('Legal entity is required'),
+  ...legalEntityFields,
+  paymentBlocked: z.boolean(),
+  postingBlocked: z.boolean(),
+  isActive: z.boolean(),
+});
+
+export type CreateOrgSupplierLegalEntityFormData = z.infer<typeof createOrgSupplierLegalEntitySchema>;
+
+export type LegalEntitySelectSource = 'id' | 'name' | 'code';
+
+export type LegalEntitySelectSort = 'name' | 'code';
+
+// The legal entities select's modes, matching the server's: notExtendedForSupplier leaves out those a supplier is
+// already extended to
+export const LegalEntityPickerModeValues = {
+  PLAIN: 'plain',
+  NOT_EXTENDED_FOR_SUPPLIER: 'notExtendedForSupplier',
+} as const;

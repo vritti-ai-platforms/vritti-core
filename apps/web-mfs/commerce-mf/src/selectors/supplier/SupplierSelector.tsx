@@ -13,7 +13,7 @@ import {
   SupplierPriceOptionRow,
 } from './SupplierPriceOptionRow';
 
-const ADDITIONAL_KEYS = 'currencyCode,currencyCodes,paymentTermName,purchasingBlocked' as const;
+const ADDITIONAL_KEYS = 'partyId,currencyCode,currencyCodes,paymentTermName,purchasingBlocked' as const;
 
 const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const;
 

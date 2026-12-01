@@ -6,6 +6,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   parties,
+  partyBankAccounts,
   paymentTerms,
   type Supplier,
   type SupplierLegalEntity,
@@ -42,22 +43,44 @@ export class SupplierLegalEntitiesDomainService {
     },
   };
 
+  // A supplier's records across the organization's legal entities: the legal entity itself is filtered by id (its name
+  // lives in core), the invoice data by its own columns
+  private static readonly SUPPLIER_SEARCH_FIELD_MAP: FieldMap = {
+    defaultPaymentTermName: { column: paymentTerms.name, type: 'string' },
+    bankAccountName: { column: partyBankAccounts.accountName, type: 'string' },
+  };
+
+  private static readonly SUPPLIER_FILTER_FIELD_MAP: FieldMap = {
+    legalEntityId: { column: supplierLegalEntities.legalEntityId, type: 'string' },
+    defaultPaymentTermId: { column: supplierLegalEntities.defaultPaymentTermId, type: 'string' },
+    defaultPaymentTermName: { column: paymentTerms.name, type: 'string' },
+    defaultPaymentMethod: { column: supplierLegalEntities.defaultPaymentMethod, type: 'string' },
+    paymentBlocked: { column: supplierLegalEntities.paymentBlocked, type: 'boolean' },
+    postingBlocked: { column: supplierLegalEntities.postingBlocked, type: 'boolean' },
+    isActive: { column: supplierLegalEntities.isActive, type: 'boolean' },
+  };
+
   constructor(private readonly repository: SupplierLegalEntitiesDomainRepository) {}
 
-  // Extends a supplier of the organization to the request's legal entity with its invoice and payment data
-  async create(dto: CreateSupplierLegalEntityDto): Promise<CreateResponseDto<{ id: string; supplierId: string }>> {
+  // Extends a supplier of the organization with its invoice and payment data to the request's legal entity — or, from
+  // the organization workspace, to the legal entity it names
+  async create(
+    dto: CreateSupplierLegalEntityDto,
+    legalEntityId?: string,
+  ): Promise<CreateResponseDto<{ id: string; supplierId: string }>> {
     const supplier = await this.findSupplierOrThrow(dto.supplierId);
-    if (await this.repository.findBySupplier(dto.supplierId)) {
+    if (await this.repository.findBySupplier(dto.supplierId, legalEntityId)) {
       throw new ConflictException({
         label: 'Already Extended',
         detail: 'The supplier is already extended to this legal entity.',
-        errors: [{ field: 'supplierId', message: 'Already extended' }],
+        errors: [{ field: legalEntityId ? 'legalEntityId' : 'supplierId', message: 'Already extended' }],
       });
     }
     await this.assertPaymentTermUsable(dto.defaultPaymentTermId);
     await this.assertBankAccountUsable(dto.partyBankAccountId, supplier.partyId);
     const entity = await this.repository.create({
       supplierId: dto.supplierId,
+      ...(legalEntityId ? { legalEntityId } : {}),
       defaultPaymentTermId: dto.defaultPaymentTermId,
       defaultPaymentMethod: dto.defaultPaymentMethod ?? null,
       partyBankAccountId: dto.partyBankAccountId ?? null,
@@ -68,7 +91,9 @@ export class SupplierLegalEntitiesDomainService {
     this.logger.log(`Extended supplier ${supplier.code} to legal entity ${entity.legalEntityId}`);
     return {
       success: true,
-      message: `Supplier "${supplier.code}" extended to this legal entity.`,
+      message: legalEntityId
+        ? `Supplier "${supplier.code}" extended to the legal entity.`
+        : `Supplier "${supplier.code}" extended to this legal entity.`,
       data: { id: entity.id, supplierId: entity.supplierId },
     };
   }
@@ -130,6 +155,34 @@ export class SupplierLegalEntitiesDomainService {
       offset,
     });
     return { result: result.map(SupplierLegalEntityDto.from), count };
+  }
+
+  // Returns one page of a supplier's records in the legal entities the workspace reads — every one of them in the
+  // organization workspace — oldest extension first unless sorted
+  async findForSupplierTable(
+    supplierId: string,
+    state: TableState,
+  ): Promise<{ result: SupplierLegalEntityDto[]; count: number }> {
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, {
+      ...SupplierLegalEntitiesDomainService.SUPPLIER_SEARCH_FIELD_MAP,
+      ...SupplierLegalEntitiesDomainService.SUPPLIER_FILTER_FIELD_MAP,
+    });
+    const { result, count } = await this.repository.findForSupplierTable(supplierId, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, SupplierLegalEntitiesDomainService.SUPPLIER_FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, SupplierLegalEntitiesDomainService.SUPPLIER_SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [asc(supplierLegalEntities.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierLegalEntityDto.from), count };
+  }
+
+  // Returns the ids of the legal entities a supplier is extended to, whatever any table shows
+  findLegalEntityIds(supplierId: string): Promise<string[]> {
+    return this.repository.findLegalEntityIds(supplierId);
   }
 
   // Returns the supplier's record at a legal entity, or undefined when it is not extended there

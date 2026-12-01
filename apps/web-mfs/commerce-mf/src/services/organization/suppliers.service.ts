@@ -1,6 +1,16 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
+  CreatedSupplierLegalEntity,
+  CreateOrgSupplierLegalEntityVars,
+  OrgSupplierLegalEntitiesTableResponse,
+} from '@/schemas/supplier-legal-entities';
+import type {
+  CreatedSupplierPurchasingOrg,
+  CreateOrgSupplierPurchasingOrgVars,
+  SupplierPurchasingOrgsTableResponse,
+} from '@/schemas/supplier-purchasing-orgs';
+import type {
   AddSupplierItemPayload,
   BulkSetSupplierActiveVars,
   BulkSetSupplierItemDefaultLeadTimePayload,
@@ -33,7 +43,7 @@ export function getSupplier(id: string): Promise<SupplierDetail> {
   return axios.get<SupplierDetail>(`${BASE}/${id}`).then((r) => r.data);
 }
 
-// Fetches how many items, quotations and people a supplier has, one per tab
+// Fetches how many items, people, purchasing orgs and legal entities a supplier has, one per tab
 export function getSupplierCounts(id: string): Promise<SupplierCounts> {
   return axios.get<SupplierCounts>(`${BASE}/${id}/counts`).then((r) => r.data);
 }
@@ -41,6 +51,26 @@ export function getSupplierCounts(id: string): Promise<SupplierCounts> {
 // Creates a supplier of the organization
 export function createSupplier(data: CreateSupplierPayload): Promise<CreateResponse<CreatedSupplier>> {
   return axios.post<CreateResponse<CreatedSupplier>>(BASE, data).then((r) => r.data);
+}
+
+// Extends a supplier to a purchasing organization of the org with its buying terms there
+export function createSupplierPurchasingOrg({
+  supplierId,
+  data,
+}: CreateOrgSupplierPurchasingOrgVars): Promise<CreateResponse<CreatedSupplierPurchasingOrg>> {
+  return axios
+    .post<CreateResponse<CreatedSupplierPurchasingOrg>>(`${BASE}/${supplierId}/purchasing-orgs`, data)
+    .then((r) => r.data);
+}
+
+// Extends a supplier to a legal entity of the org with its invoice and payment data there
+export function createSupplierLegalEntity({
+  supplierId,
+  data,
+}: CreateOrgSupplierLegalEntityVars): Promise<CreateResponse<CreatedSupplierLegalEntity>> {
+  return axios
+    .post<CreateResponse<CreatedSupplierLegalEntity>>(`${BASE}/${supplierId}/legal-entities`, data)
+    .then((r) => r.data);
 }
 
 // Updates a supplier's code and notes
@@ -82,6 +112,20 @@ export function deleteSupplier(id: string): Promise<SuccessResponse> {
 // Fetches a supplier's items for the data table
 export function getSupplierItemsTable(supplierId: string): Promise<SupplierItemsTableResponse> {
   return axios.get<SupplierItemsTableResponse>(`${BASE}/${supplierId}/items/table`).then((r) => r.data);
+}
+
+// Fetches the legal entities a supplier is extended to, with its invoice and payment data in each
+export function getSupplierLegalEntitiesTable(supplierId: string): Promise<OrgSupplierLegalEntitiesTableResponse> {
+  return axios
+    .get<OrgSupplierLegalEntitiesTableResponse>(`${BASE}/${supplierId}/legal-entities/table`)
+    .then((r) => r.data);
+}
+
+// Fetches the purchasing orgs a supplier is extended to, with its buying terms in each
+export function getSupplierPurchasingOrgsTable(supplierId: string): Promise<SupplierPurchasingOrgsTableResponse> {
+  return axios
+    .get<SupplierPurchasingOrgsTableResponse>(`${BASE}/${supplierId}/purchasing-orgs/table`)
+    .then((r) => r.data);
 }
 
 // Adds an item the supplier sells

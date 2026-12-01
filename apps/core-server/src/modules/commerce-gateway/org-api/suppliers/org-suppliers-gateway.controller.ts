@@ -1,4 +1,10 @@
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
+import { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
+import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
+import type { OrgSupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-table-response.dto';
+import { CreateOrgSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-org-supplier-purchasing-org.dto';
+import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
+import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
 import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
@@ -34,18 +40,23 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import {
   ApiAddOrgSupplierItem,
   ApiBulkSetOrgSupplierActive,
   ApiBulkSetOrgSupplierItemDefaultLeadTime,
   ApiBulkSetOrgSupplierItemMinOrder,
   ApiCreateOrgSupplier,
+  ApiCreateOrgSupplierLegalEntity,
+  ApiCreateOrgSupplierPurchasingOrg,
   ApiDeleteOrgSupplier,
   ApiFindOrgSupplierById,
   ApiFindOrgSupplierCounts,
   ApiFindOrgSupplierItemById,
   ApiFindOrgSupplierItemCounts,
   ApiFindOrgSupplierItemsTable,
+  ApiFindOrgSupplierLegalEntitiesTable,
+  ApiFindOrgSupplierPurchasingOrgsTable,
   ApiFindOrgSuppliersTable,
   ApiSetOrgSupplierActive,
   ApiSetOrgSupplierPostingBlocked,
@@ -87,6 +98,34 @@ export class OrgSuppliersGatewayController {
   ): Promise<CreateResponseDto<SupplierItemResponseDto>> {
     this.logger.log(`POST /commerce-api/org/suppliers/${supplierId}/items`);
     return this.service.addItem(supplierId, dto);
+  }
+
+  // Extends a supplier to a purchasing organization of the org with its buying terms there
+  @Post(':id/purchasing-orgs')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.add)
+  @ApiCreateOrgSupplierPurchasingOrg()
+  createPurchasingOrg(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Body() dto: CreateOrgSupplierPurchasingOrgDto,
+    @OrgId() orgId: string,
+  ): Promise<CreateResponseDto<CreatedSupplierPurchasingOrgResponseDto>> {
+    this.logger.log(`POST /commerce-api/org/suppliers/${supplierId}/purchasing-orgs`);
+    return this.service.createPurchasingOrg(supplierId, dto, orgId);
+  }
+
+  // Extends a supplier to a legal entity of the org with its invoice and payment data there
+  @Post(':id/legal-entities')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.add)
+  @ApiCreateOrgSupplierLegalEntity()
+  createLegalEntity(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Body() dto: CreateOrgSupplierLegalEntityDto,
+    @OrgId() orgId: string,
+  ): Promise<CreateResponseDto<CreatedSupplierLegalEntityResponseDto>> {
+    this.logger.log(`POST /commerce-api/org/suppliers/${supplierId}/legal-entities`);
+    return this.service.createLegalEntity(supplierId, dto, orgId);
   }
 
   // Updates a supplier's code or notes
@@ -222,7 +261,34 @@ export class OrgSuppliersGatewayController {
     return this.service.findItemsTable(supplierId, userId);
   }
 
-  // Counts a supplier's items, quotations and people, one per tab of its detail page
+  // Returns the purchasing orgs a supplier is extended to, with its buying terms in each, with server-stored state
+  @Get(':id/purchasing-orgs/table')
+  @RequirePermission(ORG_SUPPLIERS.view)
+  @ApiFindOrgSupplierPurchasingOrgsTable()
+  getPurchasingOrgsTable(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @UserId() userId: string,
+    @OrgId() orgId: string,
+  ): Promise<SupplierPurchasingOrgTableResponseDto> {
+    this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/purchasing-orgs/table`);
+    return this.service.findPurchasingOrgsTable(supplierId, userId, orgId);
+  }
+
+  // Returns the legal entities a supplier is extended to, with its invoice and payment data in each, with server-stored
+  // state
+  @Get(':id/legal-entities/table')
+  @RequirePermission(ORG_SUPPLIERS.view)
+  @ApiFindOrgSupplierLegalEntitiesTable()
+  getLegalEntitiesTable(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @UserId() userId: string,
+    @OrgId() orgId: string,
+  ): Promise<OrgSupplierLegalEntityTableResponseDto> {
+    this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/legal-entities/table`);
+    return this.service.findLegalEntitiesTable(supplierId, userId, orgId);
+  }
+
+  // Counts a supplier's items, people, purchasing orgs and legal entities, one per tab of its detail page
   @Get(':id/counts')
   @RequirePermission(ORG_SUPPLIERS.view)
   @ApiFindOrgSupplierCounts()

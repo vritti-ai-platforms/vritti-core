@@ -4,6 +4,7 @@ import type {
   PurchaseQuotationPath,
   PurchaseSupplierFilter,
   PurchaseSupplierSelector,
+  ReceivingPermissions,
   UseAddPurchaseAllocation,
   UseAddPurchaseAllocationsFromQuotation,
   UseAddPurchaseItem,
@@ -174,7 +175,7 @@ export interface PurchasesBinding {
 // What a site receives against released purchase items: goods received directly, goods that come with their invoice,
 // and a supplier invoice for what was received
 export interface ReceivingBinding {
-  permissions: PurchasePermissions & { receive: string; invoice: string };
+  permissions: ReceivingPermissions;
   spansSites: boolean;
   SupplierSelector: PurchaseSupplierSelector;
   SupplierFilter: PurchaseSupplierFilter;

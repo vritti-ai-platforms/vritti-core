@@ -82,6 +82,13 @@ export interface PurchasePermissions {
   quotations: { view: string; add: string };
 }
 
+// What a site needs to receive released items and enter their invoices
+export interface ReceivingPermissions {
+  view: string;
+  receive: string;
+  invoice: string;
+}
+
 // The quotation a purchase links to, as far as the Quotations feature needs it to open the quotation
 export interface PurchaseQuotationLink {
   supplierId: string;

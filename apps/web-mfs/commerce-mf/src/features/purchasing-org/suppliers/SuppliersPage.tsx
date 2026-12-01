@@ -11,10 +11,10 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SupplierBlockIcons } from '@/components/suppliers/SupplierBlockIcons';
 import {
   PO_SUPPLIERS_TABLE_KEY,
   useSetSupplierPurchasingOrgActive,
+  useSetSupplierPurchasingOrgBlocked,
   useSupplierPurchasingOrgsTable,
 } from '@/hooks/purchasing-org/suppliers';
 import type { SupplierPurchasingOrg } from '@/schemas/supplier-purchasing-orgs';
@@ -27,6 +27,7 @@ export const SuppliersPage = () => {
   const tableQuery = useSupplierPurchasingOrgsTable();
   const extendDialog = useDialog();
   const setActiveMutation = useSetSupplierPurchasingOrgActive();
+  const setBlockedMutation = useSetSupplierPurchasingOrgBlocked();
 
   const columns = useMemo<ColumnDef<SupplierPurchasingOrg>[]>(
     () => [
@@ -45,16 +46,6 @@ export const SuppliersPage = () => {
         cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
       },
       {
-        id: 'blocks',
-        header: 'Blocks',
-        enableSorting: false,
-        cell: ({ row }) => (
-          <SupplierBlockIcons
-            purchasingBlocked={row.original.purchasingBlocked || row.original.supplierPurchasingBlocked}
-          />
-        ),
-      },
-      {
         accessorKey: 'isActive',
         header: 'Status',
         cell: ({ row }) => (
@@ -66,6 +57,29 @@ export const SuppliersPage = () => {
             }
             onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: row.original.supplierId, isActive })}
             ariaLabel={`Mark ${row.original.partyName} active in this purchasing organization`}
+          />
+        ),
+      },
+      {
+        accessorKey: 'purchasingBlocked',
+        header: 'Purchasing',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusSwitch
+            tone="destructive"
+            activeLabel="Blocked"
+            inactiveLabel="Allowed"
+            checked={row.original.purchasingBlocked || row.original.supplierPurchasingBlocked}
+            permission={PO_SUPPLIERS.purchasingBlock}
+            disabled={row.original.supplierPurchasingBlocked}
+            disabledTip="Purchasing is blocked for the whole organization; lift it in Organization → Suppliers"
+            isLoading={
+              setBlockedMutation.isPending && setBlockedMutation.variables?.supplierId === row.original.supplierId
+            }
+            onCheckedChange={(purchasingBlocked) =>
+              setBlockedMutation.mutate({ supplierId: row.original.supplierId, purchasingBlocked })
+            }
+            ariaLabel={`Block purchasing from ${row.original.partyName} in this purchasing organization`}
           />
         ),
       },
@@ -89,7 +103,7 @@ export const SuppliersPage = () => {
         ),
       },
     ],
-    [navigate, setActiveMutation],
+    [navigate, setActiveMutation, setBlockedMutation],
   );
 
   const suppliersTable = useDataTable({
