@@ -3,13 +3,12 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
-import { partyBankAccounts } from '@/db/schema';
+import { type NewPartyBankAccount, partyBankAccounts } from '@/db/schema';
 import { PartyBankAccountDto } from '../dto/entity/party-bank-account.dto';
-import type { CreateCompanyBankAccountDto } from '../dto/request/create-company-bank-account.dto';
-import type { UpdateCompanyBankAccountDto } from '../dto/request/update-company-bank-account.dto';
+import type { PartyBankAccountFieldsDto } from '../dto/request/party-bank-account-fields.dto';
 import { PartyBankAccountsDomainRepository } from '../repositories/party-bank-accounts.repository';
 
 @Injectable()
@@ -18,9 +17,14 @@ export class PartyBankAccountsDomainService {
 
   private static readonly FIELD_MAP: FieldMap = {
     accountName: { column: partyBankAccounts.accountName, type: 'string' },
+    countryCode: { column: partyBankAccounts.countryCode, type: 'string' },
+    currencyCode: { column: partyBankAccounts.currencyCode, type: 'string' },
     accountNumber: { column: partyBankAccounts.accountNumber, type: 'string' },
+    iban: { column: partyBankAccounts.iban, type: 'string' },
+    bankCode: { column: partyBankAccounts.bankCode, type: 'string' },
+    swiftCode: { column: partyBankAccounts.swiftCode, type: 'string' },
     bankName: { column: partyBankAccounts.bankName, type: 'string' },
-    ifscCode: { column: partyBankAccounts.ifscCode, type: 'string' },
+    branchName: { column: partyBankAccounts.branchName, type: 'string' },
     upiId: { column: partyBankAccounts.upiId, type: 'string' },
     isPrimary: { column: partyBankAccounts.isPrimary, type: 'boolean' },
     isActive: { column: partyBankAccounts.isActive, type: 'boolean' },
@@ -32,20 +36,12 @@ export class PartyBankAccountsDomainService {
   ) {}
 
   // Creates a bank account for a party, clearing any existing primary when this one is primary
-  async create(
-    partyId: string,
-    data: Omit<CreateCompanyBankAccountDto, 'companyId'>,
-  ): Promise<CreateResponseDto<PartyBankAccountDto>> {
+  async create(partyId: string, data: PartyBankAccountFieldsDto): Promise<CreateResponseDto<PartyBankAccountDto>> {
     const partyExists = await this.repository.partyExists(partyId);
     if (!partyExists) throw new NotFoundException('Party not found.');
 
-    const existing = await this.repository.findByPartyAndAccountNumber(partyId, data.accountNumber);
-    if (existing) {
-      throw new ConflictException({
-        label: 'Account Exists',
-        detail: 'A bank account with this number is already on record for this company.',
-      });
-    }
+    const fields = this.toFields(data);
+    await this.assertNotOnRecord(partyId, fields);
 
     const isPrimary = data.isPrimary ?? false;
     const isActive = data.isActive ?? true;
@@ -60,58 +56,40 @@ export class PartyBankAccountsDomainService {
       if (isPrimary) {
         await this.repository.clearPrimaryForParty(partyId);
       }
-      return this.repository.create({
-        partyId,
-        accountName: data.accountName,
-        accountNumber: data.accountNumber,
-        ifscCode: data.ifscCode,
-        upiId: data.upiId,
-        bankName: data.bankName,
-        isPrimary,
-        isActive,
-      });
+      return this.repository.create({ partyId, ...fields, isPrimary, isActive });
     });
 
     this.logger.log(`Created bank account "${data.accountName}" for party ${partyId}`);
     return { success: true, message: 'Bank account added successfully.', data: PartyBankAccountDto.from(entity) };
   }
 
-  // Updates a bank account, enforcing at most one primary per party via clear-then-set
-  async update(id: string, data: Omit<UpdateCompanyBankAccountDto, 'id'>): Promise<SuccessResponseDto> {
+  // Replaces a bank account's details, enforcing at most one primary per party via clear-then-set
+  async update(id: string, data: PartyBankAccountFieldsDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Bank account not found.');
 
-    if (data.accountNumber !== undefined && data.accountNumber !== existing.accountNumber) {
-      const duplicate = await this.repository.findByPartyAndAccountNumber(existing.partyId, data.accountNumber);
-      if (duplicate && duplicate.id !== id) {
-        throw new ConflictException({
-          label: 'Account Exists',
-          detail: 'A bank account with this number is already on record for this company.',
-        });
-      }
-    }
+    const fields = this.toFields(data);
+    await this.assertNotOnRecord(existing.partyId, fields, id);
 
     // A primary account must stay active — blocks retiring the current primary payee or promoting an inactive account
-    const nextPrimary = data.isPrimary ?? existing.isPrimary;
-    const nextActive = data.isActive ?? existing.isActive;
-    if (nextPrimary && !nextActive) {
+    const isPrimary = data.isPrimary ?? existing.isPrimary;
+    const isActive = data.isActive ?? existing.isActive;
+    if (isPrimary && !isActive) {
       throw new ConflictException({
         label: 'Primary In Use',
         detail: 'The primary account must stay active. Set another account as primary before retiring this one.',
       });
     }
 
-    if (Object.keys(data).length > 0) {
-      await this.database.runInTransaction(async () => {
-        if (data.isPrimary === true) {
-          await this.repository.clearPrimaryForParty(existing.partyId, id);
-        }
-        await this.repository.update(id, data);
-      });
-    }
+    await this.database.runInTransaction(async () => {
+      if (isPrimary && !existing.isPrimary) {
+        await this.repository.clearPrimaryForParty(existing.partyId, id);
+      }
+      await this.repository.update(id, { ...fields, isPrimary, isActive });
+    });
 
     this.logger.log(`Updated bank account: ${id}`);
-    return { success: true, message: 'Bank account updated successfully.' };
+    return { success: true, message: `Bank account "${data.accountName}" updated successfully.` };
   }
 
   // Returns paginated bank accounts of a party for the data table
@@ -144,5 +122,44 @@ export class PartyBankAccountsDomainService {
     await this.repository.delete(id);
     this.logger.log(`Deleted bank account: ${id}`);
     return { success: true, message: 'Bank account removed successfully.' };
+  }
+
+  // Normalizes the account fields — IBAN without spaces, IBAN and SWIFT upper-case — and checks the IBAN is the bank country's
+  private toFields(data: PartyBankAccountFieldsDto): Omit<NewPartyBankAccount, 'partyId' | 'isPrimary' | 'isActive'> {
+    const iban = data.iban ? data.iban.replace(/\s+/g, '').toUpperCase() : null;
+    if (iban && !iban.startsWith(data.countryCode)) {
+      throw new BadRequestException({
+        label: 'IBAN Country Mismatch',
+        detail: `The IBAN belongs to ${iban.slice(0, 2)}, not the bank country ${data.countryCode}.`,
+        errors: [{ field: 'iban', message: `Use an IBAN from ${data.countryCode}` }],
+      });
+    }
+    return {
+      accountName: data.accountName,
+      countryCode: data.countryCode,
+      currencyCode: data.currencyCode ?? null,
+      accountNumber: data.accountNumber ?? null,
+      iban,
+      bankCode: data.bankCode ?? null,
+      swiftCode: data.swiftCode ? data.swiftCode.toUpperCase() : null,
+      bankName: data.bankName ?? null,
+      branchName: data.branchName ?? null,
+      upiId: data.upiId ?? null,
+    };
+  }
+
+  // Throws when the party already has another account with this number or IBAN
+  private async assertNotOnRecord(
+    partyId: string,
+    fields: Pick<NewPartyBankAccount, 'accountNumber' | 'iban'>,
+    exceptId?: string,
+  ): Promise<void> {
+    const duplicate = await this.repository.findOnRecord(partyId, fields, exceptId);
+    if (duplicate) {
+      throw new ConflictException({
+        label: 'Account Exists',
+        detail: 'A bank account with this number or IBAN is already on record for this party.',
+      });
+    }
   }
 }

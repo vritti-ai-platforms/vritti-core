@@ -16,6 +16,7 @@ import { InventoryItemSerialsDomainService } from '@domain/inventory-item-serial
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import { OfferingsDomainService } from '@domain/offerings/services/offerings.service';
+import { PARTY_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
@@ -179,15 +180,19 @@ export class SelectController {
 
   // Returns paginated PERSON party options for the people select component
   @MessagePattern({ cmd: 'select.people' })
-  async people(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.people');
+  people(
+    @SelectModePayload(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.people — ${query.mode}`);
     return this.partiesService.findForSelect(query, PartyTypeValues.PERSON);
   }
 
   // Returns paginated COMPANY party options for the companies select component
   @MessagePattern({ cmd: 'select.companies' })
-  async companies(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.companies');
+  companies(
+    @SelectModePayload(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.companies — ${query.mode}`);
     return this.partiesService.findForSelect(query, PartyTypeValues.COMPANY);
   }
 

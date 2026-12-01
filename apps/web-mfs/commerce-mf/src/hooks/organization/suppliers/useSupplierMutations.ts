@@ -2,6 +2,11 @@ import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, type Table, Tables } from '@/hooks/shared/invalidation';
+import type { CreatedSupplierLegalEntity, CreateOrgSupplierLegalEntityVars } from '@/schemas/supplier-legal-entities';
+import type {
+  CreatedSupplierPurchasingOrg,
+  CreateOrgSupplierPurchasingOrgVars,
+} from '@/schemas/supplier-purchasing-orgs';
 import type {
   BulkSetSupplierActiveVars,
   CreatedSupplier,
@@ -14,6 +19,8 @@ import type {
 import {
   bulkSetSupplierActive,
   createSupplier,
+  createSupplierLegalEntity,
+  createSupplierPurchasingOrg,
   deleteSupplier,
   setSupplierActive,
   setSupplierPostingBlocked,
@@ -43,6 +50,20 @@ function useSupplierCommand<TData, TVars>(
 // Creates a supplier of the organization
 export function useCreateSupplier(options?: Options<CreateResponse<CreatedSupplier>, CreateSupplierPayload>) {
   return useSupplierCommand(createSupplier, [Tables.suppliers], options);
+}
+
+// Extends a supplier to a purchasing organization of the org; its Purchasing Orgs tab and counts refresh
+export function useCreateSupplierPurchasingOrg(
+  options?: Options<CreateResponse<CreatedSupplierPurchasingOrg>, CreateOrgSupplierPurchasingOrgVars>,
+) {
+  return useSupplierCommand(createSupplierPurchasingOrg, [Tables.supplierPurchasingOrgs], options);
+}
+
+// Extends a supplier to a legal entity of the org; its Legal Entities tab and counts refresh
+export function useCreateSupplierLegalEntity(
+  options?: Options<CreateResponse<CreatedSupplierLegalEntity>, CreateOrgSupplierLegalEntityVars>,
+) {
+  return useSupplierCommand(createSupplierLegalEntity, [Tables.supplierLegalEntities], options);
 }
 
 // Updates a supplier's code and notes

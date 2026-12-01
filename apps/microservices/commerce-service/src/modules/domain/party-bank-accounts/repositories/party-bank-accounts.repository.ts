@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { type PartyBankAccount, parties, partyBankAccounts } from '@/db/schema';
+import { type NewPartyBankAccount, type PartyBankAccount, parties, partyBankAccounts } from '@/db/schema';
 
 @Injectable()
 export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typeof partyBankAccounts> {
@@ -29,14 +29,28 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
     return Boolean(row);
   }
 
-  // Looks up a bank account by party and account number
-  async findByPartyAndAccountNumber(partyId: string, accountNumber: string): Promise<PartyBankAccount | undefined> {
+  // Returns the party's account with this number or IBAN, other than the one excluded
+  async findOnRecord(
+    partyId: string,
+    fields: Pick<NewPartyBankAccount, 'accountNumber' | 'iban'>,
+    exceptId?: string,
+  ): Promise<PartyBankAccount | undefined> {
+    const matches = [
+      fields.accountNumber ? eq(partyBankAccounts.accountNumber, fields.accountNumber) : undefined,
+      fields.iban ? eq(partyBankAccounts.iban, fields.iban) : undefined,
+    ];
     const [row] = await this.db
       .select()
       .from(partyBankAccounts)
-      .where(and(eq(partyBankAccounts.partyId, partyId), eq(partyBankAccounts.accountNumber, accountNumber)))
+      .where(
+        and(
+          eq(partyBankAccounts.partyId, partyId),
+          or(...matches),
+          exceptId ? ne(partyBankAccounts.id, exceptId) : undefined,
+        ),
+      )
       .limit(1);
-    return row as PartyBankAccount | undefined;
+    return row;
   }
 
   // Clears is_primary on all other bank accounts of a party before flipping a new one to primary
@@ -47,7 +61,7 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
     await this.db.update(partyBankAccounts).set({ isPrimary: false }).where(where);
   }
 
-  // Returns a party's active bank accounts as select options, primary first — account name label, bank + masked number description
+  // Returns a party's active bank accounts as select options, primary first — account holder label, bank + masked number or IBAN description
   findOptionsForSelect(partyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
@@ -56,7 +70,7 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
       description: {
         default: 'maskedAccount',
         allowed: {
-          maskedAccount: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(${partyBankAccounts.accountNumber}, 4)`,
+          maskedAccount: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(coalesce(${partyBankAccounts.accountNumber}, ${partyBankAccounts.iban}), 4)`,
         },
       },
       additionals: { allowed: { isPrimary: partyBankAccounts.isPrimary } },

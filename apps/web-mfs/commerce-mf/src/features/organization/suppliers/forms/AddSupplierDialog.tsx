@@ -10,6 +10,8 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useCreateSupplier } from '@/hooks/organization/suppliers';
+import { CompanyPickerModeValues } from '@/schemas/companies';
+import { PersonPickerModeValues } from '@/schemas/people';
 import {
   type CreateSupplierFormData,
   createSupplierSchema,
@@ -56,9 +58,9 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
               }}
             />
             {partyType === 'COMPANY' ? (
-              <CompanySelector name="partyId" label="Supplier" />
+              <CompanySelector name="partyId" mode={CompanyPickerModeValues.NOT_SUPPLIER} />
             ) : (
-              <PersonSelector name="partyId" label="Supplier" />
+              <PersonSelector name="partyId" mode={PersonPickerModeValues.NOT_SUPPLIER} />
             )}
           </div>
         </FormSection>

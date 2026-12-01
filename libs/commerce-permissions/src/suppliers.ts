@@ -29,6 +29,14 @@ export const ORG_SUPPLIERS = {
     edit: 'org.suppliers.items.edit',
     delete: 'org.suppliers.items.delete',
   },
+  // Extends the supplier to a purchasing organization with its buying terms there; each purchasing org then keeps them
+  purchasingOrgs: {
+    add: 'org.suppliers.purchasing-orgs.add',
+  },
+  // Extends the supplier to a legal entity with its invoice and payment data there; each legal entity then keeps them
+  legalEntities: {
+    add: 'org.suppliers.legal-entities.add',
+  },
 } as const;
 
 export const PO_SUPPLIERS = {

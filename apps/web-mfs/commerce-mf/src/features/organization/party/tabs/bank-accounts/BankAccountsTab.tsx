@@ -4,6 +4,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
+import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
 import { Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -27,8 +28,13 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
     () => [
       {
         accessorKey: 'accountName',
-        header: 'Account Name',
+        header: 'Account Holder',
         cell: ({ row }) => <StringCell value={row.original.accountName} />,
+      },
+      {
+        accessorKey: 'countryCode',
+        header: 'Country',
+        cell: ({ row }) => `${countryFlag(row.original.countryCode)} ${row.original.countryCode}`,
       },
       {
         accessorKey: 'accountNumber',
@@ -36,14 +42,24 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
         cell: ({ row }) => <StringCell value={row.original.accountNumber} mono />,
       },
       {
+        accessorKey: 'iban',
+        header: 'IBAN',
+        cell: ({ row }) => <StringCell value={row.original.iban} mono />,
+      },
+      {
         accessorKey: 'bankName',
         header: 'Bank',
         cell: ({ row }) => <StringCell value={row.original.bankName} />,
       },
       {
-        accessorKey: 'ifscCode',
-        header: 'IFSC',
-        cell: ({ row }) => <StringCell value={row.original.ifscCode} mono />,
+        accessorKey: 'bankCode',
+        header: 'Bank Code',
+        cell: ({ row }) => <StringCell value={row.original.bankCode} mono />,
+      },
+      {
+        accessorKey: 'swiftCode',
+        header: 'SWIFT / BIC',
+        cell: ({ row }) => <StringCell value={row.original.swiftCode} mono />,
       },
       {
         accessorKey: 'isPrimary',
@@ -75,6 +91,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
                 dialog: {
                   title: 'Edit Bank Account',
                   description: 'Update the details for this bank account.',
+                  className: 'max-w-3xl',
                   content: (close) => (
                     <EditBankAccountDialog
                       partyId={partyId}
@@ -94,7 +111,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
                 permission: binding.permissions.delete,
                 confirm: {
                   title: 'Delete bank account?',
-                  description: `Delete the account "${row.original.accountName}" (${row.original.accountNumber})?`,
+                  description: `Delete the account "${row.original.accountName}" (${row.original.accountNumber ?? row.original.iban})?`,
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
@@ -157,6 +174,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
         icon={Landmark}
         title="Add Bank Account"
         description="Record a bank account for this party."
+        className="max-w-3xl"
         content={(close) => (
           <AddBankAccountDialog partyId={partyId} binding={binding} onSuccess={close} onCancel={close} />
         )}

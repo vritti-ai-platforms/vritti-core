@@ -251,6 +251,13 @@ export class LegalEntityDomainService {
     await this.legalEntityRepository.setSortOrders(sequentialSortOrders(siblings.map((sibling) => sibling.id)));
   }
 
+  // Returns one of the organization's legal entities, or a 404 when it is not the organization's
+  async findInOrgOrThrow(orgId: string, id: string): Promise<LegalEntityDto> {
+    const [legalEntity] = await this.legalEntityRepository.findByIds(orgId, [id]);
+    if (!legalEntity) throw new NotFoundException('Legal entity not found.');
+    return LegalEntityDto.from(legalEntity);
+  }
+
   // Returns the org's legal entities and tax registrations Registrations moved to commerce, so the aggregate assembles
   // them in the API layer
   async listByOrg(orgId: string): Promise<LegalEntityDto[]> {

@@ -2,15 +2,17 @@ import type { SupplierCounts } from '../../repositories/suppliers.repository';
 
 export class SupplierCountsDto {
   itemCount: number;
-  quotationCount: number;
   personCount: number;
+  purchasingOrgCount: number;
+  legalEntityCount: number;
 
-  // Shapes how many items, quotations and party people a supplier has, one per tab
+  // Shapes how many items, party people, purchasing orgs and legal entities a supplier has, one per tab
   static from(row: SupplierCounts): SupplierCountsDto {
     const dto = new SupplierCountsDto();
     dto.itemCount = row.itemCount;
-    dto.quotationCount = row.quotationCount;
     dto.personCount = row.personCount;
+    dto.purchasingOrgCount = row.purchasingOrgCount;
+    dto.legalEntityCount = row.legalEntityCount;
     return dto;
   }
 }

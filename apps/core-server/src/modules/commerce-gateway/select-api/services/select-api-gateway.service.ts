@@ -10,6 +10,7 @@ import {
 } from '@commerce/inventory-items/dto/request/inventory-items-select-query.dto';
 import type { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import type { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
+import type { PARTY_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
 import type { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import type { PartyContactSelectQueryDto } from '@commerce/parties/dto/request/party-contact-select-query.dto';
 import type { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
@@ -218,14 +219,14 @@ export class SelectApiGatewayService {
   }
 
   // Returns person (PERSON party) options for select dropdowns
-  selectPeople(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.people');
+  selectPeople(query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>): Promise<SelectQueryResult> {
+    this.logger.log(`select.people — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.people', query);
   }
 
   // Returns company (COMPANY party) options for select dropdowns
-  selectCompanies(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.companies');
+  selectCompanies(query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>): Promise<SelectQueryResult> {
+    this.logger.log(`select.companies — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.companies', query);
   }
 

@@ -4,6 +4,7 @@ import { LogisticsProviderAccountDomainModule } from '@domain/logistics-provider
 import { LogisticsProviderAssignmentDomainModule } from '@domain/logistics-provider-assignment/logistics-provider-assignment.module';
 import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
+import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
@@ -140,6 +141,7 @@ const services = [
     PayoutChannelDomainModule,
     PaymentGatewayConfigDomainModule,
     UserDomainModule,
+    PurchasingOrganizationDomainModule,
     LogisticsProviderAssignmentDomainModule,
     LogisticsProviderAccountDomainModule,
   ],

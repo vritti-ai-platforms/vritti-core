@@ -4,5 +4,9 @@ export const ORG_SUPPLIER_KEY = (supplierId: string) => [...ORG_SUPPLIERS_KEY, s
 export const ORG_SUPPLIER_COUNTS_KEY = (supplierId: string) => [...ORG_SUPPLIER_KEY(supplierId), 'counts'] as const;
 export const ORG_SUPPLIER_ITEMS_TABLE_KEY = (supplierId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'items', 'table'] as const;
+export const ORG_SUPPLIER_LEGAL_ENTITIES_TABLE_KEY = (supplierId: string) =>
+  [...ORG_SUPPLIER_KEY(supplierId), 'legal-entities', 'table'] as const;
+export const ORG_SUPPLIER_PURCHASING_ORGS_TABLE_KEY = (supplierId: string) =>
+  [...ORG_SUPPLIER_KEY(supplierId), 'purchasing-orgs', 'table'] as const;
 export const ORG_SUPPLIER_ITEM_KEY = (supplierId: string, itemId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'items', itemId] as const;

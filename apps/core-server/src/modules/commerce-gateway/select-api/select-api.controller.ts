@@ -7,6 +7,7 @@ import { SerialsSelectQueryDto } from '@commerce/inventory-item-serials/dto/requ
 import { INVENTORY_ITEM_SELECT_MODES } from '@commerce/inventory-items/dto/request/inventory-items-select-query.dto';
 import { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
+import { PARTY_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
 import { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import { PartyContactSelectQueryDto } from '@commerce/parties/dto/request/party-contact-select-query.dto';
 import { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
@@ -338,14 +339,20 @@ export class SelectApiController {
 
   // Returns person (PERSON party) options for select dropdowns
   @Get('people')
-  selectPeople(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(PARTY_SELECT_MODES)
+  selectPeople(
+    @SelectModeQuery(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/people');
     return this.service.selectPeople(query);
   }
 
   // Returns company (COMPANY party) options for select dropdowns
   @Get('companies')
-  selectCompanies(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(PARTY_SELECT_MODES)
+  selectCompanies(
+    @SelectModeQuery(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/companies');
     return this.service.selectCompanies(query);
   }

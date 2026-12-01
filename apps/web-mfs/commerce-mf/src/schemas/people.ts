@@ -92,3 +92,11 @@ export type PersonCompaniesTableResponse = TableResponse<PersonCompanyRow>;
 export type PersonSelectSource = 'id' | 'displayName';
 
 export type PersonSelectSort = 'displayName';
+
+// The people select's modes, matching the server's: notSupplier leaves out those that already have a supplier record
+export const PersonPickerModeValues = {
+  PLAIN: 'plain',
+  NOT_SUPPLIER: 'notSupplier',
+} as const;
+
+export type PersonPickerMode = (typeof PersonPickerModeValues)[keyof typeof PersonPickerModeValues];

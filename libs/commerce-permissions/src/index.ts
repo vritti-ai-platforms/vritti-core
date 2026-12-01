@@ -30,7 +30,7 @@ export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
 export { LE_PURCHASE_ORDERS, PO_PURCHASE_ORDERS, SITE_PURCHASE_ORDERS } from './purchase-orders';
-export { LE_PURCHASES, PO_PURCHASES, SITE_PURCHASES } from './purchases';
+export { PO_PURCHASES, SITE_PURCHASES } from './purchases';
 export { ORG_PURCHASING_GROUPS } from './purchasing-groups';
 export { ORG_STORAGE_TYPES } from './storage-types';
 export { LE_SUPPLIER_BILLING } from './supplier-billing';

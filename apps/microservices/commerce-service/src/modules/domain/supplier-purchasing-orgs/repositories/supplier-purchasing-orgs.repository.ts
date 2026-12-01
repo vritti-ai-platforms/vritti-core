@@ -61,6 +61,21 @@ export class SupplierPurchasingOrgsDomainRepository extends PrimaryBaseRepositor
     });
   }
 
+  // Returns one page of a supplier's records in the purchasing orgs the workspace reads, with their terms' names
+  findForSupplierTable(
+    supplierId: string,
+    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+  ): Promise<{ result: SupplierPurchasingOrgRecord[]; count: number }> {
+    return this.findAllAndCount<SupplierPurchasingOrgRecord>({
+      select: this.recordSelection(),
+      joins: this.recordJoins(),
+      where: and(eq(supplierPurchasingOrgs.supplierId, supplierId), options.where),
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
   // Loads the workspace purchasing org's record of a supplier with its names
   async findDetail(supplierId: string): Promise<SupplierPurchasingOrgRecord | undefined> {
     const { result } = await this.findAllAndCount<SupplierPurchasingOrgRecord>({
@@ -84,9 +99,25 @@ export class SupplierPurchasingOrgsDomainRepository extends PrimaryBaseRepositor
     });
   }
 
-  // Loads the workspace purchasing org's record of a supplier
-  async findBySupplier(supplierId: string): Promise<SupplierPurchasingOrg | undefined> {
-    const [row] = await this.db.select().from(supplierPurchasingOrgs).where(this.ofSupplier(supplierId)).limit(1);
+  // The purchasing orgs a supplier is extended to, every one the workspace reads
+  async findPurchasingOrgIds(supplierId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: supplierPurchasingOrgs.purchasingOrganizationId })
+      .from(supplierPurchasingOrgs)
+      .where(eq(supplierPurchasingOrgs.supplierId, supplierId));
+    return rows.map((row) => row.id);
+  }
+
+  // Loads a supplier's record in the workspace's purchasing org, or in the one the organization names
+  async findBySupplier(
+    supplierId: string,
+    purchasingOrganizationId?: string,
+  ): Promise<SupplierPurchasingOrg | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(supplierPurchasingOrgs)
+      .where(this.ofSupplier(supplierId, purchasingOrganizationId))
+      .limit(1);
     return row;
   }
 
@@ -130,11 +161,11 @@ export class SupplierPurchasingOrgsDomainRepository extends PrimaryBaseRepositor
     return row ?? { purchaseOrders: 0, prices: 0 };
   }
 
-  // Matches the workspace purchasing org's record of a supplier
-  private ofSupplier(supplierId: string): SQL {
+  // Matches a supplier's record in the workspace's purchasing org, or in the one named
+  private ofSupplier(supplierId: string, purchasingOrganizationId?: string): SQL {
     return and(
       eq(supplierPurchasingOrgs.supplierId, supplierId),
-      eq(supplierPurchasingOrgs.purchasingOrganizationId, currentPurchasingOrgId()),
+      eq(supplierPurchasingOrgs.purchasingOrganizationId, purchasingOrganizationId ?? currentPurchasingOrgId()),
     ) as SQL;
   }
 

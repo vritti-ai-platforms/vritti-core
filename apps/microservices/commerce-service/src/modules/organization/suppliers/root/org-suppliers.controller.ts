@@ -75,7 +75,7 @@ export class OrgSuppliersController {
     return this.service.findForTable(state);
   }
 
-  // Counts a supplier's items, quotations and party people, one per tab of its detail page
+  // Counts a supplier's items, party people, purchasing orgs and legal entities, one per tab of its detail page
   @MessagePattern({ cmd: 'org.suppliers.findCounts' })
   findCounts(@Payload() data: { id: string }): Promise<SupplierCountsDto> {
     this.logger.log(`org.suppliers.findCounts — id: ${data.id}`);

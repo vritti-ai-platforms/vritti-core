@@ -211,6 +211,14 @@ export type CompanySelectSource = 'id' | 'displayName';
 
 export type CompanySelectSort = 'displayName';
 
+// The companies select's modes, matching the server's: notSupplier leaves out those that already have a supplier record
+export const CompanyPickerModeValues = {
+  PLAIN: 'plain',
+  NOT_SUPPLIER: 'notSupplier',
+} as const;
+
+export type CompanyPickerMode = (typeof CompanyPickerModeValues)[keyof typeof CompanyPickerModeValues];
+
 export type PartyContactSelectSource = 'id' | 'displayName' | 'jobTitle';
 
 export type PartyContactSelectSort = 'primary' | 'displayName';

@@ -7,7 +7,12 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import {
+  type SelectModeQueryOf,
+  type SelectOptionsQueryDto,
+  type SelectQueryResult,
+  selectPageOptions,
+} from '@vritti/api-sdk/select';
 import {
   type Party,
   PartyCommunicationChannelValues,
@@ -22,6 +27,7 @@ import { PartyTaxRegistrationDto } from '../dto/entity/party-tax-registration.dt
 import { PersonDto } from '../dto/entity/person.dto';
 import { PersonCountsDto } from '../dto/entity/person-counts.dto';
 import type { CreateCompanyRegistrationDto } from '../dto/request/create-company-registration.dto';
+import { PARTY_SELECT_MODES, PartySelectModeValues } from '../dto/request/parties-select-query.dto';
 import type { UpdateCompanyRegistrationDto } from '../dto/request/update-company-registration.dto';
 import { emailComm, PartiesDomainRepository, phoneComm } from '../repositories/parties.repository';
 import { PartyTaxRegistrationsDomainRepository } from '../repositories/party-tax-registrations.repository';
@@ -338,14 +344,13 @@ export class PartiesDomainService {
   }
 
   // Returns paginated party options of the given type for select dropdowns
-  findForSelect(query: SelectOptionsQueryDto, partyType: PartyType): Promise<SelectQueryResult> {
-    return this.repository.findForSelect({
-      ...selectPageOptions(query),
-      value: { default: 'id', allowed: { id: parties.id } },
-      label: { default: 'displayName', allowed: { displayName: parties.displayName } },
-      where: { partyType },
-      orderBy: { default: 'displayName', allowed: { displayName: parties.displayName } },
-    });
+  findForSelect(query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>, partyType: PartyType): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case PartySelectModeValues.NOT_SUPPLIER:
+        return this.repository.findForNotSupplierSelectOptions(selectPageOptions(query), partyType);
+      default:
+        return this.repository.findForSelectOptions(selectPageOptions(query), partyType);
+    }
   }
 
   // Returns paginated active tax registration options of a party for select dropdowns; salesTaxOnly keeps GSTIN and VAT

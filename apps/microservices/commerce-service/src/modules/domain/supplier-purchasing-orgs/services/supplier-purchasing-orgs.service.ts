@@ -40,33 +40,67 @@ export class SupplierPurchasingOrgsDomainService {
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     currencyCode: { column: supplierPurchasingOrgs.currencyCode, type: 'string' },
     purchaseType: { column: supplierPurchasingOrgs.purchaseType, type: 'string' },
+    paymentTermId: { column: supplierPurchasingOrgs.paymentTermId, type: 'string' },
     paymentTermName: { column: paymentTerms.name, type: 'string' },
+    purchasingBlocked: { column: supplierPurchasingOrgs.purchasingBlocked, type: 'boolean' },
+    isActive: { column: supplierPurchasingOrgs.isActive, type: 'boolean' },
+  };
+
+  // A supplier's records across the organization's purchasing orgs: the purchasing org itself is filtered by id (its name
+  // lives in core), the terms by their own columns
+  private static readonly SUPPLIER_SEARCH_FIELD_MAP: FieldMap = {
+    paymentTermName: { column: paymentTerms.name, type: 'string' },
+    currencyCode: { column: supplierPurchasingOrgs.currencyCode, type: 'string' },
+  };
+
+  private static readonly SUPPLIER_FILTER_FIELD_MAP: FieldMap = {
+    purchasingOrganizationId: { column: supplierPurchasingOrgs.purchasingOrganizationId, type: 'string' },
+    currencyCode: { column: supplierPurchasingOrgs.currencyCode, type: 'string' },
+    purchaseType: { column: supplierPurchasingOrgs.purchaseType, type: 'string' },
+    paymentTermId: { column: supplierPurchasingOrgs.paymentTermId, type: 'string' },
+    paymentTermName: { column: paymentTerms.name, type: 'string' },
+    approvalEnabled: { column: supplierPurchasingOrgs.approvalEnabled, type: 'boolean' },
     purchasingBlocked: { column: supplierPurchasingOrgs.purchasingBlocked, type: 'boolean' },
     isActive: { column: supplierPurchasingOrgs.isActive, type: 'boolean' },
   };
 
   constructor(private readonly repository: SupplierPurchasingOrgsDomainRepository) {}
 
-  // Extends a supplier to the workspace's purchasing org with its buying terms, amounts in the record's currency
-  async create(dto: CreateSupplierPurchasingOrgDto): Promise<CreateResponseDto<{ id: string }>> {
+  // Extends a supplier with its buying terms, amounts in the record's currency, to the workspace's purchasing org — or,
+  // from the organization workspace, to the purchasing org it names
+  async create(
+    dto: CreateSupplierPurchasingOrgDto,
+    purchasingOrganizationId?: string,
+  ): Promise<CreateResponseDto<{ id: string }>> {
     const { supplierId, purchasingBlocked, isActive, ...fields } = dto;
     if (!(await this.repository.supplierExists(supplierId))) throw new NotFoundException('Supplier not found.');
-    if (await this.repository.findBySupplier(supplierId)) {
+    if (await this.repository.findBySupplier(supplierId, purchasingOrganizationId)) {
       throw new ConflictException({
         label: 'Already Extended',
         detail: 'The supplier is already extended to this purchasing organization.',
-        errors: [{ field: 'supplierId', message: 'Already extended' }],
+        errors: [
+          purchasingOrganizationId
+            ? { field: 'purchasingOrganizationId', message: 'Already extended' }
+            : { field: 'supplierId', message: 'Already extended' },
+        ],
       });
     }
     SupplierPurchasingOrgsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
     const entity = await this.repository.create({
       supplierId,
+      ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
       ...SupplierPurchasingOrgsDomainService.toTermValues(fields),
       purchasingBlocked: purchasingBlocked ?? false,
       isActive: isActive ?? true,
     });
     this.logger.log(`Extended supplier ${supplierId} to purchasing org ${entity.purchasingOrganizationId}`);
-    return { success: true, message: 'Supplier extended to this purchasing organization.', data: { id: entity.id } };
+    return {
+      success: true,
+      message: purchasingOrganizationId
+        ? 'Supplier extended to the purchasing organization.'
+        : 'Supplier extended to this purchasing organization.',
+      data: { id: entity.id },
+    };
   }
 
   // Replaces a supplier's buying terms in the workspace's purchasing org; a purchase type no longer available stays
@@ -123,6 +157,34 @@ export class SupplierPurchasingOrgsDomainService {
       offset,
     });
     return { result: result.map(SupplierPurchasingOrgDto.from), count };
+  }
+
+  // Returns one page of a supplier's records in the purchasing orgs the workspace reads — every one of them in the
+  // organization workspace — oldest extension first unless sorted
+  async findForSupplierTable(
+    supplierId: string,
+    state: TableState,
+  ): Promise<{ result: SupplierPurchasingOrgDto[]; count: number }> {
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, {
+      ...SupplierPurchasingOrgsDomainService.SUPPLIER_SEARCH_FIELD_MAP,
+      ...SupplierPurchasingOrgsDomainService.SUPPLIER_FILTER_FIELD_MAP,
+    });
+    const { result, count } = await this.repository.findForSupplierTable(supplierId, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, SupplierPurchasingOrgsDomainService.SUPPLIER_FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, SupplierPurchasingOrgsDomainService.SUPPLIER_SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [asc(supplierPurchasingOrgs.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierPurchasingOrgDto.from), count };
+  }
+
+  // Returns the ids of the purchasing orgs a supplier is extended to, whatever any table shows
+  findPurchasingOrgIds(supplierId: string): Promise<string[]> {
+    return this.repository.findPurchasingOrgIds(supplierId);
   }
 
   // Returns every record of a supplier the workspace reads, one per purchasing org

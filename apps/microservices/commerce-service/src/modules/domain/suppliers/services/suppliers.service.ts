@@ -145,7 +145,7 @@ export class SuppliersDomainService {
     return { result: rows.map((row) => SupplierDto.from(row)), count };
   }
 
-  // Counts a supplier's items, quotations and party people, one per tab of its detail page
+  // Counts a supplier's items, party people, purchasing orgs and legal entities, one per tab of its detail page
   async findCounts(id: string): Promise<SupplierCountsDto> {
     return SupplierCountsDto.from(await this.repository.findCountsOrThrow(id));
   }

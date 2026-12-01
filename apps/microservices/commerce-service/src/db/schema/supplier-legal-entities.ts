@@ -40,7 +40,7 @@ export const supplierLegalEntities = commerceSchema.table(
       foreignColumns: [partyBankAccounts.id],
       name: 'fk_supplier_legal_entities_bank_account',
     }).onDelete('set null'),
-    ...legalEntityOwnedPolicies(),
+    ...legalEntityOwnedPolicies({ orgInserts: true }),
   ],
 );
 
