@@ -1,25 +1,11 @@
 import { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import { GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/response/goods-receipt-table-response.dto';
 import { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
-import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/add-purchase-order-item.dto';
-import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
-import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
-import { CreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/create-purchase-order.dto';
 import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
-import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
-import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
-import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
-import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
-import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
-import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
-import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
-import { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
 import { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
-import { PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
-import { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
 import { PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
 import { PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
@@ -35,24 +21,6 @@ export function ApiGetTable() {
       description: "Returns a page of the site's purchase orders using the user's saved table state.",
     }),
     ApiResponse({ status: 200, description: 'Purchase orders retrieved.', type: PurchaseOrderTableResponseDto }),
-  );
-}
-
-export function ApiCreate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Create a purchase order',
-      description:
-        "Creates a draft purchase order at the site in one of the supplier's currencies; the exchange rate into the legal entity's currency is required only when the two differ.",
-    }),
-    ApiBody({ type: CreatePurchaseOrderDto }),
-    ApiResponse({ status: 201, description: 'Purchase order created.', type: PurchaseOrderResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: 'The supplier is not purchasable at the site, or does not trade in the currency.',
-    }),
-    ApiResponse({ status: 404, description: 'Supplier is not enrolled for this site.' }),
-    ApiResponse({ status: 422, description: 'The exchange rate is missing for a foreign-currency order.' }),
   );
 }
 
@@ -159,151 +127,6 @@ export function ApiFindPurchaseOrderCounts() {
   );
 }
 
-export function ApiAddItem() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add a line to a purchase order',
-      description:
-        "Orders one of the supplier's items set up at the order's site; a price in another of the supplier's currencies is converted at the order's rate for it. The line follows the order's tax date, and its expected delivery defaults to the order date plus the item's lead time at the site.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: AddPurchaseOrderItemDto }),
-    ApiResponse({ status: 201, description: 'Line added.', type: CreatedPurchaseOrderItemResponseDto }),
-    ApiResponse({
-      status: 400,
-      description:
-        "The lines are locked, the item has no stock levels set at the order's site, or the delivery is before the order date.",
-    }),
-    ApiResponse({
-      status: 409,
-      description: 'The item is already ordered in the same unit at the same price and scheme (Already Ordered).',
-    }),
-  );
-}
-
-export function ApiUpdateItem() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Update a purchase order line',
-      description:
-        "Changes the item, quantity, price, scheme, expected delivery or tax date of a line until a goods receipt of the order is posted. The expected delivery is the line's own and stays editable; the tax date is locked once a posted receipt or a posted invoice counts the line.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiParam({ name: 'itemId', description: 'Purchase order line ID' }),
-    ApiBody({ type: UpdatePurchaseOrderItemDto }),
-    ApiResponse({ status: 200, description: 'Line updated.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description:
-        "The lines are locked, the item has no stock levels set at the order's site, the delivery is before the order date, or the tax date is locked or both set and followed.",
-    }),
-    ApiResponse({ status: 404, description: 'Purchase order line not found.' }),
-    ApiResponse({
-      status: 409,
-      description:
-        "The line orders purchases' allocations, so its quantity is the sum of their schedule lines (Quantity From Purchases); or it has several schedule lines, so its delivery date is their earliest (Several Delivery Dates).",
-    }),
-  );
-}
-
-export function ApiRemoveItem() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Remove a purchase order line',
-      description:
-        "Removes a line no goods receipt counts goods against, with its schedule lines; the purchases' allocations they ordered are ready to order again.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiParam({ name: 'itemId', description: 'Purchase order line ID' }),
-    ApiResponse({ status: 200, description: 'Line removed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: 'The lines are locked or a goods receipt counts goods against the line.' }),
-    ApiResponse({ status: 404, description: 'Purchase order line not found.' }),
-  );
-}
-
-export function ApiUpdateNotes() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Update purchase order notes',
-      description: 'Replaces the notes on the purchase order.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: UpdatePurchaseOrderNotesDto }),
-    ApiResponse({ status: 200, description: 'Notes updated.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
-  );
-}
-
-export function ApiUpdateTaxDate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Change the tax date of a purchase order',
-      description:
-        'Sets the date tax is determined on while the order is a draft, sent or confirmed and none of its receipts is posted, and moves every line that follows it in the same transaction. Lines with their own tax date keep it.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: UpdatePurchaseOrderTaxDateDto }),
-    ApiResponse({ status: 200, description: 'Tax date updated.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description:
-        'The order is past confirmation or has a posted receipt, or a following line is counted by a posted receipt or a posted invoice.',
-    }),
-    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
-  );
-}
-
-export function ApiChangeSupplier() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Change the supplier of a purchase order',
-      description:
-        "Moves a draft order without lines to another supplier and to the payment term of its enrollment at the order's site; a currency the new supplier does not trade in becomes its default, with the exchange rate resolved again.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: ChangePurchaseOrderSupplierDto }),
-    ApiResponse({ status: 200, description: 'Supplier changed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: 'The order is not a draft, has lines or has a posted goods receipt.' }),
-    ApiResponse({ status: 422, description: 'The exchange rate is missing for the new currency.' }),
-    ApiResponse({
-      status: 409,
-      description:
-        "The new supplier already has a draft at the order's site in its currency (Draft Already Open), or the order has lines ordering purchases' allocations.",
-    }),
-  );
-}
-
-export function ApiChangeExchangeRate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Change the exchange rate of a purchase order',
-      description:
-        "Changes how much 1 unit of a foreign-currency order's currency is in the legal entity's, until a goods receipt of it is posted.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: ChangePurchaseOrderExchangeRateDto }),
-    ApiResponse({ status: 200, description: 'Exchange rate changed.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: "The order is in the legal entity's own currency or a goods receipt of it is posted.",
-    }),
-  );
-}
-
-export function ApiSetConversionRate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Set a conversion rate on a purchase order',
-      description:
-        "Records how much 1 unit of another of the supplier's currencies is in the order's, converting the lines priced in it again.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: SetPurchaseOrderConversionRateDto }),
-    ApiResponse({ status: 200, description: 'Conversion rate set.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: "The currency is the order's own or not one of the supplier's." }),
-  );
-}
-
 export function ApiReceive() {
   return applyDecorators(
     ApiOperation({
@@ -336,117 +159,6 @@ export function ApiCompleteDelivery() {
   );
 }
 
-export function ApiUpdateStatus() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Update the status of a purchase order',
-      description:
-        'Moves the order along its manual workflow: a draft, pending or approved order is cancelled, a sent order confirmed or cancelled, a confirmed order cancelled while nothing is received. Sending goes through send and its approval, delivery completion through complete-delivery.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: UpdatePurchaseOrderStatusDto }),
-    ApiResponse({ status: 200, description: 'Status updated.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: 'The order cannot move to that status, or it cannot be cancelled once anything is received.',
-    }),
-  );
-}
-
-export function ApiSendEmail() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Email a purchase order',
-      description:
-        "Emails the order with its PDF to the given address or the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: SendPurchaseOrderEmailDto }),
-    ApiResponse({
-      status: 200,
-      description: 'Purchase order emailed, or left waiting for approval.',
-      type: SuccessResponseDto,
-    }),
-    ApiResponse({
-      status: 400,
-      description:
-        'The draft has no priced lines, the order is waiting for approval, or there is no recipient address.',
-    }),
-  );
-}
-
-export function ApiSend() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Send a purchase order',
-      description:
-        "Sends a draft with priced lines, after checking every line is set up for the supplier where the site's rules require it. When the supplier's enrollment at the site asks for approval (no threshold, another currency than the legal entity's, or a total at or above the threshold) the order waits for approval instead. An approved order is sent as it was approved.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Purchase order sent or waiting for approval.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description:
-        'The draft has no priced lines, a line is not set up for the supplier, or the supplier is not purchasable.',
-    }),
-    ApiResponse({ status: 409, description: 'The order is neither a draft nor approved.' }),
-  );
-}
-
-export function ApiApprove() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Approve a purchase order',
-      description:
-        "Approves an order waiting for approval so it can be sent. Only the approvers on the supplier's enrollment at the site may approve it, and not the user who asked to send it.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Purchase order approved.', type: SuccessResponseDto }),
-    ApiResponse({ status: 403, description: 'The user is not an approver, or asked to send the order.' }),
-    ApiResponse({ status: 409, description: 'The order is not waiting for approval.' }),
-  );
-}
-
-export function ApiReject() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Reject a purchase order',
-      description:
-        "Sends an order waiting for approval back to draft with the reason. Only the approvers on the supplier's enrollment at the site may reject it.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: RejectPurchaseOrderDto }),
-    ApiResponse({ status: 200, description: 'Purchase order rejected back to draft.', type: SuccessResponseDto }),
-    ApiResponse({ status: 403, description: 'The user is not an approver.' }),
-    ApiResponse({ status: 409, description: 'The order is not waiting for approval.' }),
-  );
-}
-
-export function ApiBackToDraft() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Move an approved purchase order back to draft',
-      description: 'Drops the approval so the order can be changed; it needs sending (and approving) again.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Purchase order moved back to draft.', type: SuccessResponseDto }),
-    ApiResponse({ status: 409, description: 'The order is not approved.' }),
-  );
-}
-
-export function ApiDelete() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Delete a purchase order',
-      description: 'Deletes a draft purchase order.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Purchase order deleted.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: 'The order is not a draft.' }),
-    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
-  );
-}
-
 export function ApiFindForTablePurchaseOrderBilling() {
   return applyDecorators(
     ApiOperation({
@@ -471,40 +183,6 @@ export function ApiFindPurchaseOrderBillingSummary() {
   );
 }
 
-export function ApiFindItemDefaults() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'What a new line of an item starts with',
-      description:
-        "Returns the supplier's unit for the item at the purchase order's site (unless one is given), the price in force " +
-        "there for the supplier's item in that unit with its scheme, and the delivery its lead time gives; each empty " +
-        'where the supplier has nothing set up.',
-    }),
-    ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiResponse({ status: 200, description: 'Defaults retrieved.', type: PurchaseOrderItemDefaultsResponseDto }),
-  );
-}
-
-const SCHEDULE_LINE_PARAMS = [
-  ApiParam({ name: 'id', description: 'Purchase order ID' }),
-  ApiParam({ name: 'itemId', description: 'Purchase order line ID' }),
-  ApiParam({ name: 'scheduleLineId', description: 'Schedule line ID' }),
-];
-
-export function ApiCancelScheduleLine() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Cancel a schedule line',
-      description:
-        "Cancels what a schedule line of an order past its draft still has open, so its purchase's allocation is ready to order again; an order left with nothing open is cancelled or marked delivery completed.",
-    }),
-    ...SCHEDULE_LINE_PARAMS,
-    ApiResponse({ status: 200, description: 'Schedule line cancelled.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Schedule line not found on the purchase order line.' }),
-    ApiResponse({ status: 409, description: 'The order is a draft, or nothing is open on the schedule line.' }),
-  );
-}
-
 export function ApiFindScheduleLines() {
   return applyDecorators(
     ApiOperation({
@@ -520,19 +198,5 @@ export function ApiFindScheduleLines() {
       type: [PurchaseOrderScheduleLineResponseDto],
     }),
     ApiResponse({ status: 404, description: 'Purchase order or line not found.' }),
-  );
-}
-
-export function ApiRemoveScheduleLine() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Remove a schedule line',
-      description:
-        "Takes a schedule line off a draft order, so its purchase's allocation is ready to order again: the line follows what is left on it, a line left without schedule lines goes and a draft left without lines is deleted.",
-    }),
-    ...SCHEDULE_LINE_PARAMS,
-    ApiResponse({ status: 200, description: 'Schedule line removed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'Schedule line not found on the purchase order line.' }),
-    ApiResponse({ status: 409, description: 'The order is no longer a draft.' }),
   );
 }

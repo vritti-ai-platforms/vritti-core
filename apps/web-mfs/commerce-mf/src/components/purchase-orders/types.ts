@@ -30,13 +30,13 @@ import type {
 
 export interface PurchaseOrderPermissions {
   view: string;
-  add: string;
+  add?: string;
   edit: string;
-  delete: string;
-  approve: string;
+  delete?: string;
+  approve?: string;
 }
 
-type Mutation<TData, TVars> = (
+export type Mutation<TData, TVars> = (
   options?: Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>,
 ) => UseMutationResult<TData, AxiosError, TVars>;
 

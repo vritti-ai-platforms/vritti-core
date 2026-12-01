@@ -17,8 +17,9 @@ import type { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/r
 import type { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
 import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
-import type { SUPPLIER_ENROLLMENT_SELECT_MODES } from '@commerce/supplier-enrollments/dto/request/supplier-enrollment-select-query.dto';
+import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import type { SupplierItemsSelectQueryDto } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import type { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import type { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import type { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
@@ -181,7 +182,7 @@ export class SelectApiGatewayService {
   }
 
   // Returns the options of the suppliers enrolled at the site for select dropdowns
-  selectSiteSuppliers(query: SelectModeQueryOf<typeof SUPPLIER_ENROLLMENT_SELECT_MODES>): Promise<SelectQueryResult> {
+  selectSiteSuppliers(query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
     this.logger.log(`site.suppliers.select — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'site.suppliers.select', query);
   }
@@ -196,6 +197,12 @@ export class SelectApiGatewayService {
   selectPurchaseTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.purchaseTypes');
     return this.nats.send<SelectQueryResult>('commerce', 'select.purchaseTypes', query);
+  }
+
+  // Returns purchasing group options for select dropdowns, only the active ones unless includeInactive
+  selectPurchasingGroups(query: PurchasingGroupsSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.purchasingGroups');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.purchasingGroups', query);
   }
 
   // Returns storage type options for select dropdowns

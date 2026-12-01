@@ -74,12 +74,9 @@ export class PurchasingPickersService {
       pricedItemId: query.pricedItemId,
     });
     if (!requestsAdditional(query, 'itemPrice')) return result;
-    return this.supplierPickerPricesService.withItemPrice(
-      result,
-      query.pricedItemId,
-      query.pricedUomId,
-      query.enrolledAtSiteId,
-    );
+    return this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, {
+      siteId: query.enrolledAtSiteId,
+    });
   }
 
   // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether

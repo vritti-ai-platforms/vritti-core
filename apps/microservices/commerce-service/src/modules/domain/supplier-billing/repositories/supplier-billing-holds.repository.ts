@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { aliasedTable, and, asc, desc, eq, ne, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   goodsReceiptItems,
   goodsReceiptLots,
@@ -17,7 +18,7 @@ import {
   supplierBilling,
   supplierBillingHolds,
   supplierBillingLines,
-  supplierEnrollments,
+  supplierPurchasingOrgs,
   uom,
 } from '@/db/schema';
 
@@ -87,23 +88,32 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
     return this.findOne({ id, supplierBillingId });
   }
 
-  // Loads the invoice's rate and currency with the tolerances of its supplier's enrollment at its site
+  // Loads the invoice's rate and currency with its supplier's tolerances in force: the site override at the invoice's
+  // site over the supplier's record in the purchasing org of the orders it invoices (else of the override)
   async findInvoiceFacts(supplierBillingId: string): Promise<HoldInvoiceFacts | undefined> {
+    const orderingPurchasingOrg = this.db
+      .select({ purchasingOrganizationId: purchaseOrders.purchasingOrganizationId })
+      .from(supplierBillingLines)
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+      .where(eq(supplierBillingLines.supplierBillingId, supplierBilling.id))
+      .limit(1);
+    const tolerance = <T>(purchasingOrg: AnyPgColumn) => sql<T>`coalesce(${purchasingOrg}, 0)`;
     const [row] = await this.db
       .select({
         id: supplierBilling.id,
         currencyCode: supplierBilling.currencyCode,
         exchangeRate: supplierBilling.exchangeRate,
-        priceTolerancePct: sql<number>`coalesce(${supplierEnrollments.priceTolerancePct}, 0)`.mapWith(Number),
-        qtyTolerancePct: sql<number>`coalesce(${supplierEnrollments.qtyTolerancePct}, 0)`.mapWith(Number),
-        amountTolerance: sql<bigint>`coalesce(${supplierEnrollments.amountTolerance}, 0)`.mapWith(BigInt),
+        priceTolerancePct: tolerance<number>(supplierPurchasingOrgs.priceTolerancePct).mapWith(Number),
+        qtyTolerancePct: tolerance<number>(supplierPurchasingOrgs.qtyTolerancePct).mapWith(Number),
+        amountTolerance: tolerance<bigint>(supplierPurchasingOrgs.amountTolerance).mapWith(BigInt),
       })
       .from(supplierBilling)
       .leftJoin(
-        supplierEnrollments,
+        supplierPurchasingOrgs,
         and(
-          eq(supplierEnrollments.supplierId, supplierBilling.supplierId),
-          eq(supplierEnrollments.siteId, supplierBilling.siteId),
+          eq(supplierPurchasingOrgs.supplierId, supplierBilling.supplierId),
+          eq(supplierPurchasingOrgs.purchasingOrganizationId, sql`(${orderingPurchasingOrg})`),
         ),
       )
       .where(eq(supplierBilling.id, supplierBillingId))

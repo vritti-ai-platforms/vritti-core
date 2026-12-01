@@ -14,9 +14,10 @@ import type { SupplierBillingLineDto } from './supplier-billing-line.dto';
 export class SupplierBillingDto {
   id: string;
   legalEntityId: string;
-  siteId: string;
+  siteId: string | null;
   supplierId: string;
   supplierName: string;
+  partyTaxRegistrationId: string | null;
   poNumbers: string[];
   purchases: SupplierBillingPurchaseRef[];
   isReceiveWithInvoice: boolean;
@@ -61,6 +62,7 @@ export class SupplierBillingDto {
     dto.siteId = row.siteId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
+    dto.partyTaxRegistrationId = row.partyTaxRegistrationId;
     dto.poNumbers = row.poNumbers;
     dto.purchases = row.purchases;
     dto.isReceiveWithInvoice = row.isReceiveWithInvoice;

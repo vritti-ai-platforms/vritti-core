@@ -1,6 +1,5 @@
 import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
-import type { SupplierEnrollmentStatus } from '@/schemas/supplier-enrollments';
 import {
   type PricedSiteSupplierSelectFields,
   type SiteSupplierSelectFields,
@@ -14,8 +13,7 @@ import {
   SupplierPriceOptionRow,
 } from '@/selectors/supplier/SupplierPriceOptionRow';
 
-const ADDITIONAL_KEYS =
-  'code,currencyCode,currencyCodes,defaultPaymentTermId,paymentTermId,enrollmentStatus,isActive,purchasingBlocked' as const;
+const ADDITIONAL_KEYS = 'code,currencyCode,currencyCodes,paymentTermId,isActive,purchasingBlocked' as const;
 
 const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const;
 
@@ -26,7 +24,6 @@ export type SiteSupplierOption = SelectedOption<SiteSupplierSelectFields, typeof
 export type PricedSiteSupplierOption = SelectedOption<PricedSiteSupplierSelectFields, typeof PRICED_KEYS>;
 
 type SiteSupplierInputs = {
-  enrollmentStatus?: SupplierEnrollmentStatus;
   activeOnly?: boolean;
   forPurchaseId?: string;
   siteId?: string;
@@ -57,18 +54,11 @@ export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable e
         pricedUomSymbol?: string;
       });
 
-const ENROLLMENT_LABELS: Record<SupplierEnrollmentStatus, string> = {
-  ENROLLED: 'Enrolled',
-  NOT_ENROLLED: 'Not Enrolled',
-};
-
-// Currencies, then the enrollment status at the site, then whether it supplies the picker's item there, then a purchasing
-// block
+// Currencies, then whether it supplies the picker's item there, then a purchasing block
 function describeSupplier(value: string, option: SiteSupplierOption, supplies = false): string {
-  const { currencyCodes, enrollmentStatus, purchasingBlocked } = option.additionals;
+  const { currencyCodes, purchasingBlocked } = option.additionals;
   return [
     currencyCodes.join(', ') || value,
-    ENROLLMENT_LABELS[enrollmentStatus],
     supplies ? 'Supplies this item' : '',
     purchasingBlocked ? 'Purchasing blocked' : '',
   ]
@@ -81,11 +71,9 @@ function describePricedSupplier(value: string, option: PricedSiteSupplierOption)
   return describeSupplier(value, option, option.additionals.suppliesItem);
 }
 
-// The params every mode sends: the enrollment status asked for, for form pickers active suppliers only, and the purchase
-// whose quotation requests it marks
-function siteParams({ enrollmentStatus, activeOnly, forPurchaseId }: Omit<SiteSupplierInputs, 'siteId'>) {
+// The params every mode sends: for form pickers active suppliers only, and the purchase whose quotation requests it marks
+function siteParams({ activeOnly, forPurchaseId }: Omit<SiteSupplierInputs, 'siteId'>) {
   return {
-    ...(enrollmentStatus ? { enrollmentStatus } : {}),
     ...(activeOnly ? { activeOnly: true } : {}),
     ...(forPurchaseId ? { forPurchaseId } : {}),
   };
@@ -138,7 +126,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
   if (props.mode === SupplierPickerModeValues.PRICED) {
     const {
       mode,
-      enrollmentStatus,
+
       activeOnly = true,
       forPurchaseId,
       siteId,
@@ -164,13 +152,13 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
         optionsEndpoint="commerce-api/select-api/site-suppliers"
         params={{
           mode,
-          ...siteParams({ enrollmentStatus, activeOnly, forPurchaseId }),
+          ...siteParams({ activeOnly, forPurchaseId }),
           ...pricedSupplierParams(pricedItemId, pricedUomId),
         }}
       />
     );
   }
-  const { mode, enrollmentStatus, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
+  const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
   return (
     <Select<
       SiteSupplierSelectFields,
@@ -185,7 +173,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
       optionsEndpoint="commerce-api/select-api/site-suppliers"
-      params={{ mode: SupplierPickerModeValues.PLAIN, ...siteParams({ enrollmentStatus, activeOnly, forPurchaseId }) }}
+      params={{ mode: SupplierPickerModeValues.PLAIN, ...siteParams({ activeOnly, forPurchaseId }) }}
     />
   );
 }

@@ -22,7 +22,7 @@ export const purchaseQuotationChanges = commerceSchema.table(
   },
   (table) => [
     index('idx_purchase_quotation_changes_purchase').on(table.purchaseId),
-    ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'siteDocument' }),
+    ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'purchasingOrgGrouped' }),
   ],
 );
 

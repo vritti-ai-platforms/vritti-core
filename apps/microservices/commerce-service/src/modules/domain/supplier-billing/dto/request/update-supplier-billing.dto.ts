@@ -15,6 +15,10 @@ export class UpdateSupplierBillingDto {
   @IsUUID('7')
   id: string;
 
+  @IsOptional()
+  @IsUUID('7')
+  partyTaxRegistrationId?: string | null;
+
   @Trim({ nullify: false })
   @IsOptional()
   @IsString()

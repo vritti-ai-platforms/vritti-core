@@ -28,15 +28,17 @@ import {
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceiptLots } from './goods-receipt-lots';
 import { inventoryItems } from './inventory-items';
+import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 import {
+  legalEntityDocumentPolicies,
+  legalEntityIdColumn,
   organizationIdColumn,
   scopeFromOwnerPolicies,
-  siteDocumentColumns,
-  siteDocumentPolicies,
+  siteIdColumn,
 } from './workspace-scope';
 
 export const supplierBilling = commerceSchema.table(
@@ -44,10 +46,14 @@ export const supplierBilling = commerceSchema.table(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    ...siteDocumentColumns(),
+    legalEntityId: legalEntityIdColumn().notNull(),
+    siteId: siteIdColumn(),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
+    partyTaxRegistrationId: uuid('party_tax_registration_id').references(() => partyTaxRegistrations.id, {
+      onDelete: 'restrict',
+    }),
     documentType: supplierBillingDocumentTypeEnum('document_type').notNull().default('INVOICE'),
     correctsBillingId: uuid('corrects_billing_id').references((): AnyPgColumn => supplierBilling.id, {
       onDelete: 'restrict',
@@ -84,6 +90,7 @@ export const supplierBilling = commerceSchema.table(
   },
   (table) => [
     unique('uq_supplier_billing_supplier_type_number').on(table.supplierId, table.documentType, table.documentNumber),
+    index('idx_supplier_billing_le').on(table.legalEntityId),
     index('idx_supplier_billing_site').on(table.siteId),
     index('idx_supplier_billing_supplier').on(table.supplierId),
     index('idx_supplier_billing_corrects').on(table.correctsBillingId),
@@ -101,7 +108,7 @@ export const supplierBilling = commerceSchema.table(
       'supplier_billing_purchase_order_chk',
       sql`(${table.purchaseOrderId} IS NOT NULL) = (${table.documentType} = 'DOWN_PAYMENT_REQUEST')`,
     ),
-    ...siteDocumentPolicies(),
+    ...legalEntityDocumentPolicies(),
   ],
 );
 
@@ -156,7 +163,11 @@ export const supplierBillingLines = commerceSchema.table(
       'supplier_billing_lines_receipt_chk',
       sql`${table.goodsReceiptLotId} IS NULL OR ${table.goodsReceiptItemId} IS NOT NULL`,
     ),
-    ...scopeFromOwnerPolicies({ owner: supplierBilling, fk: table.supplierBillingId, ownerIs: 'siteDocument' }),
+    ...scopeFromOwnerPolicies({
+      owner: supplierBilling,
+      fk: table.supplierBillingId,
+      ownerIs: 'siteDocumentWithLegalEntityRows',
+    }),
   ],
 );
 
@@ -196,7 +207,11 @@ export const supplierBillingHolds = commerceSchema.table(
       'supplier_billing_holds_release_chk',
       sql`${table.status} <> 'RELEASED' OR (${table.releaseReason} IS NOT NULL AND ${table.releasedBy} IS NOT NULL AND ${table.releasedAt} IS NOT NULL)`,
     ),
-    ...scopeFromOwnerPolicies({ owner: supplierBilling, fk: table.supplierBillingId, ownerIs: 'siteDocument' }),
+    ...scopeFromOwnerPolicies({
+      owner: supplierBilling,
+      fk: table.supplierBillingId,
+      ownerIs: 'siteDocumentWithLegalEntityRows',
+    }),
   ],
 );
 

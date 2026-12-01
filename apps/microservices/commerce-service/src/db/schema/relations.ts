@@ -224,28 +224,9 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.parties.id,
     }),
     supplierItems: r.many.supplierItems(),
-    supplierEnrollments: r.many.supplierEnrollments(),
     purchaseOrders: r.many.purchaseOrders(),
     goodsReceipts: r.many.goodsReceipts(),
     inventoryItemQuants: r.many.inventoryItemQuants(),
-  },
-  supplierEnrollments: {
-    supplier: r.one.suppliers({
-      from: r.supplierEnrollments.supplierId,
-      to: r.suppliers.id,
-    }),
-    taxRegistration: r.one.partyTaxRegistrations({
-      from: r.supplierEnrollments.partyTaxRegistrationId,
-      to: r.partyTaxRegistrations.id,
-    }),
-    bankAccount: r.one.partyBankAccounts({
-      from: r.supplierEnrollments.partyBankAccountId,
-      to: r.partyBankAccounts.id,
-    }),
-    orderRelationship: r.one.partyRelationships({
-      from: r.supplierEnrollments.orderRelationshipId,
-      to: r.partyRelationships.id,
-    }),
   },
   parties: {
     jurisdiction: r.one.taxJurisdictions({
@@ -337,6 +318,7 @@ export const relations = defineRelations(schema, (r) => ({
     }),
     prices: r.many.supplierItemPrices(),
     siteItems: r.many.supplierSiteItems(),
+    purchasingOrgs: r.many.supplierItemPurchasingOrgs(),
   },
   supplierItemPrices: {
     supplierItem: r.one.supplierItems({
@@ -347,6 +329,12 @@ export const relations = defineRelations(schema, (r) => ({
   supplierSiteItems: {
     supplierItem: r.one.supplierItems({
       from: r.supplierSiteItems.supplierItemId,
+      to: r.supplierItems.id,
+    }),
+  },
+  supplierItemPurchasingOrgs: {
+    supplierItem: r.one.supplierItems({
+      from: r.supplierItemPurchasingOrgs.supplierItemId,
       to: r.supplierItems.id,
     }),
   },

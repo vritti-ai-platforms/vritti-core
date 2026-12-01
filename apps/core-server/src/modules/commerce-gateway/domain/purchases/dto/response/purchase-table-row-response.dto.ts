@@ -54,14 +54,12 @@ export class PurchaseTableRowResponseDto {
   })
   summary: PurchaseSummary | null;
 
-  @ApiProperty({ description: 'Site the purchase is for' })
-  siteId: string;
-
-  @ApiProperty({ description: 'Site name (gateway-enriched, not sortable)' })
-  siteName: string;
-
-  @ApiProperty({ description: 'Site code (gateway-enriched, not sortable)' })
-  siteCode: string;
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) that handles the purchase; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
 
   @ApiProperty({ description: 'Number of items' })
   itemCount: number;

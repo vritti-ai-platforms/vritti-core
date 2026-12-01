@@ -1,4 +1,4 @@
-import { Trim } from '@vritti/api-sdk/decorators';
+import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class UpdateSupplierDto {
@@ -9,6 +9,7 @@ export class UpdateSupplierDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
+  @IsCode()
   code?: string;
 
   @Trim()

@@ -12,7 +12,8 @@ import { PurchaseProgressService } from './purchase-progress.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const purchase = (id: string): PurchaseRow => ({ id, purchaseNumber: `PUR-${id}`, siteId: 'site-1' }) as PurchaseRow;
+const purchase = (id: string): PurchaseRow =>
+  ({ id, purchaseNumber: `PUR-${id}`, purchasingOrganizationId: 'po-org-1' }) as PurchaseRow;
 
 const facts = { received: 10 } as PurchaseFulfilmentFacts;
 

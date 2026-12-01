@@ -11,21 +11,11 @@ export class SupplierQuotationResponseDto {
   @ApiProperty({ description: 'Supplier ID' })
   supplierId: string;
 
-  @ApiPropertyOptional({ description: 'Legal entity that owns it', type: String, nullable: true })
-  legalEntityId: string | null;
+  @ApiProperty({ description: 'Purchasing organization that owns it' })
+  purchasingOrganizationId: string;
 
-  @ApiPropertyOptional({
-    description: 'Site that owns it; empty when the legal entity does',
-    type: String,
-    nullable: true,
-  })
-  siteId: string | null;
-
-  @ApiProperty({ description: 'Workspace that owns it', enum: ['ORG', 'LE', 'SITE'] })
-  ownerScope: string;
-
-  @ApiProperty({ description: 'Name of the legal entity or site that owns it', example: 'Kompally Warehouse' })
-  ownerName: string;
+  @ApiProperty({ description: 'Name of the purchasing organization that owns it', example: 'PVS Purchasing' })
+  purchasingOrganizationName: string;
 
   @ApiProperty({ description: "The supplier's quotation reference", example: 'SBD-Q-0411' })
   quotationNumber: string;
@@ -46,7 +36,7 @@ export class SupplierQuotationResponseDto {
   note: string | null;
 
   @ApiProperty({
-    description: 'Draft until posted to a site; lines and validity are fixed once posted',
+    description: 'Draft until posted; lines and validity are fixed once posted',
     enum: SUPPLIER_QUOTATION_STATUSES,
   })
   status: SupplierQuotationStatus;
@@ -54,12 +44,13 @@ export class SupplierQuotationResponseDto {
   @ApiProperty({ description: 'Number of quoted lines' })
   itemCount: number;
 
-  @ApiProperty({ description: 'Number of sites it is posted to' })
-  siteCount: number;
+  @ApiPropertyOptional({ description: 'ISO timestamp it was posted; null while a draft', type: String, nullable: true })
+  postedAt: string | null;
 
-  @ApiProperty({
-    description: "Whether the caller's workspace can change it: its owner, or the legal entity for its sites'",
-  })
+  @ApiPropertyOptional({ description: 'User who posted it', type: String, nullable: true })
+  postedBy: string | null;
+
+  @ApiProperty({ description: "Whether the caller's workspace can change it: only its purchasing organization's" })
   canWrite: boolean;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
@@ -107,35 +98,7 @@ export class SupplierQuotationItemResponseDto {
   taxInclusive: boolean;
 }
 
-export class SupplierQuotationSiteResponseDto {
-  @ApiProperty({ description: 'Posting ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Site ID; null when posted to the whole legal entity', nullable: true, type: String })
-  siteId: string | null;
-
-  @ApiPropertyOptional({ description: 'Site name', type: String, nullable: true })
-  siteName: string | null;
-
-  @ApiPropertyOptional({ description: 'Site code', type: String, nullable: true })
-  siteCode: string | null;
-
-  @ApiPropertyOptional({ description: 'User who posted it', type: String, nullable: true })
-  postedBy: string | null;
-
-  @ApiProperty({ description: 'ISO timestamp it was posted' })
-  postedAt: string;
-
-  @ApiProperty({
-    description: "Whether the caller's workspace can remove it: the site it is posted to, or the legal entity",
-  })
-  canRemove: boolean;
-}
-
 export class SupplierQuotationDetailResponseDto extends SupplierQuotationResponseDto {
   @ApiProperty({ type: [SupplierQuotationItemResponseDto] })
   items: SupplierQuotationItemResponseDto[];
-
-  @ApiProperty({ type: [SupplierQuotationSiteResponseDto] })
-  sites: SupplierQuotationSiteResponseDto[];
 }

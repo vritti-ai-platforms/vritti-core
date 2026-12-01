@@ -26,7 +26,7 @@ import {
   type DirectReceiptOpenLine,
 } from '@/schemas/direct-receipts';
 import { workspaceBase } from '@/utils/workspace';
-import type { PurchasesBinding } from '../bindings';
+import type { ReceivingBinding } from '../bindings';
 import { goodsReceiptPath } from '../documentPaths';
 import { DirectReceiptLineDialog } from './DirectReceiptLineDialog';
 import { DirectReceiptLinesTable } from './DirectReceiptLinesTable';
@@ -37,7 +37,7 @@ const FORM_ID = 'direct-receipt-form';
 // open purchases: the supplier, when and on which delivery note it arrived, and a line per allocation it brings, priced
 // where the allocation has no price. Creating it orders the lines on a confirmed PO per currency and drafts the goods
 // receipt, which opens next to be checked and posted
-export const NewDirectReceipt: React.FC<{ binding: PurchasesBinding }> = ({ binding }) => {
+export const NewDirectReceipt: React.FC<{ binding: ReceivingBinding }> = ({ binding }) => {
   const [searchParams] = useSearchParams();
   const siteId = binding.spansSites ? (searchParams.get('siteId') ?? undefined) : undefined;
   const supplierId = searchParams.get('supplierId') ?? undefined;
@@ -76,7 +76,7 @@ export const NewDirectReceipt: React.FC<{ binding: PurchasesBinding }> = ({ bind
 };
 
 interface DirectReceiptEditorProps {
-  binding: PurchasesBinding;
+  binding: ReceivingBinding;
   // The receipt's site, where the session has none
   siteId?: string;
   supplierId?: string;

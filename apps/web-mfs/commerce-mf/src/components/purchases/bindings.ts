@@ -51,6 +51,7 @@ import type {
   UseRemovePurchaseAllocation,
   UseRemovePurchaseItem,
   UseRequestPurchaseQuotation,
+  UseSetItemSitePurchasingGroup,
   UseUnreleasePurchaseItems,
   UseUpdatePurchaseAllocation,
   UseUpdatePurchaseItem,
@@ -90,6 +91,8 @@ export interface PurchaseItemListBinding {
   useTable: UsePurchaseItemListTable;
   useRelease: UseReleaseListedPurchaseItems;
   useOrder: UseOrderListedPurchaseItems;
+  // A purchasing organization sets the purchasing group that buys an item at each of its sites
+  purchasingGroup?: { permission: string; useSet: UseSetItemSitePurchasingGroup };
 }
 
 export type PurchaseDetailTable = 'items' | 'comparison' | 'quotations';
@@ -97,7 +100,7 @@ export type PurchaseItemTable = 'allocations' | 'quotes' | 'documents';
 
 export interface PurchasesBinding {
   permissions: PurchasePermissions;
-  // The legal entity lists every site's purchases, narrowed by the context bar's site filter, and picks a site per purchase
+  // A purchasing organization buys for several sites: each item names its site
   spansSites: boolean;
   SupplierSelector: PurchaseSupplierSelector;
   SupplierFilter: PurchaseSupplierFilter;
@@ -165,8 +168,19 @@ export interface PurchasesBinding {
   useReleaseItems: UseReleasePurchaseItems;
   useUnreleaseItems: UseUnreleasePurchaseItems;
 
+  itemList: PurchaseItemListBinding;
+}
+
+// What a site receives against released purchase items: goods received directly, goods that come with their invoice,
+// and a supplier invoice for what was received
+export interface ReceivingBinding {
+  permissions: PurchasePermissions & { receive: string; invoice: string };
+  spansSites: boolean;
+  SupplierSelector: PurchaseSupplierSelector;
+  SupplierFilter: PurchaseSupplierFilter;
+  invoicePath: SupplierBillingPath;
+  mrpEditPermission: string;
   useCreateSupplierBilling: UseCreatePurchaseSupplierBilling;
   receiveWithInvoices: ReceiveWithInvoicesBinding;
   directReceipts: DirectReceiptsBinding;
-  itemList: PurchaseItemListBinding;
 }

@@ -18,17 +18,15 @@ export class PriceWindowDto {
   }
 }
 
-export class SitePriceHistoryDto {
-  siteId: string;
+export class PriceTimelineDto {
   current: PriceWindowDto | null;
   previous: PriceWindowDto | null;
   next: PriceWindowDto | null;
   windows: PriceWindowDto[];
 
-  // Builds one site's price history from its windows (ascending by validFrom) as of a calendar day
-  static from(siteId: string, windows: PriceWindowDto[], today: string): SitePriceHistoryDto {
-    const dto = new SitePriceHistoryDto();
-    dto.siteId = siteId;
+  // Builds a price timeline from its windows (ascending by validFrom) as of a calendar day
+  static from(windows: PriceWindowDto[], today: string): PriceTimelineDto {
+    const dto = new PriceTimelineDto();
     return Object.assign(dto, locatePrices(windows, today));
   }
 }
@@ -84,5 +82,5 @@ export class InventoryItemPriceHistoryDto {
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
 export class SupplierItemPriceHistoryDto {
   currency: string | null;
-  sites: SitePriceHistoryDto[];
+  timeline: PriceTimelineDto | null;
 }

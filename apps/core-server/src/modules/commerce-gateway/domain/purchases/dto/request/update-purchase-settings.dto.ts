@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 
 export class UpdatePurchaseSettingsDto {
   @ApiPropertyOptional({
@@ -15,4 +15,13 @@ export class UpdatePurchaseSettingsDto {
   @IsOptional()
   @IsBoolean()
   updateSupplierItemsFromOrders?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Storage location receipts of suppliers with quality check wait in until released; null clears it',
+    type: String,
+    nullable: true,
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsUUID('7')
+  quarantineLocationId?: string | null;
 }

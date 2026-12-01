@@ -1,11 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PurchaseReleaseDraftResponseDto {
+  @ApiProperty({ description: 'Site the draft PO orders for' })
+  siteId: string;
+
+  @ApiProperty({ description: "Legal entity the draft PO belongs to, the site's" })
+  legalEntityId: string;
+
   @ApiProperty({ description: 'Supplier the draft PO is for' })
   supplierId: string;
 
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
+
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) of the draft PO; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
 
   @ApiProperty({ description: 'Currency of the draft PO (ISO 4217)', example: 'INR' })
   currencyCode: string;
@@ -32,27 +45,51 @@ export class PurchaseReleaseDraftResponseDto {
   itemIds: string[];
 }
 
+export class PurchaseReleaseRateResponseDto {
+  @ApiProperty({ description: 'Currency the rate converts (ISO 4217)', example: 'USD' })
+  currencyCode: string;
+
+  @ApiProperty({ description: 'Legal entity currency the rate converts into (ISO 4217)', example: 'INR' })
+  toCurrencyCode: string;
+}
+
+export class PurchaseReleaseMissingLegalEntityResponseDto {
+  @ApiProperty({ description: 'Supplier allocated the item' })
+  supplierId: string;
+
+  @ApiProperty({ description: 'Supplier name' })
+  supplierName: string;
+
+  @ApiProperty({ description: "Legal entity of the item's site the supplier is not extended to" })
+  legalEntityId: string;
+}
+
 export class PurchaseReleaseBlockerResponseDto {
   @ApiProperty({ description: 'Purchase item that cannot be released' })
   itemId: string;
 
   @ApiProperty({ type: [String], description: 'Why it cannot be released' })
   problems: string[];
+
+  @ApiProperty({
+    type: [PurchaseReleaseMissingLegalEntityResponseDto],
+    description: "Suppliers of the item not set up at the legal entity of the item's site",
+  })
+  missingLegalEntities: PurchaseReleaseMissingLegalEntityResponseDto[];
 }
 
 export class PurchaseReleasePreviewResponseDto {
   @ApiProperty({
     type: [PurchaseReleaseDraftResponseDto],
-    description: 'The draft POs the release joins or opens, one per supplier and currency',
+    description: 'The draft POs the release joins or opens, one per site, supplier, purchasing group and currency',
   })
   drafts: PurchaseReleaseDraftResponseDto[];
 
   @ApiProperty({
-    type: [String],
-    description: 'Currencies (ISO 4217) the release needs an exchange rate for',
-    example: ['USD'],
+    type: [PurchaseReleaseRateResponseDto],
+    description: 'Currency pairs the release needs an exchange rate for, each into a legal entity currency',
   })
-  ratesNeeded: string[];
+  ratesNeeded: PurchaseReleaseRateResponseDto[];
 
   @ApiProperty({
     type: [String],

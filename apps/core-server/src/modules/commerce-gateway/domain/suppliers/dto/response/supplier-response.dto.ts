@@ -16,30 +16,14 @@ export class SupplierResponseDto {
   @ApiProperty({ description: 'Unique supplier code', example: 'SUP-001' })
   code: string;
 
-  @ApiProperty({ description: 'Default supplier currency code (ISO 4217)', example: 'INR' })
-  currencyCode: string;
-
-  @ApiProperty({
-    type: [String],
-    description: 'Every currency the supplier trades in, the default included',
-    example: ['INR', 'USD'],
-  })
-  currencyCodes: string[];
-
-  @ApiProperty({ description: 'Payment term new site enrollments start from' })
-  defaultPaymentTermId: string;
-
-  @ApiProperty({ description: 'Name of the default payment term' })
-  defaultPaymentTermName: string;
-
   @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
   notes: string | null;
 
-  @ApiProperty({ description: 'Whether purchasing from this supplier is blocked at every site' })
+  @ApiProperty({ description: 'Whether buying from the supplier is blocked in every purchasing organization' })
   purchasingBlocked: boolean;
 
-  @ApiProperty({ description: 'Whether payments to this supplier are blocked from every site' })
-  paymentBlocked: boolean;
+  @ApiProperty({ description: "Whether posting the supplier's invoices and payments is blocked in every legal entity" })
+  postingBlocked: boolean;
 
   @ApiProperty({ description: 'Whether the supplier is active' })
   isActive: boolean;
@@ -52,6 +36,15 @@ export class SupplierResponseDto {
 
   @ApiPropertyOptional({ description: 'The identifier type of partyTaxId; detail only', nullable: true })
   partyTaxIdType?: string | null;
+
+  @ApiPropertyOptional({ description: 'Purchasing organizations the supplier is extended to; detail only' })
+  purchasingOrgCount?: number;
+
+  @ApiPropertyOptional({ description: 'Legal entities the supplier is extended to; detail only' })
+  legalEntityCount?: number;
+
+  @ApiPropertyOptional({ description: 'Items the supplier sells, one row per item and unit; detail only' })
+  itemCount?: number;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;

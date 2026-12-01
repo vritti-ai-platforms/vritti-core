@@ -47,6 +47,9 @@ silently stamp the request's workspace on a row the caller left empty on purpose
 | owns its workspace scope, reach is upward only | `...workspaceScopeColumns()` | `...workspaceScopePolicies('<name>')` |
 | is owned by a legal entity and never by a site (`legal_entity_id` NOT NULL, no `site_id`) | `legalEntityId: legalEntityIdColumn().notNull()` | `...legalEntityOwnedPolicies()` |
 | is a site document (`legal_entity_id` and `site_id` both always set) | `...siteDocumentColumns()` | `...siteDocumentPolicies()` |
+| is owned by a purchasing organization (`purchasing_organization_id` NOT NULL; prices, quotations, purchases) | `purchasingOrganizationId: purchasingOrganizationIdColumn().notNull()` | `...purchasingOrgOwnedPolicies()` — `siteRows` when a row may name a site it overrides for, `purchasingGroups` when the row carries a buyer group, `servedUpdates` when the sites it serves update it |
+| is a site document a purchasing org also writes for its sites (POs, site overrides, source list) | `...siteDocumentColumns()` + `purchasingOrganizationIdColumn()` | `...siteDocumentPolicies({ purchasingOrgWrites: true })` (+ `purchasingGroups`) |
+| is owned by a legal entity with an optional site (supplier billing: `site_id` set when one site's) | `legalEntityId` NOT NULL + nullable `site_id` | `...legalEntityDocumentPolicies()` |
 | has no scope columns — scope derived from an ancestor that does | — | `...scopeFromOwnerPolicies({ … })` |
 | is org-wide with no workspace dimension at all | — | `orgIsolationPolicy()` |
 

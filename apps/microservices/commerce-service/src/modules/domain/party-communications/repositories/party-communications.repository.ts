@@ -14,7 +14,7 @@ import {
   partyCommunicationApps,
   partyCommunications,
   partyFunctions,
-  supplierEnrollments,
+  supplierPurchasingOrgs,
 } from '@/db/schema';
 import type { PartyCommunicationAppDto, PartyCommunicationFunction } from '../dto/entity/party-communication.dto';
 
@@ -185,15 +185,15 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
     });
   }
 
-  // Returns true when a supplier enrollment uses the communication as its order email or order phone
-  async isUsedBySupplierEnrollment(id: string): Promise<boolean> {
+  // Returns true when a supplier's purchasing org terms use the communication as their order email or order phone
+  async isUsedBySupplierTerms(id: string): Promise<boolean> {
     const [row] = await this.db
       .select({ one: sql<number>`1` })
-      .from(supplierEnrollments)
+      .from(supplierPurchasingOrgs)
       .where(
         or(
-          eq(supplierEnrollments.orderEmailCommunicationId, id),
-          eq(supplierEnrollments.orderPhoneCommunicationId, id),
+          eq(supplierPurchasingOrgs.orderEmailCommunicationId, id),
+          eq(supplierPurchasingOrgs.orderPhoneCommunicationId, id),
         ),
       )
       .limit(1);

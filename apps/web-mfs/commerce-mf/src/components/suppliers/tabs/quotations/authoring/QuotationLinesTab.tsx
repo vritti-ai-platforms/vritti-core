@@ -13,14 +13,12 @@ import { QuotationItemDialog } from './forms/QuotationItemDialog';
 // The quotation's lines, editable while it is a draft its workspace writes
 export const QuotationLinesTab: React.FC<QuotationSlotProps> = ({ binding, authoring, supplierId, quotation }) => {
   const currencyCode = quotation.currencyCode;
-  // A quotation a site owns follows that site's purchasing rules
-  const ownerSiteId = quotation.ownerScope === 'SITE' ? quotation.siteId : null;
   const addDialog = useDialog();
   const removeMutation = authoring.useRemoveItem(supplierId, quotation.id);
   const isLocked = !quotation.canWrite || quotation.status !== 'DRAFT';
   const lockedTip = quotation.canWrite
-    ? 'Lines are fixed once the quotation is posted to a site'
-    : `Owned by ${quotation.ownerName}`;
+    ? 'Lines are fixed once the quotation is posted'
+    : `Owned by ${quotation.purchasingOrganizationName}`;
 
   const lineActions = useCallback(
     (item: SupplierQuotationItemData): RowAction[] => [
@@ -40,7 +38,6 @@ export const QuotationLinesTab: React.FC<QuotationSlotProps> = ({ binding, autho
               authoring={authoring}
               supplierId={supplierId}
               quotationId={quotation.id}
-              siteId={ownerSiteId}
               currencyCode={currencyCode}
               item={item}
               onSuccess={close}
@@ -66,7 +63,7 @@ export const QuotationLinesTab: React.FC<QuotationSlotProps> = ({ binding, autho
         onClick: () => removeMutation.mutate(item.id),
       },
     ],
-    [authoring, supplierId, quotation.id, currencyCode, isLocked, lockedTip, ownerSiteId, removeMutation.mutate],
+    [authoring, supplierId, quotation.id, currencyCode, isLocked, lockedTip, removeMutation.mutate],
   );
 
   const addButton = (
@@ -104,7 +101,6 @@ export const QuotationLinesTab: React.FC<QuotationSlotProps> = ({ binding, autho
             authoring={authoring}
             supplierId={supplierId}
             quotationId={quotation.id}
-            siteId={ownerSiteId}
             currencyCode={currencyCode}
             onSuccess={close}
             onCancel={close}

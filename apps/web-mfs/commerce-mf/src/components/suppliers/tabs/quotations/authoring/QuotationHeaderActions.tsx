@@ -20,7 +20,7 @@ export const QuotationHeaderActions: React.FC<QuotationSlotProps> = ({ authoring
         startAdornment={<Pencil className="size-4" />}
         onClick={editDialog.open}
         disabled={!quotation.canWrite}
-        disabledTip={`Owned by ${quotation.ownerName}`}
+        disabledTip={`Owned by ${quotation.purchasingOrganizationName}`}
       >
         Edit
       </Button>

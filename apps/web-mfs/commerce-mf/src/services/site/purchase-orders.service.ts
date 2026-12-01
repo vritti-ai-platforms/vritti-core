@@ -1,40 +1,20 @@
 import axios from '@vritti/quantum-ui/axios';
-import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { GoodsReceiptsTableResponse } from '@/schemas/goods-receipts';
 import type { InboundDeliveriesTableResponse } from '@/schemas/inbound-deliveries';
 import type {
-  AddPurchaseOrderItemPayload,
-  ChangePurchaseOrderExchangeRatePayload,
-  ChangePurchaseOrderSupplierPayload,
-  CreatedPurchaseOrderItem,
-  CreatePurchaseOrderPayload,
   PurchaseOrderCounts,
-  PurchaseOrderData,
   PurchaseOrderDetail,
-  PurchaseOrderItemDefaults,
   PurchaseOrderItemRef,
   PurchaseOrderItemsTableResponse,
   PurchaseOrderProblemsResponse,
   PurchaseOrderScheduleLine,
-  PurchaseOrderScheduleLineRef,
   PurchaseOrdersTableResponse,
-  RejectPurchaseOrderPayload,
-  SendPurchaseOrderEmailPayload,
-  SetPurchaseOrderConversionRatePayload,
-  UpdatePurchaseOrderItemPayload,
-  UpdatePurchaseOrderNotesPayload,
-  UpdatePurchaseOrderStatusPayload,
-  UpdatePurchaseOrderTaxDatePayload,
 } from '@/schemas/purchase-orders';
 
 // Fetches the site's purchase orders for the data table
 export function getPurchaseOrdersTable(): Promise<PurchaseOrdersTableResponse> {
   return axios.get<PurchaseOrdersTableResponse>('commerce-api/site/purchase-orders/table').then((r) => r.data);
-}
-
-// Creates a purchase order at the site
-export function createPurchaseOrder(data: CreatePurchaseOrderPayload): Promise<CreateResponse<PurchaseOrderData>> {
-  return axios.post<CreateResponse<PurchaseOrderData>>('commerce-api/site/purchase-orders', data).then((r) => r.data);
 }
 
 // Fetches one purchase order
@@ -45,19 +25,6 @@ export function getPurchaseOrder(id: string): Promise<PurchaseOrderDetail> {
 // Fetches how many lines a purchase order has and how many deliveries, receipts and invoices are on them, one per tab
 export function getPurchaseOrderCounts(id: string): Promise<PurchaseOrderCounts> {
   return axios.get<PurchaseOrderCounts>(`commerce-api/site/purchase-orders/${id}/counts`).then((r) => r.data);
-}
-
-// Fetches what a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
-export function getPurchaseOrderItemDefaults(
-  id: string,
-  inventoryItemId: string,
-  uomId?: string,
-): Promise<PurchaseOrderItemDefaults> {
-  return axios
-    .get<PurchaseOrderItemDefaults>(`commerce-api/site/purchase-orders/${id}/items/defaults`, {
-      params: { inventoryItemId, uomId },
-    })
-    .then((r) => r.data);
 }
 
 // Fetches the inventory items ordered on a purchase order
@@ -98,32 +65,6 @@ export function downloadPurchaseOrderPdf(id: string): Promise<Blob> {
   return axios.get<Blob>(`commerce-api/site/purchase-orders/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data);
 }
 
-// Adds a line to a purchase order
-export function addPurchaseOrderItem({
-  id,
-  ...data
-}: AddPurchaseOrderItemPayload): Promise<CreateResponse<CreatedPurchaseOrderItem>> {
-  return axios
-    .post<CreateResponse<CreatedPurchaseOrderItem>>(`commerce-api/site/purchase-orders/${id}/items`, data)
-    .then((r) => r.data);
-}
-
-// Updates a line of a purchase order
-export function updatePurchaseOrderItem({
-  id,
-  itemId,
-  ...data
-}: UpdatePurchaseOrderItemPayload): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/items/${itemId}`, data)
-    .then((r) => r.data);
-}
-
-// Removes a line from a purchase order
-export function removePurchaseOrderItem({ id, itemId }: PurchaseOrderItemRef): Promise<SuccessResponse> {
-  return axios.delete<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/items/${itemId}`).then((r) => r.data);
-}
-
 // Fetches the schedule lines of a purchase order line with their purchases and fill
 export function getPurchaseOrderScheduleLines({
   id,
@@ -134,113 +75,7 @@ export function getPurchaseOrderScheduleLines({
     .then((r) => r.data);
 }
 
-// Takes a schedule line off a draft purchase order, returning its quantity to its purchase
-export function removePurchaseOrderScheduleLine({
-  id,
-  itemId,
-  scheduleLineId,
-}: PurchaseOrderScheduleLineRef): Promise<SuccessResponse> {
-  return axios
-    .delete<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}`)
-    .then((r) => r.data);
-}
-
-// Cancels what a schedule line of a purchase order past its draft still has open
-export function cancelPurchaseOrderScheduleLine({
-  id,
-  itemId,
-  scheduleLineId,
-}: PurchaseOrderScheduleLineRef): Promise<SuccessResponse> {
-  return axios
-    .post<SuccessResponse>(
-      `commerce-api/site/purchase-orders/${id}/items/${itemId}/schedule-lines/${scheduleLineId}/cancel`,
-    )
-    .then((r) => r.data);
-}
-
-// Updates a purchase order's notes
-export function updatePurchaseOrderNotes({ id, notes }: UpdatePurchaseOrderNotesPayload): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/notes`, { notes: notes || null })
-    .then((r) => r.data);
-}
-
-// Sets a purchase order's tax date; the lines that follow it move with it
-export function updatePurchaseOrderTaxDate({
-  id,
-  taxDate,
-}: UpdatePurchaseOrderTaxDatePayload): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/tax-date`, { taxDate })
-    .then((r) => r.data);
-}
-
-// Moves a draft purchase order to another supplier
-export function changePurchaseOrderSupplier({
-  id,
-  ...data
-}: ChangePurchaseOrderSupplierPayload): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/supplier`, data).then((r) => r.data);
-}
-
-// Changes the rate of a purchase order in another currency than the legal entity's
-export function changePurchaseOrderExchangeRate({
-  id,
-  exchangeRate,
-}: ChangePurchaseOrderExchangeRatePayload): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/exchange-rate`, { exchangeRate })
-    .then((r) => r.data);
-}
-
-// Sets how much 1 unit of another of the supplier's currencies is in the PO currency; lines in it are converted again
-export function setPurchaseOrderConversionRate({
-  id,
-  ...data
-}: SetPurchaseOrderConversionRatePayload): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/conversion-rates`, data)
-    .then((r) => r.data);
-}
-
 // Closes a purchase order short — no further receipts expected
 export function completePurchaseOrderDelivery(id: string): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/complete-delivery`).then((r) => r.data);
-}
-
-// Confirms or cancels a purchase order
-export function updatePurchaseOrderStatus({ id, status }: UpdatePurchaseOrderStatusPayload): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/status`, { status }).then((r) => r.data);
-}
-
-// Sends a draft purchase order, for approval first when its supplier's enrollment asks for it, or an approved one
-export function sendPurchaseOrder(id: string): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/send`).then((r) => r.data);
-}
-
-// Approves a purchase order waiting for approval
-export function approvePurchaseOrder(id: string): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/approve`).then((r) => r.data);
-}
-
-// Rejects a purchase order waiting for approval back to draft with a reason
-export function rejectPurchaseOrder({ id, reason }: RejectPurchaseOrderPayload): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/reject`, { reason }).then((r) => r.data);
-}
-
-// Moves an approved purchase order back to draft so it can be changed
-export function movePurchaseOrderBackToDraft(id: string): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/back-to-draft`).then((r) => r.data);
-}
-
-// Emails the purchase order with its PDF to the supplier
-export function sendPurchaseOrderEmail({ id, email }: SendPurchaseOrderEmailPayload): Promise<SuccessResponse> {
-  return axios
-    .post<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/send-email`, { email: email || null })
-    .then((r) => r.data);
-}
-
-// Deletes a draft purchase order
-export function deletePurchaseOrder(id: string): Promise<SuccessResponse> {
-  return axios.delete<SuccessResponse>(`commerce-api/site/purchase-orders/${id}`).then((r) => r.data);
 }

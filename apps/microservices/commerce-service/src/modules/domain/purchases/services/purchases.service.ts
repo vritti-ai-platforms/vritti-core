@@ -37,7 +37,14 @@ export class PurchasesDomainService {
   };
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     status: { column: purchases.status, type: 'string' },
-    siteId: { column: purchases.siteId, type: 'string' },
+    purchasingGroupId: { column: purchases.purchasingGroupId, type: 'string' },
+    siteId: {
+      expression: (value, operator) => {
+        const hasSite = sql`EXISTS (SELECT 1 FROM ${purchaseItems} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${purchaseItems.siteId} = ${String(value)})`;
+        return operator === FilterOperators.NOT_EQUALS ? sql`NOT ${hasSite}` : hasSite;
+      },
+      type: 'string',
+    },
     supplierId: {
       expression: (value, operator) => {
         const isAllocated = sql`EXISTS (SELECT 1 FROM ${purchaseItemAllocations} INNER JOIN ${purchaseItems} ON ${purchaseItems.id} = ${purchaseItemAllocations.purchaseItemId} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${purchaseItemAllocations.supplierId} = ${String(value)})`;
@@ -58,17 +65,18 @@ export class PurchasesDomainService {
 
   constructor(private readonly repository: PurchasesDomainRepository) {}
 
-  // Opens a purchase at the given site, else the request's; its items can be quoted and allocated as soon as they are added
-  async create(dto: CreatePurchaseDto, siteId?: string): Promise<Purchase> {
+  // Opens a purchase in the request's purchasing organization for the given desk; its items can be quoted and allocated
+  // as soon as they are added
+  async create(dto: CreatePurchaseDto): Promise<Purchase> {
     const purchaseNumber = await this.repository.generatePurchaseNumber();
     const purchase = await this.repository.create({
-      siteId,
+      purchasingGroupId: dto.purchasingGroupId ?? null,
       purchaseNumber,
       quotationsRequired: dto.quotationsRequired,
       minQuotations: dto.minQuotations,
       notes: dto.notes,
     });
-    this.logger.log(`Created purchase ${purchaseNumber} at site ${purchase.siteId}`);
+    this.logger.log(`Created purchase ${purchaseNumber} in purchasing org ${purchase.purchasingOrganizationId}`);
     return purchase;
   }
 
@@ -78,6 +86,14 @@ export class PurchasesDomainService {
     await this.repository.update(purchase.id, { notes });
     this.logger.log(`Changed the notes of purchase ${purchase.purchaseNumber}`);
     return { success: true, message: `Notes of "${purchase.purchaseNumber}" changed.` };
+  }
+
+  // Moves an open purchase to another purchasing group, or to none; its items keep their own groups
+  async changePurchasingGroup(purchase: PurchaseRow, purchasingGroupId: string | null): Promise<SuccessResponseDto> {
+    this.repository.assertOpen(purchase, 'Cannot Change Purchasing Group');
+    await this.repository.update(purchase.id, { purchasingGroupId });
+    this.logger.log(`Moved purchase ${purchase.purchaseNumber} to purchasing group ${purchasingGroupId ?? 'none'}`);
+    return { success: true, message: `Purchasing group of "${purchase.purchaseNumber}" changed.` };
   }
 
   // Starts requiring quotations, at the given minimum per item, on an open purchase none of whose items is released yet,

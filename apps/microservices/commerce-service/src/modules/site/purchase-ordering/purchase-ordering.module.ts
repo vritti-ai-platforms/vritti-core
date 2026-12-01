@@ -3,8 +3,8 @@ import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inboun
 import { PurchaseItemAllocationsDomainModule } from '@domain/purchase-item-allocations/purchase-item-allocations.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
-import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
+import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { Module } from '@nestjs/common';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { PurchaseOrderingService } from './services/purchase-ordering.service';
@@ -16,7 +16,7 @@ import { PurchaseOrderingService } from './services/purchase-ordering.service';
     PurchaseOrdersDomainModule,
     PurchaseOrderItemsDomainModule,
     PurchaseItemAllocationsDomainModule,
-    SupplierEnrollmentsDomainModule,
+    SupplierTermsDomainModule,
     SupplierItemsDomainModule,
     SitePurchasingRulesModule,
   ],

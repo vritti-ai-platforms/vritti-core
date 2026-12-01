@@ -1,5 +1,6 @@
-import { sql } from '@vritti/api-sdk/drizzle-orm';
+import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -16,7 +17,12 @@ import { purchaseTypeEnum } from './enums';
 import { partyCommunications, partyRelationships } from './parties';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
-import { organizationIdColumn, purchasingOrganizationIdColumn, purchasingOrgOwnedPolicies } from './workspace-scope';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  purchasingOrgOwnedPolicies,
+  readPurchasingOrgIds,
+} from './workspace-scope';
 
 export const supplierPurchasingOrgs = commerceSchema.table(
   'supplier_purchasing_orgs',
@@ -37,12 +43,12 @@ export const supplierPurchasingOrgs = commerceSchema.table(
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approverUserIds: uuid('approver_user_ids').array().notNull().default(sql`'{}'::uuid[]`),
-    // In the purchasing organization's currency
+    // In minor units of the record's currency_code
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
     qualityCheckEnabled: boolean('quality_check_enabled').notNull().default(false),
     priceTolerancePct: decimal('price_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     qtyTolerancePct: decimal('qty_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
-    // In the purchasing organization's currency
+    // In minor units of the record's currency_code
     amountTolerance: bigint('amount_tolerance', { mode: 'bigint' }).notNull().default(0n),
     orderRelationshipId: uuid('order_relationship_id'),
     orderEmailCommunicationId: uuid('order_email_communication_id'),
@@ -93,3 +99,33 @@ export const supplierPurchasingOrgs = commerceSchema.table(
 
 export type SupplierPurchasingOrg = typeof supplierPurchasingOrgs.$inferSelect;
 export type NewSupplierPurchasingOrg = typeof supplierPurchasingOrgs.$inferInsert;
+
+// One field of a supplier's record in the purchasing org the workspace buys in — its own in a purchasing-org workspace, a
+// site's standard one first in a site or LE workspace — or NULL when the supplier has none there
+export function supplierPurchasingOrgField<T>(column: AnyPgColumn, supplierId: AnyPgColumn): SQL<T> {
+  return sql<T>`(
+    SELECT ${column} FROM ${supplierPurchasingOrgs}
+    WHERE ${supplierPurchasingOrgs.supplierId} = ${supplierId}
+    ORDER BY array_position(${readPurchasingOrgIds()}, ${supplierPurchasingOrgs.purchasingOrganizationId}) NULLS LAST,
+      ${supplierPurchasingOrgs.purchasingOrganizationId}
+    LIMIT 1
+  )`;
+}
+
+// The purchasing orgs the workspace reads that the supplier is extended to
+export function supplierPurchasingOrgIds(supplierId: AnyPgColumn): SQL<string[]> {
+  return sql<string[]>`array(
+    SELECT ${supplierPurchasingOrgs.purchasingOrganizationId}::text FROM ${supplierPurchasingOrgs}
+    WHERE ${supplierPurchasingOrgs.supplierId} = ${supplierId}
+    ORDER BY ${supplierPurchasingOrgs.purchasingOrganizationId}
+  )`;
+}
+
+// Whether the supplier is extended to any of the given purchasing orgs
+export function supplierExtendedToAnyOf(supplierId: AnyPgColumn, purchasingOrgIds: string[]): SQL {
+  return sql`exists (
+    SELECT 1 FROM ${supplierPurchasingOrgs}
+    WHERE ${supplierPurchasingOrgs.supplierId} = ${supplierId}
+      AND ${supplierPurchasingOrgs.purchasingOrganizationId} = ANY(${purchasingOrgIds}::uuid[])
+  )`;
+}

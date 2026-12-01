@@ -1,18 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import {
-  ArrayNotEmpty,
-  IsArray,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
-import { IsLeSite } from '@/security/validators/is-le-site.validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 
 export class AddSupplierItemDto {
   @ApiProperty({ description: 'Inventory item ID to link' })
@@ -48,11 +36,4 @@ export class AddSupplierItemDto {
   @Min(0)
   @Max(365)
   defaultLeadTimeDays: number;
-
-  @ApiProperty({ type: [String], description: 'Enrolled sites to set the item up at' })
-  @IsArray()
-  @ArrayNotEmpty()
-  @IsUUID('7', { each: true })
-  @IsLeSite({ each: true })
-  siteIds: string[];
 }

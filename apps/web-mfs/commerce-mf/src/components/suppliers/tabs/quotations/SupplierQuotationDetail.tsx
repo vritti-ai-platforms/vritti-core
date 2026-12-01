@@ -6,7 +6,7 @@ import type { SupplierQuotationsBinding } from '../../bindings';
 import { QuotationDeleteZone } from './authoring/QuotationDeleteZone';
 import { QuotationHeaderActions } from './authoring/QuotationHeaderActions';
 import { QuotationLinesTab } from './authoring/QuotationLinesTab';
-import { QuotationSitesTab } from './authoring/QuotationSitesTab';
+import { QuotationPostingsTab } from './authoring/QuotationPostingsTab';
 import { QuotationItemsTable } from './QuotationItemsTable';
 import { QuotationOverview } from './QuotationOverview';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
@@ -16,7 +16,7 @@ interface SupplierQuotationDetailProps {
 }
 
 // `…/suppliers/<supplier>/quotations/<number~id>` — a supplier's quotation and its lines; authoring adds editing, the
-// sites it is posted to and deleting it
+// places it is posted to and deleting it
 export const SupplierQuotationDetail: React.FC<SupplierQuotationDetailProps> = ({ binding }) => {
   const { supplierId, quotationId } = binding.useQuotationRef();
   const supplierName = binding.useSupplierName(supplierId);
@@ -65,12 +65,10 @@ export const SupplierQuotationDetail: React.FC<SupplierQuotationDetailProps> = (
           ...(slot
             ? [
                 {
-                  value: 'sites',
-                  label: 'Sites',
-                  count: counts?.siteCount,
-                  countLoading: countsLoading,
+                  value: 'postings',
+                  label: 'Posting',
                   permission: view,
-                  content: <QuotationSitesTab {...slot} />,
+                  content: <QuotationPostingsTab {...slot} />,
                 },
               ]
             : []),

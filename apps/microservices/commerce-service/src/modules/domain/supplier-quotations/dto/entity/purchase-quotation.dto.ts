@@ -1,5 +1,4 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import { type WorkspaceScope, workspaceScopeOf } from '@/db/schema';
 import type {
   PurchaseItemQuoteRow,
   PurchaseQuotationItemRow,
@@ -36,13 +35,11 @@ export class PurchaseQuotationItemDto {
 
 export class PurchaseQuotationDto {
   id: string;
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: WorkspaceScope;
+  purchasingOrganizationId: string;
   quotationNumber: string;
   supplierId: string;
   supplierName: string;
-  // Posted to the purchase's site or to its whole legal entity
+  // Posted to the purchase's site or to its whole purchasing organization
   isPosted: boolean;
   validFrom: string;
   validTo: string | null;
@@ -55,9 +52,7 @@ export class PurchaseQuotationDto {
   static from(row: PurchaseQuotationRow, items: PurchaseQuotationItemRow[]): PurchaseQuotationDto {
     const dto = new PurchaseQuotationDto();
     dto.id = row.id;
-    dto.legalEntityId = row.legalEntityId;
-    dto.siteId = row.siteId;
-    dto.ownerScope = workspaceScopeOf(row);
+    dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.quotationNumber = row.quotationNumber;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName;
@@ -74,9 +69,7 @@ export class PurchaseQuotationDto {
 
 export class PurchaseQuotationTableRowDto {
   id: string;
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: WorkspaceScope;
+  purchasingOrganizationId: string;
   quotationNumber: string;
   supplierId: string;
   supplierName: string;
@@ -91,9 +84,7 @@ export class PurchaseQuotationTableRowDto {
   static from(row: PurchaseQuotationTableRow): PurchaseQuotationTableRowDto {
     const dto = new PurchaseQuotationTableRowDto();
     dto.id = row.id;
-    dto.legalEntityId = row.legalEntityId;
-    dto.siteId = row.siteId;
-    dto.ownerScope = workspaceScopeOf(row);
+    dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.quotationNumber = row.quotationNumber;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName;

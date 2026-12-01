@@ -897,3 +897,19 @@ export const ReplenishmentMethodValues = {
   MANUAL: 'MANUAL',
   REORDER_POINT: 'REORDER_POINT',
 } as const satisfies Record<ReplenishmentMethod, ReplenishmentMethod>;
+
+export const supplierPaymentMethodEnum = commerceSchema.enum('supplier_payment_method', [
+  'BANK_TRANSFER',
+  'CHEQUE',
+  'CASH',
+  'UPI',
+  'CARD',
+]);
+export type SupplierPaymentMethod = (typeof supplierPaymentMethodEnum.enumValues)[number];
+export const SupplierPaymentMethodValues = {
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  CHEQUE: 'CHEQUE',
+  CASH: 'CASH',
+  UPI: 'UPI',
+  CARD: 'CARD',
+} as const satisfies Record<SupplierPaymentMethod, SupplierPaymentMethod>;

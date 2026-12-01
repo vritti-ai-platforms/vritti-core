@@ -50,7 +50,7 @@ export const inventoryItemSites = commerceSchema.table(
       'inventory_item_sites_blocked_chk',
       sql`${table.status} <> ${SiteItemStatusValues.BLOCKED} or ${table.blockedReason} is not null`,
     ),
-    ...siteDocumentPolicies(),
+    ...siteDocumentPolicies({ purchasingOrgUpdates: true }),
   ],
 );
 

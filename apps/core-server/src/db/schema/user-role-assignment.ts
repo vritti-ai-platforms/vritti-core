@@ -35,7 +35,10 @@ export const userRoleAssignments = coreSchema.table(
   },
   (table) => [
     // At most one target column set — all NULL means the assignment is org-wide
-    check('user_role_assignments_single_target', sql`num_nonnulls(site_id, site_group_id, legal_entity_id, purchasing_organization_id) <= 1`),
+    check(
+      'user_role_assignments_single_target',
+      sql`num_nonnulls(site_id, site_group_id, legal_entity_id, purchasing_organization_id) <= 1`,
+    ),
     // One role per user per target (NULLS NOT DISTINCT so a user holds one org-wide role at most)
     unique('user_role_assignments_user_target_unique')
       .on(table.userId, table.siteId, table.siteGroupId, table.legalEntityId, table.purchasingOrganizationId)

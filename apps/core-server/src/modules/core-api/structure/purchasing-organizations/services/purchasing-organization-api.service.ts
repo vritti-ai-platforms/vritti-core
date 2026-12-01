@@ -1,3 +1,4 @@
+import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import { CatalogDomainService } from '@domain/catalog/services/catalog.service';
 import type { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization.dto';
 import type { PurchasingOrganizationSiteDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-site.dto';
@@ -10,6 +11,7 @@ import { UserRoleDomainService } from '@domain/user-role/services/user-role.serv
 import { Injectable } from '@nestjs/common';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
+import { PurchasingGroupsGatewayService } from '@/modules/commerce-gateway/org-api/purchasing-groups/services/purchasing-groups-gateway.service';
 import type { OrgStructureSelectQueryDto } from '../../dto/request/org-structure-select-query.dto';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
@@ -20,6 +22,7 @@ export class PurchasingOrganizationService {
     private readonly purchasingOrganizationService: PurchasingOrganizationDomainService,
     private readonly userRoleService: UserRoleDomainService,
     private readonly catalogService: CatalogDomainService,
+    private readonly purchasingGroupsGatewayService: PurchasingGroupsGatewayService,
   ) {}
 
   // Creates a purchasing organization
@@ -77,6 +80,13 @@ export class PurchasingOrganizationService {
   // Lists role assignments targeting a purchasing organization
   async findRoleAssignments(id: string): Promise<AssignmentWithNames[]> {
     return this.userRoleService.findByPurchasingOrg(id);
+  }
+
+  // Returns the organization's purchasing groups a role assignment in the purchasing organization may be limited to;
+  // groups are org-wide, so the purchasing organization only has to exist
+  async findPurchasingGroupsForSelect(id: string, query: PurchasingGroupsSelectQueryDto): Promise<SelectQueryResult> {
+    await this.purchasingOrganizationService.findById(id);
+    return this.purchasingGroupsGatewayService.findForSelect(query);
   }
 
   // Returns the purchasing organization's stored feature lock deny-list

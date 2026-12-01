@@ -11,12 +11,13 @@ import type { InvoiceableGoodsReceiptFilter } from '@domain/supplier-billing/rep
 import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierLegalEntitiesDomainService } from '@domain/supplier-legal-entities/services/supplier-legal-entities.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SupplierBillingSource, SupplierBillingSourceValues, SupplierBillingStatusValues } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
@@ -24,7 +25,7 @@ import type { InvoiceableGoodsReceiptWithDisplayDto } from '../dto/entity/invoic
 import { SupplierBillingRecostingService } from './supplier-billing-recosting.service';
 
 export interface SupplierBillingSite {
-  siteId?: string;
+  siteId?: string | null;
   leCurrencyCode: string;
 }
 
@@ -38,7 +39,8 @@ export class SupplierBillingService {
     private readonly holdsService: SupplierBillingHoldsDomainService,
     private readonly recostingService: SupplierBillingRecostingService,
     private readonly suppliersService: SuppliersDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
+    private readonly supplierLegalEntitiesService: SupplierLegalEntitiesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
@@ -48,25 +50,37 @@ export class SupplierBillingService {
     private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
-  // Records a draft invoice of a supplier enrolled at the site, on the enrollment's payment term and due by it
+  // Records a draft invoice of a supplier at the legal entity — for one of its sites when named — in the currencies of the
+  // supplier's terms in force there, on the LE record's term for invoices without a PO (the PO's term replaces it once
+  // its lines are known) and from the supplier GSTIN that bills the site
   async create(
     dto: CreateSupplierBillingDto,
     site: SupplierBillingSite,
     source: SupplierBillingSource = SupplierBillingSourceValues.ENTERED,
   ): Promise<CreateResponseDto<SupplierBillingDto>> {
-    const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
-    const enrollment = await this.supplierEnrollmentsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId);
-    const paymentTerm = await this.paymentTermsService.findByIdOrThrow(enrollment.paymentTermId);
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
+      dto.supplierId,
+      site.siteId ?? undefined,
+    );
+    const legalEntityRecord = terms.legalEntityId
+      ? await this.supplierLegalEntitiesService.findForSupplierAndLegalEntity(dto.supplierId, terms.legalEntityId)
+      : undefined;
+    const paymentTerm = await this.paymentTermsService.findByIdOrThrow(
+      legalEntityRecord?.defaultPaymentTermId ?? terms.paymentTermId,
+    );
     const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, dto.documentDate);
 
-    this.logger.log(`supplierBilling.create — supplier: ${supplier.id}, site: ${enrollment.siteId}, due: ${dueDate}`);
+    this.logger.log(
+      `supplierBilling.create — supplier: ${dto.supplierId}, site: ${site.siteId ?? '-'}, due: ${dueDate}`,
+    );
     return this.invoicesService.create(dto, {
-      siteId: site.siteId,
+      siteId: site.siteId ?? null,
       leCurrencyCode: site.leCurrencyCode,
-      supplierCurrencyCode: supplier.currencyCode,
-      supplierCurrencyCodes: supplier.currencyCodes,
+      supplierCurrencyCode: terms.currencyCode,
+      supplierCurrencyCodes: terms.currencyCodes,
       paymentTermId: paymentTerm.id,
       dueDate,
+      partyTaxRegistrationId: terms.partyTaxRegistrationId,
       source,
     });
   }
@@ -97,11 +111,33 @@ export class SupplierBillingService {
     const invoice = await this.invoicesService.findDraftOrThrow(id, 'post');
     this.assertNotReceiveWithInvoiceDraft(invoice);
     await this.invoicesService.assertPostable(invoice, leCurrencyCode);
+    await this.assertSupplierPostable(invoice);
     await this.database.runInTransaction(async () => {
+      await this.followOrderPaymentTerm(invoice);
       await this.postDraft(invoice, leCurrencyCode, postedBy);
       await this.notifyPurchases(invoice.id);
     });
     return { success: true, message: `Invoice "${invoice.documentNumber}" posted.` };
+  }
+
+  // Rejects posting an invoice of a supplier blocked from posting centrally or at the invoice's legal entity, or not
+  // extended to that legal entity
+  async assertSupplierPostable(invoice: SupplierBillingRow): Promise<void> {
+    const supplier = await this.suppliersService.findByIdOrThrow(invoice.supplierId);
+    const record = await this.supplierLegalEntitiesService.findForSupplierAndLegalEntity(
+      invoice.supplierId,
+      invoice.legalEntityId,
+    );
+    const problem = !record?.isActive
+      ? { label: 'Supplier Not In Legal Entity', detail: 'The supplier is not extended to this legal entity.' }
+      : supplier.postingBlocked || record.postingBlocked
+        ? { label: 'Supplier Posting Blocked', detail: "Posting this supplier's invoices is blocked." }
+        : undefined;
+    if (!problem) return;
+    throw new BadRequestException({
+      label: problem.label,
+      detail: `${problem.detail} Invoice "${invoice.documentNumber}" cannot be posted.`,
+    });
   }
 
   // Posts a checked draft: settles the cost of the stock it invoices, lands its charges, computes its holds and moves its
@@ -181,6 +217,15 @@ export class SupplierBillingService {
     const invoice = await this.invoicesService.findDraftOrThrow(id, 'delete');
     this.assertNotReceiveWithInvoiceDraft(invoice);
     return this.invoicesService.delete(invoice);
+  }
+
+  // Puts a draft invoice on the payment term of the PO its lines invoice, due by it, in the caller's transaction
+  private async followOrderPaymentTerm(invoice: SupplierBillingRow): Promise<void> {
+    const paymentTermId = await this.invoicesService.findOrderPaymentTermId(invoice.id);
+    if (!paymentTermId || paymentTermId === invoice.paymentTermId) return;
+    const paymentTerm = await this.paymentTermsService.findByIdOrThrow(paymentTermId);
+    const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, invoice.documentDate);
+    await this.invoicesService.setPaymentTerm(invoice, paymentTermId, dueDate);
   }
 
   // Runs a change in the caller's transaction; a posted invoice's PO line invoiced counters are taken back before the

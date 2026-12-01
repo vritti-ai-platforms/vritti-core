@@ -1,8 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsDateString, IsNumber, IsOptional, IsPositive, IsString, Matches } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Matches } from 'class-validator';
 
 export class UpdatePurchaseItemDto {
+  @ApiPropertyOptional({
+    description: 'Purchasing group the item goes to; null takes it off its group',
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingGroupId?: string | null;
+
   @ApiPropertyOptional({ description: "Quantity needed, in the item's primary unit", example: 100 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })

@@ -1,153 +1,31 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { SITE_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import { buildSlug } from '@vritti/quantum-ui/slug';
-import type { PurchasesBinding } from '@/components/purchases/bindings';
+import type { ReceivingBinding } from '@/components/purchases/bindings';
 import {
-  PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
-  PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
-  PURCHASE_ITEM_COMPARISON_KEY,
-  PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
-  PURCHASE_ITEM_LIST_TABLE_KEY,
-  PURCHASE_ITEM_QUOTES_TABLE_KEY,
-  PURCHASE_ITEMS_TABLE_KEY,
-  PURCHASE_QUOTATIONS_TABLE_KEY,
-  PURCHASES_TABLE_KEY,
-  useAddPurchaseAllocation,
-  useAddPurchaseAllocationsFromQuotation,
-  useAddPurchaseItem,
-  useBulkAddPurchaseItems,
-  useBulkRemovePurchaseItems,
-  useCancelPurchase,
-  useChangePurchaseMinQuotations,
-  useChangePurchaseNotes,
-  useClosePurchase,
   useCreateDirectReceipt,
-  useCreatePurchase,
   useCreatePurchaseSupplierBilling,
   useCreateReceiveWithInvoice,
-  useDeletePurchase,
   useDirectReceiptOpenLines,
-  useDisablePurchaseQuotations,
   useDiscardReceiveWithInvoice,
-  useEnablePurchaseQuotations,
-  useOrderListedPurchaseItems,
   usePostReceiveWithInvoice,
-  usePurchase,
-  usePurchaseActions,
-  usePurchaseCounts,
-  usePurchaseDocuments,
-  usePurchaseItem,
-  usePurchaseItemAllocationsTable,
-  usePurchaseItemCandidatesTable,
-  usePurchaseItemComparison,
-  usePurchaseItemCounts,
-  usePurchaseItemDocumentsTable,
-  usePurchaseItemFacets,
-  usePurchaseItemListTable,
-  usePurchaseItemProgress,
-  usePurchaseItemQuotesTable,
-  usePurchaseItemSiteStock,
-  usePurchaseItemsTable,
-  usePurchaseProgress,
-  usePurchaseQuotationsTable,
-  usePurchaseReleasePreview,
-  usePurchaseSuppliers,
-  usePurchasesTable,
   useReceiveWithInvoice,
   useReceiveWithInvoiceOpenLines,
-  useReleaseListedPurchaseItems,
-  useReleasePurchaseItems,
-  useRemovePurchaseAllocation,
-  useRemovePurchaseItem,
-  useRequestPurchaseQuotation,
-  useUnreleasePurchaseItems,
-  useUpdatePurchaseAllocation,
-  useUpdatePurchaseItem,
   useUpdateReceiveWithInvoice,
 } from '@/hooks/site/purchases';
-import { EnrolledSiteSupplierSelector, SiteSupplierFilter } from '@/selectors/site-supplier';
+import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
 
-// The session site's purchases, sourced from the suppliers enrolled at it; a quotation it requests is its own draft,
-// priced and posted under the supplier's Quotations
-export const binding: PurchasesBinding = {
+// What the session site receives against the purchasing organization's released items: goods received directly, goods
+// that come with their invoice, and a supplier invoice for what was received
+export const binding: ReceivingBinding = {
   permissions: SITE_PURCHASES,
   spansSites: false,
-  SupplierSelector: EnrolledSiteSupplierSelector,
+  SupplierSelector: SiteSupplierSelector,
   SupplierFilter: SiteSupplierFilter,
-  quotations: {
-    draftLabel: 'Draft',
-    quotationPath: ({ supplierId, supplierName, quotationId, quotationNumber }) =>
-      `suppliers/${buildSlug(supplierName, supplierId)}/quotations/${
-        quotationNumber ? buildSlug(quotationNumber, quotationId) : quotationId
-      }`,
-  },
   // A site's invoices live under their supplier
   invoicePath: (invoice) =>
     `suppliers/${buildSlug(invoice.supplierName, invoice.supplierId)}/billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
   mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
-
-  tableKey: PURCHASES_TABLE_KEY,
-  tableSlug: 'commerce-site-purchases',
-  purchaseTableSlug: (id, table) => `commerce-site-purchase-${id}-${table}`,
-  purchaseTableKeys: {
-    items: PURCHASE_ITEMS_TABLE_KEY,
-    comparison: PURCHASE_ITEM_COMPARISON_KEY,
-    quotations: PURCHASE_QUOTATIONS_TABLE_KEY,
-  },
-  itemCandidatesTableSlug: 'commerce-site-purchase-add-items',
-  itemCandidatesTableKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
-  purchaseItemTableSlug: (id, itemId, table) => `commerce-site-purchase-${id}-item-${itemId}-${table}`,
-  purchaseItemTableKeys: {
-    allocations: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
-    quotes: PURCHASE_ITEM_QUOTES_TABLE_KEY,
-    documents: PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
-  },
-
-  useTable: usePurchasesTable,
-  usePurchase,
-  usePurchaseActions,
-  usePurchaseCounts,
-  usePurchaseProgress,
-  usePurchaseItemCandidatesTable,
-  usePurchaseItemsTable,
-  usePurchaseItemFacets,
-  usePurchaseItem,
-  usePurchaseItemCounts,
-  usePurchaseItemProgress,
-  usePurchaseItemSiteStock,
-  usePurchaseItemAllocationsTable,
-  usePurchaseItemQuotesTable,
-  usePurchaseItemDocumentsTable,
-  usePurchaseItemComparison,
-  usePurchaseQuotationsTable,
-  usePurchaseSuppliers,
-  usePurchaseReleasePreview,
-  usePurchaseDocuments,
-
-  useCreate: useCreatePurchase,
-  useChangeNotes: useChangePurchaseNotes,
-  useEnableQuotations: useEnablePurchaseQuotations,
-  useDisableQuotations: useDisablePurchaseQuotations,
-  useChangeMinQuotations: useChangePurchaseMinQuotations,
-  useClose: useClosePurchase,
-  useCancel: useCancelPurchase,
-  useDelete: useDeletePurchase,
-
-  useAddItem: useAddPurchaseItem,
-  useBulkAddItems: useBulkAddPurchaseItems,
-  useUpdateItem: useUpdatePurchaseItem,
-  useRemoveItem: useRemovePurchaseItem,
-  useBulkRemoveItems: useBulkRemovePurchaseItems,
-
-  useRequestQuotation: useRequestPurchaseQuotation,
-
-  useAddAllocation: useAddPurchaseAllocation,
-  useAddAllocationsFromQuotation: useAddPurchaseAllocationsFromQuotation,
-  useUpdateAllocation: useUpdatePurchaseAllocation,
-  useRemoveAllocation: useRemovePurchaseAllocation,
-  useReleaseItems: useReleasePurchaseItems,
-  useUnreleaseItems: useUnreleasePurchaseItems,
-
   useCreateSupplierBilling: useCreatePurchaseSupplierBilling,
   receiveWithInvoices: {
     useOpenLines: useReceiveWithInvoiceOpenLines,
@@ -160,12 +38,5 @@ export const binding: PurchasesBinding = {
   directReceipts: {
     useOpenLines: useDirectReceiptOpenLines,
     useCreate: useCreateDirectReceipt,
-  },
-  itemList: {
-    tableSlug: 'commerce-site-purchase-items',
-    tableKey: PURCHASE_ITEM_LIST_TABLE_KEY,
-    useTable: usePurchaseItemListTable,
-    useRelease: useReleaseListedPurchaseItems,
-    useOrder: useOrderListedPurchaseItems,
   },
 };

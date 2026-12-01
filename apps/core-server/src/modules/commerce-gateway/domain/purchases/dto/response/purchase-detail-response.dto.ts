@@ -5,7 +5,6 @@ import {
   type PurchaseAction,
   type PurchaseSummary,
 } from '../../constants/purchase.constants';
-import { PurchaseResponseDto } from './purchase-response.dto';
 import { PurchaseProgressResponseDto } from './purchase-table-row-response.dto';
 
 export class PurchaseBlockersResponseDto {
@@ -31,14 +30,6 @@ export class PurchaseBlockersResponseDto {
 
   @ApiPropertyOptional({ description: 'Why the purchase cannot be deleted now', type: String, nullable: true })
   delete: string | null;
-}
-
-export class PurchaseDetailResponseDto extends PurchaseResponseDto {
-  @ApiProperty({ description: 'Site name (gateway-enriched)' })
-  siteName: string;
-
-  @ApiProperty({ description: 'Site code (gateway-enriched)' })
-  siteCode: string;
 }
 
 export class PurchaseCountsResponseDto {

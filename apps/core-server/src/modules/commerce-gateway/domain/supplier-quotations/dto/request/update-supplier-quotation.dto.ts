@@ -18,7 +18,8 @@ export class UpdateSupplierQuotationDto {
   quotationDate?: string;
 
   @ApiPropertyOptional({
-    description: "One of the supplier's currencies; only while the quotation is a draft without lines",
+    description:
+      'One of the currencies the purchasing organization orders from the supplier in; only while the quotation is a draft without lines',
     example: 'USD',
   })
   @IsOptional()

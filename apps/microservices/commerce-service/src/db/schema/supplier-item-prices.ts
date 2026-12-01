@@ -13,25 +13,16 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { supplierPriceSourceEnum } from './enums';
 import { inventoryItemMrps } from './inventory-item-mrps';
-import { supplierQuotationSites } from './supplier-quotations';
+import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
-import {
-  legalEntityIdColumn,
-  organizationIdColumn,
-  purchasingOrganizationIdColumn,
-  siteDocumentPolicies,
-  siteStratum,
-} from './workspace-scope';
+import { organizationIdColumn, purchasingOrganizationIdColumn, purchasingOrgOwnedPolicies } from './workspace-scope';
 
 export const supplierItemPrices = commerceSchema.table(
   'supplier_item_prices',
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    legalEntityId: legalEntityIdColumn().notNull(),
-    purchasingOrganizationId: purchasingOrganizationIdColumn(),
-    // Empty for the legal entity's price, which every site without a price of its own in force uses
-    siteId: uuid('site_id'),
+    purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
     supplierItemId: uuid('supplier_item_id')
       .notNull()
       // A priced supplier item cannot be deleted: its price history is never dropped with it
@@ -46,8 +37,7 @@ export const supplierItemPrices = commerceSchema.table(
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     source: supplierPriceSourceEnum('source').notNull().default('MANUAL'),
-    // Set on rows a quotation posted; removing the quotation from the site removes them
-    quotationSiteId: uuid('quotation_site_id').references(() => supplierQuotationSites.id, { onDelete: 'restrict' }),
+    quotationId: uuid('quotation_id').references(() => supplierQuotations.id, { onDelete: 'restrict' }),
     note: varchar('note', { length: 500 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -56,21 +46,19 @@ export const supplierItemPrices = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    // The legal entity's prices are one stratum of their own, so an empty site compares equal to another empty site
-    uniqueIndex('uq_supplier_item_prices_site_from').on(
+    uniqueIndex('uq_supplier_item_prices_from').on(
       table.supplierItemId,
-      siteStratum(table.siteId),
+      table.purchasingOrganizationId,
       table.validFrom,
     ),
-    uniqueIndex('uq_supplier_item_prices_site_open')
-      .on(table.supplierItemId, siteStratum(table.siteId))
+    uniqueIndex('uq_supplier_item_prices_open')
+      .on(table.supplierItemId, table.purchasingOrganizationId)
       .where(sql`${table.validTo} IS NULL`),
     index('idx_supplier_item_prices_item').on(table.supplierItemId, table.validFrom),
-    index('idx_supplier_item_prices_site').on(table.siteId),
-    index('idx_supplier_item_prices_le').on(table.legalEntityId),
+    index('idx_supplier_item_prices_purchasing_org').on(table.purchasingOrganizationId),
     index('idx_supplier_item_prices_mrp').on(table.mrpId),
-    index('idx_supplier_item_prices_quotation_site').on(table.quotationSiteId),
-    ...siteDocumentPolicies({ legalEntityRows: true }),
+    index('idx_supplier_item_prices_quotation').on(table.quotationId),
+    ...purchasingOrgOwnedPolicies(),
   ],
 );
 

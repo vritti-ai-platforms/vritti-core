@@ -1,6 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -20,24 +19,20 @@ import { purchases } from './purchases';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 import {
-  legalEntityIdColumn,
   organizationIdColumn,
   purchasingOrganizationIdColumn,
+  purchasingOrgOwnedPolicies,
   scopeFromOwnerPolicies,
-  siteDocumentPolicies,
-  siteStratum,
-  workspaceHierarchyPolicies,
-  workspaceScopeColumns,
 } from './workspace-scope';
 
-// A supplier's price list document: the LE records it once and posts it to the sites it applies to
+// A supplier's price list document: the purchasing organization records it once and posts it to itself or to the sites
+// it applies to
 export const supplierQuotations = commerceSchema.table(
   'supplier_quotations',
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    ...workspaceScopeColumns(),
-    purchasingOrganizationId: purchasingOrganizationIdColumn(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id, { onDelete: 'restrict' }),
@@ -49,6 +44,8 @@ export const supplierQuotations = commerceSchema.table(
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     note: varchar('note', { length: 500 }),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    postedBy: uuid('posted_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -56,24 +53,24 @@ export const supplierQuotations = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex('uq_supplier_quotations_supplier_number').on(table.supplierId, table.quotationNumber),
+    uniqueIndex('uq_supplier_quotations_supplier_number').on(
+      table.purchasingOrganizationId,
+      table.supplierId,
+      table.quotationNumber,
+    ),
     index('idx_supplier_quotations_supplier').on(table.supplierId, table.validFrom),
+    index('idx_supplier_quotations_purchasing_org').on(table.purchasingOrganizationId),
     index('idx_supplier_quotations_purchase').on(table.purchaseId),
     check('supplier_quotations_validity_chk', sql`${table.validTo} IS NULL OR ${table.validTo} >= ${table.validFrom}`),
-    // A site writes its own quotations and reads those posted to it or to the legal entity, whoever owns them; the
-    // legal entity reads and writes every quotation of its sites
-    ...workspaceHierarchyPolicies({
-      sharedThrough: [{ table: supplierQuotationSites, fk: (sites) => sites.quotationId, id: table.id }],
-      legalEntityWritesSites: true,
-    }),
+    ...purchasingOrgOwnedPolicies(),
   ],
 );
 
 export type SupplierQuotation = typeof supplierQuotations.$inferSelect;
 export type NewSupplierQuotation = typeof supplierQuotations.$inferInsert;
 
-// One quoted item in a unit: the price terms every site the quotation is posted to receives. Posting finds or creates
-// the matching supplier item (supplier + item + unit) and sets it up at the site
+// One quoted item in a unit: the price terms every posting of the quotation receives. Posting finds or creates the
+// matching supplier item (supplier + item + unit) and sets it up at the site
 export const supplierQuotationItems = commerceSchema.table(
   'supplier_quotation_items',
   {
@@ -109,38 +106,9 @@ export const supplierQuotationItems = commerceSchema.table(
       'supplier_quotation_items_scheme_chk',
       sql`(${table.schemeBuyQty} IS NULL) = (${table.schemeFreeQty} IS NULL)`,
     ),
-    ...scopeFromOwnerPolicies({ owner: supplierQuotations, fk: table.quotationId, ownerIs: 'legalEntityWritesSites' }),
+    ...scopeFromOwnerPolicies({ owner: supplierQuotations, fk: table.quotationId, ownerIs: 'purchasingOrg' }),
   ],
 );
 
 export type SupplierQuotationItem = typeof supplierQuotationItems.$inferSelect;
 export type NewSupplierQuotationItem = typeof supplierQuotationItems.$inferInsert;
-
-// A site the quotation is posted to; its price rows point back here and leave with it — a site reads its own, the
-// legal entity's, and every posting of a quotation it owns
-export const supplierQuotationSites = commerceSchema.table(
-  'supplier_quotation_sites',
-  {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
-    organizationId: organizationIdColumn(),
-    legalEntityId: legalEntityIdColumn().notNull(),
-    purchasingOrganizationId: purchasingOrganizationIdColumn(),
-    quotationId: uuid('quotation_id')
-      .notNull()
-      .references((): AnyPgColumn => supplierQuotations.id, { onDelete: 'cascade' }),
-    // Empty when the quotation is posted to the whole legal entity
-    siteId: uuid('site_id'),
-    ownerSiteId: uuid('owner_site_id'),
-    postedBy: uuid('posted_by'),
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    uniqueIndex('uq_supplier_quotation_sites_site').on(table.quotationId, siteStratum(table.siteId)),
-    index('idx_supplier_quotation_sites_site').on(table.siteId),
-    index('idx_supplier_quotation_sites_owner_site').on(table.ownerSiteId),
-    ...siteDocumentPolicies({ legalEntityRows: true, readByOwnerSite: table.ownerSiteId }),
-  ],
-);
-
-export type SupplierQuotationSite = typeof supplierQuotationSites.$inferSelect;
-export type NewSupplierQuotationSite = typeof supplierQuotationSites.$inferInsert;

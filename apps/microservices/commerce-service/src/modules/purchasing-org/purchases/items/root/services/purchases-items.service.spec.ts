@@ -1,0 +1,249 @@
+import 'reflect-metadata';
+import type { PurchaseCandidateRow } from '@domain/inventory-items/repositories/inventory-items.repository';
+import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import { Logger } from '@nestjs/common';
+import { PurchasesItemsService } from './purchases-items.service';
+
+beforeAll(() => Logger.overrideLogger(false));
+
+const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', purchasingGroupId: 'pg-ph', status: 'OPEN' };
+
+const sites = [
+  { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
+  { siteId: 'site-2', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat' },
+];
+
+const headers = { orgId: 'org-1', userId: 'user-1' } as never;
+
+// A candidate in tablets sold by the strip of 10: max 900, 200 on hand, 300 open on a PO — 400 short of its maximum
+function candidate(overrides: Partial<PurchaseCandidateRow> = {}): PurchaseCandidateRow {
+  return {
+    id: 'item-1',
+    name: 'Paracetamol 650mg',
+    uomId: 'u-tab',
+    displayUomId: 'u-strip',
+    uomAllowDecimal: false,
+    siteItemStatus: 'ACTIVE',
+    replenishment: 'REORDER_POINT',
+    reorderPoint: 360,
+    safetyStock: 135,
+    maxStock: 900,
+    onHand: 200,
+    onPoPrimaryQty: 300,
+    requestedPrimaryQty: 0,
+    stockValue: 0n,
+    locations: [],
+    createdAt: new Date('2026-11-01T00:00:00Z'),
+    updatedAt: new Date('2026-11-01T00:00:00Z'),
+    ...overrides,
+  } as PurchaseCandidateRow;
+}
+
+const units = [
+  { uomId: 'u-tab', name: 'Tablet', symbol: 'tab', primaryUomQty: 1, uomQty: 1 },
+  { uomId: 'u-strip', name: 'Strip', symbol: 'strip', primaryUomQty: 10, uomQty: 1 },
+];
+
+// The service over stubs: the candidates found, which of the missing ones the purchase already holds, and the insert
+function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGroups?: Record<string, string> } = {}) {
+  const purchasesRepository = {
+    findDetailOrThrow: jest.fn().mockResolvedValue(purchase),
+    requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
+    assertPurchasingGroupAllowed: PurchasesDomainRepository.prototype.assertPurchasingGroupAllowed,
+  };
+  const itemsService = {
+    addMany: jest.fn().mockImplementation((_purchase, _siteId, lines: unknown[]) => Promise.resolve(lines)),
+  };
+  const purchaseItemsRepository = {
+    findOnPurchaseItemIds: jest.fn().mockResolvedValue(options.held ?? []),
+    findSiteItemGroups: jest.fn().mockResolvedValue(
+      Object.entries(options.siteGroups ?? {}).map(([inventoryItemId, purchasingGroupId]) => ({
+        inventoryItemId,
+        purchasingGroupId,
+      })),
+    ),
+  };
+  const inventoryItemSitesRepository = {
+    findPurchasingAtSite: jest.fn().mockResolvedValue(
+      rows.map((row) => ({
+        inventoryItemId: row.id,
+        name: row.name,
+        uomAllowDecimal: row.uomAllowDecimal,
+        siteItemStatus: row.siteItemStatus,
+      })),
+    ),
+  };
+  const inventoryItemsService = {
+    findPurchaseCandidatesForTable: jest.fn().mockResolvedValue({ result: rows, count: rows.length }),
+    findAllowedUomIdsForItems: jest.fn().mockResolvedValue(new Map(rows.map((row) => [row.id, ['u-tab', 'u-strip']]))),
+  };
+  const uomConversionsService = {
+    findUnitRatiosForItems: jest.fn().mockResolvedValue(new Map(rows.map((row) => [row.id, units]))),
+    toDisplayUomQuantity: jest.fn().mockReturnValue(null),
+  };
+  const none = {} as never;
+  const service = new PurchasesItemsService(
+    purchasesRepository as never,
+    itemsService as never,
+    purchaseItemsRepository as never,
+    none,
+    inventoryItemSitesRepository as never,
+    none,
+    none,
+    uomConversionsService as never,
+    inventoryItemsService as never,
+  );
+  return { service, itemsService, inventoryItemsService };
+}
+
+const table = { filters: { panel: [], context: [] }, sort: [], search: null, pagination: { limit: 50, offset: 0 } };
+
+describe('PurchasesItemsService.findCandidatesForTable', () => {
+  // Reads one row's suggested quantity off the table
+  async function fillOf(row: PurchaseCandidateRow) {
+    const { service } = setup([row]);
+    const page = await service.findCandidatesForTable('pur-1', 'site-1', table as never, sites);
+    return page.result[0];
+  }
+
+  it("reads the chosen site's candidates, the purchase's purchasing group first, valued in its legal entity's currency", async () => {
+    const { service, inventoryItemsService } = setup([candidate({ stockValue: 1500n })]);
+    const page = await service.findCandidatesForTable('pur-1', 'site-2', table as never, sites);
+    expect(inventoryItemsService.findPurchaseCandidatesForTable).toHaveBeenCalledWith(
+      { siteId: 'site-2', purchaseId: 'pur-1', purchasingGroupId: 'pg-ph' },
+      table,
+    );
+    expect(page.result[0].stockValue.currency).toBe('OMR');
+  });
+
+  it('refuses a site outside the purchasing organization', async () => {
+    const { service } = setup([candidate()]);
+    await expect(service.findCandidatesForTable('pur-1', 'site-9', table as never, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Site Not Served' }),
+    });
+  });
+
+  it('suggests filling up to the maximum less on hand and on order, in whole strips', async () => {
+    // 900 − 195 − 300 = 405 short → 40 whole strips = 400 tablets, never past the maximum
+    await expect(fillOf(candidate({ onHand: 195 }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: 405,
+      onPoPrimaryQty: 300,
+      fillPrimaryQty: 400,
+    });
+  });
+
+  it('counts what other Open purchases still have to order, so the same need is not suggested twice', async () => {
+    await expect(fillOf(candidate({ requestedPrimaryQty: 400 }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: 0,
+      fillPrimaryQty: null,
+    });
+  });
+
+  it('suggests nothing for an item without stock levels', async () => {
+    await expect(fillOf(candidate({ replenishment: 'MANUAL', maxStock: null }))).resolves.toMatchObject({
+      upToMaxPrimaryQty: null,
+      fillPrimaryQty: null,
+    });
+  });
+});
+
+describe('PurchasesItemsService.bulkCreate', () => {
+  it("adds each item for the site with the quantity sent, in its site item's purchasing group else the purchase's", async () => {
+    const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
+      siteGroups: { 'item-2': 'pg-fm' },
+    });
+    await expect(
+      service.bulkCreate(
+        {
+          id: 'pur-1',
+          siteId: 'site-1',
+          items: [
+            { inventoryItemId: 'item-1', primaryQty: 500 },
+            { inventoryItemId: 'item-2', primaryQty: 10 },
+          ],
+        },
+        sites,
+        headers,
+      ),
+    ).resolves.toEqual({ success: true, message: '2 items added to "PUR-2026-0142".', data: { added: 2 } });
+    expect(itemsService.addMany).toHaveBeenCalledWith(purchase, 'site-1', [
+      {
+        inventoryItemId: 'item-1',
+        inventoryItemName: 'Paracetamol 650mg',
+        primaryQty: 500,
+        purchasingGroupId: 'pg-ph',
+      },
+      { inventoryItemId: 'item-2', inventoryItemName: 'Dettol', primaryQty: 10, purchasingGroupId: 'pg-fm' },
+    ]);
+  });
+
+  it("refuses a purchasing group the caller's assignment does not include", async () => {
+    const { service, itemsService } = setup([candidate()]);
+    await expect(
+      service.bulkCreate(
+        {
+          id: 'pur-1',
+          siteId: 'site-1',
+          purchasingGroupId: 'pg-fm',
+          items: [{ inventoryItemId: 'item-1', primaryQty: 500 }],
+        },
+        sites,
+        { orgId: 'org-1', userId: 'user-1', purchasingGroupIds: 'pg-ph' } as never,
+      ),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Purchasing Group Not Yours' }) });
+    expect(itemsService.addMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses the whole add, naming every item that cannot be added and why', async () => {
+    const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', siteItemStatus: 'BLOCKED' })], {
+      held: ['item-3'],
+    });
+    await expect(
+      service.bulkCreate(
+        {
+          id: 'pur-1',
+          siteId: 'site-1',
+          items: [
+            { inventoryItemId: 'item-1', primaryQty: 2.5 },
+            { inventoryItemId: 'item-2', primaryQty: 10 },
+            { inventoryItemId: 'item-3', primaryQty: 10 },
+            { inventoryItemId: 'item-4', primaryQty: 10 },
+          ],
+        },
+        sites,
+        headers,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Items Need Attention',
+        errors: [
+          { field: 'items.item-1', message: 'Whole units only' },
+          { field: 'items.item-2', message: 'Purchasing blocked' },
+          { field: 'items.item-3', message: 'Already on this purchase for this site' },
+          { field: 'items.item-4', message: 'Not carried at this site' },
+        ],
+      }),
+    });
+    expect(itemsService.addMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses an item sent twice', async () => {
+    const { service } = setup([candidate()]);
+    await expect(
+      service.bulkCreate(
+        {
+          id: 'pur-1',
+          siteId: 'site-1',
+          items: [
+            { inventoryItemId: 'item-1', primaryQty: 10 },
+            { inventoryItemId: 'item-1', primaryQty: 20 },
+          ],
+        },
+        sites,
+        headers,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ detail: 'Each item can be sent only once.' }),
+    });
+  });
+});

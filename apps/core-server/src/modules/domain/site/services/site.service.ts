@@ -139,6 +139,11 @@ export class SiteDomainService {
     return this.siteRepository.findForSelectOptions(legalEntityId, query, scope);
   }
 
+  // A purchasing organization's active sites as select options — the given ones of it
+  findForPurchasingOrgSelect(siteIds: string[], query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    return this.siteRepository.findForSelectOptions(null, query, { siteIds });
+  }
+
   // The site types this organization actually has — the options behind a type filter
   findTypesForSelect(orgId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.siteRepository.findTypesForSelect(orgId, query);

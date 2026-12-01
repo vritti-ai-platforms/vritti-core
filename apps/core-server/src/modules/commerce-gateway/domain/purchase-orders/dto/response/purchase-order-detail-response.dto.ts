@@ -6,7 +6,7 @@ export class PurchaseOrderDetailResponseDto extends PurchaseOrderResponseDto {
   @ApiProperty({
     type: CurrencyAmountDto,
     description:
-      "Total from which the order needs approval, in the legal entity's currency; zero when every total does",
+      "Total from which the order needs approval, in the currency of the supplier's purchasing-organization record it was copied from (else the order's); zero when every total does",
   })
   approvalThreshold: CurrencyAmountDto;
 

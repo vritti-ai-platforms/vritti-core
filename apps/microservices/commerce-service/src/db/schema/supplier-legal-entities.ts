@@ -1,6 +1,7 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, foreignKey, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
+import { supplierPaymentMethodEnum } from './enums';
 import { partyBankAccounts } from './parties';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
@@ -21,6 +22,7 @@ export const supplierLegalEntities = commerceSchema.table(
       .references(() => paymentTerms.id, { onDelete: 'restrict' }),
     // The supplier's account the LE pays into unless a site names another
     partyBankAccountId: uuid('party_bank_account_id'),
+    defaultPaymentMethod: supplierPaymentMethodEnum('default_payment_method'),
     paymentBlocked: boolean('payment_blocked').notNull().default(false),
     postingBlocked: boolean('posting_blocked').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),

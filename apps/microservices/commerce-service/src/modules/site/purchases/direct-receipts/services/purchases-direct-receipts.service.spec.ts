@@ -6,7 +6,7 @@ import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allo
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { CreateDirectReceiptDto } from '@domain/purchases/dto/request/create-direct-receipt.dto';
-import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import type { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -71,7 +71,10 @@ function setup(allocations: OrderingAllocationRow[]) {
     } as unknown as PurchaseOrdersDomainService,
     purchaseOrderItemsService as unknown as PurchaseOrderItemsDomainService,
     deliveryLinesService as unknown as InboundDeliveryLinesDomainService,
-    { assertPurchasable: jest.fn() } as unknown as SupplierEnrollmentsDomainService,
+    {
+      findPurchasingSnapshot: jest.fn().mockResolvedValue({ purchasingOrganizationId: 'po-1' }),
+      requireActiveSnapshot: (terms: unknown) => terms,
+    } as unknown as SupplierTermsDomainService,
     { canPurchaseAtSite: jest.fn() } as unknown as InventoryItemSitesDomainRepository,
     {
       toPrimaryUomQuantity: jest.fn((_item: string, _uom: string, qty: number) => Promise.resolve(qty * 10)),

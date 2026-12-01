@@ -13,7 +13,7 @@ import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { type PurchaseData, type PurchaseTableRow, purchaseStatusConfig } from '@/schemas/purchases';
-import { SiteFilter } from '@/selectors/site';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import type { PurchasesBinding } from './bindings';
 import { CreatePurchaseDialog } from './forms/CreatePurchaseDialog';
 import { PurchaseStatusBadge } from './PurchaseStatusBadge';
@@ -65,16 +65,6 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         enableSorting: true,
         size: 200,
       },
-      ...(binding.spansSites
-        ? [
-            {
-              id: 'site',
-              header: 'Site',
-              cell: ({ row }) => row.original.siteName,
-              enableSorting: false,
-            } satisfies ColumnDef<PurchaseTableRow>,
-          ]
-        : []),
       {
         id: 'progress',
         header: () => (
@@ -135,7 +125,7 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         enableHiding: false,
       },
     ],
-    [fmt, permissions.view, openPurchase, binding.spansSites],
+    [fmt, permissions.view, openPurchase],
   );
 
   const purchasesTable = useDataTable({
@@ -148,8 +138,6 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.tableKey }),
   });
-  const siteId = binding.spansSites ? purchasesTable.contextValue('siteId') : undefined;
-  const needsSite = binding.spansSites && !siteId;
 
   const newPurchaseAction = (
     <Button
@@ -171,7 +159,7 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         actions={
           <div className="flex items-center gap-2">
             {extraActions}
-            <PurchasesListActions binding={binding} siteId={siteId} needsSite={needsSite} />
+            <PurchasesListActions binding={binding} />
           </div>
         }
       />
@@ -180,7 +168,7 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         permission={permissions.view}
         contextBar={
           <>
-            {binding.spansSites && <SiteFilter name="siteId" label="Site" placeholder="All sites" mode="context" />}
+            <PurchasingGroupFilter name="purchasingGroupId" label="Group" multiple mode="context" />
             <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} mode="context" />
           </>
         }
@@ -206,7 +194,6 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         content={(close) => (
           <CreatePurchaseDialog
             binding={binding}
-            siteId={siteId}
             onSuccess={(purchase) => {
               close();
               openPurchase(purchase);

@@ -124,6 +124,10 @@
     "./payments": {
       "types": "./dist/payments.d.ts",
       "default": "./dist/payments.js"
+    },
+    "./purchasing-groups": {
+      "types": "./dist/purchasing-groups.d.ts",
+      "default": "./dist/purchasing-groups.js"
     }
   },
   "files": [

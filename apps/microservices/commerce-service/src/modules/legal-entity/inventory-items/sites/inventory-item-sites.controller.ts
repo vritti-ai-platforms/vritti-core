@@ -1,7 +1,7 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
+import { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
-import { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -20,7 +20,7 @@ export class LeInventoryItemSitesController {
 
   // Adds the item to one of the legal entity's sites with how it is replenished there
   @MessagePattern({ cmd: 'le.inventoryItems.sites.create' })
-  create(@Payload() dto: ReplenishmentDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  create(@Payload() dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`le.inventoryItems.sites.create — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`);
     return this.service.create(dto);
   }
@@ -44,15 +44,6 @@ export class LeInventoryItemSitesController {
   unblock(@Payload() dto: SiteItemRefDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.inventoryItems.sites.unblock — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`);
     return this.service.unblock(dto);
-  }
-
-  // Ties buying the item at one of the legal entity's sites to the supplier's item set up there, or frees it
-  @MessagePattern({ cmd: 'le.inventoryItems.sites.setSupplierItemsRequired' })
-  setSupplierItemsRequired(@Payload() dto: SetSupplierItemsRequiredDto): Promise<SuccessResponseDto> {
-    this.logger.log(
-      `le.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`,
-    );
-    return this.service.setSupplierItemsRequired(dto);
   }
 
   // The legal entity's sites that carry the item, with the stock each holds by location and whether each passes the

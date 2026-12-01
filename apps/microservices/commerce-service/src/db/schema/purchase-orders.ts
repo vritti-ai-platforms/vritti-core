@@ -32,6 +32,7 @@ import {
   scopeFromOwnerPolicies,
   siteDocumentColumns,
   siteDocumentPolicies,
+  siteStratum,
 } from './workspace-scope';
 
 // The statuses a PO is done with: nothing more on it is coming to the site
@@ -71,6 +72,7 @@ export const purchaseOrders = commerceSchema.table(
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
+    approvalCurrencyCode: varchar('approval_currency_code', { length: 3 }),
     qualityCheckEnabled: boolean('quality_check_enabled').notNull().default(false),
     sendRequestedBy: uuid('send_requested_by'),
     sendRequestedAt: timestamp('send_requested_at', { withTimezone: true }),
@@ -89,6 +91,7 @@ export const purchaseOrders = commerceSchema.table(
     unique('uq_purchase_orders_org_po_number').on(table.organizationId, table.poNumber),
     index('idx_purchase_orders_site').on(table.organizationId, table.siteId),
     index('idx_purchase_orders_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
+    index('idx_purchase_orders_purchasing_group').on(table.purchasingGroupId),
     index('idx_purchase_orders_site_open')
       .on(table.organizationId, table.siteId)
       .where(
@@ -96,9 +99,15 @@ export const purchaseOrders = commerceSchema.table(
       ),
     index('idx_purchase_orders_supplier').on(table.supplierId),
     uniqueIndex('uq_purchase_orders_open_draft')
-      .on(table.organizationId, table.siteId, table.supplierId, table.currencyCode)
+      .on(
+        table.organizationId,
+        table.siteId,
+        table.supplierId,
+        siteStratum(table.purchasingGroupId),
+        table.currencyCode,
+      )
       .where(sql`${table.status} = ${sql.raw(`'${PurchaseOrderStatusValues.DRAFT}'`)}`),
-    ...siteDocumentPolicies(),
+    ...siteDocumentPolicies({ purchasingOrgWrites: true, purchasingGroups: true }),
   ],
 );
 
@@ -165,7 +174,11 @@ export const purchaseOrderItems = commerceSchema.table(
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
     // What is on order for one item across sites (siteOnOrderByItem narrowed to an item) starts from its lines
     index('idx_purchase_order_items_item').on(table.inventoryItemId),
-    ...scopeFromOwnerPolicies({ owner: purchaseOrders, fk: table.purchaseOrderId, ownerIs: 'siteDocument' }),
+    ...scopeFromOwnerPolicies({
+      owner: purchaseOrders,
+      fk: table.purchaseOrderId,
+      ownerIs: 'siteDocumentWithPurchasingOrgGrouped',
+    }),
   ],
 );
 

@@ -23,7 +23,7 @@ export class SupplierItemResponseDto {
   minOrderQuantity: number | null;
 
   @ApiProperty({
-    description: 'Default whole days from order to delivery, which every site follows unless it sets its own',
+    description: 'Default whole days from order to delivery, which every purchasing org follows unless it sets its own',
     minimum: 0,
     maximum: 365,
   })
@@ -38,8 +38,8 @@ export class SupplierItemResponseDto {
   @ApiPropertyOptional({ description: 'Price rows of the item at all sites (item detail only)' })
   priceCount?: number;
 
-  @ApiPropertyOptional({ description: 'Sites the item has prices at (item detail only)' })
-  pricedSiteCount?: number;
+  @ApiPropertyOptional({ description: 'Purchasing organizations the item has prices in (item detail only)' })
+  pricedPurchasingOrgCount?: number;
 
   @ApiPropertyOptional({
     description: 'False once the item has any price — price history is never deleted (item detail only)',

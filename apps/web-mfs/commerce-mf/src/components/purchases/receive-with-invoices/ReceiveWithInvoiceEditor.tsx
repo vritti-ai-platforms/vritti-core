@@ -34,7 +34,7 @@ import {
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { LocationSelector } from '@/selectors/location';
 import type { SupplierPickerOption } from '@/selectors/supplier';
-import type { PurchasesBinding } from '../bindings';
+import type { ReceivingBinding } from '../bindings';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
 import { ReceiveWithInvoiceLineDialog } from './ReceiveWithInvoiceLineDialog';
 import { ReceiveWithInvoiceLinesTable } from './ReceiveWithInvoiceLinesTable';
@@ -80,7 +80,7 @@ function draftFormValues(invoice: ReceiveWithInvoiceDetail): ReceiveWithInvoiceF
 }
 
 interface ReceiveWithInvoiceEditorProps {
-  binding: PurchasesBinding;
+  binding: ReceivingBinding;
   // The draft being edited; a new invoice is entered without it
   invoice?: ReceiveWithInvoiceDetail;
   // A new invoice's supplier, when it is opened for one

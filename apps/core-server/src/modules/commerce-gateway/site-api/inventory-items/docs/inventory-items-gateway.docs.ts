@@ -1,5 +1,7 @@
 import { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
+import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-lot-table-response.dto';
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
@@ -97,5 +99,39 @@ export function ApiFindInventoryItemCounts() {
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiResponse({ status: 200, type: SiteInventoryItemCountsResponseDto }),
     ApiResponse({ status: 404, description: 'Inventory item not found.' }),
+  );
+}
+
+// Swagger decorator for PATCH :id/setup/purchasing-group
+export function ApiSetPurchasingGroup() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Set the purchasing group of an inventory item at the site',
+      description:
+        'Sets the active purchasing group (buyer desk) that buys the item for the current site; null clears it.',
+    }),
+    ApiParam({ name: 'id', description: 'Inventory item ID' }),
+    ApiBody({ type: PurchasingGroupChoiceDto }),
+    ApiResponse({ status: 200, description: 'Purchasing group set or cleared.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchasing group is inactive or does not exist.' }),
+    ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
+  );
+}
+
+// Swagger decorator for POST setup/bulk/purchasing-group
+export function ApiBulkSetPurchasingGroup() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Set the purchasing group of many inventory items at the site',
+      description:
+        "Sets one purchasing group (or clears it with null) on the ticked items, or with allMatching on every item the saved site stock table's filters and search match minus excludedIds. Items the site does not carry are skipped.",
+    }),
+    ApiBody({ type: BulkSetSiteItemsPurchasingGroupDto }),
+    ApiResponse({ status: 200, description: 'Purchasing group set or cleared.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'Nothing selected, or the purchasing group is inactive or does not exist.',
+    }),
+    ApiResponse({ status: 409, description: 'The site carries none of the selected items.' }),
   );
 }

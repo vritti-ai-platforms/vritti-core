@@ -6,7 +6,7 @@ import { PurchaseItemIdsDto } from './purchase-item-ids.dto';
 export class ReleasePurchaseItemsDto extends PurchaseItemIdsDto {
   @IsOptional()
   @IsArray()
-  @ArrayUnique((rate: PurchaseExchangeRateDto) => rate.currencyCode)
+  @ArrayUnique((rate: PurchaseExchangeRateDto) => `${rate.currencyCode}|${rate.toCurrencyCode ?? ''}`)
   @ValidateNested({ each: true })
   @Type(() => PurchaseExchangeRateDto)
   exchangeRates?: PurchaseExchangeRateDto[];

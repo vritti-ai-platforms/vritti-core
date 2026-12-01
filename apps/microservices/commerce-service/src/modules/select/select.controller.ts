@@ -25,9 +25,10 @@ import { PosTerminalsDomainService } from '@domain/pos-terminals/services/pos-te
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
+import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { StorageTypesDomainService } from '@domain/storage-types/services/storage-types.service';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classes.service';
 import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-components.service';
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
@@ -57,6 +58,7 @@ import { PartyTaxRegistrationSelectQueryDto } from './dto/request/party-tax-regi
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
+import { PurchasingGroupsSelectQueryDto } from './dto/request/purchasing-groups-select-query.dto';
 import { SupplierItemsSelectQueryDto } from './dto/request/supplier-items-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from './dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from './dto/request/tax-components-select-query.dto';
@@ -90,8 +92,9 @@ export class SelectController {
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchasesService: PurchasesDomainService,
+    private readonly purchasingGroupsService: PurchasingGroupsDomainService,
     private readonly costCategoriesService: CostCategoriesDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly taxClassesService: TaxClassesDomainService,
@@ -320,6 +323,14 @@ export class SelectController {
     return this.purchasesService.findForSelect(query);
   }
 
+  // Returns paginated purchasing group options for the select component, only the active ones unless includeInactive
+  @MessagePattern({ cmd: 'select.purchasingGroups' })
+  purchasingGroups(@Payload() data: PurchasingGroupsSelectQueryDto): Promise<SelectQueryResult> {
+    const { includeInactive, ...query } = data;
+    this.logger.log(`select.purchasingGroups — includeInactive: ${includeInactive ?? false}`);
+    return this.purchasingGroupsService.findForSelect(query, { includeInactive });
+  }
+
   // Returns paginated cost category options for the select component, only the chargeable ones with chargeOnly
   @MessagePattern({ cmd: 'select.costCategories' })
   async costCategories(@Payload() data: CostCategoriesSelectQueryDto): Promise<SelectQueryResult> {
@@ -357,7 +368,7 @@ export class SelectController {
   @MessagePattern({ cmd: 'select.purchaseTypes' })
   async purchaseTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.purchaseTypes');
-    return this.supplierEnrollmentsService.findPurchaseTypesForSelect(query);
+    return this.supplierTermsService.findPurchaseTypesForSelect(query);
   }
 
   // Returns paginated active storage type options for the select component

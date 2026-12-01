@@ -1,17 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  getColumns,
-  inArray,
-  notInArray,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, exists, getColumns, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
@@ -21,19 +10,19 @@ import {
   type PartyLicense,
   type PartyTaxRegistration,
   type PartyType,
-  PurchaseOrderStatusValues,
   parties,
   partyIdentifiers,
   partyLicenses,
   partyRelationships,
   partyTaxRegistrations,
   paymentTermNames,
-  paymentTerms,
   purchaseOrders,
   type Supplier,
-  supplierEnrollments,
   supplierItemPrices,
   supplierItems,
+  supplierLegalEntities,
+  supplierPurchasingOrgField,
+  supplierPurchasingOrgs,
   supplierQuotations,
   supplierSoldUoms,
   suppliers,
@@ -62,7 +51,7 @@ export type SupplierSelectFilters = {
   onlySupplying?: boolean;
 };
 
-export type SupplierWithParty = Supplier & { partyName: string; defaultPaymentTermName: string };
+export type SupplierWithParty = Supplier & { partyName: string };
 
 export type SupplierDetailRow = SupplierWithParty & {
   partyType: PartyType;
@@ -70,7 +59,8 @@ export type SupplierDetailRow = SupplierWithParty & {
   partyTaxIdType: PartyIdentifierType | null;
   registrations: SupplierRegistrationRow[];
   licenses: PartyLicense[];
-  enrolledSiteCount: number;
+  purchasingOrgCount: number;
+  legalEntityCount: number;
   itemCount: number;
 };
 
@@ -79,13 +69,6 @@ export type SupplierCounts = {
   quotationCount: number;
   personCount: number;
 };
-
-// Purchase orders that are done with and no longer hold a supplier to their currency
-const FINISHED_PURCHASE_ORDER_STATUSES = [
-  PurchaseOrderStatusValues.DELIVERY_COMPLETED,
-  PurchaseOrderStatusValues.CANCELLED,
-  PurchaseOrderStatusValues.REJECTED,
-];
 
 @Injectable()
 export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof suppliers> {
@@ -134,7 +117,13 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       ...query,
       value: { default: 'id', allowed: { id: suppliers.id } },
       label: { default: 'displayName', allowed: { displayName: parties.displayName } },
-      description: { default: null, allowed: { code: suppliers.code, currencyCode: suppliers.currencyCode } },
+      description: {
+        default: null,
+        allowed: {
+          code: suppliers.code,
+          currencyCode: supplierPurchasingOrgField<string | null>(supplierPurchasingOrgs.currencyCode, suppliers.id),
+        },
+      },
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
       conditions: this.supplierConditions(filters),
       searchKeys: ['displayName', 'code'],
@@ -147,22 +136,25 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     const supplies = this.suppliesAnyItem(filters);
     return {
       code: suppliers.code,
-      currencyCode: suppliers.currencyCode,
-      currencyCodes: suppliers.currencyCodes,
+      currencyCode: supplierPurchasingOrgField<string | null>(supplierPurchasingOrgs.currencyCode, suppliers.id),
+      currencyCodes: supplierPurchasingOrgField<string[] | null>(supplierPurchasingOrgs.currencyCodes, suppliers.id),
       purchasingBlocked: suppliers.purchasingBlocked,
       paymentTermName: {
         value: sql<string | null>`${paymentTermNames.paymentTermName}`,
         join: {
           table: paymentTermNames,
-          on: eq(paymentTermNames.paymentTermNameId, suppliers.defaultPaymentTermId),
+          on: eq(
+            paymentTermNames.paymentTermNameId,
+            supplierPurchasingOrgField<string>(supplierPurchasingOrgs.paymentTermId, suppliers.id),
+          ),
         },
       },
       suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
     };
   }
 
-  // activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item, enrolledAtSiteId those actively
-  // enrolled at the site, and onlySupplying those set up for any of supplyingInventoryItemIds
+  // activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item, enrolledAtSiteId those orderable
+  // at the site, and onlySupplying those set up for any of supplyingInventoryItemIds
   private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
@@ -171,13 +163,12 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         exists(
           this.db
             .select({ one: sql`1` })
-            .from(supplierEnrollments)
+            .from(supplierPurchasingOrgs)
             .where(
               and(
-                eq(supplierEnrollments.supplierId, suppliers.id),
-                eq(supplierEnrollments.siteId, filters.enrolledAtSiteId),
-                eq(supplierEnrollments.isActive, true),
-                eq(supplierEnrollments.isSupplierActive, true),
+                eq(supplierPurchasingOrgs.supplierId, suppliers.id),
+                eq(supplierPurchasingOrgs.isActive, true),
+                eq(supplierPurchasingOrgs.purchasingBlocked, false),
               ),
             ),
         ),
@@ -216,11 +207,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     count: number;
   }> {
     return this.findAllAndCount<SupplierWithParty>({
-      select: { ...getColumns(suppliers), partyName: parties.displayName, defaultPaymentTermName: paymentTerms.name },
-      joins: [
-        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        { table: paymentTerms, on: eq(paymentTerms.id, suppliers.defaultPaymentTermId), type: 'inner' },
-      ],
+      select: { ...getColumns(suppliers), partyName: parties.displayName },
+      joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' }],
       where: options?.where,
       orderBy: options?.orderBy,
       limit: options?.limit,
@@ -243,19 +231,12 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         partyType: parties.partyType,
         partyTaxId: partyTaxIdField<string>(partyIdentifiers.idValue),
         partyTaxIdType: partyTaxIdField<PartyIdentifierType>(partyIdentifiers.idType),
-        defaultPaymentTermName: paymentTerms.name,
-        enrolledSiteCount: sql<number>`(
-          SELECT count(*)::int FROM ${supplierEnrollments} se
-          WHERE se.supplier_id = ${suppliers}.id
-        )`.mapWith(Number),
-        itemCount: sql<number>`(
-          SELECT count(*)::int FROM ${supplierItems} si
-          WHERE si.supplier_id = ${suppliers}.id
-        )`.mapWith(Number),
+        purchasingOrgCount: this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.supplierId, suppliers.id)),
+        legalEntityCount: this.db.$count(supplierLegalEntities, eq(supplierLegalEntities.supplierId, suppliers.id)),
+        itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, suppliers.id)),
       })
       .from(suppliers)
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
-      .innerJoin(paymentTerms, eq(paymentTerms.id, suppliers.defaultPaymentTermId))
       .where(eq(suppliers.id, id))
       .limit(1);
     if (!row) return undefined;
@@ -289,19 +270,14 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return counts;
   }
 
-  // Whether the payment term is a published term of the caller's organization
-  async isPaymentTermPublished(id: string): Promise<boolean> {
-    const [term] = await this.db
-      .select({ isPublished: paymentTerms.isPublished })
-      .from(paymentTerms)
-      .where(eq(paymentTerms.id, id))
-      .limit(1);
-    return term?.isPublished === true;
-  }
-
-  // Whether the party is already a supplier of the caller's legal entity
+  // Whether the party is already a supplier of the caller's organization
   isPartySupplier(partyId: string): Promise<boolean> {
     return this.exists(eq(suppliers.partyId, partyId));
+  }
+
+  // Whether another supplier of the caller's organization already has the code
+  isCodeTaken(code: string, exceptId?: string): Promise<boolean> {
+    return this.exists(and(eq(suppliers.code, code), exceptId ? ne(suppliers.id, exceptId) : undefined) as SQL);
   }
 
   // Counts the purchase orders, quotations and item prices that keep a supplier from being deleted
@@ -323,51 +299,11 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     };
   }
 
-  // How many of the supplier's prices, quotations and open purchase orders are in any of the given currencies
-  async countCurrencyUsage(
-    id: string,
-    currencyCodes: string[],
-  ): Promise<{ prices: number; quotations: number; purchaseOrders: number }> {
-    const count = sql<number>`count(*)::int`.mapWith(Number);
-    const [[prices], [quotations], [orders]] = await Promise.all([
-      this.db
-        .select({ count })
-        .from(supplierItemPrices)
-        .innerJoin(supplierItems, eq(supplierItems.id, supplierItemPrices.supplierItemId))
-        .where(and(eq(supplierItems.supplierId, id), inArray(supplierItemPrices.currencyCode, currencyCodes))),
-      this.db
-        .select({ count })
-        .from(supplierQuotations)
-        .where(and(eq(supplierQuotations.supplierId, id), inArray(supplierQuotations.currencyCode, currencyCodes))),
-      this.db
-        .select({ count })
-        .from(purchaseOrders)
-        .where(
-          and(
-            eq(purchaseOrders.supplierId, id),
-            inArray(purchaseOrders.currencyCode, currencyCodes),
-            notInArray(purchaseOrders.status, FINISHED_PURCHASE_ORDER_STATUSES),
-          ),
-        ),
-    ]);
-    return { prices: prices?.count ?? 0, quotations: quotations?.count ?? 0, purchaseOrders: orders?.count ?? 0 };
-  }
-
   // Activates or deactivates suppliers by ID; returns how many changed
   async bulkSetActive(ids: string[], isActive: boolean): Promise<number> {
     const rows = await this.db
       .update(suppliers)
       .set({ isActive })
-      .where(inArray(suppliers.id, ids))
-      .returning({ id: suppliers.id });
-    return rows.length;
-  }
-
-  // Sets the default payment term of suppliers by ID; returns how many changed
-  async bulkSetDefaultPaymentTerm(ids: string[], defaultPaymentTermId: string): Promise<number> {
-    const rows = await this.db
-      .update(suppliers)
-      .set({ defaultPaymentTermId })
       .where(inArray(suppliers.id, ids))
       .returning({ id: suppliers.id });
     return rows.length;

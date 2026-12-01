@@ -9,15 +9,12 @@ beforeAll(() => Logger.overrideLogger(false));
 const createDto: CreateSupplierDto = {
   partyId: 'party-1',
   code: 'acme',
-  currencyCode: 'INR',
-  currencyCodes: ['INR'],
-  defaultPaymentTermId: 'pt-1',
   purchasingBlocked: false,
-  paymentBlocked: false,
+  postingBlocked: false,
   isActive: true,
 };
 
-const supplier = { id: 'sup-1', code: 'acme', partyName: 'Acme', currencyCodes: ['INR', 'USD'] };
+const supplier = { id: 'sup-1', code: 'acme', partyName: 'Acme' };
 
 function serviceWith(repository: Record<string, jest.Mock>) {
   return new SuppliersDomainService(repository as unknown as SuppliersDomainRepository);
@@ -35,21 +32,8 @@ describe('SuppliersDomainService validations', () => {
     await expect(service.findById('sup-1')).rejects.toMatchObject({ status: 404 });
   });
 
-  it('refuses a default payment term that is not published', async () => {
-    const service = serviceWith({ isPaymentTermPublished: jest.fn().mockResolvedValue(false) });
-    await expect(service.create(createDto)).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Invalid Default Payment Term',
-        errors: [{ field: 'defaultPaymentTermId', message: 'Pick a published payment term' }],
-      }),
-    });
-  });
-
   it('refuses a party that is already a supplier', async () => {
-    const service = serviceWith({
-      isPaymentTermPublished: jest.fn().mockResolvedValue(true),
-      isPartySupplier: jest.fn().mockResolvedValue(true),
-    });
+    const service = serviceWith({ isPartySupplier: jest.fn().mockResolvedValue(true) });
     await expect(service.create(createDto)).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Already A Supplier',
@@ -58,18 +42,15 @@ describe('SuppliersDomainService validations', () => {
     });
   });
 
-  it('refuses dropping a currency still in use, naming each use', async () => {
+  it('refuses a code another supplier of the organization has', async () => {
     const service = serviceWith({
-      findById: jest.fn().mockResolvedValue(supplier),
-      countCurrencyUsage: jest.fn().mockResolvedValue({ prices: 2, quotations: 0, purchaseOrders: 1 }),
+      isPartySupplier: jest.fn().mockResolvedValue(false),
+      isCodeTaken: jest.fn().mockResolvedValue(true),
     });
-    await expect(
-      service.changeCurrency('sup-1', { currencyCode: 'INR', currencyCodes: ['INR'] }),
-    ).rejects.toMatchObject({
+    await expect(service.create(createDto)).rejects.toMatchObject({
       response: expect.objectContaining({
-        label: 'Currency In Use',
-        detail: 'USD cannot be removed while 2 prices, 1 open purchase order of this supplier use it.',
-        errors: [{ field: 'currencyCodes', message: 'USD is still in use' }],
+        label: 'Code Taken',
+        errors: [{ field: 'code', message: 'Already used by another supplier' }],
       }),
     });
   });

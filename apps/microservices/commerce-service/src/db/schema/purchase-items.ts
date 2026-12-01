@@ -25,8 +25,7 @@ export const purchaseItems = commerceSchema.table(
     purchaseId: uuid('purchase_id')
       .notNull()
       .references(() => purchases.id, { onDelete: 'cascade' }),
-    // The site the item is bought for, a site of the purchase's purchasing organization
-    siteId: uuid('site_id'),
+    siteId: uuid('site_id').notNull(),
     purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     inventoryItemId: uuid('inventory_item_id')
       .notNull()
@@ -45,12 +44,13 @@ export const purchaseItems = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    unique('uq_purchase_items_purchase_item').on(table.purchaseId, table.inventoryItemId),
+    unique('uq_purchase_items_purchase_site_item').on(table.purchaseId, table.siteId, table.inventoryItemId),
     uniqueIndex('uq_purchase_items_source').on(table.source, table.sourceId).where(sql`${table.sourceId} IS NOT NULL`),
     index('idx_purchase_items_inventory_item').on(table.inventoryItemId),
     index('idx_purchase_items_site').on(table.siteId),
+    index('idx_purchase_items_purchasing_group').on(table.purchasingGroupId),
     check('purchase_items_primary_qty_chk', sql`${table.primaryQty} > 0`),
-    ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'siteDocument' }),
+    ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'purchasingOrgGrouped' }),
   ],
 );
 

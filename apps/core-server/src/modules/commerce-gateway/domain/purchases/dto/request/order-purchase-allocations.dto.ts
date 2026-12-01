@@ -20,11 +20,11 @@ export class OrderPurchaseAllocationsDto {
   @ApiPropertyOptional({
     type: [PurchaseExchangeRateDto],
     description:
-      "Rates for the draft POs the order opens in a currency other than the legal entity's, one per currency (asked for by a 400 Exchange Rate Required)",
+      "Rates for the draft POs the order opens in a currency other than the legal entity's, one per currency and legal entity currency (asked for by a 400 Exchange Rate Required)",
   })
   @IsOptional()
   @IsArray()
-  @ArrayUnique((rate: PurchaseExchangeRateDto) => rate.currencyCode)
+  @ArrayUnique((rate: PurchaseExchangeRateDto) => `${rate.currencyCode}|${rate.toCurrencyCode ?? ''}`)
   @ValidateNested({ each: true })
   @Type(() => PurchaseExchangeRateDto)
   exchangeRates?: PurchaseExchangeRateDto[];

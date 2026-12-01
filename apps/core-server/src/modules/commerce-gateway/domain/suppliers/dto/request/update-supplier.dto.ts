@@ -1,17 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Trim } from '@vritti/api-sdk/decorators';
+import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateSupplierDto {
   @Trim({ nullify: false })
-  @ApiPropertyOptional({ description: 'Updated supplier code' })
+  @ApiPropertyOptional({ description: 'Supplier code, unique in the organization', example: 'sup-001' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
+  @IsCode()
   code?: string;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'Updated notes' })
+  @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(500)

@@ -1,6 +1,6 @@
 import type { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
+import type { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
 import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
-import type { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import type { InventoryItemMrpResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-response.dto';
@@ -42,7 +42,7 @@ export class LeInventoryItemsGatewayService {
   addToSite(
     inventoryItemId: string,
     siteId: string,
-    dto: ReplenishmentDto,
+    dto: CreateLeSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`le.inventoryItems.sites.create — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`);
     return this.nats.send('commerce', 'le.inventoryItems.sites.create', { inventoryItemId, siteId, ...dto });
@@ -75,22 +75,6 @@ export class LeInventoryItemsGatewayService {
   unblock(inventoryItemId: string, siteId: string): Promise<SuccessResponseDto> {
     this.logger.log(`le.inventoryItems.sites.unblock — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`);
     return this.nats.send('commerce', 'le.inventoryItems.sites.unblock', { inventoryItemId, siteId });
-  }
-
-  // Ties buying the item at one of the legal entity's sites to the supplier's item set up there, or frees it
-  setSupplierItemsRequired(
-    inventoryItemId: string,
-    siteId: string,
-    dto: SetSupplierItemsRequiredDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(
-      `le.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`,
-    );
-    return this.nats.send('commerce', 'le.inventoryItems.sites.setSupplierItemsRequired', {
-      inventoryItemId,
-      siteId,
-      ...dto,
-    });
   }
 
   findById(id: string): Promise<InventoryItemResponseDto> {
@@ -192,6 +176,9 @@ export class LeInventoryItemsGatewayService {
         locations: stock?.locations ?? [],
         onPoPrimaryQty: stock?.onPoPrimaryQty ?? 0,
         requestedPrimaryQty: stock?.requestedPrimaryQty ?? 0,
+        purchasingGroupId: stock?.purchasingGroupId ?? null,
+        purchasingGroupName: stock?.purchasingGroupName ?? null,
+        purchasingGroupCode: stock?.purchasingGroupCode ?? null,
         display: stock?.display ?? {
           onHand: null,
           safetyStock: null,

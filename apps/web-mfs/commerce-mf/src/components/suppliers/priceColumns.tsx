@@ -2,16 +2,9 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { type ColumnDef, CurrencyCell, DateCell, DateTimeCell } from '@vritti/quantum-ui/DataTable';
 import { PRICE_SOURCE_LABELS, type SupplierItemPriceRow } from '@/schemas/suppliers';
 
-// The data columns of a supplier item's price table at one site: the site's own prices and the legal entity's it
-// falls back to, each named by its owner
+// The data columns of a supplier item's price table: the purchasing organization's prices
 export function supplierPriceColumns({ showMrp }: { showMrp: boolean }): ColumnDef<SupplierItemPriceRow>[] {
   return [
-    {
-      accessorKey: 'ownerName',
-      header: 'Owner',
-      enableSorting: false,
-      cell: ({ row }) => <Badge variant="secondary">{row.original.ownerName}</Badge>,
-    },
     {
       accessorKey: 'unitPrice',
       header: 'Unit Price',

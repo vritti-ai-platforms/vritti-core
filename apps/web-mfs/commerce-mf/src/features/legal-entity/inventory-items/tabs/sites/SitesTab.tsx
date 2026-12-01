@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -13,7 +14,6 @@ import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import {
   LE_SITE_ITEMS_KEY,
   useRemoveFromLeSite,
-  useSetLeSiteItemSupplierItemsRequired,
   useSiteItemsTable,
   useUnblockLeSiteItem,
 } from '@/hooks/legal-entity/inventory-items';
@@ -39,7 +39,6 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
   const siteItemsTableQuery = useSiteItemsTable(inventoryItemId);
   const removeMutation = useRemoveFromLeSite(inventoryItemId);
   const unblockMutation = useUnblockLeSiteItem(inventoryItemId);
-  const sourcingMutation = useSetLeSiteItemSupplierItemsRequired(inventoryItemId);
   const addDialog = useDialog();
   const blockDialog = useDialog();
   // The site whose purchasing the block dialog is asked for
@@ -83,6 +82,20 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         cell: ({ row }) => <SiteStockCell stock={row.original} uomSymbol={uomSymbol} />,
       },
       {
+        accessorKey: 'purchasingGroupName',
+        header: 'Purchasing Group',
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.purchasingGroupName === null ? (
+            <StringCell value={null} />
+          ) : (
+            <div className="flex flex-col">
+              <span>{row.original.purchasingGroupName}</span>
+              <StringCell value={row.original.purchasingGroupCode} mono className="text-xs text-muted-foreground" />
+            </div>
+          ),
+      },
+      {
         id: 'purchasing',
         header: 'Purchasing',
         enableSorting: false,
@@ -105,20 +118,12 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         id: 'sourcing',
         header: 'Sourcing',
         enableSorting: false,
-        cell: ({ row }) => (
-          <StatusSwitch
-            checked={row.original.supplierItemsRequired}
-            onCheckedChange={(required) => sourcingMutation.mutate({ siteId: row.original.siteId, required })}
-            ariaLabel={`Buy ${itemName} at ${row.original.siteName} only from suppliers set up for it`}
-            activeLabel="Supplier Items Only"
-            inactiveLabel="Site Rule"
-            tone="info"
-            permission={LE_INVENTORY_ITEMS.sites.edit}
-            disabled={!row.original.atSite}
-            disabledTip="Add the item to this site first."
-            isLoading={sourcingMutation.isPending && sourcingMutation.variables?.siteId === row.original.siteId}
-          />
-        ),
+        cell: ({ row }) =>
+          row.original.supplierItemsRequired ? (
+            <Badge variant="info">Supplier Items Only</Badge>
+          ) : (
+            <span className="text-muted-foreground">Site Rule</span>
+          ),
       },
       {
         id: 'actions',
@@ -199,7 +204,6 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
       uomSymbol,
       uomAllowDecimal,
       unblockMutation,
-      sourcingMutation,
       removeMutation.mutate,
     ],
   );
@@ -240,14 +244,16 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         }}
         toolbarActions={{
           actions: (
-            <Button
-              size="sm"
-              startAdornment={<PackagePlus className="size-4" />}
-              onClick={addDialog.open}
-              permission={LE_INVENTORY_ITEMS.sites.add}
-            >
-              Add to Site
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                startAdornment={<PackagePlus className="size-4" />}
+                onClick={addDialog.open}
+                permission={LE_INVENTORY_ITEMS.sites.add}
+              >
+                Add to Site
+              </Button>
+            </div>
           ),
         }}
         emptyStateConfig={{

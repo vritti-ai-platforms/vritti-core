@@ -12,8 +12,8 @@ import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-ite
 import type { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import type { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
@@ -26,6 +26,9 @@ beforeAll(() => Logger.overrideLogger(false));
 const allocation = (overrides: Partial<OrderingAllocationRow> = {}): OrderingAllocationRow =>
   ({
     id: 'alloc-1',
+    purchasingOrganizationId: 'po-org-1',
+    siteId: 'site-1',
+    purchasingGroupId: 'pg-ph',
     supplierId: 'sup-a',
     currencyCode: 'INR',
     inventoryItemId: 'item-1',
@@ -57,13 +60,19 @@ const scheduleLine = (overrides: Partial<OrderedScheduleLine> = {}): OrderedSche
     ...overrides,
   }) as OrderedScheduleLine;
 
-const site = { siteId: 'site-1', leCurrencyCode: 'INR' };
+const site = { siteId: 'site-1', legalEntityId: 'le-a', leCurrencyCode: 'INR' };
 
 function setup() {
   const database = { runInTransaction: jest.fn((fn: () => Promise<unknown>) => fn()) };
   const purchaseOrdersService = {
-    createForPurchase: jest.fn((order: { supplierId: string; currencyCode: string; orderDate: string }) =>
-      Promise.resolve({ id: 'po-new', poNumber: 'PO-NEW', ...order }),
+    createForPurchase: jest.fn(
+      (order: {
+        siteId: string;
+        supplierId: string;
+        purchasingGroupId: string | null;
+        currencyCode: string;
+        orderDate: string;
+      }) => Promise.resolve({ id: `po-new-${order.siteId}`, poNumber: 'PO-NEW', ...order }),
     ),
     refreshSnapshot: jest.fn(),
     syncTotalAmount: jest.fn(),
@@ -91,12 +100,13 @@ function setup() {
     cancelOpen: jest.fn().mockResolvedValue(0),
     findByLineIds: jest.fn().mockResolvedValue([]),
   };
-  const supplierEnrollmentsService = {
+  const supplierTermsService = {
     findBySupplierAndSiteOrThrow: jest.fn().mockResolvedValue({
       paymentTermId: 'term-1',
       purchaseType: 'STANDARD',
       approvalEnabled: false,
       approvalThreshold: null,
+      approvalCurrencyCode: 'INR',
       qualityCheckEnabled: false,
     }),
   };
@@ -111,7 +121,7 @@ function setup() {
     {
       requireUnitPrice: PurchaseItemAllocationsDomainRepository.prototype.requireUnitPrice,
     } as PurchaseItemAllocationsDomainRepository,
-    supplierEnrollmentsService as unknown as SupplierEnrollmentsDomainService,
+    supplierTermsService as unknown as SupplierTermsDomainService,
     supplierItemsService as unknown as SupplierItemsDomainService,
     { recordSentOrder: jest.fn() } as unknown as PurchasingRulesService,
     {} as InboundDeliveriesDomainService,
@@ -126,6 +136,7 @@ function setup() {
     purchaseOrderItemsService,
     scheduleLinesService,
     supplierItemsService,
+    supplierTermsService,
   };
 }
 
@@ -135,7 +146,9 @@ describe('PurchaseOrderingService.addAllocations', () => {
     purchaseOrdersRepository.findOpenDraftForUpdate.mockResolvedValue({
       id: 'po-1',
       poNumber: 'PO-1',
+      siteId: 'site-1',
       supplierId: 'sup-a',
+      purchasingGroupId: 'pg-ph',
       currencyCode: 'INR',
       orderDate: '2026-11-20',
     });
@@ -148,17 +161,32 @@ describe('PurchaseOrderingService.addAllocations', () => {
       expect.objectContaining({ paymentTermId: 'term-1' }),
     );
     expect(purchaseOrdersService.syncTotalAmount).toHaveBeenCalledWith('po-1');
-    expect(joined).toEqual({ id: 'po-1', poNumber: 'PO-1', supplierId: 'sup-a', currencyCode: 'INR', isNew: false });
+    expect(joined).toEqual({
+      id: 'po-1',
+      poNumber: 'PO-1',
+      siteId: 'site-1',
+      supplierId: 'sup-a',
+      purchasingGroupId: 'pg-ph',
+      currencyCode: 'INR',
+      isNew: false,
+    });
   });
 
-  it('creates a draft dated today at the site on the enrollment payment term when the supplier has none', async () => {
-    const { service, purchaseOrdersService } = setup();
+  it("creates a draft dated today at the site, in its legal entity, purchasing org and the item's group, on the terms' payment term", async () => {
+    const { service, purchaseOrdersService, supplierTermsService } = setup();
 
     const [created] = await service.addAllocations([allocation()], site);
 
+    expect(supplierTermsService.findBySupplierAndSiteOrThrow).toHaveBeenCalledWith('sup-a', 'site-1', {
+      purchasingOrganizationId: 'po-org-1',
+      legalEntityId: 'le-a',
+    });
     expect(purchaseOrdersService.createForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
         siteId: 'site-1',
+        legalEntityId: 'le-a',
+        purchasingOrganizationId: 'po-org-1',
+        purchasingGroupId: 'pg-ph',
         supplierId: 'sup-a',
         currencyCode: 'INR',
         exchangeRate: 1,
@@ -188,6 +216,42 @@ describe('PurchaseOrderingService.addAllocations', () => {
       'sup-b',
     ]);
     expect(joined.map((ref) => ref.supplierId)).toEqual(['sup-a', 'sup-b']);
+  });
+
+  it("splits one supplier's allocations by their items' purchasing groups into one draft each", async () => {
+    const { service, purchaseOrdersService, purchaseOrdersRepository } = setup();
+
+    const joined = await service.addAllocations(
+      [
+        allocation({ id: 'alloc-ph', purchasingGroupId: 'pg-ph' }),
+        allocation({ id: 'alloc-fm', purchasingGroupId: 'pg-fm', inventoryItemId: 'item-2' }),
+        allocation({ id: 'alloc-none', purchasingGroupId: null, inventoryItemId: 'item-3' }),
+      ],
+      site,
+    );
+
+    expect(purchaseOrdersRepository.lockOpenDraft.mock.calls.map(([key]) => key.purchasingGroupId)).toEqual([
+      'pg-fm',
+      'pg-ph',
+      null,
+    ]);
+    expect(purchaseOrdersService.createForPurchase.mock.calls.map(([order]) => order.purchasingGroupId)).toEqual([
+      'pg-fm',
+      'pg-ph',
+      null,
+    ]);
+    expect(joined).toHaveLength(3);
+  });
+
+  it('keeps allocations of one supplier, group and currency on one draft', async () => {
+    const { service, purchaseOrdersService } = setup();
+
+    await service.addAllocations(
+      [allocation({ id: 'alloc-1' }), allocation({ id: 'alloc-2', inventoryItemId: 'item-2' })],
+      site,
+    );
+
+    expect(purchaseOrdersService.createForPurchase).toHaveBeenCalledTimes(1);
   });
 
   it('schedules what is still open of each allocation in its unit, due when needed or after the lead time', async () => {
@@ -403,7 +467,7 @@ describe('PurchaseOrderingService.cancelOpen', () => {
 });
 
 describe('PurchaseOrderingService.backToDraftMerging', () => {
-  const po = { id: 'po-1', siteId: 'site-1', supplierId: 'sup-a', currencyCode: 'INR' };
+  const po = { id: 'po-1', siteId: 'site-1', supplierId: 'sup-a', purchasingGroupId: 'pg-ph', currencyCode: 'INR' };
 
   it('deletes a sibling draft before the PO becomes a draft, then takes over its schedule lines', async () => {
     const {

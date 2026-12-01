@@ -16,7 +16,7 @@ import {
   useUpdateInboundDeliveryLine,
   useUpdateInboundDeliveryStatus,
 } from '@/hooks/site/inbound-deliveries';
-import { EnrolledSiteSupplierSelector, SiteSupplierFilter } from '@/selectors/site-supplier';
+import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
 
 // The session site's inbound deliveries: created and moved along here, and received in its goods receipts
 export const binding: InboundDeliveriesBinding = {
@@ -37,7 +37,7 @@ export const binding: InboundDeliveriesBinding = {
 
   mutations: {
     permissions: SITE_INBOUND_DELIVERIES,
-    SupplierSelector: EnrolledSiteSupplierSelector,
+    SupplierSelector: SiteSupplierSelector,
 
     useCreate: useCreateInboundDelivery,
     useUpdate: useUpdateInboundDelivery,

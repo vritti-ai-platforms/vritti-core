@@ -30,10 +30,13 @@ import { type SiteStockTableItemData, stockStatusFilterOptions } from '@/schemas
 import { SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { LocationFilter } from '@/selectors/location';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { UomFilter } from '@/selectors/uom';
 import { AddToSiteForm } from './forms/AddToSiteForm';
 import { BulkBlockSiteItemsForm } from './forms/BulkBlockSiteItemsForm';
 import { EditReplenishmentForm } from './forms/EditReplenishmentForm';
+
+const ALL_MATCHING_TIP = "Every matching item can't be changed this way at once — tick the items instead.";
 
 // The organization's items with how this site carries them: the stock on hand against their levels, split by the
 // locations holding it; an item is bought and stocked here only once it is added to the site
@@ -69,6 +72,20 @@ export const InventoryItemsPage = () => {
       {
         accessorKey: 'categoryName',
         header: 'Category',
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'purchasingGroupName',
+        header: 'Purchasing Group',
+        cell: ({ row }) =>
+          row.original.purchasingGroupName === null ? (
+            <StringCell value={null} />
+          ) : (
+            <div className="flex flex-col">
+              <span>{row.original.purchasingGroupName}</span>
+              <StringCell value={row.original.purchasingGroupCode} mono className="text-xs text-muted-foreground" />
+            </div>
+          ),
         enableSorting: false,
       },
       {
@@ -134,6 +151,7 @@ export const InventoryItemsPage = () => {
     label: 'item',
     query: inventoryItemsStockTableQuery,
     enableRowSelection: true,
+    enableSelectAllMatching: true,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: INVENTORY_ITEMS_STOCK_TABLE_KEY }),
@@ -146,7 +164,7 @@ export const InventoryItemsPage = () => {
       <DataTable
         table={inventoryItemsTable}
         permission={SITE_INVENTORY_ITEMS.view}
-        selectActions={(rows) => {
+        selectActions={(rows, selection) => {
           const ids = rows.map((row) => row.original.id);
           const carried = rows.some((row) => row.original.atSite);
           const allBlocked = rows.every((row) => row.original.siteItemStatus === SiteItemStatusValues.BLOCKED);
@@ -160,8 +178,12 @@ export const InventoryItemsPage = () => {
                 permission={SITE_INVENTORY_ITEMS.setup.add}
                 startAdornment={<PackagePlus className="size-4" />}
                 isLoading={bulkAddMutation.isPending}
-                disabled={carried}
-                disabledTip="Some selected items are already at this site; select only items it does not carry."
+                disabled={selection.allMatching || carried}
+                disabledTip={
+                  selection.allMatching
+                    ? ALL_MATCHING_TIP
+                    : 'Some selected items are already at this site; select only items it does not carry.'
+                }
                 onClick={async () => {
                   const ok = await confirm({
                     title: `Add ${pluralize('item', ids.length, true)} to this site?`,
@@ -178,8 +200,12 @@ export const InventoryItemsPage = () => {
                 variant="outline"
                 permission={SITE_INVENTORY_ITEMS.setup.block}
                 startAdornment={<Ban className="size-4" />}
-                disabled={!allBuyable}
-                disabledTip="Some selected items are not at this site or already blocked; select only items it can buy."
+                disabled={selection.allMatching || !allBuyable}
+                disabledTip={
+                  selection.allMatching
+                    ? ALL_MATCHING_TIP
+                    : 'Some selected items are not at this site or already blocked; select only items it can buy.'
+                }
                 onClick={() => {
                   setBlockIds(ids);
                   blockDialog.open();
@@ -193,8 +219,12 @@ export const InventoryItemsPage = () => {
                 permission={SITE_INVENTORY_ITEMS.setup.block}
                 startAdornment={<CircleCheck className="size-4" />}
                 isLoading={bulkUnblockMutation.isPending}
-                disabled={!allBlocked}
-                disabledTip="Some selected items are not blocked; select only items whose purchasing is blocked."
+                disabled={selection.allMatching || !allBlocked}
+                disabledTip={
+                  selection.allMatching
+                    ? ALL_MATCHING_TIP
+                    : 'Some selected items are not blocked; select only items whose purchasing is blocked.'
+                }
                 onClick={() => bulkUnblockMutation.mutate(ids, resetSelection)}
               >
                 Allow Purchasing
@@ -216,6 +246,7 @@ export const InventoryItemsPage = () => {
         filters={[
           <CategoryFilter key="categoryId" multiple />,
           <LocationFilter key="locationId" multiple />,
+          <PurchasingGroupFilter key="purchasingGroupId" multiple />,
           <UomFilter key="uomId" multiple />,
           <CurrencyFieldFilter
             key="stockValue"

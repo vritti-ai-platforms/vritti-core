@@ -4,14 +4,14 @@ import type { InventoryItemSupplierDto, SupplierItemDto } from '@domain/supplier
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { SuppliersItemsService } from '@/modules/legal-entity/suppliers/items/services/suppliers-items.service';
+import { OrgSupplierItemsService } from '@/modules/organization/suppliers/items/services/org-supplier-items.service';
 
 @Injectable()
 export class LeInventoryItemSuppliersService {
   private readonly logger = new Logger(LeInventoryItemSuppliersService.name);
 
   constructor(
-    private readonly suppliersItemsService: SuppliersItemsService,
+    private readonly suppliersItemsService: OrgSupplierItemsService,
     private readonly supplierItemsService: SupplierItemsDomainService,
   ) {}
 

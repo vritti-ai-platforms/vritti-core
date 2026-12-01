@@ -27,6 +27,7 @@ const context: SupplierBillingCreateContext = {
   supplierCurrencyCodes: ['INR', 'USD'],
   paymentTermId: 'pt-1',
   dueDate: '2026-12-01',
+  partyTaxRegistrationId: 'gstin-1',
 };
 
 const createDto = { supplierId: 'sup-1', documentNumber: 'INV-1', documentDate: '2026-11-01' };

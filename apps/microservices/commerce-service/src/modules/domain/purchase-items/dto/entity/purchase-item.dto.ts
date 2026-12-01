@@ -5,6 +5,8 @@ import type { PurchaseItemRow } from '../../repositories/purchase-items.reposito
 export class PurchaseItemDto {
   id: string;
   inventoryItemId: string;
+  siteId: string;
+  purchasingGroupId: string | null;
   inventoryItemName: string;
   inventoryItemCode: string;
   primaryUomSymbol: string;
@@ -21,6 +23,8 @@ export class PurchaseItemDto {
     const dto = new PurchaseItemDto();
     dto.id = row.id;
     dto.inventoryItemId = row.inventoryItemId;
+    dto.siteId = row.siteId;
+    dto.purchasingGroupId = row.purchasingGroupId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.inventoryItemCode = row.inventoryItemCode;
     dto.primaryUomSymbol = row.primaryUomSymbol;

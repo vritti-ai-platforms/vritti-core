@@ -9,7 +9,7 @@ import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purc
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
-import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -31,7 +31,7 @@ export class PurchaseOrdersItemsService {
     private readonly database: PrimaryDatabaseService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly itemsService: PurchaseOrderItemsDomainService,
-    private readonly suppliersService: SuppliersDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
@@ -54,10 +54,14 @@ export class PurchaseOrdersItemsService {
     const [primaryUomQty, price, leadTimes, supplier] = await Promise.all([
       this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
       supplierItem
-        ? this.supplierItemPricesService.resolvePriceForOrderLine(supplierItem.id, po.siteId, po.orderDate)
+        ? this.supplierItemPricesService.resolvePriceForOrderLine(
+            supplierItem.id,
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined },
+            po.orderDate,
+          )
         : undefined,
       this.supplierItemsService.findSiteLeadTimes(po.supplierId, po.siteId, [dto]),
-      this.suppliersService.findByIdOrThrow(po.supplierId),
+      this.supplierTerms(po),
     ]);
     const leadTimeDays = leadTimes.get(SupplierItemsDomainService.leadTimeKey(dto)) ?? 0;
 
@@ -105,7 +109,7 @@ export class PurchaseOrdersItemsService {
     } else if (new Decimal(primaryUomQty).gt(item.primaryUomQty)) {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([inventoryItemId], 'uomQty', po.siteId);
     }
-    const supplier = await this.suppliersService.findByIdOrThrow(po.supplierId);
+    const supplier = await this.supplierTerms(po);
 
     return this.database.runInTransaction(async () => {
       const pricedPo = dto.unitPrice
@@ -170,7 +174,11 @@ export class PurchaseOrdersItemsService {
       : undefined;
     const [price, leadTimes] = await Promise.all([
       supplierItem
-        ? this.supplierItemPricesService.resolvePriceForOrderLine(supplierItem.id, po.siteId, po.orderDate)
+        ? this.supplierItemPricesService.resolvePriceForOrderLine(
+            supplierItem.id,
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined },
+            po.orderDate,
+          )
         : undefined,
       uomId
         ? this.supplierItemsService.findSiteLeadTimes(po.supplierId, po.siteId, [
@@ -213,5 +221,12 @@ export class PurchaseOrdersItemsService {
     const pricedPo = { ...po, conversionRates: { ...po.conversionRates, [currencyCode]: stored } };
     await this.itemsService.repriceSourceCurrency(pricedPo, currencyCode, stored);
     return pricedPo;
+  }
+
+  // Loads the supplier's terms in force at the PO's site in the PO's purchasing org — the currencies it orders in
+  private supplierTerms(po: PurchaseOrderRow) {
+    return this.supplierTermsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId, {
+      purchasingOrganizationId: po.purchasingOrganizationId ?? undefined,
+    });
   }
 }

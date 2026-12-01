@@ -7,6 +7,19 @@ export class CreatePurchaseItemDto {
   @IsUUID('7')
   inventoryItemId: string;
 
+  @ApiProperty({ description: "Site the item is bought for, one of the purchasing organization's" })
+  @IsUUID('7')
+  siteId: string;
+
+  @ApiPropertyOptional({
+    description: "Purchasing group the item goes to; else the site item's group, else the purchase's",
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingGroupId?: string | null;
+
   @ApiProperty({ description: "Quantity needed, in the item's primary unit", example: 100 })
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()

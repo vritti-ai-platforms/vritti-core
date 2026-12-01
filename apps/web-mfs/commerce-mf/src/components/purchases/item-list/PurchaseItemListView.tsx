@@ -17,7 +17,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Eye, FilePlus2, ListChecks, Send, Truck } from 'lucide-react';
+import { Eye, FilePlus2, ListChecks, Send, Truck, UsersRound } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -37,6 +37,7 @@ import { newDirectReceiptPath, purchasePath, purchasesPath } from '../documentPa
 import { allocationState } from '../purchaseState';
 import { OrderListedItemsDialog, ReleaseListedItemsDialog } from './ListedItemsActionDialog';
 import { ineligibleTip, isDirectlyReceivable, isOrderable, isReleasable } from './purchaseItemListRows';
+import { SetItemSitePurchasingGroupForm } from './SetItemSitePurchasingGroupForm';
 
 interface PurchaseItemListViewProps {
   binding: PurchasesBinding;
@@ -56,6 +57,7 @@ type ListedAction = 'release' | 'order';
 // purchase orders, or received directly from one supplier
 export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ binding }) => {
   const { permissions, SupplierFilter } = binding;
+  const { purchasingGroup } = binding.itemList;
   const fmt = useFormatters();
   const { typeOf } = usePurchaseTypes();
   const navigate = useNavigate();
@@ -203,12 +205,35 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                     `${purchasePath(workspace, { id: row.original.purchaseId, purchaseNumber: row.original.purchaseNumber })}/items/${buildSlug(row.original.inventoryItemName, row.original.purchaseItemId)}`,
                   ),
               },
+              ...(purchasingGroup
+                ? [
+                    {
+                      id: 'purchasing-group',
+                      icon: UsersRound,
+                      label: 'Set Purchasing Group',
+                      permission: purchasingGroup.permission,
+                      dialog: {
+                        title: 'Set Purchasing Group',
+                        description: `The buying desk responsible for ${row.original.inventoryItemName} at ${row.original.siteName}.`,
+                        content: (close: () => void) => (
+                          <SetItemSitePurchasingGroupForm
+                            useSet={purchasingGroup.useSet}
+                            inventoryItemId={row.original.inventoryItemId}
+                            siteId={row.original.siteId}
+                            onSuccess={close}
+                            onCancel={close}
+                          />
+                        ),
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         ),
       },
     ],
-    [binding.spansSites, fmt, navigate, permissions.view, typeOf, workspace],
+    [binding.spansSites, fmt, navigate, permissions.view, purchasingGroup, typeOf, workspace],
   );
 
   const itemListTable = useDataTable({

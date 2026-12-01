@@ -8,7 +8,7 @@ import { OwnerNameCacheService } from './owner-name-cache.service';
 
 export interface OwnedRow {
   ownerScope: string;
-  legalEntityId: string | null;
+  legalEntityId?: string | null;
   siteId: string | null;
   purchasingOrganizationId?: string | null;
 }
@@ -88,6 +88,35 @@ export class OwnerNameService {
       if (!site) throw new NotFoundException(`Site ${row.siteId} was not found.`);
       return { ...row, siteName: site.name, siteCode: site.code };
     });
+  }
+
+  // Fills each row's purchasing organization name; one that no longer exists is an error
+  async withPurchasingOrgNames<T extends { purchasingOrganizationId: string }>(
+    orgId: string,
+    rows: T[],
+  ): Promise<(T & { purchasingOrganizationName: string })[]> {
+    const ids = [...new Set(rows.map((row) => row.purchasingOrganizationId))];
+    const names = await this.namesFor('purchasingOrg', ids, (missing) =>
+      this.purchasingOrganizationRepository.findByIds(orgId, missing),
+    );
+    return rows.map((row) => {
+      const name = names.get(row.purchasingOrganizationId);
+      if (name === undefined) {
+        throw new NotFoundException(`Purchasing organization ${row.purchasingOrganizationId} was not found.`);
+      }
+      return { ...row, purchasingOrganizationName: name };
+    });
+  }
+
+  // Names the given purchasing organizations; one that no longer exists is an error
+  async requirePurchasingOrgNames(orgId: string, purchasingOrgIds: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(purchasingOrgIds)];
+    const names = await this.namesFor('purchasingOrg', unique, (missing) =>
+      this.purchasingOrganizationRepository.findByIds(orgId, missing),
+    );
+    const missing = unique.find((id) => !names.has(id));
+    if (missing) throw new NotFoundException(`Purchasing organization ${missing} was not found.`);
+    return names;
   }
 
   // Names every site of a row by its id fields (e.g. a transfer's from and to sites); a site that no longer exists is an

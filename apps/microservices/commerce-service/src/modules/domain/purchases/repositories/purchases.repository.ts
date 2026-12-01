@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, countDistinct, eq, getColumns, inArray, isNotNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@vritti/api-sdk/exceptions';
 import {
   GoodsReceiptStatusValues,
   goodsReceiptItems,
@@ -208,6 +213,33 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     throw new ConflictException({
       label,
       detail: `"${purchase.purchaseNumber}" is ${PurchaseStatusLabels[purchase.status].toLowerCase()}.`,
+    });
+  }
+
+  // Rejects a purchasing group the caller is not limited to when the caller is limited to some (the comma-separated
+  // purchasing group ids of the request; none means every group)
+  assertPurchasingGroupAllowed(
+    purchasingGroupId: string | null | undefined,
+    allowedGroupIds: string | undefined,
+  ): void {
+    if (!purchasingGroupId || !allowedGroupIds) return;
+    if (allowedGroupIds.split(',').includes(purchasingGroupId)) return;
+    throw new ForbiddenException({
+      label: 'Purchasing Group Not Yours',
+      detail: 'You buy only for your own purchasing groups; pick one of them.',
+      errors: [{ field: 'purchasingGroupId', message: 'Not one of your purchasing groups' }],
+    });
+  }
+
+  // Returns the request's context of a site of its purchasing organization, rejecting a site that is not one of its
+  // sites
+  requireSiteOf<TSite extends { siteId: string }>(sites: TSite[], siteId: string, field = 'siteId'): TSite {
+    const site = sites.find((candidate) => candidate.siteId === siteId);
+    if (site) return site;
+    throw new BadRequestException({
+      label: 'Site Not Served',
+      detail: "The site is not one of this purchasing organization's sites.",
+      errors: [{ field, message: 'Not a site of this purchasing organization' }],
     });
   }
 

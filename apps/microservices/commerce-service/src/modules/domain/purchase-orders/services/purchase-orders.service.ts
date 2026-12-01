@@ -11,6 +11,7 @@ import {
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
+import { convertMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -37,11 +38,13 @@ import {
 
 export type PurchaseOrderEnrollmentSnapshot = Pick<
   PurchaseOrder,
-  'purchaseType' | 'approvalEnabled' | 'approvalThreshold' | 'qualityCheckEnabled'
+  'purchaseType' | 'approvalEnabled' | 'approvalThreshold' | 'approvalCurrencyCode' | 'qualityCheckEnabled'
 >;
 
 export interface PurchaseOrderCreateContext {
   siteId?: string;
+  legalEntityId?: string;
+  purchasingOrganizationId: string;
   currencyCode: string;
   leCurrencyCode: string;
   paymentTermId: string;
@@ -68,6 +71,9 @@ export interface PurchaseOrderSupplier {
 
 export interface PurchaseOrderForPurchase {
   siteId: string;
+  legalEntityId?: string;
+  purchasingOrganizationId: string | null;
+  purchasingGroupId: string | null;
   supplierId: string;
   paymentTermId: string;
   currencyCode: string;
@@ -97,6 +103,7 @@ export class PurchaseOrdersDomainService {
     supplierId: { column: purchaseOrders.supplierId, type: 'string' },
     siteId: { column: purchaseOrders.siteId, type: 'string' },
     sites: { column: purchaseOrders.siteId, type: 'string' },
+    purchasingGroupId: { column: purchaseOrders.purchasingGroupId, type: 'string' },
   };
   private static readonly SORT_FIELD_MAP: FieldMap = {
     ...PurchaseOrdersDomainService.SEARCH_FIELD_MAP,
@@ -160,6 +167,8 @@ export class PurchaseOrdersDomainService {
     const poNumber = await this.repository.generatePoNumber();
     const created = await this.repository.create({
       siteId: context.siteId,
+      ...(context.legalEntityId ? { legalEntityId: context.legalEntityId } : {}),
+      purchasingOrganizationId: context.purchasingOrganizationId,
       supplierId: dto.supplierId,
       poNumber,
       paymentTermId: context.paymentTermId,
@@ -180,7 +189,8 @@ export class PurchaseOrdersDomainService {
   }
 
   // Creates a PO for purchase allocations, a draft to collect them or confirmed for what is received at once, without
-  // lines yet, in the caller's transaction; the rate is resolved first
+  // lines yet, in the caller's transaction; the rate is resolved first. A PO made in a purchasing org names its site's
+  // legal entity, which the request does not carry
   async createForPurchase({ enrollment, ...order }: PurchaseOrderForPurchase): Promise<PurchaseOrder> {
     const poNumber = await this.repository.generatePoNumber();
     const created = await this.repository.create({
@@ -299,14 +309,14 @@ export class PurchaseOrdersDomainService {
     return { success: true, message: `Purchase order "${po.poNumber}" status updated to ${status}.` };
   }
 
-  // Asks to send a draft PO with a priced total, copying its supplier's enrollment again: it waits for approval when
-  // the enrollment's approval applies to it and is sent otherwise, clearing its last approval and rejection, in the
-  // caller's transaction; returns the status it reached
+  // Asks to send a draft PO with a priced total, copying its supplier's terms again: it waits for approval when the
+  // terms' approval applies to its total in the threshold's currency and is sent otherwise, clearing its last approval
+  // and rejection, in the caller's transaction; returns the status it reached
   async requestSend(
     po: PurchaseOrderRow,
     enrollment: PurchaseOrderEnrollmentSnapshot,
     userId: string | null,
-    leCurrencyCode: string,
+    leCurrencyCode?: string,
   ): Promise<PurchaseOrderStatus> {
     this.assertInStatus(po, PurchaseOrderStatusValues.DRAFT, 'Cannot Send');
     if (po.totalAmount <= 0n) {
@@ -315,8 +325,8 @@ export class PurchaseOrdersDomainService {
         detail: `Add priced line items before sending "${po.poNumber}".`,
       });
     }
-    const amount = { currencyCodes: [po.currencyCode], total: po.totalAmount };
-    const status = this.requiresApproval(enrollment, amount, leCurrencyCode)
+    const amount = this.approvalAmountOf(po, enrollment.approvalCurrencyCode, leCurrencyCode);
+    const status = this.requiresApproval(enrollment, amount)
       ? PurchaseOrderStatusValues.PENDING_APPROVAL
       : PurchaseOrderStatusValues.SENT;
     await this.repository.update(po.id, {
@@ -506,18 +516,33 @@ export class PurchaseOrdersDomainService {
     });
   }
 
-  // Approval applies when it is enabled and there is no threshold, an amount is in another currency than the legal
-  // entity's, the total is unknown, or the total reaches the threshold
+  // Approval applies when it is enabled and there is no threshold, an amount is in another currency than the threshold's
+  // (the supplier's purchasing-org record's), the total is unknown, or the total reaches the threshold
   requiresApproval(
-    enrollment: Pick<PurchaseOrderEnrollmentSnapshot, 'approvalEnabled' | 'approvalThreshold'>,
+    enrollment: Pick<PurchaseOrderEnrollmentSnapshot, 'approvalEnabled' | 'approvalThreshold' | 'approvalCurrencyCode'>,
     amount: PurchaseOrderApprovalAmount,
-    leCurrencyCode: string,
   ): boolean {
     if (!enrollment.approvalEnabled) return false;
     if (enrollment.approvalThreshold === null) return true;
-    if (amount.currencyCodes.some((currencyCode) => currencyCode !== leCurrencyCode)) return true;
+    if (amount.currencyCodes.some((currencyCode) => currencyCode !== enrollment.approvalCurrencyCode)) return true;
     if (amount.total === null) return true;
     return amount.total >= enrollment.approvalThreshold;
+  }
+
+  // Expresses a PO's total in the approval threshold's currency: as it is when the PO is in that currency, through the
+  // PO's rate when the threshold is in the site's legal entity's currency, else left in its own (which needs approval)
+  approvalAmountOf(
+    po: Pick<PurchaseOrder, 'currencyCode' | 'exchangeRate' | 'totalAmount'>,
+    approvalCurrencyCode: string | null,
+    leCurrencyCode: string | undefined,
+  ): PurchaseOrderApprovalAmount {
+    if (approvalCurrencyCode && approvalCurrencyCode !== po.currencyCode && approvalCurrencyCode === leCurrencyCode) {
+      return {
+        currencyCodes: [approvalCurrencyCode],
+        total: convertMinor(po.totalAmount, po.currencyCode, approvalCurrencyCode, po.exchangeRate),
+      };
+    }
+    return { currencyCodes: [po.currencyCode], total: po.totalAmount };
   }
 
   // Whether the user is one of the approvers and did not ask to send the PO
@@ -616,12 +641,13 @@ export class PurchaseOrdersDomainService {
     this.logger.log(`Deleted PO ${po.poNumber} (${po.id}) its direct receipt drafted`);
   }
 
-  // Picks the purchasing settings a PO copies from its supplier's enrollment at the site
+  // Picks the purchasing settings a PO copies from its supplier's terms in force at the site
   private static enrollmentSnapshot(enrollment: PurchaseOrderEnrollmentSnapshot): PurchaseOrderEnrollmentSnapshot {
     return {
       purchaseType: enrollment.purchaseType,
       approvalEnabled: enrollment.approvalEnabled,
       approvalThreshold: enrollment.approvalThreshold,
+      approvalCurrencyCode: enrollment.approvalCurrencyCode,
       qualityCheckEnabled: enrollment.qualityCheckEnabled,
     };
   }

@@ -1,0 +1,529 @@
+import { type PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
+import { type SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { type BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
+import { type BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import { type CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
+import { type ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
+import { type ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
+import { type ChangePurchasePurchasingGroupDto } from '@commerce/purchases/dto/request/change-purchase-purchasing-group.dto';
+import { type ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
+import { type CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
+import { type CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
+import { type CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
+import { type CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
+import { type DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
+import { type EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
+import { type OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { type PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { type ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { type ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
+import { type RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
+import { type UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
+import { type UpdatePurchaseItemDto } from '@commerce/purchases/dto/request/update-purchase-item.dto';
+import { type UpdatePurchaseSettingsDto } from '@commerce/purchases/dto/request/update-purchase-settings.dto';
+import { type CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/response/created-purchase-allocation-response.dto';
+import { type CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
+import { type CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
+import { type CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
+import {
+  type PurchaseActionsResponseDto,
+  type PurchaseCountsResponseDto,
+  type PurchaseProgressSummaryResponseDto,
+} from '@commerce/purchases/dto/response/purchase-detail-response.dto';
+import { type PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
+import {
+  type PurchaseItemListRowResponseDto,
+  type PurchaseItemListTableResponseDto,
+} from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
+import {
+  type PurchaseItemComparisonResponseDto,
+  type PurchaseItemComparisonTableResponseDto,
+  type PurchaseItemFacetsResponseDto,
+  type PurchaseItemTableResponseDto,
+  type PurchaseItemTableRowResponseDto,
+} from '@commerce/purchases/dto/response/purchase-item-table-response.dto';
+import {
+  type PurchaseItemAllocationTableResponseDto,
+  type PurchaseItemCountsResponseDto,
+  type PurchaseItemDocumentTableResponseDto,
+  type PurchaseItemProgressResponseDto,
+  type PurchaseItemQuoteTableResponseDto,
+  type PurchaseItemSiteStockResponseDto,
+  type PurchaseItemViewResponseDto,
+} from '@commerce/purchases/dto/response/purchase-item-view-response.dto';
+import {
+  type PurchaseQuotationResponseDto,
+  type PurchaseQuotationTableResponseDto,
+} from '@commerce/purchases/dto/response/purchase-quotation-response.dto';
+import { type PurchaseReleasePreviewResponseDto } from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
+import { type PurchaseResponseDto } from '@commerce/purchases/dto/response/purchase-response.dto';
+import {
+  type PurchaseSettingsResponseDto,
+  type PurchaseSettingsRowResponseDto,
+} from '@commerce/purchases/dto/response/purchase-settings-response.dto';
+import {
+  type PurchaseSupplierDocumentsResponseDto,
+  type PurchaseSupplierSummaryResponseDto,
+} from '@commerce/purchases/dto/response/purchase-supplier-response.dto';
+import { type PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
+import { type RequestedPurchaseQuotationResponseDto } from '@commerce/purchases/dto/response/requested-purchase-quotation-response.dto';
+import { Injectable, Logger } from '@nestjs/common';
+import { TableStateService } from '@vritti/api-sdk/data-table';
+import { NatsClientService } from '@vritti/api-sdk/nats';
+import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OwnerNameService } from '@/owner-names/owner-name.service';
+
+type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
+
+type UnnamedComparisonRow = Omit<PurchaseItemComparisonResponseDto, 'item'> & { item: UnnamedItemRow };
+
+type UnnamedItemView = Omit<PurchaseItemViewResponseDto, 'siteName' | 'siteCode'>;
+
+type UnnamedItemListRow = Omit<PurchaseItemListRowResponseDto, 'siteName' | 'siteCode'>;
+
+@Injectable()
+export class PoPurchasesGatewayService {
+  private readonly logger = new Logger(PoPurchasesGatewayService.name);
+
+  constructor(
+    private readonly nats: NatsClientService,
+    private readonly tableStateService: TableStateService,
+    private readonly ownerNames: OwnerNameService,
+  ) {}
+
+  // Creates a purchase in the purchasing organization
+  create(dto: CreatePurchaseDto): Promise<CreateResponseDto<CreatedPurchaseResponseDto>> {
+    this.logger.log(`po.purchases.create — purchasingGroupId: ${dto.purchasingGroupId ?? 'none'}`);
+    return this.nats.send('commerce', 'po.purchases.create', dto);
+  }
+
+  // Adds an item for one of the purchasing organization's sites
+  createItem(id: string, dto: CreatePurchaseItemDto): Promise<CreateResponseDto<CreatedPurchaseItemResponseDto>> {
+    this.logger.log(
+      `po.purchases.items.create — id: ${id}, siteId: ${dto.siteId}, inventoryItemId: ${dto.inventoryItemId}`,
+    );
+    return this.nats.send('commerce', 'po.purchases.items.create', { id, ...dto });
+  }
+
+  // Adds many items for one site to a purchase at once, each with the quantity sent
+  bulkCreateItems(
+    id: string,
+    dto: BulkCreatePurchaseItemsDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseItemsResponseDto>> {
+    this.logger.log(`po.purchases.items.bulkCreate — id: ${id}, siteId: ${dto.siteId}, ${dto.items.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.bulkCreate', { id, ...dto });
+  }
+
+  // Creates a draft quotation from a supplier for the purchase's items
+  requestQuotation(
+    id: string,
+    dto: RequestPurchaseQuotationDto,
+  ): Promise<CreateResponseDto<RequestedPurchaseQuotationResponseDto>> {
+    this.logger.log(`po.purchases.quotations.request — id: ${id}, supplierId: ${dto.supplierId}`);
+    return this.nats.send('commerce', 'po.purchases.quotations.request', { id, ...dto });
+  }
+
+  // Allocates part of an unreleased item to a supplier
+  createAllocation(
+    id: string,
+    dto: CreatePurchaseAllocationDto,
+  ): Promise<CreateResponseDto<CreatedPurchaseAllocationResponseDto>> {
+    this.logger.log(
+      `po.purchases.items.allocations.create — id: ${id}, purchaseItemId: ${dto.purchaseItemId}, supplierId: ${dto.supplierId}`,
+    );
+    return this.nats.send('commerce', 'po.purchases.items.allocations.create', { id, ...dto });
+  }
+
+  // Allocates items from posted quotation lines
+  createAllocationsFromQuotation(
+    id: string,
+    dto: CreatePurchaseAllocationsFromQuotationDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.purchases.items.allocations.createFromQuotation — id: ${id}, quotation: ${dto.supplierQuotationId ?? 'lines'}`,
+    );
+    return this.nats.send('commerce', 'po.purchases.items.allocations.createFromQuotation', { id, ...dto });
+  }
+
+  // Changes an item
+  updateItem(id: string, itemId: string, dto: UpdatePurchaseItemDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.update — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.update', { id, itemId, ...dto });
+  }
+
+  // Changes an allocation
+  updateAllocation(id: string, allocationId: string, dto: UpdatePurchaseAllocationDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.allocations.update — id: ${id}, allocationId: ${allocationId}`);
+    return this.nats.send('commerce', 'po.purchases.items.allocations.update', { id, allocationId, ...dto });
+  }
+
+  // Changes an open purchase's notes
+  changeNotes(id: string, dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.changeNotes — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.changeNotes', { id, ...dto });
+  }
+
+  // Moves an open purchase to another of the caller's purchasing groups, or to none
+  changePurchasingGroup(id: string, dto: ChangePurchasePurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.changePurchasingGroup — id: ${id}, group: ${dto.purchasingGroupId ?? 'none'}`);
+    return this.nats.send('commerce', 'po.purchases.changePurchasingGroup', {
+      id,
+      purchasingGroupId: dto.purchasingGroupId ?? null,
+    });
+  }
+
+  // Requires quotations on a purchase none of whose items is released yet
+  enableQuotations(id: string, dto: EnablePurchaseQuotationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.enableQuotations — id: ${id}, minQuotations: ${dto.minQuotations}`);
+    return this.nats.send('commerce', 'po.purchases.enableQuotations', { id, ...dto });
+  }
+
+  // Stops requiring quotations on an open purchase, with why
+  disableQuotations(id: string, dto: DisablePurchaseQuotationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.disableQuotations — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.disableQuotations', { id, ...dto });
+  }
+
+  // Changes how many posted quotations each item needs before it is released
+  changeMinQuotations(id: string, dto: ChangePurchaseMinQuotationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.changeMinQuotations — id: ${id}, minQuotations: ${dto.minQuotations}`);
+    return this.nats.send('commerce', 'po.purchases.changeMinQuotations', { id, ...dto });
+  }
+
+  // Cancels a purchase with a reason, taking what it has on POs off them
+  cancel(id: string, dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.cancel — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.cancel', { id, ...dto });
+  }
+
+  // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
+  close(id: string, dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.close — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.close', { id, ...dto });
+  }
+
+  // Releases fully allocated items for ordering, joining their suppliers' open draft POs
+  releaseItems(id: string, dto: ReleasePurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.release — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.release', { id, ...dto });
+  }
+
+  // Takes released items back to allocating while nothing of them is past a draft PO
+  unreleaseItems(id: string, dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.unrelease — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.unrelease', { id, ...dto });
+  }
+
+  // Releases items across the purchasing organization's Open purchases from the item list, each purchase's as one release
+  releaseListedItems(dto: ReleaseListedPurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.itemList.release — ${dto.purchaseItemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.itemList.release', dto);
+  }
+
+  // Puts released allocations picked on the item list onto their suppliers' open draft POs
+  orderListedItems(dto: OrderPurchaseAllocationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.itemList.order — ${dto.allocationIds.length} allocations`);
+    return this.nats.send('commerce', 'po.purchases.itemList.order', dto);
+  }
+
+  // Sets the purchasing rules of one of the purchasing organization's sites
+  updateSettings(siteId: string, dto: UpdatePurchaseSettingsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.settings.update — siteId: ${siteId}`);
+    return this.nats.send('commerce', 'po.purchases.settings.update', { ...dto, siteId });
+  }
+
+  // Ties buying an item at one of the purchasing organization's sites to its source list there, or frees it
+  setItemSupplierItemsRequired(
+    inventoryItemId: string,
+    siteId: string,
+    dto: SetSupplierItemsRequiredDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`,
+    );
+    return this.nats.send('commerce', 'po.inventoryItems.sites.setSupplierItemsRequired', {
+      inventoryItemId,
+      siteId,
+      ...dto,
+    });
+  }
+
+  // Sets the purchasing group that buys an item for one of the purchasing organization's sites, or clears it
+  setItemPurchasingGroup(
+    inventoryItemId: string,
+    siteId: string,
+    dto: PurchasingGroupChoiceDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.inventoryItems.sites.setPurchasingGroup — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`,
+    );
+    return this.nats.send('commerce', 'po.inventoryItems.sites.setPurchasingGroup', {
+      inventoryItemId,
+      siteId,
+      purchasingGroupId: dto.purchasingGroupId,
+    });
+  }
+
+  // Sets one purchasing group on an item at every site of the purchasing organization that carries it, or clears it
+  setItemPurchasingGroupOnAllSites(
+    inventoryItemId: string,
+    dto: PurchasingGroupChoiceDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`po.inventoryItems.sites.setPurchasingGroupOnAllSites — inventoryItemId: ${inventoryItemId}`);
+    return this.nats.send('commerce', 'po.inventoryItems.sites.setPurchasingGroupOnAllSites', {
+      inventoryItemId,
+      purchasingGroupId: dto.purchasingGroupId,
+    });
+  }
+
+  // Returns one purchase
+  findById(id: string): Promise<PurchaseResponseDto> {
+    this.logger.log(`po.purchases.findById — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.findById', { id });
+  }
+
+  // Returns one purchase item as its own page shows it, its site named
+  async findItemById(id: string, itemId: string, orgId: string): Promise<PurchaseItemViewResponseDto> {
+    this.logger.log(`po.purchases.items.findById — id: ${id}, itemId: ${itemId}`);
+    const item = await this.nats.send<UnnamedItemView>('commerce', 'po.purchases.items.findById', { id, itemId });
+    const [named] = await this.ownerNames.withSiteNames(orgId, [item]);
+    return named;
+  }
+
+  // Returns the purchasing organization's purchases for the data table
+  async findForTable(userId: string): Promise<PurchaseTableResponseDto> {
+    this.logger.log('po.purchases.table');
+    const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-purchases');
+    const { result, count } = await this.nats.send<Omit<PurchaseTableResponseDto, 'state' | 'activeViewId'>>(
+      'commerce',
+      'po.purchases.table',
+      state,
+    );
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the item list with server-stored table state, each row's site named
+  async findItemListTable(userId: string, orgId: string): Promise<PurchaseItemListTableResponseDto> {
+    this.logger.log('po.purchases.itemList.table');
+    const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-purchase-items');
+    const { result, count } = await this.nats.send<{ result: UnnamedItemListRow[]; count: number }>(
+      'commerce',
+      'po.purchases.itemList.table',
+      state,
+    );
+    return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+  }
+
+  // Returns one page of a purchase's items with how far each has got and its site named, with server-stored table state
+  async findItemsTable(id: string, userId: string, orgId: string): Promise<PurchaseItemTableResponseDto> {
+    this.logger.log(`po.purchases.items.table — id: ${id}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-items`,
+    );
+    const { result, count } = await this.nats.send<{ result: UnnamedItemRow[]; count: number }>(
+      'commerce',
+      'po.purchases.items.table',
+      { id, ...state },
+    );
+    return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+  }
+
+  // Returns one page of the items a site carries that the purchase does not hold for it yet, with server-stored state
+  async findItemCandidatesTable(
+    id: string,
+    siteId: string,
+    userId: string,
+  ): Promise<PurchaseItemCandidateTableResponseDto> {
+    this.logger.log(`po.purchases.items.candidatesTable — id: ${id}, siteId: ${siteId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-po-purchase-add-items',
+    );
+    const { result, count } = await this.nats.send<
+      Omit<PurchaseItemCandidateTableResponseDto, 'state' | 'activeViewId'>
+    >('commerce', 'po.purchases.items.candidatesTable', { id, siteId, ...state });
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of a purchase's items with the quotation lines quoting each, each item's site named
+  async findItemComparisonTable(
+    id: string,
+    userId: string,
+    orgId: string,
+  ): Promise<PurchaseItemComparisonTableResponseDto> {
+    this.logger.log(`po.purchases.items.findComparison — id: ${id}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-comparison`,
+    );
+    const { result, count } = await this.nats.send<{ result: UnnamedComparisonRow[]; count: number }>(
+      'commerce',
+      'po.purchases.items.findComparison',
+      { id, ...state },
+    );
+    const items = await this.ownerNames.withSiteNames(
+      orgId,
+      result.map((row) => row.item),
+    );
+    return { result: result.map((row, index) => ({ ...row, item: items[index] })), count, state, activeViewId };
+  }
+
+  // Returns one page of a purchase item's allocations, with server-stored table state
+  async findItemAllocationsTable(
+    id: string,
+    itemId: string,
+    userId: string,
+  ): Promise<PurchaseItemAllocationTableResponseDto> {
+    this.logger.log(`po.purchases.items.allocations.table — id: ${id}, itemId: ${itemId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-item-${itemId}-allocations`,
+    );
+    const { result, count } = await this.nats.send<
+      Omit<PurchaseItemAllocationTableResponseDto, 'state' | 'activeViewId'>
+    >('commerce', 'po.purchases.items.allocations.table', { id, itemId, ...state });
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the quotation lines quoting a purchase item, the cheapest marked, with server-stored table state
+  async findItemQuotesTable(id: string, itemId: string, userId: string): Promise<PurchaseItemQuoteTableResponseDto> {
+    this.logger.log(`po.purchases.quotations.itemTable — id: ${id}, itemId: ${itemId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-item-${itemId}-quotes`,
+    );
+    const { result, count } = await this.nats.send<Omit<PurchaseItemQuoteTableResponseDto, 'state' | 'activeViewId'>>(
+      'commerce',
+      'po.purchases.quotations.itemTable',
+      { id, itemId, ...state },
+    );
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the document lines that move a purchase item, with server-stored table state
+  async findItemDocumentsTable(
+    id: string,
+    itemId: string,
+    userId: string,
+  ): Promise<PurchaseItemDocumentTableResponseDto> {
+    this.logger.log(`po.purchases.items.documents.table — id: ${id}, itemId: ${itemId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-item-${itemId}-documents`,
+    );
+    const { result, count } = await this.nats.send<
+      Omit<PurchaseItemDocumentTableResponseDto, 'state' | 'activeViewId'>
+    >('commerce', 'po.purchases.items.documents.table', { id, itemId, ...state });
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the quotations linked to a purchase, each owner named, with server-stored table state
+  async findQuotationsTable(id: string, userId: string, orgId: string): Promise<PurchaseQuotationTableResponseDto> {
+    this.logger.log(`po.purchases.quotations.table — id: ${id}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-po-purchase-${id}-quotations`,
+    );
+    const { result, count } = await this.nats.send<{
+      result: Omit<PurchaseQuotationResponseDto, 'ownerName'>[];
+      count: number;
+    }>('commerce', 'po.purchases.quotations.table', { id, ...state });
+    return { result: await this.ownerNames.resolve(orgId, result), count, state, activeViewId };
+  }
+
+  // Counts a purchase's item lines, the suppliers its items are allocated to and its requested quotations
+  findCounts(id: string): Promise<PurchaseCountsResponseDto> {
+    this.logger.log(`po.purchases.findCounts — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.findCounts', { id });
+  }
+
+  // Returns how far a purchase's items have got and where it stands as a whole
+  findProgress(id: string): Promise<PurchaseProgressSummaryResponseDto> {
+    this.logger.log(`po.purchases.findProgress — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.findProgress', { id });
+  }
+
+  // Returns the actions a purchase offers and why the others are blocked
+  findActions(id: string): Promise<PurchaseActionsResponseDto> {
+    this.logger.log(`po.purchases.findActions — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.findActions', { id });
+  }
+
+  // Counts a purchase's items in each bucket of the items table
+  findItemFacets(id: string): Promise<PurchaseItemFacetsResponseDto> {
+    this.logger.log(`po.purchases.items.findFacets — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.items.findFacets', { id });
+  }
+
+  // Counts what a purchase item's page lists
+  findItemCounts(id: string, itemId: string): Promise<PurchaseItemCountsResponseDto> {
+    this.logger.log(`po.purchases.items.findCounts — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.findCounts', { id, itemId });
+  }
+
+  // Returns how far a purchase item has got, in all and per supplier
+  findItemProgress(id: string, itemId: string): Promise<PurchaseItemProgressResponseDto> {
+    this.logger.log(`po.purchases.items.findProgress — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.findProgress', { id, itemId });
+  }
+
+  // Returns a purchase item's stock at its site, or null while the site does not carry it
+  findItemSiteStock(id: string, itemId: string): Promise<PurchaseItemSiteStockResponseDto | null> {
+    this.logger.log(`po.purchases.items.findSiteStock — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.findSiteStock', { id, itemId });
+  }
+
+  // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back
+  findReleasePreview(id: string, dto: PurchaseItemIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
+    this.logger.log(`po.purchases.items.releasePreview — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.releasePreview', { id, ...dto });
+  }
+
+  // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs
+  findSuppliers(id: string): Promise<PurchaseSupplierSummaryResponseDto[]> {
+    this.logger.log(`po.purchases.suppliers — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.suppliers', { id });
+  }
+
+  // Returns the documents of each supplier on a purchase
+  findDocuments(id: string): Promise<PurchaseSupplierDocumentsResponseDto[]> {
+    this.logger.log(`po.purchases.suppliers.findDocuments — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.suppliers.findDocuments', { id });
+  }
+
+  // Returns the purchasing rules of each of the purchasing organization's sites, each site named
+  async findSettings(orgId: string): Promise<PurchaseSettingsRowResponseDto[]> {
+    this.logger.log('po.purchases.settings.findForSites');
+    const settings = await this.nats.send<PurchaseSettingsResponseDto[]>(
+      'commerce',
+      'po.purchases.settings.findForSites',
+      {},
+    );
+    return this.ownerNames.withSiteNames(orgId, settings);
+  }
+
+  // Deletes an open purchase none of whose items is released
+  delete(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.delete — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.delete', { id });
+  }
+
+  // Removes an item
+  deleteItem(id: string, itemId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.delete — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.delete', { id, itemId });
+  }
+
+  // Removes many items from a purchase at once
+  bulkDeleteItems(id: string, dto: BulkDeletePurchaseItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.bulkDelete — id: ${id}, ${dto.itemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.bulkDelete', { id, ...dto });
+  }
+
+  // Removes an allocation of an unreleased item
+  deleteAllocation(id: string, allocationId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.allocations.delete — id: ${id}, allocationId: ${allocationId}`);
+    return this.nats.send('commerce', 'po.purchases.items.allocations.delete', { id, allocationId });
+  }
+}

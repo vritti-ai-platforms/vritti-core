@@ -9,7 +9,7 @@ import type {
   DirectReceiptLineDto,
 } from '@domain/purchases/dto/request/create-direct-receipt.dto';
 import type { DirectReceiptOpenLinesQueryDto } from '@domain/purchases/dto/request/direct-receipt-open-lines-query.dto';
-import { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -45,7 +45,7 @@ export class PurchasesDirectReceiptsService {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
-    private readonly supplierEnrollmentsService: SupplierEnrollmentsDomainService,
+    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly orderingService: PurchaseOrderingService,
@@ -59,7 +59,9 @@ export class PurchasesDirectReceiptsService {
     dto: CreateDirectReceiptDto,
     site: DirectReceiptSite,
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
-    await this.supplierEnrollmentsService.assertPurchasable(dto.supplierId, site.siteId);
+    const terms = this.supplierTermsService.requireActiveSnapshot(
+      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId),
+    );
     const allocations = await this.allocationsService.findForOrdering({
       supplierId: dto.supplierId,
       siteId: site.siteId,
@@ -83,6 +85,8 @@ export class PurchasesDirectReceiptsService {
       for (const currencyCode of _.sortBy(Object.keys(byCurrency))) {
         const { po } = await this.orderingService.createDirectOrder({
           siteId: site.siteId,
+          purchasingOrganizationId: terms.purchasingOrganizationId,
+          purchasingGroupId: null,
           supplierId: dto.supplierId,
           currencyCode,
           exchangeRate: this.purchaseOrdersService.resolveExchangeRateOrThrow(

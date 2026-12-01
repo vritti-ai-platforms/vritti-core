@@ -1,22 +1,10 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { ChartQueryOptions } from '@vritti/quantum-ui/Chart';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import type { SuccessResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
+import type { CreateResponse, SuccessResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
-  CreatedSupplierEnrollment,
-  CreateSupplierEnrollmentPayload,
-  EnrollmentPurchasing,
-  SetSupplierEnrollmentActiveVars,
-  SupplierEnrollmentCounts,
-  SupplierEnrollmentDetail,
-  SupplierEnrollmentKey,
-  SupplierEnrollmentsTableResponse,
-  SupplierParty,
-  UpdateEnrollmentPurchasingVars,
-  UpdateSupplierEnrollmentVars,
-} from '@/schemas/supplier-enrollments';
-import type {
+  CreatedSupplierQuotation,
   SupplierQuotationCounts,
   SupplierQuotationData,
   SupplierQuotationDetail,
@@ -25,29 +13,15 @@ import type {
   SupplierQuotationsTableResponse,
 } from '@/schemas/supplier-quotations';
 import type {
-  AddSupplierSiteItemPricePayload,
+  AddSupplierItemPricePayload,
   SupplierItemCounts,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
   SupplierSiteItemDataTableResponse,
   SupplierSiteItemDetail,
-  UpdateSupplierSiteItemPricePayload,
+  UpdateSupplierItemPricePayload,
   UpdateSupplierSiteItemVars,
 } from '@/schemas/suppliers';
-
-// A supplier, and the site when one is in view; LE pages carry the site in the URL, site pages use the session site
-export interface SupplierEnrollmentRef {
-  supplierId: string;
-  siteId?: string;
-}
-
-export interface SupplierEnrollmentPermissions {
-  view: string;
-  enroll: string;
-  editEnroll: string;
-  unenroll: string;
-  siteItems: { view: string; edit: string };
-}
 
 export interface SupplierSiteItemPagePermissions {
   editTerms: string;
@@ -64,42 +38,13 @@ export interface SupplierItemPricesPermissions {
 
 export interface UpdateSitePriceVars {
   priceId: string;
-  data: UpdateSupplierSiteItemPricePayload;
+  data: UpdateSupplierItemPricePayload;
 }
 
 type MutationOptions<TData, TVars> = Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>;
 type MutationResult<TData, TVars> = UseMutationResult<TData, AxiosError, TVars>;
 
-export type UseEnrollmentRef = () => SupplierEnrollmentKey;
-export type UseEnrollmentScope = () => Partial<SupplierEnrollmentKey>;
-export type UseEnrollmentsTable = (scope: Partial<SupplierEnrollmentKey>) => {
-  data: SupplierEnrollmentsTableResponse | undefined;
-  isLoading: boolean;
-};
-export type UseEnrollment = (key: SupplierEnrollmentKey) => { data: SupplierEnrollmentDetail };
-export type UseEnrollmentCounts = (key: SupplierEnrollmentKey) => {
-  data: SupplierEnrollmentCounts | undefined;
-  isLoading: boolean;
-};
-export type UseSupplierParty = (supplierId: string | undefined) => SupplierParty | undefined;
-export type UseCreateEnrollment = (
-  options?: MutationOptions<CreatedSupplierEnrollment, CreateSupplierEnrollmentPayload>,
-) => MutationResult<CreatedSupplierEnrollment, CreateSupplierEnrollmentPayload>;
-export type UseUpdateEnrollment = (
-  options?: MutationOptions<SuccessResponse, UpdateSupplierEnrollmentVars>,
-) => MutationResult<SuccessResponse, UpdateSupplierEnrollmentVars>;
-export type UseSetEnrollmentActive = (
-  options?: MutationOptions<SuccessResponse, SetSupplierEnrollmentActiveVars>,
-) => MutationResult<SuccessResponse, SetSupplierEnrollmentActiveVars>;
-export type UseDeleteEnrollment = (
-  options?: MutationOptions<SuccessResponse, SupplierEnrollmentKey>,
-) => MutationResult<SuccessResponse, SupplierEnrollmentKey>;
-export type UseEnrollmentPurchasing = (key: SupplierEnrollmentKey) => { data: EnrollmentPurchasing | null };
-export type UseUpdateEnrollmentPurchasing = (
-  options?: MutationOptions<SuccessResponse, UpdateEnrollmentPurchasingVars>,
-) => MutationResult<SuccessResponse, UpdateEnrollmentPurchasingVars>;
-
-export type UseSiteItemsTable = (ref: SupplierEnrollmentRef) => {
+export type UseSiteItemsTable = (supplierId: string) => {
   data: SupplierSiteItemDataTableResponse | undefined;
   isLoading: boolean;
 };
@@ -122,11 +67,11 @@ export type UsePriceHistoryQuery = (
   supplierId: string,
   itemId: string,
 ) => ChartQueryOptions<SupplierItemPriceHistory, AxiosError>;
-export type UseAddSitePrice = (
+export type UseAddPrice = (
   supplierId: string,
   itemId: string,
-  options?: MutationOptions<SupplierItemPriceRow[], AddSupplierSiteItemPricePayload>,
-) => MutationResult<SupplierItemPriceRow[], AddSupplierSiteItemPricePayload>;
+  options?: MutationOptions<CreateResponse<SupplierItemPriceRow[]>, AddSupplierItemPricePayload>,
+) => MutationResult<CreateResponse<SupplierItemPriceRow[]>, AddSupplierItemPricePayload>;
 export type UseUpdatePrice = (
   supplierId: string,
   itemId: string,
@@ -138,10 +83,10 @@ export type UseDeletePrice = (
   options?: MutationOptions<SuccessResponse, string>,
 ) => MutationResult<SuccessResponse, string>;
 
-export type UseQuotationsTable = (
-  supplierId: string,
-  siteId: string | undefined,
-) => { data: SupplierQuotationsTableResponse | undefined; isLoading: boolean };
+export type UseQuotationsTable = (supplierId: string) => {
+  data: SupplierQuotationsTableResponse | undefined;
+  isLoading: boolean;
+};
 export type UseQuotation = (supplierId: string, quotationId: string) => { data: SupplierQuotationDetail };
 export type UseQuotationCounts = (
   supplierId: string,
@@ -161,8 +106,8 @@ export interface UpdateQuotationItemVars {
 }
 export type UseCreateQuotation = (
   supplierId: string,
-  options?: MutationOptions<SupplierQuotationData, SupplierQuotationPayload>,
-) => MutationResult<SupplierQuotationData, SupplierQuotationPayload>;
+  options?: MutationOptions<CreateResponse<CreatedSupplierQuotation>, SupplierQuotationPayload>,
+) => MutationResult<CreateResponse<CreatedSupplierQuotation>, SupplierQuotationPayload>;
 export type UseUpdateQuotation = (
   supplierId: string,
   quotationId: string,
@@ -187,12 +132,18 @@ export type UseRemoveQuotationItem = (
   quotationId: string,
   options?: MutationOptions<SuccessResponse, string>,
 ) => MutationResult<SuccessResponse, string>;
-// Posts a quotation, or removes a posting; `TSite` names the site where the workspace picks one
-export type UseQuotationPosting<TSite> = (
+// Posts a quotation to sites of the purchasing organization (none = the purchasing organization itself)
+export type UsePostQuotation = (
   supplierId: string,
   quotationId: string,
-  options?: MutationOptions<SuccessResponse, TSite>,
-) => MutationResult<SuccessResponse, TSite>;
+  options?: MutationOptions<SuccessResponse, void>,
+) => MutationResult<SuccessResponse, void>;
+// Removes a quotation's posting at a site, or the purchasing organization's own (null)
+export type UseRemoveQuotationPosting = (
+  supplierId: string,
+  quotationId: string,
+  options?: MutationOptions<SuccessResponse, void>,
+) => MutationResult<SuccessResponse, void>;
 
 // The quotation a page is about
 export interface QuotationRef {

@@ -1,5 +1,15 @@
-import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, index, timestamp, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  type AnyPgColumn,
+  boolean,
+  codeCheck,
+  index,
+  QueryBuilder,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from '@vritti/api-sdk/drizzle-pg-core';
 import { commerceSchema } from './commerce-schema';
 import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
@@ -21,6 +31,7 @@ export const purchasingGroups = commerceSchema.table(
   },
   (table) => [
     uniqueIndex('uq_purchasing_groups_org_code').on(table.organizationId, table.code),
+    codeCheck('purchasing_groups_code_chk', table.code),
     index('idx_purchasing_groups_org').on(table.organizationId),
     orgIsolationPolicy(),
   ],
@@ -28,3 +39,18 @@ export const purchasingGroups = commerceSchema.table(
 
 export type PurchasingGroup = typeof purchasingGroups.$inferSelect;
 export type NewPurchasingGroup = typeof purchasingGroups.$inferInsert;
+
+export type PurchasingGroupNames = { purchasingGroupName: string | null; purchasingGroupCode: string | null };
+
+// The name and code of the purchasing group a row points at, read beside the row; null while it has none
+export function purchasingGroupNamesSql(groupId: AnyPgColumn): {
+  purchasingGroupName: SQL<string | null>;
+  purchasingGroupCode: SQL<string | null>;
+} {
+  const read = (column: AnyPgColumn) =>
+    sql<string | null>`(${new QueryBuilder()
+      .select({ value: column })
+      .from(purchasingGroups)
+      .where(eq(purchasingGroups.id, groupId))})`;
+  return { purchasingGroupName: read(purchasingGroups.name), purchasingGroupCode: read(purchasingGroups.code) };
+}

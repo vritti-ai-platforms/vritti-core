@@ -5,16 +5,15 @@ import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/pur
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
-import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
+import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
 import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/purchase-progress.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
-import { PurchaseOrdersApprovalController } from './approval/purchase-orders-approval.controller';
 import { PurchaseOrdersApprovalService } from './approval/services/purchase-orders-approval.service';
 import { PurchaseOrdersBillingController } from './billing/root/purchase-orders-billing.controller';
 import { PurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
@@ -38,7 +37,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     SuppliersDomainModule,
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
-    SupplierEnrollmentsDomainModule,
+    SupplierTermsDomainModule,
     UomConversionsDomainModule,
     SupplierBillingDomainModule,
     PurchasesDomainModule,
@@ -48,7 +47,6 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
   ],
   controllers: [
     PurchaseOrdersRootController,
-    PurchaseOrdersApprovalController,
     PurchaseOrdersItemsController,
     PurchaseOrdersScheduleLinesController,
     PurchaseOrdersReceiptsController,

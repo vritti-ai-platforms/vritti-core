@@ -3,6 +3,7 @@ import type { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/r
 import type { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import type { CreateSiteInventoryItemDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item.dto';
 import type { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
+import type { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import type { UpdateSiteInventoryItemDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item.dto';
 import type { UpdateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item-location.dto';
@@ -51,7 +52,7 @@ export class SiteInventoryItemsGatewayService {
   }
 
   // Adds an inventory item to the current site with how it is replenished here
-  addToSite(inventoryItemId: string, dto: ReplenishmentDto): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
+  addToSite(inventoryItemId: string, dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`site.inventoryItems.setup.create — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.create', { inventoryItemId, ...dto });
   }

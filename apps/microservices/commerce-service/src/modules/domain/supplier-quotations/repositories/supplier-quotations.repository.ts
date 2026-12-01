@@ -5,7 +5,6 @@ import {
   asc,
   desc,
   eq,
-  exists,
   getColumns,
   gte,
   inArray,
@@ -17,32 +16,26 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
-  currentSiteId,
   inventoryItemMrps,
   inventoryItems,
   type NewSupplierQuotationItem,
   parties,
+  purchasingOrgWritableExpression,
   type SupplierQuotation,
   type SupplierQuotationItem,
-  type SupplierQuotationSite,
-  siteDocumentWithLegalEntityRowsWritableExpression,
   supplierQuotationItems,
-  supplierQuotationSites,
   supplierQuotations,
   suppliers,
   uom,
-  writableWithLegalEntitySitesExpression,
 } from '@/db/schema';
 
-export type SupplierQuotationTableRow = SupplierQuotation & { itemCount: number; siteCount: number; canWrite: boolean };
+export type SupplierQuotationTableRow = SupplierQuotation & { itemCount: number; canWrite: boolean };
 
 export type SupplierQuotationRow = SupplierQuotation & { canWrite: boolean };
 
-export type SupplierQuotationCounts = { itemCount: number; siteCount: number };
-
-export type SupplierQuotationSiteRow = SupplierQuotationSite & { canRemove: boolean };
+export type SupplierQuotationCounts = { itemCount: number };
 
 export type SupplierQuotationItemRow = SupplierQuotationItem & {
   inventoryItemName: string;
@@ -53,8 +46,7 @@ export type SupplierQuotationItemRow = SupplierQuotationItem & {
 
 export type PurchaseQuotationRow = {
   id: string;
-  legalEntityId: string | null;
-  siteId: string | null;
+  purchasingOrganizationId: string;
   quotationNumber: string;
   supplierId: string;
   supplierName: string;
@@ -102,39 +94,25 @@ export type PurchaseQuotationItemTermsRow = {
   schemeFreeQty: number | null;
 };
 
-export type SiteOwnedQuotation = SupplierQuotation & { siteId: string };
-
 @Injectable()
 export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<typeof supplierQuotations> {
   constructor(database: PrimaryDatabaseService) {
     super(database, supplierQuotations);
   }
 
-  // Returns a supplier's quotations with their line and posted-site counts, only those posted to the named site when one
-  // is named; RLS keeps a site workspace to its own quotations and those posted to it or to the legal entity
+  // Returns a supplier's quotations with their line counts
   findForSupplierTable(
     supplierId: string,
-    options: { siteId?: string; where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
+    options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
   ): Promise<{ result: SupplierQuotationTableRow[]; count: number }> {
-    const scope = and(
-      eq(supplierQuotations.supplierId, supplierId),
-      options.siteId
-        ? sql`EXISTS (
-            SELECT 1 FROM ${supplierQuotationSites} qs
-            WHERE qs.quotation_id = ${supplierQuotations}.id AND qs.site_id = ${options.siteId}
-          )`
-        : undefined,
-    );
+    const scope = eq(supplierQuotations.supplierId, supplierId);
     return this.findAllAndCount<SupplierQuotationTableRow>({
       select: {
         ...getColumns(supplierQuotations),
         itemCount: sql<number>`(
           SELECT count(*)::int FROM ${supplierQuotationItems} qi WHERE qi.quotation_id = ${supplierQuotations}.id
         )`.mapWith(Number),
-        siteCount: sql<number>`(
-          SELECT count(*)::int FROM ${supplierQuotationSites} qs WHERE qs.quotation_id = ${supplierQuotations}.id
-        )`.mapWith(Number),
-        canWrite: writableWithLegalEntitySitesExpression(supplierQuotations),
+        canWrite: purchasingOrgWritableExpression(supplierQuotations),
       },
       where: options.where ? and(scope, options.where) : scope,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierQuotations.validFrom)],
@@ -172,46 +150,9 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     return counts;
   }
 
-  // Selects a quotation with whether the request can change it: its owner, or the legal entity for its sites'
+  // Selects a quotation with whether the request can change it: only its purchasing organization's workspace
   private rowSelection() {
-    return { ...getColumns(supplierQuotations), canWrite: writableWithLegalEntitySitesExpression(supplierQuotations) };
-  }
-
-  // Loads a quotation the request's site owns, rejecting one another site posted to it
-  async findOwnedByRequestSiteOrThrow(quotationId: string): Promise<SiteOwnedQuotation> {
-    const [quotation] = await this.findAllWithSelect<SiteOwnedQuotation>({
-      where: and(eq(supplierQuotations.id, quotationId), eq(supplierQuotations.siteId, currentSiteId())),
-    });
-    if (quotation) return quotation;
-    throw new BadRequestException({
-      label: 'Quotation of Another Site',
-      detail: 'This quotation is posted to this site from elsewhere. Only its owner and the legal entity change it.',
-    });
-  }
-
-  // Rejects changing a quotation the request's site does not own — one another site posted to it
-  async assertOwnedByRequestSite(quotationId: string): Promise<void> {
-    const owned = await this.exists(
-      and(eq(supplierQuotations.id, quotationId), eq(supplierQuotations.siteId, currentSiteId())) as SQL,
-    );
-    if (owned) return;
-    throw new BadRequestException({
-      label: 'Quotation of Another Site',
-      detail: 'This quotation is posted to this site from elsewhere. Only its owner and the legal entity change it.',
-    });
-  }
-
-  // The quotation's posting to the request's site, throwing when it is not posted here
-  async findPostingAtRequestSiteOrThrow(quotationId: string): Promise<SupplierQuotationSite> {
-    const [row] = await this.db
-      .select()
-      .from(supplierQuotationSites)
-      .where(
-        and(eq(supplierQuotationSites.quotationId, quotationId), eq(supplierQuotationSites.siteId, currentSiteId())),
-      )
-      .limit(1);
-    if (!row) throw new NotFoundException('The quotation is not posted to this site.');
-    return row as SupplierQuotationSite;
+    return { ...getColumns(supplierQuotations), canWrite: purchasingOrgWritableExpression(supplierQuotations) };
   }
 
   // Returns the supplier's quotation numbers that start with the prefix
@@ -223,26 +164,25 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.quotationNumber);
   }
 
-  // Returns the quotations a purchase requested with the supplier's name and whether each is posted to the site
-  findForPurchase(purchaseId: string, siteId: string): Promise<PurchaseQuotationRow[]> {
+  // Returns the quotations a purchase requested with the supplier's name and whether each is posted
+  findForPurchase(purchaseId: string): Promise<PurchaseQuotationRow[]> {
     return this.findAllWithSelect<PurchaseQuotationRow>({
-      select: this.purchaseQuotationSelection(siteId),
+      select: this.purchaseQuotationSelection(),
       joins: this.supplierJoins(),
       where: eq(supplierQuotations.purchaseId, purchaseId),
       orderBy: [asc(supplierQuotations.createdAt)],
     });
   }
 
-  // Returns one page of the quotations a purchase requested with the supplier's name, whether each is posted to the site
+  // Returns one page of the quotations a purchase requested with the supplier's name, whether each is posted
   // and how many of its lines are priced
   findForPurchaseTable(
     purchaseId: string,
-    siteId: string,
     options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
   ): Promise<{ result: PurchaseQuotationTableRow[]; count: number }> {
     return this.findAllAndCount<PurchaseQuotationTableRow>({
       select: {
-        ...this.purchaseQuotationSelection(siteId),
+        ...this.purchaseQuotationSelection(),
         itemCount: this.db.$count(
           supplierQuotationItems,
           eq(supplierQuotationItems.quotationId, supplierQuotations.id),
@@ -268,7 +208,6 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   findForPurchaseItemTable(
     purchaseId: string,
     purchaseItemId: string,
-    siteId: string,
     options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
   ): Promise<{ result: PurchaseItemQuoteRow[]; count: number }> {
     return this.findAllAndCount<PurchaseItemQuoteRow>({
@@ -277,7 +216,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         quotationNumber: supplierQuotations.quotationNumber,
         supplierId: supplierQuotations.supplierId,
         supplierName: parties.displayName,
-        isPosted: this.postedToSite(siteId),
+        isPosted: this.isPosted(),
         validFrom: supplierQuotations.validFrom,
         validTo: supplierQuotations.validTo,
       },
@@ -328,11 +267,10 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     });
   }
 
-  // Returns the given lines of the purchase's quotations that are posted to the site or its legal entity and valid on
-  // the day
+  // Returns the given lines of the purchase's quotations that are posted to the site or its whole purchasing
+  // organization and valid on the day
   findPostedItemsForPurchase(
     purchaseId: string,
-    siteId: string,
     quotationItemIds: string[],
     onDate: string,
   ): Promise<PurchaseQuotationItemTermsRow[]> {
@@ -359,18 +297,16 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
       where: and(
         eq(supplierQuotations.purchaseId, purchaseId),
         inArray(supplierQuotationItems.id, quotationItemIds),
-        this.postedToSite(siteId),
+        this.isPosted(),
         lte(supplierQuotations.validFrom, onDate),
         or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
       ),
     });
   }
 
-  // Counts, per purchase item, the suppliers whose quotation for the purchase quotes it, is posted to the site or its
-  // legal entity and is valid on the day
+  // Counts, per purchase item, the suppliers whose quotation for the purchase quotes it, is posted and is valid on the day
   async countQuotingSuppliersByItem(
     purchaseId: string,
-    siteId: string,
     purchaseItemIds: string[],
     onDate: string,
   ): Promise<Map<string, number>> {
@@ -386,7 +322,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         and(
           eq(supplierQuotations.purchaseId, purchaseId),
           inArray(supplierQuotationItems.purchaseItemId, purchaseItemIds),
-          this.postedToSite(siteId),
+          this.isPosted(),
           lte(supplierQuotations.validFrom, onDate),
           or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
         ),
@@ -406,15 +342,14 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Selects a quotation a purchase requested with its supplier's name and whether it is posted to the site
-  private purchaseQuotationSelection(siteId: string) {
+  private purchaseQuotationSelection() {
     return {
       id: supplierQuotations.id,
-      legalEntityId: supplierQuotations.legalEntityId,
-      siteId: supplierQuotations.siteId,
+      purchasingOrganizationId: supplierQuotations.purchasingOrganizationId,
       quotationNumber: supplierQuotations.quotationNumber,
       supplierId: supplierQuotations.supplierId,
       supplierName: parties.displayName,
-      isPosted: this.postedToSite(siteId),
+      isPosted: this.isPosted(),
       validFrom: supplierQuotations.validFrom,
       validTo: supplierQuotations.validTo,
       currencyCode: supplierQuotations.currencyCode,
@@ -459,19 +394,9 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     ];
   }
 
-  // Matches a quotation posted to the site or to its whole legal entity
-  private postedToSite(siteId: string): SQL {
-    return exists(
-      this.db
-        .select({ one: sql`1` })
-        .from(supplierQuotationSites)
-        .where(
-          and(
-            eq(supplierQuotationSites.quotationId, supplierQuotations.id),
-            or(eq(supplierQuotationSites.siteId, siteId), isNull(supplierQuotationSites.siteId)),
-          ),
-        ),
-    );
+  // Matches a quotation posted to its purchasing organization
+  private isPosted(): SQL {
+    return isNotNull(supplierQuotations.postedAt);
   }
 
   async findByNumber(supplierId: string, quotationNumber: string): Promise<SupplierQuotation | undefined> {
@@ -539,61 +464,18 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     await this.db.delete(supplierQuotationItems).where(eq(supplierQuotationItems.id, id));
   }
 
-  // The quotation's postings the request can read, each with whether the request can remove it
-  async findSites(quotationId: string): Promise<SupplierQuotationSiteRow[]> {
-    const rows = await this.db
-      .select({
-        ...getColumns(supplierQuotationSites),
-        canRemove: siteDocumentWithLegalEntityRowsWritableExpression(supplierQuotationSites),
-      })
-      .from(supplierQuotationSites)
-      .where(eq(supplierQuotationSites.quotationId, quotationId))
-      .orderBy(asc(supplierQuotationSites.createdAt));
-    return rows as SupplierQuotationSiteRow[];
+  // Marks the quotation posted to its purchasing organization by the user, or not posted when null
+  async setPosting(id: string, postedBy: string | null, posted: boolean): Promise<void> {
+    await this.db
+      .update(supplierQuotations)
+      .set({ postedAt: posted ? new Date() : null, postedBy: posted ? postedBy : null })
+      .where(eq(supplierQuotations.id, id));
   }
 
-  // The quotation's posting to a site, or to the whole legal entity when the site is empty
-  async findSite(quotationId: string, siteId: string | null): Promise<SupplierQuotationSite | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(supplierQuotationSites)
-      .where(
-        and(
-          eq(supplierQuotationSites.quotationId, quotationId),
-          siteId ? eq(supplierQuotationSites.siteId, siteId) : isNull(supplierQuotationSites.siteId),
-        ),
-      )
-      .limit(1);
-    return row as SupplierQuotationSite | undefined;
-  }
-
-  async countSites(quotationId: string): Promise<number> {
-    const [row] = await this.db
-      .select({ count: sql<number>`count(*)::int`.mapWith(Number) })
-      .from(supplierQuotationSites)
-      .where(eq(supplierQuotationSites.quotationId, quotationId));
-    return row?.count ?? 0;
-  }
-
-  async insertSite(data: {
-    quotationId: string;
-    siteId: string | null;
-    ownerSiteId: string | null;
-    postedBy: string | null;
-  }): Promise<SupplierQuotationSite> {
-    const [row] = await this.db.insert(supplierQuotationSites).values(data).returning();
-    return row as SupplierQuotationSite;
-  }
-
-  async deleteSite(id: string): Promise<void> {
-    await this.db.delete(supplierQuotationSites).where(eq(supplierQuotationSites.id, id));
-  }
-
-  // Counts the rows each of a quotation's list tabs shows: its lines and the sites it is posted to
+  // Counts the rows each of a quotation's list tabs shows: its lines
   private counts() {
     return {
       itemCount: this.db.$count(supplierQuotationItems, eq(supplierQuotationItems.quotationId, supplierQuotations.id)),
-      siteCount: this.db.$count(supplierQuotationSites, eq(supplierQuotationSites.quotationId, supplierQuotations.id)),
     };
   }
 }

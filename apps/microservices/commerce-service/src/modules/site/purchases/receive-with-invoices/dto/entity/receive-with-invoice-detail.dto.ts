@@ -106,7 +106,10 @@ export class ReceiveWithInvoiceDetailDto {
   // Shapes a Receive with Invoice from its invoice and receipts: the received date and delivery note are the first receipt's,
   // the default location the first line's; a tax date equal to the invoice date and the rate of an invoice in the legal
   // entity's currency read as unset
-  static from(invoice: SupplierBillingRow, details: ReceiveWithInvoiceDetails): ReceiveWithInvoiceDetailDto {
+  static from(
+    invoice: SupplierBillingRow & { siteId: string },
+    details: ReceiveWithInvoiceDetails,
+  ): ReceiveWithInvoiceDetailDto {
     const [firstReceipt] = details.receipts;
     const dto = new ReceiveWithInvoiceDetailDto();
     dto.supplierBillingId = invoice.id;

@@ -5,6 +5,7 @@ import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   allocationCoveredQty,
+  allocationPurchaseType,
   allocationRowProgress,
   allocationScheduled,
   categories,
@@ -38,17 +39,16 @@ import {
   siteRequiresSupplierItems,
   stillRequestedQty,
   stockStatusSql,
-  supplierEnrollments,
   supplierQuotationItems,
   suppliers,
   taxClasses,
   uom,
 } from '@/db/schema';
 
-// The stock of an item list row's item at its purchase's site; its on hand is a lateral join, read once per row however
-// often the status reads it
-const listStock = itemStockAtSite(inventoryItems.id, purchases.siteId);
-const listOnHand = itemOnHandAtSite(inventoryItems.id, purchases.siteId);
+// The stock of an item list row's item at the purchase item's site; its on hand is a lateral join, read once per row
+// however often the status reads it
+const listStock = itemStockAtSite(inventoryItems.id, purchaseItems.siteId);
+const listOnHand = itemOnHandAtSite(inventoryItems.id, purchaseItems.siteId);
 
 export type PurchaseItemRow = PurchaseItem & {
   inventoryItemName: string;
@@ -122,6 +122,7 @@ export type PurchaseItemListRow = {
   purchaseId: string;
   purchaseNumber: string;
   siteId: string;
+  purchasingGroupId: string | null;
   neededBy: string | null;
   releasedAt: Date | null;
   receivingClosed: boolean;
@@ -160,9 +161,10 @@ export type PurchaseItemListRow = {
 };
 
 export interface QuotingScope {
-  siteId: string;
   onDate: string;
 }
+
+export type SiteItemGroupRow = { inventoryItemId: string; purchasingGroupId: string | null };
 
 @Injectable()
 export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof purchaseItems> {
@@ -257,19 +259,37 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     await this.deleteMany(inArray(purchaseItems.id, ids));
   }
 
-  // Loads the item line of an inventory item on a purchase
-  findForInventoryItem(purchaseId: string, inventoryItemId: string): Promise<PurchaseItem | undefined> {
-    return this.findOne({ purchaseId, inventoryItemId });
+  // Loads the item line of an inventory item for a site on a purchase
+  findForInventoryItem(purchaseId: string, siteId: string, inventoryItemId: string): Promise<PurchaseItem | undefined> {
+    return this.findOne({ purchaseId, siteId, inventoryItemId });
   }
 
-  // Returns which of the items the purchase already holds
-  async findOnPurchaseItemIds(purchaseId: string, inventoryItemIds: string[]): Promise<string[]> {
+  // Returns which of the items the purchase already holds for the site
+  async findOnPurchaseItemIds(purchaseId: string, siteId: string, inventoryItemIds: string[]): Promise<string[]> {
     if (inventoryItemIds.length === 0) return [];
     const rows = await this.db
       .select({ inventoryItemId: purchaseItems.inventoryItemId })
       .from(purchaseItems)
-      .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.inventoryItemId, inventoryItemIds)));
+      .where(
+        and(
+          eq(purchaseItems.purchaseId, purchaseId),
+          eq(purchaseItems.siteId, siteId),
+          inArray(purchaseItems.inventoryItemId, inventoryItemIds),
+        ),
+      );
     return rows.map((row) => row.inventoryItemId);
+  }
+
+  // Returns the purchasing group each of the items has at the site, an item the site does not carry left out
+  findSiteItemGroups(siteId: string, inventoryItemIds: string[]): Promise<SiteItemGroupRow[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({
+        inventoryItemId: inventoryItemSites.inventoryItemId,
+        purchasingGroupId: inventoryItemSites.purchasingGroupId,
+      })
+      .from(inventoryItemSites)
+      .where(and(eq(inventoryItemSites.siteId, siteId), inArray(inventoryItemSites.inventoryItemId, inventoryItemIds)));
   }
 
   // Deletes the given items of a purchase in one statement
@@ -283,7 +303,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Returns one page of a purchase's items with how far each has got, its category, the suppliers it is allocated to and
-  // why the site has blocked buying it, filtered and ordered by already-built clauses
+  // why its site has blocked buying it, filtered and ordered by already-built clauses
   findForTable(
     purchaseId: string,
     scope: QuotingScope,
@@ -301,24 +321,18 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         inTransitPrimaryQty: purchaseItemProgress.inTransit(),
         receivedPrimaryQty: purchaseItemProgress.received(),
         invoicedPrimaryQty: purchaseItemProgress.invoiced(),
-        quotingSupplierCount: purchaseItemProgress.quotingSuppliers(scope.siteId, scope.onDate),
+        quotingSupplierCount: purchaseItemProgress.quotingSuppliers(scope.onDate),
         suppliers: purchaseItemProgress.bySupplier(),
         purchasingBlockedReason: sql<
           string | null
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
-        supplierItemsRequired: this.supplierItemsRequired(scope.siteId),
+        supplierItemsRequired: this.supplierItemsRequired(),
         displayUnitRatios: displayUnitRatios(),
       },
       joins: [
         ...this.joins(),
         { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
-        {
-          table: inventoryItemSites,
-          on: and(
-            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
-            eq(inventoryItemSites.siteId, scope.siteId),
-          ) as SQL,
-        },
+        this.siteItemJoin(),
       ],
       where: and(eq(purchaseItems.purchaseId, purchaseId), options.where),
       orderBy: options.orderBy,
@@ -327,10 +341,10 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
-  // Returns one page of the item list: every allocation of the items on Open purchases the request reaches (RLS narrows a
-  // site to its own), an item without one as a row of its own, each with its purchase, supplier and the purchase type
-  // the supplier's enrollment at the purchase's site gives, how far it has got and the item's stock at that site,
-  // filtered and ordered by already-built clauses over those joins and allocationRowProgress
+  // Returns one page of the item list: every allocation of the items on Open purchases the request reaches, an item
+  // without one as a row of its own, each with its purchase, site, supplier and the purchase type the supplier's
+  // effective terms at the item's site give, how far it has got and the item's stock at that site, filtered and ordered
+  // by already-built clauses over those joins and allocationRowProgress
   findForItemList(options: {
     where?: SQL;
     orderBy: SQL[];
@@ -344,7 +358,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         allocationId: purchaseItemAllocations.id,
         purchaseId: purchases.id,
         purchaseNumber: purchases.purchaseNumber,
-        siteId: purchases.siteId,
+        siteId: purchaseItems.siteId,
+        purchasingGroupId: purchaseItems.purchasingGroupId,
         neededBy: purchaseItems.neededBy,
         releasedAt: purchaseItems.releasedAt,
         receivingClosed: sql<boolean>`${purchases.receivingClosedAt} is not null`,
@@ -357,7 +372,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         primaryUomSymbol: uom.symbol,
         supplierId: purchaseItemAllocations.supplierId,
         supplierName: parties.displayName,
-        purchaseType: supplierEnrollments.purchaseType,
+        purchaseType: allocationPurchaseType,
         currencyCode: purchaseItemAllocations.currencyCode,
         allocatedPrimaryQty: purchaseItemAllocations.primaryUomQty,
         scheduledPrimaryQty: amount(allocationRowProgress.scheduled),
@@ -389,22 +404,9 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: purchaseItemAllocations, on: eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id) },
         { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId) },
         { table: parties, on: eq(parties.id, suppliers.partyId) },
-        {
-          table: supplierEnrollments,
-          on: and(
-            eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
-            eq(supplierEnrollments.siteId, purchases.siteId),
-          ),
-        },
-        {
-          table: inventoryItemSites,
-          on: and(
-            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
-            eq(inventoryItemSites.siteId, purchases.siteId),
-          ),
-        },
+        this.siteItemJoin(),
         { table: allocationRowProgress, on: undefined, lateral: true },
-        { table: siteOnOrderByItem, on: siteOnOrderJoin(inventoryItems.id, purchases.siteId) },
+        { table: siteOnOrderByItem, on: siteOnOrderJoin(inventoryItems.id, purchaseItems.siteId) },
       ],
       where: and(inArray(purchases.status, [PurchaseStatusValues.OPEN, PurchaseStatusValues.CLOSED]), options.where),
       orderBy: options.orderBy,
@@ -457,9 +459,9 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return rows.map((row) => row.inventoryItemId);
   }
 
-  // Loads a purchase item of the given purchase as its own page shows it, throwing when it is not on it; the site is the
-  // purchase's, whose block on buying the item it carries
-  async findViewOnPurchaseOrThrow(purchaseId: string, itemId: string, siteId: string): Promise<PurchaseItemViewRow> {
+  // Loads a purchase item of the given purchase as its own page shows it, with its site's block on buying the item,
+  // throwing when it is not on it
+  async findViewOnPurchaseOrThrow(purchaseId: string, itemId: string): Promise<PurchaseItemViewRow> {
     const item = await this.findById<PurchaseItemViewRow>(itemId, {
       select: {
         ...this.selection(),
@@ -469,20 +471,14 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         purchasingBlockedReason: sql<
           string | null
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
-        supplierItemsRequired: this.supplierItemsRequired(siteId),
+        supplierItemsRequired: this.supplierItemsRequired(),
         displayUnitRatios: displayUnitRatios(),
       },
       joins: [
         ...this.joins(),
         { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
         { table: taxClasses, on: eq(taxClasses.id, inventoryItems.taxClassId), type: 'inner' },
-        {
-          table: inventoryItemSites,
-          on: and(
-            eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
-            eq(inventoryItemSites.siteId, siteId),
-          ) as SQL,
-        },
+        this.siteItemJoin(),
       ],
       where: eq(purchaseItems.purchaseId, purchaseId),
     });
@@ -531,7 +527,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return progress;
   }
 
-  // Returns what a purchase item still has requested at its purchase's site — its quantity not yet on a PO, while the
+  // Returns what a purchase item still has requested at its site — its quantity not yet on a PO, while the
   // purchase is Open and receiving, else 0 — the part of the site's requested quantity that is this purchase's
   async findStillRequestedPrimaryQty(purchaseId: string, itemId: string): Promise<number> {
     const [row] = await this.db
@@ -631,9 +627,20 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     ];
   }
 
-  // Whether the site's rules tie buying the item to the supplier's items: the site's own rule, or its flag on the item
+  // Joins the purchase item's item at its site
+  private siteItemJoin(): RepositoryJoin {
+    return {
+      table: inventoryItemSites,
+      on: and(
+        eq(inventoryItemSites.inventoryItemId, purchaseItems.inventoryItemId),
+        eq(inventoryItemSites.siteId, purchaseItems.siteId),
+      ) as SQL,
+    };
+  }
+
+  // Whether the item's site's rules tie buying it to the supplier's items: the site's own rule, or its flag on the item
   // (the site item is joined)
-  private supplierItemsRequired(siteId: string): SQL<boolean> {
-    return sql<boolean>`(coalesce(${inventoryItemSites.supplierItemsRequired}, false) or ${siteRequiresSupplierItems(siteId)})`;
+  private supplierItemsRequired(): SQL<boolean> {
+    return sql<boolean>`(coalesce(${inventoryItemSites.supplierItemsRequired}, false) or ${siteRequiresSupplierItems(purchaseItems.siteId)})`;
   }
 }

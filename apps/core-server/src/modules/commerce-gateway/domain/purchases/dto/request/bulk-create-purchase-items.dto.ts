@@ -1,6 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsNumber, IsPositive, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 
 // The most items one bulk add takes
 export const BULK_ADD_LIMIT = 500;
@@ -17,6 +26,19 @@ export class BulkPurchaseItemDto {
 }
 
 export class BulkCreatePurchaseItemsDto {
+  @ApiProperty({ description: "Site the items are bought for, one of the purchasing organization's" })
+  @IsUUID('7')
+  siteId: string;
+
+  @ApiPropertyOptional({
+    description: "Purchasing group the items go to; else each site item's group, else the purchase's",
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingGroupId?: string | null;
+
   @ApiProperty({
     type: [BulkPurchaseItemDto],
     description: 'Each picked item with its quantity; every item at most once',

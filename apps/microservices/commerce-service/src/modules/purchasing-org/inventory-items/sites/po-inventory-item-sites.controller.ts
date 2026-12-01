@@ -1,0 +1,46 @@
+import { SetItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-item-purchasing-group.dto';
+import { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-site-item-purchasing-group.dto';
+import { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { Controller, Logger } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { type NatsSiteContext, RpcSiteContexts } from '@vritti/api-sdk/nats';
+import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { PoInventoryItemSitesService } from './services/po-inventory-item-sites.service';
+
+@Controller()
+export class PoInventoryItemSitesController {
+  private readonly logger = new Logger(PoInventoryItemSitesController.name);
+
+  constructor(private readonly service: PoInventoryItemSitesService) {}
+
+  // Ties buying the item at one of the purchasing organization's sites to its source list there, or frees it
+  @MessagePattern({ cmd: 'po.inventoryItems.sites.setSupplierItemsRequired' })
+  setSupplierItemsRequired(
+    @Payload() dto: SetSupplierItemsRequiredDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`,
+    );
+    return this.service.setSupplierItemsRequired(dto, sites);
+  }
+
+  // Sets the purchasing group that buys the item for one of the purchasing organization's sites, or clears it
+  @MessagePattern({ cmd: 'po.inventoryItems.sites.setPurchasingGroup' })
+  setPurchasingGroup(
+    @Payload() dto: SetSiteItemPurchasingGroupDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.inventoryItems.sites.setPurchasingGroup — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`,
+    );
+    return this.service.setPurchasingGroup(dto, sites);
+  }
+
+  // Sets one purchasing group on the item at every site of the purchasing organization that carries it, or clears it
+  @MessagePattern({ cmd: 'po.inventoryItems.sites.setPurchasingGroupOnAllSites' })
+  setPurchasingGroupOnAllSites(@Payload() dto: SetItemPurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.inventoryItems.sites.setPurchasingGroupOnAllSites — inventoryItemId: ${dto.inventoryItemId}`);
+    return this.service.setPurchasingGroupOnAllSites(dto);
+  }
+}

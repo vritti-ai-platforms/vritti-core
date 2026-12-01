@@ -55,6 +55,7 @@ import type {
   ReleasePurchaseItemsPayload,
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
+  SetItemSitePurchasingGroupVars,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
 } from '@/schemas/purchases';
@@ -74,8 +75,9 @@ export interface PurchasePermissions {
   edit: string;
   delete: string;
   approve: string;
-  receive: string;
-  invoice: string;
+  // A site receives against released items and enters their invoices; a purchasing organization does neither
+  receive?: string;
+  invoice?: string;
   close: string;
   quotations: { view: string; add: string };
 }
@@ -108,7 +110,10 @@ export type UsePurchaseProgress = (id: string) => { data: PurchaseProgressSummar
 export type UsePurchaseActions = (id: string) => { data: PurchaseActions };
 type TableQuery<T> = (id: string) => { data: T | undefined; isLoading: boolean; isFetching: boolean };
 export type UsePurchaseItemsTable = TableQuery<PurchaseItemsTableResponse>;
-export type UsePurchaseItemCandidatesTable = TableQuery<PurchaseItemCandidatesTableResponse>;
+export type UsePurchaseItemCandidatesTable = (
+  id: string,
+  siteId: string | undefined,
+) => { data: PurchaseItemCandidatesTableResponse | undefined; isLoading: boolean; isFetching: boolean };
 export type UsePurchaseItemComparison = TableQuery<PurchaseItemComparisonTableResponse>;
 export type UsePurchaseQuotationsTable = TableQuery<PurchaseQuotationsTableResponse>;
 export type UsePurchaseItemFacets = (id: string) => { data: PurchaseItemFacets | undefined; isLoading: boolean };
@@ -175,6 +180,7 @@ export type UsePurchaseItemListTable = () => {
 };
 export type UseReleaseListedPurchaseItems = Mutation<SuccessResponse, ReleaseListedPurchaseItemsPayload>;
 export type UseOrderListedPurchaseItems = Mutation<SuccessResponse, OrderListedPurchaseItemsPayload>;
+export type UseSetItemSitePurchasingGroup = Mutation<SuccessResponse, SetItemSitePurchasingGroupVars>;
 
 export type UseCreatePurchaseSupplierBilling = Mutation<
   CreateResponse<CreatedPurchaseSupplierBilling>,

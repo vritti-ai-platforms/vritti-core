@@ -98,14 +98,21 @@ export class PurchaseItemListRowResponseDto {
   @ApiProperty({ example: 'PUR-202611-0001' })
   purchaseNumber: string;
 
-  @ApiProperty({ description: "The purchase's site" })
+  @ApiProperty({ description: 'Site the item is bought for' })
   siteId: string;
 
-  @ApiProperty({ description: "The purchase's site name" })
+  @ApiProperty({ description: "The item's site name (gateway-enriched)" })
   siteName: string;
 
-  @ApiProperty({ description: "The purchase's site code" })
+  @ApiProperty({ description: "The item's site code (gateway-enriched)" })
   siteCode: string;
+
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) the item goes to; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, description: 'When the item is needed (YYYY-MM-DD)' })
   neededBy: string | null;

@@ -2,6 +2,7 @@ import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/enti
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
 import { BulkSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-site-items.dto';
+import { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
@@ -23,7 +24,7 @@ export class InventoryItemsRootController {
 
   // Adds an item to the current site with how it is replenished here
   @MessagePattern({ cmd: 'site.inventoryItems.setup.create' })
-  addToSite(@Payload() dto: ReplenishmentDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  addToSite(@Payload() dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`site.inventoryItems.setup.create — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.addToSite(dto);
   }

@@ -13,7 +13,6 @@ const detail = (overrides: Partial<PaymentTermDetail> = {}): PaymentTermDetail =
     ruleCount: 1,
     totalPercent: '100',
     supplierCount: 0,
-    enrollmentCount: 0,
     ...overrides,
   }) as PaymentTermDetail;
 
@@ -62,7 +61,7 @@ describe('PaymentTermsDomainService validations', () => {
   });
 
   it('keeps a term suppliers use from being unpublished or deleted', async () => {
-    const service = serviceWith({ findDetail: jest.fn().mockResolvedValue(detail({ enrollmentCount: 1 })) });
+    const service = serviceWith({ findDetail: jest.fn().mockResolvedValue(detail({ supplierCount: 1 })) });
     await expect(service.unpublish('pt-1')).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Payment term in use',

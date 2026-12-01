@@ -33,7 +33,7 @@ export const PurchaseItemSiteStockCard: React.FC<PurchaseItemSiteStockCardProps>
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{`At ${purchase.siteName}`}</CardTitle>
+        <CardTitle>{`At ${item.siteName}`}</CardTitle>
         <CardDescription>Stock on hand, what is on order and the site's levels</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

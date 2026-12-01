@@ -24,7 +24,7 @@ interface SupplierQuotationDialogProps {
   currencyCodes: CurrencyCode[];
   // Edits this quotation's header; without it the dialog records a new draft
   quotation?: SupplierQuotationData;
-  onSuccess: (quotation?: SupplierQuotationData) => void;
+  onSuccess: (quotation?: Pick<SupplierQuotationData, 'id' | 'quotationNumber'>) => void;
   onCancel: () => void;
 }
 
@@ -54,7 +54,7 @@ export const SupplierQuotationDialog: React.FC<SupplierQuotationDialogProps> = (
       : { quotationNumber: '', currencyCode, note: '' },
   });
 
-  const createMutation = authoring.useCreate(supplierId, { onSuccess: (created) => onSuccess(created) });
+  const createMutation = authoring.useCreate(supplierId, { onSuccess: (created) => onSuccess(created.data) });
   const updateMutation = authoring.useUpdate(supplierId, quotation?.id ?? '', { onSuccess: () => onSuccess() });
 
   const toPayload = (data: SupplierQuotationFormData) => ({

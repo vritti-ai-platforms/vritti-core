@@ -163,11 +163,12 @@ export class PartyCommunicationsDomainService {
     const dropsOrdering =
       functions !== undefined && !functions.some((a) => a.function === PartyFunctionTypeValues.ORDERING);
     const deactivates = rest.isActive === false && existing.isActive;
-    if ((dropsOrdering || deactivates) && (await this.repository.isUsedBySupplierEnrollment(id))) {
+    if ((dropsOrdering || deactivates) && (await this.repository.isUsedBySupplierTerms(id))) {
       throw new ConflictException({
         label: 'Communication In Use',
-        detail: 'A supplier site orders through this value. Pick another order email or phone on that site first.',
-        errors: [{ field: dropsOrdering ? 'functions' : 'isActive', message: 'Used by a supplier site' }],
+        detail:
+          "A supplier's purchasing terms order through this value. Pick another order email or phone in those terms first.",
+        errors: [{ field: dropsOrdering ? 'functions' : 'isActive', message: "Used by a supplier's purchasing terms" }],
       });
     }
 
@@ -266,10 +267,10 @@ export class PartyCommunicationsDomainService {
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Communication not found.');
-    if (await this.repository.isUsedBySupplierEnrollment(id)) {
+    if (await this.repository.isUsedBySupplierTerms(id)) {
       throw new ConflictException({
         label: 'Communication In Use',
-        detail: `"${existing.value}" is a supplier site's order contact. Pick another order email or phone on that site first.`,
+        detail: `"${existing.value}" is an order contact in a supplier's purchasing terms. Pick another order email or phone in those terms first.`,
       });
     }
     await this.repository.delete(id);

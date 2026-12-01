@@ -1,0 +1,162 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import { Button } from '@vritti/quantum-ui/Button';
+import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog } from '@vritti/quantum-ui/hooks';
+import { PageHeader } from '@vritti/quantum-ui/PageHeader';
+import { SelectFilter } from '@vritti/quantum-ui/Select';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
+import { buildSlug } from '@vritti/quantum-ui/slug';
+import { Eye, Plus, Truck } from 'lucide-react';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { SupplierBlockIcons } from '@/components/suppliers/SupplierBlockIcons';
+import {
+  PO_SUPPLIERS_TABLE_KEY,
+  useSetSupplierPurchasingOrgActive,
+  useSupplierPurchasingOrgsTable,
+} from '@/hooks/purchasing-org/suppliers';
+import type { SupplierPurchasingOrg } from '@/schemas/supplier-purchasing-orgs';
+import { PaymentTermFilter } from '@/selectors/payment-term';
+import { ExtendSupplierForm } from './forms/BuyingTermsForm';
+
+export const SuppliersPage = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const tableQuery = useSupplierPurchasingOrgsTable();
+  const extendDialog = useDialog();
+  const setActiveMutation = useSetSupplierPurchasingOrgActive();
+
+  const columns = useMemo<ColumnDef<SupplierPurchasingOrg>[]>(
+    () => [
+      { accessorKey: 'supplierCode', header: 'Code', enableSorting: true },
+      { accessorKey: 'partyName', header: 'Supplier', enableSorting: true },
+      {
+        accessorKey: 'currencyCode',
+        header: 'Currency',
+        enableSorting: false,
+        cell: ({ row }) => <StringCell value={row.original.currencyCodes.join(', ')} mono />,
+      },
+      {
+        accessorKey: 'paymentTermName',
+        header: 'Payment Term',
+        enableSorting: false,
+        cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
+      },
+      {
+        id: 'blocks',
+        header: 'Blocks',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <SupplierBlockIcons
+            purchasingBlocked={row.original.purchasingBlocked || row.original.supplierPurchasingBlocked}
+          />
+        ),
+      },
+      {
+        accessorKey: 'isActive',
+        header: 'Status',
+        cell: ({ row }) => (
+          <StatusSwitch
+            checked={row.original.isActive}
+            permission={PO_SUPPLIERS.edit}
+            isLoading={
+              setActiveMutation.isPending && setActiveMutation.variables?.supplierId === row.original.supplierId
+            }
+            onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: row.original.supplierId, isActive })}
+            ariaLabel={`Mark ${row.original.partyName} active in this purchasing organization`}
+          />
+        ),
+      },
+      {
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <RowActions
+            actions={[
+              {
+                id: 'view',
+                icon: Eye,
+                label: 'View',
+                permission: PO_SUPPLIERS.view,
+                onClick: () => navigate(`${buildSlug(row.original.partyName, row.original.supplierId)}/overview`),
+              },
+            ]}
+          />
+        ),
+      },
+    ],
+    [navigate, setActiveMutation],
+  );
+
+  const suppliersTable = useDataTable({
+    columns,
+    slug: 'commerce-po-suppliers',
+    label: 'supplier',
+    query: tableQuery,
+    enableSorting: true,
+    enableMultiSort: false,
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: PO_SUPPLIERS_TABLE_KEY }),
+  });
+
+  const extendButton = (
+    <Button
+      size="sm"
+      permission={PO_SUPPLIERS.add}
+      startAdornment={<Plus className="size-4" />}
+      onClick={extendDialog.open}
+    >
+      Extend Supplier
+    </Button>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Suppliers"
+        description="Suppliers this purchasing organization buys from, with their buying terms and site overrides"
+      />
+      <DataTable
+        table={suppliersTable}
+        permission={PO_SUPPLIERS.view}
+        searchConfig={{
+          columns: [
+            { id: 'partyName', label: 'Supplier' },
+            { id: 'supplierCode', label: 'Code' },
+          ],
+          searchAll: true,
+        }}
+        filters={[
+          <SelectFilter
+            key="isActive"
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+          />,
+          <PaymentTermFilter key="paymentTermId" name="paymentTermId" label="Payment Term" multiple />,
+        ]}
+        toolbarActions={{ actions: extendButton }}
+        emptyStateConfig={{
+          icon: Truck,
+          title: 'No suppliers yet',
+          description: 'Extend an organization supplier to this purchasing organization with its buying terms.',
+          action: extendButton,
+        }}
+      />
+      <Dialog
+        handle={extendDialog}
+        icon={Truck}
+        title="Extend Supplier"
+        description="Set the terms this purchasing organization buys from the supplier on."
+        className="max-w-3xl"
+        content={(close) => <ExtendSupplierForm onSuccess={close} onCancel={close} />}
+      />
+    </div>
+  );
+};

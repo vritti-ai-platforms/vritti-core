@@ -1,0 +1,195 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import { Button } from '@vritti/quantum-ui/Button';
+import { type ColumnDef, DataTable, getSelectionColumn, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog } from '@vritti/quantum-ui/hooks';
+import { PageHeader } from '@vritti/quantum-ui/PageHeader';
+import { SelectFilter } from '@vritti/quantum-ui/Select';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
+import { buildSlug } from '@vritti/quantum-ui/slug';
+import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
+import { CircleCheck, CircleSlash, Eye, Plus, Truck } from 'lucide-react';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { SupplierBlockIcons } from '@/components/suppliers/SupplierBlockIcons';
+import {
+  ORG_SUPPLIERS_TABLE_KEY,
+  useBulkSetSupplierActive,
+  useSetSupplierActive,
+  useSuppliersTable,
+} from '@/hooks/organization/suppliers';
+import type { SupplierData } from '@/schemas/suppliers';
+import { InventoryItemFilter } from '@/selectors/inventory-item';
+import { AddSupplierDialog } from './forms/AddSupplierDialog';
+
+export const SuppliersPage = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const suppliersTableQuery = useSuppliersTable();
+  const addDialog = useDialog();
+  const setActiveMutation = useSetSupplierActive();
+  const bulkSetActiveMutation = useBulkSetSupplierActive();
+
+  const columns = useMemo<ColumnDef<SupplierData>[]>(
+    () => [
+      getSelectionColumn<SupplierData>(),
+      {
+        accessorKey: 'code',
+        header: 'Code',
+        enableSorting: true,
+      },
+      {
+        accessorKey: 'partyName',
+        header: 'Supplier',
+        enableSorting: true,
+      },
+      {
+        id: 'blocks',
+        header: 'Blocks',
+        cell: ({ row }) => (
+          <SupplierBlockIcons
+            purchasingBlocked={row.original.purchasingBlocked}
+            postingBlocked={row.original.postingBlocked}
+          />
+        ),
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'isActive',
+        header: 'Status',
+        cell: ({ row }) => (
+          <StatusSwitch
+            checked={row.original.isActive}
+            permission={ORG_SUPPLIERS.toggle}
+            isLoading={setActiveMutation.isPending && setActiveMutation.variables?.id === row.original.id}
+            onCheckedChange={(isActive) => setActiveMutation.mutate({ id: row.original.id, isActive })}
+            ariaLabel={`Mark ${row.original.partyName} active`}
+          />
+        ),
+      },
+      {
+        id: 'actions',
+        header: '',
+        cell: ({ row }) => (
+          <RowActions
+            actions={[
+              {
+                id: 'view',
+                icon: Eye,
+                label: 'View',
+                permission: ORG_SUPPLIERS.view,
+                onClick: () => navigate(`${buildSlug(row.original.partyName, row.original.id)}/overview`),
+              },
+            ]}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      },
+    ],
+    [navigate, setActiveMutation],
+  );
+
+  const suppliersTable = useDataTable({
+    columns,
+    slug: 'commerce-org-suppliers',
+    label: 'supplier',
+    query: suppliersTableQuery,
+    enableRowSelection: true,
+    enableSorting: true,
+    enableMultiSort: false,
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: ORG_SUPPLIERS_TABLE_KEY }),
+  });
+  const { table } = suppliersTable;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Suppliers" description="Every supplier of the organization, kept once, with what it sells" />
+
+      <DataTable
+        table={suppliersTable}
+        permission={ORG_SUPPLIERS.view}
+        selectActions={(rows) => {
+          const ids = rows.map((row) => row.original.id);
+          const resetSelection = { onSuccess: () => table.resetRowSelection() };
+          return (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={ORG_SUPPLIERS.toggle}
+                startAdornment={<CircleCheck className="size-4" />}
+                isLoading={bulkSetActiveMutation.isPending && bulkSetActiveMutation.variables?.isActive === true}
+                disabled={bulkSetActiveMutation.isPending}
+                onClick={() => bulkSetActiveMutation.mutate({ ids, isActive: true }, resetSelection)}
+              >
+                Mark Active
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={ORG_SUPPLIERS.toggle}
+                startAdornment={<CircleSlash className="size-4" />}
+                isLoading={bulkSetActiveMutation.isPending && bulkSetActiveMutation.variables?.isActive === false}
+                disabled={bulkSetActiveMutation.isPending}
+                onClick={() => bulkSetActiveMutation.mutate({ ids, isActive: false }, resetSelection)}
+              >
+                Mark Inactive
+              </Button>
+            </>
+          );
+        }}
+        searchConfig={{
+          columns: [
+            { id: 'partyName', label: 'Supplier' },
+            { id: 'code', label: 'Code' },
+          ],
+          searchAll: true,
+        }}
+        filters={[
+          <ValueFilter key="code" name="code" label="Code" fieldType="string" />,
+          <ValueFilter key="partyName" name="partyName" label="Supplier" fieldType="string" />,
+          <SelectFilter
+            key="isActive"
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+          />,
+          <InventoryItemFilter key="inventoryItemId" />,
+        ]}
+        toolbarActions={{
+          actions: (
+            <Button size="sm" permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
+              <Plus className="mr-2 size-4" />
+              Add Supplier
+            </Button>
+          ),
+        }}
+        emptyStateConfig={{
+          icon: Truck,
+          title: 'No suppliers',
+          description: 'Add your first supplier to start managing procurement.',
+          action: (
+            <Button permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
+              <Plus className="mr-2 size-4" />
+              Add Supplier
+            </Button>
+          ),
+        }}
+      />
+
+      <Dialog
+        handle={addDialog}
+        icon={Truck}
+        title="Add Supplier"
+        description="Create a new supplier in your directory."
+        className="max-w-3xl"
+        content={(close) => <AddSupplierDialog onSuccess={close} onCancel={close} />}
+      />
+    </div>
+  );
+};

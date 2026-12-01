@@ -15,10 +15,10 @@ import type { SupplierBillingLink } from '@/components/supplier-billing/types';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import type { SupplierPickerOption } from '@/selectors/supplier';
-import type { PurchasesBinding } from '../bindings';
+import type { ReceivingBinding } from '../bindings';
 
 interface CreatePurchaseSupplierBillingDialogProps {
-  binding: PurchasesBinding;
+  binding: ReceivingBinding;
   // The site invoiced at, where the session has none
   siteId?: string;
   // The supplier being invoiced, when known; picked in the dialog otherwise

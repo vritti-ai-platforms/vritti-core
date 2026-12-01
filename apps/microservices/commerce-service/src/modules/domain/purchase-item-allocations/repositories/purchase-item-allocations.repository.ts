@@ -18,6 +18,7 @@ import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptio
 import {
   allocationCoveredQty,
   allocationProgress,
+  allocationPurchaseType,
   allocationScheduled,
   type InventoryTracking,
   inventoryItemSites,
@@ -34,7 +35,6 @@ import {
   purchaseOrderScheduleLines,
   purchases,
   SiteItemStatusValues,
-  supplierEnrollments,
   supplierQuotationItems,
   supplierQuotations,
   supplierSoldUoms,
@@ -65,7 +65,9 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   purchaseNumber: string;
   purchaseStatus: PurchaseStatus;
   receivingClosedAt: Date | null;
+  purchasingOrganizationId: string;
   siteId: string;
+  purchasingGroupId: string | null;
   purchaseType: PurchaseType | null;
   releasedAt: Date | null;
   neededBy: string | null;
@@ -75,7 +77,7 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   uomSymbol: string;
   primaryUomSymbol: string;
   scheduledPrimaryQty: number;
-  // Why the purchase's site has blocked buying the item; null while it has not
+  // Why the item's site has blocked buying it; null while it has not
   purchasingBlockedReason: string | null;
 };
 
@@ -193,9 +195,10 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return row?.total ?? '0';
   }
 
-  // Returns allocations narrowed to a supplier, site, purchase, ids, release and the purchase types their supplier's
-  // enrollment at the purchase's site orders on when given, with their purchase, item tracking, units, needed-by date
-  // and what their schedule lines on POs not cancelled hold, by purchase number and item name
+  // Returns allocations narrowed to a supplier, item site, purchase, ids, release and the purchase types their supplier's
+  // effective terms at the item's site order on when given, with their purchase, the item's site and purchasing group,
+  // item tracking, units, needed-by date and what their schedule lines on POs not cancelled hold, by purchase number and
+  // item name
   findForOrdering(filter: OrderingAllocationFilter): Promise<OrderingAllocationRow[]> {
     return this.findAllWithSelect<OrderingAllocationRow>({
       select: {
@@ -205,8 +208,10 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         purchaseNumber: purchases.purchaseNumber,
         purchaseStatus: purchases.status,
         receivingClosedAt: purchases.receivingClosedAt,
-        siteId: purchases.siteId,
-        purchaseType: supplierEnrollments.purchaseType,
+        purchasingOrganizationId: purchases.purchasingOrganizationId,
+        siteId: purchaseItems.siteId,
+        purchasingGroupId: purchaseItems.purchasingGroupId,
+        purchaseType: allocationPurchaseType,
         releasedAt: purchaseItems.releasedAt,
         neededBy: purchaseItems.neededBy,
         inventoryItemId: inventoryItems.id,
@@ -225,17 +230,10 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId), type: 'inner' },
         { table: suppliers, on: eq(suppliers.id, purchaseItemAllocations.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        {
-          table: supplierEnrollments,
-          on: and(
-            eq(supplierEnrollments.supplierId, purchaseItemAllocations.supplierId),
-            eq(supplierEnrollments.siteId, purchases.siteId),
-          ),
-        },
       ],
       where: and(
         filter.supplierId ? eq(purchaseItemAllocations.supplierId, filter.supplierId) : undefined,
-        filter.siteId ? eq(purchases.siteId, filter.siteId) : undefined,
+        filter.siteId ? eq(purchaseItems.siteId, filter.siteId) : undefined,
         filter.purchaseId ? eq(purchases.id, filter.purchaseId) : undefined,
         filter.allocationIds ? inArray(purchaseItemAllocations.id, filter.allocationIds) : undefined,
         filter.released === undefined
@@ -243,7 +241,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
           : filter.released
             ? isNotNull(purchaseItems.releasedAt)
             : isNull(purchaseItems.releasedAt),
-        filter.purchaseTypes ? inArray(supplierEnrollments.purchaseType, filter.purchaseTypes) : undefined,
+        filter.purchaseTypes ? inArray(allocationPurchaseType, filter.purchaseTypes) : undefined,
       ),
       orderBy: [asc(purchases.purchaseNumber), asc(inventoryItems.name)],
     });
@@ -312,15 +310,14 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     };
   }
 
-  // Why the purchase's site has blocked buying the allocation's item, or null while it has not
+  // Why the purchase item's site has blocked buying the allocation's item, or null while it has not
   private purchasingBlockedReasonSql() {
     return sql<string | null>`(${this.db
       .select({ reason: inventoryItemSites.blockedReason })
       .from(inventoryItemSites)
-      .innerJoin(purchases, eq(purchases.siteId, inventoryItemSites.siteId))
       .where(
         and(
-          eq(purchases.id, purchaseItems.purchaseId),
+          eq(inventoryItemSites.siteId, purchaseItems.siteId),
           eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
           eq(inventoryItemSites.status, SiteItemStatusValues.BLOCKED),
         ),

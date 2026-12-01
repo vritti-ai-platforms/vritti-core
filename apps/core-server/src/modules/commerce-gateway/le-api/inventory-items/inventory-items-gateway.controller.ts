@@ -1,6 +1,6 @@
 import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
+import { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
 import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
-import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
@@ -38,7 +38,6 @@ import {
   ApiFindInventoryItemCounts,
   ApiFindSiteItemsTable,
   ApiRemoveFromSite,
-  ApiSetSupplierItemsRequired,
   ApiUnblockSiteItem,
   ApiUpdateReplenishment,
 } from './docs/inventory-items-gateway.docs';
@@ -60,7 +59,7 @@ export class LeInventoryItemsGatewayController {
   @ApiAddToSite()
   addToSite(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
-    @Body() dto: ReplenishmentDto,
+    @Body() dto: CreateLeSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`POST /commerce-api/le/inventory-items/${id}/sites/${siteId}`);
     return this.service.addToSite(id, siteId, dto);
@@ -111,18 +110,6 @@ export class LeInventoryItemsGatewayController {
   unblock(@Param() { id, siteId }: InventoryItemSiteParamsDto): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/le/inventory-items/${id}/sites/${siteId}/unblock`);
     return this.service.unblock(id, siteId);
-  }
-
-  // Ties buying the item at one of the legal entity's sites to the supplier's item set up there, or frees it
-  @Patch(':id/sites/:siteId/supplier-items-required')
-  @RequirePermission(LE_INVENTORY_ITEMS.sites.edit)
-  @ApiSetSupplierItemsRequired()
-  setSupplierItemsRequired(
-    @Param() { id, siteId }: InventoryItemSiteParamsDto,
-    @Body() dto: SetSupplierItemsRequiredDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/le/inventory-items/${id}/sites/${siteId}/supplier-items-required`);
-    return this.service.setSupplierItemsRequired(id, siteId, dto);
   }
 
   // Returns one master item, read-only from a legal entity

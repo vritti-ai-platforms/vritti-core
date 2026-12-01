@@ -7,8 +7,9 @@ import {
   getColumns,
   gt,
   inArray,
-  isNull,
+  isNotNull,
   notExists,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -19,7 +20,6 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   categories,
-  currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
   hasSupplierItem,
@@ -40,8 +40,10 @@ import {
   itemStockAtSite,
   locations,
   needsOrderingSql,
+  type PurchasingGroupNames,
   purchaseItems,
   purchaseOrderItems,
+  purchasingGroupNamesSql,
   type ReplenishmentMethod,
   type SiteItemStatus,
   type SiteStockLocation,
@@ -95,24 +97,27 @@ export type SupplierSiteInventoryItemSelectFilters = SiteInventoryItemSelectFilt
   siteRequires: boolean;
 };
 
-// The purchase a candidate list is for: the items its site carries that it does not hold yet
-export type PurchaseCandidateScope = { siteId: string; purchaseId: string };
+// The purchase and site a candidate list is for: the items the site carries that the purchase does not hold for it yet,
+// the purchasing group's items first
+export type PurchaseCandidateScope = { siteId: string; purchaseId: string; purchasingGroupId: string | null };
 
-export type PurchaseCandidateRow = TableRow & {
-  siteItemStatus: SiteItemStatus;
-  blockedReason: string | null;
-  replenishment: ReplenishmentMethod;
-  reorderPoint: number | null;
-  safetyStock: number | null;
-  maxStock: number | null;
-  onHand: number;
-  stockValue: bigint;
-  stockStatus: StockStatus;
-  locations: SiteStockLocation[];
-  displayUnitRatios: DisplayUnitRatios;
-  onPoPrimaryQty: number;
-  requestedPrimaryQty: number;
-};
+export type PurchaseCandidateRow = TableRow &
+  PurchasingGroupNames & {
+    purchasingGroupId: string | null;
+    siteItemStatus: SiteItemStatus;
+    blockedReason: string | null;
+    replenishment: ReplenishmentMethod;
+    reorderPoint: number | null;
+    safetyStock: number | null;
+    maxStock: number | null;
+    onHand: number;
+    stockValue: bigint;
+    stockStatus: StockStatus;
+    locations: SiteStockLocation[];
+    displayUnitRatios: DisplayUnitRatios;
+    onPoPrimaryQty: number;
+    requestedPrimaryQty: number;
+  };
 
 // An item's stock at the site of the site item joined beside it; its on hand is a lateral join, read once per row
 // however often the status, the filter and the columns use it
@@ -162,22 +167,24 @@ export type SiteInventoryItemCounts = {
   quantCount: number;
 };
 
-export type SiteStockTableRow = TableRow & {
-  atSite: boolean;
-  siteItemStatus: SiteItemStatus | null;
-  blockedReason: string | null;
-  replenishment: ReplenishmentMethod | null;
-  reorderPoint: number | null;
-  safetyStock: number | null;
-  maxStock: number | null;
-  onHand: number;
-  stockValue: bigint;
-  stockStatus: StockStatus | null;
-  locations: SiteStockLocation[];
-  displayUnitRatios: DisplayUnitRatios;
-  onPoPrimaryQty: number;
-  requestedPrimaryQty: number;
-};
+export type SiteStockTableRow = TableRow &
+  PurchasingGroupNames & {
+    atSite: boolean;
+    siteItemStatus: SiteItemStatus | null;
+    blockedReason: string | null;
+    replenishment: ReplenishmentMethod | null;
+    reorderPoint: number | null;
+    safetyStock: number | null;
+    maxStock: number | null;
+    onHand: number;
+    stockValue: bigint;
+    stockStatus: StockStatus | null;
+    locations: SiteStockLocation[];
+    displayUnitRatios: DisplayUnitRatios;
+    onPoPrimaryQty: number;
+    requestedPrimaryQty: number;
+    purchasingGroupId: string | null;
+  };
 
 // A UOM's family: the base unit it converts to, or itself when it is a base unit
 const uomFamily = (unit: { id: AnyPgColumn; baseUnitId: AnyPgColumn }) => sql`coalesce(${unit.baseUnitId}, ${unit.id})`;
@@ -471,7 +478,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // Counts the rows a site's item detail page's tabs list: its stock by location, lots, location setups, suppliers, the
-  // site's and legal entity's price rows, movements and quants; RLS narrows each to the request's site
+  // site's override and its purchasing organizations' price rows, movements and quants; RLS narrows each to the request's
+  // site
   private siteCounts() {
     return {
       stockLevelCount: this.db.$count(
@@ -486,20 +494,26 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       supplierCount: this.db.$count(supplierItems, eq(supplierItems.inventoryItemId, inventoryItems.id)),
       priceCount: this.db.$count(
         supplierItemPrices,
-        and(
-          inArray(
-            supplierItemPrices.supplierItemId,
-            new QueryBuilder()
-              .select({ id: supplierItems.id })
-              .from(supplierItems)
-              .where(eq(supplierItems.inventoryItemId, inventoryItems.id)),
-          ),
-          or(eq(supplierItemPrices.siteId, currentSiteId()), isNull(supplierItemPrices.siteId)),
+        inArray(
+          supplierItemPrices.supplierItemId,
+          new QueryBuilder()
+            .select({ id: supplierItems.id })
+            .from(supplierItems)
+            .where(eq(supplierItems.inventoryItemId, inventoryItems.id)),
         ),
       ),
       movementCount: this.db.$count(inventoryItemLedger, eq(inventoryItemLedger.inventoryItemId, inventoryItems.id)),
       quantCount: this.db.$count(inventoryItemQuants, eq(inventoryItemQuants.inventoryItemId, inventoryItems.id)),
     };
+  }
+
+  // The site stock table's joins: the site item, its stock and, when the filter reads it, what is on order
+  private siteStockTableJoins(withOnOrder: boolean) {
+    return [
+      { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id) },
+      { table: siteStockByItem, on: eq(siteStockByItem.inventoryItemId, inventoryItems.id) },
+      ...(withOnOrder ? [itemSiteOnOrderJoin] : []),
+    ];
   }
 
   // The master columns every scope's table shows, with the names its foreign keys point at
@@ -553,15 +567,10 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         displayUnitRatios: displayUnitRatios(),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
+        purchasingGroupId: inventoryItemSites.purchasingGroupId,
+        ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
       },
-      joins: [
-        {
-          table: inventoryItemSites,
-          on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
-        },
-        { table: siteStockByItem, on: eq(siteStockByItem.inventoryItemId, inventoryItems.id) },
-        ...(options.withOnOrder ? [itemSiteOnOrderJoin] : []),
-      ],
+      joins: this.siteStockTableJoins(options.withOnOrder),
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
@@ -569,8 +578,27 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
-  // Returns a page of a purchase's candidates — the items its site carries that it does not hold yet — each with its
-  // stock and levels there and what is already on order for it, filtered and ordered by already-built clauses
+  // Every item the site stock table's filters match that the site carries, minus the excluded ones
+  async findSiteStockTableCarriedIds(options: {
+    withOnOrder: boolean;
+    where?: SQL;
+    excludedIds: string[];
+  }): Promise<string[]> {
+    const rows = await this.findAllWithSelect<{ id: string }>({
+      select: { id: inventoryItems.id },
+      joins: this.siteStockTableJoins(options.withOnOrder),
+      where: and(
+        isNotNull(inventoryItemSites.id),
+        options.excludedIds.length > 0 ? notInArray(inventoryItems.id, options.excludedIds) : undefined,
+        options.where,
+      ),
+    });
+    return rows.map((row) => row.id);
+  }
+
+  // Returns a page of a purchase's candidates at a site — the items the site carries that the purchase does not hold for
+  // it yet — each with its stock and levels there and what is already on order for it, filtered and ordered by
+  // already-built clauses after the purchasing group's items
   findPurchaseCandidates(
     scope: PurchaseCandidateScope,
     options: { withOnOrder: boolean; where?: SQL; orderBy: SQL[]; limit: number; offset: number },
@@ -591,6 +619,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         displayUnitRatios: displayUnitRatios(),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
+        purchasingGroupId: inventoryItemSites.purchasingGroupId,
+        ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
       },
       joins: [
         { table: inventoryItemSites, on: eq(inventoryItemSites.inventoryItemId, inventoryItems.id), type: 'inner' },
@@ -598,7 +628,12 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         ...(options.withOnOrder ? [itemSiteOnOrderJoin] : []),
       ],
       where: and(this.candidateScope(scope), options.where),
-      orderBy: options.orderBy,
+      orderBy: scope.purchasingGroupId
+        ? [
+            sql`${inventoryItemSites.purchasingGroupId} = ${scope.purchasingGroupId} desc nulls last`,
+            ...options.orderBy,
+          ]
+        : options.orderBy,
       limit: options.limit,
       offset: options.offset,
     });
@@ -689,12 +724,18 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return rows.map((row) => row.symbol);
   }
 
-  // The items the purchase's site carries that the purchase does not hold yet, read with the joined site item
+  // The items the site carries that the purchase does not hold for it yet, read with the joined site item
   private candidateScope(scope: PurchaseCandidateScope): SQL | undefined {
     const onPurchase = new QueryBuilder()
       .select({ id: purchaseItems.id })
       .from(purchaseItems)
-      .where(and(eq(purchaseItems.purchaseId, scope.purchaseId), eq(purchaseItems.inventoryItemId, inventoryItems.id)));
+      .where(
+        and(
+          eq(purchaseItems.purchaseId, scope.purchaseId),
+          eq(purchaseItems.siteId, scope.siteId),
+          eq(purchaseItems.inventoryItemId, inventoryItems.id),
+        ),
+      );
     return and(eq(inventoryItemSites.siteId, scope.siteId), notExists(onPurchase));
   }
 
@@ -837,6 +878,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         .where(
           and(
             eq(purchaseItems.purchaseId, filters.notOnPurchaseId),
+            eq(purchaseItems.siteId, filters.siteId),
             eq(purchaseItems.inventoryItemId, inventoryItems.id),
           ),
         );

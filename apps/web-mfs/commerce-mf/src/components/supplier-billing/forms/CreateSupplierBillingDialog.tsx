@@ -18,7 +18,7 @@ import {
   type SupplierBilling,
 } from '@/schemas/supplier-billing';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
-import { EnrolledSiteSelector } from '@/selectors/enrolled-site';
+import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { SupplierBillingCreateBinding } from '../bindings';
 
@@ -62,7 +62,6 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
 
   const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
   const lastSupplierIdRef = useRef(initialSupplierId);
-  const pickedSupplierId = useWatch({ control: form.control, name: 'supplierId' });
   const siteId = useWatch({ control: form.control, name: 'siteId' });
   const today = isoTodayDate(useWorkspaceTimeZone(siteId));
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
@@ -124,7 +123,7 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
           disabled={!!supplierId}
           disabledTip="The invoice is from the supplier this list belongs to"
         />
-        {binding.spansSites && <EnrolledSiteSelector name="siteId" supplierId={pickedSupplierId} />}
+        {binding.spansSites && <SiteSelector name="siteId" />}
       </FormSection>
 
       <FormSection title="Invoice">

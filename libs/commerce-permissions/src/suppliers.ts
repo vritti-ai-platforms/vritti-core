@@ -1,93 +1,69 @@
 export const LE_SUPPLIERS = {
   featureCode: 'suppliers',
+  // The supplier's data at the legal entity: invoice terms without a PO, pay-to account, payment method
   view: 'le.suppliers.view',
   add: 'le.suppliers.add',
   edit: 'le.suppliers.edit',
   delete: 'le.suppliers.delete',
-  toggle: 'le.suppliers.toggle',
-  // The currencies a supplier trades in and its default; a change converts nothing, so it is its own grant
-  currency: {
-    edit: 'le.suppliers.currency.edit',
-  },
-  // The default payment term new site enrollments start from; existing enrollments keep theirs
-  defaultPaymentTerm: 'le.suppliers.default-payment-term',
-  // Stops new purchase orders and goods receipts from the supplier at every site
-  purchasingBlock: 'le.suppliers.purchasing-block',
   // Holds payments to the supplier
   paymentBlock: 'le.suppliers.payment-block',
+  // Stops posting the supplier's invoices and payments in the legal entity
+  postingBlock: 'le.suppliers.posting-block',
+} as const;
+
+export const ORG_SUPPLIERS = {
+  featureCode: 'suppliers',
+  view: 'org.suppliers.view',
+  add: 'org.suppliers.add',
+  edit: 'org.suppliers.edit',
+  delete: 'org.suppliers.delete',
+  toggle: 'org.suppliers.toggle',
+  // Stops buying from the supplier in every purchasing organization
+  purchasingBlock: 'org.suppliers.purchasing-block',
+  // Stops posting the supplier's invoices and payments in every legal entity
+  postingBlock: 'org.suppliers.posting-block',
+  // What the supplier sells, kept once for the organization
   items: {
-    view: 'le.suppliers.items.view',
-    add: 'le.suppliers.items.add',
-    edit: 'le.suppliers.items.edit',
-    delete: 'le.suppliers.items.delete',
-    prices: {
-      view: 'le.suppliers.items.prices.view',
-      add: 'le.suppliers.items.prices.add',
-      edit: 'le.suppliers.items.prices.edit',
-      delete: 'le.suppliers.items.prices.delete',
-    },
-  },
-  // A supplier item as set up at a site: preferred, lead time
-  siteItems: {
-    view: 'le.suppliers.site-items.view',
-    add: 'le.suppliers.site-items.add',
-    edit: 'le.suppliers.site-items.edit',
-    delete: 'le.suppliers.site-items.delete',
-  },
-  // A supplier's enrollment at each site, and the quotations posted to it
-  sites: {
-    view: 'le.suppliers.sites.view',
-    enroll: 'le.suppliers.sites.enroll',
-    editEnroll: 'le.suppliers.sites.edit-enroll',
-    unenroll: 'le.suppliers.sites.unenroll',
-    // Quotations posted to a site; posting writes that site's prices, removing it takes them back
-    quotations: {
-      view: 'le.suppliers.sites.quotations.view',
-      add: 'le.suppliers.sites.quotations.add',
-      delete: 'le.suppliers.sites.quotations.delete',
-    },
-  },
-  quotations: {
-    view: 'le.suppliers.quotations.view',
-    add: 'le.suppliers.quotations.add',
-    edit: 'le.suppliers.quotations.edit',
-    delete: 'le.suppliers.quotations.delete',
+    view: 'org.suppliers.items.view',
+    add: 'org.suppliers.items.add',
+    edit: 'org.suppliers.items.edit',
+    delete: 'org.suppliers.items.delete',
   },
 } as const;
 
-export const SITE_SUPPLIERS = {
+export const PO_SUPPLIERS = {
   featureCode: 'suppliers',
-  view: 'site.suppliers.view',
-  enroll: 'site.suppliers.enroll',
-  editEnroll: 'site.suppliers.edit-enroll',
-  unenroll: 'site.suppliers.unenroll',
-  // The supplier's items as set up at this site: terms and prices
+  view: 'purchasing-org.suppliers.view',
+  // Extends a supplier to the purchasing organization with its buying terms
+  add: 'purchasing-org.suppliers.add',
+  edit: 'purchasing-org.suppliers.edit',
+  delete: 'purchasing-org.suppliers.delete',
+  // Stops buying from the supplier in this purchasing organization
+  purchasingBlock: 'purchasing-org.suppliers.purchasing-block',
+  // The supplier's items as bought in this purchasing organization: its own lead time and minimum order
+  items: {
+    view: 'purchasing-org.suppliers.items.view',
+    edit: 'purchasing-org.suppliers.items.edit',
+  },
+  prices: {
+    view: 'purchasing-org.suppliers.prices.view',
+    add: 'purchasing-org.suppliers.prices.add',
+    edit: 'purchasing-org.suppliers.prices.edit',
+    delete: 'purchasing-org.suppliers.prices.delete',
+  },
+  // The source list: which supplier items each site of the purchasing organization buys from, preferred or blocked
   siteItems: {
-    view: 'site.suppliers.site-items.view',
-    terms: {
-      view: 'site.suppliers.site-items.terms.view',
-      edit: 'site.suppliers.site-items.terms.edit',
-    },
-    prices: {
-      view: 'site.suppliers.site-items.prices.view',
-      add: 'site.suppliers.site-items.prices.add',
-      edit: 'site.suppliers.site-items.prices.edit',
-      delete: 'site.suppliers.site-items.prices.delete',
-    },
+    view: 'purchasing-org.suppliers.site-items.view',
+    add: 'purchasing-org.suppliers.site-items.add',
+    edit: 'purchasing-org.suppliers.site-items.edit',
+    delete: 'purchasing-org.suppliers.site-items.delete',
   },
-  // The site's own quotations, and those posted to it: it posts its own here and removes any posted here
+  // Quotations of the purchasing organization; posting writes its prices
   quotations: {
-    view: 'site.suppliers.quotations.view',
-    add: 'site.suppliers.quotations.add',
-    edit: 'site.suppliers.quotations.edit',
-    delete: 'site.suppliers.quotations.delete',
-    post: 'site.suppliers.quotations.post',
-    remove: 'site.suppliers.quotations.remove',
-  },
-  // The supplier's invoices for this site, entered and edited from the supplier
-  billing: {
-    view: 'site.suppliers.billing.view',
-    add: 'site.suppliers.billing.add',
-    edit: 'site.suppliers.billing.edit',
+    view: 'purchasing-org.suppliers.quotations.view',
+    add: 'purchasing-org.suppliers.quotations.add',
+    edit: 'purchasing-org.suppliers.quotations.edit',
+    delete: 'purchasing-org.suppliers.quotations.delete',
+    post: 'purchasing-org.suppliers.quotations.post',
   },
 } as const;

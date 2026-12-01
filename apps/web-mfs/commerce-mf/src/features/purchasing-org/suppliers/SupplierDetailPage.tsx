@@ -1,0 +1,140 @@
+import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import { Badge } from '@vritti/quantum-ui/Badge';
+import { Button } from '@vritti/quantum-ui/Button';
+import { DangerZone } from '@vritti/quantum-ui/DangerZone';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog, useSlugParams } from '@vritti/quantum-ui/hooks';
+import { PageHeader } from '@vritti/quantum-ui/PageHeader';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
+import { Tabs } from '@vritti/quantum-ui/Tabs';
+import { Pencil, Truck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { purchasingTermsOf } from '@/components/suppliers/purchasingTerms';
+import { SupplierTermsOverview } from '@/components/suppliers/SupplierTermsOverview';
+import { QuotationsTab } from '@/components/suppliers/tabs/quotations/QuotationsTab';
+import {
+  useDeleteSupplierPurchasingOrg,
+  useSetSupplierPurchasingOrgActive,
+  useSetSupplierPurchasingOrgBlocked,
+  useSupplierPurchasingOrg,
+} from '@/hooks/purchasing-org/suppliers';
+import { quotationsBinding } from './binding';
+import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
+import { ItemPricesTab } from './tabs/items/ItemPricesTab';
+
+export const SupplierDetailPage = () => {
+  const { id } = useSlugParams('supplierSlug');
+  const navigate = useNavigate();
+  const { data: terms } = useSupplierPurchasingOrg(id);
+  const editDialog = useDialog();
+  const setActiveMutation = useSetSupplierPurchasingOrgActive();
+  const setBlockedMutation = useSetSupplierPurchasingOrgBlocked();
+  const deleteMutation = useDeleteSupplierPurchasingOrg({ onSuccess: () => navigate('../..', { relative: 'path' }) });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={terms.partyName}
+        description={terms.supplierCode}
+        titleSlot={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusSwitch
+              size="md"
+              checked={terms.isActive}
+              permission={PO_SUPPLIERS.edit}
+              isLoading={setActiveMutation.isPending}
+              onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: id, isActive })}
+              ariaLabel={`Mark ${terms.partyName} active in this purchasing organization`}
+            />
+            <StatusSwitch
+              size="md"
+              tone="destructive"
+              activeLabel="Purchasing Blocked"
+              inactiveLabel="Purchasing Allowed"
+              checked={terms.purchasingBlocked}
+              permission={PO_SUPPLIERS.purchasingBlock}
+              isLoading={setBlockedMutation.isPending}
+              onCheckedChange={(purchasingBlocked) => setBlockedMutation.mutate({ supplierId: id, purchasingBlocked })}
+              ariaLabel={`Block purchasing from ${terms.partyName}`}
+            />
+            {terms.supplierPurchasingBlocked && <Badge variant="destructive">Blocked by the organization</Badge>}
+          </div>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            permission={PO_SUPPLIERS.edit}
+            startAdornment={<Pencil className="size-4" />}
+            onClick={editDialog.open}
+          >
+            Edit Terms
+          </Button>
+        }
+      />
+
+      <Tabs
+        routeParam="tab"
+        tabs={[
+          {
+            value: 'overview',
+            label: 'Overview',
+            permission: PO_SUPPLIERS.view,
+            content: (
+              <SupplierTermsOverview
+                currencyCode={terms.currencyCode}
+                currencyCodes={terms.currencyCodes}
+                paymentTermName={terms.paymentTermName}
+                purchaseType={terms.purchaseType}
+                purchasing={purchasingTermsOf(terms)}
+                orderContact={terms.orderContactName}
+                orderEmail={terms.orderEmail}
+                orderPhone={terms.orderPhone}
+              />
+            ),
+          },
+          {
+            value: 'items',
+            label: 'Items & Prices',
+            permission: PO_SUPPLIERS.prices.view,
+            content: (
+              <ItemPricesTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
+            ),
+          },
+          {
+            value: 'quotations',
+            label: 'Quotations',
+            permission: PO_SUPPLIERS.quotations.view,
+            content: <QuotationsTab binding={quotationsBinding} supplierId={id} />,
+          },
+        ]}
+      />
+
+      <Dialog
+        handle={editDialog}
+        icon={Truck}
+        title="Edit Buying Terms"
+        description="The terms every site of this purchasing organization buys on, unless it overrides them."
+        className="max-w-3xl"
+        content={(close) => <EditBuyingTermsForm terms={terms} onSuccess={close} onCancel={close} />}
+      />
+
+      <DangerZone
+        title="Remove from this purchasing organization"
+        description="The supplier stays in the organization; this purchasing organization can no longer order from it."
+        buttonText="Remove Supplier"
+        permission={PO_SUPPLIERS.delete}
+        confirm={{
+          title: `Remove "${terms.partyName}" from this purchasing organization?`,
+          description:
+            'Its site overrides here are removed too. A supplier with orders here cannot be removed; block it instead.',
+          confirmLabel: 'Remove',
+          variant: 'destructive',
+        }}
+        onClick={() => deleteMutation.mutate(id)}
+        isLoading={deleteMutation.isPending}
+        disabled={deleteMutation.isPending}
+      />
+    </div>
+  );
+};

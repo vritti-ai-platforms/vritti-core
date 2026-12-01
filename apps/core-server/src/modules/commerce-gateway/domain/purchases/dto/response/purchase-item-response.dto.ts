@@ -8,6 +8,16 @@ export class PurchaseItemResponseDto {
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;
 
+  @ApiProperty({ description: 'Site the item is bought for' })
+  siteId: string;
+
+  @ApiPropertyOptional({
+    description: 'Purchasing group (desk) the item goes to; null for none',
+    type: String,
+    nullable: true,
+  })
+  purchasingGroupId: string | null;
+
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
 

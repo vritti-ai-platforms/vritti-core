@@ -9,6 +9,10 @@ export class UpdatePurchaseItemDto {
   itemId: string;
 
   @IsOptional()
+  @IsUUID('7')
+  purchasingGroupId?: string | null;
+
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   primaryQty?: number;

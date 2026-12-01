@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, getColumns, ne, type SQL, sql, sum } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type PaymentTerm, paymentTermRules, paymentTerms, supplierEnrollments, suppliers } from '@/db/schema';
+import {
+  type PaymentTerm,
+  paymentTermRules,
+  paymentTerms,
+  supplierLegalEntities,
+  supplierPurchasingOrgs,
+} from '@/db/schema';
 
 export type PaymentTermCounts = {
   ruleCount: number;
@@ -12,7 +18,6 @@ export type PaymentTermDetail = PaymentTerm &
   PaymentTermCounts & {
     totalPercent: string;
     supplierCount: number;
-    enrollmentCount: number;
   };
 
 @Injectable()
@@ -58,8 +63,12 @@ export class PaymentTermsDomainRepository extends PrimaryBaseRepository<typeof p
         .select({ total: sql`coalesce(${sum(paymentTermRules.percent)}, 0)` })
         .from(paymentTermRules)
         .where(ownRules)})`,
-      supplierCount: this.db.$count(suppliers, eq(suppliers.defaultPaymentTermId, paymentTerms.id)),
-      enrollmentCount: this.db.$count(supplierEnrollments, eq(supplierEnrollments.paymentTermId, paymentTerms.id)),
+      supplierCount: sql<number>`${this.db.$count(
+        supplierLegalEntities,
+        eq(supplierLegalEntities.defaultPaymentTermId, paymentTerms.id),
+      )} + ${this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.paymentTermId, paymentTerms.id))}`.mapWith(
+        Number,
+      ),
     };
   }
 

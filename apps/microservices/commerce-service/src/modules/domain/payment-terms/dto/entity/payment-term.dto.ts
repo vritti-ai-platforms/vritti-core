@@ -26,19 +26,17 @@ export class PaymentTermDto {
 export class PaymentTermDetailDto extends PaymentTermDto {
   ruleCount: number;
   supplierCount: number;
-  enrollmentCount: number;
   canPublish: boolean;
   canUnpublish: boolean;
   canDelete: boolean;
 
   static override from(
-    entity: PaymentTerm & { ruleCount: number; totalPercent: string; supplierCount: number; enrollmentCount: number },
+    entity: PaymentTerm & { ruleCount: number; totalPercent: string; supplierCount: number },
   ): PaymentTermDetailDto {
     const dto = Object.assign(new PaymentTermDetailDto(), PaymentTermDto.from(entity));
-    const inUse = entity.supplierCount > 0 || entity.enrollmentCount > 0;
+    const inUse = entity.supplierCount > 0;
     dto.ruleCount = entity.ruleCount;
     dto.supplierCount = entity.supplierCount;
-    dto.enrollmentCount = entity.enrollmentCount;
     dto.canPublish = !entity.isPublished && entity.ruleCount > 0 && new Decimal(entity.totalPercent).equals(100);
     dto.canUnpublish = entity.isPublished && !inUse;
     dto.canDelete = !inUse;

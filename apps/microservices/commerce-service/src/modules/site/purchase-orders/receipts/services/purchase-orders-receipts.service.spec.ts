@@ -4,7 +4,7 @@ import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/reposito
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
-import type { SupplierEnrollmentsDomainService } from '@domain/supplier-enrollments/services/supplier-enrollments.service';
+import type { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { type PurchaseOrderStatus, PurchaseOrderStatusValues } from '@/db/schema';
@@ -33,7 +33,7 @@ function setup(status: PurchaseOrderStatus) {
   const purchaseOrdersService = { findDetailOrThrow: jest.fn().mockResolvedValue(order(status)) };
   const purchaseOrderItemsService = { findRowsByPurchaseOrderIds: jest.fn().mockResolvedValue(lines) };
   const deliveryLinesService = { findRemainingToDeliver: jest.fn().mockResolvedValue(remaining) };
-  const supplierEnrollmentsService = { assertPurchasable: jest.fn().mockResolvedValue(undefined) };
+  const supplierTermsService = { assertPurchasable: jest.fn().mockResolvedValue(undefined) };
   const orderingService = {
     receiveOpenLines: jest.fn().mockResolvedValue({ success: true, data: { id: 'gr-1', grNumber: 'GR-1' } }),
   };
@@ -44,7 +44,7 @@ function setup(status: PurchaseOrderStatus) {
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
     purchaseOrderItemsService as unknown as PurchaseOrderItemsDomainService,
     deliveryLinesService as unknown as InboundDeliveryLinesDomainService,
-    supplierEnrollmentsService as unknown as SupplierEnrollmentsDomainService,
+    supplierTermsService as unknown as SupplierTermsDomainService,
     orderingService as unknown as PurchaseOrderingService,
     progressService as unknown as PurchaseProgressService,
   );

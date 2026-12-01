@@ -21,10 +21,7 @@ import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/se
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
-import { LePurchasesGatewayService } from './le-api/purchases/services/purchases-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
-import { SupplierItemPricesGatewayService } from './le-api/suppliers/item-prices/services/supplier-item-prices-gateway.service';
-import { SupplierQuotationsGatewayService } from './le-api/suppliers/services/supplier-quotations-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
 import { TaxRegistrationsGatewayService } from './le-api/tax-registrations/services/tax-registrations-gateway.service';
 import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templates/services/attribute-templates-gateway.service';
@@ -38,12 +35,17 @@ import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from 
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
+import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
+import { OrgSuppliersGatewayService } from './org-api/suppliers/services/org-suppliers-gateway.service';
 import { TaxClassesGatewayService } from './org-api/tax-classes/services/tax-classes-gateway.service';
 import { TaxComponentsGatewayService } from './org-api/tax-components/services/tax-components-gateway.service';
 import { TaxGroupsGatewayService } from './org-api/tax-groups/services/tax-groups-gateway.service';
 import { TaxJurisdictionsGatewayService } from './org-api/tax-jurisdictions/services/tax-jurisdictions-gateway.service';
 import { UomGatewayService } from './org-api/uom/services/uom-gateway.service';
+import { PoSupplierPricesGatewayService } from './po-api/suppliers/prices/services/po-supplier-prices-gateway.service';
+import { PoSupplierQuotationsGatewayService } from './po-api/suppliers/quotations/services/po-supplier-quotations-gateway.service';
+import { PoSupplierSiteItemsGatewayService } from './po-api/suppliers/site-items/services/po-supplier-site-items-gateway.service';
 import { SelectApiGatewayService } from './select-api/services/select-api-gateway.service';
 import { SiteAttributeTemplatesGatewayService } from './site-api/attribute-templates/services/attribute-templates-gateway.service';
 import { CartsGatewayService } from './site-api/carts/services/carts-gateway.service';
@@ -65,9 +67,6 @@ import { PurchaseOrdersGatewayService } from './site-api/purchase-orders/service
 import { PurchasesGatewayService } from './site-api/purchases/services/purchases-gateway.service';
 import { StockAdjustmentsGatewayService } from './site-api/stock-adjustments/services/stock-adjustments-gateway.service';
 import { StockTransfersGatewayService } from './site-api/stock-transfers/services/stock-transfers-gateway.service';
-import { SiteSupplierQuotationsGatewayService } from './site-api/suppliers/services/site-supplier-quotations-gateway.service';
-import { SiteSuppliersGatewayService } from './site-api/suppliers/services/site-suppliers-gateway.service';
-import { SiteSupplierSiteItemPricesGatewayService } from './site-api/suppliers/site-item-prices/services/site-supplier-site-item-prices-gateway.service';
 
 const services = [
   CategoriesGatewayService,
@@ -102,21 +101,20 @@ const services = [
   PurchaseOrderDocumentsService,
   SupplierBillingDocumentsService,
   PurchasesGatewayService,
-  LePurchasesGatewayService,
   PurchaseNamesService,
   StockAdjustmentsGatewayService,
   StockTransfersGatewayService,
-  SiteSuppliersGatewayService,
-  SiteSupplierQuotationsGatewayService,
-  SupplierQuotationsGatewayService,
+  PoSupplierPricesGatewayService,
+  PoSupplierQuotationsGatewayService,
+  PoSupplierSiteItemsGatewayService,
   SupplierBillingGatewayService,
-  SupplierItemPricesGatewayService,
-  SiteSupplierSiteItemPricesGatewayService,
   SuppliersGatewayService,
   OrgInventoryItemsGatewayService,
   PeopleGatewayService,
   CompaniesGatewayService,
   PaymentTermsGatewayService,
+  OrgSuppliersGatewayService,
+  PurchasingGroupsGatewayService,
   StorageTypesGatewayService,
   TaxClassesGatewayService,
   TaxComponentsGatewayService,

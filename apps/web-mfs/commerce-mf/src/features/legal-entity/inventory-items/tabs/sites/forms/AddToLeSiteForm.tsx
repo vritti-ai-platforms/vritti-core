@@ -60,7 +60,10 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
       form={form}
       mutation={addMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ siteId: data.siteId, data: replenishmentPayload(data) })}
+      transformSubmit={(data) => ({
+        siteId: data.siteId,
+        data: replenishmentPayload(data),
+      })}
     >
       <div className="flex flex-col gap-6">
         {!siteId && (

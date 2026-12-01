@@ -210,9 +210,7 @@ export interface PurchaseTableRow {
   purchaseNumber: string;
   status: PurchaseStatus;
   summary: PurchaseSummary | null;
-  siteId: string;
-  siteName: string;
-  siteCode: string;
+  purchasingGroupId: string | null;
   itemCount: number;
   progress: PurchaseProgress;
   createdAt: string;
@@ -235,8 +233,9 @@ export interface PurchaseData {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
-  siteId: string;
-  legalEntityId: string;
+  purchasingOrganizationId: string;
+  // The desk that owns the purchase and the default for its items; null for none
+  purchasingGroupId: string | null;
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
@@ -252,6 +251,8 @@ export interface PurchaseData {
 export interface PurchaseItem {
   id: string;
   inventoryItemId: string;
+  siteId: string;
+  purchasingGroupId: string | null;
   inventoryItemName: string;
   inventoryItemCode: string;
   primaryUomSymbol: string;
@@ -323,6 +324,10 @@ export type PurchaseItemProgressDisplay = Record<
 export interface PurchaseItemTableRow {
   id: string;
   inventoryItemId: string;
+  siteId: string;
+  siteName: string;
+  siteCode: string;
+  purchasingGroupId: string | null;
   inventoryItemName: string;
   inventoryItemCode: string;
   categoryName: string;
@@ -438,6 +443,9 @@ export interface BulkRemovePurchaseItemsPayload {
 
 export interface BulkAddPurchaseItemsPayload {
   id: string;
+  // The site the items are needed at, and the desk they go to (else each site item's, else the purchase's)
+  siteId: string;
+  purchasingGroupId?: string | null;
   // Each picked item with its quantity, in the item's primary unit
   items: { inventoryItemId: string; primaryQty: number }[];
 }
@@ -560,6 +568,8 @@ export interface PurchaseItemQuote {
 }
 
 export interface PurchaseItemView extends PurchaseItem {
+  siteName: string;
+  siteCode: string;
   categoryName: string;
   taxClassName: string;
   primaryUomAllowDecimal: boolean;
@@ -652,6 +662,8 @@ export interface PurchaseSettings {
   siteId: string;
   supplierItemsRequired: boolean;
   updateSupplierItemsFromOrders: boolean;
+  quarantineLocationId: string | null;
+  quarantineLocationName: string | null;
 }
 
 export interface PurchaseSettingsRow extends PurchaseSettings {
@@ -660,7 +672,10 @@ export interface PurchaseSettingsRow extends PurchaseSettings {
 }
 
 export type UpdatePurchaseSettingsPayload = Pick<PurchaseSettings, 'siteId'> &
-  Partial<Pick<PurchaseSettings, 'supplierItemsRequired' | 'updateSupplierItemsFromOrders'>>;
+  Partial<Pick<PurchaseSettings, 'supplierItemsRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>>;
+
+export const quarantineLocationSchema = z.object({ quarantineLocationId: z.uuid().optional() });
+export type QuarantineLocationFormData = z.infer<typeof quarantineLocationSchema>;
 
 export interface PurchaseItemComparison {
   item: PurchaseItemTableRow;
@@ -675,10 +690,7 @@ export interface PurchaseFlowChip {
   state: PurchaseFlowStepState;
 }
 
-export interface PurchaseDetail extends PurchaseData {
-  siteName: string;
-  siteCode: string;
-}
+export type PurchaseDetail = PurchaseData;
 
 export interface PurchaseCounts {
   itemCount: number;
@@ -696,10 +708,15 @@ export interface PurchaseActions {
 }
 
 export interface CreatePurchasePayload {
-  siteId?: string;
+  purchasingGroupId?: string | null;
   notes?: string;
   quotationsRequired: boolean;
   minQuotations?: number;
+}
+
+export interface ChangePurchasePurchasingGroupPayload {
+  id: string;
+  purchasingGroupId: string | null;
 }
 
 export interface ChangePurchaseNotesPayload {
@@ -736,12 +753,15 @@ export interface PurchaseItemRef {
 export interface AddPurchaseItemPayload {
   id: string;
   inventoryItemId: string;
+  siteId: string;
+  purchasingGroupId?: string | null;
   primaryQty: number;
   neededBy?: string;
   notes?: string;
 }
 
 export interface UpdatePurchaseItemPayload extends PurchaseItemRef {
+  purchasingGroupId?: string | null;
   primaryQty?: number;
   neededBy?: string | null;
   notes?: string | null;
@@ -788,8 +808,10 @@ export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
   schemeFreeQty?: number | null;
 }
 
+// A rate from a supplier's currency into a legal entity's currency (the LE of the site the draft PO is for)
 export interface PurchaseExchangeRate {
   currencyCode: CurrencyCode;
+  toCurrencyCode?: CurrencyCode;
   rate: number;
 }
 
@@ -799,12 +821,16 @@ export interface PurchaseItemIdsPayload {
 }
 
 export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
-  // One rate per foreign currency a new draft PO is made in
+  // One rate per currency pair a new draft PO needs
   exchangeRates?: PurchaseExchangeRate[];
 }
 
-// A draft PO a release joins (or makes, when new) for a supplier in a currency, with the items it takes
+// A draft PO a release joins (or makes, when new) for a site, a supplier, a purchasing group and a currency, with the
+// items it takes
 export interface PurchaseReleaseDraft {
+  siteId: string;
+  legalEntityId: string;
+  purchasingGroupId: string | null;
   supplierId: string;
   supplierName: string;
   currencyCode: CurrencyCode;
@@ -815,15 +841,28 @@ export interface PurchaseReleaseDraft {
   itemIds: string[];
 }
 
+// A supplier of an item not set up at the legal entity of the item's site, so its PO could not be billed there
+export interface PurchaseReleaseMissingLegalEntity {
+  supplierId: string;
+  supplierName: string;
+  legalEntityId: string;
+}
+
 export interface PurchaseReleaseBlocker {
   itemId: string;
   problems: string[];
+  missingLegalEntities: PurchaseReleaseMissingLegalEntity[];
+}
+
+// A currency pair a release needs a rate for: a supplier's currency into a legal entity's
+export interface PurchaseReleaseRate {
+  currencyCode: CurrencyCode;
+  toCurrencyCode: CurrencyCode;
 }
 
 export interface PurchaseReleasePreview {
   drafts: PurchaseReleaseDraft[];
-  // The currencies a new draft is made in that need a rate to the legal entity's currency
-  ratesNeeded: CurrencyCode[];
+  ratesNeeded: PurchaseReleaseRate[];
   // Items of suppliers received directly: released, they wait for a direct receipt or a Receive with Invoice
   waitingItemIds: string[];
   blockers: PurchaseReleaseBlocker[];
@@ -860,15 +899,10 @@ const purchaseShape = {
   }),
 };
 
-// A legal entity picks the site it purchases for; a site purchases for itself
-export function buildCreatePurchaseSchema({ requiresSite }: { requiresSite: boolean }) {
-  return z.object({
-    ...purchaseShape,
-    siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
-  });
-}
+// A purchase may name the desk that owns it; its items each name their site
+export const createPurchaseSchema = z.object({ ...purchaseShape, purchasingGroupId: z.uuid().optional() });
 
-export type CreatePurchaseFormData = z.infer<ReturnType<typeof buildCreatePurchaseSchema>>;
+export type CreatePurchaseFormData = z.infer<typeof createPurchaseSchema>;
 
 export const purchaseNotesSchema = z.object({ notes: purchaseShape.notes });
 
@@ -904,6 +938,7 @@ const purchaseItemShape = {
 // The add-item form; an item whose primary unit cannot be split needs a whole number of it, whatever unit it is typed in
 export function buildAddPurchaseItemSchema({ allowDecimal }: { allowDecimal: boolean }) {
   return z.object({
+    siteId: z.uuid('Site is required'),
     inventoryItemId: z.uuid('Item is required'),
     ...purchaseItemShape,
     primaryQty: zodNumericField({
@@ -1063,6 +1098,7 @@ export function requireForeignRate(
 export const purchaseExchangeRatesShape = z.array(
   z.object({
     currencyCode: zodCurrencyCode(),
+    toCurrencyCode: zodCurrencyCode().optional(),
     rate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
   }),
 );
@@ -1100,3 +1136,9 @@ export type PurchaseSupplierBillingFormData = z.infer<ReturnType<typeof buildPur
 export type PurchaseSelectSource = 'id' | 'purchaseNumber' | 'stage';
 
 export type PurchaseSelectSort = 'newest' | 'number';
+
+export interface SetItemSitePurchasingGroupVars {
+  inventoryItemId: string;
+  siteId: string;
+  data: { purchasingGroupId: string | null };
+}

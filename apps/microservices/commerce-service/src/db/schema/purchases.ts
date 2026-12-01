@@ -13,20 +13,14 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { PurchaseStatusValues, purchaseStatusEnum } from './enums';
 import { purchasingGroups } from './purchasing-groups';
-import {
-  organizationIdColumn,
-  purchasingOrganizationIdColumn,
-  siteDocumentColumns,
-  siteDocumentPolicies,
-} from './workspace-scope';
+import { organizationIdColumn, purchasingOrganizationIdColumn, purchasingOrgOwnedPolicies } from './workspace-scope';
 
 export const purchases = commerceSchema.table(
   'purchases',
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    ...siteDocumentColumns(),
-    purchasingOrganizationId: purchasingOrganizationIdColumn(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
     purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     purchaseNumber: varchar('purchase_number', { length: 50 }).notNull(),
     quotationsRequired: boolean('quotations_required').notNull().default(false),
@@ -46,11 +40,11 @@ export const purchases = commerceSchema.table(
   },
   (table) => [
     unique('uq_purchases_org_purchase_number').on(table.organizationId, table.purchaseNumber),
-    index('idx_purchases_site').on(table.organizationId, table.siteId),
     index('idx_purchases_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
+    index('idx_purchases_purchasing_group').on(table.purchasingGroupId),
     index('idx_purchases_status').on(table.organizationId, table.status),
-    index('idx_purchases_site_open')
-      .on(table.organizationId, table.siteId)
+    index('idx_purchases_purchasing_org_open')
+      .on(table.organizationId, table.purchasingOrganizationId)
       .where(
         sql`${table.status} = ${sql.raw(`'${PurchaseStatusValues.OPEN}'`)} and ${table.receivingClosedAt} is null`,
       ),
@@ -59,7 +53,7 @@ export const purchases = commerceSchema.table(
       'purchases_closed_chk',
       sql`${table.status}::text <> ${sql.raw(`'${PurchaseStatusValues.CLOSED}'`)} or ${table.receivingClosedAt} is not null`,
     ),
-    ...siteDocumentPolicies(),
+    ...purchasingOrgOwnedPolicies({ purchasingGroups: true, servedUpdates: true }),
   ],
 );
 

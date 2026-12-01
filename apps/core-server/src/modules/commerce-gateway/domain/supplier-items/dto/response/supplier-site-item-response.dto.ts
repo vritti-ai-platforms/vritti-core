@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SupplierSiteItemResponseDto {
   @ApiProperty({ description: 'Supplier site item ID' })
@@ -16,7 +16,7 @@ export class SupplierSiteItemResponseDto {
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;
 
-  @ApiProperty({ description: 'Whether this is the preferred supplier for the item at the site' })
+  @ApiProperty({ description: 'Whether this is the preferred (fixed) source for the item at the site' })
   isPreferred: boolean;
 
   @ApiProperty({ description: 'Site name (gateway-enriched, not sortable)' })
@@ -25,15 +25,17 @@ export class SupplierSiteItemResponseDto {
   @ApiProperty({ description: 'Site code (gateway-enriched, not sortable)' })
   siteCode: string;
 
-  @ApiProperty({
-    description: "Lead time in whole days at the site — the item's unless the site sets its own",
-    minimum: 0,
-    maximum: 365,
-  })
-  leadTimeDays: number;
+  @ApiProperty({ description: 'Purchasing organization whose source list the entry belongs to' })
+  purchasingOrganizationId: string;
 
-  @ApiProperty({ description: "True when the site sets its own lead time instead of following the supplier item's" })
-  isLeadTimeOverridden: boolean;
+  @ApiProperty({ description: 'Whether buying the item from this supplier at the site is blocked' })
+  isBlocked: boolean;
+
+  @ApiPropertyOptional({ description: 'First day the source is valid (ISO date)', type: String, nullable: true })
+  validFrom: string | null;
+
+  @ApiPropertyOptional({ description: 'Last day the source is valid (ISO date)', type: String, nullable: true })
+  validTo: string | null;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;

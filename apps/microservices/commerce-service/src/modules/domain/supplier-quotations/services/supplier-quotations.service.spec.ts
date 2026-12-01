@@ -9,7 +9,6 @@ import { SupplierQuotationsDomainService } from './supplier-quotations.service';
 
 const draft: CreatePurchaseQuotationDraftDto = {
   purchaseId: 'pur-1',
-  siteId: 'site-1',
   purchaseNumber: 'PUR-0007',
   supplierId: 'sup-1',
   currencyCode: 'INR',
@@ -76,11 +75,10 @@ function setup(takenNumbers: string[] = [], items: PurchaseQuotationItemRow[] = 
 beforeAll(() => Logger.overrideLogger(false));
 
 describe('SupplierQuotationsDomainService draft for a purchase', () => {
-  it("records a draft the purchase's site owns, numbered after the purchase with one unpriced line per purchase item", async () => {
+  it("records a draft of the request's purchasing organization, numbered after the purchase with one unpriced line per purchase item", async () => {
     const { service, create, insertItems } = setup();
     await expect(service.createDraftForPurchase(draft)).resolves.toEqual({ quotationId: 'q-new' });
     expect(create).toHaveBeenCalledWith({
-      siteId: 'site-1',
       supplierId: 'sup-1',
       purchaseId: 'pur-1',
       quotationNumber: 'PUR-0007',
@@ -119,7 +117,7 @@ describe('SupplierQuotationsDomainService quotations of a purchase', () => {
         itemRow({ id: 'qi-3', quotationId: 'q-2', uomId: 'tablet', unitPrice: 333n }),
       ],
     );
-    const [posted, draftQuotation] = await service.findForPurchaseItems('pur-1', 'site-1', ['pi-1', 'pi-2']);
+    const [posted, draftQuotation] = await service.findForPurchaseItems('pur-1', ['pi-1', 'pi-2']);
     expect(posted).toMatchObject({ id: 'q-1', isPosted: true, itemCount: 2, pricedItemCount: 1 });
     expect(posted.items[0]).toEqual({
       id: 'qi-1',
@@ -138,14 +136,9 @@ describe('SupplierQuotationsDomainService quotations of a purchase', () => {
 
   it('asks for the posted lines once each and skips the query for none', async () => {
     const { service, repository } = setup();
-    await expect(service.findPostedItemsForPurchase('pur-1', 'site-1', [], '2026-11-11')).resolves.toEqual([]);
+    await expect(service.findPostedItemsForPurchase('pur-1', [], '2026-11-11')).resolves.toEqual([]);
     expect(repository.findPostedItemsForPurchase).not.toHaveBeenCalled();
-    await service.findPostedItemsForPurchase('pur-1', 'site-1', ['qi-1', 'qi-1', 'qi-2'], '2026-11-11');
-    expect(repository.findPostedItemsForPurchase).toHaveBeenCalledWith(
-      'pur-1',
-      'site-1',
-      ['qi-1', 'qi-2'],
-      '2026-11-11',
-    );
+    await service.findPostedItemsForPurchase('pur-1', ['qi-1', 'qi-1', 'qi-2'], '2026-11-11');
+    expect(repository.findPostedItemsForPurchase).toHaveBeenCalledWith('pur-1', ['qi-1', 'qi-2'], '2026-11-11');
   });
 });

@@ -11,10 +11,7 @@ import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
 import { LeOfferingsGatewayController } from './le-api/offerings/offerings-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
-import { LePurchasesGatewayController } from './le-api/purchases/purchases-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
-import { SupplierItemPricesGatewayController } from './le-api/suppliers/item-prices/supplier-item-prices-gateway.controller';
-import { SupplierQuotationsGatewayController } from './le-api/suppliers/supplier-quotations-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
 import { TaxRegistrationsGatewayController } from './le-api/tax-registrations/tax-registrations-gateway.controller';
 import { OrgAttributeTemplatesGatewayController } from './org-api/attribute-templates/attribute-templates-gateway.controller';
@@ -30,13 +27,16 @@ import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gat
 import { PaymentTermsGatewayController } from './org-api/payment-terms/payment-terms-gateway.controller';
 import { PeopleAppController } from './org-api/people/people.app.controller';
 import { PeopleGatewayController } from './org-api/people/people-gateway.controller';
+import { PurchasingGroupsGatewayController } from './org-api/purchasing-groups/purchasing-groups-gateway.controller';
 import { StorageTypesGatewayController } from './org-api/storage-types/storage-types-gateway.controller';
+import { OrgSuppliersGatewayController } from './org-api/suppliers/org-suppliers-gateway.controller';
 import { TaxClassesGatewayController } from './org-api/tax-classes/tax-classes-gateway.controller';
 import { TaxComponentsGatewayController } from './org-api/tax-components/tax-components-gateway.controller';
 import { TaxGroupsGatewayController } from './org-api/tax-groups/tax-groups-gateway.controller';
 import { TaxJurisdictionsGatewayController } from './org-api/tax-jurisdictions/tax-jurisdictions-gateway.controller';
 import { UomGatewayController } from './org-api/uom/uom-gateway.controller';
 import { UomResolver } from './org-api/uom/uom-gateway.resolver';
+import { PoApiModule } from './po-api/po-api.module';
 import { SelectApiController } from './select-api/select-api.controller';
 import { SelectApiResolver } from './select-api/select-api.resolver';
 import { SiteAttributeTemplatesGatewayController } from './site-api/attribute-templates/attribute-templates-gateway.controller';
@@ -66,12 +66,9 @@ import { PurchaseOrdersGatewayController } from './site-api/purchase-orders/purc
 import { PurchasesGatewayController } from './site-api/purchases/purchases-gateway.controller';
 import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/stock-adjustments-gateway.controller';
 import { StockTransfersGatewayController } from './site-api/stock-transfers/stock-transfers-gateway.controller';
-import { SiteSupplierSiteItemPricesGatewayController } from './site-api/suppliers/site-item-prices/site-supplier-site-item-prices-gateway.controller';
-import { SiteSupplierQuotationsGatewayController } from './site-api/suppliers/site-supplier-quotations-gateway.controller';
-import { SiteSuppliersGatewayController } from './site-api/suppliers/site-suppliers-gateway.controller';
 
 @Module({
-  imports: [CommerceGatewayServicesModule],
+  imports: [CommerceGatewayServicesModule, PoApiModule],
   controllers: [
     OrgOfferingsGatewayController,
     LeOfferingsGatewayController,
@@ -101,22 +98,18 @@ import { SiteSuppliersGatewayController } from './site-api/suppliers/site-suppli
     PurchasesGatewayController,
     StockAdjustmentsGatewayController,
     StockTransfersGatewayController,
-    SiteSuppliersGatewayController,
-    SiteSupplierQuotationsGatewayController,
-    SupplierQuotationsGatewayController,
     SupplierBillingGatewayController,
     LePurchaseOrdersGatewayController,
-    LePurchasesGatewayController,
     LeGoodsReceiptsGatewayController,
     LeInboundDeliveriesGatewayController,
-    SupplierItemPricesGatewayController,
-    SiteSupplierSiteItemPricesGatewayController,
     SuppliersGatewayController,
     OrgInventoryItemsGatewayController,
     PeopleGatewayController,
     PeopleAppController,
     CompaniesGatewayController,
     PaymentTermsGatewayController,
+    OrgSuppliersGatewayController,
+    PurchasingGroupsGatewayController,
     StorageTypesGatewayController,
     TaxClassesGatewayController,
     TaxComponentsGatewayController,

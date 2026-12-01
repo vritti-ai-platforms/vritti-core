@@ -3,7 +3,7 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { SelectedOption, SelectOption, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
 import { Check } from 'lucide-react';
 import type React from 'react';
-import { SupplierPriceLevelValues, type SupplierSelectFields } from '@/schemas/suppliers';
+import type { SupplierSelectFields } from '@/schemas/suppliers';
 
 // In priced mode: whether each supplier supplies the picker's item, its price today in the picker's unit, and the units
 // it sells the item in
@@ -82,10 +82,9 @@ export function SupplierPriceOptionRow({
               {fmt.currency(price.unitPrice).primary} / {price.uomSymbol}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {price.level === SupplierPriceLevelValues.SITE ? 'Site price' : 'LE price'}
               {price.schemeBuyQty !== null && price.schemeFreeQty !== null && (
                 <>
-                  {' · Scheme '}
+                  {'Scheme '}
                   <span className="font-mono">
                     {price.schemeBuyQty}+{price.schemeFreeQty}
                   </span>

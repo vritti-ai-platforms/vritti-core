@@ -23,10 +23,10 @@ import {
   receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
 import { LocationSelector } from '@/selectors/location';
-import type { PurchasesBinding } from '../bindings';
+import type { ReceivingBinding } from '../bindings';
 
 interface ReceiveWithInvoiceLineDialogProps {
-  binding: PurchasesBinding;
+  binding: ReceivingBinding;
   openLines: ReceiveWithInvoiceOpenLine[];
   currencyCode: CurrencyCode;
   siteId?: string;

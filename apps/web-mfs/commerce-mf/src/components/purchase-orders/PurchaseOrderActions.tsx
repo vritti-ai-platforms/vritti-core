@@ -74,7 +74,7 @@ function openPdf(pdf: Blob) {
 
 // The order's header actions: sending and its approval, its next manual step and the Actions menu
 export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ binding, purchaseOrder, hasLines }) => {
-  const { permissions } = binding;
+  const { permissions, receiveOnly = false } = binding;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const leCurrencyCode = useWorkspaceCurrency();
@@ -186,6 +186,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Update Notes',
       icon: Pencil,
       permission: permissions.edit,
+      hidden: receiveOnly,
       disabled: isInApproval,
       disabledTip: IN_APPROVAL_TIP,
       dialog: {
@@ -202,7 +203,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Change Tax Date',
       icon: CalendarClock,
       permission: permissions.edit,
-      hidden: !TAX_DATE_EDITABLE_STATUSES.includes(status),
+      hidden: receiveOnly || !TAX_DATE_EDITABLE_STATUSES.includes(status),
       disabled: isPricingLocked,
       dialog: {
         title: 'Change Tax Date',
@@ -219,7 +220,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Change Supplier',
       icon: Truck,
       permission: permissions.edit,
-      hidden: status !== PurchaseOrderStatusValues.DRAFT,
+      hidden: receiveOnly || status !== PurchaseOrderStatusValues.DRAFT,
       dialog: purchaseLock
         ? { title: 'Change Supplier', description: purchaseLock }
         : hasLines
@@ -243,7 +244,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Change Exchange Rate',
       icon: Wallet,
       permission: permissions.edit,
-      hidden: !isOpen || purchaseOrder.currencyCode === leCurrencyCode,
+      hidden: receiveOnly || !isOpen || purchaseOrder.currencyCode === leCurrencyCode,
       disabled: isPricingLocked,
       dialog: purchaseLock
         ? { title: 'Change Exchange Rate', description: purchaseLock }
@@ -266,7 +267,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Change Conversion Rate',
       icon: Wallet,
       permission: permissions.edit,
-      hidden: !isOpen || Object.keys(purchaseOrder.conversionRates).length === 0,
+      hidden: receiveOnly || !isOpen || Object.keys(purchaseOrder.conversionRates).length === 0,
       disabled: isPricingLocked,
       dialog: purchaseLock
         ? { title: 'Change Conversion Rate', description: purchaseLock }
@@ -290,7 +291,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Send Email',
       icon: Mail,
       permission: permissions.edit,
-      hidden: status === PurchaseOrderStatusValues.CANCELLED,
+      hidden: receiveOnly || status === PurchaseOrderStatusValues.CANCELLED,
       disabled: !hasLines || status === PurchaseOrderStatusValues.PENDING_APPROVAL,
       disabledTip:
         status === PurchaseOrderStatusValues.PENDING_APPROVAL
@@ -321,7 +322,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       icon: Ban,
       variant: 'destructive',
       permission: permissions.edit,
-      hidden: !CANCELLABLE_STATUSES.includes(status),
+      hidden: receiveOnly || !CANCELLABLE_STATUSES.includes(status),
       disabled: purchaseOrder.receiptStatus !== 'NOT_RECEIVED',
       onClick: handleCancelOrder,
     },
@@ -332,7 +333,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       icon: Trash2,
       variant: 'destructive',
       permission: permissions.delete,
-      hidden: status !== PurchaseOrderStatusValues.DRAFT,
+      hidden: receiveOnly || status !== PurchaseOrderStatusValues.DRAFT,
       disabled: deleteMutation.isPending || !!purchaseLock,
       onClick: handleDelete,
     },
@@ -351,7 +352,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
         items={menuItems}
         align="end"
       />
-      {status === PurchaseOrderStatusValues.PENDING_APPROVAL && (
+      {!receiveOnly && status === PurchaseOrderStatusValues.PENDING_APPROVAL && (
         <>
           <Button
             size="sm"
@@ -381,7 +382,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           </Button>
         </>
       )}
-      {status === PurchaseOrderStatusValues.APPROVED && (
+      {!receiveOnly && status === PurchaseOrderStatusValues.APPROVED && (
         <Button
           size="sm"
           variant="outline"
@@ -393,7 +394,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           Back to Draft
         </Button>
       )}
-      {SENDABLE_STATUSES.includes(status) && (
+      {!receiveOnly && SENDABLE_STATUSES.includes(status) && (
         <Button
           size="sm"
           permission={permissions.edit}
@@ -406,7 +407,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           Send
         </Button>
       )}
-      {nextAction && (
+      {nextAction && !receiveOnly && (
         <Button
           size="sm"
           permission={permissions.edit}

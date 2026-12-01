@@ -3,6 +3,7 @@ import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/a
 import type { InventoryItemMrpTableResponse } from '@/schemas/inventory-item-mrp';
 import type { InventoryItemData, InventoryItemTableResponse, LeInventoryItemCounts } from '@/schemas/inventory-items';
 import type {
+  AddToSitePayload,
   BlockSiteItemFormData,
   InventoryItemSiteData,
   ReplenishmentPayload,
@@ -59,11 +60,11 @@ export function getLeSiteItemsTable(id: string): Promise<SiteItemsTableResponse>
   return axios.get<SiteItemsTableResponse>(`${BASE}/${id}/sites/table`).then((r) => r.data);
 }
 
-// Adds the item to one of the legal entity's sites with how the site replenishes it
+// Adds the item to one of the legal entity's sites with how the site replenishes it and, optionally, its purchasing group
 export function addToLeSite(
   id: string,
   siteId: string,
-  data: ReplenishmentPayload,
+  data: AddToSitePayload,
 ): Promise<CreateResponse<InventoryItemSiteData>> {
   return axios.post<CreateResponse<InventoryItemSiteData>>(`${BASE}/${id}/sites/${siteId}`, data).then((r) => r.data);
 }
@@ -93,17 +94,6 @@ export function blockLeSiteItem(id: string, siteId: string, data: BlockSiteItemF
 // Lets one of the legal entity's sites buy the item again
 export function unblockLeSiteItem(id: string, siteId: string): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/${id}/sites/${siteId}/unblock`).then((r) => r.data);
-}
-
-// Ties buying the item at a site to the supplier's item set up there, or leaves it to the site's own rule
-export function setLeSiteItemSupplierItemsRequired(
-  id: string,
-  siteId: string,
-  required: boolean,
-): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`${BASE}/${id}/sites/${siteId}/supplier-items-required`, { required })
-    .then((r) => r.data);
 }
 
 // Removes the item from a site; rejected while the site still holds stock or has open purchases for it

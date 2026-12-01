@@ -21,9 +21,10 @@ import { PosTerminalsDomainModule } from '@domain/pos-terminals/pos-terminals.mo
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
+import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
 import { StorageTypesDomainModule } from '@domain/storage-types/storage-types.module';
-import { SupplierEnrollmentsDomainModule } from '@domain/supplier-enrollments/supplier-enrollments.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
+import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { TaxClassesDomainModule } from '@domain/tax-classes/tax-classes.module';
 import { TaxComponentsDomainModule } from '@domain/tax-components/tax-components.module';
@@ -65,8 +66,9 @@ import { PurchasingPickersService } from './services/purchasing-pickers.service'
     InboundDeliveriesDomainModule,
     PurchaseOrdersDomainModule,
     PurchasesDomainModule,
+    PurchasingGroupsDomainModule,
     CostCategoriesDomainModule,
-    SupplierEnrollmentsDomainModule,
+    SupplierTermsDomainModule,
     SupplierItemsDomainModule,
     SuppliersDomainModule,
     PaymentTermsDomainModule,
