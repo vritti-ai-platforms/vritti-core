@@ -15,8 +15,7 @@ export class CompanyDto {
   email: string | null;
   phone: string | null;
   website: string | null;
-  countryCode: string | null;
-  jurisdictionId: string | null;
+  countryCode: string;
   isActive: boolean;
   canDelete: boolean;
   primaryAddress: PartyPrimaryAddressDto | null;
@@ -38,8 +37,7 @@ export class CompanyDto {
     dto.email = contact?.email ?? null;
     dto.phone = contact?.phone ?? null;
     dto.website = contact?.website ?? null;
-    dto.countryCode = entity.countryCode ?? null;
-    dto.jurisdictionId = entity.jurisdictionId ?? null;
+    dto.countryCode = entity.countryCode;
     dto.isActive = entity.isActive;
     dto.canDelete = canDelete;
     dto.primaryAddress = toPrimaryAddressDto(primaryAddress);

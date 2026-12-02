@@ -29,9 +29,8 @@ export const OverviewTab = ({ company }: OverviewTabProps) => {
             <DetailField
               label="Country"
               type="string"
-              value={company.countryCode && `${countryFlag(company.countryCode)} ${company.countryCode}`}
+              value={`${countryFlag(company.countryCode)} ${company.countryCode}`}
             />
-            <DetailField label="State" type="string" value={company.jurisdictionName} />
             <DetailField label="Created" type="dateTime" value={company.createdAt} />
             <DetailField label="Address" type="string" className="col-span-2 md:col-span-3" value={addressText} />
           </div>

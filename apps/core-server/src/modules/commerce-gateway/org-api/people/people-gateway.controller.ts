@@ -13,6 +13,7 @@ import { UpdatePersonAddressDto } from '@commerce/party-addresses/dto/request/up
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import { CreatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-person-bank-account.dto';
+import { SetBankAccountActiveDto } from '@commerce/party-bank-accounts/dto/request/set-bank-account-active.dto';
 import { UpdatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/update-person-bank-account.dto';
 import type { PartyBankAccountResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-response.dto';
 import type { PartyBankAccountTableResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-table-response.dto';
@@ -239,6 +240,18 @@ export class PeopleGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/people/${id}/social-profiles/${profileId}`);
     return this.service.updateSocialProfile(profileId, dto);
+  }
+
+  // Activates or retires a person bank account
+  @Patch(':id/bank-accounts/:accountId/active')
+  @RequirePermission(ORG_PEOPLE.bankAccounts.toggle)
+  setBankAccountActive(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('accountId', new ParseUUIDPipe()) accountId: string,
+    @Body() dto: SetBankAccountActiveDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/org/people/${id}/bank-accounts/${accountId}/active`);
+    return this.service.setBankAccountActive(accountId, dto.isActive);
   }
 
   // Activates or retires a person tax registration

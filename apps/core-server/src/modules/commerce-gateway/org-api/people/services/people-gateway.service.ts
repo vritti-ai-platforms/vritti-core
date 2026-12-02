@@ -33,6 +33,7 @@ import type { CreatePersonSocialProfileDto } from '@commerce/party-social-profil
 import type { UpdatePersonSocialProfileDto } from '@commerce/party-social-profiles/dto/request/update-person-social-profile.dto';
 import type { PartySocialProfileResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-response.dto';
 import type { PartySocialProfileTableResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-table-response.dto';
+import { OrganizationDomainService } from '@domain/organization/services/organization.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -85,12 +86,23 @@ export class PeopleGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
+    private readonly organizationService: OrganizationDomainService,
   ) {}
 
   // Creates a new person
   create(dto: CreatePersonDto): Promise<CreateResponseDto<PersonResponseDto>> {
     this.logger.log(`org.people.create — firstName: ${dto.firstName}`);
     return this.nats.send('commerce', 'org.people.create', dto);
+  }
+
+  // Creates a person an app signs up, based in the organization's country
+  async createInOrgCountry(
+    orgId: string,
+    dto: Omit<CreatePersonDto, 'countryCode'>,
+  ): Promise<CreateResponseDto<PersonResponseDto>> {
+    const organization = await this.organizationService.getById(orgId);
+    if (!organization) throw new NotFoundException('Organization not found.');
+    return this.create({ ...dto, countryCode: organization.countryCode });
   }
 
   // Adds an identifier to a person
@@ -223,6 +235,12 @@ export class PeopleGatewayService {
   updateSocialProfile(profileId: string, dto: UpdatePersonSocialProfileDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.people.socialProfiles.update — id: ${profileId}`);
     return this.nats.send('commerce', 'org.people.socialProfiles.update', { id: profileId, ...dto });
+  }
+
+  // Activates or retires a bank account by ID
+  setBankAccountActive(accountId: string, isActive: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`org.people.bankAccounts.setActive — id: ${accountId}, isActive: ${isActive}`);
+    return this.nats.send('commerce', 'org.people.bankAccounts.setActive', { id: accountId, isActive });
   }
 
   setRegistrationActive(registrationId: string, isActive: boolean): Promise<SuccessResponseDto> {

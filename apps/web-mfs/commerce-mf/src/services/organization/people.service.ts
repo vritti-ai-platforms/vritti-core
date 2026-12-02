@@ -2,6 +2,7 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
 import type {
+  CreatePartyBankAccountPayload,
   PartyBankAccountPayload,
   PartyBankAccountRow,
   PartyBankAccountsTableResponse,
@@ -37,6 +38,7 @@ export interface CreatePersonPayload {
   lastName?: string;
   email?: string;
   phone?: string;
+  countryCode: string;
   identifierType?: IdentifierType;
   identifierValue?: string;
   isActive: boolean;
@@ -55,6 +57,7 @@ export interface UpdatePersonPayload {
   lastName?: string | null;
   email?: string;
   phone?: string | null;
+  countryCode?: string;
   isActive?: boolean;
 }
 
@@ -269,7 +272,7 @@ export function createPersonBankAccount({
   data,
 }: {
   personId: string;
-  data: PartyBankAccountPayload;
+  data: CreatePartyBankAccountPayload;
 }): Promise<PartyBankAccountRow> {
   return axios
     .post<CreateResponse<PartyBankAccountRow>>(`commerce-api/org/people/${personId}/bank-accounts`, data)
@@ -287,6 +290,21 @@ export function updatePersonBankAccount({
 }): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`commerce-api/org/people/${personId}/bank-accounts/${bankAccountId}`, data)
+    .then((r) => r.data);
+}
+
+// Activates or retires a bank account through its status endpoint
+export function setPersonBankAccountActive({
+  personId,
+  bankAccountId,
+  isActive,
+}: {
+  personId: string;
+  bankAccountId: string;
+  isActive: boolean;
+}): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/org/people/${personId}/bank-accounts/${bankAccountId}/active`, { isActive })
     .then((r) => r.data);
 }
 

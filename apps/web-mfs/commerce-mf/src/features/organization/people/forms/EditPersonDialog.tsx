@@ -3,6 +3,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { Switch } from '@vritti/quantum-ui/Switch';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -24,6 +25,7 @@ export const EditPersonDialog: React.FC<EditPersonDialogProps> = ({ person, onSu
       lastName: person.lastName ?? '',
       email: person.email ?? '',
       phone: person.phone ?? '',
+      countryCode: person.countryCode,
       isActive: person.isActive,
     },
   });
@@ -42,19 +44,26 @@ export const EditPersonDialog: React.FC<EditPersonDialogProps> = ({ person, onSu
           lastName: data.lastName,
           email: data.email,
           phone: data.phone,
+          countryCode: data.countryCode,
           isActive: data.isActive,
         },
       })}
     >
       <div className="flex flex-col gap-6">
-        <FormSection title="Details">
+        <FormSection title="Person">
           <TextField name="firstName" label="First Name" placeholder="e.g. John" />
           <TextField name="lastName" label="Last Name" placeholder="e.g. Doe" />
+          <ISOCountrySelector
+            name="countryCode"
+            label="Country"
+            description="Where the person is based"
+            clearable={false}
+          />
+          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
+        </FormSection>
+        <FormSection title="Contact">
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
           <TextField name="email" label="Email" type="email" placeholder="e.g. john@acme.com" />
-        </FormSection>
-        <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
-          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
         </FormSection>
       </div>
       <DialogActions>

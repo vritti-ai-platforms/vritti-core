@@ -1,3 +1,3 @@
-import { PartyBankAccountFieldsDto } from './party-bank-account-fields.dto';
+import { CreatePartyBankAccountFieldsDto } from './create-party-bank-account-fields.dto';
 
-export class CreateCompanyBankAccountDto extends PartyBankAccountFieldsDto {}
+export class CreateCompanyBankAccountDto extends CreatePartyBankAccountFieldsDto {}

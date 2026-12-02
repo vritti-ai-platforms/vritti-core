@@ -36901,6 +36901,52 @@
         ]
       }
     },
+    "/commerce-api/org/people/{id}/bank-accounts/{accountId}/active": {
+      "patch": {
+        "operationId": "PeopleGatewayController_setBankAccountActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBankAccountActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - People"
+        ]
+      }
+    },
     "/commerce-api/org/people/{id}/registrations/{registrationId}/active": {
       "patch": {
         "operationId": "PeopleGatewayController_setRegistrationActive",
@@ -38369,6 +38415,52 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Companies"
+        ]
+      }
+    },
+    "/commerce-api/org/companies/{id}/bank-accounts/{accountId}/active": {
+      "patch": {
+        "operationId": "CompaniesGatewayController_setBankAccountActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBankAccountActiveDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -79417,6 +79509,11 @@
             "type": "object",
             "description": "Primary phone number"
           },
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
+            "example": "IN"
+          },
           "identifierType": {
             "type": "string",
             "description": "Initial identifier type",
@@ -79456,6 +79553,7 @@
         },
         "required": [
           "firstName",
+          "countryCode",
           "isActive"
         ]
       },
@@ -79856,6 +79954,11 @@
             "type": "object",
             "description": "Primary phone number"
           },
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
+            "example": "IN"
+          },
           "isActive": {
             "type": "boolean",
             "description": "Whether the person is selectable"
@@ -80043,11 +80146,6 @@
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary account for the party"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is active",
-            "default": true
           }
         },
         "required": [
@@ -80112,6 +80210,18 @@
             "example": "https://instagram.com/priya.sharma"
           }
         }
+      },
+      "SetBankAccountActiveDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Active accounts can be picked as a pay-to account; the primary must stay active"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
       },
       "SetRegistrationActiveDto": {
         "type": "object",
@@ -80306,15 +80416,9 @@
             "description": "Company website URL"
           },
           "countryCode": {
-            "type": "object",
-            "description": "Uppercase ISO 3166-1 alpha-2 country",
-            "example": "IN",
-            "nullable": true
-          },
-          "jurisdictionId": {
-            "type": "object",
-            "description": "Tax jurisdiction ID — must be in the company's country",
-            "nullable": true
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
+            "example": "IN"
           },
           "isActive": {
             "type": "boolean",
@@ -80323,6 +80427,7 @@
         },
         "required": [
           "displayName",
+          "countryCode",
           "isActive"
         ]
       },
@@ -80703,15 +80808,9 @@
             "description": "Company website URL"
           },
           "countryCode": {
-            "type": "object",
-            "description": "Uppercase ISO 3166-1 alpha-2 country",
-            "example": "IN",
-            "nullable": true
-          },
-          "jurisdictionId": {
-            "type": "object",
-            "description": "Tax jurisdiction ID — must be in the company's country",
-            "nullable": true
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
+            "example": "IN"
           },
           "isActive": {
             "type": "boolean",
@@ -80920,11 +81019,6 @@
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary account for the party"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is active",
-            "default": true
           }
         },
         "required": [

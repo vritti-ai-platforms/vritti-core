@@ -31,8 +31,17 @@ export const SuppliersPage = () => {
 
   const columns = useMemo<ColumnDef<SupplierPurchasingOrg>[]>(
     () => [
-      { accessorKey: 'supplierCode', header: 'Code', enableSorting: true },
-      { accessorKey: 'partyName', header: 'Supplier', enableSorting: true },
+      {
+        accessorKey: 'partyName',
+        header: 'Supplier',
+        enableSorting: true,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-center gap-0.5">
+            <StringCell value={row.original.partyName} />
+            <StringCell value={row.original.supplierCode} mono className="text-xs text-muted-foreground" />
+          </div>
+        ),
+      },
       {
         accessorKey: 'currencyCode',
         header: 'Currency',

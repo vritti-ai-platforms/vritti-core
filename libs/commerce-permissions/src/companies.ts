@@ -38,6 +38,7 @@ export const ORG_COMPANIES = {
     view: 'org.companies.bank-accounts.view',
     add: 'org.companies.bank-accounts.add',
     edit: 'org.companies.bank-accounts.edit',
+    toggle: 'org.companies.bank-accounts.toggle',
     delete: 'org.companies.bank-accounts.delete',
   },
   communications: {

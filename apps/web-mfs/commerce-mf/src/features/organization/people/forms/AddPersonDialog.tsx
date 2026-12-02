@@ -53,33 +53,40 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
         lastName: data.lastName,
         email: data.email,
         phone: data.phone,
+        countryCode: data.countryCode,
         identifierType: data.identifierValue ? data.identifierType || undefined : undefined,
         identifierValue: data.identifierValue || undefined,
         isActive: data.isActive,
         address:
-          data.line1 && data.countryCode
+          data.line1 && data.addressCountryCode
             ? {
                 line1: data.line1,
                 line2: data.line2,
                 city: data.city,
                 region: data.region,
                 postalCode: data.postalCode,
-                countryCode: data.countryCode,
+                countryCode: data.addressCountryCode,
               }
             : undefined,
       })}
     >
       <div className="flex flex-col gap-6">
-        <FormSection title="Details">
+        <FormSection title="Person">
           <TextField name="firstName" label="First Name" placeholder="e.g. John" />
           <TextField name="lastName" label="Last Name" placeholder="e.g. Doe" />
+          <ISOCountrySelector
+            name="countryCode"
+            label="Country"
+            description="Where the person is based"
+            clearable={false}
+          />
+          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
+        </FormSection>
+        <FormSection title="Contact">
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
           <TextField name="email" label="Email" type="email" placeholder="e.g. john@acme.com" />
         </FormSection>
-        <FormSection
-          title="Identity document"
-          description="Optionally record an initial identifier — you can add more later."
-        >
+        <FormSection title="Identity Document" description="Optional — add more on the Identifiers tab.">
           <Select
             name="identifierType"
             label="Type"
@@ -89,16 +96,13 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
           />
           <TextField name="identifierValue" label="Number" placeholder="e.g. ABCDE1234F" />
         </FormSection>
-        <FormSection title="Address" description="Optionally record a primary address — you can add more later.">
+        <FormSection title="Primary Address" description="Optional — add more on the Addresses tab.">
           <TextField name="line1" label="Address Line 1" placeholder="e.g. 12 MG Road" />
-          <TextField name="line2" label="Address Line 2" placeholder="Apartment, suite, etc." />
+          <TextField name="line2" label="Address Line 2" placeholder="e.g. Suite 4, 2nd Floor" />
           <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
           <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
           <TextField name="postalCode" label="Postal Code" placeholder="e.g. 560001" />
-          <ISOCountrySelector name="countryCode" label="Country" />
-        </FormSection>
-        <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
-          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
+          <ISOCountrySelector name="addressCountryCode" label="Country" clearable={false} />
         </FormSection>
       </div>
       <DialogActions>

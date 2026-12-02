@@ -28,6 +28,7 @@ import {
   useDeleteCompanySocialProfile,
   useRemoveCompanyAddress,
   useRemoveCompanyIdentifier,
+  useSetCompanyBankAccountActive,
   useSetCompanyRegistrationActive,
   useUpdateCompanyAddress,
   useUpdateCompanyBankAccount,
@@ -107,6 +108,7 @@ export const companyBindings: {
     useList: useCompanyBankAccountsTable,
     useCreate: useCreateCompanyBankAccount,
     useUpdate: useUpdateCompanyBankAccount,
+    useSetActive: useSetCompanyBankAccountActive,
     useRemove: useDeleteCompanyBankAccount,
   },
   communications: {

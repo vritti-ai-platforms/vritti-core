@@ -23,6 +23,7 @@ export {
   useCompanyBankAccountsTable,
   useCreateCompanyBankAccount,
   useDeleteCompanyBankAccount,
+  useSetCompanyBankAccountActive,
   useUpdateCompanyBankAccount,
 } from './useCompanyBankAccounts';
 export { useCompanyById } from './useCompanyById';

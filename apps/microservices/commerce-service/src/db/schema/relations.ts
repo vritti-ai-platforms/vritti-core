@@ -229,10 +229,6 @@ export const relations = defineRelations(schema, (r) => ({
     inventoryItemQuants: r.many.inventoryItemQuants(),
   },
   parties: {
-    jurisdiction: r.one.taxJurisdictions({
-      from: r.parties.jurisdictionId,
-      to: r.taxJurisdictions.id,
-    }),
     taxRegistrations: r.many.partyTaxRegistrations(),
     licenses: r.many.partyLicenses(),
     bankAccounts: r.many.partyBankAccounts(),

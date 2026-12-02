@@ -1,7 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Button } from '@vritti/quantum-ui/Button';
-import { type ColumnDef, DataTable, getSelectionColumn, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
+import {
+  type ColumnDef,
+  DataTable,
+  getSelectionColumn,
+  RowActions,
+  StringCell,
+  useDataTable,
+} from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
@@ -38,14 +45,15 @@ export const SuppliersPage = () => {
     () => [
       getSelectionColumn<SupplierData>(),
       {
-        accessorKey: 'code',
-        header: 'Code',
-        enableSorting: true,
-      },
-      {
         accessorKey: 'partyName',
         header: 'Supplier',
         enableSorting: true,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-center gap-0.5">
+            <StringCell value={row.original.partyName} />
+            <StringCell value={row.original.code} mono className="text-xs text-muted-foreground" />
+          </div>
+        ),
       },
       {
         accessorKey: 'isActive',

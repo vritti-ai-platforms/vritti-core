@@ -98,9 +98,4 @@ export class PartyBankAccountFieldsDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
-
-  @ApiPropertyOptional({ description: 'Whether the account is active', default: true })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

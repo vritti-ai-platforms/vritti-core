@@ -9,7 +9,6 @@ import {
   IsOptional,
   IsString,
   IsUppercase,
-  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -57,16 +56,10 @@ export class CreateCompanyDto {
   @MaxLength(255)
   website?: string | null;
 
-  @ApiPropertyOptional({ description: 'Uppercase ISO 3166-1 alpha-2 country', example: 'IN', nullable: true })
-  @IsOptional()
+  @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the party is based in', example: 'IN' })
   @IsISO31661Alpha2()
   @IsUppercase()
-  countryCode?: string | null;
-
-  @ApiPropertyOptional({ description: "Tax jurisdiction ID — must be in the company's country", nullable: true })
-  @IsOptional()
-  @IsUUID('7')
-  jurisdictionId?: string | null;
+  countryCode: string;
 
   @ApiProperty({ description: 'Whether the company is selectable' })
   @IsBoolean()

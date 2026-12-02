@@ -277,7 +277,7 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
     });
   }
 
-  // A party or registration that names a jurisdiction must lie in that jurisdiction's country. Returns the jurisdiction
+  // A registration that names a jurisdiction must lie in that jurisdiction's country. Returns the jurisdiction
   // so callers can name it
   async findJurisdictionInCountryOrThrow(
     jurisdictionId: string | null | undefined,

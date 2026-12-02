@@ -26,7 +26,6 @@ export class CompaniesService {
       phone: dto.phone,
       website: dto.website,
       countryCode: dto.countryCode,
-      jurisdictionId: dto.jurisdictionId,
       isActive: dto.isActive,
     });
     if (dto.address) {

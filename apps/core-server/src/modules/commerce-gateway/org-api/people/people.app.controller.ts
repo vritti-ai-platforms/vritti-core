@@ -7,6 +7,7 @@ import type { CreateResponseDto } from '@vritti/api-sdk/responses';
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
 import { AppTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import { AddPersonCommunicationAppDto } from './dto/request/add-person-communication-app.dto';
 import { CreatePersonAppDto } from './dto/request/create-person-app.dto';
 import { FindPeopleByCommunicationQueryDto } from './dto/request/find-people-by-communication.dto';
@@ -25,9 +26,9 @@ export class PeopleAppController {
   @Post()
   @RequirePermission(ORG_PEOPLE.add)
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: CreatePersonAppDto): Promise<CreateResponseDto<PersonResponseDto>> {
+  create(@OrgId() orgId: string, @Body() dto: CreatePersonAppDto): Promise<CreateResponseDto<PersonResponseDto>> {
     this.logger.log('POST /commerce-api/app/people');
-    return this.service.create({ ...dto, isActive: true });
+    return this.service.createInOrgCountry(orgId, { ...dto, isActive: true });
   }
 
   // Adds a communication — the `WEB_APP` reference in the registration flow

@@ -13,6 +13,7 @@ import { UpdateCompanyAddressDto } from '@commerce/party-addresses/dto/request/u
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
+import { SetBankAccountActiveDto } from '@commerce/party-bank-accounts/dto/request/set-bank-account-active.dto';
 import { UpdateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/update-company-bank-account.dto';
 import type { PartyBankAccountResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-response.dto';
 import type { PartyBankAccountTableResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-table-response.dto';
@@ -262,6 +263,18 @@ export class CompaniesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/companies/${id}/social-profiles/${profileId}`);
     return this.service.updateSocialProfile(profileId, dto);
+  }
+
+  // Activates or retires a company bank account
+  @Patch(':id/bank-accounts/:accountId/active')
+  @RequirePermission(ORG_COMPANIES.bankAccounts.toggle)
+  setBankAccountActive(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('accountId', new ParseUUIDPipe()) accountId: string,
+    @Body() dto: SetBankAccountActiveDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/org/companies/${id}/bank-accounts/${accountId}/active`);
+    return this.service.setBankAccountActive(accountId, dto.isActive);
   }
 
   // Activates or retires a company tax registration

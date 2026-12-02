@@ -8,7 +8,6 @@ import {
   IsOptional,
   IsString,
   IsUppercase,
-  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -50,14 +49,9 @@ export class CreateCompanyDto {
   @MaxLength(255)
   website?: string | null;
 
-  @IsOptional()
   @IsISO31661Alpha2()
   @IsUppercase()
-  countryCode?: string | null;
-
-  @IsOptional()
-  @IsUUID('7')
-  jurisdictionId?: string | null;
+  countryCode: string;
 
   @IsBoolean()
   isActive: boolean;

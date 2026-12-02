@@ -1,5 +1,15 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsEmail, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsISO31661Alpha2,
+  IsOptional,
+  IsString,
+  IsUppercase,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 export class UpdatePersonDto {
   @IsUUID('7')
@@ -28,6 +38,11 @@ export class UpdatePersonDto {
   @IsString()
   @MaxLength(20)
   phone?: string | null;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsISO31661Alpha2()
+  @IsUppercase()
+  countryCode?: string;
 
   @IsOptional()
   @IsBoolean()

@@ -4,9 +4,11 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUppercase,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +39,10 @@ export class CreatePersonDto {
   @IsString()
   @MaxLength(20)
   phone?: string | null;
+
+  @IsISO31661Alpha2()
+  @IsUppercase()
+  countryCode: string;
 
   @IsOptional()
   @IsEnum(PartyIdentifierTypeValues)

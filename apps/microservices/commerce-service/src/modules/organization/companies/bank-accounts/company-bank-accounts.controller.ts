@@ -29,6 +29,13 @@ export class CompanyBankAccountsController {
     return this.service.update(id, payload);
   }
 
+  // Activates or retires a bank account
+  @MessagePattern({ cmd: 'org.companies.bankAccounts.setActive' })
+  setActive(@Payload() data: { id: string; isActive: boolean }): Promise<SuccessResponseDto> {
+    this.logger.log(`companies.bankAccounts.setActive — id: ${data.id}, isActive: ${data.isActive}`);
+    return this.service.setActive(data.id, data.isActive);
+  }
+
   // Returns the paginated bank accounts of a company
   @MessagePattern({ cmd: 'org.companies.bankAccounts.table' })
   table(

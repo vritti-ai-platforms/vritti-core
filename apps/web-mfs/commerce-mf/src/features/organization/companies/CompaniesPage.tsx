@@ -27,6 +27,14 @@ export const CompaniesPage = () => {
         accessorKey: 'displayName',
         header: 'Name',
         enableSorting: true,
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center gap-2">
+            <StringCell value={row.original.displayName} />
+            <span className="text-xs text-muted-foreground">
+              {countryFlag(row.original.countryCode)} {row.original.countryCode}
+            </span>
+          </div>
+        ),
       },
       {
         accessorKey: 'legalName',
@@ -35,19 +43,15 @@ export const CompaniesPage = () => {
         enableSorting: false,
       },
       {
-        accessorKey: 'countryCode',
-        header: 'Country',
-        cell: ({ row }) => (
-          <StringCell
-            value={row.original.countryCode && `${countryFlag(row.original.countryCode)} ${row.original.countryCode}`}
-          />
-        ),
+        accessorKey: 'email',
+        header: 'Email',
+        cell: ({ row }) => <StringCell value={row.original.email} />,
         enableSorting: false,
       },
       {
-        accessorKey: 'jurisdictionName',
-        header: 'State',
-        cell: ({ row }) => <StringCell value={row.original.jurisdictionName} />,
+        accessorKey: 'phone',
+        header: 'Phone',
+        cell: ({ row }) => <StringCell value={row.original.phone} />,
         enableSorting: false,
       },
       {

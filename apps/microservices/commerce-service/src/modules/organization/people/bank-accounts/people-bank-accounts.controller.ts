@@ -29,6 +29,13 @@ export class PeopleBankAccountsController {
     return this.service.update(id, payload);
   }
 
+  // Activates or retires a bank account
+  @MessagePattern({ cmd: 'org.people.bankAccounts.setActive' })
+  setActive(@Payload() data: { id: string; isActive: boolean }): Promise<SuccessResponseDto> {
+    this.logger.log(`people.bankAccounts.setActive — id: ${data.id}, isActive: ${data.isActive}`);
+    return this.service.setActive(data.id, data.isActive);
+  }
+
   // Returns the paginated bank accounts of a person
   @MessagePattern({ cmd: 'org.people.bankAccounts.table' })
   table(@Payload() data: { personId: string } & TableState): Promise<{ result: PartyBankAccountDto[]; count: number }> {

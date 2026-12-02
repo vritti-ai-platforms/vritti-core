@@ -2,6 +2,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
 import { refineAddressParts } from './party-addresses';
 import { identifierTypeSchema } from './party-identifiers';
+import { countryCodeField } from './tax-jurisdictions';
 
 export const createPersonSchema = z
   .object({
@@ -9,6 +10,7 @@ export const createPersonSchema = z
     lastName: z.string().max(255, 'Last name must be at most 255 characters').optional(),
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).optional(),
+    countryCode: countryCodeField,
     identifierType: identifierTypeSchema.optional(),
     identifierValue: z.string().max(100).optional(),
     isActive: z.boolean(),
@@ -17,18 +19,18 @@ export const createPersonSchema = z
     city: z.string().optional(),
     region: z.string().optional(),
     postalCode: z.string().max(20).optional(),
-    countryCode: z.string().optional(),
+    addressCountryCode: z.string().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.line1 && !data.countryCode) {
+    if (data.line1 && !data.addressCountryCode) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['countryCode'],
+        path: ['addressCountryCode'],
         message: 'Country is required when an address is entered',
       });
     }
     // An address is optional here, but one that is entered is entered whole
-    if (data.line1) refineAddressParts(data, data.countryCode, ctx);
+    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });
 
 export const updatePersonSchema = z.object({
@@ -36,6 +38,7 @@ export const updatePersonSchema = z.object({
   lastName: z.string().max(255).nullable().optional(),
   email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
   phone: z.string().max(20).nullable().optional(),
+  countryCode: countryCodeField,
   isActive: z.boolean().optional(),
 });
 
@@ -60,6 +63,7 @@ export interface PersonData {
   firstName: string;
   lastName: string | null;
   displayName: string;
+  countryCode: string;
   email: string | null;
   phone: string | null;
   isActive: boolean;

@@ -6,7 +6,7 @@ import { AppTypeValues } from '@/db/schema';
 import { PARTY_FUNCTION_TYPES } from '@/modules/commerce-gateway/_shared/dto/party-function-assignment.dto';
 import type { PartyAddressResponseDto } from '@/modules/commerce-gateway/domain/party-addresses/dto/response/party-address-response.dto';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
-import { AppId, PartyId } from '@/security/decorators';
+import { AppId, OrgId, PartyId } from '@/security/decorators';
 import { PartyAddress, PartyAddressInput, PartyAddressRefInput, UpdatePartyAddressInput } from './graphql/address.type';
 import { Person } from './graphql/person.type';
 import { PersonCommunication } from './graphql/person-communication.type';
@@ -98,9 +98,9 @@ export class PeopleAppResolver {
   // Creates the person plus their primary EMAIL and PHONE rows, in one transaction
   @Mutation(() => Person, { name: 'createPerson' })
   @RequirePermission(ORG_PEOPLE.add)
-  async createPerson(@Args('input') input: CreatePersonInput): Promise<Person> {
+  async createPerson(@OrgId() orgId: string, @Args('input') input: CreatePersonInput): Promise<Person> {
     this.logger.log('MUTATION createPerson');
-    const { data } = await this.peopleGatewayService.create({ ...input, isActive: true });
+    const { data } = await this.peopleGatewayService.createInOrgCountry(orgId, { ...input, isActive: true });
     return data;
   }
 

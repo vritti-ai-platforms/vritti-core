@@ -2,6 +2,7 @@ import { AppDomainModule } from '@domain/app/app.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { LogisticsProviderAccountDomainModule } from '@domain/logistics-provider-account/logistics-provider-account.module';
 import { LogisticsProviderAssignmentDomainModule } from '@domain/logistics-provider-assignment/logistics-provider-assignment.module';
+import { OrganizationDomainModule } from '@domain/organization/organization.module';
 import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
 import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
@@ -141,6 +142,7 @@ const services = [
     PayoutChannelDomainModule,
     PaymentGatewayConfigDomainModule,
     UserDomainModule,
+    OrganizationDomainModule,
     PurchasingOrganizationDomainModule,
     LogisticsProviderAssignmentDomainModule,
     LogisticsProviderAccountDomainModule,

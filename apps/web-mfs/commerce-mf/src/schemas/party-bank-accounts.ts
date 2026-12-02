@@ -42,31 +42,42 @@ function bankAccountDetails(data: {
   };
 }
 
-export const partyBankAccountSchema = z
-  .object({
-    accountName: z.string({ error: 'Account holder is required' }).min(1, 'Account holder is required').max(255),
-    countryCode: z.string({ error: 'Select the bank country' }).length(2, 'Select the bank country'),
-    currencyCode: zodCurrencyCode('Select the account currency'),
-    accountNumber: z.string().max(50),
-    iban: z.string().max(42),
-    bankCode: z.string().max(20),
-    swiftCode: z.string().max(11),
-    bankName: z.string().max(255),
-    branchName: z.string().max(255),
-    upiId: z.string().max(100),
-    isPrimary: z.boolean(),
-    isActive: z.boolean(),
-  })
-  .superRefine(
-    (data, ctx) => {
-      for (const gap of bankAccountGaps(bankAccountDetails(data))) {
-        ctx.addIssue({ code: 'custom', path: [gap.field], message: gap.message });
-      }
-    },
-    { when: ({ issues }) => !issues.some((issue) => CROSS_CHECKED_FIELDS.includes(String(issue.path?.[0]))) },
-  );
+const bankAccountObject = z.object({
+  accountName: z.string({ error: 'Account holder is required' }).min(1, 'Account holder is required').max(255),
+  countryCode: z.string({ error: 'Select the bank country' }).length(2, 'Select the bank country'),
+  currencyCode: zodCurrencyCode('Select the account currency'),
+  accountNumber: z.string().max(50),
+  iban: z.string().max(42),
+  bankCode: z.string().max(20),
+  swiftCode: z.string().max(11),
+  bankName: z.string().max(255),
+  branchName: z.string().max(255),
+  upiId: z.string().max(100),
+  isPrimary: z.boolean(),
+});
+
+// Flags each account field the bank country's rules reject
+function addBankDetailGaps(data: z.infer<typeof bankAccountObject>, ctx: z.RefinementCtx) {
+  for (const gap of bankAccountGaps(bankAccountDetails(data))) {
+    ctx.addIssue({ code: 'custom', path: [gap.field], message: gap.message });
+  }
+}
+
+const BANK_DETAIL_CHECK = {
+  when: ({ issues }: { issues: { path?: PropertyKey[] }[] }) =>
+    !issues.some((issue) => CROSS_CHECKED_FIELDS.includes(String(issue.path?.[0]))),
+};
+
+// Editing an account: its details; its status changes on its own endpoint
+export const partyBankAccountSchema = bankAccountObject.superRefine(addBankDetailGaps, BANK_DETAIL_CHECK);
+
+export const createPartyBankAccountSchema = bankAccountObject
+  .extend({ isActive: z.boolean() })
+  .superRefine(addBankDetailGaps, BANK_DETAIL_CHECK);
 
 export type PartyBankAccountFormData = z.infer<typeof partyBankAccountSchema>;
+
+export type CreatePartyBankAccountFormData = z.infer<typeof createPartyBankAccountSchema>;
 
 export interface PartyBankAccountPayload {
   accountName: string;
@@ -80,6 +91,9 @@ export interface PartyBankAccountPayload {
   branchName: string | null;
   upiId: string | null;
   isPrimary: boolean;
+}
+
+export interface CreatePartyBankAccountPayload extends PartyBankAccountPayload {
   isActive: boolean;
 }
 
@@ -91,8 +105,12 @@ export function toPartyBankAccountPayload(data: PartyBankAccountFormData): Party
     accountName: data.accountName,
     currencyCode: data.currencyCode,
     isPrimary: data.isPrimary,
-    isActive: data.isActive,
   };
+}
+
+// A new account's values as the API takes them, with whether it starts active
+export function toCreatePartyBankAccountPayload(data: CreatePartyBankAccountFormData): CreatePartyBankAccountPayload {
+  return { ...toPartyBankAccountPayload(data), isActive: data.isActive };
 }
 
 export interface PartyBankAccountRow {

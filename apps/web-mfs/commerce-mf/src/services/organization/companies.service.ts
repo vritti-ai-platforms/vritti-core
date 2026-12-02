@@ -16,6 +16,7 @@ import type {
 } from '@/schemas/companies';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
 import type {
+  CreatePartyBankAccountPayload,
   PartyBankAccountPayload,
   PartyBankAccountRow,
   PartyBankAccountsTableResponse,
@@ -264,7 +265,7 @@ export function createCompanyBankAccount({
   data,
 }: {
   companyId: string;
-  data: PartyBankAccountPayload;
+  data: CreatePartyBankAccountPayload;
 }): Promise<PartyBankAccountRow> {
   return axios
     .post<CreateResponse<PartyBankAccountRow>>(`${BASE}/${companyId}/bank-accounts`, data)
@@ -281,6 +282,21 @@ export function updateCompanyBankAccount({
   data: PartyBankAccountPayload;
 }): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${companyId}/bank-accounts/${bankAccountId}`, data).then((r) => r.data);
+}
+
+// Activates or retires a bank account through its status endpoint
+export function setCompanyBankAccountActive({
+  companyId,
+  bankAccountId,
+  isActive,
+}: {
+  companyId: string;
+  bankAccountId: string;
+  isActive: boolean;
+}): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${companyId}/bank-accounts/${bankAccountId}/active`, { isActive })
+    .then((r) => r.data);
 }
 
 export function deleteCompanyBankAccount({
