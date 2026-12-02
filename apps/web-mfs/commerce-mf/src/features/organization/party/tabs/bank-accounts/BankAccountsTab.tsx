@@ -111,7 +111,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
                 permission: binding.permissions.delete,
                 confirm: {
                   title: 'Delete bank account?',
-                  description: `Delete the account "${row.original.accountName}" (${row.original.accountNumber ?? row.original.iban})?`,
+                  description: `Delete the account "${row.original.accountName}" (${row.original.accountNumber})?`,
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },

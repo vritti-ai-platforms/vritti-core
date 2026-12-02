@@ -61,7 +61,7 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
     await this.db.update(partyBankAccounts).set({ isPrimary: false }).where(where);
   }
 
-  // Returns a party's active bank accounts as select options, primary first — account holder label, bank + masked number or IBAN description
+  // Returns a party's active bank accounts as select options, primary first — account holder label, bank + masked number description
   findOptionsForSelect(partyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
@@ -70,7 +70,7 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
       description: {
         default: 'maskedAccount',
         allowed: {
-          maskedAccount: sql`coalesce(${partyBankAccounts.bankName} || ' ', '') || '····' || right(coalesce(${partyBankAccounts.accountNumber}, ${partyBankAccounts.iban}), 4)`,
+          maskedAccount: sql`${partyBankAccounts.bankName} || ' ····' || right(${partyBankAccounts.accountNumber}, 4)`,
         },
       },
       additionals: { allowed: { isPrimary: partyBankAccounts.isPrimary } },

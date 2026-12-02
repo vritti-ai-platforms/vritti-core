@@ -219,13 +219,13 @@ export const partyBankAccounts = commerceSchema.table(
       .references(() => parties.id, { onDelete: 'cascade' }),
     accountName: varchar('account_name', { length: 255 }).notNull(),
     countryCode: varchar('country_code', { length: 2 }).notNull(),
-    currencyCode: varchar('currency_code', { length: 3 }),
-    accountNumber: varchar('account_number', { length: 50 }),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    accountNumber: varchar('account_number', { length: 50 }).notNull(),
     iban: varchar('iban', { length: 34 }),
     // The bank's national routing key, named by country: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)
     bankCode: varchar('bank_code', { length: 20 }),
     swiftCode: varchar('swift_code', { length: 11 }),
-    bankName: varchar('bank_name', { length: 255 }),
+    bankName: varchar('bank_name', { length: 255 }).notNull(),
     branchName: varchar('branch_name', { length: 255 }),
     upiId: varchar('upi_id', { length: 100 }),
     isPrimary: boolean('is_primary').notNull().default(false),
@@ -239,10 +239,6 @@ export const partyBankAccounts = commerceSchema.table(
   (table) => [
     unique('uq_party_bank_accounts_party_number').on(table.partyId, table.accountNumber),
     unique('uq_party_bank_accounts_party_iban').on(table.partyId, table.iban),
-    check(
-      'party_bank_accounts_number_or_iban_chk',
-      sql`${table.accountNumber} IS NOT NULL OR ${table.iban} IS NOT NULL`,
-    ),
     uniqueIndex('uq_party_bank_accounts_primary').on(table.partyId).where(sql`is_primary = true`),
     index('idx_party_bank_accounts_party').on(table.partyId),
     orgIsolationPolicy(),

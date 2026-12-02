@@ -5,12 +5,12 @@ export class PartyBankAccountDto {
   partyId: string;
   accountName: string;
   countryCode: string;
-  currencyCode: string | null;
-  accountNumber: string | null;
+  currencyCode: string;
+  accountNumber: string;
   iban: string | null;
   bankCode: string | null;
   swiftCode: string | null;
-  bankName: string | null;
+  bankName: string;
   branchName: string | null;
   upiId: string | null;
   isPrimary: boolean;

@@ -1,33 +1,52 @@
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode } from '@vritti/quantum-ui/zod';
+import {
+  BANK_DETAIL_FIELDS,
+  type BankAccountDetails,
+  type BankDetailField,
+  bankAccountGaps,
+  bankCountryProfile,
+} from './bank-account-rules';
 
-const IBAN_PATTERN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
-const SWIFT_PATTERN = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
-const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
-
-// What each country calls the bank's national routing key
-const BANK_CODE_LABELS: Record<string, string> = {
-  IN: 'IFSC Code',
-  GB: 'Sort Code',
-  US: 'Routing Number (ABA)',
-  AU: 'BSB',
-  CA: 'Transit Number',
-};
-
-export function bankCodeLabel(countryCode: string | undefined): string {
-  return (countryCode && BANK_CODE_LABELS[countryCode]) || 'Bank Code';
-}
+// The text fields the account checks read; they run whenever these parsed, so an unpicked country doesn't hide them
+const CROSS_CHECKED_FIELDS: string[] = [...BANK_DETAIL_FIELDS];
 
 export function compactIban(iban: string): string {
   return iban.replace(/\s+/g, '').toUpperCase();
+}
+
+// The account fields as they are checked and saved: only those the bank country uses, account number and IBAN without
+// spaces, upper-case like the bank code and SWIFT, empty as null
+function bankAccountDetails(data: {
+  countryCode: string;
+  accountNumber: string;
+  iban: string;
+  bankCode: string;
+  upiId: string;
+  bankName: string;
+  branchName: string;
+  swiftCode: string;
+}): BankAccountDetails {
+  const profile = bankCountryProfile(data.countryCode);
+  const used = (field: BankDetailField, value: string) => (profile[field] ? value || null : null);
+  return {
+    countryCode: data.countryCode,
+    accountNumber: data.accountNumber.replace(/\s+/g, '').toUpperCase(),
+    iban: used('iban', compactIban(data.iban)),
+    bankCode: used('bankCode', data.bankCode.trim().toUpperCase()),
+    upiId: used('upiId', data.upiId.trim()),
+    bankName: data.bankName.trim(),
+    branchName: data.branchName.trim() || null,
+    swiftCode: data.swiftCode.trim().toUpperCase() || null,
+  };
 }
 
 export const partyBankAccountSchema = z
   .object({
     accountName: z.string({ error: 'Account holder is required' }).min(1, 'Account holder is required').max(255),
     countryCode: z.string({ error: 'Select the bank country' }).length(2, 'Select the bank country'),
-    currencyCode: zodCurrencyCode().optional(),
+    currencyCode: zodCurrencyCode('Select the account currency'),
     accountNumber: z.string().max(50),
     iban: z.string().max(42),
     bankCode: z.string().max(20),
@@ -38,54 +57,39 @@ export const partyBankAccountSchema = z
     isPrimary: z.boolean(),
     isActive: z.boolean(),
   })
-  .superRefine((data, ctx) => {
-    const iban = compactIban(data.iban);
-    if (!data.accountNumber.trim() && !iban) {
-      ctx.addIssue({ code: 'custom', path: ['accountNumber'], message: 'Enter an account number or an IBAN' });
-    }
-    if (iban && !IBAN_PATTERN.test(iban)) {
-      ctx.addIssue({ code: 'custom', path: ['iban'], message: 'Enter a valid IBAN' });
-    } else if (iban && data.countryCode && !iban.startsWith(data.countryCode)) {
-      ctx.addIssue({ code: 'custom', path: ['iban'], message: `Use an IBAN from ${data.countryCode}` });
-    }
-    if (data.swiftCode && !SWIFT_PATTERN.test(data.swiftCode.trim().toUpperCase())) {
-      ctx.addIssue({ code: 'custom', path: ['swiftCode'], message: 'Enter an 8 or 11 character SWIFT / BIC code' });
-    }
-    if (data.countryCode === 'IN' && data.bankCode && !IFSC_PATTERN.test(data.bankCode.trim().toUpperCase())) {
-      ctx.addIssue({ code: 'custom', path: ['bankCode'], message: 'Enter an 11 character IFSC code' });
-    }
-  });
+  .superRefine(
+    (data, ctx) => {
+      for (const gap of bankAccountGaps(bankAccountDetails(data))) {
+        ctx.addIssue({ code: 'custom', path: [gap.field], message: gap.message });
+      }
+    },
+    { when: ({ issues }) => !issues.some((issue) => CROSS_CHECKED_FIELDS.includes(String(issue.path?.[0]))) },
+  );
 
 export type PartyBankAccountFormData = z.infer<typeof partyBankAccountSchema>;
 
 export interface PartyBankAccountPayload {
   accountName: string;
   countryCode: string;
-  currencyCode: CurrencyCode | null;
-  accountNumber: string | null;
+  currencyCode: CurrencyCode;
+  accountNumber: string;
   iban: string | null;
   bankCode: string | null;
   swiftCode: string | null;
-  bankName: string | null;
+  bankName: string;
   branchName: string | null;
   upiId: string | null;
   isPrimary: boolean;
   isActive: boolean;
 }
 
-// The form's values as the API takes them — empty text as null, IBAN without spaces, codes upper-case
+// The form's values as the API takes them: only the account fields the bank country uses, empty text as null, account
+// number and IBAN without spaces, codes upper-case
 export function toPartyBankAccountPayload(data: PartyBankAccountFormData): PartyBankAccountPayload {
   return {
+    ...bankAccountDetails(data),
     accountName: data.accountName,
-    countryCode: data.countryCode,
-    currencyCode: data.currencyCode ?? null,
-    accountNumber: data.accountNumber.trim() || null,
-    iban: compactIban(data.iban) || null,
-    bankCode: data.bankCode.trim().toUpperCase() || null,
-    swiftCode: data.swiftCode.trim().toUpperCase() || null,
-    bankName: data.bankName.trim() || null,
-    branchName: data.branchName.trim() || null,
-    upiId: data.upiId.trim() || null,
+    currencyCode: data.currencyCode,
     isPrimary: data.isPrimary,
     isActive: data.isActive,
   };
@@ -96,12 +100,12 @@ export interface PartyBankAccountRow {
   partyId: string;
   accountName: string;
   countryCode: string;
-  currencyCode: CurrencyCode | null;
-  accountNumber: string | null;
+  currencyCode: CurrencyCode;
+  accountNumber: string;
   iban: string | null;
   bankCode: string | null;
   swiftCode: string | null;
-  bankName: string | null;
+  bankName: string;
   branchName: string | null;
   upiId: string | null;
   isPrimary: boolean;

@@ -3,10 +3,11 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { type NewPartyBankAccount, partyBankAccounts } from '@/db/schema';
+import { assertBankAccountDetails } from '../bank-account-rules';
 import { PartyBankAccountDto } from '../dto/entity/party-bank-account.dto';
 import type { PartyBankAccountFieldsDto } from '../dto/request/party-bank-account-fields.dto';
 import { PartyBankAccountsDomainRepository } from '../repositories/party-bank-accounts.repository';
@@ -124,28 +125,21 @@ export class PartyBankAccountsDomainService {
     return { success: true, message: 'Bank account removed successfully.' };
   }
 
-  // Normalizes the account fields — IBAN without spaces, IBAN and SWIFT upper-case — and checks the IBAN is the bank country's
+  // Normalizes the account fields — account number and IBAN without spaces, upper-case like the bank code and SWIFT — and checks the account
+  // details fit the bank country
   private toFields(data: PartyBankAccountFieldsDto): Omit<NewPartyBankAccount, 'partyId' | 'isPrimary' | 'isActive'> {
-    const iban = data.iban ? data.iban.replace(/\s+/g, '').toUpperCase() : null;
-    if (iban && !iban.startsWith(data.countryCode)) {
-      throw new BadRequestException({
-        label: 'IBAN Country Mismatch',
-        detail: `The IBAN belongs to ${iban.slice(0, 2)}, not the bank country ${data.countryCode}.`,
-        errors: [{ field: 'iban', message: `Use an IBAN from ${data.countryCode}` }],
-      });
-    }
-    return {
-      accountName: data.accountName,
+    const details = {
       countryCode: data.countryCode,
-      currencyCode: data.currencyCode ?? null,
-      accountNumber: data.accountNumber ?? null,
-      iban,
-      bankCode: data.bankCode ?? null,
-      swiftCode: data.swiftCode ? data.swiftCode.toUpperCase() : null,
-      bankName: data.bankName ?? null,
-      branchName: data.branchName ?? null,
+      accountNumber: data.accountNumber.replace(/\s+/g, '').toUpperCase(),
+      iban: data.iban ? data.iban.replace(/\s+/g, '').toUpperCase() : null,
+      bankCode: data.bankCode ? data.bankCode.toUpperCase() : null,
       upiId: data.upiId ?? null,
+      bankName: data.bankName,
+      branchName: data.branchName ?? null,
+      swiftCode: data.swiftCode ? data.swiftCode.toUpperCase() : null,
     };
+    assertBankAccountDetails(details);
+    return { ...details, accountName: data.accountName, currencyCode: data.currencyCode };
   }
 
   // Throws when the party already has another account with this number or IBAN

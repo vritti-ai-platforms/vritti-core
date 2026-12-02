@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { useOrgCountryCode, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -25,10 +26,14 @@ export const AddBankAccountDialog: React.FC<AddBankAccountDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  const orgCountryCode = useOrgCountryCode();
+  const orgCurrency = useWorkspaceCurrency();
   const form = useForm<PartyBankAccountFormData>({
     resolver: zodResolver(partyBankAccountSchema),
     defaultValues: {
       accountName: '',
+      countryCode: orgCountryCode,
+      currencyCode: orgCurrency,
       accountNumber: '',
       iban: '',
       bankCode: '',
