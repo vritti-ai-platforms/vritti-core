@@ -111,9 +111,7 @@ export class OrgSuppliersGatewayService {
 
   // Gives one of the supplier company's contacts the Ordering function
   addOrderContact(supplierId: string, dto: AddSupplierOrderContactDto): Promise<SuccessResponseDto> {
-    this.logger.log(
-      `org.suppliers.orderContacts.add — supplierId: ${supplierId}, relationshipId: ${dto.relationshipId}`,
-    );
+    this.logger.log(`org.suppliers.orderContacts.add — supplierId: ${supplierId}, personId: ${dto.personId}`);
     return this.nats.send('commerce', 'org.suppliers.orderContacts.add', { supplierId, ...dto });
   }
 

@@ -94,10 +94,13 @@ export type PersonSelectSource = 'id' | 'displayName';
 
 export type PersonSelectSort = 'displayName';
 
-// The people select's modes, matching the server's: notSupplier leaves out those that already have a supplier record
+// The people select's modes, matching the server's: notSupplier leaves out those that already have a supplier record,
+// contactOf lists a company's active contacts and notContactOf the people not yet linked to it
 export const PersonPickerModeValues = {
   PLAIN: 'plain',
   NOT_SUPPLIER: 'notSupplier',
+  CONTACT_OF: 'contactOf',
+  NOT_CONTACT_OF: 'notContactOf',
 } as const;
 
 export type PersonPickerMode = (typeof PersonPickerModeValues)[keyof typeof PersonPickerModeValues];

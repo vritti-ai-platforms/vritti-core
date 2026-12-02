@@ -207,7 +207,6 @@ const PICKERS = {
   uom: selectResolveKey('commerce-api/select-api/uom'),
   partyTaxRegistrations: selectResolveKey('commerce-api/select-api/party-tax-registrations'),
   partyBankAccounts: selectResolveKey('commerce-api/select-api/party-bank-accounts'),
-  partyContacts: selectResolveKey('commerce-api/select-api/party-contacts'),
   partyCommunications: selectResolveKey('commerce-api/select-api/party-communications'),
   sites: selectResolveKey('select-api/sites'),
   apps: selectResolveKey('select-api/apps'),
@@ -614,7 +613,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.receivableInboundDeliveries,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
-    PICKERS.partyContacts,
   ],
   [Tables.partyAddresses]: [COMPANIES_KEY, PEOPLE_KEY],
   [Tables.partyBankAccounts]: [
@@ -640,7 +638,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
     PEOPLE_KEY,
-    PICKERS.partyContacts,
     PICKERS.partyCommunications,
   ],
   [Tables.partyIdentifiers]: [ORG_SUPPLIERS_KEY, LE_SUPPLIERS_KEY, PO_SUPPLIERS_KEY, COMPANIES_KEY, PEOPLE_KEY],
@@ -651,7 +648,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
     PEOPLE_KEY,
-    PICKERS.partyContacts,
+    PICKERS.people,
   ],
   [Tables.partySocialProfiles]: [COMPANIES_KEY, PEOPLE_KEY],
   [Tables.partyTaxRegistrations]: [

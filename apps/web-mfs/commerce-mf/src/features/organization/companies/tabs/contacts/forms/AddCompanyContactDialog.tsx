@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import { FunctionsEditor } from '@/components/party/forms/FunctionsEditor';
 import { useAddCompanyContact } from '@/hooks/organization/companies';
 import { type AddCompanyContactFormData, addCompanyContactSchema, CONTACT_FUNCTION_OPTIONS } from '@/schemas/companies';
+import { PersonPickerModeValues } from '@/schemas/people';
 import { PersonSelector } from '@/selectors/person';
 
 interface AddCompanyContactDialogProps {
@@ -41,7 +42,7 @@ export const AddCompanyContactDialog: React.FC<AddCompanyContactDialogProps> = (
     >
       <div className="flex flex-col gap-6">
         <FormSection title="Person" contentClassName="grid grid-cols-1 gap-4">
-          <PersonSelector name="personId" />
+          <PersonSelector name="personId" mode={PersonPickerModeValues.NOT_CONTACT_OF} companyId={companyId} />
         </FormSection>
         <FormSection title="Role" contentClassName="grid grid-cols-1 gap-4">
           <TextField name="jobTitle" label="Job Title" placeholder="e.g. Procurement Manager" />

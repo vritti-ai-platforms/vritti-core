@@ -14,9 +14,7 @@ export class OrgSupplierOrderContactsController {
   // Makes one of the supplier company's contacts handle its ordering
   @MessagePattern({ cmd: 'org.suppliers.orderContacts.add' })
   add(@Payload() dto: AddSupplierOrderContactDto): Promise<SuccessResponseDto> {
-    this.logger.log(
-      `org.suppliers.orderContacts.add — supplierId: ${dto.supplierId}, relationshipId: ${dto.relationshipId}`,
-    );
+    this.logger.log(`org.suppliers.orderContacts.add — supplierId: ${dto.supplierId}, personId: ${dto.personId}`);
     return this.service.add(dto);
   }
 

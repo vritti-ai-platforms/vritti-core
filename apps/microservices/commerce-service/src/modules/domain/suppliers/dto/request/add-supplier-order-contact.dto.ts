@@ -5,5 +5,5 @@ export class AddSupplierOrderContactDto {
   supplierId: string;
 
   @IsUUID('7')
-  relationshipId: string;
+  personId: string;
 }

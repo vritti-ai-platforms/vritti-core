@@ -49088,11 +49088,13 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto.",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto, contactOf → ContactOfPeopleSelectQueryDto, notContactOf → NotContactOfPeopleSelectQueryDto.",
             "schema": {
               "enum": [
                 "plain",
-                "notSupplier"
+                "notSupplier",
+                "contactOf",
+                "notContactOf"
               ],
               "type": "string"
             }
@@ -49656,190 +49658,6 @@
               "type": "string",
               "enum": [
                 "ORDERING"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Select"
-        ]
-      }
-    },
-    "/commerce-api/select-api/party-contacts": {
-      "get": {
-        "operationId": "SelectApiController_selectPartyContacts",
-        "parameters": [
-          {
-            "name": "search",
-            "required": false,
-            "in": "query",
-            "description": "Search term to filter by label",
-            "schema": {
-              "example": "united",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Maximum number of results",
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "withTotalCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "offset",
-            "required": false,
-            "in": "query",
-            "description": "Number of results to skip",
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "values",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated values to fetch specific options",
-            "schema": {
-              "example": "1,2,3",
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeIds",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated IDs to exclude from results (already selected)",
-            "schema": {
-              "example": "5,10",
-              "type": "string"
-            }
-          },
-          {
-            "name": "valueKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option value; the select's default when left out",
-            "schema": {
-              "example": "id",
-              "type": "string"
-            }
-          },
-          {
-            "name": "labelKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option label; the select's default when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "descriptionKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option description",
-            "schema": {
-              "example": "description",
-              "type": "string"
-            }
-          },
-          {
-            "name": "additionalKeys",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
-            "schema": {
-              "example": "locationName,availableQuantity",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupIdKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the grouping the select allows",
-            "schema": {
-              "example": "regionId",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderByKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of a sort the select allows; the select's default sort when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderDirection",
-            "required": false,
-            "in": "query",
-            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
-            "schema": {
-              "example": "asc",
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
-          },
-          {
-            "name": "partyId",
-            "required": true,
-            "in": "query",
-            "description": "The party whose records to fetch options for",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "function",
-            "required": false,
-            "in": "query",
-            "description": "Filter contacts by assigned function",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "REGISTERED",
-                "BILLING",
-                "SHIPPING",
-                "ORDERING",
-                "ORDER",
-                "ACCOUNTS",
-                "LOGISTICS",
-                "ESCALATION"
               ]
             }
           }
@@ -81629,13 +81447,13 @@
       "AddSupplierOrderContactDto": {
         "type": "object",
         "properties": {
-          "relationshipId": {
+          "personId": {
             "type": "string",
-            "description": "One of the supplier company's active contacts (party relationship ID)"
+            "description": "A person who is one of the supplier company's active contacts (PERSON party ID)"
           }
         },
         "required": [
-          "relationshipId"
+          "personId"
         ]
       },
       "UpdateSupplierDto": {
@@ -85691,6 +85509,188 @@
         },
         "required": [
           "mode"
+        ]
+      },
+      "ContactOfPeopleSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "contactOf"
+            ],
+            "description": "Only the company's active contacts"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "Company (COMPANY party) ID"
+          }
+        },
+        "required": [
+          "mode",
+          "companyId"
+        ]
+      },
+      "NotContactOfPeopleSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "notContactOf"
+            ],
+            "description": "Only people not yet linked to the company"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "Company (COMPANY party) ID"
+          }
+        },
+        "required": [
+          "mode",
+          "companyId"
         ]
       },
       "UomSelectQueryDto": {
