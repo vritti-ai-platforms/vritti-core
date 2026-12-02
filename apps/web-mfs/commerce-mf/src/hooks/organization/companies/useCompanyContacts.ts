@@ -6,41 +6,41 @@ import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type {
-  AddCompanyPersonPayload,
-  CompanyPeopleTableResponse,
-  CompanyPersonRow,
-  UpdateCompanyPersonPayload,
+  AddCompanyContactPayload,
+  CompanyContactRow,
+  CompanyContactsTableResponse,
+  UpdateCompanyContactPayload,
 } from '@/schemas/companies';
 import {
-  addCompanyPerson,
-  getCompanyPeople,
-  removeCompanyPerson,
-  updateCompanyPerson,
+  addCompanyContact,
+  getCompanyContacts,
+  removeCompanyContact,
+  updateCompanyContact,
 } from '@/services/organization/companies.service';
-import { COMPANY_PEOPLE_TABLE_KEY } from './keys';
+import { COMPANY_CONTACTS_TABLE_KEY } from './keys';
 
-// Fetches a company's linked people; self-gates on the people view permission
-export function useCompanyPeopleTable(
+// Fetches a company's contacts; self-gates on the contacts view permission
+export function useCompanyContactsTable(
   companyId: string,
-  options?: Omit<UseQueryOptions<CompanyPeopleTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
+  options?: Omit<UseQueryOptions<CompanyContactsTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(ORG_COMPANIES.people.view);
-  return useQuery<CompanyPeopleTableResponse, AxiosError>({
-    queryKey: COMPANY_PEOPLE_TABLE_KEY(companyId),
-    queryFn: () => getCompanyPeople(companyId),
+  const { available } = usePermission(ORG_COMPANIES.contacts.view);
+  return useQuery<CompanyContactsTableResponse, AxiosError>({
+    queryKey: COMPANY_CONTACTS_TABLE_KEY(companyId),
+    queryFn: () => getCompanyContacts(companyId),
     ...options,
     enabled: !!companyId && available && (options?.enabled ?? true),
   });
 }
 
-export function useAddCompanyPerson(
+export function useAddCompanyContact(
   companyId: string,
-  options?: Omit<UseMutationOptions<CompanyPersonRow, AxiosError, AddCompanyPersonPayload>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<CompanyContactRow, AxiosError, AddCompanyContactPayload>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<CompanyPersonRow, AxiosError, AddCompanyPersonPayload>({
+  return useMutation<CompanyContactRow, AxiosError, AddCompanyContactPayload>({
     ...options,
-    mutationFn: (data) => addCompanyPerson({ companyId, data }),
+    mutationFn: (data) => addCompanyContact({ companyId, data }),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.partyRelationships, Tables.partyFunctions]);
       options?.onSuccess?.(...args);
@@ -49,18 +49,18 @@ export function useAddCompanyPerson(
 }
 
 interface UpdateCompanyPersonVars {
-  companyPersonId: string;
-  data: UpdateCompanyPersonPayload;
+  companyContactId: string;
+  data: UpdateCompanyContactPayload;
 }
 
-export function useUpdateCompanyPerson(
+export function useUpdateCompanyContact(
   companyId: string,
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, UpdateCompanyPersonVars>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
   return useMutation<SuccessResponse, AxiosError, UpdateCompanyPersonVars>({
     ...options,
-    mutationFn: ({ companyPersonId, data }) => updateCompanyPerson({ companyId, companyPersonId, data }),
+    mutationFn: ({ companyContactId, data }) => updateCompanyContact({ companyId, companyContactId, data }),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.partyRelationships, Tables.partyFunctions]);
       options?.onSuccess?.(...args);
@@ -68,14 +68,14 @@ export function useUpdateCompanyPerson(
   });
 }
 
-export function useRemoveCompanyPerson(
+export function useRemoveCompanyContact(
   companyId: string,
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
   return useMutation<SuccessResponse, AxiosError, string>({
     ...options,
-    mutationFn: (companyPersonId) => removeCompanyPerson({ companyId, companyPersonId }),
+    mutationFn: (companyContactId) => removeCompanyContact({ companyId, companyContactId }),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.partyRelationships, Tables.partyFunctions, Tables.supplierEnrollments]);
       options?.onSuccess?.(...args);

@@ -4,7 +4,6 @@ import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { Select } from '@vritti/quantum-ui/Select';
-import { Switch } from '@vritti/quantum-ui/Switch';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -30,7 +29,6 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
       phone: '',
       identifierType: undefined,
       identifierValue: '',
-      isActive: true,
       line1: '',
       line2: '',
       city: '',
@@ -56,7 +54,6 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
         countryCode: data.countryCode,
         identifierType: data.identifierValue ? data.identifierType || undefined : undefined,
         identifierValue: data.identifierValue || undefined,
-        isActive: data.isActive,
         address:
           data.line1 && data.addressCountryCode
             ? {
@@ -80,7 +77,6 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
             description="Where the person is based"
             clearable={false}
           />
-          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
         </FormSection>
         <FormSection title="Contact">
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />

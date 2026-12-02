@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { type PartyFunctionType, PartyFunctionTypeValues, type PartyRelationship } from '@/db/schema';
 import type { PartyFunctionAssignmentInput } from '../dto/request/party-function-assignment-input.dto';
 import { PartyFunctionsDomainRepository } from '../repositories/party-functions.repository';
@@ -31,6 +31,36 @@ export class PartyFunctionsDomainService {
   private readonly logger = new Logger(PartyFunctionsDomainService.name);
 
   constructor(private readonly repository: PartyFunctionsDomainRepository) {}
+
+  // Gives a contact one more function and leaves its others; the contact becomes the function's primary holder when the
+  // party has none
+  async addRelationshipFunction(
+    partyId: string,
+    relationshipId: string,
+    functionCode: PartyFunctionType,
+  ): Promise<void> {
+    if (!CONTACT_FUNCTIONS.has(functionCode)) {
+      throw new BadRequestException({
+        label: 'Invalid Function',
+        detail: `"${functionCode}" cannot be assigned to a contact.`,
+        errors: [{ field: 'function', message: 'Function not valid for a contact' }],
+      });
+    }
+    if (await this.repository.relationshipHasFunction(relationshipId, functionCode)) {
+      throw new ConflictException({
+        label: 'Function Already Held',
+        detail: 'This contact already handles that function.',
+      });
+    }
+    const primary = await this.repository.findPrimaryRelationship(partyId, functionCode);
+    await this.repository.create({
+      partyId,
+      function: functionCode,
+      partyRelationshipId: relationshipId,
+      isPrimary: !primary,
+    });
+    this.logger.log(`Added ${functionCode} to relationship ${relationshipId} of party ${partyId}`);
+  }
 
   // Upserts the function rows of one address, relationship or communication: inserts new, deletes removed, and
   // applies single-primary-per-function via clear-then-set (communication functions are never primary)

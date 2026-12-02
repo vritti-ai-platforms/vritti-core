@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
-  IsBoolean,
   IsEmail,
   IsISO31661Alpha2,
   IsOptional,
@@ -61,9 +60,4 @@ export class UpdateCompanyDto {
   @IsISO31661Alpha2()
   @IsUppercase()
   countryCode?: string;
-
-  @ApiPropertyOptional({ description: 'Whether the company is selectable' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

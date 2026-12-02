@@ -1,4 +1,13 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
+import type {
+  AddressesBinding,
+  BankAccountsBinding,
+  CommunicationsBinding,
+  IdentifiersBinding,
+  LicensesBinding,
+  RegistrationsBinding,
+  SocialProfilesBinding,
+} from '@/components/party/bindings';
 import {
   COMPANY_ADDRESSES_TABLE_KEY,
   COMPANY_BANK_ACCOUNTS_TABLE_KEY,
@@ -38,15 +47,6 @@ import {
   useUpdateCompanySocialProfile,
 } from '@/hooks/organization/companies';
 import { COMPANY_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
-import type {
-  AddressesBinding,
-  BankAccountsBinding,
-  CommunicationsBinding,
-  IdentifiersBinding,
-  LicensesBinding,
-  RegistrationsBinding,
-  SocialProfilesBinding,
-} from '../party/bindings';
 
 export const companyBindings: {
   identifiers: IdentifiersBinding;

@@ -19,7 +19,4 @@ export class Person {
 
   @Field(() => String, { nullable: true })
   phone?: string | null;
-
-  @Field(() => Boolean)
-  isActive: boolean;
 }

@@ -1,5 +1,4 @@
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -10,14 +9,14 @@ import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AddressesTab } from '@/components/party/tabs/addresses/AddressesTab';
+import { BankAccountsTab } from '@/components/party/tabs/bank-accounts/BankAccountsTab';
+import { CommunicationsTab } from '@/components/party/tabs/communications/CommunicationsTab';
+import { IdentifiersTab } from '@/components/party/tabs/identifiers/IdentifiersTab';
+import { LicensesTab } from '@/components/party/tabs/licenses/LicensesTab';
+import { RegistrationsTab } from '@/components/party/tabs/registrations/RegistrationsTab';
+import { SocialProfilesTab } from '@/components/party/tabs/social-profiles/SocialProfilesTab';
 import { useDeletePerson, usePersonById, usePersonCounts } from '@/hooks/organization/people';
-import { AddressesTab } from '../party/tabs/addresses/AddressesTab';
-import { BankAccountsTab } from '../party/tabs/bank-accounts/BankAccountsTab';
-import { CommunicationsTab } from '../party/tabs/communications/CommunicationsTab';
-import { IdentifiersTab } from '../party/tabs/identifiers/IdentifiersTab';
-import { LicensesTab } from '../party/tabs/licenses/LicensesTab';
-import { RegistrationsTab } from '../party/tabs/registrations/RegistrationsTab';
-import { SocialProfilesTab } from '../party/tabs/social-profiles/SocialProfilesTab';
 import { EditPersonDialog } from './forms/EditPersonDialog';
 import { personBindings } from './party-bindings';
 import { CompaniesTab } from './tabs/CompaniesTab';
@@ -41,9 +40,6 @@ export const PersonDetailPage = () => {
           counts
             ? `${pluralize('company', counts.companyCount, true)} · ${counts.identifierCount} identity ${pluralize('document', counts.identifierCount)}`
             : undefined
-        }
-        titleSlot={
-          <Badge variant={person.isActive ? 'success' : 'outline'}>{person.isActive ? 'Active' : 'Inactive'}</Badge>
         }
         actions={
           <Button

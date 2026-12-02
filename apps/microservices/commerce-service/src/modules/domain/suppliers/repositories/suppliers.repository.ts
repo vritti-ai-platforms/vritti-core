@@ -1,18 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, exists, getColumns, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, exists, getColumns, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   hasSupplierItem,
   type PartyIdentifierType,
-  type PartyLicense,
-  type PartyTaxRegistration,
   type PartyType,
   parties,
   partyIdentifiers,
-  partyLicenses,
   partyRelationships,
   partyTaxRegistrations,
   paymentTermNames,
@@ -27,7 +24,7 @@ import {
   supplierSoldUoms,
   suppliers,
   TaxIdIdentifierTypes,
-  taxJurisdictions,
+  TaxRegistrationTypeValues,
 } from '@/db/schema';
 
 // One field of the party's tax ID — the primary active identifier of a tax-ID type — or null when it has none on record
@@ -40,8 +37,6 @@ const partyTaxIdField = <T>(column: AnyPgColumn) =>
     ORDER BY ${partyIdentifiers.isPrimary} DESC, ${partyIdentifiers.createdAt} ASC
     LIMIT 1
   )`;
-
-export type SupplierRegistrationRow = PartyTaxRegistration & { jurisdictionName: string | null };
 
 export type SupplierSelectFilters = {
   activeOnly?: boolean;
@@ -57,8 +52,7 @@ export type SupplierDetailRow = SupplierWithParty & {
   partyType: PartyType;
   partyTaxId: string | null;
   partyTaxIdType: PartyIdentifierType | null;
-  registrations: SupplierRegistrationRow[];
-  licenses: PartyLicense[];
+  hasSalesTaxRegistration: boolean;
   purchasingOrgCount: number;
   legalEntityCount: number;
   itemCount: number;
@@ -224,7 +218,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return result[0];
   }
 
-  // Loads a supplier with party name, the party's registrations (with their jurisdiction) and licenses, and its enrollment and item counts
+  // Loads a supplier with its party's name, type and tax ID, whether the party holds an active GSTIN or VAT registration,
+  // and its purchasing org, legal entity and item counts
   async findDetail(id: string): Promise<SupplierDetailRow | undefined> {
     const [row] = await this.db
       .select({
@@ -233,6 +228,21 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         partyType: parties.partyType,
         partyTaxId: partyTaxIdField<string>(partyIdentifiers.idValue),
         partyTaxIdType: partyTaxIdField<PartyIdentifierType>(partyIdentifiers.idType),
+        hasSalesTaxRegistration: sql<boolean>`${exists(
+          this.db
+            .select({ one: sql`1` })
+            .from(partyTaxRegistrations)
+            .where(
+              and(
+                eq(partyTaxRegistrations.partyId, suppliers.partyId),
+                eq(partyTaxRegistrations.isActive, true),
+                inArray(partyTaxRegistrations.registrationType, [
+                  TaxRegistrationTypeValues.GSTIN,
+                  TaxRegistrationTypeValues.VAT,
+                ]),
+              ),
+            ),
+        )}`,
         purchasingOrgCount: this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.supplierId, suppliers.id)),
         legalEntityCount: this.db.$count(supplierLegalEntities, eq(supplierLegalEntities.supplierId, suppliers.id)),
         itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, suppliers.id)),
@@ -241,28 +251,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
       .where(eq(suppliers.id, id))
       .limit(1);
-    if (!row) return undefined;
-
-    const supplier = row as Omit<SupplierDetailRow, 'registrations' | 'licenses'>;
-    const [registrations, licenses] = await Promise.all([
-      this.db
-        .select({ ...getColumns(partyTaxRegistrations), jurisdictionName: taxJurisdictions.name })
-        .from(partyTaxRegistrations)
-        .leftJoin(taxJurisdictions, eq(taxJurisdictions.id, partyTaxRegistrations.jurisdictionId))
-        .where(eq(partyTaxRegistrations.partyId, supplier.partyId))
-        .orderBy(desc(partyTaxRegistrations.isPrimary), asc(partyTaxRegistrations.createdAt)),
-      this.db
-        .select()
-        .from(partyLicenses)
-        .where(eq(partyLicenses.partyId, supplier.partyId))
-        .orderBy(asc(partyLicenses.createdAt)),
-    ]);
-
-    return {
-      ...supplier,
-      registrations,
-      licenses: licenses as PartyLicense[],
-    };
+    return row;
   }
 
   // Counts a supplier's items, its party's people and the purchasing orgs and legal entities it is extended to, throwing

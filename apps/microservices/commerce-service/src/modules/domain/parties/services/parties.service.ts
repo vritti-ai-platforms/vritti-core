@@ -37,7 +37,6 @@ export interface CreatePartyInput {
   displayName?: string | null;
   email?: string | null;
   phone?: string | null;
-  isActive: boolean;
   legalName?: string | null;
   countryCode: string;
   website?: string | null;
@@ -49,7 +48,6 @@ export interface UpdatePartyInput {
   displayName?: string;
   email?: string | null;
   phone?: string | null;
-  isActive?: boolean;
   legalName?: string | null;
   countryCode?: string;
   website?: string | null;
@@ -72,7 +70,6 @@ export class PartiesDomainService {
     displayName: { column: parties.displayName, type: 'string' },
     email: { column: emailComm.value, type: 'string' },
     phone: { column: phoneComm.value, type: 'string' },
-    isActive: { column: parties.isActive, type: 'boolean' },
   };
 
   private static readonly REGISTRATION_FIELD_MAP: FieldMap = {
@@ -400,7 +397,6 @@ export class PartiesDomainService {
       const entity = await this.repository.create({
         partyType: data.partyType,
         displayName,
-        isActive: data.isActive,
         legalName: data.legalName,
         countryCode: data.countryCode,
         firstName: data.firstName,

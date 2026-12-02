@@ -1,5 +1,6 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { CompanyContactRow } from '@/schemas/companies';
 import type {
   CreatedSupplierLegalEntity,
   CreateOrgSupplierLegalEntityVars,
@@ -12,6 +13,7 @@ import type {
 } from '@/schemas/supplier-purchasing-orgs';
 import type {
   AddSupplierItemPayload,
+  AddSupplierOrderContactVars,
   BulkSetSupplierActiveVars,
   BulkSetSupplierItemDefaultLeadTimePayload,
   BulkSetSupplierItemMinOrderPayload,
@@ -38,9 +40,14 @@ export function getSuppliersTable(): Promise<SuppliersTableResponse> {
   return axios.get<SuppliersTableResponse>(`${BASE}/table`).then((r) => r.data);
 }
 
-// Fetches a supplier with its party, registrations, licenses and extension counts
+// Fetches a supplier with its party, whether it holds a sales-tax registration, and its extension counts
 export function getSupplier(id: string): Promise<SupplierDetail> {
   return axios.get<SupplierDetail>(`${BASE}/${id}`).then((r) => r.data);
+}
+
+// Fetches the supplier company's contacts who take its orders, the primary one first
+export function getSupplierOrderContacts(supplierId: string): Promise<CompanyContactRow[]> {
+  return axios.get<CompanyContactRow[]>(`${BASE}/${supplierId}/order-contacts`).then((r) => r.data);
 }
 
 // Fetches how many items, people, purchasing orgs and legal entities a supplier has, one per tab
@@ -51,6 +58,14 @@ export function getSupplierCounts(id: string): Promise<SupplierCounts> {
 // Creates a supplier of the organization
 export function createSupplier(data: CreateSupplierPayload): Promise<CreateResponse<CreatedSupplier>> {
   return axios.post<CreateResponse<CreatedSupplier>>(BASE, data).then((r) => r.data);
+}
+
+// Gives one of the supplier company's contacts the Ordering function
+export function addSupplierOrderContact({
+  supplierId,
+  relationshipId,
+}: AddSupplierOrderContactVars): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${supplierId}/order-contacts`, { relationshipId }).then((r) => r.data);
 }
 
 // Extends a supplier to a purchasing organization of the org with its buying terms there

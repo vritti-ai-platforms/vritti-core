@@ -26,10 +26,10 @@ import type { CreateCompanyLicenseDto } from '@commerce/party-licenses/dto/reque
 import type { UpdateCompanyLicenseDto } from '@commerce/party-licenses/dto/request/update-company-license.dto';
 import type { PartyLicenseResponseDto } from '@commerce/party-licenses/dto/response/party-license-response.dto';
 import type { PartyLicenseTableResponseDto } from '@commerce/party-licenses/dto/response/party-license-table-response.dto';
-import type { AddCompanyPersonDto } from '@commerce/party-relationships/dto/request/add-company-person.dto';
-import type { UpdateCompanyPersonDto } from '@commerce/party-relationships/dto/request/update-company-person.dto';
-import type { CompanyPersonResponseDto } from '@commerce/party-relationships/dto/response/company-person-response.dto';
-import type { CompanyPersonTableResponseDto } from '@commerce/party-relationships/dto/response/company-person-table-response.dto';
+import type { AddCompanyContactDto } from '@commerce/party-relationships/dto/request/add-company-contact.dto';
+import type { UpdateCompanyContactDto } from '@commerce/party-relationships/dto/request/update-company-contact.dto';
+import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
+import type { CompanyContactTableResponseDto } from '@commerce/party-relationships/dto/response/company-contact-table-response.dto';
 import type { CreateCompanySocialProfileDto } from '@commerce/party-social-profiles/dto/request/create-company-social-profile.dto';
 import type { UpdateCompanySocialProfileDto } from '@commerce/party-social-profiles/dto/request/update-company-social-profile.dto';
 import type { PartySocialProfileResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-response.dto';
@@ -54,10 +54,10 @@ export class CompaniesGatewayService {
     return this.nats.send('commerce', 'org.companies.create', dto);
   }
 
-  // Links a person to a company
-  addPerson(companyId: string, dto: AddCompanyPersonDto): Promise<CreateResponseDto<CompanyPersonResponseDto>> {
-    this.logger.log(`org.companies.people.add — companyId: ${companyId}, childPartyId: ${dto.childPartyId}`);
-    return this.nats.send('commerce', 'org.companies.people.add', { companyId, ...dto });
+  // Links a person to a company as a contact
+  addContact(companyId: string, dto: AddCompanyContactDto): Promise<CreateResponseDto<CompanyContactResponseDto>> {
+    this.logger.log(`org.companies.contacts.add — companyId: ${companyId}, childPartyId: ${dto.childPartyId}`);
+    return this.nats.send('commerce', 'org.companies.contacts.add', { companyId, ...dto });
   }
 
   // Creates a tax registration for a company
@@ -123,10 +123,10 @@ export class CompaniesGatewayService {
     return this.nats.send('commerce', 'org.companies.update', { id, ...dto });
   }
 
-  // Updates a company-person relationship
-  updatePerson(relationshipId: string, dto: UpdateCompanyPersonDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.companies.people.update — id: ${relationshipId}`);
-    return this.nats.send('commerce', 'org.companies.people.update', { id: relationshipId, ...dto });
+  // Updates a company contact
+  updateContact(relationshipId: string, dto: UpdateCompanyContactDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.companies.contacts.update — id: ${relationshipId}`);
+    return this.nats.send('commerce', 'org.companies.contacts.update', { id: relationshipId, ...dto });
   }
 
   // Updates a company tax registration by ID
@@ -196,17 +196,17 @@ export class CompaniesGatewayService {
     return { result, count, state, activeViewId };
   }
 
-  // Returns the linked people (person relationships) of a company for the data table
-  async listPeople(companyId: string, userId: string): Promise<CompanyPersonTableResponseDto> {
-    this.logger.log(`org.companies.people.table — companyId: ${companyId}`);
+  // Returns a company's contacts for the data table
+  async listContacts(companyId: string, userId: string): Promise<CompanyContactTableResponseDto> {
+    this.logger.log(`org.companies.contacts.table — companyId: ${companyId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-org-company-${companyId}-people`,
+      `commerce-org-company-${companyId}-contacts`,
     );
 
-    const { result, count } = await this.nats.send<{ result: CompanyPersonResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: CompanyContactResponseDto[]; count: number }>(
       'commerce',
-      'org.companies.people.table',
+      'org.companies.contacts.table',
       { companyId, ...state },
     );
 
@@ -344,10 +344,10 @@ export class CompaniesGatewayService {
     return this.nats.send('commerce', 'org.companies.delete', { id });
   }
 
-  // Removes a company-person relationship
-  removePerson(relationshipId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`org.companies.people.remove — id: ${relationshipId}`);
-    return this.nats.send('commerce', 'org.companies.people.remove', { id: relationshipId });
+  // Removes a company contact
+  removeContact(relationshipId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.companies.contacts.remove — id: ${relationshipId}`);
+    return this.nats.send('commerce', 'org.companies.contacts.remove', { id: relationshipId });
   }
 
   // Deletes a company tax registration by ID

@@ -1,7 +1,6 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
-  IsBoolean,
   IsEmail,
   IsEnum,
   IsISO31661Alpha2,
@@ -53,9 +52,6 @@ export class CreatePersonDto {
   @IsString()
   @MaxLength(100)
   identifierValue?: string;
-
-  @IsBoolean()
-  isActive: boolean;
 
   @IsOptional()
   @ValidateNested()

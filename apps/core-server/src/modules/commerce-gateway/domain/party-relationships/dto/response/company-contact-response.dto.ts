@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PartyFunctionResponseDto } from '@/modules/commerce-gateway/_shared/dto/party-function-assignment.dto';
 
-export class CompanyPersonResponseDto {
+export class CompanyContactResponseDto {
   @ApiProperty({ description: 'Party relationship ID' })
   id: string;
 

@@ -2,7 +2,6 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
-import { Switch } from '@vritti/quantum-ui/Switch';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -27,7 +26,6 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
       phone: company.phone ?? '',
       website: company.website ?? '',
       countryCode: company.countryCode,
-      isActive: company.isActive,
       line1: company.primaryAddress?.line1 ?? '',
       line2: company.primaryAddress?.line2 ?? '',
       city: company.primaryAddress?.city ?? '',
@@ -53,7 +51,6 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
           phone: data.phone,
           website: data.website,
           countryCode: data.countryCode,
-          isActive: data.isActive,
           address:
             data.line1 && data.addressCountryCode
               ? {
@@ -78,7 +75,6 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
             description="Where the company is based"
             clearable={false}
           />
-          <Switch name="isActive" label="Active" description="Inactive companies are hidden from selection" />
         </FormSection>
         <FormSection title="Contact">
           <TextField name="email" label="Email" type="email" placeholder="e.g. contact@acme.com" />

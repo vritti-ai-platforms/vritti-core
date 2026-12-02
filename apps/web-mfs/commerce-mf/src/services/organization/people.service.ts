@@ -41,7 +41,6 @@ export interface CreatePersonPayload {
   countryCode: string;
   identifierType?: IdentifierType;
   identifierValue?: string;
-  isActive: boolean;
   address?: {
     line1: string;
     line2?: string;

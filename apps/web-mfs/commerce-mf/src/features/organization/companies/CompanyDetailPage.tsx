@@ -1,5 +1,4 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -9,18 +8,18 @@ import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Building2, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AddressesTab } from '@/components/party/tabs/addresses/AddressesTab';
+import { BankAccountsTab } from '@/components/party/tabs/bank-accounts/BankAccountsTab';
+import { CommunicationsTab } from '@/components/party/tabs/communications/CommunicationsTab';
+import { IdentifiersTab } from '@/components/party/tabs/identifiers/IdentifiersTab';
+import { LicensesTab } from '@/components/party/tabs/licenses/LicensesTab';
+import { RegistrationsTab } from '@/components/party/tabs/registrations/RegistrationsTab';
+import { SocialProfilesTab } from '@/components/party/tabs/social-profiles/SocialProfilesTab';
 import { useCompanyById, useCompanyCounts, useDeleteCompany } from '@/hooks/organization/companies';
-import { AddressesTab } from '../party/tabs/addresses/AddressesTab';
-import { BankAccountsTab } from '../party/tabs/bank-accounts/BankAccountsTab';
-import { CommunicationsTab } from '../party/tabs/communications/CommunicationsTab';
-import { IdentifiersTab } from '../party/tabs/identifiers/IdentifiersTab';
-import { LicensesTab } from '../party/tabs/licenses/LicensesTab';
-import { RegistrationsTab } from '../party/tabs/registrations/RegistrationsTab';
-import { SocialProfilesTab } from '../party/tabs/social-profiles/SocialProfilesTab';
 import { EditCompanyDialog } from './forms/EditCompanyDialog';
 import { companyBindings } from './party-bindings';
+import { ContactsTab } from './tabs/contacts/ContactsTab';
 import { OverviewTab } from './tabs/OverviewTab';
-import { PeopleTab } from './tabs/people/PeopleTab';
 
 export const CompanyDetailPage = () => {
   const { id } = useSlugParams('companySlug');
@@ -36,9 +35,6 @@ export const CompanyDetailPage = () => {
       <PageHeader
         title={company.displayName}
         description={company.legalName ?? undefined}
-        titleSlot={
-          <Badge variant={company.isActive ? 'success' : 'outline'}>{company.isActive ? 'Active' : 'Inactive'}</Badge>
-        }
         actions={
           <Button
             variant="outline"
@@ -85,12 +81,12 @@ export const CompanyDetailPage = () => {
             content: <SocialProfilesTab partyId={company.id} binding={companyBindings.socialProfiles} />,
           },
           {
-            value: 'people',
-            label: 'People',
-            count: counts?.personCount,
+            value: 'contacts',
+            label: 'Contacts',
+            count: counts?.contactCount,
             countLoading: countsLoading,
-            permission: ORG_COMPANIES.people.view,
-            content: <PeopleTab companyId={company.id} />,
+            permission: ORG_COMPANIES.contacts.view,
+            content: <ContactsTab companyId={company.id} />,
           },
           {
             value: 'registrations',
@@ -131,12 +127,12 @@ export const CompanyDetailPage = () => {
 
       <DangerZone
         title="Delete this company"
-        description="This action cannot be undone. The company and its linked people and tax registrations will be permanently removed."
+        description="This action cannot be undone. The company and its contacts and tax registrations will be permanently removed."
         buttonText="Delete Company"
         permission={ORG_COMPANIES.delete}
         confirm={{
           title: `Delete "${company.displayName}"?`,
-          description: 'This company and its linked people and tax registrations will be permanently removed.',
+          description: 'This company and its contacts and tax registrations will be permanently removed.',
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}

@@ -7,28 +7,28 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { FunctionChips } from '@/components/party/FunctionChips';
 import {
-  COMPANY_PEOPLE_TABLE_KEY,
-  useCompanyPeopleTable,
-  useRemoveCompanyPerson,
+  COMPANY_CONTACTS_TABLE_KEY,
+  useCompanyContactsTable,
+  useRemoveCompanyContact,
 } from '@/hooks/organization/companies';
-import { CONTACT_FUNCTION_LABELS, type CompanyPersonRow } from '@/schemas/companies';
-import { FunctionChips } from '../../../party/FunctionChips';
-import { AddCompanyPersonDialog } from './forms/AddCompanyPersonDialog';
-import { EditCompanyPersonDialog } from './forms/EditCompanyPersonDialog';
+import { CONTACT_FUNCTION_LABELS, type CompanyContactRow } from '@/schemas/companies';
+import { AddCompanyContactDialog } from './forms/AddCompanyContactDialog';
+import { EditCompanyContactDialog } from './forms/EditCompanyContactDialog';
 
-interface PeopleTabProps {
+interface ContactsTabProps {
   companyId: string;
-  onPeopleChange?: () => void;
+  onContactsChange?: () => void;
 }
 
-export const PeopleTab: React.FC<PeopleTabProps> = ({ companyId, onPeopleChange }) => {
+export const ContactsTab: React.FC<ContactsTabProps> = ({ companyId, onContactsChange }) => {
   const queryClient = useQueryClient();
   const addDialog = useDialog();
-  const companyPeopleTableQuery = useCompanyPeopleTable(companyId);
-  const removeMutation = useRemoveCompanyPerson(companyId, { onSuccess: onPeopleChange });
+  const companyContactsTableQuery = useCompanyContactsTable(companyId);
+  const removeMutation = useRemoveCompanyContact(companyId, { onSuccess: onContactsChange });
 
-  const columns = useMemo<ColumnDef<CompanyPersonRow>[]>(
+  const columns = useMemo<ColumnDef<CompanyContactRow>[]>(
     () => [
       {
         accessorKey: 'childName',
@@ -66,14 +66,14 @@ export const PeopleTab: React.FC<PeopleTabProps> = ({ companyId, onPeopleChange 
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_COMPANIES.people.edit,
+                permission: ORG_COMPANIES.contacts.edit,
                 dialog: {
-                  title: 'Edit Person',
-                  description: 'Update the role and contact functions for this person.',
+                  title: 'Edit Contact',
+                  description: 'Update the role and contact functions for this contact.',
                   content: (close) => (
-                    <EditCompanyPersonDialog
+                    <EditCompanyContactDialog
                       companyId={companyId}
-                      person={row.original}
+                      contact={row.original}
                       onSuccess={close}
                       onCancel={close}
                     />
@@ -85,9 +85,9 @@ export const PeopleTab: React.FC<PeopleTabProps> = ({ companyId, onPeopleChange 
                 icon: Trash2,
                 label: 'Remove',
                 variant: 'destructive',
-                permission: ORG_COMPANIES.people.delete,
+                permission: ORG_COMPANIES.contacts.delete,
                 confirm: {
-                  title: 'Remove person?',
+                  title: 'Remove contact?',
                   description: `Remove "${row.original.childName}" from this company?`,
                   confirmLabel: 'Remove',
                   variant: 'destructive',
@@ -104,45 +104,45 @@ export const PeopleTab: React.FC<PeopleTabProps> = ({ companyId, onPeopleChange 
     [companyId, removeMutation.mutate],
   );
 
-  const companyPeopleTable = useDataTable({
+  const companyContactsTable = useDataTable({
     columns,
-    query: companyPeopleTableQuery,
-    slug: `commerce-org-company-${companyId}-people`,
-    label: 'person',
+    query: companyContactsTableQuery,
+    slug: `commerce-org-company-${companyId}-contacts`,
+    label: 'contact',
     enableRowSelection: false,
     enableSorting: true,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: COMPANY_PEOPLE_TABLE_KEY(companyId) }),
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: COMPANY_CONTACTS_TABLE_KEY(companyId) }),
   });
 
   return (
     <>
       <DataTable
-        table={companyPeopleTable}
+        table={companyContactsTable}
         mode="tab"
-        permission={ORG_COMPANIES.people.view}
+        permission={ORG_COMPANIES.contacts.view}
         toolbarActions={{
           actions: (
             <Button
               size="sm"
-              permission={ORG_COMPANIES.people.add}
+              permission={ORG_COMPANIES.contacts.add}
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}
             >
-              Add Person
+              Add Contact
             </Button>
           ),
         }}
         emptyStateConfig={{
           icon: Users,
-          title: 'No people',
-          description: 'Link a person to this company to record who to reach and how.',
+          title: 'No contacts',
+          description: 'Link a person to this company as a contact to record who to reach and how.',
           action: (
             <Button
-              permission={ORG_COMPANIES.people.add}
+              permission={ORG_COMPANIES.contacts.add}
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}
             >
-              Add Person
+              Add Contact
             </Button>
           ),
         }}
@@ -151,13 +151,13 @@ export const PeopleTab: React.FC<PeopleTabProps> = ({ companyId, onPeopleChange 
       <Dialog
         handle={addDialog}
         icon={Users}
-        title="Add Person"
-        description="Link a person to this company with their role and contact functions."
+        title="Add Contact"
+        description="Link a person to this company as a contact, with their role and contact functions."
         content={(close) => (
-          <AddCompanyPersonDialog
+          <AddCompanyContactDialog
             companyId={companyId}
             onSuccess={() => {
-              onPeopleChange?.();
+              onContactsChange?.();
               close();
             }}
             onCancel={close}

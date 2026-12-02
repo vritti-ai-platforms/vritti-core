@@ -5,52 +5,44 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { useUpdateCompanyPerson } from '@/hooks/organization/companies';
-import {
-  CONTACT_FUNCTION_OPTIONS,
-  type CompanyPersonRow,
-  type UpdateCompanyPersonFormData,
-  updateCompanyPersonSchema,
-} from '@/schemas/companies';
-import { FunctionsEditor } from '../../../../party/forms/FunctionsEditor';
+import { FunctionsEditor } from '@/components/party/forms/FunctionsEditor';
+import { useAddCompanyContact } from '@/hooks/organization/companies';
+import { type AddCompanyContactFormData, addCompanyContactSchema, CONTACT_FUNCTION_OPTIONS } from '@/schemas/companies';
+import { PersonSelector } from '@/selectors/person';
 
-interface EditCompanyPersonDialogProps {
+interface AddCompanyContactDialogProps {
   companyId: string;
-  person: CompanyPersonRow;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-export const EditCompanyPersonDialog: React.FC<EditCompanyPersonDialogProps> = ({
-  companyId,
-  person,
-  onSuccess,
-  onCancel,
-}) => {
-  const form = useForm<UpdateCompanyPersonFormData>({
-    resolver: zodResolver(updateCompanyPersonSchema),
+export const AddCompanyContactDialog: React.FC<AddCompanyContactDialogProps> = ({ companyId, onSuccess, onCancel }) => {
+  const form = useForm<AddCompanyContactFormData>({
+    resolver: zodResolver(addCompanyContactSchema),
     defaultValues: {
-      jobTitle: person.jobTitle ?? '',
-      functions: person.functions.map((item) => ({ function: item.function, isPrimary: item.isPrimary })),
+      jobTitle: '',
+      functions: [],
     },
   });
 
-  const updateMutation = useUpdateCompanyPerson(companyId, { onSuccess });
+  const addMutation = useAddCompanyContact(companyId, { onSuccess });
 
   return (
     <Form
       form={form}
-      mutation={updateMutation}
+      mutation={addMutation}
+      resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
-        companyPersonId: person.id,
-        data: {
-          jobTitle: data.jobTitle || null,
-          functions: data.functions,
-        },
+        childPartyId: data.personId,
+        jobTitle: data.jobTitle,
+        functions: data.functions,
       })}
     >
       <div className="flex flex-col gap-6">
+        <FormSection title="Person" contentClassName="grid grid-cols-1 gap-4">
+          <PersonSelector name="personId" />
+        </FormSection>
         <FormSection title="Role" contentClassName="grid grid-cols-1 gap-4">
           <TextField name="jobTitle" label="Job Title" placeholder="e.g. Procurement Manager" />
         </FormSection>
@@ -62,8 +54,8 @@ export const EditCompanyPersonDialog: React.FC<EditCompanyPersonDialogProps> = (
         <Button type="button" variant="outline" data-cancel>
           Cancel
         </Button>
-        <Button type="submit" loadingText="Saving...">
-          Save Changes
+        <Button type="submit" loadingText="Adding...">
+          Add Contact
         </Button>
       </DialogActions>
     </Form>

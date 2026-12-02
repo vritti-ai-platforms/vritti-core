@@ -4,11 +4,11 @@ export {
   COMPANY_ADDRESSES_TABLE_KEY,
   COMPANY_BANK_ACCOUNTS_TABLE_KEY,
   COMPANY_COMMUNICATIONS_TABLE_KEY,
+  COMPANY_CONTACTS_TABLE_KEY,
   COMPANY_COUNTS_KEY,
   COMPANY_IDENTIFIERS_TABLE_KEY,
   COMPANY_KEY,
   COMPANY_LICENSES_TABLE_KEY,
-  COMPANY_PEOPLE_TABLE_KEY,
   COMPANY_REGISTRATIONS_TABLE_KEY,
   COMPANY_SOCIAL_PROFILES_TABLE_KEY,
 } from './keys';
@@ -33,6 +33,12 @@ export {
   useDeleteCompanyCommunication,
   useUpdateCompanyCommunication,
 } from './useCompanyCommunications';
+export {
+  useAddCompanyContact,
+  useCompanyContactsTable,
+  useRemoveCompanyContact,
+  useUpdateCompanyContact,
+} from './useCompanyContacts';
 export { useCompanyCounts } from './useCompanyCounts';
 export { useAddCompanyIdentifier, useCompanyIdentifiers, useRemoveCompanyIdentifier } from './useCompanyIdentifiers';
 export {
@@ -41,12 +47,6 @@ export {
   useDeleteCompanyLicense,
   useUpdateCompanyLicense,
 } from './useCompanyLicenses';
-export {
-  useAddCompanyPerson,
-  useCompanyPeopleTable,
-  useRemoveCompanyPerson,
-  useUpdateCompanyPerson,
-} from './useCompanyPeople';
 export {
   useCompanyRegistrationsTable,
   useCreateCompanyRegistration,

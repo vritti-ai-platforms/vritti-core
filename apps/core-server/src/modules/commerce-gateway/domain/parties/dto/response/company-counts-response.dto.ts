@@ -10,8 +10,8 @@ export class CompanyCountsResponseDto {
   @ApiProperty({ description: 'Social and web profiles of the company', example: 1 })
   socialProfileCount: number;
 
-  @ApiProperty({ description: 'People linked to the company', example: 4 })
-  personCount: number;
+  @ApiProperty({ description: 'Contacts linked to the company', example: 4 })
+  contactCount: number;
 
   @ApiProperty({ description: 'Tax registrations of the company, inactive ones included', example: 2 })
   registrationCount: number;

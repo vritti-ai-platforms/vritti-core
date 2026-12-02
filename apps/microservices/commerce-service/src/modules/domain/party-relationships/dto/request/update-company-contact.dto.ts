@@ -3,12 +3,9 @@ import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
 
-export class AddCompanyPersonDto {
+export class UpdateCompanyContactDto {
   @IsUUID('7')
-  companyId: string;
-
-  @IsUUID('7')
-  childPartyId: string;
+  id: string;
 
   @Trim()
   @IsOptional()
