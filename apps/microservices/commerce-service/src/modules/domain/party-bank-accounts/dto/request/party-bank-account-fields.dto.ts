@@ -3,14 +3,12 @@ import { IsCurrencyCode } from '@vritti/api-sdk/money';
 import {
   IsBIC,
   IsBoolean,
-  IsIBAN,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUppercase,
   MaxLength,
-  ValidateIf,
 } from 'class-validator';
 
 export class PartyBankAccountFieldsDto {
@@ -24,20 +22,19 @@ export class PartyBankAccountFieldsDto {
   @IsUppercase()
   countryCode: string;
 
-  @IsOptional()
   @IsCurrencyCode()
-  currencyCode?: string | null;
+  currencyCode: string;
 
-  @Trim()
-  @ValidateIf((dto: PartyBankAccountFieldsDto) => !dto.iban)
+  @Trim({ nullify: false })
   @IsString()
-  @IsNotEmpty({ message: 'Enter an account number or an IBAN' })
+  @IsNotEmpty()
   @MaxLength(50)
-  accountNumber?: string | null;
+  accountNumber: string;
 
   @Trim()
   @IsOptional()
-  @IsIBAN()
+  @IsString()
+  @MaxLength(42)
   iban?: string | null;
 
   @Trim()
@@ -51,11 +48,11 @@ export class PartyBankAccountFieldsDto {
   @IsBIC()
   swiftCode?: string | null;
 
-  @Trim()
-  @IsOptional()
+  @Trim({ nullify: false })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  bankName?: string | null;
+  bankName: string;
 
   @Trim()
   @IsOptional()

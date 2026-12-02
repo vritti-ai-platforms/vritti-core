@@ -33,7 +33,7 @@ export const EditBankAccountDialog: React.FC<EditBankAccountDialogProps> = ({
     defaultValues: {
       accountName: account.accountName,
       countryCode: account.countryCode,
-      currencyCode: account.currencyCode ?? undefined,
+      currencyCode: account.currencyCode,
       accountNumber: account.accountNumber ?? '',
       iban: account.iban ?? '',
       bankCode: account.bankCode ?? '',

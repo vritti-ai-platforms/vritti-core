@@ -13,11 +13,11 @@ export class PartyBankAccountResponseDto {
   @ApiProperty({ description: 'ISO 3166-1 alpha-2 country of the bank', example: 'IN' })
   countryCode: string;
 
-  @ApiPropertyOptional({ description: 'ISO 4217 currency the account holds', example: 'INR', nullable: true })
-  currencyCode: string | null;
+  @ApiProperty({ description: 'ISO 4217 currency the account holds', example: 'INR' })
+  currencyCode: string;
 
-  @ApiPropertyOptional({ description: 'Bank account number', example: '50100123456789', nullable: true })
-  accountNumber: string | null;
+  @ApiProperty({ description: 'Bank account number', example: '50100123456789' })
+  accountNumber: string;
 
   @ApiPropertyOptional({ description: 'IBAN', example: 'GB82WEST12345698765432', nullable: true })
   iban: string | null;
@@ -32,8 +32,8 @@ export class PartyBankAccountResponseDto {
   @ApiPropertyOptional({ description: 'SWIFT / BIC code', example: 'HDFCINBBXXX', nullable: true })
   swiftCode: string | null;
 
-  @ApiPropertyOptional({ description: 'Bank name', example: 'HDFC Bank', nullable: true })
-  bankName: string | null;
+  @ApiProperty({ description: 'Bank name', example: 'HDFC Bank' })
+  bankName: string;
 
   @ApiPropertyOptional({ description: 'Branch name', example: 'Banjara Hills', nullable: true })
   branchName: string | null;

@@ -4,14 +4,12 @@ import { IsCurrencyCode } from '@vritti/api-sdk/money';
 import {
   IsBIC,
   IsBoolean,
-  IsIBAN,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUppercase,
   MaxLength,
-  ValidateIf,
 } from 'class-validator';
 
 export class PartyBankAccountFieldsDto {
@@ -27,31 +25,26 @@ export class PartyBankAccountFieldsDto {
   @IsUppercase()
   countryCode: string;
 
-  @ApiPropertyOptional({ description: 'ISO 4217 currency the account holds', example: 'INR', nullable: true })
-  @IsOptional()
+  @ApiProperty({ description: 'ISO 4217 currency the account holds', example: 'INR' })
   @IsCurrencyCode()
-  currencyCode?: string | null;
+  currencyCode: string;
 
-  @Trim()
-  @ApiPropertyOptional({
-    description: 'Bank account number — required unless an IBAN is given',
-    example: '50100123456789',
-    nullable: true,
-  })
-  @ValidateIf((dto: PartyBankAccountFieldsDto) => !dto.iban)
+  @Trim({ nullify: false })
+  @ApiProperty({ description: "Bank account number, in the bank country's format", example: '50100123456789' })
   @IsString()
-  @IsNotEmpty({ message: 'Enter an account number or an IBAN' })
+  @IsNotEmpty()
   @MaxLength(50)
-  accountNumber?: string | null;
+  accountNumber: string;
 
   @Trim()
   @ApiPropertyOptional({
-    description: 'IBAN — its country must be the bank country',
+    description: 'IBAN — from the bank country, required in IBAN countries',
     example: 'GB82WEST12345698765432',
     nullable: true,
   })
   @IsOptional()
-  @IsIBAN()
+  @IsString()
+  @MaxLength(42)
   iban?: string | null;
 
   @Trim()
@@ -66,20 +59,29 @@ export class PartyBankAccountFieldsDto {
   bankCode?: string | null;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'SWIFT / BIC code', example: 'HDFCINBBXXX', nullable: true })
+  @ApiPropertyOptional({
+    description:
+      'SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments',
+    example: 'HDFCINBBXXX',
+    nullable: true,
+  })
   @IsOptional()
   @IsBIC()
   swiftCode?: string | null;
 
-  @Trim()
-  @ApiPropertyOptional({ description: 'Bank name', example: 'HDFC Bank', nullable: true })
-  @IsOptional()
+  @Trim({ nullify: false })
+  @ApiProperty({ description: 'Bank name', example: 'HDFC Bank' })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  bankName?: string | null;
+  bankName: string;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'Branch name', example: 'Banjara Hills', nullable: true })
+  @ApiPropertyOptional({
+    description: 'Branch name — required where the bank code names a branch (IN, GB, AU, CA)',
+    example: 'Banjara Hills',
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(255)

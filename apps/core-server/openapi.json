@@ -79677,20 +79677,18 @@
             "example": "IN"
           },
           "currencyCode": {
-            "type": "object",
+            "type": "string",
             "description": "ISO 4217 currency the account holds",
-            "example": "INR",
-            "nullable": true
+            "example": "INR"
           },
           "accountNumber": {
-            "type": "object",
-            "description": "Bank account number — required unless an IBAN is given",
-            "example": "50100123456789",
-            "nullable": true
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
           "iban": {
             "type": "object",
-            "description": "IBAN — its country must be the bank country",
+            "description": "IBAN — from the bank country, required in IBAN countries",
             "example": "GB82WEST12345698765432",
             "nullable": true
           },
@@ -79702,19 +79700,18 @@
           },
           "swiftCode": {
             "type": "object",
-            "description": "SWIFT / BIC code",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
             "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
-            "type": "object",
+            "type": "string",
             "description": "Bank name",
-            "example": "HDFC Bank",
-            "nullable": true
+            "example": "HDFC Bank"
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
             "example": "Banjara Hills",
             "nullable": true
           },
@@ -79736,7 +79733,10 @@
         },
         "required": [
           "accountName",
-          "countryCode"
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
         ]
       },
       "PartyCommunicationAppDto": {
@@ -79996,20 +79996,18 @@
             "example": "IN"
           },
           "currencyCode": {
-            "type": "object",
+            "type": "string",
             "description": "ISO 4217 currency the account holds",
-            "example": "INR",
-            "nullable": true
+            "example": "INR"
           },
           "accountNumber": {
-            "type": "object",
-            "description": "Bank account number — required unless an IBAN is given",
-            "example": "50100123456789",
-            "nullable": true
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
           "iban": {
             "type": "object",
-            "description": "IBAN — its country must be the bank country",
+            "description": "IBAN — from the bank country, required in IBAN countries",
             "example": "GB82WEST12345698765432",
             "nullable": true
           },
@@ -80021,19 +80019,18 @@
           },
           "swiftCode": {
             "type": "object",
-            "description": "SWIFT / BIC code",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
             "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
-            "type": "object",
+            "type": "string",
             "description": "Bank name",
-            "example": "HDFC Bank",
-            "nullable": true
+            "example": "HDFC Bank"
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
             "example": "Banjara Hills",
             "nullable": true
           },
@@ -80055,7 +80052,10 @@
         },
         "required": [
           "accountName",
-          "countryCode"
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
         ]
       },
       "UpdatePersonCommunicationDto": {
@@ -80536,20 +80536,18 @@
             "example": "IN"
           },
           "currencyCode": {
-            "type": "object",
+            "type": "string",
             "description": "ISO 4217 currency the account holds",
-            "example": "INR",
-            "nullable": true
+            "example": "INR"
           },
           "accountNumber": {
-            "type": "object",
-            "description": "Bank account number — required unless an IBAN is given",
-            "example": "50100123456789",
-            "nullable": true
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
           "iban": {
             "type": "object",
-            "description": "IBAN — its country must be the bank country",
+            "description": "IBAN — from the bank country, required in IBAN countries",
             "example": "GB82WEST12345698765432",
             "nullable": true
           },
@@ -80561,19 +80559,18 @@
           },
           "swiftCode": {
             "type": "object",
-            "description": "SWIFT / BIC code",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
             "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
-            "type": "object",
+            "type": "string",
             "description": "Bank name",
-            "example": "HDFC Bank",
-            "nullable": true
+            "example": "HDFC Bank"
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
             "example": "Banjara Hills",
             "nullable": true
           },
@@ -80595,7 +80592,10 @@
         },
         "required": [
           "accountName",
-          "countryCode"
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
         ]
       },
       "CreateCompanyCommunicationDto": {
@@ -80873,20 +80873,18 @@
             "example": "IN"
           },
           "currencyCode": {
-            "type": "object",
+            "type": "string",
             "description": "ISO 4217 currency the account holds",
-            "example": "INR",
-            "nullable": true
+            "example": "INR"
           },
           "accountNumber": {
-            "type": "object",
-            "description": "Bank account number — required unless an IBAN is given",
-            "example": "50100123456789",
-            "nullable": true
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
           "iban": {
             "type": "object",
-            "description": "IBAN — its country must be the bank country",
+            "description": "IBAN — from the bank country, required in IBAN countries",
             "example": "GB82WEST12345698765432",
             "nullable": true
           },
@@ -80898,19 +80896,18 @@
           },
           "swiftCode": {
             "type": "object",
-            "description": "SWIFT / BIC code",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
             "example": "HDFCINBBXXX",
             "nullable": true
           },
           "bankName": {
-            "type": "object",
+            "type": "string",
             "description": "Bank name",
-            "example": "HDFC Bank",
-            "nullable": true
+            "example": "HDFC Bank"
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
             "example": "Banjara Hills",
             "nullable": true
           },
@@ -80932,7 +80929,10 @@
         },
         "required": [
           "accountName",
-          "countryCode"
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
         ]
       },
       "UpdateCompanyCommunicationDto": {
