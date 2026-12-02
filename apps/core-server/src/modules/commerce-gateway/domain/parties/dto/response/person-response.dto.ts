@@ -51,9 +51,6 @@ export class PersonResponseDto {
   @ApiPropertyOptional({ type: PersonPrimaryAddressDto, description: 'Primary address', nullable: true })
   primaryAddress: PersonPrimaryAddressDto | null;
 
-  @ApiProperty({ description: 'Whether the person is selectable' })
-  isActive: boolean;
-
   @ApiProperty({ description: 'Whether hard-delete is allowed' })
   canDelete: boolean;
 

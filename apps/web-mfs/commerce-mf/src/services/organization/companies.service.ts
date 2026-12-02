@@ -1,18 +1,18 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
-  AddCompanyPersonPayload,
+  AddCompanyContactPayload,
   CompaniesTableResponse,
+  CompanyContactRow,
+  CompanyContactsTableResponse,
   CompanyCounts,
   CompanyData,
-  CompanyPeopleTableResponse,
-  CompanyPersonRow,
   CompanyRegistrationPayload,
   CompanyRegistrationsTableResponse,
   CompanyTaxRegistrationRow,
   CreateCompanyPayload,
+  UpdateCompanyContactPayload,
   UpdateCompanyPayload,
-  UpdateCompanyPersonPayload,
 } from '@/schemas/companies';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
 import type {
@@ -66,40 +66,40 @@ export function deleteCompany(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${id}`).then((r) => r.data);
 }
 
-export function getCompanyPeople(id: string): Promise<CompanyPeopleTableResponse> {
-  return axios.get<CompanyPeopleTableResponse>(`${BASE}/${id}/people/table`).then((r) => r.data);
+export function getCompanyContacts(id: string): Promise<CompanyContactsTableResponse> {
+  return axios.get<CompanyContactsTableResponse>(`${BASE}/${id}/contacts/table`).then((r) => r.data);
 }
 
-export function addCompanyPerson({
+export function addCompanyContact({
   companyId,
   data,
 }: {
   companyId: string;
-  data: AddCompanyPersonPayload;
-}): Promise<CompanyPersonRow> {
-  return axios.post<CreateResponse<CompanyPersonRow>>(`${BASE}/${companyId}/people`, data).then((r) => r.data.data);
+  data: AddCompanyContactPayload;
+}): Promise<CompanyContactRow> {
+  return axios.post<CreateResponse<CompanyContactRow>>(`${BASE}/${companyId}/contacts`, data).then((r) => r.data.data);
 }
 
-export function updateCompanyPerson({
+export function updateCompanyContact({
   companyId,
-  companyPersonId,
+  companyContactId,
   data,
 }: {
   companyId: string;
-  companyPersonId: string;
-  data: UpdateCompanyPersonPayload;
+  companyContactId: string;
+  data: UpdateCompanyContactPayload;
 }): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`${BASE}/${companyId}/people/${companyPersonId}`, data).then((r) => r.data);
+  return axios.patch<SuccessResponse>(`${BASE}/${companyId}/contacts/${companyContactId}`, data).then((r) => r.data);
 }
 
-export function removeCompanyPerson({
+export function removeCompanyContact({
   companyId,
-  companyPersonId,
+  companyContactId,
 }: {
   companyId: string;
-  companyPersonId: string;
+  companyContactId: string;
 }): Promise<SuccessResponse> {
-  return axios.delete<SuccessResponse>(`${BASE}/${companyId}/people/${companyPersonId}`).then((r) => r.data);
+  return axios.delete<SuccessResponse>(`${BASE}/${companyId}/contacts/${companyContactId}`).then((r) => r.data);
 }
 
 export function getCompanyRegistrations(id: string): Promise<CompanyRegistrationsTableResponse> {

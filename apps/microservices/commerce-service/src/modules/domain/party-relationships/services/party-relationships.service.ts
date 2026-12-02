@@ -10,8 +10,8 @@ import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-
 import { type PartyFunctionType, parties, partyRelationships } from '@/db/schema';
 import { PartyRelationshipDto } from '../dto/entity/party-relationship.dto';
 import { PersonCompanyDto } from '../dto/entity/person-company.dto';
-import type { AddCompanyPersonDto } from '../dto/request/add-company-person.dto';
-import type { UpdateCompanyPersonDto } from '../dto/request/update-company-person.dto';
+import type { AddCompanyContactDto } from '../dto/request/add-company-contact.dto';
+import type { UpdateCompanyContactDto } from '../dto/request/update-company-contact.dto';
 import { PartyRelationshipsDomainRepository } from '../repositories/party-relationships.repository';
 
 @Injectable()
@@ -37,7 +37,7 @@ export class PartyRelationshipsDomainService {
   // Links a person party to a company party, syncing the relationship's contact functions in one transaction
   async addRelationship(
     companyPartyId: string,
-    data: Omit<AddCompanyPersonDto, 'companyId'>,
+    data: Omit<AddCompanyContactDto, 'companyId'>,
   ): Promise<CreateResponseDto<PartyRelationshipDto>> {
     await this.requirePartyExists(companyPartyId);
     await this.requirePartyExists(data.childPartyId, 'Person not found.');
@@ -61,11 +61,23 @@ export class PartyRelationshipsDomainService {
     });
 
     this.logger.log(`Added relationship: company ${companyPartyId} -> person ${data.childPartyId}`);
-    return { success: true, message: 'Person added successfully.', data: PartyRelationshipDto.from(entity) };
+    return { success: true, message: 'Contact added successfully.', data: PartyRelationshipDto.from(entity) };
+  }
+
+  // Gives one of a company party's active contacts a function, the primary holder when the company has none
+  async addFunction(companyPartyId: string, relationshipId: string, functionCode: PartyFunctionType): Promise<void> {
+    const relationship = await this.repository.findRelationshipById(relationshipId);
+    if (!relationship || relationship.parentPartyId !== companyPartyId || !relationship.isActive) {
+      throw new NotFoundException({
+        label: 'Contact Not Found',
+        detail: "That person is not an active contact of this company. Link them on the company's People tab first.",
+      });
+    }
+    await this.functionsService.addRelationshipFunction(companyPartyId, relationshipId, functionCode);
   }
 
   // Updates a company-person relationship and re-syncs its contact functions in one transaction
-  async updateRelationship(id: string, data: Omit<UpdateCompanyPersonDto, 'id'>): Promise<SuccessResponseDto> {
+  async updateRelationship(id: string, data: Omit<UpdateCompanyContactDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.repository.findRelationshipById(id);
     if (!existing) throw new NotFoundException('Relationship not found.');
 
@@ -82,7 +94,7 @@ export class PartyRelationshipsDomainService {
     });
 
     this.logger.log(`Updated relationship: ${id}`);
-    return { success: true, message: 'Person updated successfully.' };
+    return { success: true, message: 'Contact updated successfully.' };
   }
 
   // Returns paginated people linked to a company party for the data table
@@ -136,13 +148,19 @@ export class PartyRelationshipsDomainService {
     return this.repository.findOptionsForSelect(partyId, query, functionCode);
   }
 
+  // Returns a company party's active contacts holding a function, the primary holder first
+  async findHoldingFunction(companyPartyId: string, functionCode: PartyFunctionType): Promise<PartyRelationshipDto[]> {
+    const rows = await this.repository.findHoldingFunction(companyPartyId, functionCode);
+    return rows.map((row) => PartyRelationshipDto.from(row));
+  }
+
   // Removes a company-person relationship
   async removeRelationship(id: string): Promise<SuccessResponseDto> {
     const existing = await this.repository.findRelationshipById(id);
     if (!existing) throw new NotFoundException('Relationship not found.');
     await this.repository.removeRelationship(id);
     this.logger.log(`Removed relationship: ${id}`);
-    return { success: true, message: 'Person removed successfully.' };
+    return { success: true, message: 'Contact removed successfully.' };
   }
 
   // Ensures a party exists, throwing if not found

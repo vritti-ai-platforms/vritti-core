@@ -4,11 +4,18 @@ export {
   ORG_SUPPLIER_ITEMS_TABLE_KEY,
   ORG_SUPPLIER_KEY,
   ORG_SUPPLIER_LEGAL_ENTITIES_TABLE_KEY,
+  ORG_SUPPLIER_ORDER_CONTACTS_KEY,
   ORG_SUPPLIER_PURCHASING_ORGS_TABLE_KEY,
   ORG_SUPPLIERS_KEY,
   ORG_SUPPLIERS_TABLE_KEY,
 } from './keys';
-export { useSupplier, useSupplierCounts, useSupplierItem, useSupplierItemCounts } from './useSupplier';
+export {
+  useSupplier,
+  useSupplierCounts,
+  useSupplierItem,
+  useSupplierItemCounts,
+  useSupplierOrderContacts,
+} from './useSupplier';
 export {
   useAddSupplierItem,
   useBulkSetSupplierItemDefaultLeadTime,
@@ -19,6 +26,7 @@ export {
 export { useSupplierItemsTable } from './useSupplierItemsTable';
 export { useSupplierLegalEntitiesTable } from './useSupplierLegalEntitiesTable';
 export {
+  useAddSupplierOrderContact,
   useBulkSetSupplierActive,
   useCreateSupplier,
   useCreateSupplierLegalEntity,

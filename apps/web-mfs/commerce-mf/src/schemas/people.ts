@@ -13,7 +13,6 @@ export const createPersonSchema = z
     countryCode: countryCodeField,
     identifierType: identifierTypeSchema.optional(),
     identifierValue: z.string().max(100).optional(),
-    isActive: z.boolean(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
     city: z.string().optional(),
@@ -39,7 +38,6 @@ export const updatePersonSchema = z.object({
   email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
   phone: z.string().max(20).nullable().optional(),
   countryCode: countryCodeField,
-  isActive: z.boolean().optional(),
 });
 
 export type CreatePersonFormData = z.infer<typeof createPersonSchema>;
@@ -66,7 +64,6 @@ export interface PersonData {
   countryCode: string;
   email: string | null;
   phone: string | null;
-  isActive: boolean;
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;

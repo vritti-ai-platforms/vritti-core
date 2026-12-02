@@ -6,7 +6,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
-  IsBoolean,
   IsEmail,
   IsEnum,
   IsISO31661Alpha2,
@@ -64,10 +63,6 @@ export class CreatePersonDto {
   @IsString()
   @MaxLength(100)
   identifierValue?: string;
-
-  @ApiProperty({ description: 'Whether the person is selectable' })
-  @IsBoolean()
-  isActive: boolean;
 
   @ApiPropertyOptional({ type: PersonAddressInputDto, description: 'Optional initial address' })
   @IsOptional()

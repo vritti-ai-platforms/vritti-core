@@ -17,9 +17,16 @@ import { countryCodeField } from './tax-jurisdictions';
 
 export { REGISTRATION_TYPE_LABELS, REGISTRATION_TYPE_OPTIONS, type RegistrationType } from './party-registrations';
 
-const CONTACT_FUNCTIONS = ['ORDER', 'ACCOUNTS', 'LOGISTICS', 'ESCALATION'] as const;
+export const ContactFunctionValues = {
+  ORDER: 'ORDER',
+  ACCOUNTS: 'ACCOUNTS',
+  LOGISTICS: 'LOGISTICS',
+  ESCALATION: 'ESCALATION',
+} as const;
 
-export type ContactFunction = (typeof CONTACT_FUNCTIONS)[number];
+export type ContactFunction = (typeof ContactFunctionValues)[keyof typeof ContactFunctionValues];
+
+const CONTACT_FUNCTIONS = Object.values(ContactFunctionValues);
 
 export const CONTACT_FUNCTION_LABELS: Record<ContactFunction, string> = {
   ORDER: 'Order',
@@ -41,7 +48,6 @@ export const createCompanySchema = z
     phone: z.string().max(20).optional(),
     website: z.string().max(255).optional(),
     countryCode: countryCodeField,
-    isActive: z.boolean(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
     city: z.string().optional(),
@@ -69,7 +75,6 @@ export const updateCompanySchema = z
     phone: z.string().max(20).nullable().optional(),
     website: z.string().max(255).nullable().optional(),
     countryCode: countryCodeField,
-    isActive: z.boolean().optional(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
     city: z.string().optional(),
@@ -89,13 +94,13 @@ export const updateCompanySchema = z
     if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });
 
-export const addCompanyPersonSchema = z.object({
+export const addCompanyContactSchema = z.object({
   personId: z.uuid('Person is required'),
   jobTitle: z.string().max(100).optional(),
   functions: z.array(partyFunctionAssignmentSchema),
 });
 
-export const updateCompanyPersonSchema = z.object({
+export const updateCompanyContactSchema = z.object({
   jobTitle: z.string().max(100).optional(),
   functions: z.array(partyFunctionAssignmentSchema),
 });
@@ -104,8 +109,8 @@ export const companyRegistrationSchema = partyRegistrationSchema;
 
 export type CreateCompanyFormData = z.infer<typeof createCompanySchema>;
 export type UpdateCompanyFormData = z.infer<typeof updateCompanySchema>;
-export type AddCompanyPersonFormData = z.infer<typeof addCompanyPersonSchema>;
-export type UpdateCompanyPersonFormData = z.infer<typeof updateCompanyPersonSchema>;
+export type AddCompanyContactFormData = z.infer<typeof addCompanyContactSchema>;
+export type UpdateCompanyContactFormData = z.infer<typeof updateCompanyContactSchema>;
 
 export interface CompanyAddressInput {
   line1: string;
@@ -123,7 +128,6 @@ export interface CreateCompanyPayload {
   phone?: string;
   website?: string;
   countryCode: string;
-  isActive: boolean;
   address?: CompanyAddressInput;
 }
 
@@ -134,17 +138,16 @@ export interface UpdateCompanyPayload {
   phone?: string | null;
   website?: string | null;
   countryCode?: string;
-  isActive?: boolean;
   address?: CompanyAddressInput;
 }
 
-export interface AddCompanyPersonPayload {
+export interface AddCompanyContactPayload {
   childPartyId: string;
   jobTitle?: string | null;
   functions?: PartyFunctionAssignment[];
 }
 
-export interface UpdateCompanyPersonPayload {
+export interface UpdateCompanyContactPayload {
   jobTitle?: string | null;
   functions?: PartyFunctionAssignment[];
 }
@@ -155,7 +158,7 @@ export interface CompanyCounts {
   addressCount: number;
   communicationCount: number;
   socialProfileCount: number;
-  personCount: number;
+  contactCount: number;
   registrationCount: number;
   licenseCount: number;
   bankAccountCount: number;
@@ -170,7 +173,6 @@ export interface CompanyData {
   phone: string | null;
   website: string | null;
   countryCode: string;
-  isActive: boolean;
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;
@@ -185,7 +187,7 @@ export interface CompanyData {
   } | null;
 }
 
-export interface CompanyPersonRow {
+export interface CompanyContactRow {
   id: string;
   childPartyId: string;
   childName: string | null;
@@ -198,7 +200,7 @@ export interface CompanyPersonRow {
 export type CompanyTaxRegistrationRow = PartyTaxRegistrationRow;
 
 export type CompaniesTableResponse = TableResponse<CompanyData>;
-export type CompanyPeopleTableResponse = TableResponse<CompanyPersonRow>;
+export type CompanyContactsTableResponse = TableResponse<CompanyContactRow>;
 export type CompanyRegistrationsTableResponse = PartyRegistrationsTableResponse;
 
 export type CompanySelectSource = 'id' | 'displayName';

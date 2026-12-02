@@ -71,7 +71,7 @@ export type PartyCounts = {
 };
 
 export type CompanyCounts = PartyCounts & {
-  personCount: number;
+  contactCount: number;
 };
 
 export type PersonCounts = PartyCounts & {
@@ -222,7 +222,7 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
     const counts = await this.findById<CompanyCounts>(id, {
       select: {
         ...this.partyCounts(),
-        personCount: this.db.$count(partyRelationships, eq(partyRelationships.parentPartyId, parties.id)),
+        contactCount: this.db.$count(partyRelationships, eq(partyRelationships.parentPartyId, parties.id)),
       },
       where: eq(parties.partyType, PartyTypeValues.COMPANY),
     });

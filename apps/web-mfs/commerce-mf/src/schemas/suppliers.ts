@@ -2,7 +2,6 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { IdentifierType } from './party-identifiers';
-import type { PartyLicenseType } from './party-licenses';
 
 export const createSupplierSchema = z.object({
   partyId: z.uuid('Company or person is required'),
@@ -170,29 +169,17 @@ export interface SupplierData {
   updatedAt: string;
 }
 
-export type SupplierPartyType = 'COMPANY' | 'PERSON';
+export const SupplierPartyTypeValues = {
+  COMPANY: 'COMPANY',
+  PERSON: 'PERSON',
+} as const;
+
+export type SupplierPartyType = (typeof SupplierPartyTypeValues)[keyof typeof SupplierPartyTypeValues];
 
 export const SUPPLIER_PARTY_TYPE_OPTIONS: { value: SupplierPartyType; label: string }[] = [
-  { value: 'COMPANY', label: 'Company' },
-  { value: 'PERSON', label: 'Person' },
+  { value: SupplierPartyTypeValues.COMPANY, label: 'Company' },
+  { value: SupplierPartyTypeValues.PERSON, label: 'Person' },
 ];
-
-export interface SupplierRegistrationData {
-  id: string;
-  registrationNumber: string;
-  registrationType: string;
-  isPrimary: boolean;
-  isActive: boolean;
-}
-
-export interface SupplierLicenseData {
-  id: string;
-  licenseType: PartyLicenseType;
-  licenseNumber: string;
-  region: string | null;
-  validTo: string | null;
-  isActive: boolean;
-}
 
 export interface SupplierItemData {
   id: string;
@@ -272,8 +259,8 @@ export interface SupplierDetail extends SupplierData {
   partyType: SupplierPartyType;
   partyTaxId: string | null;
   partyTaxIdType: IdentifierType | null;
-  registrations: SupplierRegistrationData[];
-  licenses: SupplierLicenseData[];
+  // Whether the party holds an active GSTIN or VAT registration
+  hasSalesTaxRegistration: boolean;
   // How many purchasing organizations and legal entities the supplier is extended to
   purchasingOrgCount: number;
   legalEntityCount: number;
@@ -629,3 +616,15 @@ export const SupplierPickerModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',
 } as const;
+
+// Picks which of the supplier company's contacts takes its orders
+export const addSupplierOrderContactSchema = z.object({
+  relationshipId: z.uuid('Contact is required'),
+});
+
+export type AddSupplierOrderContactFormData = z.infer<typeof addSupplierOrderContactSchema>;
+
+export interface AddSupplierOrderContactVars {
+  supplierId: string;
+  relationshipId: string;
+}

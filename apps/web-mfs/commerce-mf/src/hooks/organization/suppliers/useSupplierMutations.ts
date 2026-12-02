@@ -8,6 +8,7 @@ import type {
   CreateOrgSupplierPurchasingOrgVars,
 } from '@/schemas/supplier-purchasing-orgs';
 import type {
+  AddSupplierOrderContactVars,
   BulkSetSupplierActiveVars,
   CreatedSupplier,
   CreateSupplierPayload,
@@ -17,6 +18,7 @@ import type {
   UpdateSupplierVars,
 } from '@/schemas/suppliers';
 import {
+  addSupplierOrderContact,
   bulkSetSupplierActive,
   createSupplier,
   createSupplierLegalEntity,
@@ -50,6 +52,11 @@ function useSupplierCommand<TData, TVars>(
 // Creates a supplier of the organization
 export function useCreateSupplier(options?: Options<CreateResponse<CreatedSupplier>, CreateSupplierPayload>) {
   return useSupplierCommand(createSupplier, [Tables.suppliers], options);
+}
+
+// Gives one of the supplier company's contacts the Ordering function; its Order Contact tab refreshes
+export function useAddSupplierOrderContact(options?: Options<SuccessResponse, AddSupplierOrderContactVars>) {
+  return useSupplierCommand(addSupplierOrderContact, [Tables.partyFunctions], options);
 }
 
 // Extends a supplier to a purchasing organization of the org; its Purchasing Orgs tab and counts refresh

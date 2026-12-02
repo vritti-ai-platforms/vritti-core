@@ -1,7 +1,6 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
-  IsBoolean,
   IsEmail,
   IsISO31661Alpha2,
   IsOptional,
@@ -57,8 +56,4 @@ export class UpdateCompanyDto {
   @IsISO31661Alpha2()
   @IsUppercase()
   countryCode?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

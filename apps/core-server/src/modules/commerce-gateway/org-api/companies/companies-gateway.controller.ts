@@ -28,10 +28,10 @@ import { CreateCompanyLicenseDto } from '@commerce/party-licenses/dto/request/cr
 import { UpdateCompanyLicenseDto } from '@commerce/party-licenses/dto/request/update-company-license.dto';
 import type { PartyLicenseResponseDto } from '@commerce/party-licenses/dto/response/party-license-response.dto';
 import type { PartyLicenseTableResponseDto } from '@commerce/party-licenses/dto/response/party-license-table-response.dto';
-import { AddCompanyPersonDto } from '@commerce/party-relationships/dto/request/add-company-person.dto';
-import { UpdateCompanyPersonDto } from '@commerce/party-relationships/dto/request/update-company-person.dto';
-import type { CompanyPersonResponseDto } from '@commerce/party-relationships/dto/response/company-person-response.dto';
-import type { CompanyPersonTableResponseDto } from '@commerce/party-relationships/dto/response/company-person-table-response.dto';
+import { AddCompanyContactDto } from '@commerce/party-relationships/dto/request/add-company-contact.dto';
+import { UpdateCompanyContactDto } from '@commerce/party-relationships/dto/request/update-company-contact.dto';
+import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
+import type { CompanyContactTableResponseDto } from '@commerce/party-relationships/dto/response/company-contact-table-response.dto';
 import { CreateCompanySocialProfileDto } from '@commerce/party-social-profiles/dto/request/create-company-social-profile.dto';
 import { UpdateCompanySocialProfileDto } from '@commerce/party-social-profiles/dto/request/update-company-social-profile.dto';
 import type { PartySocialProfileResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-response.dto';
@@ -77,16 +77,16 @@ export class CompaniesGatewayController {
     return this.service.create(dto);
   }
 
-  // Links a person to a company
-  @Post(':id/people')
+  // Links a person to a company as a contact
+  @Post(':id/contacts')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_COMPANIES.people.add)
-  addPerson(
+  @RequirePermission(ORG_COMPANIES.contacts.add)
+  addContact(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: AddCompanyPersonDto,
-  ): Promise<CreateResponseDto<CompanyPersonResponseDto>> {
-    this.logger.log(`POST /commerce-api/org/companies/${id}/people`);
-    return this.service.addPerson(id, dto);
+    @Body() dto: AddCompanyContactDto,
+  ): Promise<CreateResponseDto<CompanyContactResponseDto>> {
+    this.logger.log(`POST /commerce-api/org/companies/${id}/contacts`);
+    return this.service.addContact(id, dto);
   }
 
   // Creates a tax registration for a company
@@ -181,16 +181,16 @@ export class CompaniesGatewayController {
     return this.service.update(id, dto);
   }
 
-  // Updates a company-person relationship
-  @Patch(':id/people/:relationshipId')
-  @RequirePermission(ORG_COMPANIES.people.edit)
-  updatePerson(
+  // Updates a company contact
+  @Patch(':id/contacts/:relationshipId')
+  @RequirePermission(ORG_COMPANIES.contacts.edit)
+  updateContact(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('relationshipId', new ParseUUIDPipe()) relationshipId: string,
-    @Body() dto: UpdateCompanyPersonDto,
+    @Body() dto: UpdateCompanyContactDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/org/companies/${id}/people/${relationshipId}`);
-    return this.service.updatePerson(relationshipId, dto);
+    this.logger.log(`PATCH /commerce-api/org/companies/${id}/contacts/${relationshipId}`);
+    return this.service.updateContact(relationshipId, dto);
   }
 
   // Updates a company tax registration
@@ -305,15 +305,15 @@ export class CompaniesGatewayController {
     return this.service.findForTable(userId);
   }
 
-  // Returns the linked people of a company for the data table
-  @Get(':id/people/table')
-  @RequirePermission(ORG_COMPANIES.people.view)
-  listPeople(
+  // Returns a company's contacts for the data table
+  @Get(':id/contacts/table')
+  @RequirePermission(ORG_COMPANIES.contacts.view)
+  listContacts(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UserId() userId: string,
-  ): Promise<CompanyPersonTableResponseDto> {
-    this.logger.log(`GET /commerce-api/org/companies/${id}/people/table`);
-    return this.service.listPeople(id, userId);
+  ): Promise<CompanyContactTableResponseDto> {
+    this.logger.log(`GET /commerce-api/org/companies/${id}/contacts/table`);
+    return this.service.listContacts(id, userId);
   }
 
   // Returns the tax registrations of a company for the data table
@@ -410,15 +410,15 @@ export class CompaniesGatewayController {
     return this.service.delete(id);
   }
 
-  // Removes a company-person relationship
-  @Delete(':id/people/:relationshipId')
-  @RequirePermission(ORG_COMPANIES.people.delete)
-  removePerson(
+  // Removes a company contact
+  @Delete(':id/contacts/:relationshipId')
+  @RequirePermission(ORG_COMPANIES.contacts.delete)
+  removeContact(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('relationshipId', new ParseUUIDPipe()) relationshipId: string,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/org/companies/${id}/people/${relationshipId}`);
-    return this.service.removePerson(relationshipId);
+    this.logger.log(`DELETE /commerce-api/org/companies/${id}/contacts/${relationshipId}`);
+    return this.service.removeContact(relationshipId);
   }
 
   // Deletes a company tax registration

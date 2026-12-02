@@ -33,7 +33,6 @@ export const parties = commerceSchema.table(
     organizationId: organizationIdColumn(),
     partyType: partyTypeEnum('party_type').notNull(),
     displayName: varchar('display_name', { length: 255 }).notNull(),
-    isActive: boolean('is_active').notNull().default(true),
     legalName: varchar('legal_name', { length: 255 }),
     countryCode: varchar('country_code', { length: 2 }).notNull(),
     firstName: varchar('first_name', { length: 120 }),

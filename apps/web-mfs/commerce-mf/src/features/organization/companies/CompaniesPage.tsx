@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -53,16 +52,6 @@ export const CompaniesPage = () => {
         header: 'Phone',
         cell: ({ row }) => <StringCell value={row.original.phone} />,
         enableSorting: false,
-      },
-      {
-        accessorKey: 'isActive',
-        header: 'Status',
-        cell: ({ row }) => (
-          <Badge variant={row.original.isActive ? 'success' : 'outline'}>
-            {row.original.isActive ? 'Active' : 'Inactive'}
-          </Badge>
-        ),
-        enableSorting: true,
       },
       {
         id: 'actions',

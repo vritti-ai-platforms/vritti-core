@@ -100,7 +100,7 @@ export class PeopleAppResolver {
   @RequirePermission(ORG_PEOPLE.add)
   async createPerson(@OrgId() orgId: string, @Args('input') input: CreatePersonInput): Promise<Person> {
     this.logger.log('MUTATION createPerson');
-    const { data } = await this.peopleGatewayService.createInOrgCountry(orgId, { ...input, isActive: true });
+    const { data } = await this.peopleGatewayService.createInOrgCountry(orgId, input);
     return data;
   }
 

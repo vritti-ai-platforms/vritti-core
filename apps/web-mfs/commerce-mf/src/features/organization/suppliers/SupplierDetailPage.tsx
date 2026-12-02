@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
@@ -10,9 +9,7 @@ import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Truck } from 'lucide-react';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PeopleTab } from '@/features/organization/companies/tabs/people/PeopleTab';
 import {
-  ORG_SUPPLIER_COUNTS_KEY,
   useDeleteSupplier,
   useSetSupplierActive,
   useSetSupplierPostingBlocked,
@@ -20,16 +17,17 @@ import {
   useSupplier,
   useSupplierCounts,
 } from '@/hooks/organization/suppliers';
+import { SupplierPartyTypeValues } from '@/schemas/suppliers';
 import { EditSupplierForm } from './forms/EditSupplierForm';
 import { ItemsTab } from './tabs/items/ItemsTab';
 import { LegalEntitiesTab } from './tabs/legal-entities/LegalEntitiesTab';
 import { OverviewTab } from './tabs/OverviewTab';
+import { OrderContactTab } from './tabs/order-contact/OrderContactTab';
 import { PurchasingOrgsTab } from './tabs/purchasing-orgs/PurchasingOrgsTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data: supplier } = useSupplier(id);
   const { data: counts, isLoading: countsLoading } = useSupplierCounts(id);
   const editDialog = useDialog();
@@ -127,21 +125,12 @@ export const SupplierDetailPage = () => {
             permission: ORG_SUPPLIERS.items.view,
             content: <ItemsTab supplierId={supplier.id} />,
           },
-          ...(supplier.partyType === 'COMPANY'
+          ...(supplier.partyType === SupplierPartyTypeValues.COMPANY
             ? [
                 {
-                  value: 'persons',
-                  label: 'Persons',
-                  count: counts?.personCount,
-                  countLoading: countsLoading,
-                  content: (
-                    <PeopleTab
-                      companyId={supplier.partyId}
-                      onPeopleChange={() =>
-                        queryClient.invalidateQueries({ queryKey: ORG_SUPPLIER_COUNTS_KEY(supplier.id) })
-                      }
-                    />
-                  ),
+                  value: 'order-contact',
+                  label: 'Order Contact',
+                  content: <OrderContactTab supplier={supplier} />,
                 },
               ]
             : []),

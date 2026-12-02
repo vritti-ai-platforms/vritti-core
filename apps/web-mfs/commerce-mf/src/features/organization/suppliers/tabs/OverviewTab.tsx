@@ -1,44 +1,42 @@
+import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
+import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
 import { Badge } from '@vritti/quantum-ui/Badge';
+import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
-import { useFormatters } from '@vritti/quantum-ui/hooks';
-import type { ReactNode } from 'react';
+import { buildSlug } from '@vritti/quantum-ui/slug';
+import { ExternalLink } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { NoTaxIdentityAlert } from '@/components/suppliers/NoTaxIdentityAlert';
 import { TaxIdField } from '@/components/suppliers/TaxIdField';
-import { LICENSE_TYPE_LABELS } from '@/schemas/party-licenses';
-import type { SupplierDetail } from '@/schemas/suppliers';
-import { hasActiveSalesTaxRegistration } from '@/utils/supplierTax';
+import { type SupplierDetail, SupplierPartyTypeValues } from '@/schemas/suppliers';
 
 interface OverviewTabProps {
   supplier: SupplierDetail;
 }
 
-const EXPIRY_SOON_DAYS = 30;
-
-function expiryBadge(validTo: string | null): ReactNode {
-  if (!validTo) return null;
-  const expiry = new Date(validTo);
-  if (Number.isNaN(expiry.getTime())) return null;
-  const now = new Date();
-  const soon = new Date();
-  soon.setDate(soon.getDate() + EXPIRY_SOON_DAYS);
-  if (expiry < now) return <Badge variant="destructive">Expired</Badge>;
-  if (expiry <= soon) return <Badge variant="warning">Expiring soon</Badge>;
-  return null;
-}
-
 export const OverviewTab = ({ supplier }: OverviewTabProps) => {
-  const fmt = useFormatters();
+  const navigate = useNavigate();
+  const isCompany = supplier.partyType === SupplierPartyTypeValues.COMPANY;
+  const partySlug = buildSlug(supplier.partyName, supplier.partyId);
 
   return (
     <div className="flex flex-col gap-6">
-      <NoTaxIdentityAlert
-        partyTaxId={supplier.partyTaxId}
-        hasSalesTaxRegistration={hasActiveSalesTaxRegistration(supplier.registrations)}
-      />
+      <NoTaxIdentityAlert partyTaxId={supplier.partyTaxId} hasSalesTaxRegistration={supplier.hasSalesTaxRegistration} />
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
           <CardTitle>Details</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            permission={isCompany ? ORG_COMPANIES.view : ORG_PEOPLE.view}
+            startAdornment={<ExternalLink className="size-4" />}
+            onClick={() =>
+              navigate(`../../../${isCompany ? 'companies' : 'people'}/${partySlug}`, { relative: 'path' })
+            }
+          >
+            View Details
+          </Button>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-6">
@@ -64,68 +62,6 @@ export const OverviewTab = ({ supplier }: OverviewTabProps) => {
           </div>
         </CardContent>
       </Card>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Tax Registrations</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {supplier.registrations.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tax registrations on record.</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {supplier.registrations.map((registration) => (
-                  <li
-                    key={registration.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"
-                  >
-                    <div className="flex flex-col gap-1">
-                      <span className="font-mono text-sm">{registration.registrationNumber}</span>
-                      <Badge variant="outline">{registration.registrationType}</Badge>
-                    </div>
-                    {registration.isPrimary && <Badge variant="success">Primary</Badge>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Licenses</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {supplier.licenses.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No licenses on record.</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {supplier.licenses.map((license) => (
-                  <li
-                    key={license.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"
-                  >
-                    <div className="flex flex-col gap-1">
-                      <span className="font-mono text-sm">{license.licenseNumber}</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{LICENSE_TYPE_LABELS[license.licenseType]}</Badge>
-                        {license.region && <span className="text-xs text-muted-foreground">{license.region}</span>}
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      {license.validTo && (
-                        <span className="text-xs text-muted-foreground">{fmt.date(license.validTo).primary}</span>
-                      )}
-                      {expiryBadge(license.validTo)}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
     </div>
   );
 };

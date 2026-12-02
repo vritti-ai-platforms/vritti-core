@@ -1,15 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import {
-  IsBoolean,
-  IsEmail,
-  IsISO31661Alpha2,
-  IsOptional,
-  IsString,
-  IsUppercase,
-  MaxLength,
-  ValidateIf,
-} from 'class-validator';
+import { IsEmail, IsISO31661Alpha2, IsOptional, IsString, IsUppercase, MaxLength, ValidateIf } from 'class-validator';
 
 export class UpdatePersonDto {
   @Trim({ nullify: false })
@@ -45,9 +36,4 @@ export class UpdatePersonDto {
   @IsISO31661Alpha2()
   @IsUppercase()
   countryCode?: string;
-
-  @ApiPropertyOptional({ description: 'Whether the person is selectable' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

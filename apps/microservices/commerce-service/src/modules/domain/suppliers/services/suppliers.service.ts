@@ -117,7 +117,8 @@ export class SuppliersDomainService {
     };
   }
 
-  // Returns supplier detail with party name, registrations, licenses, and its purchasing org, LE and item counts
+  // Returns supplier detail with its party's name, type and tax ID, whether it holds a sales-tax registration, and its
+  // purchasing org, LE and item counts
   async findById(id: string): Promise<SupplierDetailDto> {
     const supplier = await this.repository.findDetail(id);
     if (!supplier) throw new NotFoundException('Supplier not found.');

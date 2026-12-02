@@ -119,7 +119,6 @@ type Person {
   lastName: String
   email: String
   phone: String
-  isActive: Boolean!
 }
 
 type PersonCommunication {

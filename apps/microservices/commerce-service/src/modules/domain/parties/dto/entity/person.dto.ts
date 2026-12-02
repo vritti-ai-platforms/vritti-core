@@ -11,7 +11,6 @@ export class PersonDto {
   countryCode: string;
   email: string | null;
   phone: string | null;
-  isActive: boolean;
   canDelete: boolean;
   primaryAddress: PartyPrimaryAddressDto | null;
   createdAt: string;
@@ -33,7 +32,6 @@ export class PersonDto {
     dto.countryCode = entity.countryCode;
     dto.email = contact?.email ?? null;
     dto.phone = contact?.phone ?? null;
-    dto.isActive = entity.isActive;
     dto.canDelete = canDelete;
     dto.primaryAddress = toPrimaryAddressDto(primaryAddress);
     dto.createdAt = entity.createdAt.toISOString();

@@ -634,7 +634,15 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PEOPLE_KEY,
     PICKERS.partyCommunications,
   ],
-  [Tables.partyFunctions]: [COMPANIES_KEY, PEOPLE_KEY, PICKERS.partyContacts, PICKERS.partyCommunications],
+  [Tables.partyFunctions]: [
+    ORG_SUPPLIERS_KEY,
+    LE_SUPPLIERS_KEY,
+    PO_SUPPLIERS_KEY,
+    COMPANIES_KEY,
+    PEOPLE_KEY,
+    PICKERS.partyContacts,
+    PICKERS.partyCommunications,
+  ],
   [Tables.partyIdentifiers]: [ORG_SUPPLIERS_KEY, LE_SUPPLIERS_KEY, PO_SUPPLIERS_KEY, COMPANIES_KEY, PEOPLE_KEY],
   [Tables.partyLicenses]: [ORG_SUPPLIERS_KEY, LE_SUPPLIERS_KEY, PO_SUPPLIERS_KEY, COMPANIES_KEY, PEOPLE_KEY],
   [Tables.partyRelationships]: [

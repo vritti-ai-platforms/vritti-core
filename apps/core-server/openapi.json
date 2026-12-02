@@ -37476,9 +37476,9 @@
         ]
       }
     },
-    "/commerce-api/org/companies/{id}/people": {
+    "/commerce-api/org/companies/{id}/contacts": {
       "post": {
-        "operationId": "CompaniesGatewayController_addPerson",
+        "operationId": "CompaniesGatewayController_addContact",
         "parameters": [
           {
             "name": "id",
@@ -37494,7 +37494,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddCompanyPersonDto"
+                "$ref": "#/components/schemas/AddCompanyContactDto"
               }
             }
           }
@@ -37870,9 +37870,9 @@
         ]
       }
     },
-    "/commerce-api/org/companies/{id}/people/{relationshipId}": {
+    "/commerce-api/org/companies/{id}/contacts/{relationshipId}": {
       "patch": {
-        "operationId": "CompaniesGatewayController_updatePerson",
+        "operationId": "CompaniesGatewayController_updateContact",
         "parameters": [
           {
             "name": "id",
@@ -37896,7 +37896,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateCompanyPersonDto"
+                "$ref": "#/components/schemas/UpdateCompanyContactDto"
               }
             }
           }
@@ -37916,7 +37916,7 @@
         ]
       },
       "delete": {
-        "operationId": "CompaniesGatewayController_removePerson",
+        "operationId": "CompaniesGatewayController_removeContact",
         "parameters": [
           {
             "name": "id",
@@ -38541,9 +38541,9 @@
         ]
       }
     },
-    "/commerce-api/org/companies/{id}/people/table": {
+    "/commerce-api/org/companies/{id}/contacts/table": {
       "get": {
-        "operationId": "CompaniesGatewayController_listPeople",
+        "operationId": "CompaniesGatewayController_listContacts",
         "parameters": [
           {
             "name": "id",
@@ -38767,7 +38767,7 @@
     },
     "/commerce-api/org/companies/{id}/counts": {
       "get": {
-        "description": "One count per tab of the company's detail page (addresses, communications, social profiles, people, tax registrations, licenses, bank accounts, identifiers), so each tab can show how many rows it lists.",
+        "description": "One count per tab of the company's detail page (addresses, communications, social profiles, contacts, tax registrations, licenses, bank accounts, identifiers), so each tab can show how many rows it lists.",
         "operationId": "CompaniesGatewayController_findCounts",
         "parameters": [
           {
@@ -39521,6 +39521,102 @@
           }
         ],
         "summary": "Extend a supplier to a legal entity",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/order-contacts": {
+      "post": {
+        "description": "Gives one of the supplier company's existing contacts the Ordering function. The contact itself is linked on the company; this only adds the function. The first order contact becomes the primary one.",
+        "operationId": "OrgSuppliersGatewayController_addOrderContact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSupplierOrderContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier was not found, or the person is not an active contact of its company."
+          },
+          "409": {
+            "description": "The contact already handles ordering."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an order contact to a supplier",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      },
+      "get": {
+        "description": "The supplier company's active contacts who handle ordering, the primary one first.",
+        "operationId": "OrgSuppliersGatewayController_findOrderContacts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyContactResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Supplier not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a supplier's order contacts",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -79538,10 +79634,6 @@
             "type": "string",
             "description": "Initial identifier value"
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the person is selectable"
-          },
           "address": {
             "description": "Optional initial address",
             "allOf": [
@@ -79553,8 +79645,7 @@
         },
         "required": [
           "firstName",
-          "countryCode",
-          "isActive"
+          "countryCode"
         ]
       },
       "AddPersonIdentifierDto": {
@@ -79958,10 +80049,6 @@
             "type": "string",
             "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
             "example": "IN"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the person is selectable"
           }
         }
       },
@@ -80419,19 +80506,14 @@
             "type": "string",
             "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
             "example": "IN"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the company is selectable"
           }
         },
         "required": [
           "displayName",
-          "countryCode",
-          "isActive"
+          "countryCode"
         ]
       },
-      "AddCompanyPersonDto": {
+      "AddCompanyContactDto": {
         "type": "object",
         "properties": {
           "childPartyId": {
@@ -80811,14 +80893,10 @@
             "type": "string",
             "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
             "example": "IN"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the company is selectable"
           }
         }
       },
-      "UpdateCompanyPersonDto": {
+      "UpdateCompanyContactDto": {
         "type": "object",
         "properties": {
           "jobTitle": {
@@ -81102,9 +81180,9 @@
             "description": "Social and web profiles of the company",
             "example": 1
           },
-          "personCount": {
+          "contactCount": {
             "type": "number",
-            "description": "People linked to the company",
+            "description": "Contacts linked to the company",
             "example": 4
           },
           "registrationCount": {
@@ -81132,7 +81210,7 @@
           "addressCount",
           "communicationCount",
           "socialProfileCount",
-          "personCount",
+          "contactCount",
           "registrationCount",
           "licenseCount",
           "bankAccountCount",
@@ -81546,6 +81624,18 @@
           "postingBlocked",
           "isActive",
           "legalEntityId"
+        ]
+      },
+      "AddSupplierOrderContactDto": {
+        "type": "object",
+        "properties": {
+          "relationshipId": {
+            "type": "string",
+            "description": "One of the supplier company's active contacts (party relationship ID)"
+          }
+        },
+        "required": [
+          "relationshipId"
         ]
       },
       "UpdateSupplierDto": {
@@ -82038,6 +82128,98 @@
           "personCount",
           "purchasingOrgCount",
           "legalEntityCount"
+        ]
+      },
+      "PartyFunctionResponseDto": {
+        "type": "object",
+        "properties": {
+          "function": {
+            "type": "string",
+            "description": "Party function assigned to this contact or address",
+            "enum": [
+              "REGISTERED",
+              "BILLING",
+              "SHIPPING",
+              "ORDERING",
+              "ORDER",
+              "ACCOUNTS",
+              "LOGISTICS",
+              "ESCALATION"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this record is the primary target for the function"
+          }
+        },
+        "required": [
+          "function",
+          "isPrimary"
+        ]
+      },
+      "CompanyContactResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Party relationship ID"
+          },
+          "parentPartyId": {
+            "type": "string",
+            "description": "The company (parent COMPANY party) ID"
+          },
+          "childPartyId": {
+            "type": "string",
+            "description": "The linked person (child PERSON party) ID"
+          },
+          "childName": {
+            "type": "object",
+            "description": "Display name of the linked person",
+            "nullable": true
+          },
+          "childEmail": {
+            "type": "object",
+            "description": "Primary email of the linked person",
+            "nullable": true
+          },
+          "childPhone": {
+            "type": "object",
+            "description": "Primary phone of the linked person",
+            "nullable": true
+          },
+          "jobTitle": {
+            "type": "object",
+            "description": "Job title of the person at the company",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the relationship is active"
+          },
+          "functions": {
+            "description": "Contact functions assigned to this person",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "parentPartyId",
+          "childPartyId",
+          "isActive",
+          "functions",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "SupplierItemCountsResponseDto": {

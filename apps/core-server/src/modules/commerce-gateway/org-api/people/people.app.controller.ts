@@ -28,7 +28,7 @@ export class PeopleAppController {
   @HttpCode(HttpStatus.CREATED)
   create(@OrgId() orgId: string, @Body() dto: CreatePersonAppDto): Promise<CreateResponseDto<PersonResponseDto>> {
     this.logger.log('POST /commerce-api/app/people');
-    return this.service.createInOrgCountry(orgId, { ...dto, isActive: true });
+    return this.service.createInOrgCountry(orgId, dto);
   }
 
   // Adds a communication — the `WEB_APP` reference in the registration flow

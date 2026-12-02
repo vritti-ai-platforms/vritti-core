@@ -4,7 +4,7 @@ export class CompanyCountsDto {
   addressCount: number;
   communicationCount: number;
   socialProfileCount: number;
-  personCount: number;
+  contactCount: number;
   registrationCount: number;
   licenseCount: number;
   bankAccountCount: number;
@@ -16,7 +16,7 @@ export class CompanyCountsDto {
     dto.addressCount = row.addressCount;
     dto.communicationCount = row.communicationCount;
     dto.socialProfileCount = row.socialProfileCount;
-    dto.personCount = row.personCount;
+    dto.contactCount = row.contactCount;
     dto.registrationCount = row.registrationCount;
     dto.licenseCount = row.licenseCount;
     dto.bankAccountCount = row.bankAccountCount;

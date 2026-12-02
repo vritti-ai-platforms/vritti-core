@@ -51,9 +51,6 @@ export class CompanyResponseDto {
   @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the company is based in' })
   countryCode: string;
 
-  @ApiProperty({ description: 'Whether the company is selectable' })
-  isActive: boolean;
-
   @ApiProperty({ description: 'Whether hard-delete is allowed (false when a supplier references it)' })
   canDelete: boolean;
 

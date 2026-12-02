@@ -3,20 +3,8 @@ import {
   type SupplierSiteItemTermsRow,
 } from '@domain/supplier-items/dto/entity/supplier-site-item-terms.dto';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type {
-  PartyIdentifierType,
-  PartyLicense,
-  PartyLicenseType,
-  PartyType,
-  SupplierItem,
-  TaxRegistrationScheme,
-  TaxRegistrationType,
-} from '@/db/schema';
-import type {
-  SupplierDetailRow,
-  SupplierRegistrationRow,
-  SupplierWithParty,
-} from '../../repositories/suppliers.repository';
+import type { PartyIdentifierType, PartyType, SupplierItem } from '@/db/schema';
+import type { SupplierDetailRow, SupplierWithParty } from '../../repositories/suppliers.repository';
 
 export class SupplierItemDto {
   id: string;
@@ -133,53 +121,6 @@ export class InventoryItemSupplierDto {
   }
 }
 
-export class SupplierRegistrationDto {
-  id: string;
-  countryCode: string;
-  jurisdictionId: string | null;
-  jurisdictionName: string | null;
-  registrationNumber: string;
-  registrationType: TaxRegistrationType;
-  scheme: TaxRegistrationScheme;
-  isPrimary: boolean;
-  isActive: boolean;
-
-  // Maps a party registration with its jurisdiction name — null for a national registration
-  static from(entity: SupplierRegistrationRow): SupplierRegistrationDto {
-    const dto = new SupplierRegistrationDto();
-    dto.id = entity.id;
-    dto.countryCode = entity.countryCode;
-    dto.jurisdictionId = entity.jurisdictionId ?? null;
-    dto.jurisdictionName = entity.jurisdictionName ?? null;
-    dto.registrationNumber = entity.registrationNumber;
-    dto.registrationType = entity.registrationType;
-    dto.scheme = entity.scheme;
-    dto.isPrimary = entity.isPrimary;
-    dto.isActive = entity.isActive;
-    return dto;
-  }
-}
-
-export class SupplierLicenseDto {
-  id: string;
-  licenseType: PartyLicenseType;
-  licenseNumber: string;
-  region: string | null;
-  validTo: string | null;
-  isActive: boolean;
-
-  static from(entity: PartyLicense): SupplierLicenseDto {
-    const dto = new SupplierLicenseDto();
-    dto.id = entity.id;
-    dto.licenseType = entity.licenseType;
-    dto.licenseNumber = entity.licenseNumber;
-    dto.region = entity.region ?? null;
-    dto.validTo = entity.validTo ?? null;
-    dto.isActive = entity.isActive;
-    return dto;
-  }
-}
-
 export class SupplierDto {
   id: string;
   partyId: string;
@@ -212,8 +153,7 @@ export class SupplierDetailDto extends SupplierDto {
   partyType: PartyType;
   partyTaxId: string | null;
   partyTaxIdType: PartyIdentifierType | null;
-  registrations: SupplierRegistrationDto[];
-  licenses: SupplierLicenseDto[];
+  hasSalesTaxRegistration: boolean;
   purchasingOrgCount: number;
   legalEntityCount: number;
   itemCount: number;
@@ -224,8 +164,7 @@ export class SupplierDetailDto extends SupplierDto {
     dto.partyType = entity.partyType;
     dto.partyTaxId = entity.partyTaxId ?? null;
     dto.partyTaxIdType = entity.partyTaxIdType ?? null;
-    dto.registrations = entity.registrations.map(SupplierRegistrationDto.from);
-    dto.licenses = entity.licenses.map(SupplierLicenseDto.from);
+    dto.hasSalesTaxRegistration = entity.hasSalesTaxRegistration;
     dto.purchasingOrgCount = entity.purchasingOrgCount;
     dto.legalEntityCount = entity.legalEntityCount;
     dto.itemCount = entity.itemCount;

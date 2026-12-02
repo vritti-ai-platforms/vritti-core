@@ -1,4 +1,13 @@
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
+import type {
+  AddressesBinding,
+  BankAccountsBinding,
+  CommunicationsBinding,
+  IdentifiersBinding,
+  LicensesBinding,
+  RegistrationsBinding,
+  SocialProfilesBinding,
+} from '@/components/party/bindings';
 import {
   PERSON_ADDRESSES_TABLE_KEY,
   PERSON_BANK_ACCOUNTS_TABLE_KEY,
@@ -38,15 +47,6 @@ import {
   useUpdatePersonSocialProfile,
 } from '@/hooks/organization/people';
 import { PERSON_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
-import type {
-  AddressesBinding,
-  BankAccountsBinding,
-  CommunicationsBinding,
-  IdentifiersBinding,
-  LicensesBinding,
-  RegistrationsBinding,
-  SocialProfilesBinding,
-} from '../party/bindings';
 
 export const personBindings: {
   identifiers: IdentifiersBinding;

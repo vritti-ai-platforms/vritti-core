@@ -27,7 +27,6 @@ export class PeopleService {
       email: dto.email,
       phone: dto.phone,
       countryCode: dto.countryCode,
-      isActive: dto.isActive,
     });
     if (dto.identifierType && dto.identifierValue) {
       await this.identifiersService.add(result.data.id, {

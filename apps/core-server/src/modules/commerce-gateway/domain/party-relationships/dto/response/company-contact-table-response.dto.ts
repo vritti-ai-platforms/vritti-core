@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
-import { CompanyPersonResponseDto } from './company-person-response.dto';
+import { CompanyContactResponseDto } from './company-contact-response.dto';
 
-export class CompanyPersonTableResponseDto extends TableResponseDto<CompanyPersonResponseDto> {
-  @ApiProperty({ type: [CompanyPersonResponseDto] })
-  declare result: CompanyPersonResponseDto[];
+export class CompanyContactTableResponseDto extends TableResponseDto<CompanyContactResponseDto> {
+  @ApiProperty({ type: [CompanyContactResponseDto] })
+  declare result: CompanyContactResponseDto[];
 
   @ApiProperty()
   declare count: number;

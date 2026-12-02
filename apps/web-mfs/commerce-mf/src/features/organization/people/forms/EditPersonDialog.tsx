@@ -2,7 +2,6 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
-import { Switch } from '@vritti/quantum-ui/Switch';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -26,7 +25,6 @@ export const EditPersonDialog: React.FC<EditPersonDialogProps> = ({ person, onSu
       email: person.email ?? '',
       phone: person.phone ?? '',
       countryCode: person.countryCode,
-      isActive: person.isActive,
     },
   });
 
@@ -45,7 +43,6 @@ export const EditPersonDialog: React.FC<EditPersonDialogProps> = ({ person, onSu
           email: data.email,
           phone: data.phone,
           countryCode: data.countryCode,
-          isActive: data.isActive,
         },
       })}
     >
@@ -59,7 +56,6 @@ export const EditPersonDialog: React.FC<EditPersonDialogProps> = ({ person, onSu
             description="Where the person is based"
             clearable={false}
           />
-          <Switch name="isActive" label="Active" description="Inactive people are hidden from selection" />
         </FormSection>
         <FormSection title="Contact">
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />

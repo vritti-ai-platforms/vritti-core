@@ -26,7 +26,6 @@ export class CompaniesService {
       phone: dto.phone,
       website: dto.website,
       countryCode: dto.countryCode,
-      isActive: dto.isActive,
     });
     if (dto.address) {
       await this.addressesService.upsertPrimary(result.data.id, { ...dto.address });

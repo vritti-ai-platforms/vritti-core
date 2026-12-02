@@ -10,9 +10,9 @@ import { Module } from '@nestjs/common';
 import { CompanyAddressesController } from './addresses/company-addresses.controller';
 import { CompanyBankAccountsController } from './bank-accounts/company-bank-accounts.controller';
 import { CompanyCommunicationsController } from './communications/company-communications.controller';
+import { CompanyContactsController } from './contacts/company-contacts.controller';
 import { CompanyIdentifiersController } from './identifiers/company-identifiers.controller';
 import { CompanyLicensesController } from './licenses/company-licenses.controller';
-import { CompanyPeopleController } from './people/company-people.controller';
 import { CompanyRegistrationsController } from './registrations/company-registrations.controller';
 import { CompaniesController } from './root/companies.controller';
 import { CompaniesService } from './root/services/companies-root.service';
@@ -31,7 +31,7 @@ import { CompanySocialProfilesController } from './social-profiles/company-socia
   ],
   controllers: [
     CompaniesController,
-    CompanyPeopleController,
+    CompanyContactsController,
     CompanyRegistrationsController,
     CompanyIdentifiersController,
     CompanyAddressesController,

@@ -1,3 +1,4 @@
+import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import type { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
 import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
@@ -8,6 +9,7 @@ import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier
 import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
 import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
 import type { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
+import type { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import type { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import type { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
@@ -105,6 +107,14 @@ export class OrgSuppliersGatewayService {
       });
     }
     return this.nats.send('commerce', 'org.suppliers.legalEntities.create', { ...dto, supplierId });
+  }
+
+  // Gives one of the supplier company's contacts the Ordering function
+  addOrderContact(supplierId: string, dto: AddSupplierOrderContactDto): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.orderContacts.add — supplierId: ${supplierId}, relationshipId: ${dto.relationshipId}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.orderContacts.add', { supplierId, ...dto });
   }
 
   // Updates a supplier's code or notes
@@ -268,6 +278,12 @@ export class OrgSuppliersGatewayService {
   findCounts(id: string): Promise<SupplierCountsResponseDto> {
     this.logger.log(`org.suppliers.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'org.suppliers.findCounts', { id });
+  }
+
+  // Returns the supplier company's contacts who handle ordering
+  findOrderContacts(supplierId: string): Promise<CompanyContactResponseDto[]> {
+    this.logger.log(`org.suppliers.orderContacts.list — supplierId: ${supplierId}`);
+    return this.nats.send('commerce', 'org.suppliers.orderContacts.list', { supplierId });
   }
 
   // Counts a supplier item's sites and prices

@@ -5,11 +5,11 @@ export const ORG_COMPANIES = {
   add: 'org.companies.add',
   edit: 'org.companies.edit',
   delete: 'org.companies.delete',
-  people: {
-    view: 'org.companies.people.view',
-    add: 'org.companies.people.add',
-    edit: 'org.companies.people.edit',
-    delete: 'org.companies.people.delete',
+  contacts: {
+    view: 'org.companies.contacts.view',
+    add: 'org.companies.contacts.add',
+    edit: 'org.companies.contacts.edit',
+    delete: 'org.companies.contacts.delete',
   },
   registrations: {
     view: 'org.companies.registrations.view',
