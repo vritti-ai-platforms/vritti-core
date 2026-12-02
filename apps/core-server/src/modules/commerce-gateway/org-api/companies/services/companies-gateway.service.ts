@@ -165,6 +165,12 @@ export class CompaniesGatewayService {
     return this.nats.send('commerce', 'org.companies.socialProfiles.update', { id: profileId, ...dto });
   }
 
+  // Activates or retires a bank account by ID
+  setBankAccountActive(accountId: string, isActive: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`org.companies.bankAccounts.setActive — id: ${accountId}, isActive: ${isActive}`);
+    return this.nats.send('commerce', 'org.companies.bankAccounts.setActive', { id: accountId, isActive });
+  }
+
   setRegistrationActive(registrationId: string, isActive: boolean): Promise<SuccessResponseDto> {
     this.logger.log(`org.companies.registrations.setActive — id: ${registrationId}, isActive: ${isActive}`);
     return this.nats.send('commerce', 'org.companies.registrations.setActive', { id: registrationId, isActive });

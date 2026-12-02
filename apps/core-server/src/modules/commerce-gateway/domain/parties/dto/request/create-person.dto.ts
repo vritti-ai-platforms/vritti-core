@@ -9,9 +9,11 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUppercase,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -45,6 +47,11 @@ export class CreatePersonDto {
   @IsString()
   @MaxLength(20)
   phone?: string | null;
+
+  @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the party is based in', example: 'IN' })
+  @IsISO31661Alpha2()
+  @IsUppercase()
+  countryCode: string;
 
   @ApiPropertyOptional({ description: 'Initial identifier type', enum: PARTY_IDENTIFIER_TYPES })
   @IsOptional()

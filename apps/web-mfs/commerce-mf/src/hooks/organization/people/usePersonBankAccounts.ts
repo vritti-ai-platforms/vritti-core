@@ -6,6 +6,7 @@ import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type {
+  CreatePartyBankAccountPayload,
   PartyBankAccountPayload,
   PartyBankAccountRow,
   PartyBankAccountsTableResponse,
@@ -14,6 +15,7 @@ import {
   createPersonBankAccount,
   deletePersonBankAccount,
   getPersonBankAccounts,
+  setPersonBankAccountActive,
   updatePersonBankAccount,
 } from '@/services/organization/people.service';
 import { PERSON_BANK_ACCOUNTS_TABLE_KEY } from './keys';
@@ -34,10 +36,10 @@ export function usePersonBankAccountsTable(
 
 export function useCreatePersonBankAccount(
   personId: string,
-  options?: Omit<UseMutationOptions<PartyBankAccountRow, AxiosError, PartyBankAccountPayload>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<PartyBankAccountRow, AxiosError, CreatePartyBankAccountPayload>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<PartyBankAccountRow, AxiosError, PartyBankAccountPayload>({
+  return useMutation<PartyBankAccountRow, AxiosError, CreatePartyBankAccountPayload>({
     ...options,
     mutationFn: (data) => createPersonBankAccount({ personId, data }),
     onSuccess: (...args) => {
@@ -60,6 +62,27 @@ export function useUpdatePersonBankAccount(
   return useMutation<SuccessResponse, AxiosError, UpdateBankAccountVars>({
     ...options,
     mutationFn: ({ bankAccountId, data }) => updatePersonBankAccount({ personId, bankAccountId, data }),
+    onSuccess: (...args) => {
+      invalidateWrites(queryClient, [Tables.partyBankAccounts]);
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+interface SetBankAccountActiveVars {
+  bankAccountId: string;
+  isActive: boolean;
+}
+
+// Activates or retires a bank account through its dedicated status endpoint
+export function useSetPersonBankAccountActive(
+  personId: string,
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, SetBankAccountActiveVars>, 'mutationFn'>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<SuccessResponse, AxiosError, SetBankAccountActiveVars>({
+    ...options,
+    mutationFn: ({ bankAccountId, isActive }) => setPersonBankAccountActive({ personId, bankAccountId, isActive }),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.partyBankAccounts]);
       options?.onSuccess?.(...args);

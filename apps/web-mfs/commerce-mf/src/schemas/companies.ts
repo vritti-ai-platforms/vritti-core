@@ -40,8 +40,7 @@ export const createCompanySchema = z
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).optional(),
     website: z.string().max(255).optional(),
-    countryCode: countryCodeField.nullish(),
-    jurisdictionId: z.uuid('Select a valid state').nullish(),
+    countryCode: countryCodeField,
     isActive: z.boolean(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
@@ -69,8 +68,7 @@ export const updateCompanySchema = z
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).nullable().optional(),
     website: z.string().max(255).nullable().optional(),
-    countryCode: countryCodeField.nullish(),
-    jurisdictionId: z.uuid('Select a valid state').nullish(),
+    countryCode: countryCodeField,
     isActive: z.boolean().optional(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
@@ -124,8 +122,7 @@ export interface CreateCompanyPayload {
   email?: string;
   phone?: string;
   website?: string;
-  countryCode?: string | null;
-  jurisdictionId?: string | null;
+  countryCode: string;
   isActive: boolean;
   address?: CompanyAddressInput;
 }
@@ -136,8 +133,7 @@ export interface UpdateCompanyPayload {
   email?: string;
   phone?: string | null;
   website?: string | null;
-  countryCode?: string | null;
-  jurisdictionId?: string | null;
+  countryCode?: string;
   isActive?: boolean;
   address?: CompanyAddressInput;
 }
@@ -173,9 +169,7 @@ export interface CompanyData {
   email: string | null;
   phone: string | null;
   website: string | null;
-  countryCode: string | null;
-  jurisdictionId: string | null;
-  jurisdictionName: string | null;
+  countryCode: string;
   isActive: boolean;
   canDelete: boolean;
   createdAt: string;

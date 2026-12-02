@@ -4,12 +4,13 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { PartyBankAccountRow } from '@/schemas/party-bank-accounts';
 import type { BankAccountsBinding } from '../../bindings';
+import { BankAccountDetailsCard } from './BankAccountDetailsCard';
 import { AddBankAccountDialog } from './forms/AddBankAccountDialog';
 import { EditBankAccountDialog } from './forms/EditBankAccountDialog';
 
@@ -22,57 +23,56 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
   const queryClient = useQueryClient();
   const addDialog = useDialog();
   const bankAccountsTableQuery = binding.useList(partyId);
+  const setActiveMutation = binding.useSetActive(partyId);
   const deleteMutation = binding.useRemove(partyId);
 
   const columns = useMemo<ColumnDef<PartyBankAccountRow>[]>(
     () => [
       {
         accessorKey: 'accountName',
-        header: 'Account Holder',
-        cell: ({ row }) => <StringCell value={row.original.accountName} />,
-      },
-      {
-        accessorKey: 'countryCode',
-        header: 'Country',
-        cell: ({ row }) => `${countryFlag(row.original.countryCode)} ${row.original.countryCode}`,
+        header: 'Account',
+        size: 240,
+        meta: { grow: true },
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center gap-2">
+            <StringCell value={row.original.accountName} />
+            {row.original.isPrimary && <Badge variant="success">Primary</Badge>}
+          </div>
+        ),
       },
       {
         accessorKey: 'accountNumber',
         header: 'Account Number',
+        size: 180,
         cell: ({ row }) => <StringCell value={row.original.accountNumber} mono />,
-      },
-      {
-        accessorKey: 'iban',
-        header: 'IBAN',
-        cell: ({ row }) => <StringCell value={row.original.iban} mono />,
       },
       {
         accessorKey: 'bankName',
         header: 'Bank',
+        size: 200,
         cell: ({ row }) => <StringCell value={row.original.bankName} />,
       },
       {
-        accessorKey: 'bankCode',
-        header: 'Bank Code',
-        cell: ({ row }) => <StringCell value={row.original.bankCode} mono />,
-      },
-      {
-        accessorKey: 'swiftCode',
-        header: 'SWIFT / BIC',
-        cell: ({ row }) => <StringCell value={row.original.swiftCode} mono />,
-      },
-      {
-        accessorKey: 'isPrimary',
-        header: 'Primary',
-        cell: ({ row }) => (row.original.isPrimary ? <Badge variant="success">Primary</Badge> : '—'),
+        id: 'details',
+        header: 'Details',
+        size: 340,
+        enableSorting: false,
+        cell: ({ row }) => <BankAccountDetailsCard account={row.original} />,
       },
       {
         accessorKey: 'isActive',
+        size: 150,
         header: 'Status',
         cell: ({ row }) => (
-          <Badge variant={row.original.isActive ? 'success' : 'outline'}>
-            {row.original.isActive ? 'Active' : 'Inactive'}
-          </Badge>
+          <StatusSwitch
+            checked={row.original.isActive}
+            permission={binding.permissions.toggle}
+            disabled={row.original.isPrimary && row.original.isActive}
+            disabledTip="The primary account must stay active. Set another account as primary first."
+            isLoading={setActiveMutation.isPending && setActiveMutation.variables?.bankAccountId === row.original.id}
+            onCheckedChange={(isActive) => setActiveMutation.mutate({ bankAccountId: row.original.id, isActive })}
+            ariaLabel={`Mark ${row.original.accountName} account active`}
+          />
         ),
       },
       {
@@ -122,7 +122,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
         ),
       },
     ],
-    [partyId, binding, deleteMutation.mutate],
+    [setActiveMutation, partyId, binding, deleteMutation.mutate],
   );
 
   const bankAccountsTable = useDataTable({

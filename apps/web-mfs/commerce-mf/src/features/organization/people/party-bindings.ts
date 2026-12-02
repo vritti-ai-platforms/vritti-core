@@ -28,6 +28,7 @@ import {
   usePersonSocialProfilesTable,
   useRemovePersonAddress,
   useRemovePersonIdentifier,
+  useSetPersonBankAccountActive,
   useSetPersonRegistrationActive,
   useUpdatePersonAddress,
   useUpdatePersonBankAccount,
@@ -107,6 +108,7 @@ export const personBindings: {
     useList: usePersonBankAccountsTable,
     useCreate: useCreatePersonBankAccount,
     useUpdate: useUpdatePersonBankAccount,
+    useSetActive: useSetPersonBankAccountActive,
     useRemove: useDeletePersonBankAccount,
   },
   communications: {

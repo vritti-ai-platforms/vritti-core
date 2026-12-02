@@ -35,6 +35,7 @@ export const ORG_PEOPLE = {
     view: 'org.people.bank-accounts.view',
     add: 'org.people.bank-accounts.add',
     edit: 'org.people.bank-accounts.edit',
+    toggle: 'org.people.bank-accounts.toggle',
     delete: 'org.people.bank-accounts.delete',
   },
   communications: {

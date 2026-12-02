@@ -6,6 +6,7 @@ import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from 
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
+import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Users } from 'lucide-react';
 import { useMemo } from 'react';
@@ -26,6 +27,14 @@ export const PeoplePage = () => {
         accessorKey: 'displayName',
         header: 'Name',
         enableSorting: true,
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center gap-2">
+            <StringCell value={row.original.displayName} />
+            <span className="text-xs text-muted-foreground">
+              {countryFlag(row.original.countryCode)} {row.original.countryCode}
+            </span>
+          </div>
+        ),
       },
       {
         accessorKey: 'email',

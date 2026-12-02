@@ -4,7 +4,6 @@ import { eq, exists, getColumns, or, type SQL, sql } from '@vritti/api-sdk/drizz
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
-  parties,
   partyTaxRegistrations,
   type TaxJurisdiction,
   type TaxJurisdictionLevel,
@@ -312,7 +311,6 @@ export class TaxJurisdictionsDomainRepository extends PrimaryBaseRepository<type
             .from(partyTaxRegistrations)
             .where(eq(partyTaxRegistrations.jurisdictionId, taxJurisdictions.id)),
         ),
-        exists(this.db.select(one).from(parties).where(eq(parties.jurisdictionId, taxJurisdictions.id))),
         exists(this.db.select(one).from(taxGroupRates).where(eq(taxGroupRates.jurisdictionId, taxJurisdictions.id))),
       )}`,
     };

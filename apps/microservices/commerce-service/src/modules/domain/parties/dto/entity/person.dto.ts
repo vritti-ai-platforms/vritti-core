@@ -8,6 +8,7 @@ export class PersonDto {
   displayName: string;
   firstName: string | null;
   lastName: string | null;
+  countryCode: string;
   email: string | null;
   phone: string | null;
   isActive: boolean;
@@ -29,6 +30,7 @@ export class PersonDto {
     dto.displayName = entity.displayName;
     dto.firstName = entity.firstName ?? null;
     dto.lastName = entity.lastName ?? null;
+    dto.countryCode = entity.countryCode;
     dto.email = contact?.email ?? null;
     dto.phone = contact?.phone ?? null;
     dto.isActive = entity.isActive;

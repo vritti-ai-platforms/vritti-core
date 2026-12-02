@@ -39,6 +39,9 @@ export class PersonResponseDto {
   @ApiPropertyOptional({ description: 'Last name', nullable: true })
   lastName: string | null;
 
+  @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the person is based in' })
+  countryCode: string;
+
   @ApiPropertyOptional({ description: 'Primary email address', nullable: true })
   email: string | null;
 

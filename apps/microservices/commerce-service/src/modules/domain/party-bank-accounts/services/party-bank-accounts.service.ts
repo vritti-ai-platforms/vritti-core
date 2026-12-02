@@ -9,6 +9,7 @@ import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-
 import { type NewPartyBankAccount, partyBankAccounts } from '@/db/schema';
 import { assertBankAccountDetails } from '../bank-account-rules';
 import { PartyBankAccountDto } from '../dto/entity/party-bank-account.dto';
+import type { CreatePartyBankAccountFieldsDto } from '../dto/request/create-party-bank-account-fields.dto';
 import type { PartyBankAccountFieldsDto } from '../dto/request/party-bank-account-fields.dto';
 import { PartyBankAccountsDomainRepository } from '../repositories/party-bank-accounts.repository';
 
@@ -37,7 +38,10 @@ export class PartyBankAccountsDomainService {
   ) {}
 
   // Creates a bank account for a party, clearing any existing primary when this one is primary
-  async create(partyId: string, data: PartyBankAccountFieldsDto): Promise<CreateResponseDto<PartyBankAccountDto>> {
+  async create(
+    partyId: string,
+    data: CreatePartyBankAccountFieldsDto,
+  ): Promise<CreateResponseDto<PartyBankAccountDto>> {
     const partyExists = await this.repository.partyExists(partyId);
     if (!partyExists) throw new NotFoundException('Party not found.');
 
@@ -64,7 +68,8 @@ export class PartyBankAccountsDomainService {
     return { success: true, message: 'Bank account added successfully.', data: PartyBankAccountDto.from(entity) };
   }
 
-  // Replaces a bank account's details, enforcing at most one primary per party via clear-then-set
+  // Replaces a bank account's details, enforcing at most one primary per party via clear-then-set; its status changes
+  // only through setActive
   async update(id: string, data: PartyBankAccountFieldsDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Bank account not found.');
@@ -72,13 +77,11 @@ export class PartyBankAccountsDomainService {
     const fields = this.toFields(data);
     await this.assertNotOnRecord(existing.partyId, fields, id);
 
-    // A primary account must stay active — blocks retiring the current primary payee or promoting an inactive account
     const isPrimary = data.isPrimary ?? existing.isPrimary;
-    const isActive = data.isActive ?? existing.isActive;
-    if (isPrimary && !isActive) {
+    if (isPrimary && !existing.isActive) {
       throw new ConflictException({
-        label: 'Primary In Use',
-        detail: 'The primary account must stay active. Set another account as primary before retiring this one.',
+        label: 'Account Inactive',
+        detail: 'An inactive account cannot be the primary payee. Activate it first.',
       });
     }
 
@@ -86,11 +89,26 @@ export class PartyBankAccountsDomainService {
       if (isPrimary && !existing.isPrimary) {
         await this.repository.clearPrimaryForParty(existing.partyId, id);
       }
-      await this.repository.update(id, { ...fields, isPrimary, isActive });
+      await this.repository.update(id, { ...fields, isPrimary });
     });
 
     this.logger.log(`Updated bank account: ${id}`);
     return { success: true, message: `Bank account "${data.accountName}" updated successfully.` };
+  }
+
+  // Activates or retires a bank account; the primary account must stay active
+  async setActive(id: string, isActive: boolean): Promise<SuccessResponseDto> {
+    const existing = await this.repository.findById(id);
+    if (!existing) throw new NotFoundException('Bank account not found.');
+    if (!isActive && existing.isPrimary) {
+      throw new ConflictException({
+        label: 'Primary In Use',
+        detail: 'The primary account must stay active. Set another account as primary before retiring this one.',
+      });
+    }
+    await this.repository.update(id, { isActive });
+    this.logger.log(`${isActive ? 'Activated' : 'Deactivated'} bank account: ${id}`);
+    return { success: true, message: isActive ? 'Bank account activated.' : 'Bank account deactivated.' };
   }
 
   // Returns paginated bank accounts of a party for the data table

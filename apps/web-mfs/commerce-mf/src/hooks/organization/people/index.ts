@@ -25,6 +25,7 @@ export {
   useCreatePersonBankAccount,
   useDeletePersonBankAccount,
   usePersonBankAccountsTable,
+  useSetPersonBankAccountActive,
   useUpdatePersonBankAccount,
 } from './usePersonBankAccounts';
 export { usePersonById } from './usePersonById';

@@ -39,8 +39,7 @@ export interface CreatePartyInput {
   phone?: string | null;
   isActive: boolean;
   legalName?: string | null;
-  countryCode?: string | null;
-  jurisdictionId?: string | null;
+  countryCode: string;
   website?: string | null;
   firstName?: string | null;
   lastName?: string | null;
@@ -52,8 +51,7 @@ export interface UpdatePartyInput {
   phone?: string | null;
   isActive?: boolean;
   legalName?: string | null;
-  countryCode?: string | null;
-  jurisdictionId?: string | null;
+  countryCode?: string;
   website?: string | null;
   firstName?: string | null;
   lastName?: string | null;
@@ -161,16 +159,9 @@ export class PartiesDomainService {
     };
   }
 
-  // Updates a party's editable fields, upserting its primary EMAIL/PHONE communications; a jurisdiction it names must
-  // lie in its resulting country
+  // Updates a party's editable fields, upserting its primary EMAIL/PHONE communications
   async update(id: string, data: UpdatePartyInput): Promise<SuccessResponseDto> {
     const existing = await this.requireById(id);
-    if (data.countryCode !== undefined || data.jurisdictionId !== undefined) {
-      await this.repository.findJurisdictionInCountryOrThrow(
-        data.jurisdictionId === undefined ? existing.jurisdictionId : data.jurisdictionId,
-        data.countryCode === undefined ? existing.countryCode : data.countryCode,
-      );
-    }
 
     const { email, phone, website, ...rest } = data;
     const payload: Partial<Party> = { ...rest };
@@ -401,9 +392,6 @@ export class PartiesDomainService {
       });
     }
 
-    const countryCode = data.countryCode ?? null;
-    await this.repository.findJurisdictionInCountryOrThrow(data.jurisdictionId, countryCode);
-
     const email = data.email ?? null;
     const phone = data.phone ?? null;
     const website = data.website ?? null;
@@ -414,8 +402,7 @@ export class PartiesDomainService {
         displayName,
         isActive: data.isActive,
         legalName: data.legalName,
-        countryCode,
-        jurisdictionId: data.jurisdictionId,
+        countryCode: data.countryCode,
         firstName: data.firstName,
         lastName: data.lastName,
       });

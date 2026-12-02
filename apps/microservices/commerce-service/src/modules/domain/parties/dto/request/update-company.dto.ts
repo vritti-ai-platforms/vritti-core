@@ -9,6 +9,7 @@ import {
   IsUppercase,
   IsUUID,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { CompanyAddressInputDto } from './company-address-input.dto';
@@ -52,14 +53,10 @@ export class UpdateCompanyDto {
   @MaxLength(255)
   website?: string | null;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsISO31661Alpha2()
   @IsUppercase()
-  countryCode?: string | null;
-
-  @IsOptional()
-  @IsUUID('7')
-  jurisdictionId?: string | null;
+  countryCode?: string;
 
   @IsOptional()
   @IsBoolean()

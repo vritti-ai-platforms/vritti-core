@@ -69,8 +69,4 @@ export class PartyBankAccountFieldsDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

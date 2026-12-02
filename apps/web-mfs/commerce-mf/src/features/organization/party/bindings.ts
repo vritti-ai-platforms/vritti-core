@@ -3,6 +3,7 @@ import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
 import type {
+  CreatePartyBankAccountPayload,
   PartyBankAccountPayload,
   PartyBankAccountRow,
   PartyBankAccountsTableResponse,
@@ -79,9 +80,11 @@ export interface LicensesBinding extends BaseBinding {
 }
 
 export interface BankAccountsBinding extends BaseBinding {
+  permissions: BaseBinding['permissions'] & { toggle: string };
   useList: QueryHook<PartyBankAccountsTableResponse>;
-  useCreate: MutationHook<PartyBankAccountRow, PartyBankAccountPayload>;
+  useCreate: MutationHook<PartyBankAccountRow, CreatePartyBankAccountPayload>;
   useUpdate: MutationHook<SuccessResponse, { bankAccountId: string; data: PartyBankAccountPayload }>;
+  useSetActive: MutationHook<SuccessResponse, { bankAccountId: string; isActive: boolean }>;
   useRemove: MutationHook<SuccessResponse, string>;
 }
 
