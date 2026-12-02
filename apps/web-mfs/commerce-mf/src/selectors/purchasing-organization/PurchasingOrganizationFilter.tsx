@@ -10,7 +10,7 @@ import {
 import type {
   PurchasingOrganizationSelectSort,
   PurchasingOrganizationSelectSource,
-} from '@/schemas/supplier-purchasing-orgs';
+} from '@/schemas/supplier-po-enrollments';
 
 export type PurchasingOrganizationFilterProps<
   TKeys extends string = never,

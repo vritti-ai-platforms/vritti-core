@@ -6462,6 +6462,615 @@
       "entityType": "policies",
       "schema": "core",
       "table": "roles"
+    },
+    {
+      "values": [
+        "TEST",
+        "LIVE"
+      ],
+      "name": "logistics_account_mode",
+      "entityType": "enums",
+      "schema": "core"
+    },
+    {
+      "isRlsEnabled": true,
+      "name": "logistics_provider_accounts",
+      "entityType": "tables",
+      "schema": "core"
+    },
+    {
+      "isRlsEnabled": true,
+      "name": "logistics_provider_assignments",
+      "entityType": "tables",
+      "schema": "core"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organization_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "varchar(100)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "provider_code",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "varchar(100)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "label",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "logistics_account_mode",
+      "typeSchema": "core",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "mode",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "credentials",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "webhook_secret",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "verified_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "webhook_code",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "webhook_verified_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "last_webhook_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "varchar(1000)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "logo_light_url",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "varchar(1000)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "logo_dark_url",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organization_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "legal_entity_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "site_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "varchar(100)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "provider_code",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "logistics_provider_account_id",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "name": "is_enabled",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "logistics_provider_account_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "idx_logistics_provider_assignments_account",
+      "entityType": "indexes",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "legal_entity_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "idx_logistics_provider_assignments_le",
+      "entityType": "indexes",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "site_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "idx_logistics_provider_assignments_site",
+      "entityType": "indexes",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organization_id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "logistics_provider_accounts_atZSQABU8lWH_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organization_id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "logistics_provider_assignments_YvlWiopOoF0f_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "legal_entity_id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "legal_entities",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "logistics_provider_assignments_MJc0FMbIVi7C_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "site_id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "sites",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "logistics_provider_assignments_site_id_sites_id_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "logistics_provider_account_id",
+        "provider_code"
+      ],
+      "schemaTo": "core",
+      "tableTo": "logistics_provider_accounts",
+      "columnsTo": [
+        "id",
+        "provider_code"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "logistics_provider_assignments_account_provider_fkey",
+      "entityType": "fks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "logistics_provider_accounts_pkey",
+      "schema": "core",
+      "table": "logistics_provider_accounts",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "logistics_provider_assignments_pkey",
+      "schema": "core",
+      "table": "logistics_provider_assignments",
+      "entityType": "pks"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "organization_id",
+        "provider_code",
+        "label"
+      ],
+      "nullsNotDistinct": false,
+      "name": "uq_logistics_provider_accounts_org_provider_label",
+      "entityType": "uniques",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "organization_id",
+        "provider_code",
+        "webhook_code"
+      ],
+      "nullsNotDistinct": false,
+      "name": "uq_logistics_provider_accounts_org_provider_webhook_code",
+      "entityType": "uniques",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "id",
+        "provider_code"
+      ],
+      "nullsNotDistinct": false,
+      "name": "uq_logistics_provider_accounts_id_provider",
+      "entityType": "uniques",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "organization_id",
+        "legal_entity_id",
+        "site_id",
+        "provider_code"
+      ],
+      "nullsNotDistinct": true,
+      "name": "uq_logistics_provider_assignments_level_provider",
+      "entityType": "uniques",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "value": "\"provider_code\" ~ '^[a-z0-9][a-z0-9-]*$'",
+      "name": "logistics_provider_accounts_provider_code_chk",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "value": "\"legal_entity_id\" IS NULL OR \"site_id\" IS NULL",
+      "name": "logistics_provider_assignments_level_chk",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "value": "NOT \"is_enabled\" OR \"logistics_provider_account_id\" IS NOT NULL",
+      "name": "logistics_provider_assignments_enabled_account_chk",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "value": "\"provider_code\" ~ '^[a-z0-9][a-z0-9-]*$'",
+      "name": "logistics_provider_assignments_provider_code_chk",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "public"
+      ],
+      "using": "organization_id = (select nullif(current_setting('app.org_id', true), '')::uuid)",
+      "withCheck": null,
+      "name": "org_isolation",
+      "entityType": "policies",
+      "schema": "core",
+      "table": "logistics_provider_accounts"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "public"
+      ],
+      "using": "organization_id = (select nullif(current_setting('app.org_id', true), '')::uuid)",
+      "withCheck": null,
+      "name": "org_isolation",
+      "entityType": "policies",
+      "schema": "core",
+      "table": "logistics_provider_assignments"
     }
   ],
   "renames": []

@@ -1,6 +1,6 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { PurchaseType } from './purchases';
-import type { Incoterm } from './supplier-purchasing-orgs';
+import type { Incoterm } from './supplier-po-enrollments';
 
 // A supplier's buying terms in a purchasing organization, as the terms overview shows them
 export interface SupplierPurchasingTerms {

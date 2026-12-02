@@ -16,10 +16,10 @@ import {
   paymentTerms,
   readPurchasingOrgIds,
   type Supplier,
-  type SupplierPurchasingOrg,
+  type SupplierPoEnrollment,
   sitePurchasingSettings,
-  supplierLegalEntities,
-  supplierPurchasingOrgs,
+  supplierLeEnrollments,
+  supplierPoEnrollments,
   suppliers,
 } from '@/db/schema';
 
@@ -61,9 +61,9 @@ export interface SupplierTermsPicks {
 }
 
 @Injectable()
-export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof supplierPurchasingOrgs> {
+export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof supplierPoEnrollments> {
   constructor(database: PrimaryDatabaseService) {
-    super(database, supplierPurchasingOrgs);
+    super(database, supplierPoEnrollments);
   }
 
   // Loads a supplier row
@@ -90,10 +90,10 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
         purchasingBlocked: suppliers.purchasingBlocked,
         postingBlocked: suppliers.postingBlocked,
         legalEntityId: legalEntity,
-        legalEntityRecordActive: supplierLegalEntities.isActive,
-        legalEntityPostingBlocked: supplierLegalEntities.postingBlocked,
-        legalEntityPaymentBlocked: supplierLegalEntities.paymentBlocked,
-        legalEntityBankAccountId: supplierLegalEntities.partyBankAccountId,
+        legalEntityRecordActive: supplierLeEnrollments.isActive,
+        legalEntityPostingBlocked: supplierLeEnrollments.postingBlocked,
+        legalEntityPaymentBlocked: supplierLeEnrollments.paymentBlocked,
+        legalEntityBankAccountId: supplierLeEnrollments.preferredBankAccountId,
         quarantineLocationId: sitePurchasingSettings.quarantineLocationId,
         partyTaxRegistrationId: sql<string | null>`(${this.db
           .select({ id: partyTaxRegistrations.id })
@@ -104,8 +104,8 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
       })
       .from(suppliers)
       .leftJoin(
-        supplierLegalEntities,
-        and(eq(supplierLegalEntities.supplierId, suppliers.id), eq(supplierLegalEntities.legalEntityId, legalEntity)),
+        supplierLeEnrollments,
+        and(eq(supplierLeEnrollments.supplierId, suppliers.id), eq(supplierLeEnrollments.legalEntityId, legalEntity)),
       )
       .leftJoin(sitePurchasingSettings, eq(sitePurchasingSettings.siteId, site))
       .where(eq(suppliers.id, supplierId))
@@ -118,20 +118,20 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
   async findPurchasingOrgTerms(
     supplierId: string,
     purchasingOrganizationId: string | null,
-  ): Promise<SupplierPurchasingOrg | undefined> {
+  ): Promise<SupplierPoEnrollment | undefined> {
     const named = sql`coalesce(${purchasingOrganizationId}::uuid, ${currentPurchasingOrgId()})`;
     const [row] = await this.db
       .select()
-      .from(supplierPurchasingOrgs)
+      .from(supplierPoEnrollments)
       .where(
         and(
-          eq(supplierPurchasingOrgs.supplierId, supplierId),
-          or(isNull(named), eq(supplierPurchasingOrgs.purchasingOrganizationId, named)),
+          eq(supplierPoEnrollments.supplierId, supplierId),
+          or(isNull(named), eq(supplierPoEnrollments.purchasingOrganizationId, named)),
         ),
       )
       .orderBy(
-        sql`array_position(${readPurchasingOrgIds()}, ${supplierPurchasingOrgs.purchasingOrganizationId}) nulls last`,
-        asc(supplierPurchasingOrgs.purchasingOrganizationId),
+        sql`array_position(${readPurchasingOrgIds()}, ${supplierPoEnrollments.purchasingOrganizationId}) nulls last`,
+        asc(supplierPoEnrollments.purchasingOrganizationId),
       )
       .limit(1);
     return row;
@@ -140,9 +140,9 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
   // Returns the approvers of the purchasing org records with the given ids
   findPurchasingOrgApprovers(ids: string[]): Promise<{ id: string; approverUserIds: string[] }[]> {
     return this.db
-      .select({ id: supplierPurchasingOrgs.id, approverUserIds: supplierPurchasingOrgs.approverUserIds })
-      .from(supplierPurchasingOrgs)
-      .where(inArray(supplierPurchasingOrgs.id, ids));
+      .select({ id: supplierPoEnrollments.id, approverUserIds: supplierPoEnrollments.approverUserIds })
+      .from(supplierPoEnrollments)
+      .where(inArray(supplierPoEnrollments.id, ids));
   }
 
   // Rejects any of the given picks that does not belong to the supplier's party or is unusable

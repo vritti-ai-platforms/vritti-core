@@ -10,9 +10,9 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { bankCountryProfile, ibanPlaceholder } from '@/schemas/bank-account-rules';
 import {
+  buildPartyBankAccountSchema,
   type PartyBankAccountFormData,
   type PartyBankAccountRow,
-  partyBankAccountSchema,
   toPartyBankAccountPayload,
 } from '@/schemas/party-bank-accounts';
 import type { BankAccountsBinding } from '../../../bindings';
@@ -33,7 +33,7 @@ export const EditBankAccountDialog: React.FC<EditBankAccountDialogProps> = ({
   onCancel,
 }) => {
   const form = useForm<PartyBankAccountFormData>({
-    resolver: zodResolver(partyBankAccountSchema),
+    resolver: zodResolver(buildPartyBankAccountSchema(account.requiredForPayment)),
     defaultValues: {
       accountName: account.accountName,
       countryCode: account.countryCode,
@@ -76,7 +76,18 @@ export const EditBankAccountDialog: React.FC<EditBankAccountDialogProps> = ({
           <TextField name="accountNumber" label={accountNumber.label} placeholder={accountNumber.placeholder} />
           {bankCode && <TextField name="bankCode" label={bankCode.label} placeholder={bankCode.placeholder} />}
           {iban && <TextField name="iban" label={iban.label} placeholder={ibanPlaceholder(countryCode)} />}
-          {upiId && <TextField name="upiId" label={upiId.label} placeholder={upiId.placeholder} />}
+          {upiId && (
+            <TextField
+              name="upiId"
+              label={upiId.label}
+              placeholder={upiId.placeholder}
+              description={
+                account.requiredForPayment.includes('upiId')
+                  ? 'A legal entity pays to this UPI ID, so it cannot be cleared'
+                  : undefined
+              }
+            />
+          )}
           <CurrencySelector name="currencyCode" label="Account Currency" />
         </FormSection>
         <FormSection title="Bank">

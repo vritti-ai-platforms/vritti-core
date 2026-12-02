@@ -13,10 +13,10 @@ import { purchasingTermsOf } from '@/components/suppliers/purchasingTerms';
 import { SupplierTermsOverview } from '@/components/suppliers/SupplierTermsOverview';
 import { QuotationsTab } from '@/components/suppliers/tabs/quotations/QuotationsTab';
 import {
-  useDeleteSupplierPurchasingOrg,
-  useSetSupplierPurchasingOrgActive,
-  useSetSupplierPurchasingOrgBlocked,
-  useSupplierPurchasingOrg,
+  useDeleteSupplierPoEnrollment,
+  useSetSupplierPoEnrollmentActive,
+  useSetSupplierPoEnrollmentBlocked,
+  useSupplierPoEnrollment,
 } from '@/hooks/purchasing-org/suppliers';
 import { quotationsBinding } from './binding';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
@@ -25,11 +25,11 @@ import { ItemPricesTab } from './tabs/items/ItemPricesTab';
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
   const navigate = useNavigate();
-  const { data: terms } = useSupplierPurchasingOrg(id);
+  const { data: terms } = useSupplierPoEnrollment(id);
   const editDialog = useDialog();
-  const setActiveMutation = useSetSupplierPurchasingOrgActive();
-  const setBlockedMutation = useSetSupplierPurchasingOrgBlocked();
-  const deleteMutation = useDeleteSupplierPurchasingOrg({ onSuccess: () => navigate('../..', { relative: 'path' }) });
+  const setActiveMutation = useSetSupplierPoEnrollmentActive();
+  const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
+  const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('../..', { relative: 'path' }) });
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,6 +42,8 @@ export const SupplierDetailPage = () => {
               size="md"
               checked={terms.isActive}
               permission={PO_SUPPLIERS.edit}
+              disabled={!terms.isSupplierActive}
+              disabledTip="Supplier inactive at organization level"
               isLoading={setActiveMutation.isPending}
               onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: id, isActive })}
               ariaLabel={`Mark ${terms.partyName} active in this purchasing organization`}
@@ -53,6 +55,8 @@ export const SupplierDetailPage = () => {
               inactiveLabel="Purchasing Allowed"
               checked={terms.purchasingBlocked}
               permission={PO_SUPPLIERS.purchasingBlock}
+              disabled={terms.supplierPurchasingBlocked}
+              disabledTip="Purchasing is blocked in organisation level"
               isLoading={setBlockedMutation.isPending}
               onCheckedChange={(purchasingBlocked) => setBlockedMutation.mutate({ supplierId: id, purchasingBlocked })}
               ariaLabel={`Block purchasing from ${terms.partyName}`}

@@ -11,7 +11,7 @@ import type { InvoiceableGoodsReceiptFilter } from '@domain/supplier-billing/rep
 import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
-import { SupplierLegalEntitiesDomainService } from '@domain/supplier-legal-entities/services/supplier-legal-entities.service';
+import { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
@@ -40,7 +40,7 @@ export class SupplierBillingService {
     private readonly recostingService: SupplierBillingRecostingService,
     private readonly suppliersService: SuppliersDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
-    private readonly supplierLegalEntitiesService: SupplierLegalEntitiesDomainService,
+    private readonly supplierLeEnrollmentsService: SupplierLeEnrollmentsDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
@@ -63,7 +63,7 @@ export class SupplierBillingService {
       site.siteId ?? undefined,
     );
     const legalEntityRecord = terms.legalEntityId
-      ? await this.supplierLegalEntitiesService.findForSupplierAndLegalEntity(dto.supplierId, terms.legalEntityId)
+      ? await this.supplierLeEnrollmentsService.findForSupplierAndLegalEntity(dto.supplierId, terms.legalEntityId)
       : undefined;
     const paymentTerm = await this.paymentTermsService.findByIdOrThrow(
       legalEntityRecord?.defaultPaymentTermId ?? terms.paymentTermId,
@@ -121,15 +121,15 @@ export class SupplierBillingService {
   }
 
   // Rejects posting an invoice of a supplier blocked from posting centrally or at the invoice's legal entity, or not
-  // extended to that legal entity
+  // enrolled in that legal entity
   async assertSupplierPostable(invoice: SupplierBillingRow): Promise<void> {
     const supplier = await this.suppliersService.findByIdOrThrow(invoice.supplierId);
-    const record = await this.supplierLegalEntitiesService.findForSupplierAndLegalEntity(
+    const record = await this.supplierLeEnrollmentsService.findForSupplierAndLegalEntity(
       invoice.supplierId,
       invoice.legalEntityId,
     );
     const problem = !record?.isActive
-      ? { label: 'Supplier Not In Legal Entity', detail: 'The supplier is not extended to this legal entity.' }
+      ? { label: 'Supplier Not In Legal Entity', detail: 'The supplier is not enrolled in this legal entity.' }
       : supplier.postingBlocked || record.postingBlocked
         ? { label: 'Supplier Posting Blocked', detail: "Posting this supplier's invoices is blocked." }
         : undefined;

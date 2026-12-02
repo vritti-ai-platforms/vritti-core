@@ -1,13 +1,15 @@
 import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
-import type { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
-import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
-import type { OrgSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-response.dto';
-import type { OrgSupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-table-response.dto';
-import type { CreateOrgSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-org-supplier-purchasing-org.dto';
-import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
+import type { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
+import type { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
+import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
+import type { OrgSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/org-supplier-le-enrollment-response.dto';
+import type { OrgSupplierLeEnrollmentTableResponseDto } from '@commerce/supplier-le-enrollments/dto/response/org-supplier-le-enrollment-table-response.dto';
+import type { CreateOrgSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-org-supplier-po-enrollment.dto';
+import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import type { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import type { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import type { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
@@ -32,14 +34,11 @@ import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedLegalEntityRecord = Omit<OrgSupplierLegalEntityResponseDto, 'legalEntityName'> & {
+type UnnamedLegalEntityRecord = Omit<OrgSupplierLeEnrollmentResponseDto, 'legalEntityName'> & {
   purchasingOrganizationIds: string[];
 };
 
-type UnnamedPurchasingOrgRecord = Omit<
-  SupplierPurchasingOrgResponseDto,
-  'approverNames' | 'purchasingOrganizationName'
->;
+type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames' | 'purchasingOrganizationName'>;
 
 @Injectable()
 export class OrgSuppliersGatewayService {
@@ -66,14 +65,14 @@ export class OrgSuppliersGatewayService {
     return this.nats.send('commerce', 'org.suppliers.items.add', { ...dto, supplierId });
   }
 
-  // Extends a supplier to an active purchasing organization of the org with its buying terms there
+  // Enrolls a supplier in an active purchasing organization of the org with its buying terms there
   async createPurchasingOrg(
     supplierId: string,
-    dto: CreateOrgSupplierPurchasingOrgDto,
+    dto: CreateOrgSupplierPoEnrollmentDto,
     orgId: string,
-  ): Promise<CreateResponseDto<CreatedSupplierPurchasingOrgResponseDto>> {
+  ): Promise<CreateResponseDto<CreatedSupplierPoEnrollmentResponseDto>> {
     this.logger.log(
-      `org.suppliers.purchasingOrgs.create — supplierId: ${supplierId}, purchasingOrganizationId: ${dto.purchasingOrganizationId}`,
+      `org.suppliers.poEnrollments.create — supplierId: ${supplierId}, purchasingOrganizationId: ${dto.purchasingOrganizationId}`,
     );
     const purchasingOrganization = await this.purchasingOrganizationService.findById(dto.purchasingOrganizationId);
     if (purchasingOrganization.organizationId !== orgId) {
@@ -82,31 +81,31 @@ export class OrgSuppliersGatewayService {
     if (!purchasingOrganization.isActive) {
       throw new BadRequestException({
         label: 'Purchasing Org Inactive',
-        detail: `"${purchasingOrganization.name}" is inactive; activate it before extending suppliers to it.`,
+        detail: `"${purchasingOrganization.name}" is inactive; activate it before enrolling suppliers in it.`,
         errors: [{ field: 'purchasingOrganizationId', message: 'Inactive' }],
       });
     }
-    return this.nats.send('commerce', 'org.suppliers.purchasingOrgs.create', { ...dto, supplierId });
+    return this.nats.send('commerce', 'org.suppliers.poEnrollments.create', { ...dto, supplierId });
   }
 
-  // Extends a supplier to an active legal entity of the org with its invoice and payment data there
+  // Enrolls a supplier in an active legal entity of the org with its invoice and payment data there
   async createLegalEntity(
     supplierId: string,
-    dto: CreateOrgSupplierLegalEntityDto,
+    dto: CreateOrgSupplierLeEnrollmentDto,
     orgId: string,
-  ): Promise<CreateResponseDto<CreatedSupplierLegalEntityResponseDto>> {
+  ): Promise<CreateResponseDto<CreatedSupplierLeEnrollmentResponseDto>> {
     this.logger.log(
-      `org.suppliers.legalEntities.create — supplierId: ${supplierId}, legalEntityId: ${dto.legalEntityId}`,
+      `org.suppliers.leEnrollments.create — supplierId: ${supplierId}, legalEntityId: ${dto.legalEntityId}`,
     );
     const legalEntity = await this.legalEntityService.findInOrgOrThrow(orgId, dto.legalEntityId);
     if (!legalEntity.isActive) {
       throw new BadRequestException({
         label: 'Legal Entity Inactive',
-        detail: `"${legalEntity.name}" is inactive; activate it before extending suppliers to it.`,
+        detail: `"${legalEntity.name}" is inactive; activate it before enrolling suppliers in it.`,
         errors: [{ field: 'legalEntityId', message: 'Inactive' }],
       });
     }
-    return this.nats.send('commerce', 'org.suppliers.legalEntities.create', { ...dto, supplierId });
+    return this.nats.send('commerce', 'org.suppliers.leEnrollments.create', { ...dto, supplierId });
   }
 
   // Gives one of the supplier company's contacts the Ordering function
@@ -125,6 +124,104 @@ export class OrgSuppliersGatewayService {
   updateItem(supplierId: string, supplierItemId: string, dto: UpdateSupplierItemDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.suppliers.items.update — id: ${supplierItemId}`);
     return this.nats.send('commerce', 'org.suppliers.items.update', { ...dto, supplierId, supplierItemId });
+  }
+
+  // Replaces a supplier's buying terms in a purchasing organization of the org
+  updatePurchasingOrg(
+    supplierId: string,
+    purchasingOrganizationId: string,
+    dto: UpdateSupplierPoEnrollmentDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.poEnrollments.update — supplierId: ${supplierId}, purchasingOrganizationId: ${purchasingOrganizationId}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.poEnrollments.update', {
+      ...dto,
+      supplierId,
+      purchasingOrganizationId,
+    });
+  }
+
+  // Updates a supplier's default payment term, payment method and pay-to account in a legal entity of the org
+  updateLegalEntity(
+    supplierId: string,
+    legalEntityId: string,
+    dto: UpdateSupplierLeEnrollmentDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`org.suppliers.leEnrollments.update — supplierId: ${supplierId}, legalEntityId: ${legalEntityId}`);
+    return this.nats.send('commerce', 'org.suppliers.leEnrollments.update', { ...dto, supplierId, legalEntityId });
+  }
+
+  // Activates or deactivates a supplier in a purchasing organization of the org
+  setPurchasingOrgActive(
+    supplierId: string,
+    purchasingOrganizationId: string,
+    isActive: boolean,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.poEnrollments.setActive — supplierId: ${supplierId}, purchasingOrganizationId: ${purchasingOrganizationId}, isActive: ${isActive}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.poEnrollments.setActive', {
+      supplierId,
+      purchasingOrganizationId,
+      isActive,
+    });
+  }
+
+  // Blocks or unblocks buying from a supplier in a purchasing organization of the org
+  setPurchasingOrgPurchasingBlocked(
+    supplierId: string,
+    purchasingOrganizationId: string,
+    purchasingBlocked: boolean,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.poEnrollments.setPurchasingBlocked — supplierId: ${supplierId}, purchasingOrganizationId: ${purchasingOrganizationId}, purchasingBlocked: ${purchasingBlocked}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.poEnrollments.setPurchasingBlocked', {
+      supplierId,
+      purchasingOrganizationId,
+      purchasingBlocked,
+    });
+  }
+
+  // Activates or deactivates a supplier in a legal entity of the org
+  setLegalEntityActive(supplierId: string, legalEntityId: string, isActive: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.leEnrollments.setActive — supplierId: ${supplierId}, legalEntityId: ${legalEntityId}, isActive: ${isActive}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.leEnrollments.setActive', { supplierId, legalEntityId, isActive });
+  }
+
+  // Blocks or unblocks posting a supplier's invoices in a legal entity of the org
+  setLegalEntityPostingBlocked(
+    supplierId: string,
+    legalEntityId: string,
+    postingBlocked: boolean,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.leEnrollments.setPostingBlocked — supplierId: ${supplierId}, legalEntityId: ${legalEntityId}, postingBlocked: ${postingBlocked}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.leEnrollments.setPostingBlocked', {
+      supplierId,
+      legalEntityId,
+      postingBlocked,
+    });
+  }
+
+  // Blocks or unblocks payments to a supplier in a legal entity of the org
+  setLegalEntityPaymentBlocked(
+    supplierId: string,
+    legalEntityId: string,
+    paymentBlocked: boolean,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.suppliers.leEnrollments.setPaymentBlocked — supplierId: ${supplierId}, legalEntityId: ${legalEntityId}, paymentBlocked: ${paymentBlocked}`,
+    );
+    return this.nats.send('commerce', 'org.suppliers.leEnrollments.setPaymentBlocked', {
+      supplierId,
+      legalEntityId,
+      paymentBlocked,
+    });
   }
 
   // Activates or deactivates a supplier
@@ -198,20 +295,20 @@ export class OrgSuppliersGatewayService {
     return { result, count, state, activeViewId };
   }
 
-  // The purchasing orgs a supplier is extended to, with its buying terms in each, each purchasing org and approver named
+  // The purchasing orgs a supplier is enrolled in, with its buying terms in each, each purchasing org and approver named
   async findPurchasingOrgsTable(
     supplierId: string,
     userId: string,
     orgId: string,
-  ): Promise<SupplierPurchasingOrgTableResponseDto> {
-    this.logger.log(`org.suppliers.purchasingOrgs.table — supplierId: ${supplierId}`);
+  ): Promise<SupplierPoEnrollmentTableResponseDto> {
+    this.logger.log(`org.suppliers.poEnrollments.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-org-supplier-${supplierId}-purchasing-orgs`,
+      `commerce-org-supplier-${supplierId}-po-enrollments`,
     );
     const { result, count } = await this.nats.send<{ result: UnnamedPurchasingOrgRecord[]; count: number }>(
       'commerce',
-      'org.suppliers.purchasingOrgs.table',
+      'org.suppliers.poEnrollments.table',
       { supplierId, ...state },
     );
     const [named, names] = await Promise.all([
@@ -247,20 +344,20 @@ export class OrgSuppliersGatewayService {
     return { result, count, state, activeViewId };
   }
 
-  // The legal entities a supplier is extended to, with its invoice and payment data in each, each legal entity named
+  // The legal entities a supplier is enrolled in, with its invoice and payment data in each, each legal entity named
   async findLegalEntitiesTable(
     supplierId: string,
     userId: string,
     orgId: string,
-  ): Promise<OrgSupplierLegalEntityTableResponseDto> {
-    this.logger.log(`org.suppliers.legalEntities.table — supplierId: ${supplierId}`);
+  ): Promise<OrgSupplierLeEnrollmentTableResponseDto> {
+    this.logger.log(`org.suppliers.leEnrollments.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-org-supplier-${supplierId}-legal-entities`,
+      `commerce-org-supplier-${supplierId}-le-enrollments`,
     );
     const { result, count } = await this.nats.send<{ result: UnnamedLegalEntityRecord[]; count: number }>(
       'commerce',
-      'org.suppliers.legalEntities.table',
+      'org.suppliers.leEnrollments.table',
       { supplierId, ...state },
     );
     const named = await this.ownerNames.withLegalEntityNames(orgId, result);

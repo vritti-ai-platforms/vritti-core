@@ -261,7 +261,7 @@ export interface SupplierDetail extends SupplierData {
   partyTaxIdType: IdentifierType | null;
   // Whether the party holds an active GSTIN or VAT registration
   hasSalesTaxRegistration: boolean;
-  // How many purchasing organizations and legal entities the supplier is extended to
+  // How many purchasing organizations and legal entities the supplier is enrolled in
   purchasingOrgCount: number;
   legalEntityCount: number;
   itemCount: number;

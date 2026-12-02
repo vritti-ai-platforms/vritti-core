@@ -5,7 +5,7 @@ import { Building2 } from 'lucide-react';
 import type React from 'react';
 import { purchasingTermsOf } from '@/components/suppliers/purchasingTerms';
 import { SupplierTermsOverview } from '@/components/suppliers/SupplierTermsOverview';
-import { useSupplierPurchasingOrgTerms } from '@/hooks/legal-entity/suppliers';
+import { useSupplierPoEnrollmentTerms } from '@/hooks/legal-entity/suppliers';
 
 interface PurchasingTermsTabProps {
   supplierId: string;
@@ -14,14 +14,14 @@ interface PurchasingTermsTabProps {
 // The supplier's buying terms in each purchasing organization serving the legal entity, read-only: each purchasing
 // organization keeps its own
 export const PurchasingTermsTab: React.FC<PurchasingTermsTabProps> = ({ supplierId }) => {
-  const { data, isLoading } = useSupplierPurchasingOrgTerms(supplierId);
+  const { data, isLoading } = useSupplierPoEnrollmentTerms(supplierId);
 
   if (isLoading || !data) return <Skeleton className="h-64 w-full" />;
   if (data.length === 0) {
     return (
       <Empty
         icon={<Building2 />}
-        title="Not extended to a purchasing organization"
+        title="Not enrolled in a purchasing organization"
         description="No purchasing organization serving this legal entity buys from the supplier yet."
       />
     );

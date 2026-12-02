@@ -1,0 +1,4 @@
+ALTER TABLE "core"."users" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "core"."user_role_assignments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "org_isolation" ON "core"."users" AS PERMISSIVE FOR ALL TO public USING (nullif(current_setting('app.org_id', true), '') is null or organization_id = (select nullif(current_setting('app.org_id', true), '')::uuid));--> statement-breakpoint
+CREATE POLICY "org_isolation" ON "core"."user_role_assignments" AS PERMISSIVE FOR ALL TO public USING (exists (select 1 from "core"."users" where "core"."users"."id" = user_id));

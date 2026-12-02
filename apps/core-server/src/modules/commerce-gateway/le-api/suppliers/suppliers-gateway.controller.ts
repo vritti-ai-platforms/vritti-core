@@ -1,12 +1,12 @@
-import { CreateSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-supplier-legal-entity.dto';
-import { SetSupplierLegalEntityActiveDto } from '@commerce/supplier-legal-entities/dto/request/set-supplier-legal-entity-active.dto';
-import { SetSupplierLegalEntityPaymentBlockedDto } from '@commerce/supplier-legal-entities/dto/request/set-supplier-legal-entity-payment-blocked.dto';
-import { SetSupplierLegalEntityPostingBlockedDto } from '@commerce/supplier-legal-entities/dto/request/set-supplier-legal-entity-posting-blocked.dto';
-import { UpdateSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/update-supplier-legal-entity.dto';
-import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
-import type { SupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/supplier-legal-entity-response.dto';
-import type { SupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/supplier-legal-entity-table-response.dto';
-import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
+import { CreateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-supplier-le-enrollment.dto';
+import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
+import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
+import { SetSupplierLeEnrollmentPostingBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-posting-blocked.dto';
+import { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
+import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
+import type { SupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/supplier-le-enrollment-response.dto';
+import type { SupplierLeEnrollmentTableResponseDto } from '@commerce/supplier-le-enrollments/dto/response/supplier-le-enrollment-table-response.dto';
+import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import {
   Body,
   Controller,
@@ -31,7 +31,7 @@ import {
   ApiCreateLeSupplier,
   ApiDeleteLeSupplier,
   ApiFindLeSupplierById,
-  ApiFindLeSupplierPurchasingOrgs,
+  ApiFindLeSupplierPoEnrollments,
   ApiFindLeSuppliersTable,
   ApiSetLeSupplierActive,
   ApiSetLeSupplierPaymentBlocked,
@@ -50,12 +50,14 @@ export class SuppliersGatewayController {
 
   constructor(private readonly suppliersGatewayService: SuppliersGatewayService) {}
 
-  // Extends a supplier of the organization to the legal entity
+  // Enrolls a supplier of the organization to the legal entity
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(LE_SUPPLIERS.add)
   @ApiCreateLeSupplier()
-  create(@Body() dto: CreateSupplierLegalEntityDto): Promise<CreateResponseDto<CreatedSupplierLegalEntityResponseDto>> {
+  create(
+    @Body() dto: CreateSupplierLeEnrollmentDto,
+  ): Promise<CreateResponseDto<CreatedSupplierLeEnrollmentResponseDto>> {
     this.logger.log('POST /commerce-api/le/suppliers');
     return this.suppliersGatewayService.create(dto);
   }
@@ -66,7 +68,7 @@ export class SuppliersGatewayController {
   @ApiUpdateLeSupplier()
   update(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: UpdateSupplierLegalEntityDto,
+    @Body() dto: UpdateSupplierLeEnrollmentDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/suppliers/${supplierId}`);
     return this.suppliersGatewayService.update(supplierId, dto);
@@ -78,7 +80,7 @@ export class SuppliersGatewayController {
   @ApiSetLeSupplierActive()
   setActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: SetSupplierLegalEntityActiveDto,
+    @Body() dto: SetSupplierLeEnrollmentActiveDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/suppliers/${supplierId}/active`);
     return this.suppliersGatewayService.setActive(supplierId, dto.isActive);
@@ -90,7 +92,7 @@ export class SuppliersGatewayController {
   @ApiSetLeSupplierPaymentBlocked()
   setPaymentBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: SetSupplierLegalEntityPaymentBlockedDto,
+    @Body() dto: SetSupplierLeEnrollmentPaymentBlockedDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/suppliers/${supplierId}/payment-block`);
     return this.suppliersGatewayService.setPaymentBlocked(supplierId, dto.paymentBlocked);
@@ -102,7 +104,7 @@ export class SuppliersGatewayController {
   @ApiSetLeSupplierPostingBlocked()
   setPostingBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: SetSupplierLegalEntityPostingBlockedDto,
+    @Body() dto: SetSupplierLeEnrollmentPostingBlockedDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/suppliers/${supplierId}/posting-block`);
     return this.suppliersGatewayService.setPostingBlocked(supplierId, dto.postingBlocked);
@@ -115,28 +117,28 @@ export class SuppliersGatewayController {
   findById(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierLegalEntityResponseDto> {
+  ): Promise<SupplierLeEnrollmentResponseDto> {
     this.logger.log(`GET /commerce-api/le/suppliers/${supplierId}`);
     return this.suppliersGatewayService.findById(supplierId, orgId);
   }
 
-  // Returns the suppliers extended to the legal entity, with server-stored state
+  // Returns the suppliers enrolled in the legal entity, with server-stored state
   @Get('table')
   @RequirePermission(LE_SUPPLIERS.view)
   @ApiFindLeSuppliersTable()
-  getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierLegalEntityTableResponseDto> {
+  getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierLeEnrollmentTableResponseDto> {
     this.logger.log('GET /commerce-api/le/suppliers/table');
     return this.suppliersGatewayService.findForTable(userId, orgId);
   }
   // Returns the supplier's buying terms in each purchasing org serving the legal entity, read-only
-  @Get(':id/purchasing-orgs')
+  @Get(':id/po-enrollments')
   @RequirePermission(LE_SUPPLIERS.view)
-  @ApiFindLeSupplierPurchasingOrgs()
+  @ApiFindLeSupplierPoEnrollments()
   findPurchasingOrgs(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierPurchasingOrgResponseDto[]> {
-    this.logger.log(`GET /commerce-api/le/suppliers/${supplierId}/purchasing-orgs`);
+  ): Promise<SupplierPoEnrollmentResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/suppliers/${supplierId}/po-enrollments`);
     return this.suppliersGatewayService.findPurchasingOrgs(supplierId, orgId);
   }
 

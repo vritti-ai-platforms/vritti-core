@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."supplier_le_enrollments" DROP CONSTRAINT "supplier_le_enrollments_preferred_payment_chk", ADD CONSTRAINT "supplier_le_enrollments_preferred_payment_chk" CHECK ("preferred_payment_method" IS NULL OR "preferred_bank_account_id" IS NOT NULL);

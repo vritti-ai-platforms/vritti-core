@@ -1,8 +1,8 @@
-import type { SupplierPurchasingOrgDto } from '@domain/supplier-purchasing-orgs/dto/entity/supplier-purchasing-org.dto';
-import type { CreateSupplierPurchasingOrgDto } from '@domain/supplier-purchasing-orgs/dto/request/create-supplier-purchasing-org.dto';
-import type { SupplierPurchasingOrgFieldsDto } from '@domain/supplier-purchasing-orgs/dto/request/supplier-purchasing-org-fields.dto';
-import type { UpdateSupplierPurchasingOrgDto } from '@domain/supplier-purchasing-orgs/dto/request/update-supplier-purchasing-org.dto';
-import { SupplierPurchasingOrgsDomainService } from '@domain/supplier-purchasing-orgs/services/supplier-purchasing-orgs.service';
+import type { SupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment.dto';
+import type { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
+import type { SupplierPoEnrollmentFieldsDto } from '@domain/supplier-po-enrollments/dto/request/supplier-po-enrollment-fields.dto';
+import type { UpdateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import { SupplierPoEnrollmentsDomainService } from '@domain/supplier-po-enrollments/services/supplier-po-enrollments.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -11,49 +11,49 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 @Injectable()
 export class PoSuppliersService {
   constructor(
-    private readonly supplierPurchasingOrgsService: SupplierPurchasingOrgsDomainService,
+    private readonly supplierPoEnrollmentsService: SupplierPoEnrollmentsDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
   ) {}
 
-  // Extends a supplier to the purchasing org once its payment term and order contacts check out
-  async create(dto: CreateSupplierPurchasingOrgDto): Promise<CreateResponseDto<{ id: string }>> {
+  // Enrolls a supplier in the purchasing org once its payment term and order contacts check out
+  async create(dto: CreateSupplierPoEnrollmentDto): Promise<CreateResponseDto<{ id: string }>> {
     await this.assertPicksUsable(dto.supplierId, dto);
-    return this.supplierPurchasingOrgsService.create(dto);
+    return this.supplierPoEnrollmentsService.create(dto);
   }
 
   // Replaces a supplier's buying terms once its payment term and order contacts check out
-  async update(dto: UpdateSupplierPurchasingOrgDto): Promise<SuccessResponseDto> {
+  async update(dto: UpdateSupplierPoEnrollmentDto): Promise<SuccessResponseDto> {
     await this.assertPicksUsable(dto.supplierId, dto);
-    return this.supplierPurchasingOrgsService.update(dto);
+    return this.supplierPoEnrollmentsService.update(dto);
   }
 
   // Blocks or unblocks buying from the supplier in the purchasing org
   setPurchasingBlocked(supplierId: string, purchasingBlocked: boolean): Promise<SuccessResponseDto> {
-    return this.supplierPurchasingOrgsService.setPurchasingBlocked(supplierId, purchasingBlocked);
+    return this.supplierPoEnrollmentsService.setPurchasingBlocked(supplierId, purchasingBlocked);
   }
 
   // Activates or deactivates the supplier in the purchasing org
   setActive(supplierId: string, isActive: boolean): Promise<SuccessResponseDto> {
-    return this.supplierPurchasingOrgsService.setActive(supplierId, isActive);
+    return this.supplierPoEnrollmentsService.setActive(supplierId, isActive);
   }
 
   // Returns the supplier's buying terms in the purchasing org
-  findById(supplierId: string): Promise<SupplierPurchasingOrgDto> {
-    return this.supplierPurchasingOrgsService.findById(supplierId);
+  findById(supplierId: string): Promise<SupplierPoEnrollmentDto> {
+    return this.supplierPoEnrollmentsService.findById(supplierId);
   }
 
-  // Returns the suppliers extended to the purchasing org
-  findForTable(state: TableState): Promise<{ result: SupplierPurchasingOrgDto[]; count: number }> {
-    return this.supplierPurchasingOrgsService.findForTable(state);
+  // Returns the suppliers enrolled in the purchasing org
+  findForTable(state: TableState): Promise<{ result: SupplierPoEnrollmentDto[]; count: number }> {
+    return this.supplierPoEnrollmentsService.findForTable(state);
   }
 
   // Removes the supplier from the purchasing org
   delete(supplierId: string): Promise<SuccessResponseDto> {
-    return this.supplierPurchasingOrgsService.delete(supplierId);
+    return this.supplierPoEnrollmentsService.delete(supplierId);
   }
 
   // Rejects a payment term or order contact that is unusable or not the supplier's own
-  private assertPicksUsable(supplierId: string, fields: SupplierPurchasingOrgFieldsDto): Promise<void> {
+  private assertPicksUsable(supplierId: string, fields: SupplierPoEnrollmentFieldsDto): Promise<void> {
     return this.supplierTermsService.assertSupplierPicksUsable(supplierId, {
       paymentTermId: fields.paymentTermId,
       orderRelationshipId: fields.orderRelationshipId,

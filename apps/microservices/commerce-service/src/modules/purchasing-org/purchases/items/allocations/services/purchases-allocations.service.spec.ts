@@ -170,7 +170,7 @@ describe('PurchasesAllocationsService', () => {
     expect(allocationsRepository.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a supplier not extended to the item site's legal entity", async () => {
+  it("refuses a supplier not enrolled in the item site's legal entity", async () => {
     const { service, allocationsRepository } = setup({ hasLegalEntityRecord: false });
     await expect(service.create(dto, sites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Not In Legal Entity' }),

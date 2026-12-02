@@ -12,25 +12,25 @@ import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
-  useDeleteSupplierLegalEntity,
-  useSetSupplierLegalEntityActive,
-  useSetSupplierLegalEntityPaymentBlocked,
-  useSetSupplierLegalEntityPostingBlocked,
-  useSupplierLegalEntity,
+  useDeleteSupplierLeEnrollment,
+  useSetSupplierLeEnrollmentActive,
+  useSetSupplierLeEnrollmentPaymentBlocked,
+  useSetSupplierLeEnrollmentPostingBlocked,
+  useSupplierLeEnrollment,
 } from '@/hooks/legal-entity/suppliers';
-import { SUPPLIER_PAYMENT_METHOD_LABELS } from '@/schemas/supplier-legal-entities';
-import { EditSupplierLegalEntityForm } from './forms/EditSupplierLegalEntityForm';
+import { paymentMethodLabel } from '@/schemas/payment-methods';
+import { EditSupplierLeEnrollmentForm } from './forms/EditSupplierLeEnrollmentForm';
 import { PurchasingTermsTab } from './tabs/PurchasingTermsTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
   const navigate = useNavigate();
-  const { data: supplier } = useSupplierLegalEntity(id);
+  const { data: supplier } = useSupplierLeEnrollment(id);
   const editDialog = useDialog();
-  const setActiveMutation = useSetSupplierLegalEntityActive();
-  const setPaymentBlockedMutation = useSetSupplierLegalEntityPaymentBlocked();
-  const setPostingBlockedMutation = useSetSupplierLegalEntityPostingBlocked();
-  const deleteMutation = useDeleteSupplierLegalEntity({ onSuccess: () => navigate('..') });
+  const setActiveMutation = useSetSupplierLeEnrollmentActive();
+  const setPaymentBlockedMutation = useSetSupplierLeEnrollmentPaymentBlocked();
+  const setPostingBlockedMutation = useSetSupplierLeEnrollmentPostingBlocked();
+  const deleteMutation = useDeleteSupplierLeEnrollment({ onSuccess: () => navigate('..') });
 
   return (
     <div className="flex flex-col gap-6">
@@ -43,6 +43,8 @@ export const SupplierDetailPage = () => {
               size="md"
               checked={supplier.isActive}
               permission={LE_SUPPLIERS.edit}
+              disabled={!supplier.supplierIsActive}
+              disabledTip="Supplier inactive at organization level"
               isLoading={setActiveMutation.isPending}
               onCheckedChange={(isActive) => setActiveMutation.mutate({ supplierId: supplier.supplierId, isActive })}
               ariaLabel={`Mark ${supplier.partyName} active in this legal entity`}
@@ -54,6 +56,8 @@ export const SupplierDetailPage = () => {
               inactiveLabel="Payments Allowed"
               checked={supplier.paymentBlocked}
               permission={LE_SUPPLIERS.paymentBlock}
+              disabled={supplier.supplierPostingBlocked}
+              disabledTip="Posting is blocked in organisation level"
               isLoading={setPaymentBlockedMutation.isPending}
               onCheckedChange={(paymentBlocked) =>
                 setPaymentBlockedMutation.mutate({ supplierId: supplier.supplierId, paymentBlocked })
@@ -67,6 +71,8 @@ export const SupplierDetailPage = () => {
               inactiveLabel="Posting Allowed"
               checked={supplier.postingBlocked}
               permission={LE_SUPPLIERS.postingBlock}
+              disabled={supplier.supplierPostingBlocked}
+              disabledTip="Posting is blocked in organisation level"
               isLoading={setPostingBlockedMutation.isPending}
               onCheckedChange={(postingBlocked) =>
                 setPostingBlockedMutation.mutate({ supplierId: supplier.supplierId, postingBlocked })
@@ -106,9 +112,7 @@ export const SupplierDetailPage = () => {
                       label="Payment Method"
                       type="string"
                       value={
-                        supplier.defaultPaymentMethod
-                          ? SUPPLIER_PAYMENT_METHOD_LABELS[supplier.defaultPaymentMethod]
-                          : null
+                        supplier.preferredPaymentMethod ? paymentMethodLabel(supplier.preferredPaymentMethod) : null
                       }
                     />
                     <DetailField label="Pay To" type="string" value={supplier.bankAccountName} />
@@ -148,7 +152,7 @@ export const SupplierDetailPage = () => {
         icon={Truck}
         title="Edit Supplier"
         description="How this legal entity pays the supplier."
-        content={(close) => <EditSupplierLegalEntityForm supplier={supplier} onSuccess={close} onCancel={close} />}
+        content={(close) => <EditSupplierLeEnrollmentForm supplier={supplier} onSuccess={close} onCancel={close} />}
       />
 
       <DangerZone

@@ -37,10 +37,10 @@ export class SupplierResponseDto {
   @ApiPropertyOptional({ description: 'The identifier type of partyTaxId; detail only', nullable: true })
   partyTaxIdType?: string | null;
 
-  @ApiPropertyOptional({ description: 'Purchasing organizations the supplier is extended to; detail only' })
+  @ApiPropertyOptional({ description: 'Purchasing organizations the supplier is enrolled in; detail only' })
   purchasingOrgCount?: number;
 
-  @ApiPropertyOptional({ description: 'Legal entities the supplier is extended to; detail only' })
+  @ApiPropertyOptional({ description: 'Legal entities the supplier is enrolled in; detail only' })
   legalEntityCount?: number;
 
   @ApiPropertyOptional({ description: 'Items the supplier sells, one row per item and unit; detail only' })

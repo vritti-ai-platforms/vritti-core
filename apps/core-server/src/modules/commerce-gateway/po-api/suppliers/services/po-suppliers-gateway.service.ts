@@ -1,15 +1,15 @@
-import type { CreateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-supplier-purchasing-org.dto';
-import type { UpdateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/update-supplier-purchasing-org.dto';
-import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
+import type { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
+import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 
-type UnnamedPurchasingOrgRecord = Omit<SupplierPurchasingOrgResponseDto, 'approverNames'>;
+type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames'>;
 
 @Injectable()
 export class PoSuppliersGatewayService {
@@ -21,17 +21,17 @@ export class PoSuppliersGatewayService {
     private readonly userService: UserDomainService,
   ) {}
 
-  // Extends a supplier to the session purchasing organization with its buying terms
+  // Enrolls a supplier in the session purchasing organization with its buying terms
   create(
     supplierId: string,
-    dto: CreateSupplierPurchasingOrgDto,
-  ): Promise<CreateResponseDto<CreatedSupplierPurchasingOrgResponseDto>> {
+    dto: CreateSupplierPoEnrollmentDto,
+  ): Promise<CreateResponseDto<CreatedSupplierPoEnrollmentResponseDto>> {
     this.logger.log(`po.suppliers.create — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'po.suppliers.create', { ...dto, supplierId });
   }
 
   // Replaces a supplier's buying terms in the purchasing organization
-  update(supplierId: string, dto: UpdateSupplierPurchasingOrgDto): Promise<SuccessResponseDto> {
+  update(supplierId: string, dto: UpdateSupplierPoEnrollmentDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.update — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'po.suppliers.update', { ...dto, supplierId });
   }
@@ -49,7 +49,7 @@ export class PoSuppliersGatewayService {
   }
 
   // Returns a supplier's buying terms in the purchasing organization with its approvers named
-  async findById(supplierId: string, orgId: string): Promise<SupplierPurchasingOrgResponseDto> {
+  async findById(supplierId: string, orgId: string): Promise<SupplierPoEnrollmentResponseDto> {
     this.logger.log(`po.suppliers.findById — supplierId: ${supplierId}`);
     const record = await this.nats.send<UnnamedPurchasingOrgRecord>('commerce', 'po.suppliers.findById', {
       supplierId,
@@ -57,8 +57,8 @@ export class PoSuppliersGatewayService {
     return { ...record, approverNames: await this.approverNames(orgId, record.approverUserIds) };
   }
 
-  // Returns the suppliers extended to the purchasing organization, with server-stored table state
-  async findForTable(userId: string, orgId: string): Promise<SupplierPurchasingOrgTableResponseDto> {
+  // Returns the suppliers enrolled in the purchasing organization, with server-stored table state
+  async findForTable(userId: string, orgId: string): Promise<SupplierPoEnrollmentTableResponseDto> {
     this.logger.log('po.suppliers.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-suppliers');
     const { result, count } = await this.nats.send<{ result: UnnamedPurchasingOrgRecord[]; count: number }>(

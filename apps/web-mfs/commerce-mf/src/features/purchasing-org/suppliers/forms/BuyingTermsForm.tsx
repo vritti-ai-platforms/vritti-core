@@ -7,17 +7,17 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useBuyingTermsSections, useDefaultCurrencyFollowsList } from '@/components/suppliers/useBuyingTermsSections';
-import { useCreateSupplierPurchasingOrg, useUpdateSupplierPurchasingOrg } from '@/hooks/purchasing-org/suppliers';
+import { useCreateSupplierPoEnrollment, useUpdateSupplierPoEnrollment } from '@/hooks/purchasing-org/suppliers';
 import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
   type BuyingTermsFormData,
   buyingTermsFormValues,
   buyingTermsSchema,
-  type CreateSupplierPurchasingOrgFormData,
-  createSupplierPurchasingOrgSchema,
-  type SupplierPurchasingOrg,
+  type CreateSupplierPoEnrollmentFormData,
+  createSupplierPoEnrollmentSchema,
+  type SupplierPoEnrollment,
   toBuyingTermsPayload,
-} from '@/schemas/supplier-purchasing-orgs';
+} from '@/schemas/supplier-po-enrollments';
 import { SupplierSelector } from '@/selectors/supplier';
 
 interface ExtendSupplierFormProps {
@@ -25,11 +25,11 @@ interface ExtendSupplierFormProps {
   onCancel: () => void;
 }
 
-// Extends an organization supplier to the purchasing organization with its buying terms
-export const ExtendSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSuccess, onCancel }) => {
+// Enrolls an organization supplier in the purchasing organization with its buying terms
+export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSuccess, onCancel }) => {
   const workspaceCurrency = useWorkspaceCurrency();
-  const form = useForm<CreateSupplierPurchasingOrgFormData>({
-    resolver: zodResolver(createSupplierPurchasingOrgSchema),
+  const form = useForm<CreateSupplierPoEnrollmentFormData>({
+    resolver: zodResolver(createSupplierPoEnrollmentSchema),
     defaultValues: {
       currencyCodes: [workspaceCurrency],
       currencyCode: workspaceCurrency,
@@ -46,7 +46,7 @@ export const ExtendSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       isActive: true,
     },
   });
-  const createMutation = useCreateSupplierPurchasingOrg({ onSuccess });
+  const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
   useDefaultCurrencyFollowsList(form);
   const termsSections = useBuyingTermsSections(form);
 
@@ -79,8 +79,8 @@ export const ExtendSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" loadingText="Extending...">
-          Extend Supplier
+        <Button type="submit" loadingText="Enrolling...">
+          Enroll Supplier
         </Button>
       </DialogActions>
     </Form>
@@ -88,7 +88,7 @@ export const ExtendSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
 };
 
 interface EditBuyingTermsFormProps {
-  terms: SupplierPurchasingOrg;
+  terms: SupplierPoEnrollment;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -99,7 +99,7 @@ export const EditBuyingTermsForm: React.FC<EditBuyingTermsFormProps> = ({ terms,
     resolver: zodResolver(buyingTermsSchema),
     defaultValues: buyingTermsFormValues(terms),
   });
-  const updateMutation = useUpdateSupplierPurchasingOrg({ onSuccess });
+  const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
   useDefaultCurrencyFollowsList(form);
   const termsSections = useBuyingTermsSections(form, terms);
 

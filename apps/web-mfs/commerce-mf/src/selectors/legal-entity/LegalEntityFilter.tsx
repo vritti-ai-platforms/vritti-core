@@ -7,7 +7,7 @@ import {
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { LegalEntitySelectSort, LegalEntitySelectSource } from '@/schemas/supplier-legal-entities';
+import type { LegalEntitySelectSort, LegalEntitySelectSource } from '@/schemas/supplier-le-enrollments';
 
 export type LegalEntityFilterProps<
   TKeys extends string = never,

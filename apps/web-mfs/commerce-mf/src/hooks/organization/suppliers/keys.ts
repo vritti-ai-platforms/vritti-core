@@ -6,9 +6,9 @@ export const ORG_SUPPLIER_ORDER_CONTACTS_KEY = (supplierId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'order-contacts'] as const;
 export const ORG_SUPPLIER_ITEMS_TABLE_KEY = (supplierId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'items', 'table'] as const;
-export const ORG_SUPPLIER_LEGAL_ENTITIES_TABLE_KEY = (supplierId: string) =>
-  [...ORG_SUPPLIER_KEY(supplierId), 'legal-entities', 'table'] as const;
-export const ORG_SUPPLIER_PURCHASING_ORGS_TABLE_KEY = (supplierId: string) =>
-  [...ORG_SUPPLIER_KEY(supplierId), 'purchasing-orgs', 'table'] as const;
+export const ORG_SUPPLIER_LE_ENROLLMENTS_TABLE_KEY = (supplierId: string) =>
+  [...ORG_SUPPLIER_KEY(supplierId), 'le-enrollments', 'table'] as const;
+export const ORG_SUPPLIER_PO_ENROLLMENTS_TABLE_KEY = (supplierId: string) =>
+  [...ORG_SUPPLIER_KEY(supplierId), 'po-enrollments', 'table'] as const;
 export const ORG_SUPPLIER_ITEM_KEY = (supplierId: string, itemId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'items', itemId] as const;

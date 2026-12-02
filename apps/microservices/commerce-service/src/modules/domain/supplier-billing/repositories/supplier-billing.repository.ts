@@ -23,7 +23,7 @@ import {
   supplierBilling,
   supplierBillingHolds,
   supplierBillingLines,
-  supplierLegalEntities,
+  supplierLeEnrollments,
   suppliers,
 } from '@/db/schema';
 
@@ -252,7 +252,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return {
       ...getColumns(supplierBilling),
       supplierName: parties.displayName,
-      isSupplierPaymentBlocked: sql<boolean>`coalesce(${supplierLegalEntities.paymentBlocked}, false)`,
+      isSupplierPaymentBlocked: sql<boolean>`coalesce(${supplierLeEnrollments.paymentBlocked}, false)`,
       paymentTermName: paymentTerms.name,
       poNumbers: sql<string[]>`coalesce((${poNumbers}), '{}')`,
       purchases: orderLinePurchases.refs(this.ownOrderLineIds()),
@@ -275,10 +275,10 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
       { table: suppliers, on: eq(suppliers.id, supplierBilling.supplierId) },
       { table: parties, on: eq(parties.id, suppliers.partyId) },
       {
-        table: supplierLegalEntities,
+        table: supplierLeEnrollments,
         on: and(
-          eq(supplierLegalEntities.supplierId, supplierBilling.supplierId),
-          eq(supplierLegalEntities.legalEntityId, supplierBilling.legalEntityId),
+          eq(supplierLeEnrollments.supplierId, supplierBilling.supplierId),
+          eq(supplierLeEnrollments.legalEntityId, supplierBilling.legalEntityId),
         ),
       },
       { table: paymentTerms, on: eq(paymentTerms.id, supplierBilling.paymentTermId) },

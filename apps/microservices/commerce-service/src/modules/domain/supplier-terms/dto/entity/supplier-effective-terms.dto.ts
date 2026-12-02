@@ -1,10 +1,10 @@
-import type { PurchaseType, SupplierPurchasingOrg } from '@/db/schema';
+import type { PurchaseType, SupplierPoEnrollment } from '@/db/schema';
 import type { SupplierTermsContextRecord } from '../../repositories/supplier-terms.repository';
 
 export class SupplierEffectiveTermsDto {
   supplierId: string;
   siteId: string;
-  supplierPurchasingOrgId: string;
+  supplierPoEnrollmentId: string;
   purchasingOrganizationId: string;
   legalEntityId: string | null;
   hasLegalEntityRecord: boolean;
@@ -30,7 +30,7 @@ export class SupplierEffectiveTermsDto {
   orderEmailCommunicationId: string | null;
   orderPhoneCommunicationId: string | null;
   partyTaxRegistrationId: string | null;
-  partyBankAccountId: string | null;
+  preferredBankAccountId: string | null;
   incoterms: string | null;
   incotermsPlace: string | null;
   minOrderValue: bigint | null;
@@ -38,11 +38,11 @@ export class SupplierEffectiveTermsDto {
 
   // The supplier's terms in force at a site: its purchasing org record's buying terms, its legal entity record's money
   // data, and the site's own quarantine location and the supplier's registration it bills from
-  static from(context: SupplierTermsContextRecord, purchasingOrg: SupplierPurchasingOrg): SupplierEffectiveTermsDto {
+  static from(context: SupplierTermsContextRecord, purchasingOrg: SupplierPoEnrollment): SupplierEffectiveTermsDto {
     const dto = new SupplierEffectiveTermsDto();
     dto.supplierId = context.supplierId;
     dto.siteId = context.siteId;
-    dto.supplierPurchasingOrgId = purchasingOrg.id;
+    dto.supplierPoEnrollmentId = purchasingOrg.id;
     dto.purchasingOrganizationId = purchasingOrg.purchasingOrganizationId;
     dto.legalEntityId = context.legalEntityId;
     dto.hasLegalEntityRecord = context.legalEntityRecordActive === true;
@@ -68,7 +68,7 @@ export class SupplierEffectiveTermsDto {
     dto.orderEmailCommunicationId = purchasingOrg.orderEmailCommunicationId;
     dto.orderPhoneCommunicationId = purchasingOrg.orderPhoneCommunicationId;
     dto.partyTaxRegistrationId = context.partyTaxRegistrationId;
-    dto.partyBankAccountId = context.legalEntityBankAccountId;
+    dto.preferredBankAccountId = context.legalEntityBankAccountId;
     dto.incoterms = purchasingOrg.incoterms;
     dto.incotermsPlace = purchasingOrg.incotermsPlace;
     dto.minOrderValue = purchasingOrg.minOrderValue;

@@ -137,8 +137,8 @@ export const Tables = {
   supplierBillingLines: 'supplierBillingLines',
   supplierBilling: 'supplierBilling',
   supplierItemPrices: 'supplierItemPrices',
-  supplierLegalEntities: 'supplierLegalEntities',
-  supplierPurchasingOrgs: 'supplierPurchasingOrgs',
+  supplierLeEnrollments: 'supplierLeEnrollments',
+  supplierPoEnrollments: 'supplierPoEnrollments',
   supplierItems: 'supplierItems',
   supplierQuotationItems: 'supplierQuotationItems',
   supplierQuotationSites: 'supplierQuotationSites',
@@ -832,14 +832,14 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.uom,
     PICKERS.sites,
   ],
-  [Tables.supplierLegalEntities]: [
+  [Tables.supplierLeEnrollments]: [
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     LE_SUPPLIER_BILLING_KEY,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
   ],
-  [Tables.supplierPurchasingOrgs]: [
+  [Tables.supplierPoEnrollments]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,

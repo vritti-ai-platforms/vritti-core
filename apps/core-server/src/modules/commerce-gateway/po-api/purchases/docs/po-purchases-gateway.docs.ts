@@ -303,7 +303,7 @@ export function ApiCreateAllocation() {
     ApiOperation({
       summary: 'Allocate an item',
       description:
-        'Sources part of an unreleased item from a supplier extended to the purchasing organization, one allocation per supplier.',
+        'Sources part of an unreleased item from a supplier enrolled in the purchasing organization, one allocation per supplier.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CreatePurchaseAllocationDto }),

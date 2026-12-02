@@ -28,7 +28,7 @@ export function ApiSelectLegalEntities() {
     ApiOperation({
       summary: 'Select legal entities',
       description:
-        "The organization's legal entities by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+        "The organization's legal entities by name, with their code as description. Mode notEnrolledForSupplier leaves out those the supplierId is already enrolled in.",
     }),
     ApiResponse({ status: 200, description: 'Legal entity options.' }),
   );
@@ -39,7 +39,7 @@ export function ApiSelectPurchasingOrganizations() {
     ApiOperation({
       summary: 'Select purchasing organizations',
       description:
-        "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+        "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notEnrolledForSupplier leaves out those the supplierId is already enrolled in.",
     }),
     ApiResponse({ status: 200, description: 'Purchasing organization options.' }),
   );

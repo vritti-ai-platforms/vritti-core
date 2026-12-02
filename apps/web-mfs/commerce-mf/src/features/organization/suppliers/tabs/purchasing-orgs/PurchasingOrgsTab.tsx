@@ -1,36 +1,41 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Button } from '@vritti/quantum-ui/Button';
-import { type ColumnDef, DataTable, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Pencil, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
-import { ORG_SUPPLIER_PURCHASING_ORGS_TABLE_KEY, useSupplierPurchasingOrgsTable } from '@/hooks/organization/suppliers';
-import type { SupplierPurchasingOrg } from '@/schemas/supplier-purchasing-orgs';
+import {
+  ORG_SUPPLIER_PO_ENROLLMENTS_TABLE_KEY,
+  useSetSupplierPoEnrollmentActive,
+  useSetSupplierPoEnrollmentPurchasingBlocked,
+  useSupplierPoEnrollmentsTable,
+} from '@/hooks/organization/suppliers';
+import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
-import { AddToPurchasingOrgForm } from './forms/AddToPurchasingOrgForm';
+import { EditPoEnrollmentForm } from './forms/EditPoEnrollmentForm';
+import { EnrollInPurchasingOrgForm } from './forms/EnrollInPurchasingOrgForm';
 
 interface PurchasingOrgsTabProps {
   supplierId: string;
 }
 
-const SET_IN_PURCHASING_ORG = "Set in the purchasing organization's Suppliers";
-
-// The purchasing orgs a supplier is extended to and its buying terms in each. The organization adds the supplier to a
-// purchasing org with its first terms; from then on the terms are that purchasing org's own to change
+// Shows the supplier's purchasing-org enrollments, with the organization's and the purchasing org's status combined
 export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const { data: purchaseTypes, typeOf } = usePurchaseTypes();
-  const tableQuery = useSupplierPurchasingOrgsTable(supplierId);
+  const tableQuery = useSupplierPoEnrollmentsTable(supplierId);
   const addDialog = useDialog();
+  const setActiveMutation = useSetSupplierPoEnrollmentActive();
+  const setBlockedMutation = useSetSupplierPoEnrollmentPurchasingBlocked();
 
-  const columns = useMemo<ColumnDef<SupplierPurchasingOrg>[]>(
+  const columns = useMemo<ColumnDef<SupplierPoEnrollment>[]>(
     () => [
       {
         accessorKey: 'purchasingOrganizationName',
@@ -39,19 +44,25 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
         cell: ({ row }) => <StringCell value={row.original.purchasingOrganizationName} />,
       },
       {
-        accessorKey: 'currencyCode',
-        header: 'Currency',
-        cell: ({ row }) => <StringCell value={row.original.currencyCodes.join(', ')} mono />,
-      },
-      {
-        accessorKey: 'paymentTermName',
-        header: 'Payment Term',
-        cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
-      },
-      {
-        accessorKey: 'purchaseType',
-        header: 'Purchase Type',
-        cell: ({ row }) => <StringCell value={typeOf(row.original.purchaseType)?.label} />,
+        id: 'defaults',
+        header: 'Defaults',
+        columns: [
+          {
+            accessorKey: 'currencyCode',
+            header: 'Currency',
+            cell: ({ row }) => <StringCell value={row.original.currencyCodes.join(', ')} mono />,
+          },
+          {
+            accessorKey: 'paymentTermName',
+            header: 'Payment Term',
+            cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
+          },
+          {
+            accessorKey: 'purchaseType',
+            header: 'Purchase Type',
+            cell: ({ row }) => <StringCell value={typeOf(row.original.purchaseType)?.label} />,
+          },
+        ],
       },
       {
         accessorKey: 'approvalEnabled',
@@ -69,54 +80,110 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
       {
         accessorKey: 'isActive',
         header: 'Status',
+        enableSorting: false,
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
-            disabled
-            disabledTip={SET_IN_PURCHASING_ORG}
-            onCheckedChange={() => undefined}
-            ariaLabel={`${row.original.partyName} active in ${row.original.purchasingOrganizationName}`}
+            permission={ORG_SUPPLIERS.poEnrollments.toggle}
+            disabled={!row.original.isSupplierActive}
+            disabledTip="Supplier inactive at organization level"
+            isLoading={
+              setActiveMutation.isPending &&
+              setActiveMutation.variables?.purchasingOrganizationId === row.original.purchasingOrganizationId
+            }
+            onCheckedChange={(isActive) =>
+              setActiveMutation.mutate({
+                supplierId,
+                purchasingOrganizationId: row.original.purchasingOrganizationId,
+                isActive,
+              })
+            }
+            ariaLabel={`Mark ${row.original.partyName} active in ${row.original.purchasingOrganizationName}`}
           />
         ),
       },
       {
-        accessorKey: 'purchasingBlocked',
-        header: 'Purchasing',
+        id: 'blocks',
+        header: 'Blocks',
+        columns: [
+          {
+            accessorKey: 'purchasingBlocked',
+            header: 'Purchasing',
+            enableSorting: false,
+            cell: ({ row }) => (
+              <StatusSwitch
+                tone="destructive"
+                activeLabel="Blocked"
+                inactiveLabel="Allowed"
+                checked={row.original.purchasingBlocked}
+                permission={ORG_SUPPLIERS.poEnrollments.purchasingBlock}
+                disabled={row.original.supplierPurchasingBlocked}
+                disabledTip="Purchasing is blocked in organisation level"
+                isLoading={
+                  setBlockedMutation.isPending &&
+                  setBlockedMutation.variables?.purchasingOrganizationId === row.original.purchasingOrganizationId
+                }
+                onCheckedChange={(purchasingBlocked) =>
+                  setBlockedMutation.mutate({
+                    supplierId,
+                    purchasingOrganizationId: row.original.purchasingOrganizationId,
+                    purchasingBlocked,
+                  })
+                }
+                ariaLabel={`Block purchasing from ${row.original.partyName} in ${row.original.purchasingOrganizationName}`}
+              />
+            ),
+          },
+        ],
+      },
+      {
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        enableHiding: false,
         cell: ({ row }) => (
-          <StatusSwitch
-            tone="destructive"
-            activeLabel="Blocked"
-            inactiveLabel="Allowed"
-            checked={row.original.purchasingBlocked}
-            disabled
-            disabledTip={SET_IN_PURCHASING_ORG}
-            onCheckedChange={() => undefined}
-            ariaLabel={`Purchasing from ${row.original.partyName} in ${row.original.purchasingOrganizationName}`}
+          <RowActions
+            actions={[
+              {
+                id: 'edit',
+                icon: Pencil,
+                label: 'Edit',
+                permission: ORG_SUPPLIERS.poEnrollments.edit,
+                dialog: {
+                  title: 'Edit Buying Terms',
+                  description: `Update the terms the supplier is bought on in ${row.original.purchasingOrganizationName}.`,
+                  className: 'max-w-3xl',
+                  content: (close) => (
+                    <EditPoEnrollmentForm enrollment={row.original} onSuccess={close} onCancel={close} />
+                  ),
+                },
+              },
+            ]}
           />
         ),
       },
     ],
-    [fmt, typeOf],
+    [fmt, typeOf, supplierId, setActiveMutation, setBlockedMutation],
   );
 
   const table = useDataTable({
     columns,
-    slug: `commerce-org-supplier-${supplierId}-purchasing-orgs`,
+    slug: `commerce-org-supplier-${supplierId}-po-enrollments`,
     label: 'purchasing org',
     query: tableQuery,
     enableSorting: true,
     enableMultiSort: false,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: ORG_SUPPLIER_PURCHASING_ORGS_TABLE_KEY(supplierId) }),
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: ORG_SUPPLIER_PO_ENROLLMENTS_TABLE_KEY(supplierId) }),
   });
 
   const addButton = (
     <Button
       size="sm"
-      permission={ORG_SUPPLIERS.purchasingOrgs.add}
+      permission={ORG_SUPPLIERS.poEnrollments.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
     >
-      Add to Purchasing Org
+      Enroll in Purchase Org
     </Button>
   );
 
@@ -173,7 +240,7 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
         toolbarActions={{ actions: addButton }}
         emptyStateConfig={{
           icon: Building2,
-          title: 'Not extended to a purchasing organization',
+          title: 'Not enrolled in a purchasing organization',
           description: 'Add the supplier to a purchasing organization with the terms it buys on there.',
           action: addButton,
         }}
@@ -181,10 +248,10 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
       <Dialog
         handle={addDialog}
         icon={Building2}
-        title="Add to Purchasing Org"
-        description="Extend the supplier to a purchasing organization with the terms it buys on there."
+        title="Enroll in Purchase Org"
+        description="Enroll the supplier in a purchasing organization with the terms it buys on there."
         className="max-w-3xl"
-        content={(close) => <AddToPurchasingOrgForm supplierId={supplierId} onSuccess={close} onCancel={close} />}
+        content={(close) => <EnrollInPurchasingOrgForm supplierId={supplierId} onSuccess={close} onCancel={close} />}
       />
     </>
   );

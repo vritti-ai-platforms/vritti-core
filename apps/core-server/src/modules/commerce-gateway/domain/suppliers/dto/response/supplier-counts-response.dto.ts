@@ -7,9 +7,9 @@ export class SupplierCountsResponseDto {
   @ApiProperty({ description: "People linked to the supplier's party (company suppliers only)", example: 2 })
   personCount: number;
 
-  @ApiProperty({ description: 'Purchasing organizations the supplier is extended to', example: 3 })
+  @ApiProperty({ description: 'Purchasing organizations the supplier is enrolled in', example: 3 })
   purchasingOrgCount: number;
 
-  @ApiProperty({ description: 'Legal entities the supplier is extended to', example: 2 })
+  @ApiProperty({ description: 'Legal entities the supplier is enrolled in', example: 2 })
   legalEntityCount: number;
 }

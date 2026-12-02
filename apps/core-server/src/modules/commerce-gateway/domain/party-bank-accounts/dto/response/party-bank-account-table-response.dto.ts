@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
-import { PartyBankAccountResponseDto } from './party-bank-account-response.dto';
+import { PartyBankAccountRowResponseDto } from './party-bank-account-row-response.dto';
 
-export class PartyBankAccountTableResponseDto extends TableResponseDto<PartyBankAccountResponseDto> {
-  @ApiProperty({ type: [PartyBankAccountResponseDto] })
-  declare result: PartyBankAccountResponseDto[];
+export class PartyBankAccountTableResponseDto extends TableResponseDto<PartyBankAccountRowResponseDto> {
+  @ApiProperty({ type: [PartyBankAccountRowResponseDto] })
+  declare result: PartyBankAccountRowResponseDto[];
 
   @ApiProperty()
   declare count: number;

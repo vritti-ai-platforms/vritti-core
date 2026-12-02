@@ -1,14 +1,14 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
-  CreatedSupplierPurchasingOrg,
-  CreateSupplierPurchasingOrgPayload,
-  SetSupplierPurchasingOrgActiveVars,
-  SetSupplierPurchasingOrgBlockedVars,
-  SupplierPurchasingOrg,
-  SupplierPurchasingOrgsTableResponse,
-  UpdateSupplierPurchasingOrgVars,
-} from '@/schemas/supplier-purchasing-orgs';
+  CreatedSupplierPoEnrollment,
+  CreateSupplierPoEnrollmentPayload,
+  SetSupplierPoEnrollmentActiveVars,
+  SetSupplierPoEnrollmentBlockedVars,
+  SupplierPoEnrollment,
+  SupplierPoEnrollmentsTableResponse,
+  UpdateSupplierPoEnrollmentVars,
+} from '@/schemas/supplier-po-enrollments';
 import type {
   AddSupplierItemPricePayload,
   AddSupplierSiteItemPayload,
@@ -26,52 +26,52 @@ import type {
 
 const BASE = 'commerce-api/po/suppliers';
 
-// Fetches the suppliers extended to the session purchasing organization for the data table
-export function getSupplierPurchasingOrgsTable(): Promise<SupplierPurchasingOrgsTableResponse> {
-  return axios.get<SupplierPurchasingOrgsTableResponse>(`${BASE}/table`).then((r) => r.data);
+// Fetches the suppliers enrolled in the session purchasing organization for the data table
+export function getSupplierPoEnrollmentsTable(): Promise<SupplierPoEnrollmentsTableResponse> {
+  return axios.get<SupplierPoEnrollmentsTableResponse>(`${BASE}/table`).then((r) => r.data);
 }
 
 // Fetches a supplier's buying terms in the session purchasing organization
-export function getSupplierPurchasingOrg(supplierId: string): Promise<SupplierPurchasingOrg> {
-  return axios.get<SupplierPurchasingOrg>(`${BASE}/${supplierId}`).then((r) => r.data);
+export function getSupplierPoEnrollment(supplierId: string): Promise<SupplierPoEnrollment> {
+  return axios.get<SupplierPoEnrollment>(`${BASE}/${supplierId}`).then((r) => r.data);
 }
 
-// Extends a supplier of the organization to the session purchasing organization with its buying terms
-export function createSupplierPurchasingOrg({
+// Enrolls a supplier of the organization to the session purchasing organization with its buying terms
+export function createSupplierPoEnrollment({
   supplierId,
   ...data
-}: CreateSupplierPurchasingOrgPayload): Promise<CreateResponse<CreatedSupplierPurchasingOrg>> {
-  return axios.post<CreateResponse<CreatedSupplierPurchasingOrg>>(`${BASE}/${supplierId}`, data).then((r) => r.data);
+}: CreateSupplierPoEnrollmentPayload): Promise<CreateResponse<CreatedSupplierPoEnrollment>> {
+  return axios.post<CreateResponse<CreatedSupplierPoEnrollment>>(`${BASE}/${supplierId}`, data).then((r) => r.data);
 }
 
 // Replaces a supplier's buying terms
-export function updateSupplierPurchasingOrg({
+export function updateSupplierPoEnrollment({
   supplierId,
   data,
-}: UpdateSupplierPurchasingOrgVars): Promise<SuccessResponse> {
+}: UpdateSupplierPoEnrollmentVars): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${supplierId}`, data).then((r) => r.data);
 }
 
 // Activates or deactivates a supplier in the session purchasing organization
-export function setSupplierPurchasingOrgActive({
+export function setSupplierPoEnrollmentActive({
   supplierId,
   isActive,
-}: SetSupplierPurchasingOrgActiveVars): Promise<SuccessResponse> {
+}: SetSupplierPoEnrollmentActiveVars): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${supplierId}/active`, { isActive }).then((r) => r.data);
 }
 
 // Blocks or unblocks buying from a supplier in the session purchasing organization
-export function setSupplierPurchasingOrgBlocked({
+export function setSupplierPoEnrollmentBlocked({
   supplierId,
   purchasingBlocked,
-}: SetSupplierPurchasingOrgBlockedVars): Promise<SuccessResponse> {
+}: SetSupplierPoEnrollmentBlockedVars): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`${BASE}/${supplierId}/purchasing-block`, { purchasingBlocked })
     .then((r) => r.data);
 }
 
 // Removes a supplier from the session purchasing organization
-export function deleteSupplierPurchasingOrg(supplierId: string): Promise<SuccessResponse> {
+export function deleteSupplierPoEnrollment(supplierId: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${supplierId}`).then((r) => r.data);
 }
 

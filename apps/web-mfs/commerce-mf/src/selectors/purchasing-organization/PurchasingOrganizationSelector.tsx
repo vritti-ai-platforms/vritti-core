@@ -11,7 +11,7 @@ import {
   PurchasingOrganizationPickerModeValues,
   type PurchasingOrganizationSelectSort,
   type PurchasingOrganizationSelectSource,
-} from '@/schemas/supplier-purchasing-orgs';
+} from '@/schemas/supplier-po-enrollments';
 
 type BaseProps<TKeys extends string, TClearable extends boolean> = SelectorProps<
   NoSelectFields,
@@ -25,7 +25,7 @@ type BaseProps<TKeys extends string, TClearable extends boolean> = SelectorProps
 export type PurchasingOrganizationSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
   | (BaseProps<TKeys, TClearable> & { mode?: typeof PurchasingOrganizationPickerModeValues.PLAIN })
   | (BaseProps<TKeys, TClearable> & {
-      mode: typeof PurchasingOrganizationPickerModeValues.NOT_EXTENDED_FOR_SUPPLIER;
+      mode: typeof PurchasingOrganizationPickerModeValues.NOT_ENROLLED_FOR_SUPPLIER;
       supplierId: string;
     });
 
@@ -38,12 +38,12 @@ const DEFAULTS: SelectorDefaults<
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
-// A purchasing organization picker over those the workspace reads; notExtendedForSupplier mode offers only those the
-// supplier can still be extended to
+// A purchasing organization picker over those the workspace reads; notEnrolledForSupplier mode offers only those the
+// supplier can still be enrolled in
 export function PurchasingOrganizationSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: PurchasingOrganizationSelectorProps<TKeys, TClearable>,
 ) {
-  if (props.mode === PurchasingOrganizationPickerModeValues.NOT_EXTENDED_FOR_SUPPLIER) {
+  if (props.mode === PurchasingOrganizationPickerModeValues.NOT_ENROLLED_FOR_SUPPLIER) {
     const { mode, supplierId, fieldKeys, ...rest } = props;
     return (
       <Select<

@@ -8,6 +8,7 @@ import {
   bankAccountGaps,
   bankCountryProfile,
 } from './bank-account-rules';
+import type { PaymentAccountField } from './payment-methods';
 
 // The text fields the account checks read; they run whenever these parsed, so an unpicked country doesn't hide them
 const CROSS_CHECKED_FIELDS: string[] = [...BANK_DETAIL_FIELDS];
@@ -71,6 +72,23 @@ const BANK_DETAIL_CHECK = {
 // Editing an account: its details; its status changes on its own endpoint
 export const partyBankAccountSchema = bankAccountObject.superRefine(addBankDetailGaps, BANK_DETAIL_CHECK);
 
+// Editing an account a legal entity pays by a method that needs some of its fields (UPI needs the UPI ID): those fields
+// cannot be cleared, nor dropped by moving the account to a bank country that has no such field
+export function buildPartyBankAccountSchema(requiredForPayment: readonly PaymentAccountField[]) {
+  return partyBankAccountSchema.superRefine((data, ctx) => {
+    const details = bankAccountDetails(data);
+    for (const field of requiredForPayment) {
+      if (details[field]) continue;
+      const kept = Boolean(bankCountryProfile(data.countryCode)[field]);
+      ctx.addIssue({
+        code: 'custom',
+        path: [kept ? field : 'countryCode'],
+        message: kept ? 'A legal entity pays to this UPI ID' : 'A legal entity pays this account by UPI here',
+      });
+    }
+  });
+}
+
 export const createPartyBankAccountSchema = bankAccountObject
   .extend({ isActive: z.boolean() })
   .superRefine(addBankDetailGaps, BANK_DETAIL_CHECK);
@@ -129,6 +147,7 @@ export interface PartyBankAccountRow {
   isPrimary: boolean;
   isActive: boolean;
   createdAt: string;
+  requiredForPayment: PaymentAccountField[];
 }
 
 export type PartyBankAccountsTableResponse = TableResponse<PartyBankAccountRow>;
@@ -139,4 +158,7 @@ export type PartyBankAccountSelectSort = 'primary' | 'name';
 
 export interface PartyBankAccountSelectFields {
   isPrimary: boolean;
+  countryCode: string;
+  currencyCode: CurrencyCode;
+  upiId: string | null;
 }

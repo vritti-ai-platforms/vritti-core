@@ -1,0 +1,2 @@
+ALTER POLICY "org_isolation" ON "core"."users" TO public USING (nullif(current_setting('app.org_id', true), '') is null or "core"."users"."organization_id" = (select nullif(current_setting('app.org_id', true), '')::uuid));--> statement-breakpoint
+ALTER POLICY "org_isolation" ON "core"."user_role_assignments" TO public USING (exists (select 1 from "core"."users" where "core"."users"."id" = "core"."user_role_assignments"."user_id"));

@@ -219,9 +219,9 @@ describe('PurchasesItemsReleaseService.release', () => {
     ],
     ['an item not set up for the supplier', { unsourced: new Set(['inv-pi-1']) }, "Not one of Acme's items"],
     [
-      "a supplier not extended to the item site's legal entity",
+      "a supplier not enrolled in the item site's legal entity",
       { snapshots: { 'sup-1': snapshot({ hasLegalEntityRecord: false }) } },
-      'Acme is not extended to the legal entity of its site',
+      'Acme is not enrolled in the legal entity of its site',
     ],
     [
       'an unpriced allocation of an ordering type',
@@ -358,7 +358,7 @@ describe('PurchasesItemsReleaseService.release', () => {
     });
 
     await expect(service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site)).rejects.toMatchObject(
-      refused('itemIds.pi-1', 'Acme is not extended to the legal entity of its site'),
+      refused('itemIds.pi-1', 'Acme is not enrolled in the legal entity of its site'),
     );
   });
 
@@ -560,7 +560,7 @@ describe('PurchasesItemsReleaseService.findReleasePreview', () => {
     expect(preview.blockers).toEqual([
       {
         itemId: 'pi-1',
-        problems: ['Acme is not extended to the legal entity of its site'],
+        problems: ['Acme is not enrolled in the legal entity of its site'],
         missingLegalEntities: [{ supplierId: 'sup-1', supplierName: 'Acme', legalEntityId: 'le-b' }],
       },
     ]);

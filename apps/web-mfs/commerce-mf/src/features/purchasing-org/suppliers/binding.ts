@@ -26,7 +26,7 @@ import {
   useDeleteSupplierItemPrice,
   useSupplierItemPriceHistoryQuery,
   useSupplierItemPricesTable,
-  useSupplierPurchasingOrg,
+  useSupplierPoEnrollment,
   useUpdateSupplierItemPrice,
 } from '@/hooks/purchasing-org/suppliers';
 import type { SupplierQuotationData } from '@/schemas/supplier-quotations';
@@ -42,12 +42,12 @@ function useQuotationRef(): QuotationRef {
 }
 
 function useSupplierName(supplierId: string): string {
-  return useSupplierPurchasingOrg(supplierId).data.partyName;
+  return useSupplierPoEnrollment(supplierId).data.partyName;
 }
 
 // The supplier's order currencies in the purchasing organization, which a quotation is priced in one of
 function useSupplierCurrencies(supplierId: string) {
-  const { currencyCode, currencyCodes } = useSupplierPurchasingOrg(supplierId).data;
+  const { currencyCode, currencyCodes } = useSupplierPoEnrollment(supplierId).data;
   return { currencyCode, currencyCodes };
 }
 

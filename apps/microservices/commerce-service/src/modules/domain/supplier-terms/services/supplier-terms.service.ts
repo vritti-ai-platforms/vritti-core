@@ -28,7 +28,7 @@ export class SupplierTermsDomainService {
     await this.repository.assertPicksUsable(supplier.partyId, picks);
   }
 
-  // Returns options of the suppliers extended to the site's purchasing org with their terms there; with
+  // Returns options of the suppliers enrolled in the site's purchasing org with their terms there; with
   // supplyingInventoryItemIds, each marked when it supplies the item and, with onlySupplying, only those
   findSuppliersForSelect(query: SelectOptionsQueryDto, filters: SiteSupplierSelectFilters): Promise<SelectQueryResult> {
     return this.siteSupplierSelectRepository.findForSiteSelectOptions(selectPageOptions(query), filters);
@@ -59,7 +59,7 @@ export class SupplierTermsDomainService {
     return { options, hasMore: false, totalCount: options.length };
   }
 
-  // Returns the supplier's terms in force at a site, or undefined when the supplier is not extended to the site's
+  // Returns the supplier's terms in force at a site, or undefined when the supplier is not enrolled in the site's
   // purchasing org. In a purchasing-org workspace name the site's LE
   findPurchasingSnapshot(
     supplierId: string,
@@ -70,7 +70,7 @@ export class SupplierTermsDomainService {
   }
 
   // Returns the supplier's terms in force at a site (the request's when none is named), or undefined when the supplier
-  // is not extended to the site's purchasing org
+  // is not enrolled in the site's purchasing org
   async findEffectiveTerms(
     supplierId: string,
     siteId?: string,
@@ -93,28 +93,28 @@ export class SupplierTermsDomainService {
     return new Map(rows.map((row) => [row.id, row.approverUserIds]));
   }
 
-  // Loads the supplier's terms in force at a site, throwing when it is not extended to the site's purchasing org
+  // Loads the supplier's terms in force at a site, throwing when it is not enrolled in the site's purchasing org
   async findBySupplierAndSiteOrThrow(
     supplierId: string,
     siteId?: string,
     scope: SupplierTermsScope = {},
   ): Promise<SupplierEffectiveTermsDto> {
     const terms = await this.findEffectiveTerms(supplierId, siteId, scope);
-    if (!terms) throw new NotFoundException("Supplier is not extended to this site's purchasing organization.");
+    if (!terms) throw new NotFoundException("Supplier is not enrolled in this site's purchasing organization.");
     return terms;
   }
 
-  // Returns why a supplier cannot be bought from at a site — not extended, inactive, blocked or without a record at
+  // Returns why a supplier cannot be bought from at a site — not enrolled, inactive, blocked or without a record at
   // the site's legal entity — or null when it can
   purchasableProblemOf(terms: SupplierEffectiveTermsDto | undefined): string | null {
-    if (!terms) return 'Not extended to the purchasing organization';
+    if (!terms) return 'Not enrolled in the purchasing organization';
     if (!terms.isActive || !terms.isSupplierActive) return 'Supplier inactive';
     if (terms.purchasingBlocked) return 'Supplier blocked from purchasing';
-    if (terms.legalEntityId && !terms.hasLegalEntityRecord) return "Not extended to the site's legal entity";
+    if (terms.legalEntityId && !terms.hasLegalEntityRecord) return "Not enrolled in the site's legal entity";
     return null;
   }
 
-  // Returns the supplier's terms at a site, rejecting a supplier not orderable there: not extended to the purchasing
+  // Returns the supplier's terms at a site, rejecting a supplier not orderable there: not enrolled in the purchasing
   // org, inactive, blocked, or without a record at the site's legal entity
   requireActiveSnapshot(terms: SupplierEffectiveTermsDto | undefined): SupplierEffectiveTermsDto {
     if (!terms?.isActive || !terms.isSupplierActive) {
@@ -122,8 +122,8 @@ export class SupplierTermsDomainService {
         label: 'Supplier Not Orderable',
         detail: terms
           ? 'The supplier is inactive in this purchasing organization. Activate it before buying from it.'
-          : "The supplier is not extended to this site's purchasing organization. Extend it before buying from it here.",
-        errors: [{ field: 'supplierId', message: terms ? 'Inactive' : 'Not extended' }],
+          : "The supplier is not enrolled in this site's purchasing organization. Enroll it before buying from it here.",
+        errors: [{ field: 'supplierId', message: terms ? 'Inactive' : 'Not enrolled' }],
       });
     }
     if (terms.purchasingBlocked) {
@@ -137,8 +137,8 @@ export class SupplierTermsDomainService {
       throw new BadRequestException({
         label: 'Supplier Not In Legal Entity',
         detail:
-          "The supplier is not extended to this site's legal entity, so its invoices could not be posted there. Extend it first.",
-        errors: [{ field: 'supplierId', message: 'Not extended to the legal entity' }],
+          "The supplier is not enrolled in this site's legal entity, so its invoices could not be posted there. Enroll it first.",
+        errors: [{ field: 'supplierId', message: 'Not enrolled here' }],
       });
     }
     return terms;

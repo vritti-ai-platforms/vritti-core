@@ -11,7 +11,7 @@ import {
   LegalEntityPickerModeValues,
   type LegalEntitySelectSort,
   type LegalEntitySelectSource,
-} from '@/schemas/supplier-legal-entities';
+} from '@/schemas/supplier-le-enrollments';
 
 type BaseProps<TKeys extends string, TClearable extends boolean> = SelectorProps<
   NoSelectFields,
@@ -25,7 +25,7 @@ type BaseProps<TKeys extends string, TClearable extends boolean> = SelectorProps
 export type LegalEntitySelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
   | (BaseProps<TKeys, TClearable> & { mode?: typeof LegalEntityPickerModeValues.PLAIN })
   | (BaseProps<TKeys, TClearable> & {
-      mode: typeof LegalEntityPickerModeValues.NOT_EXTENDED_FOR_SUPPLIER;
+      mode: typeof LegalEntityPickerModeValues.NOT_ENROLLED_FOR_SUPPLIER;
       supplierId: string;
     });
 
@@ -33,12 +33,12 @@ const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, LegalEntitySe
   fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
 };
 
-// A legal entity picker over the organization's; notExtendedForSupplier mode offers only those the supplier can still
-// be extended to
+// A legal entity picker over the organization's; notEnrolledForSupplier mode offers only those the supplier can still
+// be enrolled in
 export function LegalEntitySelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: LegalEntitySelectorProps<TKeys, TClearable>,
 ) {
-  if (props.mode === LegalEntityPickerModeValues.NOT_EXTENDED_FOR_SUPPLIER) {
+  if (props.mode === LegalEntityPickerModeValues.NOT_ENROLLED_FOR_SUPPLIER) {
     const { mode, supplierId, fieldKeys, ...rest } = props;
     return (
       <Select<

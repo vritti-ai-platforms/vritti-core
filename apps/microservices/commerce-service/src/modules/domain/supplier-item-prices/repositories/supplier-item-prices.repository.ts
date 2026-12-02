@@ -23,7 +23,7 @@ import {
   type SupplierItemPrice,
   supplierItemPrices,
   supplierItems,
-  supplierPurchasingOrgs,
+  supplierPoEnrollments,
   supplierSiteItems,
   suppliers,
   uom,
@@ -368,18 +368,18 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Returns the order currency and every currency a purchasing organization orders from a supplier in, or undefined
-  // when the supplier is not extended to it
+  // when the supplier is not enrolled in it
   async findOrderCurrencies(supplierId: string, purchasingOrgId: string): Promise<OrderCurrencies | undefined> {
     const [row] = await this.db
       .select({
-        currencyCode: supplierPurchasingOrgs.currencyCode,
-        currencyCodes: supplierPurchasingOrgs.currencyCodes,
+        currencyCode: supplierPoEnrollments.currencyCode,
+        currencyCodes: supplierPoEnrollments.currencyCodes,
       })
-      .from(supplierPurchasingOrgs)
+      .from(supplierPoEnrollments)
       .where(
         and(
-          eq(supplierPurchasingOrgs.supplierId, supplierId),
-          eq(supplierPurchasingOrgs.purchasingOrganizationId, purchasingOrgId),
+          eq(supplierPoEnrollments.supplierId, supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, purchasingOrgId),
         ),
       )
       .limit(1);

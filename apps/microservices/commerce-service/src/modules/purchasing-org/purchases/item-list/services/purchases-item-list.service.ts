@@ -52,7 +52,7 @@ export class PurchasesItemListService {
 
   // Puts what the picked allocations still have to order onto the open draft PO of their item's site, supplier,
   // purchasing group and currency, refused whole naming each allocation that cannot go and why: its item is released,
-  // its purchase is open and still receiving, its supplier is orderable at the item's site, extended to the site's legal
+  // its purchase is open and still receiving, its supplier is orderable at the item's site, enrolled in the site's legal
   // entity and orders on purchase orders, the site has not blocked the item and something is left to order. In one
   // transaction they join the drafts site by site (a new foreign-currency draft needs its rate into the site's legal
   // entity's currency) and their purchases hear of it

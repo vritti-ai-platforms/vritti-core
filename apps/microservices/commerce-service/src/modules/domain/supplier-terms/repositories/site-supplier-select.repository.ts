@@ -8,7 +8,7 @@ import {
   parties,
   paymentTermNames,
   readPurchasingOrgIds,
-  supplierPurchasingOrgs,
+  supplierPoEnrollments,
   supplierSoldUoms,
   suppliers,
 } from '@/db/schema';
@@ -28,7 +28,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     super(database, suppliers);
   }
 
-  // Options of the suppliers extended to the site's purchasing org with their terms there and, with
+  // Options of the suppliers enrolled in the site's purchasing org with their terms there and, with
   // supplyingInventoryItemIds, whether each supplies the item
   findForSiteSelectOptions(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return this.findForSelect({
@@ -64,7 +64,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     });
   }
 
-  // What every site supplier picker lists by: the suppliers extended to the site's purchasing org, narrowed by the
+  // What every site supplier picker lists by: the suppliers enrolled in the site's purchasing org, narrowed by the
   // picker's filters unless the caller resolves picked values
   private siteSupplierSelect(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return {
@@ -77,10 +77,10 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
       joins: [
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const },
         {
-          table: supplierPurchasingOrgs,
+          table: supplierPoEnrollments,
           on: and(
-            eq(supplierPurchasingOrgs.supplierId, suppliers.id),
-            eq(supplierPurchasingOrgs.purchasingOrganizationId, workspacePurchasingOrgId()),
+            eq(supplierPoEnrollments.supplierId, suppliers.id),
+            eq(supplierPoEnrollments.purchasingOrganizationId, workspacePurchasingOrgId()),
           ) as SQL,
           type: 'inner' as const,
         },
@@ -94,18 +94,18 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     const supplies = this.suppliesAnyItem(filters);
     return {
       code: suppliers.code,
-      currencyCode: supplierPurchasingOrgs.currencyCode,
-      currencyCodes: supplierPurchasingOrgs.currencyCodes,
-      paymentTermId: supplierPurchasingOrgs.paymentTermId,
+      currencyCode: supplierPoEnrollments.currencyCode,
+      currencyCodes: supplierPoEnrollments.currencyCodes,
+      paymentTermId: supplierPoEnrollments.paymentTermId,
       paymentTermName: {
         value: sql<string | null>`${paymentTermNames.paymentTermName}`,
         join: {
           table: paymentTermNames,
-          on: eq(paymentTermNames.paymentTermNameId, supplierPurchasingOrgs.paymentTermId),
+          on: eq(paymentTermNames.paymentTermNameId, supplierPoEnrollments.paymentTermId),
         },
       },
-      purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or ${supplierPurchasingOrgs.purchasingBlocked}`,
-      isActive: sql<boolean>`${suppliers.isActive} and ${supplierPurchasingOrgs.isActive}`,
+      purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or ${supplierPoEnrollments.purchasingBlocked}`,
+      isActive: sql<boolean>`${suppliers.isActive} and ${supplierPoEnrollments.isActive}`,
       suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
     };
   }
@@ -115,7 +115,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
   private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) {
-      conditions.push(eq(suppliers.isActive, true), eq(supplierPurchasingOrgs.isActive, true));
+      conditions.push(eq(suppliers.isActive, true), eq(supplierPoEnrollments.isActive, true));
     }
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);

@@ -1,9 +1,9 @@
-import type { CreateSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-supplier-legal-entity.dto';
-import type { UpdateSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/update-supplier-legal-entity.dto';
-import type { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
-import type { SupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/supplier-legal-entity-response.dto';
-import type { SupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/supplier-legal-entity-table-response.dto';
-import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
+import type { CreateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-supplier-le-enrollment.dto';
+import type { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
+import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
+import type { SupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/supplier-le-enrollment-response.dto';
+import type { SupplierLeEnrollmentTableResponseDto } from '@commerce/supplier-le-enrollments/dto/response/supplier-le-enrollment-table-response.dto';
+import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
@@ -11,14 +11,11 @@ import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedSupplierRecord = Omit<SupplierLegalEntityResponseDto, 'purchasingOrganizations'> & {
+type UnnamedSupplierRecord = Omit<SupplierLeEnrollmentResponseDto, 'purchasingOrganizations'> & {
   purchasingOrganizationIds: string[];
 };
 
-type UnnamedPurchasingOrgRecord = Omit<
-  SupplierPurchasingOrgResponseDto,
-  'approverNames' | 'purchasingOrganizationName'
->;
+type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames' | 'purchasingOrganizationName'>;
 
 @Injectable()
 export class SuppliersGatewayService {
@@ -31,14 +28,14 @@ export class SuppliersGatewayService {
     private readonly userService: UserDomainService,
   ) {}
 
-  // Extends a supplier of the organization to the legal entity
-  create(dto: CreateSupplierLegalEntityDto): Promise<CreateResponseDto<CreatedSupplierLegalEntityResponseDto>> {
+  // Enrolls a supplier of the organization to the legal entity
+  create(dto: CreateSupplierLeEnrollmentDto): Promise<CreateResponseDto<CreatedSupplierLeEnrollmentResponseDto>> {
     this.logger.log(`le.suppliers.create — supplierId: ${dto.supplierId}`);
     return this.nats.send('commerce', 'le.suppliers.create', dto);
   }
 
   // Updates a supplier's legal-entity data
-  update(supplierId: string, dto: UpdateSupplierLegalEntityDto): Promise<SuccessResponseDto> {
+  update(supplierId: string, dto: UpdateSupplierLeEnrollmentDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.suppliers.update — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'le.suppliers.update', { ...dto, supplierId });
   }
@@ -62,15 +59,15 @@ export class SuppliersGatewayService {
   }
 
   // Returns a supplier's legal-entity data
-  async findById(supplierId: string, orgId: string): Promise<SupplierLegalEntityResponseDto> {
+  async findById(supplierId: string, orgId: string): Promise<SupplierLeEnrollmentResponseDto> {
     this.logger.log(`le.suppliers.findById — supplierId: ${supplierId}`);
     const record = await this.nats.send<UnnamedSupplierRecord>('commerce', 'le.suppliers.findById', { supplierId });
     const [named] = await this.withPurchasingOrgs(orgId, [record]);
     return named;
   }
 
-  // Returns the suppliers extended to the legal entity with the caller's stored table state
-  async findForTable(userId: string, orgId: string): Promise<SupplierLegalEntityTableResponseDto> {
+  // Returns the suppliers enrolled in the legal entity with the caller's stored table state
+  async findForTable(userId: string, orgId: string): Promise<SupplierLeEnrollmentTableResponseDto> {
     this.logger.log('le.suppliers.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-le-supplier-records');
     const { result, count } = await this.nats.send<{ result: UnnamedSupplierRecord[]; count: number }>(
@@ -82,9 +79,9 @@ export class SuppliersGatewayService {
   }
 
   // The supplier's buying terms in each purchasing org serving the legal entity, named
-  async findPurchasingOrgs(supplierId: string, orgId: string): Promise<SupplierPurchasingOrgResponseDto[]> {
-    this.logger.log(`le.suppliers.purchasingOrgs — supplierId: ${supplierId}`);
-    const records = await this.nats.send<UnnamedPurchasingOrgRecord[]>('commerce', 'le.suppliers.purchasingOrgs', {
+  async findPurchasingOrgs(supplierId: string, orgId: string): Promise<SupplierPoEnrollmentResponseDto[]> {
+    this.logger.log(`le.suppliers.poEnrollments — supplierId: ${supplierId}`);
+    const records = await this.nats.send<UnnamedPurchasingOrgRecord[]>('commerce', 'le.suppliers.poEnrollments', {
       supplierId,
     });
     const named = await this.ownerNames.withPurchasingOrgNames(orgId, records);
@@ -102,7 +99,7 @@ export class SuppliersGatewayService {
   private async withPurchasingOrgs(
     orgId: string,
     rows: UnnamedSupplierRecord[],
-  ): Promise<SupplierLegalEntityResponseDto[]> {
+  ): Promise<SupplierLeEnrollmentResponseDto[]> {
     const names = await this.ownerNames.requirePurchasingOrgNames(
       orgId,
       rows.flatMap((row) => row.purchasingOrganizationIds),

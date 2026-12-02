@@ -1,0 +1,318 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type TableState } from '@vritti/api-sdk/data-table';
+import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
+import { pluralize } from '@vritti/api-sdk/pluralize';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import {
+  type NewSupplierPoEnrollment,
+  PURCHASE_TYPE_FLOWS,
+  type PurchaseType,
+  parties,
+  paymentTerms,
+  purchaseTypeLabel,
+  supplierPoEnrollmentActive,
+  supplierPoEnrollmentPurchasingBlocked,
+  supplierPoEnrollments,
+  suppliers,
+} from '@/db/schema';
+import { SupplierPoEnrollmentDto } from '../dto/entity/supplier-po-enrollment.dto';
+import type { CreateSupplierPoEnrollmentDto } from '../dto/request/create-supplier-po-enrollment.dto';
+import type { SupplierPoEnrollmentFieldsDto } from '../dto/request/supplier-po-enrollment-fields.dto';
+import type { UpdateSupplierPoEnrollmentDto } from '../dto/request/update-supplier-po-enrollment.dto';
+import {
+  type SupplierPoEnrollmentOfSupplier,
+  SupplierPoEnrollmentsDomainRepository,
+} from '../repositories/supplier-po-enrollments.repository';
+
+type TermValues = Omit<
+  NewSupplierPoEnrollment,
+  'id' | 'organizationId' | 'purchasingOrganizationId' | 'supplierId' | 'createdAt' | 'updatedAt'
+>;
+
+@Injectable()
+export class SupplierPoEnrollmentsDomainService {
+  private readonly logger = new Logger(SupplierPoEnrollmentsDomainService.name);
+
+  private static readonly SEARCH_FIELD_MAP: FieldMap = {
+    partyName: { column: parties.displayName, type: 'string' },
+    supplierCode: { column: suppliers.code, type: 'string' },
+  };
+
+  private static readonly FILTER_FIELD_MAP: FieldMap = {
+    currencyCode: { column: supplierPoEnrollments.currencyCode, type: 'string' },
+    purchaseType: { column: supplierPoEnrollments.purchaseType, type: 'string' },
+    paymentTermId: { column: supplierPoEnrollments.paymentTermId, type: 'string' },
+    paymentTermName: { column: paymentTerms.name, type: 'string' },
+    purchasingBlocked: {
+      type: 'boolean',
+      expression: (value) => eq(supplierPoEnrollmentPurchasingBlocked, value === 'true'),
+    },
+    isActive: { type: 'boolean', expression: (value) => eq(supplierPoEnrollmentActive, value === 'true') },
+  };
+
+  // A supplier's records across the organization's purchasing orgs: the purchasing org itself is filtered by id (its name
+  // lives in core), the terms by their own columns
+  private static readonly SUPPLIER_SEARCH_FIELD_MAP: FieldMap = {
+    paymentTermName: { column: paymentTerms.name, type: 'string' },
+    currencyCode: { column: supplierPoEnrollments.currencyCode, type: 'string' },
+  };
+
+  private static readonly SUPPLIER_FILTER_FIELD_MAP: FieldMap = {
+    purchasingOrganizationId: { column: supplierPoEnrollments.purchasingOrganizationId, type: 'string' },
+    currencyCode: { column: supplierPoEnrollments.currencyCode, type: 'string' },
+    purchaseType: { column: supplierPoEnrollments.purchaseType, type: 'string' },
+    paymentTermId: { column: supplierPoEnrollments.paymentTermId, type: 'string' },
+    paymentTermName: { column: paymentTerms.name, type: 'string' },
+    approvalEnabled: { column: supplierPoEnrollments.approvalEnabled, type: 'boolean' },
+    purchasingBlocked: {
+      type: 'boolean',
+      expression: (value) => eq(supplierPoEnrollmentPurchasingBlocked, value === 'true'),
+    },
+    isActive: { type: 'boolean', expression: (value) => eq(supplierPoEnrollmentActive, value === 'true') },
+  };
+
+  constructor(private readonly repository: SupplierPoEnrollmentsDomainRepository) {}
+
+  // Enrolls a supplier with its buying terms, amounts in the record's currency, to the workspace's purchasing org — or,
+  // from the organization workspace, to the purchasing org it names
+  async create(
+    dto: CreateSupplierPoEnrollmentDto,
+    purchasingOrganizationId?: string,
+  ): Promise<CreateResponseDto<{ id: string }>> {
+    const { supplierId, purchasingBlocked, isActive, ...fields } = dto;
+    if (!(await this.repository.supplierExists(supplierId))) throw new NotFoundException('Supplier not found.');
+    if (await this.repository.findBySupplier(supplierId, purchasingOrganizationId)) {
+      throw new ConflictException({
+        label: 'Already Enrolled',
+        detail: 'The supplier is already enrolled in this purchasing organization.',
+        errors: [
+          purchasingOrganizationId
+            ? { field: 'purchasingOrganizationId', message: 'Already enrolled' }
+            : { field: 'supplierId', message: 'Already enrolled' },
+        ],
+      });
+    }
+    SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
+    const entity = await this.repository.create({
+      supplierId,
+      ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
+      ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
+      purchasingBlocked: purchasingBlocked ?? false,
+      isActive: isActive ?? true,
+    });
+    this.logger.log(`Enrolled supplier ${supplierId} to purchasing org ${entity.purchasingOrganizationId}`);
+    return {
+      success: true,
+      message: purchasingOrganizationId
+        ? 'Supplier enrolled in the purchasing organization.'
+        : 'Supplier enrolled in this purchasing organization.',
+      data: { id: entity.id },
+    };
+  }
+
+  // Replaces a supplier's buying terms in the workspace's purchasing org — or, from the organization workspace, in the one
+  // it names; a purchase type no longer available stays only while it is unchanged
+  async update(dto: UpdateSupplierPoEnrollmentDto, purchasingOrganizationId?: string): Promise<SuccessResponseDto> {
+    const { supplierId, ...fields } = dto;
+    const record = await this.findRecordOrThrow(supplierId, purchasingOrganizationId);
+    if (fields.purchaseType !== record.purchaseType) {
+      SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
+    }
+    await this.repository.update(record.id, SupplierPoEnrollmentsDomainService.toTermValues(fields));
+    this.logger.log(`Updated the terms of supplier ${supplierId} in purchasing org ${record.purchasingOrganizationId}`);
+    return { success: true, message: `Buying terms of supplier "${record.supplierCode}" updated.` };
+  }
+
+  // Blocks or unblocks buying from the supplier in the workspace's purchasing org — or, from the organization workspace,
+  // in the one it names
+  async setPurchasingBlocked(
+    supplierId: string,
+    purchasingBlocked: boolean,
+    purchasingOrganizationId?: string,
+  ): Promise<SuccessResponseDto> {
+    const record = await this.findRecordOrThrow(supplierId, purchasingOrganizationId);
+    await this.repository.update(record.id, { purchasingBlocked });
+    const where = purchasingOrganizationId ? 'the purchasing organization' : 'this purchasing organization';
+    return {
+      success: true,
+      message: `Purchasing from supplier "${record.supplierCode}" ${purchasingBlocked ? 'blocked' : 'unblocked'} in ${where}.`,
+    };
+  }
+
+  // Activates or deactivates the supplier in the workspace's purchasing org — or, from the organization workspace, in the
+  // one it names
+  async setActive(
+    supplierId: string,
+    isActive: boolean,
+    purchasingOrganizationId?: string,
+  ): Promise<SuccessResponseDto> {
+    const record = await this.findRecordOrThrow(supplierId, purchasingOrganizationId);
+    await this.repository.update(record.id, { isActive });
+    const where = purchasingOrganizationId ? 'the purchasing organization' : 'this purchasing organization';
+    return {
+      success: true,
+      message: `Supplier "${record.supplierCode}" ${isActive ? 'activated' : 'deactivated'} in ${where}.`,
+    };
+  }
+
+  // Returns the supplier's record in the workspace's purchasing org with its names
+  async findById(supplierId: string): Promise<SupplierPoEnrollmentDto> {
+    const row = await this.repository.findDetail(supplierId);
+    if (!row) throw new NotFoundException('The supplier is not enrolled in this purchasing organization.');
+    return SupplierPoEnrollmentDto.from(row);
+  }
+
+  // Returns the suppliers enrolled in the workspace's purchasing org for its table
+  async findForTable(state: TableState): Promise<{ result: SupplierPoEnrollmentDto[]; count: number }> {
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, {
+      ...SupplierPoEnrollmentsDomainService.SEARCH_FIELD_MAP,
+      ...SupplierPoEnrollmentsDomainService.FILTER_FIELD_MAP,
+    });
+    const { result, count } = await this.repository.findForTable({
+      where: and(
+        FilterProcessor.buildWhere(state.filters, SupplierPoEnrollmentsDomainService.FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, SupplierPoEnrollmentsDomainService.SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [asc(parties.displayName)],
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierPoEnrollmentDto.from), count };
+  }
+
+  // Returns one page of a supplier's records in the purchasing orgs the workspace reads — every one of them in the
+  // organization workspace — oldest extension first unless sorted
+  async findForSupplierTable(
+    supplierId: string,
+    state: TableState,
+  ): Promise<{ result: SupplierPoEnrollmentDto[]; count: number }> {
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, {
+      ...SupplierPoEnrollmentsDomainService.SUPPLIER_SEARCH_FIELD_MAP,
+      ...SupplierPoEnrollmentsDomainService.SUPPLIER_FILTER_FIELD_MAP,
+    });
+    const { result, count } = await this.repository.findForSupplierTable(supplierId, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, SupplierPoEnrollmentsDomainService.SUPPLIER_FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, SupplierPoEnrollmentsDomainService.SUPPLIER_SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [asc(supplierPoEnrollments.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierPoEnrollmentDto.from), count };
+  }
+
+  // Returns the ids of the purchasing orgs a supplier is enrolled in, whatever any table shows
+  findPurchasingOrgIds(supplierId: string): Promise<string[]> {
+    return this.repository.findPurchasingOrgIds(supplierId);
+  }
+
+  // Returns every record of a supplier the workspace reads, one per purchasing org
+  async findAllForSupplier(supplierId: string): Promise<SupplierPoEnrollmentDto[]> {
+    return (await this.repository.findAllForSupplier(supplierId)).map(SupplierPoEnrollmentDto.from);
+  }
+
+  // Removes the supplier from the workspace's purchasing org while no purchase order or price of it names the supplier
+  async delete(supplierId: string): Promise<SuccessResponseDto> {
+    const record = await this.findRecordOrThrow(supplierId);
+    const references = await this.repository.countReferences(supplierId);
+    const uses = [
+      references.purchaseOrders > 0 ? pluralize('purchase order', references.purchaseOrders, true) : null,
+      references.prices > 0 ? pluralize('price', references.prices, true) : null,
+    ].filter(Boolean);
+    if (uses.length > 0) {
+      throw new ConflictException({
+        label: 'Supplier In Use',
+        detail: `The supplier stays in this purchasing organization while ${uses.join(' and ')} name it. Block it instead.`,
+      });
+    }
+    await this.repository.delete(record.id);
+    this.logger.log(`Removed supplier ${supplierId} from purchasing org ${record.purchasingOrganizationId}`);
+    return { success: true, message: `Supplier "${record.supplierCode}" removed from this purchasing organization.` };
+  }
+
+  // Loads the supplier's record in the workspace's purchasing org, or in the one named, throwing when it is not enrolled
+  private async findRecordOrThrow(
+    supplierId: string,
+    purchasingOrganizationId?: string,
+  ): Promise<SupplierPoEnrollmentOfSupplier> {
+    const record = await this.repository.findBySupplier(supplierId, purchasingOrganizationId);
+    if (!record) throw new NotFoundException('The supplier is not enrolled in this purchasing organization.');
+    return record;
+  }
+
+  // Rejects setting a supplier to a purchase type whose flow is not built yet
+  private static assertPurchaseTypeAvailable(purchaseType: PurchaseType): void {
+    if (PURCHASE_TYPE_FLOWS[purchaseType].available) return;
+    throw new BadRequestException({
+      label: 'Purchase Type Not Available',
+      detail: `${purchaseTypeLabel(purchaseType)} purchasing is not available yet; pick another purchase type.`,
+      errors: [{ field: 'purchaseType', message: 'Not available yet' }],
+    });
+  }
+
+  // Validates the buying terms and turns them into columns, amounts in minor units of the record's currency
+  private static toTermValues(fields: SupplierPoEnrollmentFieldsDto): TermValues {
+    const currencyCodes = [...new Set(fields.currencyCodes)];
+    if (!currencyCodes.includes(fields.currencyCode)) {
+      throw new BadRequestException({
+        label: 'Order Currency Not Listed',
+        detail: 'The order currency must be one of the currencies the purchasing org orders in.',
+        errors: [{ field: 'currencyCode', message: 'Not one of the currencies' }],
+      });
+    }
+    const approverUserIds = [...new Set(fields.approverUserIds)];
+    if (fields.approvalEnabled && approverUserIds.length === 0) {
+      throw new BadRequestException({
+        label: 'Approvers Required',
+        detail: 'Pick at least one user who approves purchases from this supplier, or turn approval off.',
+        errors: [{ field: 'approverUserIds', message: 'Pick at least one approver' }],
+      });
+    }
+    const minor = (amount: CurrencyAmountDto, field: string) =>
+      SupplierPoEnrollmentsDomainService.toMinor(amount, fields.currencyCode, field);
+    return {
+      currencyCode: fields.currencyCode,
+      currencyCodes,
+      paymentTermId: fields.paymentTermId,
+      purchaseType: fields.purchaseType,
+      approvalEnabled: fields.approvalEnabled,
+      approverUserIds,
+      approvalThreshold: fields.approvalThreshold ? minor(fields.approvalThreshold, 'approvalThreshold') : null,
+      qualityCheckEnabled: fields.qualityCheckEnabled,
+      priceTolerancePct: fields.priceTolerancePct,
+      qtyTolerancePct: fields.qtyTolerancePct,
+      amountTolerance: minor(fields.amountTolerance, 'amountTolerance'),
+      orderRelationshipId: fields.orderRelationshipId ?? null,
+      orderEmailCommunicationId: fields.orderEmailCommunicationId ?? null,
+      orderPhoneCommunicationId: fields.orderPhoneCommunicationId ?? null,
+      incoterms: fields.incoterms?.toUpperCase() ?? null,
+      incotermsPlace: fields.incotermsPlace ?? null,
+      minOrderValue: fields.minOrderValue ? minor(fields.minOrderValue, 'minOrderValue') : null,
+      confirmationRequired: fields.confirmationRequired,
+    };
+  }
+
+  // Converts an amount of the buying terms to minor units, rejecting one in another currency than the order currency
+  private static toMinor(amount: CurrencyAmountDto, currencyCode: string, field: string): bigint {
+    if (amount.currency !== currencyCode) {
+      throw new BadRequestException({
+        label: 'Wrong Currency',
+        detail: `The supplier's amounts in this purchasing organization are in its order currency (${currencyCode}).`,
+        errors: [{ field, message: `Must be in ${currencyCode}` }],
+      });
+    }
+    const value = majorToMinor(amount.value, amount.currency, field);
+    if (value >= 0n) return value;
+    throw new BadRequestException({
+      label: 'Invalid Amount',
+      detail: 'Amounts on buying terms are zero or more.',
+      errors: [{ field, message: 'Cannot be negative' }],
+    });
+  }
+}

@@ -14,6 +14,7 @@ import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto
 import type { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
 import type { UpdateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/update-company-bank-account.dto';
 import type { PartyBankAccountResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-response.dto';
+import type { PartyBankAccountRowResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-row-response.dto';
 import type { PartyBankAccountTableResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-table-response.dto';
 import type { CreateCompanyCommunicationDto } from '@commerce/party-communications/dto/request/create-company-communication.dto';
 import type { UpdateCompanyCommunicationDto } from '@commerce/party-communications/dto/request/update-company-communication.dto';
@@ -289,7 +290,7 @@ export class CompaniesGatewayService {
       `commerce-org-company-${companyId}-bank-accounts`,
     );
 
-    const { result, count } = await this.nats.send<{ result: PartyBankAccountResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: PartyBankAccountRowResponseDto[]; count: number }>(
       'commerce',
       'org.companies.bankAccounts.table',
       { companyId, ...state },

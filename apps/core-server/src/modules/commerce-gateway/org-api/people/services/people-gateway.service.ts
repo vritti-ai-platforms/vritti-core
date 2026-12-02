@@ -14,6 +14,7 @@ import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto
 import type { CreatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-person-bank-account.dto';
 import type { UpdatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/update-person-bank-account.dto';
 import type { PartyBankAccountResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-response.dto';
+import type { PartyBankAccountRowResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-row-response.dto';
 import type { PartyBankAccountTableResponseDto } from '@commerce/party-bank-accounts/dto/response/party-bank-account-table-response.dto';
 import type { CreatePersonCommunicationDto } from '@commerce/party-communications/dto/request/create-person-communication.dto';
 import type { PartyCommunicationChannelValue } from '@commerce/party-communications/dto/request/party-communication-app.dto';
@@ -391,7 +392,7 @@ export class PeopleGatewayService {
       `commerce-org-person-${personId}-bank-accounts`,
     );
 
-    const { result, count } = await this.nats.send<{ result: PartyBankAccountResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: PartyBankAccountRowResponseDto[]; count: number }>(
       'commerce',
       'org.people.bankAccounts.table',
       { personId, ...state },

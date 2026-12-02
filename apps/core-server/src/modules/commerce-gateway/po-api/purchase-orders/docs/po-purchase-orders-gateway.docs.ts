@@ -262,7 +262,7 @@ export function ApiCreate() {
       status: 400,
       description: 'The supplier is not purchasable at the site, or does not trade in the currency.',
     }),
-    ApiResponse({ status: 404, description: "Supplier is not extended to the site's purchasing organization." }),
+    ApiResponse({ status: 404, description: "Supplier is not enrolled in the site's purchasing organization." }),
     ApiResponse({ status: 422, description: 'The exchange rate is missing for a foreign-currency order.' }),
   );
 }

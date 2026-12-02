@@ -1,17 +1,18 @@
 import type { PartyBankAccountDto } from '@domain/party-bank-accounts/dto/entity/party-bank-account.dto';
+import type { PartyBankAccountRowDto } from '@domain/party-bank-accounts/dto/entity/party-bank-account-row.dto';
 import { CreateCompanyBankAccountDto } from '@domain/party-bank-accounts/dto/request/create-company-bank-account.dto';
 import { UpdateCompanyBankAccountDto } from '@domain/party-bank-accounts/dto/request/update-company-bank-account.dto';
-import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { CompanyBankAccountsService } from './services/company-bank-accounts.service';
 
 @Controller()
 export class CompanyBankAccountsController {
   private readonly logger = new Logger(CompanyBankAccountsController.name);
 
-  constructor(private readonly service: PartyBankAccountsDomainService) {}
+  constructor(private readonly service: CompanyBankAccountsService) {}
 
   // Creates a bank account for a company
   @MessagePattern({ cmd: 'org.companies.bankAccounts.create' })
@@ -40,7 +41,7 @@ export class CompanyBankAccountsController {
   @MessagePattern({ cmd: 'org.companies.bankAccounts.table' })
   table(
     @Payload() data: { companyId: string } & TableState,
-  ): Promise<{ result: PartyBankAccountDto[]; count: number }> {
+  ): Promise<{ result: PartyBankAccountRowDto[]; count: number }> {
     const { companyId, ...state } = data;
     this.logger.log(`companies.bankAccounts.table — companyId: ${companyId}`);
     return this.service.findForTable(companyId, state);

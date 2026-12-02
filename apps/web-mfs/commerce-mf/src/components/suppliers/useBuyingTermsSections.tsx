@@ -10,19 +10,19 @@ import { type useForm, useWatch } from 'react-hook-form';
 import { usePurchaseTypeOptions } from '@/components/suppliers/usePurchaseTypeOptions';
 import {
   type BuyingTermsFormData,
-  type CreateOrgSupplierPurchasingOrgFormData,
-  type CreateSupplierPurchasingOrgFormData,
+  type CreateOrgSupplierPoEnrollmentFormData,
+  type CreateSupplierPoEnrollmentFormData,
   INCOTERM_OPTIONS,
-  type SupplierPurchasingOrg,
-} from '@/schemas/supplier-purchasing-orgs';
+  type SupplierPoEnrollment,
+} from '@/schemas/supplier-po-enrollments';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 import { UserSelector } from '@/selectors/user';
 
-// Any form holding a supplier's buying terms: extending it from the purchasing org or the organization, or editing them
+// Any form holding a supplier's buying terms: enrolling it from the purchasing org or the organization, or editing them
 export type BuyingTermsForm =
   | ReturnType<typeof useForm<BuyingTermsFormData>>
-  | ReturnType<typeof useForm<CreateSupplierPurchasingOrgFormData>>
-  | ReturnType<typeof useForm<CreateOrgSupplierPurchasingOrgFormData>>;
+  | ReturnType<typeof useForm<CreateSupplierPoEnrollmentFormData>>
+  | ReturnType<typeof useForm<CreateOrgSupplierPoEnrollmentFormData>>;
 
 // The default currency follows the order currencies: dropping it falls back to the first one left
 export function useDefaultCurrencyFollowsList(form: BuyingTermsForm) {
@@ -35,9 +35,9 @@ export function useDefaultCurrencyFollowsList(form: BuyingTermsForm) {
   }, [currencyCodes, currencyCode, terms]);
 }
 
-// The buying terms' sections, shared by extending a supplier — from the purchasing org or the organization — and editing
+// The buying terms' sections, shared by enrolling a supplier — from the purchasing org or the organization — and editing
 // its terms; returned as elements so they sit directly in the form
-export function useBuyingTermsSections(form: BuyingTermsForm, current?: SupplierPurchasingOrg) {
+export function useBuyingTermsSections(form: BuyingTermsForm, current?: SupplierPoEnrollment) {
   const terms = form as ReturnType<typeof useForm<BuyingTermsFormData>>;
   const currencyCodes = useWatch({ control: terms.control, name: 'currencyCodes' });
   const currencyCode = useWatch({ control: terms.control, name: 'currencyCode' });

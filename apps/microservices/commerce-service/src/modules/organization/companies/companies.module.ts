@@ -6,9 +6,11 @@ import { PartyIdentifiersDomainModule } from '@domain/party-identifiers/party-id
 import { PartyLicensesDomainModule } from '@domain/party-licenses/party-licenses.module';
 import { PartyRelationshipsDomainModule } from '@domain/party-relationships/party-relationships.module';
 import { PartySocialProfilesDomainModule } from '@domain/party-social-profiles/party-social-profiles.module';
+import { SupplierLeEnrollmentsDomainModule } from '@domain/supplier-le-enrollments/supplier-le-enrollments.module';
 import { Module } from '@nestjs/common';
 import { CompanyAddressesController } from './addresses/company-addresses.controller';
 import { CompanyBankAccountsController } from './bank-accounts/company-bank-accounts.controller';
+import { CompanyBankAccountsService } from './bank-accounts/services/company-bank-accounts.service';
 import { CompanyCommunicationsController } from './communications/company-communications.controller';
 import { CompanyContactsController } from './contacts/company-contacts.controller';
 import { CompanyIdentifiersController } from './identifiers/company-identifiers.controller';
@@ -28,6 +30,7 @@ import { CompanySocialProfilesController } from './social-profiles/company-socia
     PartyBankAccountsDomainModule,
     PartyCommunicationsDomainModule,
     PartySocialProfilesDomainModule,
+    SupplierLeEnrollmentsDomainModule,
   ],
   controllers: [
     CompaniesController,
@@ -40,6 +43,6 @@ import { CompanySocialProfilesController } from './social-profiles/company-socia
     CompanyCommunicationsController,
     CompanySocialProfilesController,
   ],
-  providers: [CompaniesService],
+  providers: [CompaniesService, CompanyBankAccountsService],
 })
 export class OrgCompaniesModule {}

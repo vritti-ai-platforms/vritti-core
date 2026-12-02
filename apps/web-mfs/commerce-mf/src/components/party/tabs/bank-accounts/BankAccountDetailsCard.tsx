@@ -10,9 +10,9 @@ interface BankAccountDetailsCardProps {
 }
 
 // A bank account's country and currency, then its routing details as its bank country names them (IFSC and UPI in India, the routing number in the US,
-// the sort code and IBAN in the UK, the IBAN in IBAN countries, the SWIFT / BIC) and its branch; one not on record shows —
+// the sort code and IBAN in the UK, the IBAN in IBAN countries, the SWIFT / BIC); one not on record shows —
 export const BankAccountDetailsCard: React.FC<BankAccountDetailsCardProps> = ({ account }) => {
-  const { bankCode, iban, upiId, branchName, swiftCode } = bankCountryProfile(account.countryCode);
+  const { bankCode, iban, upiId, swiftCode } = bankCountryProfile(account.countryCode);
   const details = [
     { label: bankCode?.label, value: account.bankCode },
     { label: iban?.label, value: account.iban },
@@ -32,7 +32,6 @@ export const BankAccountDetailsCard: React.FC<BankAccountDetailsCardProps> = ({ 
         {details.map(({ label, value }) => (
           <DetailField key={label} label={label} type="string" value={value} mono />
         ))}
-        <DetailField label={branchName.label} type="string" value={account.branchName} />
       </CardContent>
     </Card>
   );

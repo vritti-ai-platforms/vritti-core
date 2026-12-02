@@ -41,7 +41,7 @@ export const SupplierDetailPage = () => {
     const confirmed = await confirm({
       title: `Delete "${supplier.partyName}"?`,
       description:
-        'This supplier and what it sells will be permanently removed. A supplier extended to a purchasing organization or legal entity cannot be deleted.',
+        'This supplier and what it sells will be permanently removed. A supplier enrolled in a purchasing organization or legal entity cannot be deleted.',
       confirmLabel: 'Delete',
       variant: 'destructive',
     });

@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, check, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { boolean, check, pgPolicy, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { coreSchema } from './core-schema';
 import { assignmentTypeEnum } from './enums';
 import { legalEntities } from './legal-entity';
@@ -43,6 +43,11 @@ export const userRoleAssignments = coreSchema.table(
     unique('user_role_assignments_user_target_unique')
       .on(table.userId, table.siteId, table.siteGroupId, table.legalEntityId, table.purchasingOrganizationId)
       .nullsNotDistinct(),
+    // An assignment belongs to its user's organization: visible and writable only while its user is (users org_isolation)
+    pgPolicy('org_isolation', {
+      for: 'all',
+      using: sql`exists (select 1 from ${users} where ${users.id} = ${table.userId})`,
+    }),
   ],
 );
 

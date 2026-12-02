@@ -1,10 +1,10 @@
-import { CreateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-supplier-purchasing-org.dto';
-import { SetSupplierPurchasingOrgActiveDto } from '@commerce/supplier-purchasing-orgs/dto/request/set-supplier-purchasing-org-active.dto';
-import { SetSupplierPurchasingOrgBlockedDto } from '@commerce/supplier-purchasing-orgs/dto/request/set-supplier-purchasing-org-blocked.dto';
-import { UpdateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/update-supplier-purchasing-org.dto';
-import type { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
-import type { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
+import { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
+import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
+import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import {
   Body,
   Controller,
@@ -46,15 +46,15 @@ export class PoSuppliersGatewayController {
 
   constructor(private readonly service: PoSuppliersGatewayService) {}
 
-  // Extends a supplier to the session purchasing organization with its buying terms
+  // Enrolls a supplier in the session purchasing organization with its buying terms
   @Post(':id')
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(PO_SUPPLIERS.add)
   @ApiCreatePoSupplier()
   create(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: CreateSupplierPurchasingOrgDto,
-  ): Promise<CreateResponseDto<CreatedSupplierPurchasingOrgResponseDto>> {
+    @Body() dto: CreateSupplierPoEnrollmentDto,
+  ): Promise<CreateResponseDto<CreatedSupplierPoEnrollmentResponseDto>> {
     this.logger.log(`POST /commerce-api/po/suppliers/${supplierId}`);
     return this.service.create(supplierId, dto);
   }
@@ -65,7 +65,7 @@ export class PoSuppliersGatewayController {
   @ApiUpdatePoSupplier()
   update(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: UpdateSupplierPurchasingOrgDto,
+    @Body() dto: UpdateSupplierPoEnrollmentDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/suppliers/${supplierId}`);
     return this.service.update(supplierId, dto);
@@ -77,7 +77,7 @@ export class PoSuppliersGatewayController {
   @ApiSetPoSupplierPurchasingBlocked()
   setPurchasingBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: SetSupplierPurchasingOrgBlockedDto,
+    @Body() dto: SetSupplierPoEnrollmentBlockedDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/suppliers/${supplierId}/purchasing-block`);
     return this.service.setPurchasingBlocked(supplierId, dto.purchasingBlocked);
@@ -89,7 +89,7 @@ export class PoSuppliersGatewayController {
   @ApiSetPoSupplierActive()
   setActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: SetSupplierPurchasingOrgActiveDto,
+    @Body() dto: SetSupplierPoEnrollmentActiveDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/suppliers/${supplierId}/active`);
     return this.service.setActive(supplierId, dto.isActive);
@@ -102,16 +102,16 @@ export class PoSuppliersGatewayController {
   findById(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierPurchasingOrgResponseDto> {
+  ): Promise<SupplierPoEnrollmentResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}`);
     return this.service.findById(supplierId, orgId);
   }
 
-  // Returns the suppliers extended to the purchasing organization, with server-stored state
+  // Returns the suppliers enrolled in the purchasing organization, with server-stored state
   @Get('table')
   @RequirePermission(PO_SUPPLIERS.view)
   @ApiFindForTablePoSuppliers()
-  findForTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierPurchasingOrgTableResponseDto> {
+  findForTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierPoEnrollmentTableResponseDto> {
     this.logger.log('GET /commerce-api/po/suppliers/table');
     return this.service.findForTable(userId, orgId);
   }

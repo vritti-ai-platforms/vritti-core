@@ -75,7 +75,7 @@ export class PurchasesItemsReleaseService {
   ) {}
 
   // Releases fully allocated items of an open purchase for ordering, refused whole naming each item that cannot be
-  // released and why: its suppliers are orderable at the item's site on their purchasing-org terms and extended to the
+  // released and why: its suppliers are orderable at the item's site on their purchasing-org terms and enrolled in the
   // site's legal entity, the site carries and buys the item from them, it has the quotations the purchase requires and
   // every allocation is priced unless its supplier's invoice prices it. In one transaction the items are stamped released
   // and the allocations of suppliers that order on purchase orders join the open draft PO of their item's site, supplier,
@@ -223,7 +223,7 @@ export class PurchasesItemsReleaseService {
 
   // Previews a release: per site, supplier, purchasing group and currency the open draft PO the items join or that a new
   // one is made in the site's legal entity and whether it needs a rate, the items that wait to be received directly, and
-  // what keeps each item from being released, naming the legal entities a supplier is not extended to
+  // what keeps each item from being released, naming the legal entities a supplier is not enrolled in
   async findReleasePreview(
     dto: PurchaseItemIdsDto,
     context: PurchaseReleaseContext,
@@ -291,7 +291,7 @@ export class PurchasesItemsReleaseService {
 
   // Names what keeps each item from being released, keyed by item; an item missing from the map may be released. Each
   // item is checked at its own site: the supplier's terms in force there, the site's block and sourcing rules, the
-  // quotations posted for it, and that the supplier is extended to the site's legal entity, which bills what it orders
+  // quotations posted for it, and that the supplier is enrolled in the site's legal entity, which bills what it orders
   private async findProblems(
     purchase: PurchaseRow,
     items: PurchaseItemRow[],
@@ -378,7 +378,7 @@ export class PurchasesItemsReleaseService {
       for (const allocation of allocationsOf[item.id] ?? []) {
         const supplierTerms = termsOf.get(termsKey(allocation.supplierId, item.siteId));
         if (supplierTerms?.legalEntityId && !supplierTerms.hasLegalEntityRecord) {
-          add(item.id, `${allocation.supplierName} is not extended to the legal entity of its site`);
+          add(item.id, `${allocation.supplierName} is not enrolled in the legal entity of its site`);
           problemsOf(item.id).missingLegalEntities.push({
             supplierId: allocation.supplierId,
             supplierName: allocation.supplierName,
