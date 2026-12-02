@@ -27,7 +27,12 @@ import { PartyTaxRegistrationDto } from '../dto/entity/party-tax-registration.dt
 import { PersonDto } from '../dto/entity/person.dto';
 import { PersonCountsDto } from '../dto/entity/person-counts.dto';
 import type { CreateCompanyRegistrationDto } from '../dto/request/create-company-registration.dto';
-import { PARTY_SELECT_MODES, PartySelectModeValues } from '../dto/request/parties-select-query.dto';
+import {
+  PARTY_SELECT_MODES,
+  PartySelectModeValues,
+  PERSON_SELECT_MODES,
+  PersonSelectModeValues,
+} from '../dto/request/parties-select-query.dto';
 import type { UpdateCompanyRegistrationDto } from '../dto/request/update-company-registration.dto';
 import { emailComm, PartiesDomainRepository, phoneComm } from '../repositories/parties.repository';
 import { PartyTaxRegistrationsDomainRepository } from '../repositories/party-tax-registrations.repository';
@@ -338,6 +343,19 @@ export class PartiesDomainService {
         return this.repository.findForNotSupplierSelectOptions(selectPageOptions(query), partyType);
       default:
         return this.repository.findForSelectOptions(selectPageOptions(query), partyType);
+    }
+  }
+
+  // Returns paginated person options for select dropdowns: every person, those not yet a supplier, a company's contacts,
+  // or the people not yet linked to a company
+  findPeopleForSelect(query: SelectModeQueryOf<typeof PERSON_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case PersonSelectModeValues.CONTACT_OF:
+        return this.repository.findForContactOfSelectOptions(selectPageOptions(query), query.companyId);
+      case PersonSelectModeValues.NOT_CONTACT_OF:
+        return this.repository.findForNotContactOfSelectOptions(selectPageOptions(query), query.companyId);
+      default:
+        return this.findForSelect(query, PartyTypeValues.PERSON);
     }
   }
 

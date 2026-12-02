@@ -99,6 +99,34 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
     );
   }
 
+  // People linked to a company as its active contacts
+  findForContactOfSelectOptions(page: SelectPageOptions, companyId: string) {
+    return this.findForSelect(
+      this.partySelect(page, PartyTypeValues.PERSON, [exists(this.contactLinks(companyId, true))]),
+    );
+  }
+
+  // People not yet linked to a company, active or not — the ones its Add Contact can still pick
+  findForNotContactOfSelectOptions(page: SelectPageOptions, companyId: string) {
+    return this.findForSelect(
+      this.partySelect(page, PartyTypeValues.PERSON, [notExists(this.contactLinks(companyId, false))]),
+    );
+  }
+
+  // The company's links to the listed person, only active ones when asked
+  private contactLinks(companyId: string, activeOnly: boolean) {
+    return this.db
+      .select({ one: sql`1` })
+      .from(partyRelationships)
+      .where(
+        and(
+          eq(partyRelationships.parentPartyId, companyId),
+          eq(partyRelationships.childPartyId, parties.id),
+          activeOnly ? eq(partyRelationships.isActive, true) : undefined,
+        ),
+      );
+  }
+
   // What every party picker lists by: the party's id and display name, of one party type
   private partySelect(page: SelectPageOptions, partyType: PartyType, conditions: SQL[]) {
     return {

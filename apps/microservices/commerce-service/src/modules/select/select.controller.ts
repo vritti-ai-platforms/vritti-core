@@ -16,7 +16,7 @@ import { InventoryItemSerialsDomainService } from '@domain/inventory-item-serial
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import { OfferingsDomainService } from '@domain/offerings/services/offerings.service';
-import { PARTY_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
+import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
@@ -53,7 +53,6 @@ import { LocationsSelectQueryDto } from './dto/request/locations-select-query.dt
 import { OfferingVariantsSelectQueryDto } from './dto/request/offering-variants-select-query.dto';
 import { OfferingsSelectQueryDto } from './dto/request/offerings-select-query.dto';
 import { PartyCommunicationSelectQueryDto } from './dto/request/party-communication-select-query.dto';
-import { PartyContactSelectQueryDto } from './dto/request/party-contact-select-query.dto';
 import { PartySelectQueryDto } from './dto/request/party-select-query.dto';
 import { PartyTaxRegistrationSelectQueryDto } from './dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
@@ -105,7 +104,7 @@ export class SelectController {
     private readonly taxGroupsService: TaxGroupsDomainService,
     private readonly taxJurisdictionsService: TaxJurisdictionsDomainService,
     private readonly partyBankAccountsService: PartyBankAccountsDomainService,
-    private readonly partyRelationshipsService: PartyRelationshipsDomainService,
+    readonly _partyRelationshipsService: PartyRelationshipsDomainService,
     private readonly purchasingPickersService: PurchasingPickersService,
     private readonly inventoryItemUnitsService: InventoryItemUnitsService,
   ) {}
@@ -181,10 +180,10 @@ export class SelectController {
   // Returns paginated PERSON party options for the people select component
   @MessagePattern({ cmd: 'select.people' })
   people(
-    @SelectModePayload(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+    @SelectModePayload(PERSON_SELECT_MODES) query: SelectModeQueryOf<typeof PERSON_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.people — ${query.mode}`);
-    return this.partiesService.findForSelect(query, PartyTypeValues.PERSON);
+    return this.partiesService.findPeopleForSelect(query);
   }
 
   // Returns paginated COMPANY party options for the companies select component
@@ -213,13 +212,6 @@ export class SelectController {
   }
 
   // Returns paginated contact-person (relationship) options of a company party for the select component, optionally
-  // filtered to holders of a function (e.g.
-  @MessagePattern({ cmd: 'select.partyContacts' })
-  async partyContacts(@Payload() data: PartyContactSelectQueryDto): Promise<SelectQueryResult> {
-    const { partyId, function: functionCode, ...query } = data;
-    this.logger.log(`select.partyContacts — partyId: ${partyId}`);
-    return this.partyRelationshipsService.findForSelect(query, partyId, functionCode);
-  }
 
   // Returns paginated active email or phone options of a party, optionally only those holding a function
   @MessagePattern({ cmd: 'select.partyCommunications' })

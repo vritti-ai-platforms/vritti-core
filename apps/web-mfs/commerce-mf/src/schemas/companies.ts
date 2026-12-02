@@ -214,11 +214,3 @@ export const CompanyPickerModeValues = {
 } as const;
 
 export type CompanyPickerMode = (typeof CompanyPickerModeValues)[keyof typeof CompanyPickerModeValues];
-
-export type PartyContactSelectSource = 'id' | 'displayName' | 'jobTitle';
-
-export type PartyContactSelectSort = 'primary' | 'displayName';
-
-export interface PartyContactSelectFields {
-  isPrimary: boolean;
-}

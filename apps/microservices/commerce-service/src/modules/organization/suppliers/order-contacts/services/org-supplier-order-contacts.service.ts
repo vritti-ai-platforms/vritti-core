@@ -16,7 +16,7 @@ export class OrgSupplierOrderContactsService {
   // Makes one of the supplier company's contacts handle its ordering
   async add(dto: AddSupplierOrderContactDto): Promise<SuccessResponseDto> {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
-    await this.relationshipsService.addFunction(supplier.partyId, dto.relationshipId, PartyFunctionTypeValues.ORDER);
+    await this.relationshipsService.addFunction(supplier.partyId, dto.personId, PartyFunctionTypeValues.ORDER);
     return { success: true, message: 'Order contact added.' };
   }
 

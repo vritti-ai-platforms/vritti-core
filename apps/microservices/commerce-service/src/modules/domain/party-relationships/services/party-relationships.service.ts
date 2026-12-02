@@ -6,7 +6,6 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { type PartyFunctionType, parties, partyRelationships } from '@/db/schema';
 import { PartyRelationshipDto } from '../dto/entity/party-relationship.dto';
 import { PersonCompanyDto } from '../dto/entity/person-company.dto';
@@ -64,16 +63,16 @@ export class PartyRelationshipsDomainService {
     return { success: true, message: 'Contact added successfully.', data: PartyRelationshipDto.from(entity) };
   }
 
-  // Gives one of a company party's active contacts a function, the primary holder when the company has none
-  async addFunction(companyPartyId: string, relationshipId: string, functionCode: PartyFunctionType): Promise<void> {
-    const relationship = await this.repository.findRelationshipById(relationshipId);
-    if (!relationship || relationship.parentPartyId !== companyPartyId || !relationship.isActive) {
+  // Gives a person who is one of a company party's active contacts a function, the primary holder when the company has none
+  async addFunction(companyPartyId: string, personPartyId: string, functionCode: PartyFunctionType): Promise<void> {
+    const contact = await this.repository.findActiveContact(companyPartyId, personPartyId);
+    if (!contact) {
       throw new NotFoundException({
         label: 'Contact Not Found',
-        detail: "That person is not an active contact of this company. Link them on the company's People tab first.",
+        detail: "That person is not an active contact of this company. Link them on the company's Contacts tab first.",
       });
     }
-    await this.functionsService.addRelationshipFunction(companyPartyId, relationshipId, functionCode);
+    await this.functionsService.addRelationshipFunction(companyPartyId, contact.id, functionCode);
   }
 
   // Updates a company-person relationship and re-syncs its contact functions in one transaction
@@ -137,15 +136,6 @@ export class PartyRelationshipsDomainService {
       offset,
     });
     return { result: result.map((row) => PersonCompanyDto.from(row, row.companyName)), count };
-  }
-
-  // Returns paginated relationship (person) options of a company party for select dropdowns, optionally holders of a function
-  findForSelect(
-    query: SelectOptionsQueryDto,
-    partyId: string,
-    functionCode?: PartyFunctionType,
-  ): Promise<SelectQueryResult> {
-    return this.repository.findOptionsForSelect(partyId, query, functionCode);
   }
 
   // Returns a company party's active contacts holding a function, the primary holder first

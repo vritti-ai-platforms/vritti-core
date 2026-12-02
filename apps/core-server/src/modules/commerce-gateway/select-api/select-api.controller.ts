@@ -7,9 +7,8 @@ import { SerialsSelectQueryDto } from '@commerce/inventory-item-serials/dto/requ
 import { INVENTORY_ITEM_SELECT_MODES } from '@commerce/inventory-items/dto/request/inventory-items-select-query.dto';
 import { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
-import { PARTY_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
+import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
 import { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
-import { PartyContactSelectQueryDto } from '@commerce/parties/dto/request/party-contact-select-query.dto';
 import { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
 import { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
@@ -339,9 +338,9 @@ export class SelectApiController {
 
   // Returns person (PERSON party) options for select dropdowns
   @Get('people')
-  @ApiSelectModes(PARTY_SELECT_MODES)
+  @ApiSelectModes(PERSON_SELECT_MODES)
   selectPeople(
-    @SelectModeQuery(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+    @SelectModeQuery(PERSON_SELECT_MODES) query: SelectModeQueryOf<typeof PERSON_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/people');
     return this.service.selectPeople(query);
@@ -376,13 +375,6 @@ export class SelectApiController {
   selectPartyCommunications(@Query() query: PartyCommunicationSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/party-communications');
     return this.service.selectPartyCommunications(query);
-  }
-
-  // Returns contact options of a party for select dropdowns, optionally filtered by function
-  @Get('party-contacts')
-  selectPartyContacts(@Query() query: PartyContactSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/party-contacts');
-    return this.service.selectPartyContacts(query);
   }
 
   // Returns tax-jurisdiction options for select dropdowns, only one country's when `country` is given

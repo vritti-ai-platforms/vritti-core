@@ -1,5 +1,5 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Equals } from 'class-validator';
+import { Equals, IsUUID } from 'class-validator';
 
 export const PartySelectModeValues = {
   PLAIN: 'plain',
@@ -20,4 +20,34 @@ export class NotSupplierPartiesSelectQueryDto extends SelectOptionsQueryDto {
 export const PARTY_SELECT_MODES = {
   [PartySelectModeValues.PLAIN]: PartiesSelectQueryDto,
   [PartySelectModeValues.NOT_SUPPLIER]: NotSupplierPartiesSelectQueryDto,
+} as const;
+
+export const PersonSelectModeValues = {
+  ...PartySelectModeValues,
+  CONTACT_OF: 'contactOf',
+  NOT_CONTACT_OF: 'notContactOf',
+} as const;
+
+// The people linked to a company as its active contacts
+export class ContactOfPeopleSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(PersonSelectModeValues.CONTACT_OF)
+  mode: typeof PersonSelectModeValues.CONTACT_OF;
+
+  @IsUUID('7')
+  companyId: string;
+}
+
+// The people not yet linked to a company — the ones its Add Contact can still pick
+export class NotContactOfPeopleSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(PersonSelectModeValues.NOT_CONTACT_OF)
+  mode: typeof PersonSelectModeValues.NOT_CONTACT_OF;
+
+  @IsUUID('7')
+  companyId: string;
+}
+
+export const PERSON_SELECT_MODES = {
+  ...PARTY_SELECT_MODES,
+  [PersonSelectModeValues.CONTACT_OF]: ContactOfPeopleSelectQueryDto,
+  [PersonSelectModeValues.NOT_CONTACT_OF]: NotContactOfPeopleSelectQueryDto,
 } as const;

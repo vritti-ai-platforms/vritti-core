@@ -63,9 +63,9 @@ export function createSupplier(data: CreateSupplierPayload): Promise<CreateRespo
 // Gives one of the supplier company's contacts the Ordering function
 export function addSupplierOrderContact({
   supplierId,
-  relationshipId,
+  personId,
 }: AddSupplierOrderContactVars): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${supplierId}/order-contacts`, { relationshipId }).then((r) => r.data);
+  return axios.post<SuccessResponse>(`${BASE}/${supplierId}/order-contacts`, { personId }).then((r) => r.data);
 }
 
 // Extends a supplier to a purchasing organization of the org with its buying terms there

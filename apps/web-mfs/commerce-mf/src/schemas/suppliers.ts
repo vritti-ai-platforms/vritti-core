@@ -619,12 +619,12 @@ export const SupplierPickerModeValues = {
 
 // Picks which of the supplier company's contacts takes its orders
 export const addSupplierOrderContactSchema = z.object({
-  relationshipId: z.uuid('Contact is required'),
+  personId: z.uuid('Contact is required'),
 });
 
 export type AddSupplierOrderContactFormData = z.infer<typeof addSupplierOrderContactSchema>;
 
 export interface AddSupplierOrderContactVars {
   supplierId: string;
-  relationshipId: string;
+  personId: string;
 }
