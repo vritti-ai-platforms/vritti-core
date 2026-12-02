@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import type { SupplierPurchasingOrg } from '@/db/schema';
+import type { SupplierPoEnrollment } from '@/db/schema';
 import type {
   SupplierTermsContextRecord,
   SupplierTermsDomainRepository,
@@ -31,7 +31,7 @@ const purchasingOrg = {
   confirmationRequired: false,
   purchasingBlocked: false,
   isActive: true,
-} as unknown as SupplierPurchasingOrg;
+} as unknown as SupplierPoEnrollment;
 
 const context: SupplierTermsContextRecord = {
   supplierId: 'sup-1',
@@ -49,10 +49,7 @@ const context: SupplierTermsContextRecord = {
 };
 
 function setup(
-  options: {
-    purchasingOrg?: Partial<SupplierPurchasingOrg> | null;
-    context?: Partial<SupplierTermsContextRecord>;
-  } = {},
+  options: { purchasingOrg?: Partial<SupplierPoEnrollment> | null; context?: Partial<SupplierTermsContextRecord> } = {},
 ) {
   const findPurchasingOrgTerms = jest
     .fn()
@@ -76,7 +73,7 @@ describe('SupplierTermsDomainService effective terms', () => {
     const { service } = setup();
     const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
     expect(terms).toMatchObject({
-      supplierPurchasingOrgId: 'spo-1',
+      supplierPoEnrollmentId: 'spo-1',
       purchasingOrganizationId: 'po-1',
       paymentTermId: 'pt-po',
       priceTolerancePct: 1,
@@ -89,7 +86,7 @@ describe('SupplierTermsDomainService effective terms', () => {
       approvalCurrencyCode: 'INR',
       quarantineLocationId: 'loc-q',
       partyTaxRegistrationId: 'gstin-1',
-      partyBankAccountId: 'bank-le',
+      preferredBankAccountId: 'bank-le',
       orderEmailCommunicationId: 'c-po-email',
       legalEntityId: 'le-1',
       hasLegalEntityRecord: true,
@@ -110,11 +107,11 @@ describe('SupplierTermsDomainService effective terms', () => {
     expect(findTermsContext).toHaveBeenLastCalledWith('sup-1', 'site-1', 'le-2');
   });
 
-  it('is not orderable when the supplier is not extended to the purchasing org', async () => {
+  it('is not orderable when the supplier is not enrolled in the purchasing org', async () => {
     const { service } = setup({ purchasingOrg: null });
     const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
     expect(terms).toBeUndefined();
-    expect(service.purchasableProblemOf(terms)).toBe('Not extended to the purchasing organization');
+    expect(service.purchasableProblemOf(terms)).toBe('Not enrolled in the purchasing organization');
     await expect(service.assertPurchasable('sup-1', 'site-1')).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Not Orderable' }),
     });
@@ -142,7 +139,7 @@ describe('SupplierTermsDomainService effective terms', () => {
     const { service } = setup({ context: { legalEntityRecordActive: null } });
     const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
     expect(terms).toMatchObject({ hasLegalEntityRecord: false, legalEntityId: 'le-1' });
-    expect(service.purchasableProblemOf(terms)).toBe("Not extended to the site's legal entity");
+    expect(service.purchasableProblemOf(terms)).toBe("Not enrolled in the site's legal entity");
     await expect(service.assertPurchasable('sup-1', 'site-1')).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Not In Legal Entity' }),
     });

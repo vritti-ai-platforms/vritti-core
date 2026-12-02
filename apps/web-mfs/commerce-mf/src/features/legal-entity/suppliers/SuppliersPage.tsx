@@ -15,24 +15,25 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   SUPPLIERS_TABLE_KEY,
-  useSetSupplierLegalEntityActive,
-  useSetSupplierLegalEntityPostingBlocked,
-  useSupplierLegalEntitiesTable,
+  useSetSupplierLeEnrollmentActive,
+  useSetSupplierLeEnrollmentPostingBlocked,
+  useSupplierLeEnrollmentsTable,
 } from '@/hooks/legal-entity/suppliers';
-import { SUPPLIER_PAYMENT_METHOD_LABELS, type SupplierLegalEntity } from '@/schemas/supplier-legal-entities';
+import { paymentMethodLabel } from '@/schemas/payment-methods';
+import { type SupplierLeEnrollment } from '@/schemas/supplier-le-enrollments';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
-import { ExtendSupplierDialog } from './forms/ExtendSupplierDialog';
+import { EnrollSupplierDialog } from './forms/EnrollSupplierDialog';
 
 export const SuppliersPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const tableQuery = useSupplierLegalEntitiesTable();
+  const tableQuery = useSupplierLeEnrollmentsTable();
   const extendDialog = useDialog();
-  const setActiveMutation = useSetSupplierLegalEntityActive();
-  const setPostingBlockedMutation = useSetSupplierLegalEntityPostingBlocked();
+  const setActiveMutation = useSetSupplierLeEnrollmentActive();
+  const setPostingBlockedMutation = useSetSupplierLeEnrollmentPostingBlocked();
 
-  const columns = useMemo<ColumnDef<SupplierLegalEntity>[]>(
+  const columns = useMemo<ColumnDef<SupplierLeEnrollment>[]>(
     () => [
       {
         accessorKey: 'partyName',
@@ -52,11 +53,11 @@ export const SuppliersPage = () => {
         enableSorting: false,
       },
       {
-        accessorKey: 'defaultPaymentMethod',
+        accessorKey: 'preferredPaymentMethod',
         header: 'Payment Method',
         cell: ({ row }) => {
-          const method = row.original.defaultPaymentMethod;
-          return <StringCell value={method ? SUPPLIER_PAYMENT_METHOD_LABELS[method] : null} />;
+          const method = row.original.preferredPaymentMethod;
+          return <StringCell value={method ? paymentMethodLabel(method) : null} />;
         },
         enableSorting: false,
       },
@@ -80,10 +81,13 @@ export const SuppliersPage = () => {
       {
         accessorKey: 'isActive',
         header: 'Status',
+        enableSorting: false,
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
             permission={LE_SUPPLIERS.edit}
+            disabled={!row.original.supplierIsActive}
+            disabledTip="Supplier inactive at organization level"
             isLoading={
               setActiveMutation.isPending && setActiveMutation.variables?.supplierId === row.original.supplierId
             }
@@ -118,10 +122,10 @@ export const SuppliersPage = () => {
             tone="destructive"
             activeLabel="Blocked"
             inactiveLabel="Allowed"
-            checked={row.original.postingBlocked || row.original.supplierPostingBlocked}
+            checked={row.original.postingBlocked}
             permission={LE_SUPPLIERS.postingBlock}
             disabled={row.original.supplierPostingBlocked}
-            disabledTip="Posting is blocked for the whole organization; lift it in Organization → Suppliers"
+            disabledTip="Posting is blocked in organisation level"
             isLoading={
               setPostingBlockedMutation.isPending &&
               setPostingBlockedMutation.variables?.supplierId === row.original.supplierId
@@ -170,7 +174,7 @@ export const SuppliersPage = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Suppliers"
-        description="Suppliers extended to this legal entity: how their invoices without an order are paid, and their blocks here"
+        description="Suppliers enrolled in this legal entity: how their invoices without an order are paid, and their blocks here"
       />
 
       <DataTable
@@ -206,18 +210,18 @@ export const SuppliersPage = () => {
           actions: (
             <Button size="sm" permission={LE_SUPPLIERS.add} onClick={extendDialog.open}>
               <Plus className="mr-2 size-4" />
-              Extend Supplier
+              Enroll Supplier
             </Button>
           ),
         }}
         emptyStateConfig={{
           icon: Truck,
           title: 'No suppliers in this legal entity',
-          description: 'Extend an organization supplier to this legal entity before its invoices can be posted here.',
+          description: 'Enroll an organization supplier in this legal entity before its invoices can be posted here.',
           action: (
             <Button permission={LE_SUPPLIERS.add} onClick={extendDialog.open}>
               <Plus className="mr-2 size-4" />
-              Extend Supplier
+              Enroll Supplier
             </Button>
           ),
         }}
@@ -226,9 +230,9 @@ export const SuppliersPage = () => {
       <Dialog
         handle={extendDialog}
         icon={Truck}
-        title="Extend Supplier"
+        title="Enroll Supplier"
         description="Make an organization supplier billable in this legal entity."
-        content={(close) => <ExtendSupplierDialog onSuccess={close} onCancel={close} />}
+        content={(close) => <EnrollSupplierDialog onSuccess={close} onCancel={close} />}
       />
     </div>
   );

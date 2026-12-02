@@ -6,8 +6,8 @@ import {
   type PaymentTerm,
   paymentTermRules,
   paymentTerms,
-  supplierLegalEntities,
-  supplierPurchasingOrgs,
+  supplierLeEnrollments,
+  supplierPoEnrollments,
 } from '@/db/schema';
 
 export type PaymentTermCounts = {
@@ -64,9 +64,9 @@ export class PaymentTermsDomainRepository extends PrimaryBaseRepository<typeof p
         .from(paymentTermRules)
         .where(ownRules)})`,
       supplierCount: sql<number>`${this.db.$count(
-        supplierLegalEntities,
-        eq(supplierLegalEntities.defaultPaymentTermId, paymentTerms.id),
-      )} + ${this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.paymentTermId, paymentTerms.id))}`.mapWith(
+        supplierLeEnrollments,
+        eq(supplierLeEnrollments.defaultPaymentTermId, paymentTerms.id),
+      )} + ${this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.paymentTermId, paymentTerms.id))}`.mapWith(
         Number,
       ),
     };

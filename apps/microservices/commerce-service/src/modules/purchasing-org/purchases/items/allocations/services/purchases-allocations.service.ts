@@ -334,7 +334,7 @@ export class PurchasesAllocationsService {
 
   // Gathers what an allocation change is checked against: the purchase, the item and its release, the supplier, whether
   // its invoice prices it at the item's site and the currencies its terms in the purchase's purchasing organization
-  // order in, with the default; the supplier must be orderable at the item's site and extended to its legal entity
+  // order in, with the default; the supplier must be orderable at the item's site and enrolled in its legal entity
   private async contextOf(
     purchase: PurchaseRow,
     item: Pick<PurchaseItemRow, 'id' | 'releasedAt' | 'siteId'>,

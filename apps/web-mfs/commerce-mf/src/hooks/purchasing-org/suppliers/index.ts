@@ -16,14 +16,14 @@ export {
 } from './useSupplierItemPrices';
 export { useSetSupplierItemPurchasingData, useSupplierItemPurchasingData } from './useSupplierItemPurchasingData';
 export {
-  useCreateSupplierPurchasingOrg,
-  useDeleteSupplierPurchasingOrg,
-  useSetSupplierPurchasingOrgActive,
-  useSetSupplierPurchasingOrgBlocked,
-  useSupplierPurchasingOrg,
-  useSupplierPurchasingOrgsTable,
-  useUpdateSupplierPurchasingOrg,
-} from './useSupplierPurchasingOrgs';
+  useCreateSupplierPoEnrollment,
+  useDeleteSupplierPoEnrollment,
+  useSetSupplierPoEnrollmentActive,
+  useSetSupplierPoEnrollmentBlocked,
+  useSupplierPoEnrollment,
+  useSupplierPoEnrollmentsTable,
+  useUpdateSupplierPoEnrollment,
+} from './useSupplierPoEnrollments';
 export {
   useAddSupplierSiteItem,
   useBulkSetSupplierSiteItemPreferred,

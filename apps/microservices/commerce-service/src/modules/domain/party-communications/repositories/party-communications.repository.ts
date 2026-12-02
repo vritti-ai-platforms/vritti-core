@@ -14,7 +14,7 @@ import {
   partyCommunicationApps,
   partyCommunications,
   partyFunctions,
-  supplierPurchasingOrgs,
+  supplierPoEnrollments,
 } from '@/db/schema';
 import type { PartyCommunicationAppDto, PartyCommunicationFunction } from '../dto/entity/party-communication.dto';
 
@@ -189,11 +189,11 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
   async isUsedBySupplierTerms(id: string): Promise<boolean> {
     const [row] = await this.db
       .select({ one: sql<number>`1` })
-      .from(supplierPurchasingOrgs)
+      .from(supplierPoEnrollments)
       .where(
         or(
-          eq(supplierPurchasingOrgs.orderEmailCommunicationId, id),
-          eq(supplierPurchasingOrgs.orderPhoneCommunicationId, id),
+          eq(supplierPoEnrollments.orderEmailCommunicationId, id),
+          eq(supplierPoEnrollments.orderPhoneCommunicationId, id),
         ),
       )
       .limit(1);

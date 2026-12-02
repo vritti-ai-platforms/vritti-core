@@ -1,14 +1,14 @@
-export { SUPPLIER_KEY, SUPPLIER_PURCHASING_ORGS_KEY, SUPPLIERS_KEY, SUPPLIERS_TABLE_KEY } from './keys';
+export { SUPPLIER_KEY, SUPPLIER_PO_ENROLLMENTS_KEY, SUPPLIERS_KEY, SUPPLIERS_TABLE_KEY } from './keys';
 export {
-  useSupplierLegalEntitiesTable,
-  useSupplierLegalEntity,
-  useSupplierPurchasingOrgTerms,
-} from './useSupplierLegalEntities';
+  useCreateSupplierLeEnrollment,
+  useDeleteSupplierLeEnrollment,
+  useSetSupplierLeEnrollmentActive,
+  useSetSupplierLeEnrollmentPaymentBlocked,
+  useSetSupplierLeEnrollmentPostingBlocked,
+  useUpdateSupplierLeEnrollment,
+} from './useSupplierLeEnrollmentMutations';
 export {
-  useCreateSupplierLegalEntity,
-  useDeleteSupplierLegalEntity,
-  useSetSupplierLegalEntityActive,
-  useSetSupplierLegalEntityPaymentBlocked,
-  useSetSupplierLegalEntityPostingBlocked,
-  useUpdateSupplierLegalEntity,
-} from './useSupplierLegalEntityMutations';
+  useSupplierLeEnrollment,
+  useSupplierLeEnrollmentsTable,
+  useSupplierPoEnrollmentTerms,
+} from './useSupplierLeEnrollments';

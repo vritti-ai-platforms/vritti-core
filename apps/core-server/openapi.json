@@ -1515,18 +1515,18 @@
     },
     "/select-api/legal-entities": {
       "get": {
-        "description": "The organization's legal entities by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+        "description": "The organization's legal entities by name, with their code as description. Mode notEnrolledForSupplier leaves out those the supplierId is already enrolled in.",
         "operationId": "CoreSelectApiController_selectLegalEntities",
         "parameters": [
           {
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → LegalEntitiesSelectQueryDto, notExtendedForSupplier → NotExtendedLegalEntitiesSelectQueryDto.",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → LegalEntitiesSelectQueryDto, notEnrolledForSupplier → NotEnrolledLegalEntitiesSelectQueryDto.",
             "schema": {
               "enum": [
                 "plain",
-                "notExtendedForSupplier"
+                "notEnrolledForSupplier"
               ],
               "type": "string"
             }
@@ -1550,18 +1550,18 @@
     },
     "/select-api/purchasing-organizations": {
       "get": {
-        "description": "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notExtendedForSupplier leaves out those the supplierId is already extended to.",
+        "description": "The purchasing organizations the session workspace reads — a site's, those serving a legal entity's sites, else every one of the organization — by name, with their code as description. Mode notEnrolledForSupplier leaves out those the supplierId is already enrolled in.",
         "operationId": "CoreSelectApiController_selectPurchasingOrganizations",
         "parameters": [
           {
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PurchasingOrganizationsSelectQueryDto, notExtendedForSupplier → NotExtendedPurchasingOrganizationsSelectQueryDto.",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PurchasingOrganizationsSelectQueryDto, notEnrolledForSupplier → NotEnrolledPurchasingOrganizationsSelectQueryDto.",
             "schema": {
               "enum": [
                 "plain",
-                "notExtendedForSupplier"
+                "notEnrolledForSupplier"
               ],
               "type": "string"
             }
@@ -34916,7 +34916,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSupplierLegalEntityDto"
+                "$ref": "#/components/schemas/CreateSupplierLeEnrollmentDto"
               }
             }
           }
@@ -34927,7 +34927,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedSupplierLegalEntityResponseDto"
+                  "$ref": "#/components/schemas/CreatedSupplierLeEnrollmentResponseDto"
                 }
               }
             }
@@ -34936,7 +34936,7 @@
             "description": "A payment term or bank account that cannot be used."
           },
           "409": {
-            "description": "The supplier is already extended to the legal entity."
+            "description": "The supplier is already enrolled in the legal entity."
           }
         },
         "security": [
@@ -34944,7 +34944,7 @@
             "bearer": []
           }
         ],
-        "summary": "Extend a supplier to the legal entity",
+        "summary": "Enroll a supplier in the legal entity",
         "tags": [
           "Commerce - Suppliers"
         ]
@@ -34969,7 +34969,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSupplierLegalEntityDto"
+                "$ref": "#/components/schemas/UpdateSupplierLeEnrollmentDto"
               }
             }
           }
@@ -34986,7 +34986,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the legal entity."
+            "description": "The supplier is not enrolled in the legal entity."
           }
         },
         "security": [
@@ -35018,13 +35018,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierLegalEntityResponseDto"
+                  "$ref": "#/components/schemas/SupplierLeEnrollmentResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "The supplier is not extended to the legal entity."
+            "description": "The supplier is not enrolled in the legal entity."
           }
         },
         "security": [
@@ -35096,7 +35096,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSupplierLegalEntityActiveDto"
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentActiveDto"
               }
             }
           }
@@ -35113,7 +35113,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the legal entity."
+            "description": "The supplier is not enrolled in the legal entity."
           }
         },
         "security": [
@@ -35146,7 +35146,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSupplierLegalEntityPaymentBlockedDto"
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentPaymentBlockedDto"
               }
             }
           }
@@ -35163,7 +35163,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the legal entity."
+            "description": "The supplier is not enrolled in the legal entity."
           }
         },
         "security": [
@@ -35196,7 +35196,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSupplierLegalEntityPostingBlockedDto"
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentPostingBlockedDto"
               }
             }
           }
@@ -35213,7 +35213,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the legal entity."
+            "description": "The supplier is not enrolled in the legal entity."
           }
         },
         "security": [
@@ -35238,7 +35238,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierLegalEntityTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierLeEnrollmentTableResponseDto"
                 }
               }
             }
@@ -35249,13 +35249,13 @@
             "bearer": []
           }
         ],
-        "summary": "List the suppliers extended to the legal entity",
+        "summary": "List the suppliers enrolled in the legal entity",
         "tags": [
           "Commerce - Suppliers"
         ]
       }
     },
-    "/commerce-api/le/suppliers/{id}/purchasing-orgs": {
+    "/commerce-api/le/suppliers/{id}/po-enrollments": {
       "get": {
         "description": "Returns the supplier's buying terms in each purchasing organization serving the legal entity — currencies, payment term, purchase type, approval, tolerances and order contacts — read-only, each named by its purchasing organization.",
         "operationId": "SuppliersGatewayController_findPurchasingOrgs",
@@ -35278,7 +35278,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SupplierPurchasingOrgResponseDto"
+                    "$ref": "#/components/schemas/SupplierPoEnrollmentResponseDto"
                   }
                 }
               }
@@ -39412,7 +39412,7 @@
         ]
       }
     },
-    "/commerce-api/org/suppliers/{id}/purchasing-orgs": {
+    "/commerce-api/org/suppliers/{id}/po-enrollments": {
       "post": {
         "description": "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
         "operationId": "OrgSuppliersGatewayController_createPurchasingOrg",
@@ -39432,7 +39432,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateOrgSupplierPurchasingOrgDto"
+                "$ref": "#/components/schemas/CreateOrgSupplierPoEnrollmentDto"
               }
             }
           }
@@ -39443,7 +39443,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedSupplierPurchasingOrgResponseDto"
+                  "$ref": "#/components/schemas/CreatedSupplierPoEnrollmentResponseDto"
                 }
               }
             }
@@ -39455,7 +39455,7 @@
             "description": "The supplier or purchasing organization was not found."
           },
           "409": {
-            "description": "The supplier is already extended to the purchasing organization."
+            "description": "The supplier is already enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -39463,13 +39463,13 @@
             "bearer": []
           }
         ],
-        "summary": "Extend a supplier to a purchasing organization",
+        "summary": "Enroll a supplier in a purchasing organization",
         "tags": [
           "Commerce - Org Suppliers"
         ]
       }
     },
-    "/commerce-api/org/suppliers/{id}/legal-entities": {
+    "/commerce-api/org/suppliers/{id}/le-enrollments": {
       "post": {
         "description": "The organization adds the supplier's invoice and payment data in a legal entity it names — default payment term for invoices without a purchase order, payment method, pay-to account and blocks. The legal entity keeps them from then on.",
         "operationId": "OrgSuppliersGatewayController_createLegalEntity",
@@ -39489,7 +39489,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateOrgSupplierLegalEntityDto"
+                "$ref": "#/components/schemas/CreateOrgSupplierLeEnrollmentDto"
               }
             }
           }
@@ -39500,7 +39500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedSupplierLegalEntityResponseDto"
+                  "$ref": "#/components/schemas/CreatedSupplierLeEnrollmentResponseDto"
                 }
               }
             }
@@ -39512,7 +39512,7 @@
             "description": "The supplier or legal entity was not found."
           },
           "409": {
-            "description": "The supplier is already extended to the legal entity."
+            "description": "The supplier is already enrolled in the legal entity."
           }
         },
         "security": [
@@ -39520,7 +39520,7 @@
             "bearer": []
           }
         ],
-        "summary": "Extend a supplier to a legal entity",
+        "summary": "Enroll a supplier in a legal entity",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -39672,7 +39672,7 @@
         ]
       },
       "get": {
-        "description": "With its party, registrations, licenses and how many purchasing orgs and legal entities it is extended to.",
+        "description": "With its party, registrations, licenses and how many purchasing orgs and legal entities it is enrolled in.",
         "operationId": "OrgSuppliersGatewayController_findById",
         "parameters": [
           {
@@ -39898,6 +39898,430 @@
           }
         ],
         "summary": "Remove an item from a supplier",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/po-enrollments/{purchasingOrganizationId}": {
+      "patch": {
+        "description": "The organization replaces the buying terms of a supplier enrolled in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts.",
+        "operationId": "OrgSuppliersGatewayController_updatePurchasingOrg",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchasingOrganizationId",
+            "required": true,
+            "in": "path",
+            "description": "Purchasing organization ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupplierPoEnrollmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A term is invalid."
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the purchasing organization."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a supplier's buying terms in a purchasing organization",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/le-enrollments/{legalEntityId}": {
+      "patch": {
+        "description": "The organization changes the default payment term, preferred payment method and preferred bank account of a supplier enrolled in a legal entity it names.",
+        "operationId": "OrgSuppliersGatewayController_updateLegalEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupplierLeEnrollmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The payment term is unusable, or the bank account and payment method do not fit together."
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a supplier's data in a legal entity",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/po-enrollments/{purchasingOrganizationId}/active": {
+      "patch": {
+        "operationId": "OrgSuppliersGatewayController_setPurchasingOrgActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchasingOrganizationId",
+            "required": true,
+            "in": "path",
+            "description": "Purchasing organization ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierPoEnrollmentActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the purchasing organization."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or deactivate a supplier in a purchasing organization",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/po-enrollments/{purchasingOrganizationId}/purchasing-block": {
+      "patch": {
+        "description": "Sets the purchasing organization's own block; buying stays blocked while the organization blocks it centrally.",
+        "operationId": "OrgSuppliersGatewayController_setPurchasingOrgPurchasingBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchasingOrganizationId",
+            "required": true,
+            "in": "path",
+            "description": "Purchasing organization ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierPoEnrollmentBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the purchasing organization."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block or unblock buying from a supplier in a purchasing organization",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/le-enrollments/{legalEntityId}/active": {
+      "patch": {
+        "operationId": "OrgSuppliersGatewayController_setLegalEntityActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or deactivate a supplier in a legal entity",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/le-enrollments/{legalEntityId}/posting-block": {
+      "patch": {
+        "description": "Sets the legal entity's own block; posting stays blocked while the organization blocks it centrally.",
+        "operationId": "OrgSuppliersGatewayController_setLegalEntityPostingBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentPostingBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block or unblock posting a supplier's invoices in a legal entity",
+        "tags": [
+          "Commerce - Org Suppliers"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/{id}/le-enrollments/{legalEntityId}/payment-block": {
+      "patch": {
+        "description": "Sets the legal entity's own payment block; payments stay blocked while the organization blocks posting centrally.",
+        "operationId": "OrgSuppliersGatewayController_setLegalEntityPaymentBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSupplierLeEnrollmentPaymentBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The supplier is not enrolled in the legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block or unblock payments to a supplier in a legal entity",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -40251,7 +40675,7 @@
         ]
       }
     },
-    "/commerce-api/org/suppliers/{id}/purchasing-orgs/table": {
+    "/commerce-api/org/suppliers/{id}/po-enrollments/table": {
       "get": {
         "description": "The supplier's buying terms in each purchasing organization of the org — currency, payment term, purchase type, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
         "operationId": "OrgSuppliersGatewayController_getPurchasingOrgsTable",
@@ -40272,7 +40696,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierPurchasingOrgTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierPoEnrollmentTableResponseDto"
                 }
               }
             }
@@ -40283,13 +40707,13 @@
             "bearer": []
           }
         ],
-        "summary": "List the purchasing orgs a supplier is extended to",
+        "summary": "List the purchasing orgs a supplier is enrolled in",
         "tags": [
           "Commerce - Org Suppliers"
         ]
       }
     },
-    "/commerce-api/org/suppliers/{id}/legal-entities/table": {
+    "/commerce-api/org/suppliers/{id}/le-enrollments/table": {
       "get": {
         "description": "The supplier's invoice and payment data in each legal entity of the org — default payment term, payment method, pay-to account and blocks — with each legal entity's name. Server-stored table state.",
         "operationId": "OrgSuppliersGatewayController_getLegalEntitiesTable",
@@ -40310,7 +40734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrgSupplierLegalEntityTableResponseDto"
+                  "$ref": "#/components/schemas/OrgSupplierLeEnrollmentTableResponseDto"
                 }
               }
             }
@@ -40321,7 +40745,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the legal entities a supplier is extended to",
+        "summary": "List the legal entities a supplier is enrolled in",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -50478,7 +50902,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSupplierPurchasingOrgDto"
+                "$ref": "#/components/schemas/CreateSupplierPoEnrollmentDto"
               }
             }
           }
@@ -50489,7 +50913,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedSupplierPurchasingOrgResponseDto"
+                  "$ref": "#/components/schemas/CreatedSupplierPoEnrollmentResponseDto"
                 }
               }
             }
@@ -50501,7 +50925,7 @@
             "description": "Supplier not found."
           },
           "409": {
-            "description": "The supplier is already extended to the purchasing organization."
+            "description": "The supplier is already enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -50509,7 +50933,7 @@
             "bearer": []
           }
         ],
-        "summary": "Extend a supplier to the purchasing organization",
+        "summary": "Enroll a supplier in the purchasing organization",
         "tags": [
           "Commerce - Purchasing Org Suppliers"
         ]
@@ -50533,7 +50957,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSupplierPurchasingOrgDto"
+                "$ref": "#/components/schemas/UpdateSupplierPoEnrollmentDto"
               }
             }
           }
@@ -50553,7 +50977,7 @@
             "description": "A pick, currency or amount is invalid."
           },
           "404": {
-            "description": "The supplier is not extended to the purchasing organization."
+            "description": "The supplier is not enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -50586,13 +51010,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierPurchasingOrgResponseDto"
+                  "$ref": "#/components/schemas/SupplierPoEnrollmentResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "The supplier is not extended to the purchasing organization."
+            "description": "The supplier is not enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -50631,7 +51055,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the purchasing organization."
+            "description": "The supplier is not enrolled in the purchasing organization."
           },
           "409": {
             "description": "Purchase orders or prices still name the supplier."
@@ -50668,7 +51092,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSupplierPurchasingOrgBlockedDto"
+                "$ref": "#/components/schemas/SetSupplierPoEnrollmentBlockedDto"
               }
             }
           }
@@ -50685,7 +51109,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the purchasing organization."
+            "description": "The supplier is not enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -50718,7 +51142,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSupplierPurchasingOrgActiveDto"
+                "$ref": "#/components/schemas/SetSupplierPoEnrollmentActiveDto"
               }
             }
           }
@@ -50735,7 +51159,7 @@
             }
           },
           "404": {
-            "description": "The supplier is not extended to the purchasing organization."
+            "description": "The supplier is not enrolled in the purchasing organization."
           }
         },
         "security": [
@@ -50760,7 +51184,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierPurchasingOrgTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierPoEnrollmentTableResponseDto"
                 }
               }
             }
@@ -50771,7 +51195,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the suppliers extended to the purchasing organization",
+        "summary": "List the suppliers enrolled in the purchasing organization",
         "tags": [
           "Commerce - Purchasing Org Suppliers"
         ]
@@ -50779,7 +51203,7 @@
     },
     "/commerce-api/po/suppliers/{id}/items/{itemId}/prices": {
       "post": {
-        "description": "Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be extended to the purchasing organization and the price in one of its order currencies.",
+        "description": "Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.",
         "operationId": "PoSupplierPricesGatewayController_createPrice",
         "parameters": [
           {
@@ -50816,7 +51240,7 @@
             "description": "Price added; data holds the new price row."
           },
           "400": {
-            "description": "Validation failed, the supplier is not extended to the purchasing organization, the currency is not an order currency, or a price already starts on or after the date."
+            "description": "Validation failed, the supplier is not enrolled in the purchasing organization, the currency is not an order currency, or a price already starts on or after the date."
           },
           "404": {
             "description": "Supplier item not found."
@@ -51095,7 +51519,7 @@
             "description": "Quotation recorded as a draft."
           },
           "400": {
-            "description": "Validation failed, the supplier is not extended to the purchasing organization, or the currency is not one of its order currencies."
+            "description": "Validation failed, the supplier is not enrolled in the purchasing organization, or the currency is not one of its order currencies."
           },
           "409": {
             "description": "The supplier already has a quotation by this number here."
@@ -52309,7 +52733,7 @@
     },
     "/commerce-api/po/purchases/{id}/allocations": {
       "post": {
-        "description": "Sources part of an unreleased item from a supplier extended to the purchasing organization, one allocation per supplier.",
+        "description": "Sources part of an unreleased item from a supplier enrolled in the purchasing organization, one allocation per supplier.",
         "operationId": "PoPurchasesGatewayController_createAllocation",
         "parameters": [
           {
@@ -55149,7 +55573,7 @@
             "description": "The supplier is not purchasable at the site, or does not trade in the currency."
           },
           "404": {
-            "description": "Supplier is not extended to the site's purchasing organization."
+            "description": "Supplier is not enrolled in the site's purchasing organization."
           },
           "422": {
             "description": "The exchange rate is missing for a foreign-currency order."
@@ -60975,7 +61399,7 @@
           "mode"
         ]
       },
-      "NotExtendedLegalEntitiesSelectQueryDto": {
+      "NotEnrolledLegalEntitiesSelectQueryDto": {
         "type": "object",
         "properties": {
           "search": {
@@ -61052,12 +61476,12 @@
           "mode": {
             "type": "string",
             "enum": [
-              "notExtendedForSupplier"
+              "notEnrolledForSupplier"
             ]
           },
           "supplierId": {
             "type": "string",
-            "description": "The supplier whose legal entities are left out — those it can still be extended to"
+            "description": "The supplier whose legal entities are left out — those it can still be enrolled in"
           }
         },
         "required": [
@@ -61150,7 +61574,7 @@
           "mode"
         ]
       },
-      "NotExtendedPurchasingOrganizationsSelectQueryDto": {
+      "NotEnrolledPurchasingOrganizationsSelectQueryDto": {
         "type": "object",
         "properties": {
           "search": {
@@ -61227,12 +61651,12 @@
           "mode": {
             "type": "string",
             "enum": [
-              "notExtendedForSupplier"
+              "notEnrolledForSupplier"
             ]
           },
           "supplierId": {
             "type": "string",
-            "description": "The supplier whose purchasing orgs are left out — those it can still be extended to"
+            "description": "The supplier whose purchasing orgs are left out — those it can still be enrolled in"
           }
         },
         "required": [
@@ -78425,7 +78849,7 @@
           "state"
         ]
       },
-      "CreateSupplierLegalEntityDto": {
+      "CreateSupplierLeEnrollmentDto": {
         "type": "object",
         "properties": {
           "supplierId": {
@@ -78436,21 +78860,50 @@
             "type": "string",
             "description": "Payment term for the supplier's invoices that follow no purchase order"
           },
-          "defaultPaymentMethod": {
+          "preferredPaymentMethod": {
             "type": "string",
-            "description": "How the legal entity pays the supplier",
+            "description": "How the legal entity pays into the preferred bank account: a scheme of the account's country and currency; optional, and only with the account",
             "enum": [
-              "BANK_TRANSFER",
+              "IN_NEFT",
+              "IN_RTGS",
+              "IN_IMPS",
+              "IN_UPI",
+              "US_ACH",
+              "US_SAME_DAY_ACH",
+              "US_FEDWIRE",
+              "US_INSTANT",
+              "GB_FPS",
+              "GB_BACS",
+              "GB_CHAPS",
+              "SEPA_SCT",
+              "SEPA_SCT_INST",
+              "EUR_URGENT",
+              "AU_BECS",
+              "AU_NPP",
+              "AU_RTGS",
+              "CA_EFT",
+              "CA_LYNX",
+              "OM_ACH",
+              "OM_RTGS",
+              "AE_UAEFTS",
+              "AE_AANI",
+              "SA_SARIE",
+              "SA_SARIE_INSTANT",
+              "QA_RTGS",
+              "QA_FAWRAN",
+              "KW_KASSIP",
+              "KW_WAMD",
+              "BH_RTGS",
+              "BH_FAWRI",
+              "BH_FAWRI_PLUS",
               "CHEQUE",
-              "CASH",
-              "UPI",
-              "CARD"
+              "SWIFT"
             ],
             "nullable": true
           },
-          "partyBankAccountId": {
+          "preferredBankAccountId": {
             "type": "object",
-            "description": "The supplier's bank account payments go to unless a site names another",
+            "description": "The supplier's bank account the legal entity pays into unless a site names another",
             "nullable": true
           },
           "paymentBlocked": {
@@ -78477,7 +78930,7 @@
           "isActive"
         ]
       },
-      "CreatedSupplierLegalEntityResponseDto": {
+      "CreatedSupplierLeEnrollmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -78486,7 +78939,7 @@
           },
           "supplierId": {
             "type": "string",
-            "description": "The supplier extended"
+            "description": "The supplier enrolled"
           }
         },
         "required": [
@@ -78494,33 +78947,62 @@
           "supplierId"
         ]
       },
-      "UpdateSupplierLegalEntityDto": {
+      "UpdateSupplierLeEnrollmentDto": {
         "type": "object",
         "properties": {
           "defaultPaymentTermId": {
             "type": "string",
             "description": "Payment term for the supplier's invoices that follow no purchase order"
           },
-          "defaultPaymentMethod": {
+          "preferredPaymentMethod": {
             "type": "string",
-            "description": "How the legal entity pays the supplier",
+            "description": "How the legal entity pays into the preferred bank account: a scheme of the account's country and currency; optional, and only with the account",
             "enum": [
-              "BANK_TRANSFER",
+              "IN_NEFT",
+              "IN_RTGS",
+              "IN_IMPS",
+              "IN_UPI",
+              "US_ACH",
+              "US_SAME_DAY_ACH",
+              "US_FEDWIRE",
+              "US_INSTANT",
+              "GB_FPS",
+              "GB_BACS",
+              "GB_CHAPS",
+              "SEPA_SCT",
+              "SEPA_SCT_INST",
+              "EUR_URGENT",
+              "AU_BECS",
+              "AU_NPP",
+              "AU_RTGS",
+              "CA_EFT",
+              "CA_LYNX",
+              "OM_ACH",
+              "OM_RTGS",
+              "AE_UAEFTS",
+              "AE_AANI",
+              "SA_SARIE",
+              "SA_SARIE_INSTANT",
+              "QA_RTGS",
+              "QA_FAWRAN",
+              "KW_KASSIP",
+              "KW_WAMD",
+              "BH_RTGS",
+              "BH_FAWRI",
+              "BH_FAWRI_PLUS",
               "CHEQUE",
-              "CASH",
-              "UPI",
-              "CARD"
+              "SWIFT"
             ],
             "nullable": true
           },
-          "partyBankAccountId": {
+          "preferredBankAccountId": {
             "type": "object",
-            "description": "The supplier's bank account payments go to unless a site names another",
+            "description": "The supplier's bank account the legal entity pays into unless a site names another",
             "nullable": true
           }
         }
       },
-      "SetSupplierLegalEntityActiveDto": {
+      "SetSupplierLeEnrollmentActiveDto": {
         "type": "object",
         "properties": {
           "isActive": {
@@ -78532,7 +79014,7 @@
           "isActive"
         ]
       },
-      "SetSupplierLegalEntityPaymentBlockedDto": {
+      "SetSupplierLeEnrollmentPaymentBlockedDto": {
         "type": "object",
         "properties": {
           "paymentBlocked": {
@@ -78544,7 +79026,7 @@
           "paymentBlocked"
         ]
       },
-      "SetSupplierLegalEntityPostingBlockedDto": {
+      "SetSupplierLeEnrollmentPostingBlockedDto": {
         "type": "object",
         "properties": {
           "postingBlocked": {
@@ -78556,7 +79038,7 @@
           "postingBlocked"
         ]
       },
-      "SupplierPurchasingOrgRefResponseDto": {
+      "SupplierPoEnrollmentRefResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -78573,7 +79055,7 @@
           "name"
         ]
       },
-      "SupplierLegalEntityResponseDto": {
+      "SupplierLeEnrollmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -78614,21 +79096,50 @@
             "type": "string",
             "description": "Name of that payment term"
           },
-          "defaultPaymentMethod": {
+          "preferredPaymentMethod": {
             "type": "string",
-            "description": "How the legal entity pays the supplier",
+            "description": "How the legal entity pays into the preferred bank account: a scheme of the account's country and currency; optional, and only with the account",
             "enum": [
-              "BANK_TRANSFER",
+              "IN_NEFT",
+              "IN_RTGS",
+              "IN_IMPS",
+              "IN_UPI",
+              "US_ACH",
+              "US_SAME_DAY_ACH",
+              "US_FEDWIRE",
+              "US_INSTANT",
+              "GB_FPS",
+              "GB_BACS",
+              "GB_CHAPS",
+              "SEPA_SCT",
+              "SEPA_SCT_INST",
+              "EUR_URGENT",
+              "AU_BECS",
+              "AU_NPP",
+              "AU_RTGS",
+              "CA_EFT",
+              "CA_LYNX",
+              "OM_ACH",
+              "OM_RTGS",
+              "AE_UAEFTS",
+              "AE_AANI",
+              "SA_SARIE",
+              "SA_SARIE_INSTANT",
+              "QA_RTGS",
+              "QA_FAWRAN",
+              "KW_KASSIP",
+              "KW_WAMD",
+              "BH_RTGS",
+              "BH_FAWRI",
+              "BH_FAWRI_PLUS",
               "CHEQUE",
-              "CASH",
-              "UPI",
-              "CARD"
+              "SWIFT"
             ],
             "nullable": true
           },
-          "partyBankAccountId": {
+          "preferredBankAccountId": {
             "type": "object",
-            "description": "The supplier's default pay-to bank account",
+            "description": "The supplier's bank account the legal entity pays into",
             "nullable": true
           },
           "bankAccountName": {
@@ -78643,15 +79154,15 @@
           },
           "paymentBlocked": {
             "type": "boolean",
-            "description": "Whether payments to the supplier are held in this legal entity"
+            "description": "Whether payments to the supplier are held here: by the legal entity or by the central posting block"
           },
           "postingBlocked": {
             "type": "boolean",
-            "description": "Whether posting the supplier's invoices is blocked in this legal entity"
+            "description": "Whether posting the supplier's invoices is blocked here: by the legal entity or organization-wide"
           },
           "isActive": {
             "type": "boolean",
-            "description": "Whether the supplier is active in this legal entity"
+            "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
           "supplierIsActive": {
             "type": "boolean",
@@ -78666,10 +79177,10 @@
             "description": "Whether posting for the supplier is blocked centrally"
           },
           "purchasingOrganizations": {
-            "description": "The purchasing organizations serving the legal entity that the supplier is extended to",
+            "description": "The purchasing organizations serving the legal entity that the supplier is enrolled in",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierPurchasingOrgRefResponseDto"
+              "$ref": "#/components/schemas/SupplierPoEnrollmentRefResponseDto"
             }
           },
           "createdAt": {
@@ -78702,13 +79213,13 @@
           "updatedAt"
         ]
       },
-      "SupplierLegalEntityTableResponseDto": {
+      "SupplierLeEnrollmentTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierLegalEntityResponseDto"
+              "$ref": "#/components/schemas/SupplierLeEnrollmentResponseDto"
             }
           },
           "count": {
@@ -78729,7 +79240,7 @@
           "state"
         ]
       },
-      "SupplierPurchasingOrgResponseDto": {
+      "SupplierPoEnrollmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -78917,15 +79428,15 @@
           },
           "purchasingBlocked": {
             "type": "boolean",
-            "description": "Whether buying is blocked in this purchasing organization"
+            "description": "Whether buying is blocked here: by the purchasing organization or organization-wide"
           },
           "isActive": {
             "type": "boolean",
-            "description": "Whether the supplier is active in this purchasing organization"
+            "description": "Whether the supplier is active here: active organization-wide and in the purchasing organization"
           },
           "createdAt": {
             "type": "string",
-            "description": "ISO timestamp the supplier was extended"
+            "description": "ISO timestamp the supplier was enrolled"
           },
           "updatedAt": {
             "type": "string",
@@ -81230,7 +81741,7 @@
           "defaultLeadTimeDays"
         ]
       },
-      "CreateOrgSupplierPurchasingOrgDto": {
+      "CreateOrgSupplierPoEnrollmentDto": {
         "type": "object",
         "properties": {
           "currencyCode": {
@@ -81362,7 +81873,7 @@
           },
           "purchasingOrganizationId": {
             "type": "string",
-            "description": "The purchasing organization of the org to extend the supplier to"
+            "description": "The purchasing organization of the org to enroll the supplier in"
           }
         },
         "required": [
@@ -81380,7 +81891,7 @@
           "purchasingOrganizationId"
         ]
       },
-      "CreatedSupplierPurchasingOrgResponseDto": {
+      "CreatedSupplierPoEnrollmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -81392,28 +81903,57 @@
           "id"
         ]
       },
-      "CreateOrgSupplierLegalEntityDto": {
+      "CreateOrgSupplierLeEnrollmentDto": {
         "type": "object",
         "properties": {
           "defaultPaymentTermId": {
             "type": "string",
             "description": "Payment term for the supplier's invoices that follow no purchase order"
           },
-          "defaultPaymentMethod": {
+          "preferredPaymentMethod": {
             "type": "string",
-            "description": "How the legal entity pays the supplier",
+            "description": "How the legal entity pays into the preferred bank account: a scheme of the account's country and currency; optional, and only with the account",
             "enum": [
-              "BANK_TRANSFER",
+              "IN_NEFT",
+              "IN_RTGS",
+              "IN_IMPS",
+              "IN_UPI",
+              "US_ACH",
+              "US_SAME_DAY_ACH",
+              "US_FEDWIRE",
+              "US_INSTANT",
+              "GB_FPS",
+              "GB_BACS",
+              "GB_CHAPS",
+              "SEPA_SCT",
+              "SEPA_SCT_INST",
+              "EUR_URGENT",
+              "AU_BECS",
+              "AU_NPP",
+              "AU_RTGS",
+              "CA_EFT",
+              "CA_LYNX",
+              "OM_ACH",
+              "OM_RTGS",
+              "AE_UAEFTS",
+              "AE_AANI",
+              "SA_SARIE",
+              "SA_SARIE_INSTANT",
+              "QA_RTGS",
+              "QA_FAWRAN",
+              "KW_KASSIP",
+              "KW_WAMD",
+              "BH_RTGS",
+              "BH_FAWRI",
+              "BH_FAWRI_PLUS",
               "CHEQUE",
-              "CASH",
-              "UPI",
-              "CARD"
+              "SWIFT"
             ],
             "nullable": true
           },
-          "partyBankAccountId": {
+          "preferredBankAccountId": {
             "type": "object",
-            "description": "The supplier's bank account payments go to unless a site names another",
+            "description": "The supplier's bank account the legal entity pays into unless a site names another",
             "nullable": true
           },
           "paymentBlocked": {
@@ -81433,7 +81973,7 @@
           },
           "legalEntityId": {
             "type": "string",
-            "description": "The legal entity of the org to extend the supplier to"
+            "description": "The legal entity of the org to enroll the supplier in"
           }
         },
         "required": [
@@ -81495,6 +82035,166 @@
             "example": 0
           }
         }
+      },
+      "UpdateSupplierPoEnrollmentDto": {
+        "type": "object",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "description": "Order currency new quotations and POs start in (ISO 4217)",
+            "example": "INR"
+          },
+          "currencyCodes": {
+            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
+            "example": [
+              "INR",
+              "USD"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paymentTermId": {
+            "type": "string",
+            "description": "Published payment term POs to the supplier carry"
+          },
+          "purchaseType": {
+            "type": "string",
+            "description": "The documents purchases from the supplier go through; see select-api/purchase-types",
+            "enum": [
+              "DIRECT_PURCHASE",
+              "DIRECT_RECEIPT",
+              "ORDER_INVOICE_WITH_GOODS",
+              "STANDARD",
+              "ANNOUNCED",
+              "PREPAID",
+              "SELF_INVOICING"
+            ],
+            "example": "STANDARD"
+          },
+          "approvalEnabled": {
+            "type": "boolean",
+            "description": "Whether the supplier's purchases need approval before release"
+          },
+          "approverUserIds": {
+            "description": "Users any one of whom approves; required when approval is on",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approvalThreshold": {
+            "description": "Total from which approval is needed, in the order currency; null or zero means every purchase",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "qualityCheckEnabled": {
+            "type": "boolean",
+            "description": "Whether receipts go through quality check"
+          },
+          "priceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may exceed the ordered price before it is held",
+            "example": 2
+          },
+          "qtyTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice quantity may exceed the received quantity before it is held"
+          },
+          "amountTolerance": {
+            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "orderRelationshipId": {
+            "type": "object",
+            "description": "Order contact (company-person relationship) of the supplier",
+            "nullable": true
+          },
+          "orderEmailCommunicationId": {
+            "type": "object",
+            "description": "The supplier's ORDERING email communication POs go to",
+            "nullable": true
+          },
+          "orderPhoneCommunicationId": {
+            "type": "object",
+            "description": "The supplier's ORDERING phone communication",
+            "nullable": true
+          },
+          "incoterms": {
+            "type": "object",
+            "description": "Incoterms rule (three letters)",
+            "example": "FOB",
+            "nullable": true
+          },
+          "incotermsPlace": {
+            "type": "object",
+            "description": "Named place of the Incoterms rule",
+            "example": "Mumbai",
+            "nullable": true
+          },
+          "minOrderValue": {
+            "description": "Least a PO to the supplier may total, in the order currency",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "confirmationRequired": {
+            "type": "boolean",
+            "description": "Whether the supplier must confirm each PO"
+          }
+        },
+        "required": [
+          "currencyCode",
+          "currencyCodes",
+          "paymentTermId",
+          "purchaseType",
+          "approvalEnabled",
+          "approverUserIds",
+          "qualityCheckEnabled",
+          "priceTolerancePct",
+          "qtyTolerancePct",
+          "amountTolerance",
+          "confirmationRequired"
+        ]
+      },
+      "SetSupplierPoEnrollmentActiveDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the supplier is active in this purchasing organization",
+            "example": true
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "SetSupplierPoEnrollmentBlockedDto": {
+        "type": "object",
+        "properties": {
+          "purchasingBlocked": {
+            "type": "boolean",
+            "description": "Whether buying from the supplier is blocked in this purchasing organization"
+          }
+        },
+        "required": [
+          "purchasingBlocked"
+        ]
       },
       "SetSupplierActiveDto": {
         "type": "object",
@@ -81651,11 +82351,11 @@
           },
           "purchasingOrgCount": {
             "type": "number",
-            "description": "Purchasing organizations the supplier is extended to; detail only"
+            "description": "Purchasing organizations the supplier is enrolled in; detail only"
           },
           "legalEntityCount": {
             "type": "number",
-            "description": "Legal entities the supplier is extended to; detail only"
+            "description": "Legal entities the supplier is enrolled in; detail only"
           },
           "itemCount": {
             "type": "number",
@@ -81736,13 +82436,13 @@
           "state"
         ]
       },
-      "SupplierPurchasingOrgTableResponseDto": {
+      "SupplierPoEnrollmentTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierPurchasingOrgResponseDto"
+              "$ref": "#/components/schemas/SupplierPoEnrollmentResponseDto"
             }
           },
           "count": {
@@ -81763,7 +82463,7 @@
           "state"
         ]
       },
-      "OrgSupplierLegalEntityResponseDto": {
+      "OrgSupplierLeEnrollmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -81804,21 +82504,50 @@
             "type": "string",
             "description": "Name of that payment term"
           },
-          "defaultPaymentMethod": {
+          "preferredPaymentMethod": {
             "type": "string",
-            "description": "How the legal entity pays the supplier",
+            "description": "How the legal entity pays into the preferred bank account: a scheme of the account's country and currency; optional, and only with the account",
             "enum": [
-              "BANK_TRANSFER",
+              "IN_NEFT",
+              "IN_RTGS",
+              "IN_IMPS",
+              "IN_UPI",
+              "US_ACH",
+              "US_SAME_DAY_ACH",
+              "US_FEDWIRE",
+              "US_INSTANT",
+              "GB_FPS",
+              "GB_BACS",
+              "GB_CHAPS",
+              "SEPA_SCT",
+              "SEPA_SCT_INST",
+              "EUR_URGENT",
+              "AU_BECS",
+              "AU_NPP",
+              "AU_RTGS",
+              "CA_EFT",
+              "CA_LYNX",
+              "OM_ACH",
+              "OM_RTGS",
+              "AE_UAEFTS",
+              "AE_AANI",
+              "SA_SARIE",
+              "SA_SARIE_INSTANT",
+              "QA_RTGS",
+              "QA_FAWRAN",
+              "KW_KASSIP",
+              "KW_WAMD",
+              "BH_RTGS",
+              "BH_FAWRI",
+              "BH_FAWRI_PLUS",
               "CHEQUE",
-              "CASH",
-              "UPI",
-              "CARD"
+              "SWIFT"
             ],
             "nullable": true
           },
-          "partyBankAccountId": {
+          "preferredBankAccountId": {
             "type": "object",
-            "description": "The supplier's default pay-to bank account",
+            "description": "The supplier's bank account the legal entity pays into",
             "nullable": true
           },
           "bankAccountName": {
@@ -81833,15 +82562,15 @@
           },
           "paymentBlocked": {
             "type": "boolean",
-            "description": "Whether payments to the supplier are held in this legal entity"
+            "description": "Whether payments to the supplier are held here: by the legal entity or by the central posting block"
           },
           "postingBlocked": {
             "type": "boolean",
-            "description": "Whether posting the supplier's invoices is blocked in this legal entity"
+            "description": "Whether posting the supplier's invoices is blocked here: by the legal entity or organization-wide"
           },
           "isActive": {
             "type": "boolean",
-            "description": "Whether the supplier is active in this legal entity"
+            "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
           "supplierIsActive": {
             "type": "boolean",
@@ -81890,13 +82619,13 @@
           "legalEntityName"
         ]
       },
-      "OrgSupplierLegalEntityTableResponseDto": {
+      "OrgSupplierLeEnrollmentTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrgSupplierLegalEntityResponseDto"
+              "$ref": "#/components/schemas/OrgSupplierLeEnrollmentResponseDto"
             }
           },
           "count": {
@@ -81932,12 +82661,12 @@
           },
           "purchasingOrgCount": {
             "type": "number",
-            "description": "Purchasing organizations the supplier is extended to",
+            "description": "Purchasing organizations the supplier is enrolled in",
             "example": 3
           },
           "legalEntityCount": {
             "type": "number",
-            "description": "Legal entities the supplier is extended to",
+            "description": "Legal entities the supplier is enrolled in",
             "example": 2
           }
         },
@@ -85892,7 +86621,7 @@
           "inventoryItemId"
         ]
       },
-      "CreateSupplierPurchasingOrgDto": {
+      "CreateSupplierPoEnrollmentDto": {
         "type": "object",
         "properties": {
           "currencyCode": {
@@ -86040,166 +86769,6 @@
           "amountTolerance",
           "confirmationRequired",
           "supplierId"
-        ]
-      },
-      "UpdateSupplierPurchasingOrgDto": {
-        "type": "object",
-        "properties": {
-          "currencyCode": {
-            "type": "string",
-            "description": "Order currency new quotations and POs start in (ISO 4217)",
-            "example": "INR"
-          },
-          "currencyCodes": {
-            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
-            "example": [
-              "INR",
-              "USD"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "paymentTermId": {
-            "type": "string",
-            "description": "Published payment term POs to the supplier carry"
-          },
-          "purchaseType": {
-            "type": "string",
-            "description": "The documents purchases from the supplier go through; see select-api/purchase-types",
-            "enum": [
-              "DIRECT_PURCHASE",
-              "DIRECT_RECEIPT",
-              "ORDER_INVOICE_WITH_GOODS",
-              "STANDARD",
-              "ANNOUNCED",
-              "PREPAID",
-              "SELF_INVOICING"
-            ],
-            "example": "STANDARD"
-          },
-          "approvalEnabled": {
-            "type": "boolean",
-            "description": "Whether the supplier's purchases need approval before release"
-          },
-          "approverUserIds": {
-            "description": "Users any one of whom approves; required when approval is on",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "approvalThreshold": {
-            "description": "Total from which approval is needed, in the order currency; null or zero means every purchase",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "qualityCheckEnabled": {
-            "type": "boolean",
-            "description": "Whether receipts go through quality check"
-          },
-          "priceTolerancePct": {
-            "type": "number",
-            "description": "Percent an invoice price may exceed the ordered price before it is held",
-            "example": 2
-          },
-          "qtyTolerancePct": {
-            "type": "number",
-            "description": "Percent an invoice quantity may exceed the received quantity before it is held"
-          },
-          "amountTolerance": {
-            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "orderRelationshipId": {
-            "type": "object",
-            "description": "Order contact (company-person relationship) of the supplier",
-            "nullable": true
-          },
-          "orderEmailCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING email communication POs go to",
-            "nullable": true
-          },
-          "orderPhoneCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING phone communication",
-            "nullable": true
-          },
-          "incoterms": {
-            "type": "object",
-            "description": "Incoterms rule (three letters)",
-            "example": "FOB",
-            "nullable": true
-          },
-          "incotermsPlace": {
-            "type": "object",
-            "description": "Named place of the Incoterms rule",
-            "example": "Mumbai",
-            "nullable": true
-          },
-          "minOrderValue": {
-            "description": "Least a PO to the supplier may total, in the order currency",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "confirmationRequired": {
-            "type": "boolean",
-            "description": "Whether the supplier must confirm each PO"
-          }
-        },
-        "required": [
-          "currencyCode",
-          "currencyCodes",
-          "paymentTermId",
-          "purchaseType",
-          "approvalEnabled",
-          "approverUserIds",
-          "qualityCheckEnabled",
-          "priceTolerancePct",
-          "qtyTolerancePct",
-          "amountTolerance",
-          "confirmationRequired"
-        ]
-      },
-      "SetSupplierPurchasingOrgBlockedDto": {
-        "type": "object",
-        "properties": {
-          "purchasingBlocked": {
-            "type": "boolean",
-            "description": "Whether buying from the supplier is blocked in this purchasing organization"
-          }
-        },
-        "required": [
-          "purchasingBlocked"
-        ]
-      },
-      "SetSupplierPurchasingOrgActiveDto": {
-        "type": "object",
-        "properties": {
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the supplier is active in this purchasing organization",
-            "example": true
-          }
-        },
-        "required": [
-          "isActive"
         ]
       },
       "AddSupplierItemPriceDto": {
@@ -90553,7 +91122,7 @@
           },
           "legalEntityId": {
             "type": "string",
-            "description": "Legal entity of the item's site the supplier is not extended to"
+            "description": "Legal entity of the item's site the supplier is not enrolled in"
           }
         },
         "required": [

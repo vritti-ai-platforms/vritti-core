@@ -73,7 +73,14 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
           maskedAccount: sql`${partyBankAccounts.bankName} || ' ····' || right(${partyBankAccounts.accountNumber}, 4)`,
         },
       },
-      additionals: { allowed: { isPrimary: partyBankAccounts.isPrimary } },
+      additionals: {
+        allowed: {
+          isPrimary: partyBankAccounts.isPrimary,
+          countryCode: partyBankAccounts.countryCode,
+          currencyCode: partyBankAccounts.currencyCode,
+          upiId: partyBankAccounts.upiId,
+        },
+      },
       searchKeys: ['accountName'],
       orderBy: {
         default: 'primary',

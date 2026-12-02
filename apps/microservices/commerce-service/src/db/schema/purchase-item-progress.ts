@@ -31,7 +31,7 @@ import { CLOSED_PURCHASE_ORDER_STATUSES, purchaseOrderItems, purchaseOrders } fr
 import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
-import { supplierPurchasingOrgs } from './supplier-purchasing-orgs';
+import { supplierPoEnrollments } from './supplier-po-enrollments';
 import { supplierQuotationItems, supplierQuotations } from './supplier-quotations';
 import { suppliers } from './suppliers';
 
@@ -328,13 +328,13 @@ const allocationsToOrder = (condition?: SQL) =>
 // The purchase type the outer allocation's supplier sells on: its terms in the purchase's purchasing organization; null
 // where it has none
 export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuilder()
-  .select({ purchaseType: supplierPurchasingOrgs.purchaseType })
-  .from(supplierPurchasingOrgs)
+  .select({ purchaseType: supplierPoEnrollments.purchaseType })
+  .from(supplierPoEnrollments)
   .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
   .where(
     and(
-      eq(supplierPurchasingOrgs.supplierId, purchaseItemAllocations.supplierId),
-      eq(supplierPurchasingOrgs.purchasingOrganizationId, purchases.purchasingOrganizationId),
+      eq(supplierPoEnrollments.supplierId, purchaseItemAllocations.supplierId),
+      eq(supplierPoEnrollments.purchasingOrganizationId, purchases.purchasingOrganizationId),
     ),
   )})`;
 

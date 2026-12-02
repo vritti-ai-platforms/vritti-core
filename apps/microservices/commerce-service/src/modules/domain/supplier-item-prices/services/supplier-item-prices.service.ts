@@ -475,13 +475,13 @@ export class SupplierItemPricesDomainService {
   }
 
   // The order currency and every currency the purchasing organization orders from the supplier in, rejecting a supplier
-  // not extended to it
+  // not enrolled in it
   async requireOrderCurrencyTerms(supplierId: string, purchasingOrgId: string): Promise<OrderCurrencies> {
     const currencies = await this.repository.findOrderCurrencies(supplierId, purchasingOrgId);
     if (currencies) return currencies;
     throw new BadRequestException({
-      label: 'Supplier Not Extended',
-      detail: 'Extend the supplier to this purchasing organization before pricing or quoting its items here.',
+      label: 'Supplier Not Enrolled',
+      detail: 'Enroll the supplier in this purchasing organization before pricing or quoting its items here.',
     });
   }
 
@@ -579,7 +579,7 @@ export class SupplierItemPricesDomainService {
     );
   }
 
-  // The currencies the purchasing organization orders from the supplier in, rejecting a supplier not extended to it
+  // The currencies the purchasing organization orders from the supplier in, rejecting a supplier not enrolled in it
   private async requireOrderCurrencies(supplierId: string, purchasingOrgId: string): Promise<string[]> {
     return (await this.requireOrderCurrencyTerms(supplierId, purchasingOrgId)).currencyCodes;
   }

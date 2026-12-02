@@ -2,11 +2,21 @@ import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, type Table, Tables } from '@/hooks/shared/invalidation';
-import type { CreatedSupplierLegalEntity, CreateOrgSupplierLegalEntityVars } from '@/schemas/supplier-legal-entities';
 import type {
-  CreatedSupplierPurchasingOrg,
-  CreateOrgSupplierPurchasingOrgVars,
-} from '@/schemas/supplier-purchasing-orgs';
+  CreatedSupplierLeEnrollment,
+  CreateOrgSupplierLeEnrollmentVars,
+  SetOrgSupplierLeEnrollmentActiveVars,
+  SetOrgSupplierLeEnrollmentPaymentBlockedVars,
+  SetOrgSupplierLeEnrollmentPostingBlockedVars,
+  UpdateOrgSupplierLeEnrollmentVars,
+} from '@/schemas/supplier-le-enrollments';
+import type {
+  CreatedSupplierPoEnrollment,
+  CreateOrgSupplierPoEnrollmentVars,
+  SetOrgSupplierPoEnrollmentActiveVars,
+  SetOrgSupplierPoEnrollmentBlockedVars,
+  UpdateOrgSupplierPoEnrollmentVars,
+} from '@/schemas/supplier-po-enrollments';
 import type {
   AddSupplierOrderContactVars,
   BulkSetSupplierActiveVars,
@@ -21,13 +31,20 @@ import {
   addSupplierOrderContact,
   bulkSetSupplierActive,
   createSupplier,
-  createSupplierLegalEntity,
-  createSupplierPurchasingOrg,
+  createSupplierLeEnrollment,
+  createSupplierPoEnrollment,
   deleteSupplier,
   setSupplierActive,
+  setSupplierLeEnrollmentActive,
+  setSupplierLeEnrollmentPaymentBlocked,
+  setSupplierLeEnrollmentPostingBlocked,
+  setSupplierPoEnrollmentActive,
+  setSupplierPoEnrollmentPurchasingBlocked,
   setSupplierPostingBlocked,
   setSupplierPurchasingBlocked,
   updateSupplier,
+  updateSupplierLeEnrollment,
+  updateSupplierPoEnrollment,
 } from '@/services/organization/suppliers.service';
 
 type Options<TData, TVars> = Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>;
@@ -59,18 +76,63 @@ export function useAddSupplierOrderContact(options?: Options<SuccessResponse, Ad
   return useSupplierCommand(addSupplierOrderContact, [Tables.partyFunctions], options);
 }
 
-// Extends a supplier to a purchasing organization of the org; its Purchasing Orgs tab and counts refresh
-export function useCreateSupplierPurchasingOrg(
-  options?: Options<CreateResponse<CreatedSupplierPurchasingOrg>, CreateOrgSupplierPurchasingOrgVars>,
+// Enrolls a supplier in a purchasing organization of the org; its Purchasing Orgs tab and counts refresh
+export function useCreateSupplierPoEnrollment(
+  options?: Options<CreateResponse<CreatedSupplierPoEnrollment>, CreateOrgSupplierPoEnrollmentVars>,
 ) {
-  return useSupplierCommand(createSupplierPurchasingOrg, [Tables.supplierPurchasingOrgs], options);
+  return useSupplierCommand(createSupplierPoEnrollment, [Tables.supplierPoEnrollments], options);
 }
 
-// Extends a supplier to a legal entity of the org; its Legal Entities tab and counts refresh
-export function useCreateSupplierLegalEntity(
-  options?: Options<CreateResponse<CreatedSupplierLegalEntity>, CreateOrgSupplierLegalEntityVars>,
+// Enrolls a supplier in a legal entity of the org; its Legal Entities tab and counts refresh
+export function useCreateSupplierLeEnrollment(
+  options?: Options<CreateResponse<CreatedSupplierLeEnrollment>, CreateOrgSupplierLeEnrollmentVars>,
 ) {
-  return useSupplierCommand(createSupplierLegalEntity, [Tables.supplierLegalEntities], options);
+  return useSupplierCommand(createSupplierLeEnrollment, [Tables.supplierLeEnrollments], options);
+}
+
+// Replaces a supplier's buying terms in a purchasing organization of the org
+export function useUpdateSupplierPoEnrollment(options?: Options<SuccessResponse, UpdateOrgSupplierPoEnrollmentVars>) {
+  return useSupplierCommand(updateSupplierPoEnrollment, [Tables.supplierPoEnrollments], options);
+}
+
+// Activates or deactivates a supplier in a purchasing organization of the org
+export function useSetSupplierPoEnrollmentActive(
+  options?: Options<SuccessResponse, SetOrgSupplierPoEnrollmentActiveVars>,
+) {
+  return useSupplierCommand(setSupplierPoEnrollmentActive, [Tables.supplierPoEnrollments], options);
+}
+
+// Blocks or unblocks buying from a supplier in a purchasing organization of the org
+export function useSetSupplierPoEnrollmentPurchasingBlocked(
+  options?: Options<SuccessResponse, SetOrgSupplierPoEnrollmentBlockedVars>,
+) {
+  return useSupplierCommand(setSupplierPoEnrollmentPurchasingBlocked, [Tables.supplierPoEnrollments], options);
+}
+
+// Updates a supplier's default payment term, payment method and pay-to account in a legal entity of the org
+export function useUpdateSupplierLeEnrollment(options?: Options<SuccessResponse, UpdateOrgSupplierLeEnrollmentVars>) {
+  return useSupplierCommand(updateSupplierLeEnrollment, [Tables.supplierLeEnrollments], options);
+}
+
+// Activates or deactivates a supplier in a legal entity of the org
+export function useSetSupplierLeEnrollmentActive(
+  options?: Options<SuccessResponse, SetOrgSupplierLeEnrollmentActiveVars>,
+) {
+  return useSupplierCommand(setSupplierLeEnrollmentActive, [Tables.supplierLeEnrollments], options);
+}
+
+// Blocks or unblocks posting a supplier's invoices in a legal entity of the org
+export function useSetSupplierLeEnrollmentPostingBlocked(
+  options?: Options<SuccessResponse, SetOrgSupplierLeEnrollmentPostingBlockedVars>,
+) {
+  return useSupplierCommand(setSupplierLeEnrollmentPostingBlocked, [Tables.supplierLeEnrollments], options);
+}
+
+// Blocks or unblocks payments to a supplier in a legal entity of the org
+export function useSetSupplierLeEnrollmentPaymentBlocked(
+  options?: Options<SuccessResponse, SetOrgSupplierLeEnrollmentPaymentBlockedVars>,
+) {
+  return useSupplierCommand(setSupplierLeEnrollmentPaymentBlocked, [Tables.supplierLeEnrollments], options);
 }
 
 // Updates a supplier's code and notes

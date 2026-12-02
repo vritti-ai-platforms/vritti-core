@@ -25,7 +25,7 @@ export function ApiCreatePoSupplierQuotation() {
     ApiResponse({
       status: 400,
       description:
-        'Validation failed, the supplier is not extended to the purchasing organization, or the currency is not one of its order currencies.',
+        'Validation failed, the supplier is not enrolled in the purchasing organization, or the currency is not one of its order currencies.',
     }),
     ApiResponse({ status: 409, description: 'The supplier already has a quotation by this number here.' }),
   );

@@ -513,22 +513,22 @@ export const workspaceHierarchyPolicies = <TLinks extends PgTable[]>(options?: {
 const orgWorkspaceSql = () =>
   `${ORG_GUC} is not null and ${LE_GUC} is null and ${SITE_GUC} is null and not ${SITE_SET_WORKSPACE}`;
 
-// The organization adds a row for a purchasing org it names: the org workspace, with the row's purchasing org set (no
+// The organization writes a row for a purchasing org it names: the org workspace, with the row's purchasing org set (no
 // request default fills it outside a purchasing-org workspace)
-const orgInsertsForPurchasingOrgSql = (table?: string) =>
+const orgWritesForPurchasingOrgSql = (table?: string) =>
   `${orgWorkspaceSql()} and ${columnNames(table).purchasingOrg} is not null`;
 
-// The organization adds a row for a legal entity it names: the org workspace, with the row's legal entity set (no
+// The organization writes a row for a legal entity it names: the org workspace, with the row's legal entity set (no
 // request default fills it outside a legal-entity workspace)
-const orgInsertsForLegalEntitySql = (table?: string) => `${orgWorkspaceSql()} and ${columnNames(table).le} is not null`;
+const orgWritesForLegalEntitySql = (table?: string) => `${orgWorkspaceSql()} and ${columnNames(table).le} is not null`;
 
 // For a table owned by a legal entity (legal_entity_id set, no site_id): the LE writes, everything else only reads.
-// With `orgInserts`, the organization also adds rows for a legal entity it names (a supplier extended centrally);
-// updating and removing them stays with the legal entity
-export const legalEntityOwnedPolicies = (options: { orgInserts?: boolean } = {}) => {
+// With `orgWrites`, the organization also adds and updates rows for a legal entity it names (a supplier enrolled and
+// maintained centrally); removing them stays with the legal entity
+export const legalEntityOwnedPolicies = (options: { orgWrites?: boolean } = {}) => {
   const write = sql.raw(orFalse(legalEntityWriteSql()));
-  const insert = options.orgInserts
-    ? sql.raw(orFalse(anyOf(legalEntityWriteSql(), orgInsertsForLegalEntitySql())))
+  const insertOrUpdate = options.orgWrites
+    ? sql.raw(orFalse(anyOf(legalEntityWriteSql(), orgWritesForLegalEntitySql())))
     : write;
 
   return [
@@ -538,8 +538,8 @@ export const legalEntityOwnedPolicies = (options: { orgInserts?: boolean } = {})
       for: 'select',
       using: sql.raw(orFalse(legalEntityReadSql())),
     }),
-    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: insert }),
-    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: write, withCheck: write }),
+    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: insertOrUpdate }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: insertOrUpdate, withCheck: insertOrUpdate }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
   ];
 };
@@ -553,18 +553,26 @@ const servedByPurchasingOrgSql = (table?: string) => {
 // For a table owned by a purchasing organization (purchasing_organization_id set): the purchasing org writes, everything
 // else only reads (purchasingOrgReadSql / purchasingOrgWriteSql for the options). With `servedUpdates`, a site or LE the
 // purchasing org serves also updates its rows — a receipt or invoice there completes the purchase it fulfils — but never
-// inserts or deletes them. With `orgInserts`, the organization also adds rows for a purchasing org it names (a supplier
-// extended centrally); updating and removing them stays with the purchasing org
+// inserts or deletes them. With `orgWrites`, the organization also adds and updates rows for a purchasing org it names
+// (a supplier enrolled and maintained centrally); removing them stays with the purchasing org
 export const purchasingOrgOwnedPolicies = (
-  options: PurchasingOrgRowOptions & { servedUpdates?: boolean; orgInserts?: boolean } = {},
+  options: PurchasingOrgRowOptions & { servedUpdates?: boolean; orgWrites?: boolean } = {},
 ) => {
   const write = sql.raw(orFalse(purchasingOrgWriteSql(options)()));
-  const insert = options.orgInserts
-    ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), orgInsertsForPurchasingOrgSql())))
-    : write;
-  const update = options.servedUpdates
-    ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), servedByPurchasingOrgSql())))
-    : write;
+  const orgWrite = options.orgWrites ? [orgWritesForPurchasingOrgSql()] : [];
+  const insert = options.orgWrites ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), ...orgWrite))) : write;
+  const update =
+    options.servedUpdates || options.orgWrites
+      ? sql.raw(
+          orFalse(
+            anyOf(
+              purchasingOrgWriteSql(options)(),
+              ...(options.servedUpdates ? [servedByPurchasingOrgSql()] : []),
+              ...orgWrite,
+            ),
+          ),
+        )
+      : write;
 
   return [
     orgIsolationPolicy(),

@@ -18,7 +18,7 @@ import {
   supplierBilling,
   supplierBillingHolds,
   supplierBillingLines,
-  supplierPurchasingOrgs,
+  supplierPoEnrollments,
   uom,
 } from '@/db/schema';
 
@@ -104,16 +104,16 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         id: supplierBilling.id,
         currencyCode: supplierBilling.currencyCode,
         exchangeRate: supplierBilling.exchangeRate,
-        priceTolerancePct: tolerance<number>(supplierPurchasingOrgs.priceTolerancePct).mapWith(Number),
-        qtyTolerancePct: tolerance<number>(supplierPurchasingOrgs.qtyTolerancePct).mapWith(Number),
-        amountTolerance: tolerance<bigint>(supplierPurchasingOrgs.amountTolerance).mapWith(BigInt),
+        priceTolerancePct: tolerance<number>(supplierPoEnrollments.priceTolerancePct).mapWith(Number),
+        qtyTolerancePct: tolerance<number>(supplierPoEnrollments.qtyTolerancePct).mapWith(Number),
+        amountTolerance: tolerance<bigint>(supplierPoEnrollments.amountTolerance).mapWith(BigInt),
       })
       .from(supplierBilling)
       .leftJoin(
-        supplierPurchasingOrgs,
+        supplierPoEnrollments,
         and(
-          eq(supplierPurchasingOrgs.supplierId, supplierBilling.supplierId),
-          eq(supplierPurchasingOrgs.purchasingOrganizationId, sql`(${orderingPurchasingOrg})`),
+          eq(supplierPoEnrollments.supplierId, supplierBilling.supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, sql`(${orderingPurchasingOrg})`),
         ),
       )
       .where(eq(supplierBilling.id, supplierBillingId))

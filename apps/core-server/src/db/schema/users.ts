@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, text, timestamp, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { boolean, pgPolicy, text, timestamp, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
 import { coreSchema } from './core-schema';
 import { userStatusEnum } from './enums';
 import { organizations } from './organizations';
@@ -25,7 +25,15 @@ export const users = coreSchema.table(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     lastLoginAt: timestamp('last_login_at'),
   },
-  (table) => [uniqueIndex('users_email_org_unique').on(table.email, table.organizationId)],
+  (table) => [
+    uniqueIndex('users_email_org_unique').on(table.email, table.organizationId),
+    // Read before sign-in too: with an org context (every session request) only that org's users; without one (login,
+    // password reset, token refresh, the org-by-email lookup) every user, as those reads need
+    pgPolicy('org_isolation', {
+      for: 'all',
+      using: sql`nullif(current_setting('app.org_id', true), '') is null or ${table.organizationId} = (select nullif(current_setting('app.org_id', true), '')::uuid)`,
+    }),
+  ],
 );
 
 export type User = typeof users.$inferSelect;

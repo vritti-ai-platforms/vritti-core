@@ -128,10 +128,10 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
     expect(response.data?.purchasingOrganizationId).toBe('po-1');
   });
 
-  it('rejects a supplier not extended to the purchasing organization', async () => {
+  it('rejects a supplier not enrolled in the purchasing organization', async () => {
     const { service, create } = setup({ currencies: undefined });
     await expect(service.addPrice(dto, 'po-1')).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'Supplier Not Extended' }),
+      response: expect.objectContaining({ label: 'Supplier Not Enrolled' }),
     });
     expect(create).not.toHaveBeenCalled();
   });

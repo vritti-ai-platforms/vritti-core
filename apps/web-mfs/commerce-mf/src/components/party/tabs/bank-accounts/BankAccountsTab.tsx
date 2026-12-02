@@ -50,7 +50,12 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
         accessorKey: 'bankName',
         header: 'Bank',
         size: 200,
-        cell: ({ row }) => <StringCell value={row.original.bankName} />,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-center gap-0.5">
+            <StringCell value={row.original.bankName} />
+            <StringCell value={row.original.branchName} className="text-xs text-muted-foreground" />
+          </div>
+        ),
       },
       {
         id: 'details',

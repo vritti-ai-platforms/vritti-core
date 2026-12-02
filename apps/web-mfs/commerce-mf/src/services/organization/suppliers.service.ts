@@ -2,15 +2,22 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { CompanyContactRow } from '@/schemas/companies';
 import type {
-  CreatedSupplierLegalEntity,
-  CreateOrgSupplierLegalEntityVars,
-  OrgSupplierLegalEntitiesTableResponse,
-} from '@/schemas/supplier-legal-entities';
+  CreatedSupplierLeEnrollment,
+  CreateOrgSupplierLeEnrollmentVars,
+  OrgSupplierLeEnrollmentsTableResponse,
+  SetOrgSupplierLeEnrollmentActiveVars,
+  SetOrgSupplierLeEnrollmentPaymentBlockedVars,
+  SetOrgSupplierLeEnrollmentPostingBlockedVars,
+  UpdateOrgSupplierLeEnrollmentVars,
+} from '@/schemas/supplier-le-enrollments';
 import type {
-  CreatedSupplierPurchasingOrg,
-  CreateOrgSupplierPurchasingOrgVars,
-  SupplierPurchasingOrgsTableResponse,
-} from '@/schemas/supplier-purchasing-orgs';
+  CreatedSupplierPoEnrollment,
+  CreateOrgSupplierPoEnrollmentVars,
+  SetOrgSupplierPoEnrollmentActiveVars,
+  SetOrgSupplierPoEnrollmentBlockedVars,
+  SupplierPoEnrollmentsTableResponse,
+  UpdateOrgSupplierPoEnrollmentVars,
+} from '@/schemas/supplier-po-enrollments';
 import type {
   AddSupplierItemPayload,
   AddSupplierOrderContactVars,
@@ -68,23 +75,102 @@ export function addSupplierOrderContact({
   return axios.post<SuccessResponse>(`${BASE}/${supplierId}/order-contacts`, { personId }).then((r) => r.data);
 }
 
-// Extends a supplier to a purchasing organization of the org with its buying terms there
-export function createSupplierPurchasingOrg({
+// Enrolls a supplier to a purchasing organization of the org with its buying terms there
+export function createSupplierPoEnrollment({
   supplierId,
   data,
-}: CreateOrgSupplierPurchasingOrgVars): Promise<CreateResponse<CreatedSupplierPurchasingOrg>> {
+}: CreateOrgSupplierPoEnrollmentVars): Promise<CreateResponse<CreatedSupplierPoEnrollment>> {
   return axios
-    .post<CreateResponse<CreatedSupplierPurchasingOrg>>(`${BASE}/${supplierId}/purchasing-orgs`, data)
+    .post<CreateResponse<CreatedSupplierPoEnrollment>>(`${BASE}/${supplierId}/po-enrollments`, data)
     .then((r) => r.data);
 }
 
-// Extends a supplier to a legal entity of the org with its invoice and payment data there
-export function createSupplierLegalEntity({
+// Enrolls a supplier to a legal entity of the org with its invoice and payment data there
+export function createSupplierLeEnrollment({
   supplierId,
   data,
-}: CreateOrgSupplierLegalEntityVars): Promise<CreateResponse<CreatedSupplierLegalEntity>> {
+}: CreateOrgSupplierLeEnrollmentVars): Promise<CreateResponse<CreatedSupplierLeEnrollment>> {
   return axios
-    .post<CreateResponse<CreatedSupplierLegalEntity>>(`${BASE}/${supplierId}/legal-entities`, data)
+    .post<CreateResponse<CreatedSupplierLeEnrollment>>(`${BASE}/${supplierId}/le-enrollments`, data)
+    .then((r) => r.data);
+}
+
+// Replaces a supplier's buying terms in a purchasing organization of the org
+export function updateSupplierPoEnrollment({
+  supplierId,
+  purchasingOrganizationId,
+  data,
+}: UpdateOrgSupplierPoEnrollmentVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/po-enrollments/${purchasingOrganizationId}`, data)
+    .then((r) => r.data);
+}
+
+// Activates or deactivates a supplier in a purchasing organization of the org
+export function setSupplierPoEnrollmentActive({
+  supplierId,
+  purchasingOrganizationId,
+  isActive,
+}: SetOrgSupplierPoEnrollmentActiveVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/po-enrollments/${purchasingOrganizationId}/active`, { isActive })
+    .then((r) => r.data);
+}
+
+// Blocks or unblocks buying from a supplier in a purchasing organization of the org
+export function setSupplierPoEnrollmentPurchasingBlocked({
+  supplierId,
+  purchasingOrganizationId,
+  purchasingBlocked,
+}: SetOrgSupplierPoEnrollmentBlockedVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/po-enrollments/${purchasingOrganizationId}/purchasing-block`, {
+      purchasingBlocked,
+    })
+    .then((r) => r.data);
+}
+
+// Updates a supplier's default payment term, payment method and pay-to account in a legal entity of the org
+export function updateSupplierLeEnrollment({
+  supplierId,
+  legalEntityId,
+  data,
+}: UpdateOrgSupplierLeEnrollmentVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/le-enrollments/${legalEntityId}`, data)
+    .then((r) => r.data);
+}
+
+// Activates or deactivates a supplier in a legal entity of the org
+export function setSupplierLeEnrollmentActive({
+  supplierId,
+  legalEntityId,
+  isActive,
+}: SetOrgSupplierLeEnrollmentActiveVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/le-enrollments/${legalEntityId}/active`, { isActive })
+    .then((r) => r.data);
+}
+
+// Blocks or unblocks posting a supplier's invoices in a legal entity of the org
+export function setSupplierLeEnrollmentPostingBlocked({
+  supplierId,
+  legalEntityId,
+  postingBlocked,
+}: SetOrgSupplierLeEnrollmentPostingBlockedVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/le-enrollments/${legalEntityId}/posting-block`, { postingBlocked })
+    .then((r) => r.data);
+}
+
+// Blocks or unblocks payments to a supplier in a legal entity of the org
+export function setSupplierLeEnrollmentPaymentBlocked({
+  supplierId,
+  legalEntityId,
+  paymentBlocked,
+}: SetOrgSupplierLeEnrollmentPaymentBlockedVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${supplierId}/le-enrollments/${legalEntityId}/payment-block`, { paymentBlocked })
     .then((r) => r.data);
 }
 
@@ -129,17 +215,17 @@ export function getSupplierItemsTable(supplierId: string): Promise<SupplierItems
   return axios.get<SupplierItemsTableResponse>(`${BASE}/${supplierId}/items/table`).then((r) => r.data);
 }
 
-// Fetches the legal entities a supplier is extended to, with its invoice and payment data in each
-export function getSupplierLegalEntitiesTable(supplierId: string): Promise<OrgSupplierLegalEntitiesTableResponse> {
+// Fetches the legal entities a supplier is enrolled in, with its invoice and payment data in each
+export function getSupplierLeEnrollmentsTable(supplierId: string): Promise<OrgSupplierLeEnrollmentsTableResponse> {
   return axios
-    .get<OrgSupplierLegalEntitiesTableResponse>(`${BASE}/${supplierId}/legal-entities/table`)
+    .get<OrgSupplierLeEnrollmentsTableResponse>(`${BASE}/${supplierId}/le-enrollments/table`)
     .then((r) => r.data);
 }
 
-// Fetches the purchasing orgs a supplier is extended to, with its buying terms in each
-export function getSupplierPurchasingOrgsTable(supplierId: string): Promise<SupplierPurchasingOrgsTableResponse> {
+// Fetches the purchasing orgs a supplier is enrolled in, with its buying terms in each
+export function getSupplierPoEnrollmentsTable(supplierId: string): Promise<SupplierPoEnrollmentsTableResponse> {
   return axios
-    .get<SupplierPurchasingOrgsTableResponse>(`${BASE}/${supplierId}/purchasing-orgs/table`)
+    .get<SupplierPoEnrollmentsTableResponse>(`${BASE}/${supplierId}/po-enrollments/table`)
     .then((r) => r.data);
 }
 

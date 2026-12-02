@@ -7,7 +7,7 @@ import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
-import { SupplierLegalEntitiesDomainModule } from '@domain/supplier-legal-entities/supplier-legal-entities.module';
+import { SupplierLeEnrollmentsDomainModule } from '@domain/supplier-le-enrollments/supplier-le-enrollments.module';
 import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
 import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
@@ -26,7 +26,7 @@ import { SiteSupplierSelectController } from './select/site-supplier-select.cont
   imports: [
     SuppliersDomainModule,
     SupplierTermsDomainModule,
-    SupplierLegalEntitiesDomainModule,
+    SupplierLeEnrollmentsDomainModule,
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
     SupplierQuotationsDomainModule,

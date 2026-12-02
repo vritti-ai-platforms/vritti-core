@@ -11,25 +11,27 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   PO_SUPPLIERS_TABLE_KEY,
-  useSetSupplierPurchasingOrgActive,
-  useSetSupplierPurchasingOrgBlocked,
-  useSupplierPurchasingOrgsTable,
+  useSetSupplierPoEnrollmentActive,
+  useSetSupplierPoEnrollmentBlocked,
+  useSupplierPoEnrollmentsTable,
 } from '@/hooks/purchasing-org/suppliers';
-import type { SupplierPurchasingOrg } from '@/schemas/supplier-purchasing-orgs';
+import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { PaymentTermFilter } from '@/selectors/payment-term';
-import { ExtendSupplierForm } from './forms/BuyingTermsForm';
+import { EnrollSupplierForm } from './forms/BuyingTermsForm';
 
 export const SuppliersPage = () => {
   const navigate = useNavigate();
+  const { typeOf } = usePurchaseTypes();
   const queryClient = useQueryClient();
-  const tableQuery = useSupplierPurchasingOrgsTable();
+  const tableQuery = useSupplierPoEnrollmentsTable();
   const extendDialog = useDialog();
-  const setActiveMutation = useSetSupplierPurchasingOrgActive();
-  const setBlockedMutation = useSetSupplierPurchasingOrgBlocked();
+  const setActiveMutation = useSetSupplierPoEnrollmentActive();
+  const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
 
-  const columns = useMemo<ColumnDef<SupplierPurchasingOrg>[]>(
+  const columns = useMemo<ColumnDef<SupplierPoEnrollment>[]>(
     () => [
       {
         accessorKey: 'partyName',
@@ -43,24 +45,39 @@ export const SuppliersPage = () => {
         ),
       },
       {
-        accessorKey: 'currencyCode',
-        header: 'Currency',
-        enableSorting: false,
-        cell: ({ row }) => <StringCell value={row.original.currencyCodes.join(', ')} mono />,
-      },
-      {
-        accessorKey: 'paymentTermName',
-        header: 'Payment Term',
-        enableSorting: false,
-        cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
+        id: 'defaults',
+        header: 'Defaults',
+        columns: [
+          {
+            accessorKey: 'currencyCode',
+            header: 'Currency',
+            enableSorting: false,
+            cell: ({ row }) => <StringCell value={row.original.currencyCodes.join(', ')} mono />,
+          },
+          {
+            accessorKey: 'paymentTermName',
+            header: 'Payment Term',
+            enableSorting: false,
+            cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
+          },
+          {
+            accessorKey: 'purchaseType',
+            header: 'Purchase Type',
+            enableSorting: false,
+            cell: ({ row }) => <StringCell value={typeOf(row.original.purchaseType)?.label} />,
+          },
+        ],
       },
       {
         accessorKey: 'isActive',
         header: 'Status',
+        enableSorting: false,
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
             permission={PO_SUPPLIERS.edit}
+            disabled={!row.original.isSupplierActive}
+            disabledTip="Supplier inactive at organization level"
             isLoading={
               setActiveMutation.isPending && setActiveMutation.variables?.supplierId === row.original.supplierId
             }
@@ -78,10 +95,10 @@ export const SuppliersPage = () => {
             tone="destructive"
             activeLabel="Blocked"
             inactiveLabel="Allowed"
-            checked={row.original.purchasingBlocked || row.original.supplierPurchasingBlocked}
+            checked={row.original.purchasingBlocked}
             permission={PO_SUPPLIERS.purchasingBlock}
             disabled={row.original.supplierPurchasingBlocked}
-            disabledTip="Purchasing is blocked for the whole organization; lift it in Organization → Suppliers"
+            disabledTip="Purchasing is blocked in organisation level"
             isLoading={
               setBlockedMutation.isPending && setBlockedMutation.variables?.supplierId === row.original.supplierId
             }
@@ -112,7 +129,7 @@ export const SuppliersPage = () => {
         ),
       },
     ],
-    [navigate, setActiveMutation, setBlockedMutation],
+    [navigate, typeOf, setActiveMutation, setBlockedMutation],
   );
 
   const suppliersTable = useDataTable({
@@ -132,7 +149,7 @@ export const SuppliersPage = () => {
       startAdornment={<Plus className="size-4" />}
       onClick={extendDialog.open}
     >
-      Extend Supplier
+      Enroll Supplier
     </Button>
   );
 
@@ -168,17 +185,17 @@ export const SuppliersPage = () => {
         emptyStateConfig={{
           icon: Truck,
           title: 'No suppliers yet',
-          description: 'Extend an organization supplier to this purchasing organization with its buying terms.',
+          description: 'Enroll an organization supplier in this purchasing organization with its buying terms.',
           action: extendButton,
         }}
       />
       <Dialog
         handle={extendDialog}
         icon={Truck}
-        title="Extend Supplier"
+        title="Enroll Supplier"
         description="Set the terms this purchasing organization buys from the supplier on."
         className="max-w-3xl"
-        content={(close) => <ExtendSupplierForm onSuccess={close} onCancel={close} />}
+        content={(close) => <EnrollSupplierForm onSuccess={close} onCancel={close} />}
       />
     </div>
   );

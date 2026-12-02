@@ -1,8 +1,8 @@
-import type { SupplierPurchasingOrg } from '@/schemas/supplier-purchasing-orgs';
+import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 
 // How purchases from the supplier run, as a purchasing organization's terms set it; quarantine is each site's
-export function purchasingTermsOf(terms: SupplierPurchasingOrg): SupplierPurchasingTerms {
+export function purchasingTermsOf(terms: SupplierPoEnrollment): SupplierPurchasingTerms {
   return {
     purchaseType: terms.purchaseType,
     approvalEnabled: terms.approvalEnabled,

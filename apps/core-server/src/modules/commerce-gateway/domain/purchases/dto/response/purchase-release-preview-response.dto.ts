@@ -60,7 +60,7 @@ export class PurchaseReleaseMissingLegalEntityResponseDto {
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
 
-  @ApiProperty({ description: "Legal entity of the item's site the supplier is not extended to" })
+  @ApiProperty({ description: "Legal entity of the item's site the supplier is not enrolled in" })
   legalEntityId: string;
 }
 

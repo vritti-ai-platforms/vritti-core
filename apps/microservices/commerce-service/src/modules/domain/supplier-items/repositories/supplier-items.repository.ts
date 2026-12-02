@@ -42,8 +42,8 @@ import {
   supplierItemPrices,
   supplierItemPurchasingOrgs,
   supplierItems,
-  supplierPurchasingOrgField,
-  supplierPurchasingOrgs,
+  supplierPoEnrollmentField,
+  supplierPoEnrollments,
   supplierSiteItems,
   suppliers,
   uom,
@@ -444,12 +444,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
         supplierCode: suppliers.code,
-        supplierCurrencyCode: supplierPurchasingOrgField<string | null>(
-          supplierPurchasingOrgs.currencyCode,
+        supplierCurrencyCode: supplierPoEnrollmentField<string | null>(
+          supplierPoEnrollments.currencyCode,
           suppliers.id,
         ),
-        supplierCurrencyCodes: supplierPurchasingOrgField<string[] | null>(
-          supplierPurchasingOrgs.currencyCodes,
+        supplierCurrencyCodes: supplierPoEnrollmentField<string[] | null>(
+          supplierPoEnrollments.currencyCodes,
           suppliers.id,
         ),
         ...priceUsageSql(),
@@ -530,11 +530,11 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Whether the supplier has a record in any purchasing org the workspace reads
-  isExtendedToPurchasingOrg(supplierId: string): Promise<boolean> {
+  isEnrolledInPurchasingOrg(supplierId: string): Promise<boolean> {
     return this.db
-      .select({ id: supplierPurchasingOrgs.id })
-      .from(supplierPurchasingOrgs)
-      .where(eq(supplierPurchasingOrgs.supplierId, supplierId))
+      .select({ id: supplierPoEnrollments.id })
+      .from(supplierPoEnrollments)
+      .where(eq(supplierPoEnrollments.supplierId, supplierId))
       .limit(1)
       .then((rows) => rows.length > 0);
   }

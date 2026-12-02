@@ -1,26 +1,26 @@
 import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
 import { PartyRelationshipsDomainModule } from '@domain/party-relationships/party-relationships.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
-import { SupplierLegalEntitiesDomainModule } from '@domain/supplier-legal-entities/supplier-legal-entities.module';
-import { SupplierPurchasingOrgsDomainModule } from '@domain/supplier-purchasing-orgs/supplier-purchasing-orgs.module';
+import { SupplierLeEnrollmentsDomainModule } from '@domain/supplier-le-enrollments/supplier-le-enrollments.module';
+import { SupplierPoEnrollmentsDomainModule } from '@domain/supplier-po-enrollments/supplier-po-enrollments.module';
 import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { Module } from '@nestjs/common';
 import { OrgSupplierItemsController } from './items/org-supplier-items.controller';
 import { OrgSupplierItemsService } from './items/services/org-supplier-items.service';
-import { OrgSupplierLegalEntitiesController } from './legal-entities/org-supplier-legal-entities.controller';
+import { OrgSupplierLeEnrollmentsController } from './le-enrollments/org-supplier-le-enrollments.controller';
 import { OrgSupplierOrderContactsController } from './order-contacts/org-supplier-order-contacts.controller';
 import { OrgSupplierOrderContactsService } from './order-contacts/services/org-supplier-order-contacts.service';
-import { OrgSupplierPurchasingOrgsController } from './purchasing-orgs/org-supplier-purchasing-orgs.controller';
-import { OrgSupplierPurchasingOrgsService } from './purchasing-orgs/services/org-supplier-purchasing-orgs.service';
+import { OrgSupplierPoEnrollmentsController } from './po-enrollments/org-supplier-po-enrollments.controller';
+import { OrgSupplierPoEnrollmentsService } from './po-enrollments/services/org-supplier-po-enrollments.service';
 import { OrgSuppliersController } from './root/org-suppliers.controller';
 
 @Module({
   imports: [
     SuppliersDomainModule,
     SupplierItemsDomainModule,
-    SupplierPurchasingOrgsDomainModule,
-    SupplierLegalEntitiesDomainModule,
+    SupplierPoEnrollmentsDomainModule,
+    SupplierLeEnrollmentsDomainModule,
     SupplierTermsDomainModule,
     InventoryItemsDomainModule,
     PartyRelationshipsDomainModule,
@@ -28,11 +28,11 @@ import { OrgSuppliersController } from './root/org-suppliers.controller';
   controllers: [
     OrgSuppliersController,
     OrgSupplierItemsController,
-    OrgSupplierPurchasingOrgsController,
-    OrgSupplierLegalEntitiesController,
+    OrgSupplierPoEnrollmentsController,
+    OrgSupplierLeEnrollmentsController,
     OrgSupplierOrderContactsController,
   ],
-  providers: [OrgSupplierItemsService, OrgSupplierPurchasingOrgsService, OrgSupplierOrderContactsService],
+  providers: [OrgSupplierItemsService, OrgSupplierPoEnrollmentsService, OrgSupplierOrderContactsService],
   exports: [OrgSupplierItemsService],
 })
 export class OrgSuppliersModule {}

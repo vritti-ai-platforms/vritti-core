@@ -144,7 +144,7 @@ export class SupplierItemsDomainService {
     const item = await this.repository.findById(dto.supplierItemId);
     if (!item) throw new NotFoundException('Supplier item not found.');
     await this.requireSupplier(item.supplierId);
-    await this.assertExtended(item.supplierId);
+    await this.assertEnrolled(item.supplierId);
     SupplierItemsDomainService.assertValidity(dto.validFrom, dto.validTo);
     if (await this.repository.findSiteItem(dto.supplierItemId, dto.siteId)) {
       throw new BadRequestException({
@@ -617,13 +617,13 @@ export class SupplierItemsDomainService {
     return supplier;
   }
 
-  // Rejects adding a supplier's items to a source list before the supplier is extended to the purchasing org
-  private async assertExtended(supplierId: string): Promise<void> {
-    if (await this.repository.isExtendedToPurchasingOrg(supplierId)) return;
+  // Rejects adding a supplier's items to a source list before the supplier is enrolled in the purchasing org
+  private async assertEnrolled(supplierId: string): Promise<void> {
+    if (await this.repository.isEnrolledInPurchasingOrg(supplierId)) return;
     throw new BadRequestException({
-      label: 'Supplier Not Extended',
-      detail: 'Extend the supplier to this purchasing organization before adding its items to a source list.',
-      errors: [{ field: 'supplierItemId', message: 'Supplier not extended' }],
+      label: 'Supplier Not Enrolled',
+      detail: 'Enroll the supplier in this purchasing organization before adding its items to a source list.',
+      errors: [{ field: 'supplierItemId', message: 'Supplier not enrolled' }],
     });
   }
 

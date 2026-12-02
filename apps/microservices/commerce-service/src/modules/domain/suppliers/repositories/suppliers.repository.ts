@@ -17,9 +17,9 @@ import {
   type Supplier,
   supplierItemPrices,
   supplierItems,
-  supplierLegalEntities,
-  supplierPurchasingOrgField,
-  supplierPurchasingOrgs,
+  supplierLeEnrollments,
+  supplierPoEnrollmentField,
+  supplierPoEnrollments,
   supplierQuotations,
   supplierSoldUoms,
   suppliers,
@@ -116,7 +116,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         default: null,
         allowed: {
           code: suppliers.code,
-          currencyCode: supplierPurchasingOrgField<string | null>(supplierPurchasingOrgs.currencyCode, suppliers.id),
+          currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id),
         },
       },
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
@@ -132,8 +132,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return {
       code: suppliers.code,
       partyId: suppliers.partyId,
-      currencyCode: supplierPurchasingOrgField<string | null>(supplierPurchasingOrgs.currencyCode, suppliers.id),
-      currencyCodes: supplierPurchasingOrgField<string[] | null>(supplierPurchasingOrgs.currencyCodes, suppliers.id),
+      currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id),
+      currencyCodes: supplierPoEnrollmentField<string[] | null>(supplierPoEnrollments.currencyCodes, suppliers.id),
       purchasingBlocked: suppliers.purchasingBlocked,
       paymentTermName: {
         value: sql<string | null>`${paymentTermNames.paymentTermName}`,
@@ -141,7 +141,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           table: paymentTermNames,
           on: eq(
             paymentTermNames.paymentTermNameId,
-            supplierPurchasingOrgField<string>(supplierPurchasingOrgs.paymentTermId, suppliers.id),
+            supplierPoEnrollmentField<string>(supplierPoEnrollments.paymentTermId, suppliers.id),
           ),
         },
       },
@@ -159,12 +159,12 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         exists(
           this.db
             .select({ one: sql`1` })
-            .from(supplierPurchasingOrgs)
+            .from(supplierPoEnrollments)
             .where(
               and(
-                eq(supplierPurchasingOrgs.supplierId, suppliers.id),
-                eq(supplierPurchasingOrgs.isActive, true),
-                eq(supplierPurchasingOrgs.purchasingBlocked, false),
+                eq(supplierPoEnrollments.supplierId, suppliers.id),
+                eq(supplierPoEnrollments.isActive, true),
+                eq(supplierPoEnrollments.purchasingBlocked, false),
               ),
             ),
         ),
@@ -243,8 +243,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
               ),
             ),
         )}`,
-        purchasingOrgCount: this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.supplierId, suppliers.id)),
-        legalEntityCount: this.db.$count(supplierLegalEntities, eq(supplierLegalEntities.supplierId, suppliers.id)),
+        purchasingOrgCount: this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.supplierId, suppliers.id)),
+        legalEntityCount: this.db.$count(supplierLeEnrollments, eq(supplierLeEnrollments.supplierId, suppliers.id)),
         itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, suppliers.id)),
       })
       .from(suppliers)
@@ -254,7 +254,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return row;
   }
 
-  // Counts a supplier's items, its party's people and the purchasing orgs and legal entities it is extended to, throwing
+  // Counts a supplier's items, its party's people and the purchasing orgs and legal entities it is enrolled in, throwing
   // when it is out of reach
   async findCountsOrThrow(id: string): Promise<SupplierCounts> {
     const counts = await this.findById<SupplierCounts>(id, { select: this.counts() });
@@ -307,8 +307,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return {
       itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, suppliers.id)),
       personCount: this.db.$count(partyRelationships, eq(partyRelationships.parentPartyId, suppliers.partyId)),
-      purchasingOrgCount: this.db.$count(supplierPurchasingOrgs, eq(supplierPurchasingOrgs.supplierId, suppliers.id)),
-      legalEntityCount: this.db.$count(supplierLegalEntities, eq(supplierLegalEntities.supplierId, suppliers.id)),
+      purchasingOrgCount: this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.supplierId, suppliers.id)),
+      legalEntityCount: this.db.$count(supplierLeEnrollments, eq(supplierLeEnrollments.supplierId, suppliers.id)),
     };
   }
 }

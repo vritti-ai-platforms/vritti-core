@@ -1,6 +1,6 @@
 import {
-  type NoAdditionalKeys,
   Select,
+  type SelectedOption,
   type SelectorDefaults,
   type SelectorKeys,
   type SelectorProps,
@@ -19,24 +19,33 @@ export type PartyBankAccountSelectorProps<
   PartyBankAccountSelectFields,
   TKeys,
   PartyBankAccountSelectSource,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   TClearable,
   PartyBankAccountSelectSort
 > & {
   partyId: string | undefined;
 };
 
+const ADDITIONAL_KEYS = 'countryCode,currencyCode,upiId' as const;
+
 const DEFAULTS: SelectorDefaults<
   PartyBankAccountSelectFields,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   PartyBankAccountSelectSource,
   PartyBankAccountSelectSort
 > = {
-  fieldKeys: { valueKey: 'id', labelKey: 'accountName', descriptionKey: 'maskedAccount' },
+  fieldKeys: {
+    valueKey: 'id',
+    labelKey: 'accountName',
+    descriptionKey: 'maskedAccount',
+    additionalKeys: ADDITIONAL_KEYS,
+  },
 };
 
-// A picker over a party's active bank accounts, each described by its bank and masked number; inert until the party is
-// known
+export type PartyBankAccountOption = SelectedOption<PartyBankAccountSelectFields, typeof ADDITIONAL_KEYS>;
+
+// A picker over a party's active bank accounts, each described by its bank and masked number and carrying where it is
+// held (country, currency, UPI ID); inert until the party is known
 export function PartyBankAccountSelector<TKeys extends string = never, TClearable extends boolean = false>({
   partyId,
   fieldKeys,
@@ -45,7 +54,7 @@ export function PartyBankAccountSelector<TKeys extends string = never, TClearabl
   return (
     <Select<
       PartyBankAccountSelectFields,
-      SelectorKeys<TKeys, NoAdditionalKeys>,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       PartyBankAccountSelectSource,
       TClearable,
       PartyBankAccountSelectSort

@@ -16,7 +16,7 @@ export function ApiAddPoSupplierItemPrice() {
     ApiOperation({
       summary: 'Add a supplier item price',
       description:
-        'Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be extended to the purchasing organization and the price in one of its order currencies.',
+        'Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.',
     }),
     ...SUPPLIER_ITEM_PARAMS,
     ApiBody({ type: AddSupplierItemPriceDto }),
@@ -24,7 +24,7 @@ export function ApiAddPoSupplierItemPrice() {
     ApiResponse({
       status: 400,
       description:
-        'Validation failed, the supplier is not extended to the purchasing organization, the currency is not an order currency, or a price already starts on or after the date.',
+        'Validation failed, the supplier is not enrolled in the purchasing organization, the currency is not an order currency, or a price already starts on or after the date.',
     }),
     ApiResponse({ status: 404, description: 'Supplier item not found.' }),
   );

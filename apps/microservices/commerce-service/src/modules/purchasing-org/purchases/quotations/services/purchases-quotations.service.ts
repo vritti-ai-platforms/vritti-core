@@ -36,7 +36,7 @@ export class PurchasesQuotationsService {
     private readonly purchasingRulesService: PurchasingRulesService,
   ) {}
 
-  // Requests a quotation from a supplier extended to the purchase's purchasing organization: a draft the purchasing
+  // Requests a quotation from a supplier enrolled in the purchase's purchasing organization: a draft the purchasing
   // organization owns, linked to the purchase, with one line per purchase item still to allocate at a site where the
   // supplier is orderable, in the supplier's unit for it there — its site item's, else its supplier item's, else the
   // item's primary unit — in the currency of the supplier's purchasing-org terms; items a site's rules buy only from

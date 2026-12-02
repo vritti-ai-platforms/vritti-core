@@ -1,11 +1,18 @@
 import { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
-import { CreateOrgSupplierLegalEntityDto } from '@commerce/supplier-legal-entities/dto/request/create-org-supplier-legal-entity.dto';
-import { CreatedSupplierLegalEntityResponseDto } from '@commerce/supplier-legal-entities/dto/response/created-supplier-legal-entity-response.dto';
-import { OrgSupplierLegalEntityTableResponseDto } from '@commerce/supplier-legal-entities/dto/response/org-supplier-legal-entity-table-response.dto';
-import { CreateOrgSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-org-supplier-purchasing-org.dto';
-import { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
-import { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
+import { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
+import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
+import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
+import { SetSupplierLeEnrollmentPostingBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-posting-blocked.dto';
+import { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
+import { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
+import { OrgSupplierLeEnrollmentTableResponseDto } from '@commerce/supplier-le-enrollments/dto/response/org-supplier-le-enrollment-table-response.dto';
+import { CreateOrgSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-org-supplier-po-enrollment.dto';
+import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
+import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
@@ -28,6 +35,11 @@ import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 const supplierParam = ApiParam({ name: 'id', description: 'Supplier ID' });
+const purchasingOrganizationParam = ApiParam({
+  name: 'purchasingOrganizationId',
+  description: 'Purchasing organization ID',
+});
+const legalEntityParam = ApiParam({ name: 'legalEntityId', description: 'Legal entity ID' });
 const itemParam = ApiParam({ name: 'itemId', description: 'Supplier item ID' });
 const notFound = ApiResponse({ status: 404, description: 'Supplier not found.' });
 
@@ -44,38 +56,38 @@ export function ApiCreateOrgSupplier() {
   );
 }
 
-export function ApiCreateOrgSupplierPurchasingOrg() {
+export function ApiCreateOrgSupplierPoEnrollment() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Extend a supplier to a purchasing organization',
+      summary: 'Enroll a supplier in a purchasing organization',
       description:
         "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
     }),
     supplierParam,
-    ApiBody({ type: CreateOrgSupplierPurchasingOrgDto }),
-    ApiResponse({ status: 201, type: CreatedSupplierPurchasingOrgResponseDto }),
+    ApiBody({ type: CreateOrgSupplierPoEnrollmentDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierPoEnrollmentResponseDto }),
     ApiResponse({ status: 400, description: 'The purchasing organization is inactive, or a term is invalid.' }),
     ApiResponse({ status: 404, description: 'The supplier or purchasing organization was not found.' }),
-    ApiResponse({ status: 409, description: 'The supplier is already extended to the purchasing organization.' }),
+    ApiResponse({ status: 409, description: 'The supplier is already enrolled in the purchasing organization.' }),
   );
 }
 
-export function ApiCreateOrgSupplierLegalEntity() {
+export function ApiCreateOrgSupplierLeEnrollment() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Extend a supplier to a legal entity',
+      summary: 'Enroll a supplier in a legal entity',
       description:
         "The organization adds the supplier's invoice and payment data in a legal entity it names — default payment term for invoices without a purchase order, payment method, pay-to account and blocks. The legal entity keeps them from then on.",
     }),
     supplierParam,
-    ApiBody({ type: CreateOrgSupplierLegalEntityDto }),
-    ApiResponse({ status: 201, type: CreatedSupplierLegalEntityResponseDto }),
+    ApiBody({ type: CreateOrgSupplierLeEnrollmentDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierLeEnrollmentResponseDto }),
     ApiResponse({
       status: 400,
       description: 'The legal entity is inactive, or the payment term or account is unusable.',
     }),
     ApiResponse({ status: 404, description: 'The supplier or legal entity was not found.' }),
-    ApiResponse({ status: 409, description: 'The supplier is already extended to the legal entity.' }),
+    ApiResponse({ status: 409, description: 'The supplier is already enrolled in the legal entity.' }),
   );
 }
 
@@ -107,6 +119,108 @@ export function ApiUpdateOrgSupplierItem() {
     ApiBody({ type: UpdateSupplierItemDto }),
     ApiResponse({ status: 200, type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Supplier item not found.' }),
+  );
+}
+
+export function ApiUpdateOrgSupplierPoEnrollment() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Update a supplier's buying terms in a purchasing organization",
+      description:
+        'The organization replaces the buying terms of a supplier enrolled in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts.',
+    }),
+    supplierParam,
+    purchasingOrganizationParam,
+    ApiBody({ type: UpdateSupplierPoEnrollmentDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'A term is invalid.' }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
+  );
+}
+
+export function ApiSetOrgSupplierPoEnrollmentActive() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Activate or deactivate a supplier in a purchasing organization' }),
+    supplierParam,
+    purchasingOrganizationParam,
+    ApiBody({ type: SetSupplierPoEnrollmentActiveDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
+  );
+}
+
+export function ApiSetOrgSupplierPoEnrollmentPurchasingBlocked() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Block or unblock buying from a supplier in a purchasing organization',
+      description:
+        "Sets the purchasing organization's own block; buying stays blocked while the organization blocks it centrally.",
+    }),
+    supplierParam,
+    purchasingOrganizationParam,
+    ApiBody({ type: SetSupplierPoEnrollmentBlockedDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
+  );
+}
+
+export function ApiUpdateOrgSupplierLeEnrollment() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Update a supplier's data in a legal entity",
+      description:
+        'The organization changes the default payment term, preferred payment method and preferred bank account of a supplier enrolled in a legal entity it names.',
+    }),
+    supplierParam,
+    legalEntityParam,
+    ApiBody({ type: UpdateSupplierLeEnrollmentDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'The payment term is unusable, or the bank account and payment method do not fit together.',
+    }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the legal entity.' }),
+  );
+}
+
+export function ApiSetOrgSupplierLeEnrollmentActive() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Activate or deactivate a supplier in a legal entity' }),
+    supplierParam,
+    legalEntityParam,
+    ApiBody({ type: SetSupplierLeEnrollmentActiveDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the legal entity.' }),
+  );
+}
+
+export function ApiSetOrgSupplierLeEnrollmentPostingBlocked() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Block or unblock posting a supplier's invoices in a legal entity",
+      description:
+        "Sets the legal entity's own block; posting stays blocked while the organization blocks it centrally.",
+    }),
+    supplierParam,
+    legalEntityParam,
+    ApiBody({ type: SetSupplierLeEnrollmentPostingBlockedDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the legal entity.' }),
+  );
+}
+
+export function ApiSetOrgSupplierLeEnrollmentPaymentBlocked() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Block or unblock payments to a supplier in a legal entity',
+      description:
+        "Sets the legal entity's own payment block; payments stay blocked while the organization blocks posting centrally.",
+    }),
+    supplierParam,
+    legalEntityParam,
+    ApiBody({ type: SetSupplierLeEnrollmentPaymentBlockedDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the legal entity.' }),
   );
 }
 
@@ -174,7 +288,7 @@ export function ApiFindOrgSupplierById() {
     ApiOperation({
       summary: 'Get a supplier of the organization',
       description:
-        'With its party, registrations, licenses and how many purchasing orgs and legal entities it is extended to.',
+        'With its party, registrations, licenses and how many purchasing orgs and legal entities it is enrolled in.',
     }),
     supplierParam,
     ApiResponse({ status: 200, type: SupplierResponseDto }),
@@ -207,27 +321,27 @@ export function ApiFindOrgSupplierItemsTable() {
   );
 }
 
-export function ApiFindOrgSupplierPurchasingOrgsTable() {
+export function ApiFindOrgSupplierPoEnrollmentsTable() {
   return applyDecorators(
     ApiOperation({
-      summary: 'List the purchasing orgs a supplier is extended to',
+      summary: 'List the purchasing orgs a supplier is enrolled in',
       description:
         "The supplier's buying terms in each purchasing organization of the org — currency, payment term, purchase type, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
     }),
     supplierParam,
-    ApiResponse({ status: 200, type: SupplierPurchasingOrgTableResponseDto }),
+    ApiResponse({ status: 200, type: SupplierPoEnrollmentTableResponseDto }),
   );
 }
 
-export function ApiFindOrgSupplierLegalEntitiesTable() {
+export function ApiFindOrgSupplierLeEnrollmentsTable() {
   return applyDecorators(
     ApiOperation({
-      summary: 'List the legal entities a supplier is extended to',
+      summary: 'List the legal entities a supplier is enrolled in',
       description:
         "The supplier's invoice and payment data in each legal entity of the org — default payment term, payment method, pay-to account and blocks — with each legal entity's name. Server-stored table state.",
     }),
     supplierParam,
-    ApiResponse({ status: 200, type: OrgSupplierLegalEntityTableResponseDto }),
+    ApiResponse({ status: 200, type: OrgSupplierLeEnrollmentTableResponseDto }),
   );
 }
 

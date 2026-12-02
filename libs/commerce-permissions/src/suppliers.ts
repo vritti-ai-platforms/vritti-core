@@ -29,20 +29,25 @@ export const ORG_SUPPLIERS = {
     edit: 'org.suppliers.items.edit',
     delete: 'org.suppliers.items.delete',
   },
-  // Extends the supplier to a purchasing organization with its buying terms there; each purchasing org then keeps them
-  purchasingOrgs: {
-    add: 'org.suppliers.purchasing-orgs.add',
+  poEnrollments: {
+    add: 'org.suppliers.po-enrollments.add',
+    edit: 'org.suppliers.po-enrollments.edit',
+    toggle: 'org.suppliers.po-enrollments.toggle',
+    purchasingBlock: 'org.suppliers.po-enrollments.purchasing-block',
   },
-  // Extends the supplier to a legal entity with its invoice and payment data there; each legal entity then keeps them
-  legalEntities: {
-    add: 'org.suppliers.legal-entities.add',
+  leEnrollments: {
+    add: 'org.suppliers.le-enrollments.add',
+    edit: 'org.suppliers.le-enrollments.edit',
+    toggle: 'org.suppliers.le-enrollments.toggle',
+    postingBlock: 'org.suppliers.le-enrollments.posting-block',
+    paymentBlock: 'org.suppliers.le-enrollments.payment-block',
   },
 } as const;
 
 export const PO_SUPPLIERS = {
   featureCode: 'suppliers',
   view: 'purchasing-org.suppliers.view',
-  // Extends a supplier to the purchasing organization with its buying terms
+  // Enrolls a supplier in the purchasing organization with its buying terms
   add: 'purchasing-org.suppliers.add',
   edit: 'purchasing-org.suppliers.edit',
   delete: 'purchasing-org.suppliers.delete',

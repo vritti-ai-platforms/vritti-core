@@ -1,10 +1,10 @@
-import { CreateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/create-supplier-purchasing-org.dto';
-import { SetSupplierPurchasingOrgActiveDto } from '@commerce/supplier-purchasing-orgs/dto/request/set-supplier-purchasing-org-active.dto';
-import { SetSupplierPurchasingOrgBlockedDto } from '@commerce/supplier-purchasing-orgs/dto/request/set-supplier-purchasing-org-blocked.dto';
-import { UpdateSupplierPurchasingOrgDto } from '@commerce/supplier-purchasing-orgs/dto/request/update-supplier-purchasing-org.dto';
-import { CreatedSupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/created-supplier-purchasing-org-response.dto';
-import { SupplierPurchasingOrgResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-response.dto';
-import { SupplierPurchasingOrgTableResponseDto } from '@commerce/supplier-purchasing-orgs/dto/response/supplier-purchasing-org-table-response.dto';
+import { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
+import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
+import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
+import { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
+import { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -14,18 +14,18 @@ const supplierParam = ApiParam({ name: 'id', description: 'Supplier ID' });
 export function ApiCreatePoSupplier() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Extend a supplier to the purchasing organization',
+      summary: 'Enroll a supplier in the purchasing organization',
       description:
         "Gives one of the organization's suppliers buying terms in the session purchasing organization: order currencies, payment term, purchase type, approval, quality check, tolerances, order contacts, Incoterms, minimum order value and confirmation. Amounts are in the order currency. Every site of the purchasing organization can then buy from it on these terms.",
     }),
-    ApiBody({ type: CreateSupplierPurchasingOrgDto }),
-    ApiResponse({ status: 201, type: CreatedSupplierPurchasingOrgResponseDto }),
+    ApiBody({ type: CreateSupplierPoEnrollmentDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierPoEnrollmentResponseDto }),
     ApiResponse({
       status: 400,
       description: 'A pick, currency or amount is invalid, or the purchase type is not available.',
     }),
     ApiResponse({ status: 404, description: 'Supplier not found.' }),
-    ApiResponse({ status: 409, description: 'The supplier is already extended to the purchasing organization.' }),
+    ApiResponse({ status: 409, description: 'The supplier is already enrolled in the purchasing organization.' }),
   );
 }
 
@@ -36,10 +36,10 @@ export function ApiUpdatePoSupplier() {
       description: 'Every field is sent; amounts are in the order currency.',
     }),
     supplierParam,
-    ApiBody({ type: UpdateSupplierPurchasingOrgDto }),
+    ApiBody({ type: UpdateSupplierPoEnrollmentDto }),
     ApiResponse({ status: 200, type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'A pick, currency or amount is invalid.' }),
-    ApiResponse({ status: 404, description: 'The supplier is not extended to the purchasing organization.' }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
   );
 }
 
@@ -50,9 +50,9 @@ export function ApiSetPoSupplierPurchasingBlocked() {
       description: 'A blocked supplier cannot be allocated or ordered from at any site of the purchasing organization.',
     }),
     supplierParam,
-    ApiBody({ type: SetSupplierPurchasingOrgBlockedDto }),
+    ApiBody({ type: SetSupplierPoEnrollmentBlockedDto }),
     ApiResponse({ status: 200, type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'The supplier is not extended to the purchasing organization.' }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
   );
 }
 
@@ -60,9 +60,9 @@ export function ApiSetPoSupplierActive() {
   return applyDecorators(
     ApiOperation({ summary: 'Activate or deactivate a supplier in the purchasing organization' }),
     supplierParam,
-    ApiBody({ type: SetSupplierPurchasingOrgActiveDto }),
+    ApiBody({ type: SetSupplierPoEnrollmentActiveDto }),
     ApiResponse({ status: 200, type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'The supplier is not extended to the purchasing organization.' }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
   );
 }
 
@@ -73,19 +73,19 @@ export function ApiFindPoSupplierById() {
       description: 'Includes the approver names.',
     }),
     supplierParam,
-    ApiResponse({ status: 200, type: SupplierPurchasingOrgResponseDto }),
-    ApiResponse({ status: 404, description: 'The supplier is not extended to the purchasing organization.' }),
+    ApiResponse({ status: 200, type: SupplierPoEnrollmentResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
   );
 }
 
 export function ApiFindForTablePoSuppliers() {
   return applyDecorators(
     ApiOperation({
-      summary: 'List the suppliers extended to the purchasing organization',
+      summary: 'List the suppliers enrolled in the purchasing organization',
       description:
         "Returns a page of the purchasing organization's suppliers with their terms, using the user's saved table state.",
     }),
-    ApiResponse({ status: 200, type: SupplierPurchasingOrgTableResponseDto }),
+    ApiResponse({ status: 200, type: SupplierPoEnrollmentTableResponseDto }),
   );
 }
 
@@ -97,7 +97,7 @@ export function ApiDeletePoSupplier() {
     }),
     supplierParam,
     ApiResponse({ status: 200, type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: 'The supplier is not extended to the purchasing organization.' }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
     ApiResponse({ status: 409, description: 'Purchase orders or prices still name the supplier.' }),
   );
 }
