@@ -11,6 +11,7 @@ import type { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/r
 import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
+import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -45,11 +46,12 @@ export class PurchaseOrdersService {
     private readonly purchaseOrdersRepository: PurchaseOrdersDomainRepository,
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly purchaseProgressService: PurchaseProgressService,
+    private readonly purchasingGroupsService: PurchasingGroupsDomainService,
   ) {}
 
-  // Creates a draft PO, without a purchasing group, at a site the supplier may be purchased from, in the purchasing
-  // organization whose terms the supplier is bought on there, in one of the currencies of those terms and on their
-  // payment term; refused while the supplier already has such a draft there in that currency
+  // Creates a draft PO, for the organization's default purchasing group, at a site the supplier may be purchased from, in
+  // the purchasing organization whose terms the supplier is bought on there, in one of the currencies of those terms and
+  // on their payment term; refused while the supplier already has such a draft there in that currency
   async create(dto: CreatePurchaseOrderDto, site: PurchaseOrderSite): Promise<CreateResponseDto<PurchaseOrderDto>> {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
     const scope = site.legalEntityId ? { legalEntityId: site.legalEntityId } : {};
@@ -57,11 +59,12 @@ export class PurchaseOrdersService {
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId, scope);
     const currencyCode = dto.currencyCode ?? terms.currencyCode;
     this.assertTradesIn(terms.currencyCodes, currencyCode);
+    const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
     this.purchaseOrdersService.assertNoOtherDraft(
       await this.purchaseOrdersRepository.findOpenDraft({
         siteId: terms.siteId,
         supplierId: supplier.id,
-        purchasingGroupId: null,
+        purchasingGroupId: defaultGroup.id,
         currencyCode,
       }),
     );
@@ -70,6 +73,7 @@ export class PurchaseOrdersService {
     return this.purchaseOrdersService.create(dto, {
       ...site,
       purchasingOrganizationId: terms.purchasingOrganizationId,
+      purchasingGroupId: defaultGroup.id,
       currencyCode,
       paymentTermId: terms.paymentTermId,
       enrollment: terms,
@@ -79,7 +83,7 @@ export class PurchaseOrdersService {
   // Confirms or cancels a PO and tells the purchases its lines are scheduled for, in one transaction; what a cancelled
   // PO held of their allocations is ready to order again. Sending goes through the approval service
   async updateStatus(dto: UpdatePurchaseOrderStatusDto): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const notifiesPurchases = po.purchases.length > 0;
     const lines = notifiesPurchases ? await this.itemsService.findRowsByPurchaseOrderIds([po.id]) : [];
     return this.database.runInTransaction(async () => {
@@ -91,7 +95,7 @@ export class PurchaseOrdersService {
 
   // Sets a PO's tax date and moves every line that follows it in the same transaction
   async updateTaxDate(dto: UpdatePurchaseOrderTaxDateDto): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const movedCount = await this.database.runInTransaction(async () => {
       await this.purchaseOrdersService.updateTaxDate(po, dto.taxDate);
       return this.itemsService.followPoTaxDate(po.id, dto.taxDate);
@@ -106,7 +110,7 @@ export class PurchaseOrdersService {
   // supplier's terms in force at the site; refused while that supplier already has a draft there for the PO's purchasing
   // group in the PO's currency
   async changeSupplier(dto: ChangePurchaseOrderSupplierDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     if (await this.scheduleLinesService.hasAllocationLines(po.id)) {
       throw new ConflictException({
         label: 'Cannot Change Supplier',
@@ -144,7 +148,7 @@ export class PurchaseOrdersService {
 
   // Sets the rate from another of the supplier's currencies into the PO currency and converts its lines in it again
   async setConversionRate(dto: SetPurchaseOrderConversionRateDto): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
       po.supplierId,
       po.siteId,
@@ -170,14 +174,14 @@ export class PurchaseOrdersService {
     dto: ChangePurchaseOrderExchangeRateDto,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     return this.purchaseOrdersService.changeExchangeRate(po, dto.exchangeRate, leCurrencyCode);
   }
 
   // Marks a confirmed PO delivery completed: its lines and schedule lines cancel what they still had to receive, its
   // statuses follow and the purchases it is scheduled for are told, in one transaction
   async completeDelivery(id: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     this.purchaseOrdersService.assertDeliveryCompletable(po);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     const cancelledLines = await this.database.runInTransaction(async () => {
@@ -221,7 +225,7 @@ export class PurchaseOrdersService {
   // Deletes a draft PO; what it held of purchases' allocations is ready to order again and the purchases are told, in one
   // transaction
   async delete(id: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     return this.database.runInTransaction(async () => {
       const result = await this.purchaseOrdersService.delete(po);
       await this.purchaseProgressService.notifyPurchases(po.purchases.map((purchase) => purchase.id));

@@ -301,7 +301,8 @@ export class PurchasesReceiveWithInvoicesService {
   // Checks an invoice and plans what it drafts: the supplier is purchasable at the site, a foreign invoice has a rate,
   // every location is the site's, every line receives a released direct purchase allocation of the supplier on an open
   // purchase or a confirmed PO line of its orders invoiced with the goods in the invoice's currency, lot-tracked items
-  // carry a batch, and the allocations are ordered on one confirmed PO in the invoice's currency at its prices
+  // carry a batch, and the allocations are ordered on one confirmed PO per purchasing group in the invoice's currency at its
+  // prices
   private async planReceiveWithInvoice(
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
@@ -334,22 +335,20 @@ export class PurchasesReceiveWithInvoicesService {
         unitPrice: planned[0].line.unitPrice,
       };
     });
+    const directsByGroup = _.groupBy(directLines, (line) => line.allocation.purchasingGroupId);
     return {
       siteId: site.siteId,
       supplierId: dto.supplierId,
-      direct:
-        directLines.length > 0
-          ? {
-              siteId: site.siteId,
-              purchasingOrganizationId: terms.purchasingOrganizationId,
-              purchasingGroupId: null,
-              supplierId: dto.supplierId,
-              currencyCode: dto.currencyCode,
-              exchangeRate,
-              orderDate: this.orderingService.dateOf(dto.receivedDate),
-              lines: directLines,
-            }
-          : null,
+      directs: _.sortBy(Object.keys(directsByGroup)).map((purchasingGroupId) => ({
+        siteId: site.siteId,
+        purchasingOrganizationId: terms.purchasingOrganizationId,
+        purchasingGroupId,
+        supplierId: dto.supplierId,
+        currencyCode: dto.currencyCode,
+        exchangeRate,
+        orderDate: this.orderingService.dateOf(dto.receivedDate),
+        lines: directsByGroup[purchasingGroupId],
+      })),
       lines,
     };
   }

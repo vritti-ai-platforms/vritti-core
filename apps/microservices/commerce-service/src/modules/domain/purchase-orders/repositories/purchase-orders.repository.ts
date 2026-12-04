@@ -1,20 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  getColumns,
-  inArray,
-  isNull,
-  notExists,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, exists, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  callerWritesGroupSql,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
   goodsReceipts,
@@ -63,12 +53,13 @@ export type PurchaseOrderRow = PurchaseOrder & {
   itemCount: number;
   hasPostedGoodsReceipt: boolean;
   latestExpectedDeliveryDate: string | null;
+  isCallersGroup: boolean;
 };
 
 export interface OpenDraftKey {
   siteId: string;
   supplierId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   currencyCode: string;
 }
 
@@ -266,8 +257,8 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return rows.map((row) => row.id);
   }
 
-  // Selects a PO with its supplier name, the purchases its lines are scheduled for, line count, posted-receipt lock and
-  // its latest line delivery date
+  // Selects a PO with its supplier name, the purchases its lines are scheduled for, line count, posted-receipt lock, its
+  // latest line delivery date and whether its purchasing group is one the caller acts for
   private selection() {
     const postedGoodsReceiptItem = this.db
       .select({ id: goodsReceiptItems.id })
@@ -291,6 +282,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
       itemCount: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id)),
       hasPostedGoodsReceipt: sql<boolean>`${exists(postedGoodsReceiptItem)}`,
       latestExpectedDeliveryDate: sql<string | null>`(${latestExpectedDeliveryDate})`,
+      isCallersGroup: callerWritesGroupSql(purchaseOrders.purchasingGroupId),
     };
   }
 
@@ -321,14 +313,12 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     };
   }
 
-  // Matches the supplier's open draft PO at a site for a purchasing group (none matching none) in a currency
+  // Matches the supplier's open draft PO at a site for a purchasing group in a currency
   private openDraftOf(key: OpenDraftKey): SQL | undefined {
     return and(
       eq(purchaseOrders.siteId, key.siteId),
       eq(purchaseOrders.supplierId, key.supplierId),
-      key.purchasingGroupId === null
-        ? isNull(purchaseOrders.purchasingGroupId)
-        : eq(purchaseOrders.purchasingGroupId, key.purchasingGroupId),
+      eq(purchaseOrders.purchasingGroupId, key.purchasingGroupId),
       eq(purchaseOrders.currencyCode, key.currencyCode),
       eq(purchaseOrders.status, PurchaseOrderStatusValues.DRAFT),
     );

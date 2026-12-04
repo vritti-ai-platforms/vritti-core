@@ -6,7 +6,6 @@ import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
-import { ChangePurchasePurchasingGroupDto } from '@commerce/purchases/dto/request/change-purchase-purchasing-group.dto';
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
@@ -85,7 +84,6 @@ import {
   ApiCancel,
   ApiChangeMinQuotations,
   ApiChangeNotes,
-  ApiChangePurchasingGroup,
   ApiClose,
   ApiCreate,
   ApiCreateAllocation,
@@ -254,18 +252,6 @@ export class PoPurchasesGatewayController {
     return this.service.changeNotes(id, dto);
   }
 
-  // Moves an open purchase to another of the caller's purchasing groups, or to none
-  @Patch(':id/purchasing-group')
-  @RequirePermission(PO_PURCHASES.edit)
-  @ApiChangePurchasingGroup()
-  changePurchasingGroup(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: ChangePurchasePurchasingGroupDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/po/purchases/${id}/purchasing-group`);
-    return this.service.changePurchasingGroup(id, dto);
-  }
-
   // Requires quotations on a purchase none of whose items is released yet
   @Post(':id/quotations/enable')
   @RequirePermission(PO_PURCHASES.edit)
@@ -394,7 +380,7 @@ export class PoPurchasesGatewayController {
     return this.service.setItemSupplierItemsRequired(id, siteId, dto);
   }
 
-  // Sets the purchasing group that buys an item for one of the purchasing organization's sites, or clears it
+  // Sets the purchasing group that buys an item for one of the purchasing organization's sites
   @Patch('settings/items/:id/sites/:siteId/purchasing-group')
   @RequirePermission(PO_PURCHASES.settings.edit)
   @ApiSetItemPurchasingGroup()
@@ -406,7 +392,7 @@ export class PoPurchasesGatewayController {
     return this.service.setItemPurchasingGroup(id, siteId, dto);
   }
 
-  // Sets one purchasing group on an item at every site of the purchasing organization that carries it, or clears it
+  // Sets one purchasing group on an item at every site of the purchasing organization that carries it
   @Patch('settings/items/:id/purchasing-group')
   @RequirePermission(PO_PURCHASES.settings.edit)
   @ApiSetItemPurchasingGroupOnAllSites()

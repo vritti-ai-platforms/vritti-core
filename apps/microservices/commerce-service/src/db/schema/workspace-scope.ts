@@ -179,11 +179,11 @@ const legalEntityWriteSql = (table?: string) => {
   end`;
 };
 
-// The caller may work on the row's purchasing group: the row has none, the caller is limited to no groups, or the row's
-// group is one of theirs
+// The caller may work on the row's purchasing group: the caller is limited to no groups, or the row's group is one of
+// theirs
 const purchasingGroupAllowedSql = (table?: string) => {
   const { purchasingGroup } = columnNames(table);
-  return `(${purchasingGroup} is null or ${PURCHASING_GROUP_IDS} is null or ${purchasingGroup} = any(${PURCHASING_GROUP_IDS}))`;
+  return `(${PURCHASING_GROUP_IDS} is null or ${purchasingGroup} = any(${PURCHASING_GROUP_IDS}))`;
 };
 
 type PurchasingOrgRowOptions = { siteRows?: boolean; purchasingGroups?: boolean };
@@ -191,17 +191,16 @@ type PurchasingOrgRowOptions = { siteRows?: boolean; purchasingGroups?: boolean 
 // Purchasing-org reach, for a table with purchasing_organization_id: the purchasing org reads its own rows, a site or an
 // LE the rows of the purchasing orgs serving it, a site group and the org every row. With `siteRows`, a row may also
 // name a site it overrides the purchasing org's row for: a site reads the purchasing org's rows and its own overrides,
-// never another site's. With `purchasingGroups`, the purchasing org reads only rows of the caller's groups.
+// never another site's. Every buyer of the purchasing org reads every group's rows; `purchasingGroups` limits writes.
 const purchasingOrgReadSql =
   (options: PurchasingOrgRowOptions = {}) =>
   (table?: string) => {
     const { site, purchasingOrg } = columnNames(table);
     const forSite = options.siteRows ? ` and (${site} is null or ${site} = ${SITE_GUC})` : '';
-    const forGroup = options.purchasingGroups ? ` and ${purchasingGroupAllowedSql(table)}` : '';
     return `
   case
     when ${SITE_GUC} is not null then ${purchasingOrg} = any(${READ_PURCHASING_ORG_IDS})${forSite}
-    when ${PURCHASING_ORG_GUC} is not null then ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forGroup}
+    when ${PURCHASING_ORG_GUC} is not null then ${purchasingOrg} = ${PURCHASING_ORG_GUC}
     when ${SITE_GROUP_GUC} is not null then true
     when ${LE_GUC} is not null then ${purchasingOrg} = any(${READ_PURCHASING_ORG_IDS})
     when ${ORG_GUC} is not null then true
@@ -331,6 +330,11 @@ export const currentLegalEntityId = () => sql.raw(LE_GUC);
 // The request's purchasing organization as a SQL value, NULL outside a purchasing-org workspace
 export const currentPurchasingOrgId = () => sql.raw(PURCHASING_ORG_GUC);
 
+// Whether the caller may act on a row of the purchasing group — the same test the purchasing-group write policies use:
+// outside a purchasing org always, inside it when they are limited to no groups or the group is one of theirs
+export const callerWritesGroupSql = (purchasingGroupId: AnyPgColumn) =>
+  sql<boolean>`coalesce(${sql.raw(PURCHASING_ORG_GUC)} is null or ${sql.raw(PURCHASING_GROUP_IDS)} is null or ${purchasingGroupId} = any(${sql.raw(PURCHASING_GROUP_IDS)}), false)`;
+
 // The purchasing organizations a site or LE workspace reads, as a uuid[] (a site's standard one first)
 export const readPurchasingOrgIds = () => sql.raw(READ_PURCHASING_ORG_IDS);
 
@@ -388,7 +392,6 @@ const OWNER_WRITE_TESTS = {
   siteDocumentWithPurchasingOrgGrouped: siteDocumentWithPurchasingOrgWriteSql({ purchasingGroups: true }),
   legalEntityWritesSites: legalEntityWritesSitesSql,
   purchasingOrg: purchasingOrgWriteSql(),
-  purchasingOrgGrouped: purchasingOrgWriteSql({ purchasingGroups: true }),
 } as const;
 
 type SiteInsertLink<TLink extends PgTable> = {
@@ -419,6 +422,9 @@ const notFlaggedAtThisSiteSql = ({ flag, item }: SiteFlag) => {
     where ${site} = ${SITE_GUC} and f.${flag.name}${forItem})`;
 };
 
+// For a table scoped through an owner ancestor (scopeFromOwnerPolicies): it reads whatever its parent chain reaches and
+// writes only under an owner the workspace owns. With `purchasingGroups`, its own purchasing_group_id limits writes in a
+// purchasing org to the caller's groups; with `parentPurchasingGroups`, its direct parent's does
 export const scopeFromOwnerPolicies = <
   const TTables extends readonly PgTable[],
   TLink extends PgTable = PgTable,
@@ -428,6 +434,8 @@ export const scopeFromOwnerPolicies = <
   through?: ScopeHops<TTables>;
   ownerIs?: keyof typeof OWNER_WRITE_TESTS;
   siteInsertsThrough?: SiteInsertLink<TLink>;
+  purchasingGroups?: boolean;
+  parentPurchasingGroups?: boolean;
 }) => {
   const fk = options.fk.name;
   const owner = qualifiedName(options.owner);
@@ -445,11 +453,13 @@ export const scopeFromOwnerPolicies = <
     })
     .join('');
 
+  const forGroup = options.purchasingGroups ? ` and (${purchasingOrgSiteDocumentGroupSql()})` : '';
+  const forParentGroup = options.parentPurchasingGroups ? ` and (${purchasingOrgSiteDocumentGroupSql(alias(0))})` : '';
   const reachable = sql.raw(`exists (select 1 from ${from} where ${match})`);
   const ownership = options.ownerIs
     ? orFalse(OWNER_WRITE_TESTS[options.ownerIs]('o'))
     : ownedSqlFor(options.owner, 'o');
-  const ownedTest = `exists (select 1 from ${from}${joins} where ${match} and ${ownership})`;
+  const ownedTest = `exists (select 1 from ${from}${joins} where ${match} and ${ownership}${forParentGroup})${forGroup}`;
   const owned = sql.raw(ownedTest);
   const insertable = options.siteInsertsThrough
     ? sql.raw(anyOf(ownedTest, linkedAtThisSiteSql(options.fk, options.siteInsertsThrough)))
@@ -626,7 +636,7 @@ const siteDocumentWriteTest = (options?: {
 // `legalEntityWritesOnly`, only the LE writes its sites' rows and each site only reads its own. With
 // `purchasingOrgWrites`, the document also carries purchasing_organization_id: the purchasing org writes those of its
 // sites raised in it; with `purchasingGroups` as well, the document carries purchasing_group_id and the purchasing org
-// reads and writes only the caller's groups. With `purchasingOrgWritesOnly`, the document carries
+// reads every group's but writes only the caller's groups. With `purchasingOrgWritesOnly`, the document carries
 // purchasing_organization_id and only that purchasing org writes it, for its sites; sites and LEs only read. With
 // `purchasingOrgUpdates`, a purchasing org also updates the rows of its sites (never inserts or deletes them).
 export const siteDocumentPolicies = (options?: {
@@ -638,8 +648,7 @@ export const siteDocumentPolicies = (options?: {
   purchasingOrgUpdates?: boolean;
   purchasingGroups?: boolean;
 }) => {
-  const reach = options?.legalEntityRows ? siteDocumentWithLegalEntityRowsReadSql() : siteDocumentReadSql();
-  const read = orFalse(options?.purchasingGroups ? `(${reach}) and (${purchasingOrgSiteDocumentGroupSql()})` : reach);
+  const read = orFalse(options?.legalEntityRows ? siteDocumentWithLegalEntityRowsReadSql() : siteDocumentReadSql());
   const write = sql.raw(orFalse(siteDocumentWriteTest(options)()));
   const update = options?.purchasingOrgUpdates
     ? sql.raw(orFalse(anyOf(siteDocumentWriteTest(options)(), purchasingOrgSiteRowsUpdateSql())))

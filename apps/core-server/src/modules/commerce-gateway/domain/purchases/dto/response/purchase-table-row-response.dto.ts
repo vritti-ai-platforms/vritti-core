@@ -54,13 +54,6 @@ export class PurchaseTableRowResponseDto {
   })
   summary: PurchaseSummary | null;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) that handles the purchase; null for none',
-    type: String,
-    nullable: true,
-  })
-  purchasingGroupId: string | null;
-
   @ApiProperty({ description: 'Number of items' })
   itemCount: number;
 

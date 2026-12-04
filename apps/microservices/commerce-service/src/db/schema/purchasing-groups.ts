@@ -22,6 +22,7 @@ export const purchasingGroups = commerceSchema.table(
     name: varchar('name', { length: 255 }).notNull(),
     email: varchar('email', { length: 255 }),
     phone: varchar('phone', { length: 50 }),
+    isDefault: boolean('is_default').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -31,6 +32,7 @@ export const purchasingGroups = commerceSchema.table(
   },
   (table) => [
     uniqueIndex('uq_purchasing_groups_org_code').on(table.organizationId, table.code),
+    uniqueIndex('uq_purchasing_groups_org_default').on(table.organizationId).where(sql`${table.isDefault}`),
     codeCheck('purchasing_groups_code_chk', table.code),
     index('idx_purchasing_groups_org').on(table.organizationId),
     orgIsolationPolicy(),

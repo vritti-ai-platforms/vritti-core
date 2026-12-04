@@ -4,6 +4,7 @@ import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
+import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -33,6 +34,7 @@ function setup(
     purchaseType?: string;
     otherPrimaryQty?: string;
     hasLegalEntityRecord?: boolean;
+    otherDesk?: boolean;
   } = {},
 ) {
   const allocationsRepository = {
@@ -92,6 +94,7 @@ function setup(
         primaryUomSymbol: 'tab',
         primaryQty: 95,
         releasedAt: options.releasedAt ?? null,
+        isCallersGroup: !options.otherDesk,
       }),
     } as unknown as PurchaseItemsDomainRepository,
     new PurchaseItemAllocationsDomainService(allocationsRepositoryWithGuards),
@@ -112,6 +115,7 @@ function setup(
     Object.assign(Object.create(InventoryItemSitesDomainRepository.prototype), {
       countAtSite: jest.fn().mockResolvedValue({ requested: 1, carried: 1, blocked: options.itemBlocked ? 1 : 0 }),
     }) as InventoryItemSitesDomainRepository,
+    { assertCallersGroup: PurchaseItemsDomainService.prototype.assertCallersGroup } as PurchaseItemsDomainService,
   );
   return { service, allocationsRepository, findPurchasingSnapshot, assertSourced };
 }
@@ -190,6 +194,16 @@ describe('PurchasesAllocationsService', () => {
     const { service, allocationsRepository } = setup({ purchaseType: 'DIRECT_PURCHASE' });
     await service.create({ ...dto, unitPrice: undefined }, sites);
     expect(allocationsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null }));
+  });
+
+  it("refuses allocating or removing for another desk's item", async () => {
+    const { service, allocationsRepository } = setup({ otherDesk: true });
+    await expect(service.create(dto, sites)).rejects.toMatchObject({
+      status: 403,
+      response: expect.objectContaining({ label: 'Another Desk’s Items' }),
+    });
+    await expect(service.delete('pur-1', 'alloc-1', sites)).rejects.toMatchObject({ status: 403 });
+    expect(allocationsRepository.delete).not.toHaveBeenCalled();
   });
 
   it('refuses allocating or removing once the item is released', async () => {

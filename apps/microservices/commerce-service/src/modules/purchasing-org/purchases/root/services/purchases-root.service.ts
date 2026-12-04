@@ -8,7 +8,6 @@ import { PurchaseProgressDto } from '@domain/purchases/dto/entity/purchase-progr
 import type { CancelPurchaseDto } from '@domain/purchases/dto/request/cancel-purchase.dto';
 import type { ChangePurchaseMinQuotationsDto } from '@domain/purchases/dto/request/change-purchase-min-quotations.dto';
 import type { ChangePurchaseNotesDto } from '@domain/purchases/dto/request/change-purchase-notes.dto';
-import type { ChangePurchasePurchasingGroupDto } from '@domain/purchases/dto/request/change-purchase-purchasing-group.dto';
 import type { ClosePurchaseDto } from '@domain/purchases/dto/request/close-purchase.dto';
 import type { CreatePurchaseDto } from '@domain/purchases/dto/request/create-purchase.dto';
 import type { DisablePurchaseQuotationsDto } from '@domain/purchases/dto/request/disable-purchase-quotations.dto';
@@ -44,15 +43,11 @@ export class PurchasesService {
     private readonly purchaseQuotationsService: PurchasesQuotationsService,
   ) {}
 
-  // Opens a purchase in the request's purchasing organization for one of the caller's purchasing groups; its items, each
-  // for a site of it, can be quoted and allocated as soon as they are added
-  async create(
-    dto: CreatePurchaseDto,
-    headers: NatsHeaders,
-  ): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
-    this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
+  // Opens a purchase in the request's purchasing organization; its items, each for a site of it and bought by that
+  // site's purchasing group for the item, can be quoted and allocated as soon as they are added
+  async create(dto: CreatePurchaseDto): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
     const purchase = await this.purchasesService.create(dto);
-    this.logger.log(`purchases.create — ${purchase.purchaseNumber}, group: ${purchase.purchasingGroupId ?? 'none'}`);
+    this.logger.log(`purchases.create — ${purchase.purchaseNumber}`);
     return {
       success: true,
       message: `Purchase "${purchase.purchaseNumber}" created.`,
@@ -64,16 +59,6 @@ export class PurchasesService {
   async changeNotes(dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     return this.purchasesService.changeNotes(purchase, dto.notes);
-  }
-
-  // Moves an open purchase to another of the caller's purchasing groups, or to none
-  async changePurchasingGroup(
-    dto: ChangePurchasePurchasingGroupDto,
-    headers: NatsHeaders,
-  ): Promise<SuccessResponseDto> {
-    this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
-    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    return this.purchasesService.changePurchasingGroup(purchase, dto.purchasingGroupId ?? null);
   }
 
   // Requires quotations on a purchase none of whose items is released yet

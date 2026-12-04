@@ -4,6 +4,7 @@ import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inv
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
+import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
@@ -40,6 +41,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     SupplierTermsDomainModule,
     UomConversionsDomainModule,
     SupplierBillingDomainModule,
+    PurchasingGroupsDomainModule,
     PurchasesDomainModule,
     SitePurchaseProgressModule,
     SitePurchaseOrderingModule,

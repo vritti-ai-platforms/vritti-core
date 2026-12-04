@@ -6,7 +6,6 @@ import type { PurchaseTableRowDto } from '@domain/purchases/dto/entity/purchase-
 import { CancelPurchaseDto } from '@domain/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@domain/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@domain/purchases/dto/request/change-purchase-notes.dto';
-import { ChangePurchasePurchasingGroupDto } from '@domain/purchases/dto/request/change-purchase-purchasing-group.dto';
 import { ClosePurchaseDto } from '@domain/purchases/dto/request/close-purchase.dto';
 import { CreatePurchaseDto } from '@domain/purchases/dto/request/create-purchase.dto';
 import { DisablePurchaseQuotationsDto } from '@domain/purchases/dto/request/disable-purchase-quotations.dto';
@@ -28,14 +27,11 @@ export class PurchasesRootController {
     private readonly service: PurchasesService,
   ) {}
 
-  // Creates a purchase in the purchasing organization for one of the caller's purchasing groups
+  // Creates a purchase in the purchasing organization
   @MessagePattern({ cmd: 'po.purchases.create' })
-  create(
-    @Payload() dto: CreatePurchaseDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
-    this.logger.log(`po.purchases.create — group: ${dto.purchasingGroupId ?? 'none'}`);
-    return this.service.create(dto, headers);
+  create(@Payload() dto: CreatePurchaseDto): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
+    this.logger.log('po.purchases.create');
+    return this.service.create(dto);
   }
 
   // Changes an open purchase's notes
@@ -43,16 +39,6 @@ export class PurchasesRootController {
   changeNotes(@Payload() dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.changeNotes — id: ${dto.id}`);
     return this.service.changeNotes(dto);
-  }
-
-  // Moves an open purchase to another of the caller's purchasing groups, or to none
-  @MessagePattern({ cmd: 'po.purchases.changePurchasingGroup' })
-  changePurchasingGroup(
-    @Payload() dto: ChangePurchasePurchasingGroupDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchases.changePurchasingGroup — id: ${dto.id}, group: ${dto.purchasingGroupId ?? 'none'}`);
-    return this.service.changePurchasingGroup(dto, headers);
   }
 
   // Requires quotations on a purchase none of whose items is released yet

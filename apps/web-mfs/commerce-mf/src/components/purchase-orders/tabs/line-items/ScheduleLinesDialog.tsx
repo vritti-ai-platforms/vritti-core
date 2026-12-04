@@ -22,6 +22,7 @@ import {
 } from '@/schemas/purchase-orders';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchaseOrdersBinding } from '../../bindings';
+import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
 
 const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = [
   PurchaseOrderStatusValues.PENDING_APPROVAL,
@@ -32,6 +33,7 @@ const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = [
 
 // Explains why a schedule line cannot come off the order, or nothing while it can
 function removeBlockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
+  if (!purchaseOrder.isCallersGroup) return OTHER_GROUP_ORDER_TIP;
   if (purchaseOrder.status === PurchaseOrderStatusValues.DRAFT) return undefined;
   return 'Only a draft order can lose schedule lines; cancel what is still open instead.';
 }
@@ -41,6 +43,7 @@ function cancelBlockedReason(
   purchaseOrder: PurchaseOrderDetail,
   scheduleLine: PurchaseOrderScheduleLine,
 ): string | undefined {
+  if (!purchaseOrder.isCallersGroup) return OTHER_GROUP_ORDER_TIP;
   if (purchaseOrder.status === PurchaseOrderStatusValues.DRAFT) {
     return 'A draft order has nothing to cancel yet; remove the schedule line instead.';
   }

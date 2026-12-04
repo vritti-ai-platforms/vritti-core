@@ -10,7 +10,7 @@ export class PurchaseItemFieldsDto {
 
   @IsOptional()
   @IsUUID('7')
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
 
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()

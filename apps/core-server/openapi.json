@@ -53169,63 +53169,6 @@
         ]
       }
     },
-    "/commerce-api/po/purchases/{id}/purchasing-group": {
-      "patch": {
-        "description": "Moves an open purchase to another of the caller's purchasing groups; null takes it off any group.",
-        "operationId": "PoPurchasesGatewayController_changePurchasingGroup",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Purchase ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangePurchasePurchasingGroupDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Purchasing group changed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The purchasing group is not one of the caller's."
-          },
-          "404": {
-            "description": "Purchase or purchasing group not found."
-          },
-          "409": {
-            "description": "The purchase is no longer open."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change a purchase's purchasing group",
-        "tags": [
-          "Commerce - Purchasing Org Purchases"
-        ]
-      }
-    },
     "/commerce-api/po/purchases/{id}/quotations/enable": {
       "post": {
         "description": "Requires each item to have the given number of posted quotations before it is released. Only while no item of the purchase is released; the change is recorded with who made it.",
@@ -53813,7 +53756,7 @@
     },
     "/commerce-api/po/purchases/settings/items/{id}/sites/{siteId}/purchasing-group": {
       "patch": {
-        "description": "Sets the active purchasing group (buyer desk) that buys the item for one of the purchasing organization's sites (SAP's purchasing group per material at a plant); null clears it.",
+        "description": "Sets the active purchasing group (buyer desk) that buys the item for one of the purchasing organization's sites (SAP's purchasing group per material at a plant).",
         "operationId": "PoPurchasesGatewayController_setItemPurchasingGroup",
         "parameters": [
           {
@@ -53872,7 +53815,7 @@
     },
     "/commerce-api/po/purchases/settings/items/{id}/purchasing-group": {
       "patch": {
-        "description": "Sets one purchasing group on the item at every site of the purchasing organization that carries it, or clears it there with null — central buying puts the same desk on every site.",
+        "description": "Sets one purchasing group on the item at every site of the purchasing organization that carries it — central buying puts the same desk on every site.",
         "operationId": "PoPurchasesGatewayController_setItemPurchasingGroupOnAllSites",
         "parameters": [
           {
@@ -68456,6 +68399,11 @@
             "example": 100,
             "minimum": 0,
             "nullable": true
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
+            "format": "uuid"
           }
         },
         "required": [
@@ -68519,7 +68467,7 @@
           "purchasingGroupId": {
             "type": "string",
             "description": "The purchasing group buying the item for the site",
-            "nullable": true
+            "format": "uuid"
           },
           "purchasingGroupName": {
             "type": "string",
@@ -69028,7 +68976,7 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "The purchasing group buying the item for the site; null when it has none or the site does not carry it",
+            "description": "The purchasing group buying the item for the site; null when the site does not carry it",
             "nullable": true
           },
           "purchasingGroupName": {
@@ -71099,6 +71047,11 @@
             "example": 100,
             "minimum": 0,
             "nullable": true
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
+            "format": "uuid"
           }
         },
         "required": [
@@ -73526,8 +73479,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase order; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) that handles the purchase order",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the purchase order's purchasing group and so may act on it; others' are read-only"
           },
           "supplierId": {
             "type": "string",
@@ -73735,6 +73692,8 @@
           "id",
           "legalEntityId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "supplierId",
           "supplierName",
           "poNumber",
@@ -73782,8 +73741,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase order; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) that handles the purchase order",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the purchase order's purchasing group and so may act on it; others' are read-only"
           },
           "supplierId": {
             "type": "string",
@@ -73960,6 +73923,8 @@
           "id",
           "legalEntityId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "supplierId",
           "supplierName",
           "poNumber",
@@ -77864,8 +77829,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase order; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) that handles the purchase order",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the purchase order's purchasing group and so may act on it; others' are read-only"
           },
           "supplierId": {
             "type": "string",
@@ -78081,6 +78050,8 @@
           "id",
           "legalEntityId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "supplierId",
           "supplierName",
           "poNumber",
@@ -78130,8 +78101,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase order; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) that handles the purchase order",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the purchase order's purchasing group and so may act on it; others' are read-only"
           },
           "supplierId": {
             "type": "string",
@@ -78316,6 +78291,8 @@
           "id",
           "legalEntityId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "supplierId",
           "supplierName",
           "poNumber",
@@ -82903,17 +82880,17 @@
             "description": "Buyer contact phone",
             "nullable": true
           },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Whether it is the organization's default group, which items without a desk of their own take"
+          },
           "isActive": {
             "type": "boolean",
-            "description": "Whether site items, purchases and purchase orders can take the purchasing group"
+            "description": "Whether site items, purchase items and purchase orders can take the purchasing group"
           },
           "siteItemCount": {
             "type": "number",
             "description": "Site items (item × site) bought through the group"
-          },
-          "purchaseCount": {
-            "type": "number",
-            "description": "Purchases owned by the group"
           },
           "purchaseItemCount": {
             "type": "number",
@@ -82942,9 +82919,9 @@
           "name",
           "email",
           "phone",
+          "isDefault",
           "isActive",
           "siteItemCount",
-          "purchaseCount",
           "purchaseItemCount",
           "purchaseOrderCount",
           "canDelete",
@@ -87808,11 +87785,6 @@
       "CreatePurchaseDto": {
         "type": "object",
         "properties": {
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "The caller's purchasing group (desk) that handles the purchase; omit or null for none",
-            "nullable": true
-          },
           "notes": {
             "type": "object",
             "description": "Notes",
@@ -87863,8 +87835,8 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group the item goes to; else the site item's group, else the purchase's",
-            "nullable": true
+            "description": "Purchasing group the item goes to, one of the caller's; else the site item's group",
+            "format": "uuid"
           },
           "primaryQty": {
             "type": "number",
@@ -87927,8 +87899,8 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group the items go to; else each site item's group, else the purchase's",
-            "nullable": true
+            "description": "Purchasing group the items go to, one of the caller's; else each site item's group",
+            "format": "uuid"
           },
           "items": {
             "description": "Each picked item with its quantity; every item at most once",
@@ -88058,8 +88030,8 @@
         "properties": {
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group the item goes to; null takes it off its group",
-            "nullable": true
+            "description": "Purchasing group the item goes to, one of the caller's",
+            "format": "uuid"
           },
           "primaryQty": {
             "type": "number",
@@ -88121,19 +88093,6 @@
         },
         "required": [
           "notes"
-        ]
-      },
-      "ChangePurchasePurchasingGroupDto": {
-        "type": "object",
-        "properties": {
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "The caller's purchasing group (desk) that handles the purchase; null for none",
-            "nullable": true
-          }
-        },
-        "required": [
-          "purchasingGroupId"
         ]
       },
       "EnablePurchaseQuotationsDto": {
@@ -88324,9 +88283,8 @@
         "properties": {
           "purchasingGroupId": {
             "type": "string",
-            "description": "The active purchasing group that buys the item for the site; null clears it",
-            "format": "uuid",
-            "nullable": true
+            "description": "The active purchasing group that buys the item for the site",
+            "format": "uuid"
           }
         },
         "required": [
@@ -88358,11 +88316,6 @@
           "purchasingOrganizationId": {
             "type": "string",
             "description": "Purchasing organization the purchase belongs to"
-          },
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase; null for none",
-            "nullable": true
           },
           "quotationsRequired": {
             "type": "boolean",
@@ -88486,8 +88439,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) the item goes to; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) the item goes to",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the item's purchasing group and so may act on it; others' are read-only"
           },
           "inventoryItemName": {
             "type": "string",
@@ -88585,6 +88542,8 @@
           "id",
           "inventoryItemId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "inventoryItemName",
           "inventoryItemCode",
           "primaryUomSymbol",
@@ -88698,11 +88657,6 @@
               "PARTIALLY_RECEIVED",
               "RECEIVED"
             ],
-            "nullable": true
-          },
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "Purchasing group (desk) that handles the purchase; null for none",
             "nullable": true
           },
           "itemCount": {
@@ -88968,8 +88922,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) the item goes to; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) the item goes to",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the item's purchasing group and so may act on it; others' are read-only"
           },
           "neededBy": {
             "type": "string",
@@ -89105,6 +89063,8 @@
           "siteId",
           "siteName",
           "siteCode",
+          "purchasingGroupId",
+          "isCallersGroup",
           "inventoryItemId",
           "inventoryItemName",
           "inventoryItemCode",
@@ -89344,8 +89304,12 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) the item goes to; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) the item goes to",
+            "format": "uuid"
+          },
+          "isCallersGroup": {
+            "type": "boolean",
+            "description": "Whether the caller buys for the item's purchasing group and so may act on it; others' are read-only"
           },
           "siteName": {
             "type": "string",
@@ -89450,6 +89414,8 @@
           "id",
           "inventoryItemId",
           "siteId",
+          "purchasingGroupId",
+          "isCallersGroup",
           "siteName",
           "siteCode",
           "inventoryItemName",
@@ -89683,7 +89649,7 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "The purchasing group buying the item for the site; null when it has none or the site does not carry it",
+            "description": "The purchasing group buying the item for the site; null when the site does not carry it",
             "nullable": true
           },
           "purchasingGroupName": {
@@ -91045,8 +91011,8 @@
           },
           "purchasingGroupId": {
             "type": "string",
-            "description": "Purchasing group (desk) of the draft PO; null for none",
-            "nullable": true
+            "description": "Purchasing group (desk) of the draft PO",
+            "format": "uuid"
           },
           "currencyCode": {
             "type": "string",
@@ -91084,6 +91050,7 @@
           "legalEntityId",
           "supplierId",
           "supplierName",
+          "purchasingGroupId",
           "currencyCode",
           "isNew",
           "needsRate",

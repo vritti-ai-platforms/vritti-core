@@ -67,7 +67,7 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   receivingClosedAt: Date | null;
   purchasingOrganizationId: string;
   siteId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   purchaseType: PurchaseType | null;
   releasedAt: Date | null;
   neededBy: string | null;

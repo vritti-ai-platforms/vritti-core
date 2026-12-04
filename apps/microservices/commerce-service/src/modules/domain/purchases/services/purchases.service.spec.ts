@@ -25,6 +25,7 @@ const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
 
 const facts = (overrides: Partial<PurchaseFulfilmentFacts> = {}): PurchaseFulfilmentFacts => ({
   itemCount: 2,
+  otherGroupsLineCount: 0,
   unallocated: 0,
   releasedCount: 0,
   unreleasedCount: 2,
@@ -178,6 +179,13 @@ describe('PurchasesDomainService.completeIfDone', () => {
   });
 });
 describe('PurchasesDomainService.blockersOf', () => {
+  it("blocks cancel, close and delete while other purchasing groups' lines are on it", () => {
+    const { service } = setup();
+    const blockers = service.blockersOf(purchase(), facts({ otherGroupsLineCount: 1, received: 4 }));
+    const reason = 'Other purchasing groups buy 1 line on it; only a buyer for all of them can do this.';
+    expect(blockers).toMatchObject({ cancel: reason, close: reason, delete: reason });
+  });
+
   const { service } = setup();
 
   it('lets a purchase nothing of which is released be deleted and cancelled but not closed', () => {

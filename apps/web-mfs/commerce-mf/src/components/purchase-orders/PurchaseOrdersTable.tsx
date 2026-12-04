@@ -23,6 +23,7 @@ import {
   purchaseOrderReceiptStatusConfig,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
 import type { PurchaseOrdersBinding } from './bindings';
 import { CreatePurchaseOrderDialog } from './forms/CreatePurchaseOrderDialog';
@@ -160,9 +161,12 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
         table={purchaseOrdersTable}
         permission={permissions.view}
         contextBar={
-          binding.spansSites && (
-            <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
-          )
+          <>
+            {binding.spansSites && (
+              <SiteFilter key="sites" name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
+            )}
+            <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+          </>
         }
         searchConfig={{
           columns: [

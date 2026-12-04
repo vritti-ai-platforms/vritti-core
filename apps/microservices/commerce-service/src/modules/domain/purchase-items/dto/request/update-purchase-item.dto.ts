@@ -1,5 +1,5 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsDateString, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Matches } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Matches, ValidateIf } from 'class-validator';
 
 export class UpdatePurchaseItemDto {
   @IsUUID('7')
@@ -8,9 +8,9 @@ export class UpdatePurchaseItemDto {
   @IsUUID('7')
   itemId: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsUUID('7')
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
 
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })

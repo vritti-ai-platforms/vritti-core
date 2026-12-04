@@ -107,8 +107,7 @@ export function ApiSetPurchasingGroup() {
   return applyDecorators(
     ApiOperation({
       summary: 'Set the purchasing group of an inventory item at the site',
-      description:
-        'Sets the active purchasing group (buyer desk) that buys the item for the current site; null clears it.',
+      description: 'Sets the active purchasing group (buyer desk) that buys the item for the current site.',
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiBody({ type: PurchasingGroupChoiceDto }),
@@ -124,7 +123,7 @@ export function ApiBulkSetPurchasingGroup() {
     ApiOperation({
       summary: 'Set the purchasing group of many inventory items at the site',
       description:
-        "Sets one purchasing group (or clears it with null) on the ticked items, or with allMatching on every item the saved site stock table's filters and search match minus excludedIds. Items the site does not carry are skipped.",
+        "Sets one purchasing group on the ticked items, or with allMatching on every item the saved site stock table's filters and search match minus excludedIds. Items the site does not carry are skipped.",
     }),
     ApiBody({ type: BulkSetSiteItemsPurchasingGroupDto }),
     ApiResponse({ status: 200, description: 'Purchasing group set or cleared.', type: SuccessResponseDto }),

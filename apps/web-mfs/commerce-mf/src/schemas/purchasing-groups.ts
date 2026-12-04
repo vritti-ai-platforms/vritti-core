@@ -7,9 +7,9 @@ export interface PurchasingGroupData {
   name: string;
   email: string | null;
   phone: string | null;
+  isDefault: boolean;
   isActive: boolean;
   siteItemCount: number;
-  purchaseCount: number;
   purchaseItemCount: number;
   purchaseOrderCount: number;
   canDelete: boolean;
@@ -72,17 +72,17 @@ export type PurchasingGroupSelectSource = 'id' | 'name' | 'code';
 export type PurchasingGroupSelectSort = 'name' | 'code';
 
 export const setPurchasingGroupSchema = z.object({
-  purchasingGroupId: z.uuid('Purchasing group is required').nullable(),
+  purchasingGroupId: z.uuid('Purchasing group is required'),
 });
 
 export type SetPurchasingGroupFormData = z.infer<typeof setPurchasingGroupSchema>;
 
 export interface SetPurchasingGroupPayload {
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
 }
 
 export interface BulkSetPurchasingGroupPayload {
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   allMatching: boolean;
   inventoryItemIds: string[];
   excludedIds: string[];

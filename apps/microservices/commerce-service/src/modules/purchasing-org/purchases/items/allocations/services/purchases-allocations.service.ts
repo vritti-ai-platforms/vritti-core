@@ -11,6 +11,7 @@ import {
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemRow } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
+import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { PurchaseQuotationItemTermsDto } from '@domain/supplier-quotations/dto/entity/purchase-quotation-item-terms.dto';
@@ -55,6 +56,7 @@ export class PurchasesAllocationsService {
     private readonly supplierQuotationsService: SupplierQuotationsDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
+    private readonly itemsService: PurchaseItemsDomainService,
   ) {}
 
   // Allocates part of an unreleased purchase item to a supplier orderable and supplying it at the item's site, no more
@@ -64,6 +66,7 @@ export class PurchasesAllocationsService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, dto.purchaseItemId);
+    this.itemsService.assertCallersGroup([item]);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'purchaseItemId', item.siteId);
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
     await this.purchasingRulesService.assertSourced(
@@ -121,6 +124,7 @@ export class PurchasesAllocationsService {
         terms.map((term) => ({ inventoryItemId: term.inventoryItemId, uomId: term.uomId })),
       ),
     ]);
+    this.itemsService.assertCallersGroup(items);
     const itemsById = _.keyBy(items, 'id');
     const termsBySite = _.groupBy(terms, (term) => itemsById[term.purchaseItemId].siteId);
     const blockedPurchaseItemIds = new Set(
@@ -221,6 +225,7 @@ export class PurchasesAllocationsService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, dto.allocationId);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
+    this.itemsService.assertCallersGroup([item]);
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
     if (uomId !== allocation.uomId) {
@@ -287,6 +292,7 @@ export class PurchasesAllocationsService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, allocationId);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
+    this.itemsService.assertCallersGroup([item]);
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     await this.allocationsService.remove((await this.contextOf(purchase, item, supplier, sites)).context, allocation);
     return { success: true, message: `Allocation removed from "${purchase.purchaseNumber}".` };

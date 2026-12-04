@@ -29,19 +29,23 @@ export class SiteInventoryItemsService {
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
   ) {}
 
-  // Adds an item to the current site with how it is replenished here
+  // Adds an item to the current site with how it is replenished here, bought by the given purchasing group, else the
+  // organization's default
   async addToSite(dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`addToSite — inventoryItemId=${dto.inventoryItemId}`);
     if (dto.purchasingGroupId)
       await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
-    const entity = await this.siteItemsService.create({ ...dto, siteId: undefined });
+    const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
+    const entity = await this.siteItemsService.create({ ...dto, siteId: undefined }, defaultGroup.id);
     return { success: true, message: 'Item added to this site.', data: InventoryItemSiteDto.from(entity) };
   }
 
-  // Adds the selected items to the current site, each restocked manually until its levels are set; refused while it carries any
-  bulkAddToSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+  // Adds the selected items to the current site, each restocked manually until its levels are set and bought by the
+  // organization's default purchasing group; refused while it carries any
+  async bulkAddToSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`bulkAddToSite — ${dto.inventoryItemIds.length} selected`);
-    return this.siteItemsService.createMany({ inventoryItemIds: dto.inventoryItemIds });
+    const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
+    return this.siteItemsService.createMany({ inventoryItemIds: dto.inventoryItemIds }, defaultGroup.id);
   }
 
   // Changes how the current site replenishes an item

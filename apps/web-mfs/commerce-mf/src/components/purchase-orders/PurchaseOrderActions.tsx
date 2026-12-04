@@ -37,6 +37,7 @@ import { RejectPurchaseOrderDialog } from './forms/RejectPurchaseOrderDialog';
 import { SendEmailDialog } from './forms/SendEmailDialog';
 import { UpdateNotesDialog } from './forms/UpdateNotesDialog';
 import { UpdateTaxDateDialog } from './forms/UpdateTaxDateDialog';
+import { OTHER_GROUP_ORDER_TIP } from './otherGroup';
 
 const OPEN_STATUSES: PurchaseOrderStatus[] = [
   PurchaseOrderStatusValues.DRAFT,
@@ -70,6 +71,14 @@ function openPdf(pdf: Blob) {
   const url = URL.createObjectURL(pdf);
   window.open(url, '_blank', 'noopener,noreferrer');
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+// Disables a change on an order another purchasing group buys; printing it stays open
+function lockForOtherGroup(item: MenuItem): MenuItem {
+  if ((item.type === 'item' || item.type === 'dialog') && item.id !== 'print-pdf') {
+    return { ...item, disabled: true, disabledTip: OTHER_GROUP_ORDER_TIP };
+  }
+  return item;
 }
 
 // The order's header actions: sending and its approval, its next manual step and the Actions menu
@@ -170,6 +179,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
     });
     if (confirmed) deleteMutation.mutate(purchaseOrder.id, { onSuccess: () => navigate('..') });
   };
+
+  const isOtherGroup = !purchaseOrder.isCallersGroup;
 
   const menuItems: MenuItem[] = [
     {
@@ -349,7 +360,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
             </Button>
           ),
         }}
-        items={menuItems}
+        items={isOtherGroup ? menuItems.map(lockForOtherGroup) : menuItems}
         align="end"
       />
       {!receiveOnly && status === PurchaseOrderStatusValues.PENDING_APPROVAL && (
@@ -360,8 +371,10 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
             permission={permissions.approve}
             startAdornment={<XCircle className="size-4" />}
             onClick={rejectDialog.open}
-            disabled={!purchaseOrder.canReject}
-            disabledTip="Only the supplier's approvers at this site can reject it."
+            disabled={isOtherGroup || !purchaseOrder.canReject}
+            disabledTip={
+              isOtherGroup ? OTHER_GROUP_ORDER_TIP : "Only the supplier's approvers at this site can reject it."
+            }
           >
             Reject
           </Button>
@@ -371,11 +384,13 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
             startAdornment={<CheckCircle2 className="size-4" />}
             onClick={handleApprove}
             isLoading={approveMutation.isPending}
-            disabled={!purchaseOrder.canApprove}
+            disabled={isOtherGroup || !purchaseOrder.canApprove}
             disabledTip={
-              purchaseOrder.canReject
-                ? 'You asked to send it, so another approver has to approve it.'
-                : "Only the supplier's approvers at this site can approve it."
+              isOtherGroup
+                ? OTHER_GROUP_ORDER_TIP
+                : purchaseOrder.canReject
+                  ? 'You asked to send it, so another approver has to approve it.'
+                  : "Only the supplier's approvers at this site can approve it."
             }
           >
             Approve
@@ -390,6 +405,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           startAdornment={<RotateCcw className="size-4" />}
           onClick={handleBackToDraft}
           isLoading={backToDraftMutation.isPending}
+          disabled={isOtherGroup}
+          disabledTip={OTHER_GROUP_ORDER_TIP}
         >
           Back to Draft
         </Button>
@@ -401,8 +418,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           startAdornment={<Send className="size-4" />}
           onClick={handleSend}
           isLoading={sendMutation.isPending}
-          disabled={!hasLines}
-          disabledTip="Add line items before sending the purchase order."
+          disabled={isOtherGroup || !hasLines}
+          disabledTip={isOtherGroup ? OTHER_GROUP_ORDER_TIP : 'Add line items before sending the purchase order.'}
         >
           Send
         </Button>
@@ -414,6 +431,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           startAdornment={<CheckCircle2 className="size-4" />}
           onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
           isLoading={updateStatusMutation.isPending}
+          disabled={isOtherGroup}
+          disabledTip={OTHER_GROUP_ORDER_TIP}
         >
           {nextAction.label}
         </Button>

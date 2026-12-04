@@ -22,14 +22,13 @@ describe('InventoryItemSitesDomainService.setPurchasingGroupMany', () => {
     expect(setPurchasingGroupMany).toHaveBeenCalledWith(['a', 'b', 'c'], 'group-ph', undefined);
   });
 
-  it('clears the group at the named site', async () => {
+  it('sets the group at the named site', async () => {
     const setPurchasingGroupMany = jest.fn().mockResolvedValue(1);
     const service = serviceWith({ setPurchasingGroupMany });
-    await expect(service.setPurchasingGroupMany(['a'], null, 'site-1')).resolves.toEqual({
-      success: true,
-      message: 'Purchasing group cleared on 1 item.',
-    });
-    expect(setPurchasingGroupMany).toHaveBeenCalledWith(['a'], null, 'site-1');
+    await expect(
+      service.setPurchasingGroupMany(['a'], { id: 'group-fm', name: 'FMCG desk' }, 'site-1'),
+    ).resolves.toEqual({ success: true, message: 'Purchasing group "FMCG desk" set on 1 item.' });
+    expect(setPurchasingGroupMany).toHaveBeenCalledWith(['a'], 'group-fm', 'site-1');
   });
 
   it('refuses an empty selection without writing', async () => {
@@ -64,7 +63,9 @@ describe('InventoryItemSitesDomainService.setPurchasingGroupOnAllSites', () => {
 
   it('refuses an item no site carries', async () => {
     const service = serviceWith({ setPurchasingGroupOfItem: jest.fn().mockResolvedValue(0) });
-    await expect(service.setPurchasingGroupOnAllSites('item-1', null)).rejects.toMatchObject({
+    await expect(
+      service.setPurchasingGroupOnAllSites('item-1', { id: 'group-ph', name: 'Pharma desk' }),
+    ).rejects.toMatchObject({
       status: 409,
       response: expect.objectContaining({ label: 'Not Carried at Any Site' }),
     });
@@ -85,7 +86,7 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
       findByCompositeKey,
       findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
     });
-    await service.create({ ...dto, referenceSiteId: 'site-1' });
+    await service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default');
     expect(findByCompositeKey).toHaveBeenLastCalledWith('item-1', 'site-1');
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-ph' }));
   });
@@ -98,14 +99,25 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
       findByCompositeKey,
       findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
     });
-    await service.create({ ...dto, purchasingGroupId: 'group-fm', referenceSiteId: 'site-1' });
+    await service.create({ ...dto, purchasingGroupId: 'group-fm', referenceSiteId: 'site-1' }, 'group-default');
     expect(findByCompositeKey).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-fm' }));
   });
 
+  it("falls back to the organization's default group", async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'row', siteId: 'site-2' });
+    const service = serviceWith({
+      create,
+      findByCompositeKey: jest.fn().mockResolvedValue(undefined),
+      findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+    });
+    await service.create(dto, 'group-default');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-default' }));
+  });
+
   it('refuses a reference site that does not carry the item', async () => {
     const service = serviceWith({ findByCompositeKey: jest.fn().mockResolvedValue(undefined) });
-    await expect(service.create({ ...dto, referenceSiteId: 'site-1' })).rejects.toMatchObject({
+    await expect(service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default')).rejects.toMatchObject({
       status: 400,
       response: expect.objectContaining({
         errors: [{ field: 'referenceSiteId', message: 'Does not carry this item' }],

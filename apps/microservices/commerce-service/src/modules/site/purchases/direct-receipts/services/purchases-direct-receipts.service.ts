@@ -52,7 +52,7 @@ export class PurchasesDirectReceiptsService {
   ) {}
 
   // Receives what a supplier delivered against released allocations of open purchases at a site that are received
-  // before they are invoiced: one confirmed PO per currency across the purchases, each allocation a schedule line at the
+  // before they are invoiced: one confirmed PO per currency and purchasing group across the purchases, each allocation a schedule line at the
   // received quantity and priced by the line or else its allocation, a delivery behind the receipt and a draft receipt
   // of it, all in one transaction
   async create(
@@ -76,17 +76,18 @@ export class PurchasesDirectReceiptsService {
       site.siteId,
     );
     const rates = new Map((dto.exchangeRates ?? []).map((rate) => [rate.currencyCode, rate.rate]));
-    const byCurrency = _.groupBy(lines, 'currencyCode');
-    this.orderingService.assertRatesGiven(Object.keys(byCurrency), rates, site.leCurrencyCode);
+    this.orderingService.assertRatesGiven(_.uniq(lines.map((line) => line.currencyCode)), rates, site.leCurrencyCode);
+    const byOrder = _.groupBy(lines, (line) => `${line.currencyCode}|${line.allocation.purchasingGroupId}`);
     const orderDate = this.orderingService.dateOf(dto.receivedDate);
 
     const receipt = await this.database.runInTransaction(async () => {
       const purchaseOrderIds: string[] = [];
-      for (const currencyCode of _.sortBy(Object.keys(byCurrency))) {
+      for (const key of _.sortBy(Object.keys(byOrder))) {
+        const [{ currencyCode, allocation }] = byOrder[key];
         const { po } = await this.orderingService.createDirectOrder({
           siteId: site.siteId,
           purchasingOrganizationId: terms.purchasingOrganizationId,
-          purchasingGroupId: null,
+          purchasingGroupId: allocation.purchasingGroupId,
           supplierId: dto.supplierId,
           currencyCode,
           exchangeRate: this.purchaseOrdersService.resolveExchangeRateOrThrow(
@@ -95,7 +96,7 @@ export class PurchasesDirectReceiptsService {
             rates.get(currencyCode),
           ),
           orderDate,
-          lines: byCurrency[currencyCode],
+          lines: byOrder[key],
         });
         purchaseOrderIds.push(po.id);
       }

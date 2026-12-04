@@ -11,12 +11,13 @@ export class PurchaseItemResponseDto {
   @ApiProperty({ description: 'Site the item is bought for' })
   siteId: string;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) the item goes to; null for none',
-    type: String,
-    nullable: true,
+  @ApiProperty({ description: 'Purchasing group (desk) the item goes to', format: 'uuid' })
+  purchasingGroupId: string;
+
+  @ApiProperty({
+    description: "Whether the caller buys for the item's purchasing group and so may act on it; others' are read-only",
   })
-  purchasingGroupId: string | null;
+  isCallersGroup: boolean;
 
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;

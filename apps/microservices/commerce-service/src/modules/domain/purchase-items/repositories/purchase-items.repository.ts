@@ -8,6 +8,7 @@ import {
   allocationPurchaseType,
   allocationRowProgress,
   allocationScheduled,
+  callerWritesGroupSql,
   categories,
   type DisplayUnitRatios,
   displayUnitRatios,
@@ -56,6 +57,7 @@ export type PurchaseItemRow = PurchaseItem & {
   primaryUomId: string;
   primaryUomSymbol: string;
   allocatedPrimaryQty: string;
+  isCallersGroup: boolean;
 };
 
 export type PurchaseItemTableRow = PurchaseItem & {
@@ -73,6 +75,7 @@ export type PurchaseItemTableRow = PurchaseItem & {
   purchasingBlockedReason: string | null;
   supplierItemsRequired: boolean;
   displayUnitRatios: DisplayUnitRatios;
+  isCallersGroup: boolean;
 };
 
 export type PurchaseItemViewRow = PurchaseItemRow & {
@@ -122,7 +125,8 @@ export type PurchaseItemListRow = {
   purchaseId: string;
   purchaseNumber: string;
   siteId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   neededBy: string | null;
   releasedAt: Date | null;
   receivingClosed: boolean;
@@ -164,7 +168,7 @@ export interface QuotingScope {
   onDate: string;
 }
 
-export type SiteItemGroupRow = { inventoryItemId: string; purchasingGroupId: string | null };
+export type SiteItemGroupRow = { inventoryItemId: string; purchasingGroupId: string };
 
 @Injectable()
 export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof purchaseItems> {
@@ -328,6 +332,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
         supplierItemsRequired: this.supplierItemsRequired(),
         displayUnitRatios: displayUnitRatios(),
+        isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
       },
       joins: [
         ...this.joins(),
@@ -360,6 +365,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         purchaseNumber: purchases.purchaseNumber,
         siteId: purchaseItems.siteId,
         purchasingGroupId: purchaseItems.purchasingGroupId,
+        isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
         neededBy: purchaseItems.neededBy,
         releasedAt: purchaseItems.releasedAt,
         receivingClosed: sql<boolean>`${purchases.receivingClosedAt} is not null`,
@@ -607,7 +613,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id));
   }
 
-  // Selects a purchase item with its item name and code, its primary unit and the sum of its allocated primary quantities
+  // Selects a purchase item with its item name and code, its primary unit, the sum of its allocated primary quantities
+  // and whether its purchasing group is one the caller acts for
   private selection() {
     return {
       ...getColumns(purchaseItems),
@@ -616,6 +623,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       primaryUomId: inventoryItems.uomId,
       primaryUomSymbol: uom.symbol,
       allocatedPrimaryQty: sql<string>`(${this.allocatedTotal()})`,
+      isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
     };
   }
 

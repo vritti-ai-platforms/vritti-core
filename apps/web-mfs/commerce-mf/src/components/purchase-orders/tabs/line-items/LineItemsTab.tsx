@@ -30,6 +30,7 @@ import {
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { ExpectedDeliveryCell } from '../../ExpectedDeliveryCell';
+import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
 import { TaxDateCell } from '../../TaxDateCell';
 import { AddPurchaseOrderItemDialog } from './forms/AddPurchaseOrderItemDialog';
 import { UpdatePurchaseOrderItemDialog } from './forms/UpdatePurchaseOrderItemDialog';
@@ -41,6 +42,7 @@ const PRICING_LOCKED_TIP = 'A goods receipt of this order is posted, so its supp
 
 // Explains why the order's lines can no longer change, or nothing while they still can
 function linesLockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
+  if (!purchaseOrder.isCallersGroup) return OTHER_GROUP_ORDER_TIP;
   const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
   if (purchaseLock) return purchaseLock;
   if (purchaseOrder.hasPostedGoodsReceipt) return PRICING_LOCKED_TIP;

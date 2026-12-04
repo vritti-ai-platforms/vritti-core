@@ -5,7 +5,6 @@ import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
-import { ChangePurchasePurchasingGroupDto } from '@commerce/purchases/dto/request/change-purchase-purchasing-group.dto';
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
@@ -105,21 +104,6 @@ export function ApiChangeNotes() {
     ApiBody({ type: ChangePurchaseNotesDto }),
     ApiResponse({ status: 200, description: 'Notes changed.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
-    ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
-  );
-}
-
-export function ApiChangePurchasingGroup() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Change a purchase's purchasing group",
-      description: "Moves an open purchase to another of the caller's purchasing groups; null takes it off any group.",
-    }),
-    ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiBody({ type: ChangePurchasePurchasingGroupDto }),
-    ApiResponse({ status: 200, description: 'Purchasing group changed.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: "The purchasing group is not one of the caller's." }),
-    ApiResponse({ status: 404, description: 'Purchase or purchasing group not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
   );
 }
@@ -727,7 +711,7 @@ export function ApiSetItemPurchasingGroup() {
     ApiOperation({
       summary: 'Set the purchasing group of an inventory item at a site',
       description:
-        "Sets the active purchasing group (buyer desk) that buys the item for one of the purchasing organization's sites (SAP's purchasing group per material at a plant); null clears it.",
+        "Sets the active purchasing group (buyer desk) that buys the item for one of the purchasing organization's sites (SAP's purchasing group per material at a plant).",
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiParam({ name: 'siteId', description: "One of the purchasing organization's sites" }),
@@ -743,7 +727,7 @@ export function ApiSetItemPurchasingGroupOnAllSites() {
     ApiOperation({
       summary: 'Set the purchasing group of an inventory item at all its sites',
       description:
-        'Sets one purchasing group on the item at every site of the purchasing organization that carries it, or clears it there with null — central buying puts the same desk on every site.',
+        'Sets one purchasing group on the item at every site of the purchasing organization that carries it — central buying puts the same desk on every site.',
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiBody({ type: PurchasingGroupChoiceDto }),

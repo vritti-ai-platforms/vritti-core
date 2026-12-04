@@ -16,14 +16,16 @@ export class PurchasingGroupResponseDto {
   @ApiProperty({ description: 'Buyer contact phone', type: String, nullable: true })
   phone: string | null;
 
-  @ApiProperty({ description: 'Whether site items, purchases and purchase orders can take the purchasing group' })
+  @ApiProperty({
+    description: "Whether it is the organization's default group, which items without a desk of their own take",
+  })
+  isDefault: boolean;
+
+  @ApiProperty({ description: 'Whether site items, purchase items and purchase orders can take the purchasing group' })
   isActive: boolean;
 
   @ApiProperty({ description: 'Site items (item × site) bought through the group' })
   siteItemCount: number;
-
-  @ApiProperty({ description: 'Purchases owned by the group' })
-  purchaseCount: number;
 
   @ApiProperty({ description: 'Purchase items assigned to the group' })
   purchaseItemCount: number;

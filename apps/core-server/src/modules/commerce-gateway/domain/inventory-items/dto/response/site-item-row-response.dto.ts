@@ -80,8 +80,7 @@ export class SiteItemRowResponseDto {
   requestedPrimaryQty: number;
 
   @ApiProperty({
-    description:
-      'The purchasing group buying the item for the site; null when it has none or the site does not carry it',
+    description: 'The purchasing group buying the item for the site; null when the site does not carry it',
     type: String,
     nullable: true,
   })

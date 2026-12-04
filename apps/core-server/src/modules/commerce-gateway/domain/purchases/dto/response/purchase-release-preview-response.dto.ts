@@ -13,12 +13,8 @@ export class PurchaseReleaseDraftResponseDto {
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) of the draft PO; null for none',
-    type: String,
-    nullable: true,
-  })
-  purchasingGroupId: string | null;
+  @ApiProperty({ description: 'Purchasing group (desk) of the draft PO', format: 'uuid' })
+  purchasingGroupId: string;
 
   @ApiProperty({ description: 'Currency of the draft PO (ISO 4217)', example: 'INR' })
   currencyCode: string;

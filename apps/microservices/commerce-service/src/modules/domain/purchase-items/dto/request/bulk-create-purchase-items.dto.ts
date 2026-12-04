@@ -31,10 +31,9 @@ export class BulkCreatePurchaseItemsDto {
   @IsUUID()
   siteId: string;
 
-  // The desk the items go to, else each site item's group, else the purchase's
   @IsOptional()
   @IsUUID('7')
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
 
   // Each picked item with its quantity in the item's primary unit
   @IsArray()

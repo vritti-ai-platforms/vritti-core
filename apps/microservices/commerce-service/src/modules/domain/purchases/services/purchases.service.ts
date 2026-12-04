@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, desc, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -37,7 +37,13 @@ export class PurchasesDomainService {
   };
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     status: { column: purchases.status, type: 'string' },
-    purchasingGroupId: { column: purchases.purchasingGroupId, type: 'string' },
+    purchasingGroupId: {
+      multiExpression: (values, operator) => {
+        const hasGroup = sql`EXISTS (SELECT 1 FROM ${purchaseItems} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${inArray(purchaseItems.purchasingGroupId, values)})`;
+        return operator === FilterOperators.IS_NOT_ANY_OF ? sql`NOT ${hasGroup}` : hasGroup;
+      },
+      type: 'string',
+    },
     siteId: {
       expression: (value, operator) => {
         const hasSite = sql`EXISTS (SELECT 1 FROM ${purchaseItems} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${purchaseItems.siteId} = ${String(value)})`;
@@ -65,12 +71,11 @@ export class PurchasesDomainService {
 
   constructor(private readonly repository: PurchasesDomainRepository) {}
 
-  // Opens a purchase in the request's purchasing organization for the given desk; its items can be quoted and allocated
-  // as soon as they are added
+  // Opens a purchase in the request's purchasing organization; its items can be quoted and allocated as soon as they are
+  // added, each by the purchasing group of the item at its site
   async create(dto: CreatePurchaseDto): Promise<Purchase> {
     const purchaseNumber = await this.repository.generatePurchaseNumber();
     const purchase = await this.repository.create({
-      purchasingGroupId: dto.purchasingGroupId ?? null,
       purchaseNumber,
       quotationsRequired: dto.quotationsRequired,
       minQuotations: dto.minQuotations,
@@ -86,14 +91,6 @@ export class PurchasesDomainService {
     await this.repository.update(purchase.id, { notes });
     this.logger.log(`Changed the notes of purchase ${purchase.purchaseNumber}`);
     return { success: true, message: `Notes of "${purchase.purchaseNumber}" changed.` };
-  }
-
-  // Moves an open purchase to another purchasing group, or to none; its items keep their own groups
-  async changePurchasingGroup(purchase: PurchaseRow, purchasingGroupId: string | null): Promise<SuccessResponseDto> {
-    this.repository.assertOpen(purchase, 'Cannot Change Purchasing Group');
-    await this.repository.update(purchase.id, { purchasingGroupId });
-    this.logger.log(`Moved purchase ${purchase.purchaseNumber} to purchasing group ${purchasingGroupId ?? 'none'}`);
-    return { success: true, message: `Purchasing group of "${purchase.purchaseNumber}" changed.` };
   }
 
   // Starts requiring quotations, at the given minimum per item, on an open purchase none of whose items is released yet,
@@ -271,6 +268,10 @@ export class PurchasesDomainService {
       ? 'A draft goods receipt or supplier invoice is open; post or delete it first.'
       : null;
     const isReceivedOrInvoiced = facts.received > 0 || facts.invoiced > 0;
+    const otherGroups =
+      facts.otherGroupsLineCount > 0
+        ? `Other purchasing groups buy ${pluralize('line', facts.otherGroupsLineCount, true)} on it; only a buyer for all of them can do this.`
+        : null;
     if (purchase.receivingClosedAt) {
       const closed = `"${purchase.purchaseNumber}" is closed for receiving; it completes once what it received is invoiced.`;
       return { enableQuotations: closed, release: closed, close: closed, cancel: closed, delete: closed };
@@ -282,11 +283,11 @@ export class PurchasesDomainService {
           ? `${pluralize('item', facts.releasedCount, true)} already released without quotations; quotations can only be required before the first is released.`
           : null,
       release: facts.unreleasedCount > 0 ? null : 'Every item is released already.',
-      delete: facts.releasedCount > 0 ? 'Items are released for ordering; cancel it instead.' : null,
-      cancel: isReceivedOrInvoiced
-        ? 'Goods are received or invoiced; close the purchase instead.'
-        : (onTheWay ?? draft),
-      close: facts.received > 0 ? (onTheWay ?? draft) : 'Nothing is received yet; cancel it instead.',
+      delete: otherGroups ?? (facts.releasedCount > 0 ? 'Items are released for ordering; cancel it instead.' : null),
+      cancel:
+        otherGroups ??
+        (isReceivedOrInvoiced ? 'Goods are received or invoiced; close the purchase instead.' : (onTheWay ?? draft)),
+      close: otherGroups ?? (facts.received > 0 ? (onTheWay ?? draft) : 'Nothing is received yet; cancel it instead.'),
     };
   }
 

@@ -19,7 +19,6 @@ export { useBulkRemovePurchaseItems } from './useBulkRemovePurchaseItems';
 export { useCancelPurchase } from './useCancelPurchase';
 export { useChangePurchaseMinQuotations } from './useChangePurchaseMinQuotations';
 export { useChangePurchaseNotes } from './useChangePurchaseNotes';
-export { useChangePurchasePurchasingGroup } from './useChangePurchasePurchasingGroup';
 export { useClosePurchase } from './useClosePurchase';
 export { useCreatePurchase } from './useCreatePurchase';
 export { useDeletePurchase } from './useDeletePurchase';

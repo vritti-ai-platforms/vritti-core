@@ -31,6 +31,7 @@ import {
   purchaseStatusConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../../bindings';
 import { purchasePath } from '../../documentPaths';
@@ -54,6 +55,8 @@ const ALL_MATCHING_TIP = "Every matching item can't be changed at once — tick 
 function isReleasable(item: PurchaseItemTableRow): boolean {
   return item.releasedAt === null && item.allocatedPrimaryQty >= item.primaryQty;
 }
+
+const OTHER_GROUP_TIP = 'Another purchasing group buys this item; only its buyers can change it.';
 
 // The tip of a bulk action some of whose picked items it can't take, or nothing when it takes them all
 function ineligibleTip(rows: PurchaseItemTableRow[], eligible: (item: PurchaseItemTableRow) => boolean, why: string) {
@@ -145,6 +148,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         cell: ({ row }) => {
           const item = row.original;
           const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
+          const isOtherGroup = !item.isCallersGroup;
           const blocked = item.problems.find(
             (problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED,
           );
@@ -166,12 +170,19 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   icon: Plus,
                   label: 'Allocate',
                   permission: permissions.edit,
-                  disabled: !canAllocate || item.releasedAt !== null || isFullyAllocated || blocked !== undefined,
-                  disabledTip: !canAllocate
-                    ? closedTip
-                    : item.releasedAt !== null
-                      ? allocationLockTip(purchase)
-                      : (blocked?.detail ?? 'The whole quantity is allocated.'),
+                  disabled:
+                    isOtherGroup ||
+                    !canAllocate ||
+                    item.releasedAt !== null ||
+                    isFullyAllocated ||
+                    blocked !== undefined,
+                  disabledTip: isOtherGroup
+                    ? OTHER_GROUP_TIP
+                    : !canAllocate
+                      ? closedTip
+                      : item.releasedAt !== null
+                        ? allocationLockTip(purchase)
+                        : (blocked?.detail ?? 'The whole quantity is allocated.'),
                   dialog: {
                     title: 'Allocate to Supplier',
                     description: `Source part of ${item.inventoryItemName} from a supplier enrolled at the site.`,
@@ -192,8 +203,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   icon: Pencil,
                   label: 'Edit',
                   permission: permissions.edit,
-                  disabled: !canEditItems,
-                  disabledTip: closedTip,
+                  disabled: isOtherGroup || !canEditItems,
+                  disabledTip: isOtherGroup ? OTHER_GROUP_TIP : closedTip,
                   dialog: {
                     title: 'Edit Item',
                     description: `Change how much ${item.inventoryItemName} the purchase needs.`,
@@ -214,8 +225,12 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   label: 'Remove',
                   variant: 'destructive',
                   permission: permissions.edit,
-                  disabled: !canEditItems || item.allocatedPrimaryQty > 0,
-                  disabledTip: canEditItems ? 'Part of it is allocated; remove its allocations first.' : closedTip,
+                  disabled: isOtherGroup || !canEditItems || item.allocatedPrimaryQty > 0,
+                  disabledTip: isOtherGroup
+                    ? OTHER_GROUP_TIP
+                    : canEditItems
+                      ? 'Part of it is allocated; remove its allocations first.'
+                      : closedTip,
                   confirm: {
                     title: `Remove "${item.inventoryItemName}"?`,
                     description: `${item.inventoryItemName} is removed from the purchase.`,
@@ -275,7 +290,12 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         table={itemsTable}
         mode="tab"
         permission={permissions.view}
-        contextBar={<SelectFilter key="bucket" name="bucket" label="Progress" options={bucketOptions} mode="context" />}
+        contextBar={
+          <>
+            <SelectFilter key="bucket" name="bucket" label="Progress" options={bucketOptions} mode="context" />
+            <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+          </>
+        }
         searchConfig={{
           columns: [
             { id: 'inventoryItemName', label: 'Item' },
@@ -315,14 +335,21 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
           ),
         }}
         selectActions={(_rows, selection) => {
+          const otherGroupTip = ineligibleTip(
+            selection.rows,
+            (item) => item.isCallersGroup,
+            'are bought by another purchasing group',
+          );
           const removeTip = canEditItems
-            ? ineligibleTip(selection.rows, (item) => item.allocatedPrimaryQty === 0, 'have allocations')
+            ? (otherGroupTip ??
+              ineligibleTip(selection.rows, (item) => item.allocatedPrimaryQty === 0, 'have allocations'))
             : closedTip;
           const releaseTip = canRelease
-            ? ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated')
+            ? (otherGroupTip ??
+              ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated'))
             : releaseBlocker;
           const unreleaseTip = isOpen
-            ? ineligibleTip(selection.rows, (item) => item.releasedAt !== null, 'are not released')
+            ? (otherGroupTip ?? ineligibleTip(selection.rows, (item) => item.releasedAt !== null, 'are not released'))
             : closedTip;
           return (
             <div className="flex items-center gap-2">

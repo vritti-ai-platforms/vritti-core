@@ -6,7 +6,7 @@ import { PurchasesItemsService } from './purchases-items.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', purchasingGroupId: 'pg-ph', status: 'OPEN' };
+const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: 'OPEN' };
 
 const sites = [
   { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
@@ -50,6 +50,8 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
     findDetailOrThrow: jest.fn().mockResolvedValue(purchase),
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
     assertPurchasingGroupAllowed: PurchasesDomainRepository.prototype.assertPurchasingGroupAllowed,
+    isPurchasingGroupAllowed: PurchasesDomainRepository.prototype.isPurchasingGroupAllowed,
+    callerPurchasingGroupIds: PurchasesDomainRepository.prototype.callerPurchasingGroupIds,
   };
   const itemsService = {
     addMany: jest.fn().mockImplementation((_purchase, _siteId, lines: unknown[]) => Promise.resolve(lines)),
@@ -102,15 +104,18 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
   // Reads one row's suggested quantity off the table
   async function fillOf(row: PurchaseCandidateRow) {
     const { service } = setup([row]);
-    const page = await service.findCandidatesForTable('pur-1', 'site-1', table as never, sites);
+    const page = await service.findCandidatesForTable('pur-1', 'site-1', table as never, sites, headers);
     return page.result[0];
   }
 
-  it("reads the chosen site's candidates, the purchase's purchasing group first, valued in its legal entity's currency", async () => {
+  it("reads the chosen site's candidates, the caller's purchasing groups first, valued in its legal entity's currency", async () => {
     const { service, inventoryItemsService } = setup([candidate({ stockValue: 1500n })]);
-    const page = await service.findCandidatesForTable('pur-1', 'site-2', table as never, sites);
+    const page = await service.findCandidatesForTable('pur-1', 'site-2', table as never, sites, {
+      ...(headers as object),
+      purchasingGroupIds: 'pg-ph,pg-fm',
+    } as never);
     expect(inventoryItemsService.findPurchaseCandidatesForTable).toHaveBeenCalledWith(
-      { siteId: 'site-2', purchaseId: 'pur-1', purchasingGroupId: 'pg-ph' },
+      { siteId: 'site-2', purchaseId: 'pur-1', purchasingGroupIds: ['pg-ph', 'pg-fm'] },
       table,
     );
     expect(page.result[0].stockValue.currency).toBe('OMR');
@@ -118,7 +123,9 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
 
   it('refuses a site outside the purchasing organization', async () => {
     const { service } = setup([candidate()]);
-    await expect(service.findCandidatesForTable('pur-1', 'site-9', table as never, sites)).rejects.toMatchObject({
+    await expect(
+      service.findCandidatesForTable('pur-1', 'site-9', table as never, sites, headers),
+    ).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Site Not Served' }),
     });
   });
@@ -148,9 +155,9 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
 });
 
 describe('PurchasesItemsService.bulkCreate', () => {
-  it("adds each item for the site with the quantity sent, in its site item's purchasing group else the purchase's", async () => {
+  it("adds each item for the site with the quantity sent, in its site item's purchasing group", async () => {
     const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
-      siteGroups: { 'item-2': 'pg-fm' },
+      siteGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
     });
     await expect(
       service.bulkCreate(
@@ -191,6 +198,32 @@ describe('PurchasesItemsService.bulkCreate', () => {
         { orgId: 'org-1', userId: 'user-1', purchasingGroupIds: 'pg-ph' } as never,
       ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Purchasing Group Not Yours' }) });
+    expect(itemsService.addMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses an item another desk buys at the site when the caller is limited to their own', async () => {
+    const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
+      siteGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
+    });
+    await expect(
+      service.bulkCreate(
+        {
+          id: 'pur-1',
+          siteId: 'site-1',
+          items: [
+            { inventoryItemId: 'item-1', primaryQty: 500 },
+            { inventoryItemId: 'item-2', primaryQty: 10 },
+          ],
+        },
+        sites,
+        { orgId: 'org-1', userId: 'user-1', purchasingGroupIds: 'pg-ph' } as never,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Items Need Attention',
+        errors: [{ field: 'items.item-2', message: 'Bought by another desk' }],
+      }),
+    });
     expect(itemsService.addMany).not.toHaveBeenCalled();
   });
 

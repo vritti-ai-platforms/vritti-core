@@ -69,7 +69,7 @@ function setup() {
       (order: {
         siteId: string;
         supplierId: string;
-        purchasingGroupId: string | null;
+        purchasingGroupId: string;
         currencyCode: string;
         orderDate: string;
       }) => Promise.resolve({ id: `po-new-${order.siteId}`, poNumber: 'PO-NEW', ...order }),
@@ -225,20 +225,20 @@ describe('PurchaseOrderingService.addAllocations', () => {
       [
         allocation({ id: 'alloc-ph', purchasingGroupId: 'pg-ph' }),
         allocation({ id: 'alloc-fm', purchasingGroupId: 'pg-fm', inventoryItemId: 'item-2' }),
-        allocation({ id: 'alloc-none', purchasingGroupId: null, inventoryItemId: 'item-3' }),
+        allocation({ id: 'alloc-gen', purchasingGroupId: 'pg-gen', inventoryItemId: 'item-3' }),
       ],
       site,
     );
 
     expect(purchaseOrdersRepository.lockOpenDraft.mock.calls.map(([key]) => key.purchasingGroupId)).toEqual([
       'pg-fm',
+      'pg-gen',
       'pg-ph',
-      null,
     ]);
     expect(purchaseOrdersService.createForPurchase.mock.calls.map(([order]) => order.purchasingGroupId)).toEqual([
       'pg-fm',
+      'pg-gen',
       'pg-ph',
-      null,
     ]);
     expect(joined).toHaveLength(3);
   });

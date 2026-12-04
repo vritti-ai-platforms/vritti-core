@@ -30,7 +30,8 @@ export class PurchaseItemTableRowDto {
   id: string;
   inventoryItemId: string;
   siteId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   inventoryItemName: string;
   inventoryItemCode: string;
   categoryName: string;
@@ -58,6 +59,7 @@ export class PurchaseItemTableRowDto {
     dto.inventoryItemId = row.inventoryItemId;
     dto.siteId = row.siteId;
     dto.purchasingGroupId = row.purchasingGroupId;
+    dto.isCallersGroup = row.isCallersGroup;
     dto.inventoryItemName = row.inventoryItemName;
     dto.inventoryItemCode = row.inventoryItemCode;
     dto.categoryName = row.categoryName;

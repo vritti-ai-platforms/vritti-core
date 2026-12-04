@@ -34,7 +34,7 @@ export class PurchaseOrdersApprovalService {
   // supplier's purchasing-org record; an approved PO goes out as approved. Once sent, what it ordered is recorded when
   // the site updates supplier items from its orders, all in one transaction
   async send(id: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     if (po.status === PurchaseOrderStatusValues.APPROVED) {
       await this.database.runInTransaction(async () => {
@@ -71,7 +71,7 @@ export class PurchaseOrdersApprovalService {
 
   // Approves a PO waiting for approval as one of the current approvers of its supplier's terms at the site
   async approve(id: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     const approvers = await this.findApprovers(po, headers);
     this.logger.log(`purchaseOrders.approve — ${po.poNumber}`);
     return this.purchaseOrdersService.approve(po, approvers);
@@ -80,7 +80,7 @@ export class PurchaseOrdersApprovalService {
   // Rejects a PO waiting for approval back to draft with a reason; a draft the supplier got meanwhile for the site and
   // currency merges into it, in one transaction
   async reject(dto: RejectPurchaseOrderDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const approvers = await this.findApprovers(po, headers);
     this.logger.log(`purchaseOrders.reject — ${po.poNumber}`);
     return this.database.runInTransaction(async () => {
@@ -94,7 +94,7 @@ export class PurchaseOrdersApprovalService {
   // Moves an approved PO back to draft so it can be changed; a draft the supplier got meanwhile for the site and currency
   // merges into it, in one transaction
   async backToDraft(id: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     this.logger.log(`purchaseOrders.backToDraft — ${po.poNumber}`);
     return this.database.runInTransaction(async () => {
       const merged = await this.orderingService.backToDraftMerging(po, () =>

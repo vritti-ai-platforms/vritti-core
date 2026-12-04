@@ -76,10 +76,11 @@ export class PurchasesItemsController {
   candidatesTable(
     @Payload() data: { id: string; siteId: string } & TableState,
     @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
     const { id, siteId, ...state } = data;
     this.logger.log(`po.purchases.items.candidatesTable — id: ${id}, site: ${siteId}`);
-    return this.service.findCandidatesForTable(id, siteId, state, sites);
+    return this.service.findCandidatesForTable(id, siteId, state, sites, headers);
   }
 
   // Returns one page of the document lines that move a purchase item

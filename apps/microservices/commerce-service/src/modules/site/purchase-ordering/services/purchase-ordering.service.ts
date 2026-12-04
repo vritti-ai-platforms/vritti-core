@@ -67,7 +67,7 @@ export interface DraftOrderRef {
   poNumber: string;
   siteId: string;
   supplierId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   currencyCode: string;
   isNew: boolean;
 }
@@ -75,7 +75,7 @@ export interface DraftOrderRef {
 export interface DraftOrderPlan {
   siteId: string;
   supplierId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   currencyCode: string;
   legalEntityId: string;
   leCurrencyCode: string;
@@ -94,7 +94,7 @@ export interface DirectOrderLine {
 export interface DirectOrder {
   siteId: string;
   purchasingOrganizationId: string | null;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   supplierId: string;
   currencyCode: string;
   exchangeRate: number;
@@ -591,7 +591,7 @@ export class PurchaseOrderingService {
     const byKey = _.groupBy(
       open,
       ({ allocation }) =>
-        `${allocation.siteId}|${allocation.supplierId}|${allocation.purchasingGroupId ?? ''}|${allocation.currencyCode}`,
+        `${allocation.siteId}|${allocation.supplierId}|${allocation.purchasingGroupId}|${allocation.currencyCode}`,
     );
     return _.sortBy(Object.keys(byKey)).map((key) => {
       const [{ allocation }] = byKey[key];

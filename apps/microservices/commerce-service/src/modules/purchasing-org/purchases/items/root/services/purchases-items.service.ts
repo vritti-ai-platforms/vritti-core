@@ -66,18 +66,19 @@ export class PurchasesItemsService {
   ) {}
 
   // Adds an item enabled at one of the purchasing organization's sites to the purchase's items for that site, refusing
-  // one the purchase already has for it; its purchasing group is the one given, else the site item's, else the purchase's
+  // one the purchase already has for it; its purchasing group, the one given else the site item's, must be the caller's
   async create(
     dto: CreatePurchaseItemDto,
     sites: NatsSiteContext[],
     headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ id: string }>> {
     this.purchasesRepository.requireSiteOf(sites, dto.siteId);
-    this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', dto.siteId);
-    const groups = await this.siteItemGroupsOf(purchase, dto.siteId, [dto.inventoryItemId], dto.purchasingGroupId);
-    const item = await this.itemsService.add(purchase, dto, groups.get(dto.inventoryItemId) ?? null);
+    const groups = await this.siteItemGroupsOf(dto.siteId, [dto.inventoryItemId], dto.purchasingGroupId);
+    const purchasingGroupId = this.groupAtSite(groups, dto.inventoryItemId);
+    this.purchasesRepository.assertPurchasingGroupAllowed(purchasingGroupId, headers.purchasingGroupIds);
+    const item = await this.itemsService.add(purchase, dto, purchasingGroupId);
     this.logger.log(`purchases.items.create — ${purchase.purchaseNumber}, item: ${dto.inventoryItemId}`);
     return {
       success: true,
@@ -106,7 +107,7 @@ export class PurchasesItemsService {
       ]),
     );
     const held = new Set(await this.purchaseItemsRepository.findOnPurchaseItemIds(purchase.id, dto.siteId, ids));
-    const groups = await this.siteItemGroupsOf(purchase, dto.siteId, ids, dto.purchasingGroupId);
+    const groups = await this.siteItemGroupsOf(dto.siteId, ids, dto.purchasingGroupId);
 
     const errors: { field: string; message: string }[] = [];
     const lines = dto.items.flatMap(({ inventoryItemId, primaryQty }) => {
@@ -128,14 +129,12 @@ export class PurchasesItemsService {
         errors.push({ field, message: 'Whole units only' });
         return [];
       }
-      return [
-        {
-          inventoryItemId,
-          inventoryItemName: row.name,
-          primaryQty,
-          purchasingGroupId: groups.get(inventoryItemId) ?? null,
-        },
-      ];
+      const purchasingGroupId = this.groupAtSite(groups, inventoryItemId);
+      if (!this.purchasesRepository.isPurchasingGroupAllowed(purchasingGroupId, headers.purchasingGroupIds)) {
+        errors.push({ field, message: 'Bought by another desk' });
+        return [];
+      }
+      return [{ inventoryItemId, inventoryItemName: row.name, primaryQty, purchasingGroupId }];
     });
     if (errors.length > 0) {
       throw new ConflictException({
@@ -159,6 +158,7 @@ export class PurchasesItemsService {
     this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, dto.itemId);
+    this.itemsService.assertCallersGroup([item]);
     await this.itemsService.update(purchase, item, dto);
     return { success: true, message: `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".` };
   }
@@ -193,11 +193,16 @@ export class PurchasesItemsService {
     siteId: string,
     state: TableState,
     sites: NatsSiteContext[],
+    headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
     const site = this.purchasesRepository.requireSiteOf(sites, siteId);
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const page = await this.inventoryItemsService.findPurchaseCandidatesForTable(
-      { siteId, purchaseId: purchase.id, purchasingGroupId: purchase.purchasingGroupId },
+      {
+        siteId,
+        purchaseId: purchase.id,
+        purchasingGroupIds: this.purchasesRepository.callerPurchasingGroupIds(headers.purchasingGroupIds),
+      },
       state,
     );
     const units = await this.unitsOf(page.result);
@@ -306,6 +311,7 @@ export class PurchasesItemsService {
   async delete(id: string, itemId: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId);
+    this.itemsService.assertCallersGroup([item]);
     await this.itemsService.remove(purchase, item);
     return { success: true, message: `"${item.inventoryItemName}" removed from "${purchase.purchaseNumber}".` };
   }
@@ -314,6 +320,7 @@ export class PurchasesItemsService {
   async bulkDelete(dto: BulkDeletePurchaseItemsDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
+    this.itemsService.assertCallersGroup(items);
     await this.itemsService.removeMany(purchase, items);
     return {
       success: true,
@@ -381,26 +388,26 @@ export class PurchasesItemsService {
     return { onDate: formatISO(new Date(), { representation: 'date' }) };
   }
 
-  // The purchasing group each item goes to: the one given, else the item's at the site, else the purchase's
+  // The purchasing group the item goes to, refusing an item the site does not carry
+  private groupAtSite(groups: Map<string, string>, inventoryItemId: string): string {
+    const purchasingGroupId = groups.get(inventoryItemId);
+    if (purchasingGroupId) return purchasingGroupId;
+    throw new ConflictException({
+      label: 'Not Carried at Site',
+      detail: 'The site does not carry this item, so no purchasing group buys it there. Add it to the site first.',
+      errors: [{ field: 'inventoryItemId', message: 'Not carried at this site' }],
+    });
+  }
+
+  // The purchasing group each item goes to: the one given, else the item's at the site
   private async siteItemGroupsOf(
-    purchase: PurchaseRow,
     siteId: string,
     inventoryItemIds: string[],
-    given: string | null | undefined,
-  ): Promise<Map<string, string | null>> {
+    given: string | undefined,
+  ): Promise<Map<string, string>> {
     if (given) return new Map(inventoryItemIds.map((inventoryItemId) => [inventoryItemId, given]));
-    const siteGroups = new Map(
-      (await this.purchaseItemsRepository.findSiteItemGroups(siteId, inventoryItemIds)).map((row) => [
-        row.inventoryItemId,
-        row.purchasingGroupId,
-      ]),
-    );
-    return new Map(
-      inventoryItemIds.map((inventoryItemId) => [
-        inventoryItemId,
-        siteGroups.get(inventoryItemId) ?? purchase.purchasingGroupId,
-      ]),
-    );
+    const rows = await this.purchaseItemsRepository.findSiteItemGroups(siteId, inventoryItemIds);
+    return new Map(rows.map((row) => [row.inventoryItemId, row.purchasingGroupId]));
   }
 
   // Expresses how far a purchase item has got, in all and per supplier, in the item's display unit
