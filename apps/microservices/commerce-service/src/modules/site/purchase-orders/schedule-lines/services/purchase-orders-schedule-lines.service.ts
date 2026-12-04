@@ -75,11 +75,11 @@ export class PurchaseOrdersScheduleLinesService {
     };
   }
 
-  // Loads a schedule line on the given line of the given PO, throwing when it is not on it
+  // Loads a schedule line on the given line of a PO the caller may act on, throwing when it is not on it
   private async findOnLineOrThrow(
     dto: PurchaseOrderScheduleLineRefDto,
   ): Promise<{ po: { poNumber: string }; scheduleLine: OrderedScheduleLine }> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.id);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const [scheduleLine] = await this.scheduleLinesService.findOrderedByIds([dto.scheduleLineId]);
     if (!scheduleLine || scheduleLine.purchaseOrderId !== po.id || scheduleLine.purchaseOrderItemId !== dto.itemId) {
       throw new NotFoundException('Schedule line not found on this purchase order line.');

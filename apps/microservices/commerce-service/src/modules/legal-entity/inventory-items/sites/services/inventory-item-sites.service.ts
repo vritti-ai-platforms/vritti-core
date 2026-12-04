@@ -21,11 +21,13 @@ export class LeInventoryItemSitesService {
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
   ) {}
 
-  // Adds the item to one of the legal entity's sites with how it is replenished there
+  // Adds the item to one of the legal entity's sites with how it is replenished there, bought by the given purchasing
+  // group, else the reference site's, else the organization's default
   async create(dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     if (dto.purchasingGroupId)
       await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
-    const entity = await this.siteItemsService.create(dto);
+    const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
+    const entity = await this.siteItemsService.create(dto, defaultGroup.id);
     return { success: true, message: 'Item added to the site.', data: InventoryItemSiteDto.from(entity) };
   }
 

@@ -9,7 +9,6 @@ import type {
   CancelPurchasePayload,
   ChangePurchaseMinQuotationsPayload,
   ChangePurchaseNotesPayload,
-  ChangePurchasePurchasingGroupPayload,
   ClosePurchasePayload,
   CreatedPurchase,
   CreatedPurchaseItems,
@@ -325,12 +324,4 @@ export function setItemSitePurchasingGroup({
   return axios
     .patch<SuccessResponse>(`${BASE}/settings/items/${inventoryItemId}/sites/${siteId}/purchasing-group`, data)
     .then((r) => r.data);
-}
-
-// Moves a purchase to another purchasing group, or to none
-export function changePurchasePurchasingGroup({
-  id,
-  purchasingGroupId,
-}: ChangePurchasePurchasingGroupPayload): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`${BASE}/${id}/purchasing-group`, { purchasingGroupId }).then((r) => r.data);
 }

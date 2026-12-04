@@ -5,7 +5,6 @@ import { type BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request
 import { type CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { type ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { type ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
-import { type ChangePurchasePurchasingGroupDto } from '@commerce/purchases/dto/request/change-purchase-purchasing-group.dto';
 import { type ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { type CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { type CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
@@ -93,7 +92,7 @@ export class PoPurchasesGatewayService {
 
   // Creates a purchase in the purchasing organization
   create(dto: CreatePurchaseDto): Promise<CreateResponseDto<CreatedPurchaseResponseDto>> {
-    this.logger.log(`po.purchases.create — purchasingGroupId: ${dto.purchasingGroupId ?? 'none'}`);
+    this.logger.log('po.purchases.create');
     return this.nats.send('commerce', 'po.purchases.create', dto);
   }
 
@@ -161,15 +160,6 @@ export class PoPurchasesGatewayService {
   changeNotes(id: string, dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.changeNotes — id: ${id}`);
     return this.nats.send('commerce', 'po.purchases.changeNotes', { id, ...dto });
-  }
-
-  // Moves an open purchase to another of the caller's purchasing groups, or to none
-  changePurchasingGroup(id: string, dto: ChangePurchasePurchasingGroupDto): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchases.changePurchasingGroup — id: ${id}, group: ${dto.purchasingGroupId ?? 'none'}`);
-    return this.nats.send('commerce', 'po.purchases.changePurchasingGroup', {
-      id,
-      purchasingGroupId: dto.purchasingGroupId ?? null,
-    });
   }
 
   // Requires quotations on a purchase none of whose items is released yet
@@ -248,7 +238,7 @@ export class PoPurchasesGatewayService {
     });
   }
 
-  // Sets the purchasing group that buys an item for one of the purchasing organization's sites, or clears it
+  // Sets the purchasing group that buys an item for one of the purchasing organization's sites
   setItemPurchasingGroup(
     inventoryItemId: string,
     siteId: string,
@@ -264,7 +254,7 @@ export class PoPurchasesGatewayService {
     });
   }
 
-  // Sets one purchasing group on an item at every site of the purchasing organization that carries it, or clears it
+  // Sets one purchasing group on an item at every site of the purchasing organization that carries it
   setItemPurchasingGroupOnAllSites(
     inventoryItemId: string,
     dto: PurchasingGroupChoiceDto,

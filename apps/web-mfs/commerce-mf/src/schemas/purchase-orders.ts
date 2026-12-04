@@ -112,6 +112,7 @@ export interface PurchaseOrderData {
   rejectedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  isCallersGroup: boolean;
 }
 
 export interface PurchaseOrderDetail extends PurchaseOrderData {

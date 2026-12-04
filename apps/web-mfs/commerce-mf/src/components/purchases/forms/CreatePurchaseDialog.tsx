@@ -9,7 +9,6 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { CreatedPurchase } from '@/schemas/purchases';
 import { type CreatePurchaseFormData, createPurchaseSchema } from '@/schemas/purchases';
-import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
 import type { PurchasesBinding } from '../bindings';
 
 interface CreatePurchaseDialogProps {
@@ -34,18 +33,11 @@ export const CreatePurchaseDialog: React.FC<CreatePurchaseDialogProps> = ({ bind
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
-        purchasingGroupId: data.purchasingGroupId ?? null,
         notes: data.notes.trim() || undefined,
         quotationsRequired: data.quotationsRequired,
         minQuotations: data.quotationsRequired ? data.minQuotations : undefined,
       })}
     >
-      <PurchasingGroupSelector
-        name="purchasingGroupId"
-        label="Purchasing Group"
-        clearable
-        description="The desk that owns the purchase; its items default to their site item's group, else this one"
-      />
       <Switch
         name="quotationsRequired"
         label="Request quotations"

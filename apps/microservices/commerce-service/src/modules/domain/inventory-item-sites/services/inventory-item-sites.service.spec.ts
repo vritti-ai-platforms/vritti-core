@@ -152,22 +152,22 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
     };
   }
 
-  it('adds every selected item, each restocked manually', async () => {
+  it('adds every selected item, each restocked manually by the default purchasing group', async () => {
     const { service, repository } = serviceWith({ addable: ['a', 'b'] });
-    await expect(service.createMany({ inventoryItemIds: ['a', 'b', 'a'] })).resolves.toEqual({
+    await expect(service.createMany({ inventoryItemIds: ['a', 'b', 'a'] }, 'group-default')).resolves.toEqual({
       success: true,
       message: '2 items added to the site, restocked manually.',
     });
     expect(repository.findAddableItemIds).toHaveBeenCalledWith(['a', 'b'], undefined);
     expect(repository.createMany).toHaveBeenCalledWith([
-      expect.objectContaining({ inventoryItemId: 'a', replenishment: 'MANUAL', reorderPoint: null, maxStock: null }),
-      expect.objectContaining({ inventoryItemId: 'b', replenishment: 'MANUAL', reorderPoint: null, maxStock: null }),
+      expect.objectContaining({ inventoryItemId: 'a', purchasingGroupId: 'group-default', replenishment: 'MANUAL' }),
+      expect.objectContaining({ inventoryItemId: 'b', purchasingGroupId: 'group-default', replenishment: 'MANUAL' }),
     ]);
   });
 
   it('writes nothing while the site already carries any selected item', async () => {
     const { service, repository } = serviceWith({ addable: ['b'] });
-    await expect(service.createMany({ inventoryItemIds: ['a', 'b'] })).rejects.toMatchObject({
+    await expect(service.createMany({ inventoryItemIds: ['a', 'b'] }, 'group-default')).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Already Carried',
         detail:

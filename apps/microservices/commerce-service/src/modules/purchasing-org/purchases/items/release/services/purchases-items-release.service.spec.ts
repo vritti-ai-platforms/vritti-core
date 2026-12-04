@@ -136,7 +136,7 @@ function setup(options: SetupOptions = {}) {
   const purchaseItemsRepository = {
     findManyOnPurchaseOrThrow: jest.fn().mockResolvedValue(options.items ?? [item('pi-1')]),
   };
-  const itemsService = { release: jest.fn(), unrelease: jest.fn() };
+  const itemsService = { release: jest.fn(), unrelease: jest.fn(), assertCallersGroup: jest.fn() };
   const allocationsService = {
     findForOrdering: jest.fn().mockResolvedValue(options.allocations ?? [allocation('alloc-1', 'pi-1')]),
   };

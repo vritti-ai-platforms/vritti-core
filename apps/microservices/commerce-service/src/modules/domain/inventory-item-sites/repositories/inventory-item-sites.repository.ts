@@ -138,7 +138,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
   // changed
   async setPurchasingGroupMany(
     inventoryItemIds: string[],
-    purchasingGroupId: string | null,
+    purchasingGroupId: string,
     siteId?: string,
   ): Promise<number> {
     const { count } = await this.updateMany(
@@ -152,7 +152,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Sets the purchasing group on the item at every site the request reaches that carries it; returns how many changed
-  async setPurchasingGroupOfItem(inventoryItemId: string, purchasingGroupId: string | null): Promise<number> {
+  async setPurchasingGroupOfItem(inventoryItemId: string, purchasingGroupId: string): Promise<number> {
     const { count } = await this.updateMany(eq(inventoryItemSites.inventoryItemId, inventoryItemId), {
       purchasingGroupId,
     });

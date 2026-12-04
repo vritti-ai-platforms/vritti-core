@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@vritti/api-sdk/exceptions';
 import {
+  callerWritesGroupSql,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
   goodsReceipts,
@@ -72,6 +73,7 @@ export interface PurchaseFulfilmentFacts {
   toInvoice: number;
   inTransit: number;
   hasDraftReceiptOrInvoice: boolean;
+  otherGroupsLineCount: number;
 }
 
 type PurchaseItemFulfilmentRow = {
@@ -85,6 +87,7 @@ type PurchaseItemFulfilmentRow = {
   invoiced: number;
   inTransit: number;
   hasDraftReceiptOrInvoice: boolean;
+  isCallersGroup: boolean;
 };
 
 @Injectable()
@@ -145,6 +148,7 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
         invoiced: progress.invoiced(),
         inTransit: progress.inTransit(),
         hasDraftReceiptOrInvoice: this.hasDraftReceiptOrInvoice(purchaseId),
+        isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
       })
       .from(purchaseItems)
       .where(eq(purchaseItems.purchaseId, purchaseId));
@@ -218,17 +222,22 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
 
   // Rejects a purchasing group the caller is not limited to when the caller is limited to some (the comma-separated
   // purchasing group ids of the request; none means every group)
-  assertPurchasingGroupAllowed(
-    purchasingGroupId: string | null | undefined,
-    allowedGroupIds: string | undefined,
-  ): void {
-    if (!purchasingGroupId || !allowedGroupIds) return;
-    if (allowedGroupIds.split(',').includes(purchasingGroupId)) return;
+  assertPurchasingGroupAllowed(purchasingGroupId: string | undefined, allowedGroupIds: string | undefined): void {
+    if (!purchasingGroupId || this.isPurchasingGroupAllowed(purchasingGroupId, allowedGroupIds)) return;
     throw new ForbiddenException({
       label: 'Purchasing Group Not Yours',
       detail: 'You buy only for your own purchasing groups; pick one of them.',
       errors: [{ field: 'purchasingGroupId', message: 'Not one of your purchasing groups' }],
     });
+  }
+  // Whether the caller may buy for the purchasing group: they are limited to no groups, or it is one of theirs
+  isPurchasingGroupAllowed(purchasingGroupId: string, allowedGroupIds: string | undefined): boolean {
+    return !allowedGroupIds || allowedGroupIds.split(',').includes(purchasingGroupId);
+  }
+
+  // The purchasing groups the caller is limited to, or null when they buy for every group
+  callerPurchasingGroupIds(allowedGroupIds: string | undefined): string[] | null {
+    return allowedGroupIds ? allowedGroupIds.split(',') : null;
   }
 
   // Returns the request's context of a site of its purchasing organization, rejecting a site that is not one of its
@@ -269,6 +278,7 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
       toInvoice: sum((row) => positive(new Decimal(row.received).minus(row.invoiced))),
       inTransit: sum((row) => row.inTransit),
       hasDraftReceiptOrInvoice: rows.some((row) => row.hasDraftReceiptOrInvoice),
+      otherGroupsLineCount: rows.filter((row) => !row.isCallersGroup).length,
     };
   }
 

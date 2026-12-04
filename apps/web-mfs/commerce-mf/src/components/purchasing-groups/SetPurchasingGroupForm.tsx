@@ -14,14 +14,13 @@ import {
 import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
 
 interface SetPurchasingGroupFormProps<TVariables> {
-  // The group set today; clearing it sends null, which leaves the items without a group
-  purchasingGroupId: string | null;
+  purchasingGroupId?: string;
   mutation: UseMutationResult<SuccessResponse, AxiosError, TVariables>;
   toVariables: (data: SetPurchasingGroupPayload) => TVariables;
   onCancel: () => void;
 }
 
-// Picks the purchasing group responsible for one or more items at a site, or clears the one set
+// Picks the purchasing group responsible for one or more items at a site
 export const SetPurchasingGroupForm = <TVariables,>({
   purchasingGroupId,
   mutation,
@@ -30,16 +29,12 @@ export const SetPurchasingGroupForm = <TVariables,>({
 }: SetPurchasingGroupFormProps<TVariables>) => {
   const form = useForm<SetPurchasingGroupFormData>({
     resolver: zodResolver(setPurchasingGroupSchema),
-    defaultValues: { purchasingGroupId: purchasingGroupId ?? undefined },
+    defaultValues: { purchasingGroupId },
   });
 
   return (
     <Form form={form} mutation={mutation} onCancel={onCancel} transformSubmit={toVariables}>
-      <PurchasingGroupSelector
-        name="purchasingGroupId"
-        clearable
-        description="Only active groups can be picked. Clear it to leave no group."
-      />
+      <PurchasingGroupSelector name="purchasingGroupId" description="Only active groups can be picked" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

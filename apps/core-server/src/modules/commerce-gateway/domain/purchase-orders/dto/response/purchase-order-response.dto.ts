@@ -46,12 +46,14 @@ export class PurchaseOrderResponseDto {
   })
   purchasingOrganizationId: string | null;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) that handles the purchase order; null for none',
-    type: String,
-    nullable: true,
+  @ApiProperty({ description: 'Purchasing group (desk) that handles the purchase order', format: 'uuid' })
+  purchasingGroupId: string;
+
+  @ApiProperty({
+    description:
+      "Whether the caller buys for the purchase order's purchasing group and so may act on it; others' are read-only",
   })
-  purchasingGroupId: string | null;
+  isCallersGroup: boolean;
 
   @ApiProperty({ description: 'Supplier ID' })
   supplierId: string;

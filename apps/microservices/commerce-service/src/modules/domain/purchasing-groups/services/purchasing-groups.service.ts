@@ -61,9 +61,16 @@ export class PurchasingGroupsDomainService {
     return { success: true, message: `Purchasing group "${updated.name}" updated successfully.` };
   }
 
-  // Activates a purchasing group so it can be assigned again, or deactivates it so nothing new takes it
+  // Activates a purchasing group so it can be assigned again, or deactivates it so nothing new takes it; the default
+  // group stays active
   async setActive(id: string, isActive: boolean): Promise<SuccessResponseDto> {
     const existing = await this.findOrThrow(id);
+    if (!isActive && existing.isDefault) {
+      throw new ConflictException({
+        label: 'Default Purchasing Group',
+        detail: `"${existing.name}" is where items without a desk of their own go, so it stays active.`,
+      });
+    }
     if (existing.isActive === isActive) {
       return {
         success: true,
@@ -126,13 +133,31 @@ export class PurchasingGroupsDomainService {
     });
   }
 
+  // Returns the organization's default purchasing group, adding General Purchasing the first time it is needed
+  async findOrCreateDefault(): Promise<PurchasingGroup> {
+    const existing = await this.repository.findDefault();
+    if (existing) return existing;
+    await this.repository.insertDefault();
+    const created = await this.repository.findDefault();
+    if (created) return created;
+    throw new ConflictException({
+      label: 'No Default Purchasing Group',
+      detail: 'Another purchasing group already uses the code "general". Rename it so General Purchasing can be added.',
+    });
+  }
+
   // Deletes a purchasing group nothing uses yet; once a site item or a purchasing document carries it, it can only be
-  // deactivated so its history keeps its name
+  // deactivated so its history keeps its name, and the default group is never deleted
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.findDetailOrThrow(id);
+    if (existing.isDefault) {
+      throw new ConflictException({
+        label: 'Default Purchasing Group',
+        detail: `"${existing.name}" is where items without a desk of their own go, so it cannot be deleted.`,
+      });
+    }
     const references: [number, string][] = [
       [Number(existing.siteItemCount), 'site item'],
-      [Number(existing.purchaseCount), 'purchase'],
       [Number(existing.purchaseItemCount), 'purchase item'],
       [Number(existing.purchaseOrderCount), 'purchase order'],
     ];

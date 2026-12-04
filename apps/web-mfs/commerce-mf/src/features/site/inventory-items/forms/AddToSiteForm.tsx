@@ -18,6 +18,7 @@ import {
   replenishmentPayload,
 } from '@/schemas/site-items';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
 
 interface AddToSiteFormProps {
   // The item to add, when the dialog is opened from its row; otherwise one is picked
@@ -58,7 +59,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
       onCancel={onCancel}
       transformSubmit={(data) => ({
         inventoryItemId: data.inventoryItemId,
-        data: replenishmentPayload(data),
+        data: { ...replenishmentPayload(data), purchasingGroupId: data.purchasingGroupId ?? undefined },
       })}
     >
       <div className="flex flex-col gap-6">
@@ -80,6 +81,13 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             />
           </FormSection>
         )}
+        <FormSection title="Buying" contentClassName="block">
+          <PurchasingGroupSelector
+            name="purchasingGroupId"
+            clearable
+            description="The desk that buys it at the site; the organization's default group when left empty"
+          />
+        </FormSection>
         {unit !== undefined &&
           replenishmentSections({
             inventoryItemId,

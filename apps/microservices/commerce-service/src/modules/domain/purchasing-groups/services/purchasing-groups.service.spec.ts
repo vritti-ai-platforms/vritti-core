@@ -14,9 +14,9 @@ const group = (overrides: Partial<PurchasingGroupWithUsage> = {}): PurchasingGro
     id: 'group-ph',
     code: 'ph',
     name: 'Pharma desk',
+    isDefault: false,
     isActive: true,
     siteItemCount: 0,
-    purchaseCount: 0,
     purchaseItemCount: 0,
     purchaseOrderCount: 0,
     createdAt: new Date('2026-11-30T00:00:00Z'),
@@ -55,9 +55,23 @@ describe('PurchasingGroupsDomainService.delete', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it('marks only an unused group deletable', () => {
+  it('marks only an unused group that is not the default deletable', () => {
     expect(PurchasingGroupDto.from(group()).canDelete).toBe(true);
-    expect(PurchasingGroupDto.from(group({ purchaseCount: 1 })).canDelete).toBe(false);
+    expect(PurchasingGroupDto.from(group({ purchaseItemCount: 1 })).canDelete).toBe(false);
+    expect(PurchasingGroupDto.from(group({ isDefault: true })).canDelete).toBe(false);
+  });
+
+  it('refuses to delete the default group', async () => {
+    const remove = jest.fn();
+    const service = serviceWith({
+      findDetail: jest.fn().mockResolvedValue(group({ isDefault: true })),
+      delete: remove,
+    });
+    await expect(service.delete('group-ph')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ label: 'Default Purchasing Group' }),
+    });
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('reports a group out of reach', async () => {
@@ -67,6 +81,16 @@ describe('PurchasingGroupsDomainService.delete', () => {
 });
 
 describe('PurchasingGroupsDomainService.setActive', () => {
+  it('keeps the default group active', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findById: jest.fn().mockResolvedValue(group({ isDefault: true })), update });
+    await expect(service.setActive('group-ph', false)).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ label: 'Default Purchasing Group' }),
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('deactivates a used group', async () => {
     const update = jest.fn().mockResolvedValue(undefined);
     const service = serviceWith({ findById: jest.fn().mockResolvedValue(group({ siteItemCount: 5 })), update });

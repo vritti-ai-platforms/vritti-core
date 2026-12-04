@@ -3,7 +3,7 @@ export class PurchaseReleaseDraftDto {
   legalEntityId: string;
   supplierId: string;
   supplierName: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   currencyCode: string;
   purchaseOrderId: string | null;
   poNumber: string | null;

@@ -170,6 +170,7 @@ export class PurchasesItemsReleaseService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.purchasesRepository.assertOpen(purchase, 'Cannot Unrelease');
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
+    this.itemsService.assertCallersGroup(items);
     const allocations = await this.allocationsService.findForOrdering({ purchaseId: purchase.id });
     const allocationItem = new Map(
       allocations
@@ -266,8 +267,8 @@ export class PurchasesItemsReleaseService {
   }
 
   // Whether the caller may order for a purchasing group: the row has none, or the caller is limited to no groups or to it
-  isCallerGroup(purchasingGroupId: string | null, context: PurchaseReleaseContext): boolean {
-    if (!purchasingGroupId || !context.purchasingGroupIds) return true;
+  isCallerGroup(purchasingGroupId: string, context: PurchaseReleaseContext): boolean {
+    if (!context.purchasingGroupIds) return true;
     return context.purchasingGroupIds.split(',').includes(purchasingGroupId);
   }
 

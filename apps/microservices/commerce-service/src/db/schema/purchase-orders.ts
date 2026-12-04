@@ -49,7 +49,9 @@ export const purchaseOrders = commerceSchema.table(
     organizationId: organizationIdColumn(),
     ...siteDocumentColumns(),
     purchasingOrganizationId: purchasingOrganizationIdColumn(),
-    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
+    purchasingGroupId: uuid('purchasing_group_id')
+      .notNull()
+      .references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),

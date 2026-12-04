@@ -107,12 +107,13 @@ export class PurchaseItemListRowResponseDto {
   @ApiProperty({ description: "The item's site code (gateway-enriched)" })
   siteCode: string;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) the item goes to; null for none',
-    type: String,
-    nullable: true,
+  @ApiProperty({ description: 'Purchasing group (desk) the item goes to', format: 'uuid' })
+  purchasingGroupId: string;
+
+  @ApiProperty({
+    description: "Whether the caller buys for the item's purchasing group and so may act on it; others' are read-only",
   })
-  purchasingGroupId: string | null;
+  isCallersGroup: boolean;
 
   @ApiPropertyOptional({ type: String, nullable: true, description: 'When the item is needed (YYYY-MM-DD)' })
   neededBy: string | null;

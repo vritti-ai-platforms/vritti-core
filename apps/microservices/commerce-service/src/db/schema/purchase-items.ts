@@ -26,7 +26,9 @@ export const purchaseItems = commerceSchema.table(
       .notNull()
       .references(() => purchases.id, { onDelete: 'cascade' }),
     siteId: uuid('site_id').notNull(),
-    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
+    purchasingGroupId: uuid('purchasing_group_id')
+      .notNull()
+      .references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     inventoryItemId: uuid('inventory_item_id')
       .notNull()
       .references(() => inventoryItems.id, { onDelete: 'restrict' }),
@@ -50,7 +52,12 @@ export const purchaseItems = commerceSchema.table(
     index('idx_purchase_items_site').on(table.siteId),
     index('idx_purchase_items_purchasing_group').on(table.purchasingGroupId),
     check('purchase_items_primary_qty_chk', sql`${table.primaryQty} > 0`),
-    ...scopeFromOwnerPolicies({ owner: purchases, fk: table.purchaseId, ownerIs: 'purchasingOrgGrouped' }),
+    ...scopeFromOwnerPolicies({
+      owner: purchases,
+      fk: table.purchaseId,
+      ownerIs: 'purchasingOrg',
+      purchasingGroups: true,
+    }),
   ],
 );
 

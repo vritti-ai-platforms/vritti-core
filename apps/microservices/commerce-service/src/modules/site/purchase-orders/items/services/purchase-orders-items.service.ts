@@ -43,7 +43,7 @@ export class PurchaseOrdersItemsService {
   // supplier's item in that unit and the delivery from its lead time at the site, when the supplier has one; a site whose
   // rules buy the item only from suppliers set up for it needs this supplier set up there
   async addItem(dto: AddPurchaseOrderItemDto): Promise<CreateResponseDto<{ id: string }>> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.purchaseOrderId);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', po.siteId);
     await this.purchasingRulesService.assertSourced(po.supplierId, po.siteId, [dto], 'inventoryItemId');
     const supplierItem = await this.supplierItemsService.findByItemAndUnit(
@@ -96,7 +96,7 @@ export class PurchaseOrdersItemsService {
   // Changes a line's item, quantity, price, scheme or expected delivery and syncs the PO total; a line of an item the site
   // has blocked buying may be lowered, repriced or rescheduled, but not raised
   async updateItem(dto: UpdatePurchaseOrderItemDto): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(dto.purchaseOrderId);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     const item = await this.itemsService.findOnPurchaseOrderOrThrow(po.id, dto.itemId);
     const inventoryItemId = dto.inventoryItemId ?? item.inventoryItemId;
     const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
@@ -202,7 +202,7 @@ export class PurchaseOrdersItemsService {
 
   // Removes a line and syncs the PO total
   async removeItem(purchaseOrderId: string, itemId: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(purchaseOrderId);
     return this.database.runInTransaction(async () => {
       const result = await this.itemsService.removeItem(po, itemId);
       await this.purchaseOrdersService.syncTotalAmount(po.id);

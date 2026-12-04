@@ -3,7 +3,7 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, ForbiddenException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   allocationRowBucketCondition,
@@ -39,7 +39,7 @@ export interface PurchaseItemLine {
   inventoryItemId: string;
   inventoryItemName: string;
   primaryQty: number;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
 }
 
 export type QuotedPurchase = Pick<Purchase, 'id' | 'quotationsRequired' | 'minQuotations'>;
@@ -75,11 +75,7 @@ export class PurchaseItemsDomainService {
 
   // Adds an item the purchase does not have yet for the site to its items, for the purchasing group the caller resolved,
   // needed by the purchase's date unless it names its own
-  async add(
-    purchase: ItemsPurchase,
-    fields: PurchaseItemFieldsDto,
-    purchasingGroupId: string | null,
-  ): Promise<PurchaseItem> {
+  async add(purchase: ItemsPurchase, fields: PurchaseItemFieldsDto, purchasingGroupId: string): Promise<PurchaseItem> {
     this.isPurchaseOpen(purchase);
     const existing = await this.repository.findForInventoryItem(purchase.id, fields.siteId, fields.inventoryItemId);
     if (existing) {
@@ -174,6 +170,16 @@ export class PurchaseItemsDomainService {
     this.logger.log(`Updated item ${item.id} on purchase ${purchase.purchaseNumber}`);
   }
 
+  // Rejects acting on purchase items of a purchasing group the caller does not buy for; they can still see them
+  assertCallersGroup(items: Pick<PurchaseItemRow, 'inventoryItemName' | 'isCallersGroup'>[]): void {
+    const others = items.filter((item) => !item.isCallersGroup);
+    if (others.length === 0) return;
+    throw new ForbiddenException({
+      label: 'Another Desk’s Items',
+      detail: `Another purchasing group buys ${others.map((item) => item.inventoryItemName).join(', ')}; only its buyers can change these lines.`,
+    });
+  }
+
   // Stamps the given items of an open purchase released for ordering by the user, in the caller's transaction; the caller
   // has checked each one can be ordered
   async release(purchase: ItemsPurchase, itemIds: string[], userId: string | null): Promise<void> {
@@ -203,6 +209,7 @@ export class PurchaseItemsDomainService {
         type: 'string',
       },
       categoryId: { column: inventoryItems.categoryId, type: 'string' },
+      purchasingGroupId: { column: purchaseItems.purchasingGroupId, type: 'string' },
       supplierId: { expression: (value) => purchaseItemProgress.isAllocatedTo(String(value)), type: 'string' },
       inventoryItemName: { column: inventoryItems.name, type: 'string' },
       primaryQty: { column: purchaseItems.primaryQty, type: 'number' },

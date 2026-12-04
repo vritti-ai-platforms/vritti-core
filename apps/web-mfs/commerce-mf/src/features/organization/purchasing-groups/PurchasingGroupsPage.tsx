@@ -15,8 +15,9 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { CheckCircle2, Pencil, Plus, PowerOff, Trash2, UsersRound } from 'lucide-react';
+import { Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   PURCHASING_GROUPS_TABLE_KEY,
@@ -37,7 +38,6 @@ const STATUS_OPTIONS = [
 function usageText(group: PurchasingGroupData): string {
   const parts = [
     group.siteItemCount > 0 ? pluralize('site item', group.siteItemCount, true) : null,
-    group.purchaseCount > 0 ? pluralize('purchase', group.purchaseCount, true) : null,
     group.purchaseItemCount > 0 ? pluralize('purchase item', group.purchaseItemCount, true) : null,
     group.purchaseOrderCount > 0 ? pluralize('purchase order', group.purchaseOrderCount, true) : null,
   ].filter(Boolean);
@@ -60,7 +60,17 @@ export const PurchasingGroupsPage = () => {
         cell: ({ row }) => <StringCell value={row.original.code} mono />,
         enableSorting: true,
       },
-      { accessorKey: 'name', header: 'Name', enableSorting: true },
+      {
+        accessorKey: 'name',
+        header: 'Name',
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center gap-2">
+            <span>{row.original.name}</span>
+            {row.original.isDefault && <Badge variant="outline">Default</Badge>}
+          </div>
+        ),
+        enableSorting: true,
+      },
       {
         accessorKey: 'email',
         header: 'Email',
@@ -76,8 +86,17 @@ export const PurchasingGroupsPage = () => {
       {
         accessorKey: 'isActive',
         header: 'Status',
-        cell: ({ row }) =>
-          row.original.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
+        cell: ({ row }) => (
+          <StatusSwitch
+            checked={row.original.isActive}
+            permission={ORG_PURCHASING_GROUPS.toggle}
+            disabled={row.original.isDefault}
+            disabledTip="The default group stays active; items without a desk of their own go to it"
+            isLoading={setActiveMutation.isPending && setActiveMutation.variables?.id === row.original.id}
+            onCheckedChange={(isActive) => setActiveMutation.mutate({ id: row.original.id, isActive })}
+            ariaLabel={`Mark ${row.original.name} active`}
+          />
+        ),
         enableSorting: true,
       },
       {
@@ -100,26 +119,6 @@ export const PurchasingGroupsPage = () => {
                 ),
               },
             },
-            group.isActive
-              ? {
-                  id: 'deactivate',
-                  icon: PowerOff,
-                  label: 'Deactivate',
-                  permission: ORG_PURCHASING_GROUPS.toggle,
-                  confirm: {
-                    title: `Deactivate "${group.name}"?`,
-                    description: `Items, purchases and purchase orders keep ${group.name}, but it can no longer be given to anything new.`,
-                    confirmLabel: 'Deactivate',
-                  },
-                  onClick: () => setActiveMutation.mutate({ id: group.id, isActive: false }),
-                }
-              : {
-                  id: 'activate',
-                  icon: CheckCircle2,
-                  label: 'Activate',
-                  permission: ORG_PURCHASING_GROUPS.toggle,
-                  onClick: () => setActiveMutation.mutate({ id: group.id, isActive: true }),
-                },
             {
               id: 'delete',
               icon: Trash2,
@@ -127,7 +126,7 @@ export const PurchasingGroupsPage = () => {
               variant: 'destructive',
               permission: ORG_PURCHASING_GROUPS.delete,
               disabled: !group.canDelete,
-              disabledTip: usageText(group),
+              disabledTip: group.isDefault ? 'The default group cannot be deleted' : usageText(group),
               confirm: {
                 title: `Delete "${group.name}"?`,
                 description: `The purchasing group ${group.name} will be permanently removed. This action cannot be undone.`,
@@ -143,7 +142,7 @@ export const PurchasingGroupsPage = () => {
         enableHiding: false,
       },
     ],
-    [setActiveMutation.mutate, deleteMutation.mutate],
+    [setActiveMutation, deleteMutation.mutate],
   );
 
   const purchasingGroupsTable = useDataTable({

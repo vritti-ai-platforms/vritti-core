@@ -210,7 +210,6 @@ export interface PurchaseTableRow {
   purchaseNumber: string;
   status: PurchaseStatus;
   summary: PurchaseSummary | null;
-  purchasingGroupId: string | null;
   itemCount: number;
   progress: PurchaseProgress;
   createdAt: string;
@@ -235,7 +234,6 @@ export interface PurchaseData {
   status: PurchaseStatus;
   purchasingOrganizationId: string;
   // The desk that owns the purchase and the default for its items; null for none
-  purchasingGroupId: string | null;
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
@@ -252,7 +250,8 @@ export interface PurchaseItem {
   id: string;
   inventoryItemId: string;
   siteId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   inventoryItemName: string;
   inventoryItemCode: string;
   primaryUomSymbol: string;
@@ -327,7 +326,8 @@ export interface PurchaseItemTableRow {
   siteId: string;
   siteName: string;
   siteCode: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   inventoryItemName: string;
   inventoryItemCode: string;
   categoryName: string;
@@ -387,6 +387,8 @@ export interface PurchaseItemListRow {
   siteId: string;
   siteName: string;
   siteCode: string;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   neededBy: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
@@ -445,7 +447,7 @@ export interface BulkAddPurchaseItemsPayload {
   id: string;
   // The site the items are needed at, and the desk they go to (else each site item's, else the purchase's)
   siteId: string;
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
   // Each picked item with its quantity, in the item's primary unit
   items: { inventoryItemId: string; primaryQty: number }[];
 }
@@ -708,15 +710,9 @@ export interface PurchaseActions {
 }
 
 export interface CreatePurchasePayload {
-  purchasingGroupId?: string | null;
   notes?: string;
   quotationsRequired: boolean;
   minQuotations?: number;
-}
-
-export interface ChangePurchasePurchasingGroupPayload {
-  id: string;
-  purchasingGroupId: string | null;
 }
 
 export interface ChangePurchaseNotesPayload {
@@ -754,14 +750,14 @@ export interface AddPurchaseItemPayload {
   id: string;
   inventoryItemId: string;
   siteId: string;
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
   primaryQty: number;
   neededBy?: string;
   notes?: string;
 }
 
 export interface UpdatePurchaseItemPayload extends PurchaseItemRef {
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
   primaryQty?: number;
   neededBy?: string | null;
   notes?: string | null;
@@ -830,7 +826,7 @@ export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
 export interface PurchaseReleaseDraft {
   siteId: string;
   legalEntityId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   supplierId: string;
   supplierName: string;
   currencyCode: CurrencyCode;
@@ -900,7 +896,7 @@ const purchaseShape = {
 };
 
 // A purchase may name the desk that owns it; its items each name their site
-export const createPurchaseSchema = z.object({ ...purchaseShape, purchasingGroupId: z.uuid().optional() });
+export const createPurchaseSchema = z.object(purchaseShape);
 
 export type CreatePurchaseFormData = z.infer<typeof createPurchaseSchema>;
 
@@ -1140,5 +1136,5 @@ export type PurchaseSelectSort = 'newest' | 'number';
 export interface SetItemSitePurchasingGroupVars {
   inventoryItemId: string;
   siteId: string;
-  data: { purchasingGroupId: string | null };
+  data: { purchasingGroupId: string };
 }

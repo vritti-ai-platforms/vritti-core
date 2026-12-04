@@ -10,7 +10,7 @@ interface SetItemSitePurchasingGroupFormProps {
   onCancel: () => void;
 }
 
-// Sets or clears the purchasing group responsible for an item at one of the purchasing organization's sites
+// Sets the purchasing group responsible for an item at one of the purchasing organization's sites
 export const SetItemSitePurchasingGroupForm: React.FC<SetItemSitePurchasingGroupFormProps> = ({
   useSet,
   inventoryItemId,
@@ -21,7 +21,6 @@ export const SetItemSitePurchasingGroupForm: React.FC<SetItemSitePurchasingGroup
   const setMutation = useSet({ onSuccess });
   return (
     <SetPurchasingGroupForm
-      purchasingGroupId={null}
       mutation={setMutation}
       toVariables={(data) => ({ inventoryItemId, siteId, data })}
       onCancel={onCancel}

@@ -30,6 +30,7 @@ import {
   purchaseItemBucketConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
@@ -276,6 +277,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
             <SelectFilter key="bucket" name="bucket" label="Stage" options={BUCKET_OPTIONS} mode="context" />
             <SupplierFilter key="supplierId" placeholder="All" mode="context" />
             <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
+            <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
           </>
         }
         searchConfig={{
@@ -287,16 +289,17 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
           searchAll: true,
         }}
         selectActions={(_rows, selection) => {
-          const releaseTip = ineligibleTip(
+          const otherGroupTip = ineligibleTip(
             selection.rows,
-            isReleasable,
-            'are not allocated in full or are released already',
+            (row) => row.isCallersGroup,
+            'are bought by another purchasing group',
           );
-          const orderTip = ineligibleTip(
-            selection.rows,
-            isOrderable,
-            'have nothing ready to order or are received directly',
-          );
+          const releaseTip =
+            otherGroupTip ??
+            ineligibleTip(selection.rows, isReleasable, 'are not allocated in full or are released already');
+          const orderTip =
+            otherGroupTip ??
+            ineligibleTip(selection.rows, isOrderable, 'have nothing ready to order or are received directly');
           const suppliers = uniq(selection.rows.map((row) => row.supplierId));
           const sites = uniq(selection.rows.map((row) => row.siteId));
           const receiptTip =

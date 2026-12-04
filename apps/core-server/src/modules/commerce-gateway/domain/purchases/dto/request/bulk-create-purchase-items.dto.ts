@@ -31,13 +31,12 @@ export class BulkCreatePurchaseItemsDto {
   siteId: string;
 
   @ApiPropertyOptional({
-    description: "Purchasing group the items go to; else each site item's group, else the purchase's",
-    type: String,
-    nullable: true,
+    description: "Purchasing group the items go to, one of the caller's; else each site item's group",
+    format: 'uuid',
   })
   @IsOptional()
   @IsUUID('7')
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
 
   @ApiProperty({
     type: [BulkPurchaseItemDto],

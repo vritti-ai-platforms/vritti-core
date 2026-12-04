@@ -12,13 +12,12 @@ export class CreatePurchaseItemDto {
   siteId: string;
 
   @ApiPropertyOptional({
-    description: "Purchasing group the item goes to; else the site item's group, else the purchase's",
-    type: String,
-    nullable: true,
+    description: "Purchasing group the item goes to, one of the caller's; else the site item's group",
+    format: 'uuid',
   })
   @IsOptional()
   @IsUUID('7')
-  purchasingGroupId?: string | null;
+  purchasingGroupId?: string;
 
   @ApiProperty({ description: "Quantity needed, in the item's primary unit", example: 100 })
   @IsNumber({ maxDecimalPlaces: 3 })

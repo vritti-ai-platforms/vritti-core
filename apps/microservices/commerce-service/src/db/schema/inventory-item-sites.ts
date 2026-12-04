@@ -27,7 +27,9 @@ export const inventoryItemSites = commerceSchema.table(
     maxStock: decimal('max_stock', { precision: 12, scale: 3, mode: 'number' }),
     supplierItemsRequired: boolean('supplier_items_required').notNull().default(false),
     // The buyer desk that buys the item for the site
-    purchasingGroupId: uuid('purchasing_group_id').references(() => purchasingGroups.id, { onDelete: 'restrict' }),
+    purchasingGroupId: uuid('purchasing_group_id')
+      .notNull()
+      .references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

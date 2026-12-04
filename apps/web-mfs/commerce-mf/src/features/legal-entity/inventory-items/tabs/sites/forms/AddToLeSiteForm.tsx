@@ -13,6 +13,7 @@ import {
   ReplenishmentMethodValues,
   replenishmentPayload,
 } from '@/schemas/site-items';
+import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
 import { SiteSelector } from '@/selectors/site';
 
 interface AddToLeSiteFormProps {
@@ -62,7 +63,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
       onCancel={onCancel}
       transformSubmit={(data) => ({
         siteId: data.siteId,
-        data: replenishmentPayload(data),
+        data: { ...replenishmentPayload(data), purchasingGroupId: data.purchasingGroupId ?? undefined },
       })}
     >
       <div className="flex flex-col gap-6">
@@ -75,6 +76,13 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
             <SiteSelector name="siteId" notCarryingItemId={inventoryItemId} />
           </FormSection>
         )}
+        <FormSection title="Buying" contentClassName="block">
+          <PurchasingGroupSelector
+            name="purchasingGroupId"
+            clearable
+            description="The desk that buys it at the site; the organization's default group when left empty"
+          />
+        </FormSection>
         {replenishmentSections({
           inventoryItemId,
           replenishment,

@@ -36,8 +36,8 @@ export class InventoryItemSiteResponseDto {
   })
   supplierItemsRequired: boolean;
 
-  @ApiProperty({ description: 'The purchasing group buying the item for the site', type: String, nullable: true })
-  purchasingGroupId: string | null;
+  @ApiProperty({ description: 'The purchasing group buying the item for the site', format: 'uuid' })
+  purchasingGroupId: string;
 
   @ApiProperty({ description: "The purchasing group's name", type: String, nullable: true, example: 'Pharma desk' })
   purchasingGroupName: string | null;

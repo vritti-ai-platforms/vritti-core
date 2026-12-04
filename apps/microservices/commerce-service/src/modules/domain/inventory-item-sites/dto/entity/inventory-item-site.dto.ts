@@ -11,7 +11,7 @@ export class InventoryItemSiteDto {
   reorderPoint: number | null;
   maxStock: number | null;
   supplierItemsRequired: boolean;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
 

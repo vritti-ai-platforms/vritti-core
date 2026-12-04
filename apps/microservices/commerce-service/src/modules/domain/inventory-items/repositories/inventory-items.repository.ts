@@ -98,8 +98,8 @@ export type SupplierSiteInventoryItemSelectFilters = SiteInventoryItemSelectFilt
 };
 
 // The purchase and site a candidate list is for: the items the site carries that the purchase does not hold for it yet,
-// the purchasing group's items first
-export type PurchaseCandidateScope = { siteId: string; purchaseId: string; purchasingGroupId: string | null };
+// the caller's purchasing groups' items first when they are limited to some
+export type PurchaseCandidateScope = { siteId: string; purchaseId: string; purchasingGroupIds: string[] | null };
 
 export type PurchaseCandidateRow = TableRow &
   PurchasingGroupNames & {
@@ -628,11 +628,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         ...(options.withOnOrder ? [itemSiteOnOrderJoin] : []),
       ],
       where: and(this.candidateScope(scope), options.where),
-      orderBy: scope.purchasingGroupId
-        ? [
-            sql`${inventoryItemSites.purchasingGroupId} = ${scope.purchasingGroupId} desc nulls last`,
-            ...options.orderBy,
-          ]
+      orderBy: scope.purchasingGroupIds
+        ? [sql`${inArray(inventoryItemSites.purchasingGroupId, scope.purchasingGroupIds)} desc`, ...options.orderBy]
         : options.orderBy,
       limit: options.limit,
       offset: options.offset,

@@ -56,7 +56,7 @@ export interface ReceiveWithInvoiceLinePlan {
 export interface ReceiveWithInvoicePlan {
   siteId: string;
   supplierId: string;
-  direct: DirectOrder | null;
+  directs: DirectOrder[];
   lines: ReceiveWithInvoiceLinePlan[];
 }
 
@@ -81,8 +81,8 @@ export class ReceiveWithInvoiceDocumentsService {
     private readonly orderingService: PurchaseOrderingService,
   ) {}
 
-  // Drafts what an invoice receives, in the caller's transaction: one confirmed PO in the invoice's currency at its prices
-  // for the direct purchases' allocations it receives, a delivery created behind the invoice with one line per PO line, a
+  // Drafts what an invoice receives, in the caller's transaction: one confirmed PO per purchasing group in the invoice's
+  // currency at its prices for the direct purchases' allocations it receives, a delivery created behind the invoice with one line per PO line, a
   // draft receipt of it with one lot (or item line) per invoice line at its location, and the invoice line invoicing each
   async build(
     invoice: InvoiceForLines,
@@ -90,9 +90,12 @@ export class ReceiveWithInvoiceDocumentsService {
     plan: ReceiveWithInvoicePlan,
     leCurrencyCode: string,
   ): Promise<string> {
-    const lineByAllocation = plan.direct
-      ? (await this.orderingService.createDirectOrder(plan.direct)).lineByAllocation
-      : new Map<string, string>();
+    const lineByAllocation = new Map<string, string>();
+    for (const direct of plan.directs) {
+      for (const [allocationId, lineId] of (await this.orderingService.createDirectOrder(direct)).lineByAllocation) {
+        lineByAllocation.set(allocationId, lineId);
+      }
+    }
     const lines = plan.lines.map((planned) => ({
       ...planned,
       purchaseOrderItemId: planned.purchaseOrderItemId ?? this.orderLineOf(planned, lineByAllocation),

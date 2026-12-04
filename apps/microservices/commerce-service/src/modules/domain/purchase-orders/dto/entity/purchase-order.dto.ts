@@ -13,7 +13,7 @@ export class PurchaseOrderDto {
   legalEntityId: string;
   siteId: string;
   purchasingOrganizationId: string | null;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   supplierId: string;
   supplierName: string;
   poNumber: string;
@@ -31,6 +31,7 @@ export class PurchaseOrderDto {
   notes: string | null;
   totalAmount: CurrencyAmountDto;
   hasPostedGoodsReceipt: boolean;
+  isCallersGroup: boolean;
   purchaseType: PurchaseType;
   approvalEnabled: boolean;
   qualityCheckEnabled: boolean;
@@ -68,6 +69,7 @@ export class PurchaseOrderDto {
     dto.notes = row.notes;
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
     dto.hasPostedGoodsReceipt = row.hasPostedGoodsReceipt;
+    dto.isCallersGroup = row.isCallersGroup;
     dto.purchaseType = row.purchaseType;
     dto.approvalEnabled = row.approvalEnabled;
     dto.qualityCheckEnabled = row.qualityCheckEnabled;

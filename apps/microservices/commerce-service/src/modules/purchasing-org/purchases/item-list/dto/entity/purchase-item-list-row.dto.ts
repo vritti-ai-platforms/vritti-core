@@ -55,7 +55,8 @@ export class PurchaseItemListRowDto {
   purchaseId: string;
   purchaseNumber: string;
   siteId: string;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
+  isCallersGroup: boolean;
   neededBy: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
@@ -97,6 +98,7 @@ export class PurchaseItemListRowDto {
     dto.purchaseNumber = row.purchaseNumber;
     dto.siteId = row.siteId;
     dto.purchasingGroupId = row.purchasingGroupId;
+    dto.isCallersGroup = row.isCallersGroup;
     dto.neededBy = row.neededBy;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;

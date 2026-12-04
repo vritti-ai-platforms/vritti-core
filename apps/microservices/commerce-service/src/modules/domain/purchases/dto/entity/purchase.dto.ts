@@ -28,7 +28,6 @@ export class PurchaseDto {
   purchaseNumber: string;
   status: PurchaseStatus;
   purchasingOrganizationId: string;
-  purchasingGroupId: string | null;
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
@@ -46,7 +45,6 @@ export class PurchaseDto {
     dto.purchaseNumber = row.purchaseNumber;
     dto.status = row.status;
     dto.purchasingOrganizationId = row.purchasingOrganizationId;
-    dto.purchasingGroupId = row.purchasingGroupId;
     dto.quotationsRequired = row.quotationsRequired;
     dto.minQuotations = row.minQuotations;
     dto.notes = row.notes;

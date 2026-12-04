@@ -1,17 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreatePurchaseDto {
-  @ApiPropertyOptional({
-    description: "The caller's purchasing group (desk) that handles the purchase; omit or null for none",
-    type: String,
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID('7')
-  purchasingGroupId?: string | null;
-
   @Trim()
   @ApiPropertyOptional({ description: 'Notes', nullable: true })
   @IsOptional()

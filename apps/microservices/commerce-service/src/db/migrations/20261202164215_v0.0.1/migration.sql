@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchasing_groups" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_purchasing_groups_org_default" ON "commerce"."purchasing_groups" ("organization_id") WHERE "is_default";

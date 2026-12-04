@@ -45,6 +45,7 @@ export interface PurchaseOrderCreateContext {
   siteId?: string;
   legalEntityId?: string;
   purchasingOrganizationId: string;
+  purchasingGroupId: string;
   currencyCode: string;
   leCurrencyCode: string;
   paymentTermId: string;
@@ -73,7 +74,7 @@ export interface PurchaseOrderForPurchase {
   siteId: string;
   legalEntityId?: string;
   purchasingOrganizationId: string | null;
-  purchasingGroupId: string | null;
+  purchasingGroupId: string;
   supplierId: string;
   paymentTermId: string;
   currencyCode: string;
@@ -169,6 +170,7 @@ export class PurchaseOrdersDomainService {
       siteId: context.siteId,
       ...(context.legalEntityId ? { legalEntityId: context.legalEntityId } : {}),
       purchasingOrganizationId: context.purchasingOrganizationId,
+      purchasingGroupId: context.purchasingGroupId,
       supplierId: dto.supplierId,
       poNumber,
       paymentTermId: context.paymentTermId,
@@ -216,7 +218,7 @@ export class PurchaseOrdersDomainService {
 
   // Updates the notes on a purchase order
   async updateNotes(dto: UpdatePurchaseOrderNotesDto): Promise<SuccessResponseDto> {
-    const po = await this.findDetailOrThrow(dto.id);
+    const po = await this.findWritableDetailOrThrow(dto.id);
     this.assertNotInApproval(po, 'Cannot Update Notes');
     await this.repository.update(po.id, { notes: dto.notes ?? null });
     this.logger.log(`Updated PO ${po.poNumber} notes`);
@@ -596,6 +598,22 @@ export class PurchaseOrdersDomainService {
     const po = await this.repository.findDetail(id);
     if (!po) throw new NotFoundException('Purchase order not found.');
     return po;
+  }
+
+  // Loads a PO the caller may act on, refusing one of a purchasing group they do not buy for
+  async findWritableDetailOrThrow(id: string): Promise<PurchaseOrderRow> {
+    const po = await this.findDetailOrThrow(id);
+    this.assertCallersGroup(po);
+    return po;
+  }
+
+  // Rejects acting on a PO of a purchasing group the caller does not buy for; they can still see it
+  assertCallersGroup(po: Pick<PurchaseOrderRow, 'poNumber' | 'isCallersGroup'>): void {
+    if (po.isCallersGroup) return;
+    throw new ForbiddenException({
+      label: 'Another Desk’s Order',
+      detail: `"${po.poNumber}" belongs to another purchasing group; only its buyers can change it.`,
+    });
   }
 
   // Rejects marking a PO delivery completed unless it is confirmed

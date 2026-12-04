@@ -14,13 +14,6 @@ export class PurchaseResponseDto {
   @ApiProperty({ description: 'Purchasing organization the purchase belongs to' })
   purchasingOrganizationId: string;
 
-  @ApiPropertyOptional({
-    description: 'Purchasing group (desk) that handles the purchase; null for none',
-    type: String,
-    nullable: true,
-  })
-  purchasingGroupId: string | null;
-
   @ApiProperty({ description: 'Whether an item needs posted quotations before it is released' })
   quotationsRequired: boolean;
 
