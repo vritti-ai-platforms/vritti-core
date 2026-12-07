@@ -1,7 +1,6 @@
-import type { FeatureLocks } from '@vritti/api-sdk/catalog-resolver';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, char, jsonb, timestamp, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
-import type { OrgEntitlement, SignedDocument } from '@vritti/api-sdk/license';
+import type { FeatureLocks, OrgEntitlement, SignedDocument } from '@vritti/platform/licensing';
 import { coreSchema } from './core-schema';
 import { orgPlanEnum, orgSizeEnum } from './enums';
 import type { OrgStorage } from './org-storage.types';

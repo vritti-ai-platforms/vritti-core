@@ -5,8 +5,9 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { PurchaseOrderProblemsDto } from './dto/entity/purchase-order-problems.dto';
 import { PurchaseOrdersService } from './services/purchase-orders-root.service';
 

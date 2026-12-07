@@ -9,10 +9,11 @@ import { addressGaps } from '@domain/party-addresses/address-rules';
 import { PartyAddressesDomainRepository } from '@domain/party-addresses/repositories/party-addresses.repository';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable, Logger } from '@nestjs/common';
-import { PrimaryDatabaseService, WorkspaceRoleValues } from '@vritti/api-sdk/database';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { WorkspaceRoleValues } from '@vritti/platform/tenancy';
 import {
   type Checkout,
   type CheckoutLine,

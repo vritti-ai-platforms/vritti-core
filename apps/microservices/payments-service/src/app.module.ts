@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { DB_SCHEMA } from '@/db/schema/payments-schema';
 import { relations } from '@/db/schema/relations';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';

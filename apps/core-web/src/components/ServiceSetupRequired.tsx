@@ -1,6 +1,6 @@
+import type { ServiceCode } from '@vritti/platform/catalog';
+import { PlatformLockIcon, platformLockedTip, SERVICE_LABELS } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
-import { lockedTip, PermissionLockIcon, SERVICE_LABELS } from '@vritti/quantum-ui/PermissionGate';
-import type { ServiceCode } from '@vritti/quantum-ui/types/catalog-resolver';
 import { Wrench } from 'lucide-react';
 
 interface ServiceSetupRequiredProps {
@@ -20,7 +20,7 @@ export const ServiceSetupRequired = ({ featureName, missingServices }: ServiceSe
       <div className="flex size-24 items-center justify-center rounded-full bg-destructive/5 ring-1 ring-destructive/20">
         <div className="flex size-16 items-center justify-center rounded-full bg-destructive/10 ring-1 ring-destructive/25">
           <div className="flex size-11 items-center justify-center rounded-full bg-destructive/20">
-            <PermissionLockIcon reason="SERVICE" className="size-6" />
+            <PlatformLockIcon reason="SERVICE" className="size-6" />
           </div>
         </div>
       </div>
@@ -35,8 +35,8 @@ export const ServiceSetupRequired = ({ featureName, missingServices }: ServiceSe
           {featureName ? `${featureName} isn't set up yet` : 'Not set up yet'}
         </h1>
         <p className="max-w-sm text-sm text-muted-foreground">
-          {lockedTip({ reason: 'SERVICE', unlockPlans: [], missingServices })} — an administrator has to set it up
-          before this can be used.
+          {platformLockedTip({ reason: 'SERVICE', unlockPlans: [], missingServices })} — an administrator has to set it
+          up before this can be used.
         </p>
       </div>
 
@@ -49,7 +49,7 @@ export const ServiceSetupRequired = ({ featureName, missingServices }: ServiceSe
               className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm capitalize"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/15">
-                <PermissionLockIcon reason="SERVICE" className="size-4" />
+                <PlatformLockIcon reason="SERVICE" className="size-4" />
               </span>
               {SERVICE_LABELS[service] ?? service}
             </li>

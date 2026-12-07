@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { FeatureUnlocks, RevokedGrants } from '@vritti/api-sdk/catalog-resolver';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { FeatureUnlocks, RevokedGrants } from '@vritti/platform/licensing';
 import {
   type LegalEntity,
   legalEntities,

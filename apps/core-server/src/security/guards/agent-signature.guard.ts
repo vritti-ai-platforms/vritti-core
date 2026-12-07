@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
-import { verifySignedRequest } from '@vritti/api-sdk/signing';
+import { verifySignedRequest } from '@vritti/platform/tenancy';
 import type { FastifyRequest } from 'fastify';
 
 @Injectable()

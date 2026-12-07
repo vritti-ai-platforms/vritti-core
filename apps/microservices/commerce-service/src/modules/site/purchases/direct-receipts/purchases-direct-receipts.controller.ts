@@ -2,8 +2,9 @@ import { CreateDirectReceiptDto } from '@domain/purchases/dto/request/create-dir
 import { DirectReceiptOpenLinesQueryDto } from '@domain/purchases/dto/request/direct-receipt-open-lines-query.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { DirectReceiptOpenLineDto } from './dto/entity/direct-receipt-open-line.dto';
 import { PurchasesDirectReceiptsService } from './services/purchases-direct-receipts.service';
 

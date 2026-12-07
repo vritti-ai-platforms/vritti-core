@@ -1,6 +1,6 @@
-import type { FeatureUnlocks, RevokedGrants } from '@vritti/api-sdk/catalog-resolver';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, jsonb, pgPolicy, text, timestamp, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import type { FeatureUnlocks, RevokedGrants } from '@vritti/platform/licensing';
 
 import { coreSchema } from './core-schema';
 import { scopeTypeEnum, siteTypeEnum } from './enums';

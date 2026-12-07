@@ -6,8 +6,9 @@ import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsHeaders, type NatsSiteContext, RpcNatsHeaders, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseItemCandidateRowDto } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-detail.dto';
 import type { PurchaseItemRowDto } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-row.dto';

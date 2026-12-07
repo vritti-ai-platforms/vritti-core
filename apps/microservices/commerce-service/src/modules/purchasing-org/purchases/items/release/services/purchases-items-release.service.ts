@@ -18,9 +18,9 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { allowsUnpriced, PurchaseOrderStatusValues } from '@/db/schema';
 import {
   type DraftOrderRef,

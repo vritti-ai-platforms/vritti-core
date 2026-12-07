@@ -4,8 +4,9 @@ import { ReceiveWithInvoiceRefDto } from '@domain/purchases/dto/request/receive-
 import { UpdateReceiveWithInvoiceDto } from '@domain/purchases/dto/request/update-receive-with-invoice.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { ReceiveWithInvoiceDetailDto } from './dto/entity/receive-with-invoice-detail.dto';
 import type { ReceiveWithInvoiceOpenLineDto } from './dto/entity/receive-with-invoice-open-line.dto';
 import { PurchasesReceiveWithInvoicesService } from './services/purchases-receive-with-invoices.service';

@@ -1,7 +1,7 @@
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { InventoryItemLotWithDisplayDto } from './dto/entity/inventory-item-lot-with-display.dto';
 import { InventoryItemsLotsService } from './services/inventory-items-lots.service';
 

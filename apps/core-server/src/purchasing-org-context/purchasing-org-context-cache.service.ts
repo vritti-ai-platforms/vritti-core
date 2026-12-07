@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@vritti/api-sdk/cache';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 
 const TTL_SECONDS = 5 * 60;
 const PREFIX = 'poctx';

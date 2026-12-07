@@ -14,9 +14,11 @@ auth-state stream and are exposed through `@vritti/quantum-ui/PermissionGate`.
 - **render = role**: the user's role grants the feature → it's visible. Not granted → it does not exist for them (render nothing).
 - **enable = role ∧ plan ∧ BU**: granted but plan- or BU-locked → visible but **disabled with a lock + upsell**, not hidden.
 
-`usePermission(code)` returns `{ granted, locked, reason, unlockPlans, available }`:
+`usePermission(code)` returns `{ granted, locked, available, reason, lockTip, lockTitle, lockDescription }`:
 - `granted: false` → hide (render nothing / `null`).
-- `granted && locked` → show a lock (`reason` = `'PLAN' | 'BU'`), disabled; `lockedTip({ reason, unlockPlans })` gives the copy.
+- `granted && locked` → show a lock, disabled; `lockedTip(gate)` gives the copy. `reason` is quantum-ui's generic
+  `'UPGRADE' | 'RESTRICTED' | 'SETUP'` — the catalog's `PLAN` / `WORKSPACE` / `SERVICE` lock, mapped (with its wording)
+  by `@vritti/platform-ui`, whose `PlatformPermissionProvider` the host mounts in place of `PermissionGateProvider`.
 - `available` (= `granted && !locked`) → fully enabled. **Prefer `available` over recomputing `granted && !locked`.**
 
 ## Permission codes — NEVER hardcode string literals
@@ -47,7 +49,7 @@ catalog exactly.
 | `permission` prop on `DangerZone` | a destructive **delete** card | not granted → the **whole card is hidden**; granted but locked → its button disabled + lock. Pass the delete code (e.g. `X.delete`) |
 | `permission` prop on a form field (`TextField`, `Select`, `Checkbox`, `RadioGroup`, date pickers, …) | a single **input** | not granted → the field renders nothing; granted but locked → disabled + lock + upsell tip. Pair it with a server `@FieldPermission` (below) — the prop is UX only |
 | `FormSection` (automatic) | a **group of inputs** | hides itself when every field inside carries a `permission` and none is granted — no prop; derived from the fields passed as JSX children |
-| `usePermission(code)` | bespoke logic | raw `{ granted, locked, reason, unlockPlans }` |
+| `usePermission(code)` | bespoke logic | raw `{ granted, locked, available, reason, lockTip, lockTitle, lockDescription }` |
 
 `DangerZone` also takes `showWarning` (boolean) — render the referenced-records `warning` alert only when true (e.g. `warning="…" showWarning={!x.canDelete}`); it does NOT infer visibility from `warning` being set.
 
@@ -72,9 +74,9 @@ import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/Permissio
 </PermissionGate>
 ```
 
-Need feature-specific copy? The callback still gets `granted`/`reason`/`unlockPlans` — branch and override
-`title`/`tip` yourself. `lockedTip({ reason, unlockPlans })` stays exported only for **feature-level** lock
-displays *outside* a gate (sidebar item, upsell panel).
+Need feature-specific copy? The callback still gets `granted`/`reason` — branch and override `title`/`tip` yourself.
+**Feature-level** lock displays *outside* a gate that hold the catalog's own lock (sidebar item, upsell panel,
+service setup) use `platformLockedTip({ reason, unlockPlans, … })` and `PlatformLockIcon` from `@vritti/platform-ui`.
 
 Must **conditionally mount** (render fallback *instead of* children) — never CSS-hide a still-mounted subtree, or its hooks keep firing. Default (no `fallback`): renders nothing when not granted, a lock chip when locked.
 

@@ -14,8 +14,9 @@ import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import { createGraphqlFormatError } from '@vritti/api-sdk/filters';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
 import { getCorrelationContext, LoggerModule } from '@vritti/api-sdk/logger';
-import { encodeSiteContexts, NatsClientModule } from '@vritti/api-sdk/nats';
+import { NatsClientModule } from '@vritti/api-sdk/nats';
 import { RootModule } from '@vritti/api-sdk/root';
+import { encodeSiteContexts, type NatsHeaders, workspaceNatsCodec } from '@vritti/platform/tenancy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import * as schema from '@/db/schema';
 import { relations } from '@/db/schema';
@@ -341,7 +342,8 @@ const graphqlBaseOptions = {
       ) => ({
         natsUrl: config.get<string>('NATS_URL'),
         services: [{ name: 'commerce' }, { name: 'communications' }, { name: 'payments' }, { name: 'logistics' }],
-        contextResolver: async (request) => {
+        contextCodec: workspaceNatsCodec,
+        contextResolver: async (request): Promise<NatsHeaders | null> => {
           const auth = request.auth;
           // A cloud-signed call without an organization IS the platform scope: the send goes out with no RLS headers,
           // the receiving service sets no GUCs, and its policies resolve only the NULL-org (platform-owned) rows — e.g.

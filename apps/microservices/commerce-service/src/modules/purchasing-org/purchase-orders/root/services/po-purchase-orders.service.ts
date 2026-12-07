@@ -4,8 +4,8 @@ import type { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { Injectable } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { PurchaseOrdersService } from '@/modules/site/purchase-orders/root/services/purchase-orders-root.service';
 import type { PoCreatePurchaseOrderDto } from '../dto/request/po-create-purchase-order.dto';
 

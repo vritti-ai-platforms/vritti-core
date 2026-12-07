@@ -12,7 +12,8 @@ import {
 import { CheckoutsDomainService } from '@domain/checkouts/services/checkouts.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 
 // A checkout reaches across stores, so it lives at the organization; each store's cart is read under its own scope
 @Controller()

@@ -4,8 +4,8 @@ import { UpdateStockAdjustmentDto } from '@domain/stock-adjustments/dto/request/
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { StockAdjustmentWithDisplayDto } from './dto/entity/stock-adjustment-with-display.dto';
 import { StockAdjustmentsService } from './services/stock-adjustments-root.service';
 

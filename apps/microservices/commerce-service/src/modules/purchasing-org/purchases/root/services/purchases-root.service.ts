@@ -21,8 +21,8 @@ import { PurchasesDomainService } from '@domain/purchases/services/purchases.ser
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchasesQuotationsService } from '../../quotations/services/purchases-quotations.service';

@@ -3,8 +3,9 @@ import type { PurchaseQuotationTableRowDto } from '@domain/supplier-quotations/d
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsSiteContext, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseItemQuoteRowDto } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-quote.dto';
 import { PurchasesQuotationsService } from './services/purchases-quotations.service';
 

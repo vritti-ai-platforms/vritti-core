@@ -10,8 +10,9 @@ import { SupplierBillingDomainService } from '@domain/supplier-billing/services/
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsHeaders, RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { InvoiceableGoodsReceiptWithDisplayDto } from '@/modules/site/suppliers/billing/root/dto/entity/invoiceable-goods-receipt-with-display.dto';
 import { SupplierBillingService } from '@/modules/site/suppliers/billing/root/services/supplier-billing.service';
 import { SelfBillingService } from '@/modules/site/suppliers/billing/self-billing/services/self-billing.service';

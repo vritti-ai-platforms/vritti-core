@@ -13,8 +13,8 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { SiteStockTableRowDto } from './dto/entity/site-stock-table-row.dto';
 import { SiteInventoryItemsService } from './services/inventory-items-root.service';
 

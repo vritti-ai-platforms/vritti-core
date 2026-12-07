@@ -1,5 +1,5 @@
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 
 export type PurchasingOrgWorkspace = { purchasingOrgId: string; siteIds: string[] };
 

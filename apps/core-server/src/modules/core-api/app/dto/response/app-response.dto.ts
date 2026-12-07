@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { FeatureUnlocks } from '@vritti/api-sdk/catalog-resolver';
+import type { FeatureUnlocks } from '@vritti/platform/licensing';
 import type { App } from '@/db/schema';
 
 export class AppResponseDto {

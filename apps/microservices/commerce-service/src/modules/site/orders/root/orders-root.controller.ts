@@ -9,7 +9,7 @@ import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { OrdersStockService } from '../packing/services/orders-stock.service';
 
 @Controller()

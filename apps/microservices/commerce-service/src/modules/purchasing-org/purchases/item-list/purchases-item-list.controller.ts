@@ -3,8 +3,9 @@ import { ReleaseListedPurchaseItemsDto } from '@domain/purchases/dto/request/rel
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { type NatsHeaders, type NatsSiteContext, RpcNatsHeaders, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseItemListRowDto } from './dto/entity/purchase-item-list-row.dto';
 import { PurchasesItemListService } from './services/purchases-item-list.service';
 

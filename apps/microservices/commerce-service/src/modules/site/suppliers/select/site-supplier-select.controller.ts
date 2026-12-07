@@ -2,8 +2,10 @@ import { standardPurchasingOrgIdOf } from '@domain/supplier-item-prices/price-wo
 import { SITE_SUPPLIER_SELECT_MODES } from '@domain/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
-import { type NatsHeaders, RpcNatsHeaders, SelectModePayload } from '@vritti/api-sdk/nats';
+import { SelectModePayload } from '@vritti/api-sdk/nats';
 import type { SelectModeQueryOf, SelectQueryResult } from '@vritti/api-sdk/select';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { SiteSupplierSelectService } from './services/site-supplier-select.service';
 
 @Controller()

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { FeatureUnlocks, RevokedGrants } from '@vritti/api-sdk/catalog-resolver';
+import type { FeatureUnlocks, RevokedGrants } from '@vritti/platform/licensing';
 import { Transform } from 'class-transformer';
 import { Allow, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 

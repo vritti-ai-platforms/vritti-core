@@ -292,8 +292,8 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(4f503d490e175f8a040bfaf97f04973d)
+        specifier: 0.7.0
+        version: 0.7.0(4f503d490e175f8a040bfaf97f04973d)
       '@vritti/commerce-permissions':
         specifier: workspace:*
         version: link:../../libs/commerce-permissions
@@ -303,6 +303,9 @@ importers:
       '@vritti/gitea-permissions':
         specifier: workspace:*
         version: link:../../libs/gitea-permissions
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(4f503d490e175f8a040bfaf97f04973d))(pg@8.23.1)
       argon2:
         specifier: ^0.41.1
         version: 0.41.1
@@ -430,9 +433,15 @@ importers:
       '@tanstack/react-query':
         specifier: 5.104.0
         version: 5.104.0(react@19.2.3)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
+      '@vritti/platform-ui':
+        specifier: 0.1.0
+        version: 0.1.0(@vritti/platform@0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1))(@vritti/quantum-ui@0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33))(react@19.2.3)
       '@vritti/quantum-ui':
-        specifier: 0.7.5
-        version: 0.7.5(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
+        specifier: 0.8.0
+        version: 0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
       axios:
         specifier: ^1.21.0
         version: 1.21.0
@@ -643,8 +652,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(68134fd8193605c13f24ed14ff33666b)
+        specifier: 0.7.0
+        version: 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -749,8 +761,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(68134fd8193605c13f24ed14ff33666b)
+        specifier: 0.7.0
+        version: 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
       axios:
         specifier: ^1.21.0
         version: 1.21.0
@@ -840,8 +855,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(68134fd8193605c13f24ed14ff33666b)
+        specifier: 0.7.0
+        version: 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -943,8 +961,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(68134fd8193605c13f24ed14ff33666b)
+        specifier: 0.7.0
+        version: 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -1043,8 +1064,8 @@ importers:
         specifier: workspace:*
         version: link:../../../libs/commerce-permissions
       '@vritti/quantum-ui':
-        specifier: 0.7.5
-        version: 0.7.5(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
+        specifier: 0.8.0
+        version: 0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
       axios:
         specifier: ^1.21.0
         version: 1.21.0
@@ -1119,8 +1140,8 @@ importers:
         specifier: workspace:*
         version: link:../../../libs/communications-permissions
       '@vritti/quantum-ui':
-        specifier: 0.7.5
-        version: 0.7.5(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
+        specifier: 0.8.0
+        version: 0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
       axios:
         specifier: ^1.21.0
         version: 1.21.0
@@ -1192,8 +1213,8 @@ importers:
         specifier: workspace:*
         version: link:../../../libs/gitea-permissions
       '@vritti/quantum-ui':
-        specifier: 0.7.5
-        version: 0.7.5(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
+        specifier: 0.8.0
+        version: 0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
       axios:
         specifier: ^1.21.0
         version: 1.21.0
@@ -1401,8 +1422,11 @@ importers:
   libs/workspace-scope:
     devDependencies:
       '@vritti/api-sdk':
-        specifier: 0.6.18
-        version: 0.6.18(68134fd8193605c13f24ed14ff33666b)
+        specifier: 0.7.0
+        version: 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      '@vritti/platform':
+        specifier: 0.1.0
+        version: 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -7305,8 +7329,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vritti/api-sdk@0.6.18':
-    resolution: {integrity: sha512-SjXC6x8ROxPEH20LbMlMiIsQ7BJy2UkT9dNgrZDgok/1E/a14+tYgdgTLHk2sg7hJkknXwD4RcZIERCso45YiA==}
+  '@vritti/api-sdk@0.7.0':
+    resolution: {integrity: sha512-AXHDnJ1fYasMzouXqaFdn/2t9FBIlgaujwA7ZawGgcKc0Dv0sYQzVJON8uUtrXI+k3HG4yJ9VhHVxrNE2ReOXA==}
     peerDependencies:
       '@aws-sdk/client-s3': ^3.997.0
       '@aws-sdk/s3-request-presigner': ^3.997.0
@@ -7339,6 +7363,30 @@ packages:
       class-validator:
         optional: true
       graphql:
+        optional: true
+
+  '@vritti/platform-ui@0.1.0':
+    resolution: {integrity: sha512-YdZV01FCrDEcA9G1VD7YDBdSafPfk7vlPV0r/cl2YMKuT/t7NM1wq6LWu88bKEs0DfSrkjQjQYMnwXr5dn1avQ==}
+    peerDependencies:
+      '@vritti/platform': ^0.1.0
+      '@vritti/quantum-ui': ^0.8.0
+      react: ^18.0.0 || ^19.0.0
+
+  '@vritti/platform@0.1.0':
+    resolution: {integrity: sha512-NutmEmy5oyQg0AKfZDtisPJwHozHotr2BgJNmbl3GR50X5hoL1wfj1BVnCbWnnNljwYw6XHFn4iG5oHCXpYksQ==}
+    peerDependencies:
+      '@nestjs/common': ^12.0.0
+      '@nestjs/microservices': ^12.0.0
+      '@vritti/api-sdk': ^0.7.0
+      pg: ^8.0.0
+    peerDependenciesMeta:
+      '@nestjs/common':
+        optional: true
+      '@nestjs/microservices':
+        optional: true
+      '@vritti/api-sdk':
+        optional: true
+      pg:
         optional: true
 
   '@vritti/quantum-ui-native@0.3.2':
@@ -7391,8 +7439,8 @@ packages:
       '@tanstack/react-query':
         optional: true
 
-  '@vritti/quantum-ui@0.7.5':
-    resolution: {integrity: sha512-0MmYzMEvvRT9zzpD6qucKqnyRRth911L9JrCpA0k2j1yu5lLcCpFSk3fYpnQttgArS7mIwRfypIb3iaBN9R/ig==}
+  '@vritti/quantum-ui@0.8.0':
+    resolution: {integrity: sha512-FcPDsCBxbas+G+W5I0kSm4N0SY3dnGEG+UG9XjN/zhM+3mj6sdfQMLmIGJd7Y+llsyAggWX9AO9HMulVnnX9nQ==}
     peerDependencies:
       '@tanstack/react-query': ^5.0.0
       react: ^18.0.0 || ^19.0.0
@@ -22976,7 +23024,7 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@vritti/api-sdk@0.6.18(4f503d490e175f8a040bfaf97f04973d)':
+  '@vritti/api-sdk@0.7.0(4f503d490e175f8a040bfaf97f04973d)':
     dependencies:
       '@getbrevo/brevo': 4.0.1
       '@jitl/quickjs-singlefile-cjs-release-sync': 0.32.0
@@ -23052,7 +23100,7 @@ snapshots:
       - typebox
       - valibot
 
-  '@vritti/api-sdk@0.6.18(68134fd8193605c13f24ed14ff33666b)':
+  '@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b)':
     dependencies:
       '@getbrevo/brevo': 4.0.1
       '@jitl/quickjs-singlefile-cjs-release-sync': 0.32.0
@@ -23127,6 +23175,26 @@ snapshots:
       - supports-color
       - typebox
       - valibot
+
+  '@vritti/platform-ui@0.1.0(@vritti/platform@0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1))(@vritti/quantum-ui@0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33))(react@19.2.3)':
+    dependencies:
+      '@vritti/platform': 0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)
+      '@vritti/quantum-ui': 0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
+      react: 19.2.3
+
+  '@vritti/platform@0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(4f503d490e175f8a040bfaf97f04973d))(pg@8.23.1)':
+    optionalDependencies:
+      '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/microservices': 12.4.0(@nats-io/transport-node@3.4.0)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(ioredis@5.11.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@vritti/api-sdk': 0.7.0(4f503d490e175f8a040bfaf97f04973d)
+      pg: 8.23.1
+
+  '@vritti/platform@0.1.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.0(68134fd8193605c13f24ed14ff33666b))(pg@8.23.1)':
+    optionalDependencies:
+      '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/microservices': 12.4.0(@nats-io/transport-node@3.4.0)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.4.0)(ioredis@5.11.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@vritti/api-sdk': 0.7.0(68134fd8193605c13f24ed14ff33666b)
+      pg: 8.23.1
 
   '@vritti/quantum-ui-native@0.3.2(3e4754b6aea8e69c43493689a85ef437)':
     dependencies:
@@ -23351,7 +23419,7 @@ snapshots:
       - vite
       - yjs
 
-  '@vritti/quantum-ui@0.7.5(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)':
+  '@vritti/quantum-ui@0.8.0(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.2.9)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)':
     dependencies:
       '@dagrejs/dagre': 3.1.3
       '@date-fns/tz': 1.5.0

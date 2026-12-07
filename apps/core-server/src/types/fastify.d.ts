@@ -1,4 +1,4 @@
-import type { FeatureUnlocks } from '@vritti/api-sdk/catalog-resolver';
+import type { FeatureUnlocks } from '@vritti/platform/licensing';
 
 declare module 'fastify' {
   interface VrittiAuthBase {

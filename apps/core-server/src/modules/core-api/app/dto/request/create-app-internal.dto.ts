@@ -1,6 +1,6 @@
 import { IsStorefrontOrigin, MAX_ALLOWED_ORIGINS } from '@domain/app/allowed-origins';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { FeatureUnlocks } from '@vritti/api-sdk/catalog-resolver';
+import type { FeatureUnlocks } from '@vritti/platform/licensing';
 import { ArrayMaxSize, IsArray, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AppTypeValues } from '@/db/schema';
 

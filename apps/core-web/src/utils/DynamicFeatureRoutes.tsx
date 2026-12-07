@@ -1,5 +1,5 @@
+import type { PermissionFeature } from '@vritti/platform/catalog';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
-import type { PermissionFeature } from '@vritti/quantum-ui/types/catalog-resolver';
 import { useMemo } from 'react';
 import { Navigate, type RouteObject, useRoutes } from 'react-router-dom';
 import { ServiceSetupRequired } from '../components/ServiceSetupRequired';

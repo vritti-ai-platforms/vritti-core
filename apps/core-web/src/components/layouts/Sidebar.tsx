@@ -1,10 +1,10 @@
 import { extractWorkspaceBase } from '@utils/workspace';
+import type { PermissionFeature } from '@vritti/platform/catalog';
+import { PlatformLockIcon, platformLockedTip } from '@vritti/platform-ui';
 import { groupBy, uniqBy } from '@vritti/quantum-ui/lodash';
-import { lockedTip, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
 import { Sidebar as QSidebar, type SidebarNavGroup } from '@vritti/quantum-ui/Sidebar';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
-import type { PermissionFeature } from '@vritti/quantum-ui/types/catalog-resolver';
 import { Box } from 'lucide-react';
 import { DynamicIcon, type IconName, iconNames } from 'lucide-react/dynamic';
 import { useMemo } from 'react';
@@ -22,11 +22,11 @@ function resolveIcon(name: string | null): React.ComponentType<{ className?: str
 function LockChip({ feature }: { feature: PermissionFeature }) {
   const isWorkspaceLock = feature.lockReason === 'WORKSPACE';
   return (
-    <Tooltip content={lockedTip({ reason: feature.lockReason, unlockPlans: feature.unlockPlans })} side="right">
+    <Tooltip content={platformLockedTip({ reason: feature.lockReason, unlockPlans: feature.unlockPlans })} side="right">
       <span
         className={`flex size-4 items-center justify-center rounded ${isWorkspaceLock ? 'bg-destructive/15' : 'bg-warning/15'}`}
       >
-        <PermissionLockIcon reason={feature.lockReason} className="size-3" />
+        <PlatformLockIcon reason={feature.lockReason} className="size-3" />
       </span>
     </Tooltip>
   );

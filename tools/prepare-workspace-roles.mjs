@@ -3,6 +3,6 @@
 // PRIMARY_DB_USERNAME (the app login) injected by infisical.
 //
 //   node tools/prepare-workspace-roles.mjs
-import { prepareWorkspaceRoles } from '@vritti/api-sdk/migrate';
+import { prepareWorkspaceRoles } from '@vritti/platform/tenancy/migrate';
 
 await prepareWorkspaceRoles();

@@ -10,8 +10,8 @@ import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/sup
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { type NatsHeaders, parseSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders, parseSiteContexts } from '@vritti/platform/tenancy';
 import { PurchaseOrderStatusValues } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';

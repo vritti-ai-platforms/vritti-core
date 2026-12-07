@@ -19,10 +19,12 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@vritti/api-sdk": "*"
+    "@vritti/api-sdk": "*",
+    "@vritti/platform": "*"
   },
   "devDependencies": {
-    "@vritti/api-sdk": "0.6.18",
+    "@vritti/api-sdk": "0.7.0",
+    "@vritti/platform": "0.1.0",
     "typescript": "^6.0.3"
   }
 }

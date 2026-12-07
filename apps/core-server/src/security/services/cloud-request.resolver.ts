@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { OnAuthenticatedCallback } from '@vritti/api-sdk/auth';
 import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
-import { verifySignedRequest } from '@vritti/api-sdk/signing';
+import { verifySignedRequest } from '@vritti/platform/tenancy';
 import type { VrittiCloudAuth } from 'fastify';
 
 type AuthRequestService = Parameters<OnAuthenticatedCallback>[0];
