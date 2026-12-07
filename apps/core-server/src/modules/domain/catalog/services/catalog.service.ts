@@ -1,12 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { type VersionSnapshot } from '@vritti/api-sdk/catalog-resolver';
 import { ForbiddenException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type CatalogLicense, hashSnapshot, type SignedDocument } from '@vritti/api-sdk/license';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { verifyDocument } from '@vritti/api-sdk/signing';
+import {
+  type CatalogLicense,
+  hashSnapshot,
+  type SignedDocument,
+  type VersionSnapshot,
+} from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
 import { SiteContextCacheService } from '@/site-context/site-context-cache.service';

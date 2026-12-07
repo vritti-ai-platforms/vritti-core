@@ -4,8 +4,8 @@ import { UpdateGoodsReceiptLotDto } from '@domain/goods-receipt-lots/dto/request
 import { GoodsReceiptLotsDomainService } from '@domain/goods-receipt-lots/services/goods-receipt-lots.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { GoodsReceiptsLotsService } from './services/goods-receipts-lots.service';
 
 @Controller()

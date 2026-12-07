@@ -5,8 +5,8 @@ import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/se
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { Injectable } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 
 @Injectable()
 export class PoInventoryItemSitesService {

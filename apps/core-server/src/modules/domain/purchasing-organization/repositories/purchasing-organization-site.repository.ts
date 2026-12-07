@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, inArray, ne, sql } from '@vritti/api-sdk/drizzle-orm';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import {
   legalEntities,
   type PurchasingOrganizationSite,

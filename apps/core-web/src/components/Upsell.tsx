@@ -1,7 +1,7 @@
+import type { PlanUpsell } from '@vritti/platform/catalog';
+import { PlatformLockIcon, platformLockedTip } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Card } from '@vritti/quantum-ui/Card';
-import { lockedTip, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
-import type { PlanUpsell } from '@vritti/quantum-ui/types/catalog-resolver';
 import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
 
 interface UpsellProps {
@@ -24,7 +24,7 @@ export const Upsell = ({ featureName, unlockPlans, upsell }: UpsellProps) => {
         <div className="flex size-24 items-center justify-center rounded-full bg-warning/5 ring-1 ring-warning/20">
           <div className="flex size-16 items-center justify-center rounded-full bg-warning/10 ring-1 ring-warning/25">
             <div className="flex size-11 items-center justify-center rounded-full bg-warning/20">
-              <PermissionLockIcon reason="PLAN" className="size-6" />
+              <PlatformLockIcon reason="PLAN" className="size-6" />
             </div>
           </div>
         </div>
@@ -38,7 +38,7 @@ export const Upsell = ({ featureName, unlockPlans, upsell }: UpsellProps) => {
           <h1 className="text-xl font-semibold tracking-tight">
             {featureName ? `Unlock ${featureName}` : 'Unlock this feature'}
           </h1>
-          <p className="max-w-sm text-sm text-muted-foreground">{lockedTip({ reason: 'PLAN', unlockPlans })}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">{platformLockedTip({ reason: 'PLAN', unlockPlans })}</p>
         </div>
 
         {/* One card per unlocking plan — the aspirational "what you step up to" */}

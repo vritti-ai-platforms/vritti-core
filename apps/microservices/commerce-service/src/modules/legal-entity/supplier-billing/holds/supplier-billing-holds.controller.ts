@@ -1,8 +1,9 @@
 import { ReleaseSupplierBillingHoldDto } from '@domain/supplier-billing/dto/request/release-supplier-billing-hold.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, RpcNatsHeaders } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { SupplierBillingService } from '@/modules/site/suppliers/billing/root/services/supplier-billing.service';
 
 @Controller()

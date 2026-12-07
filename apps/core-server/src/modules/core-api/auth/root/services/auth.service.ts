@@ -5,9 +5,9 @@ import { UserPermissionsDomainService } from '@domain/user-permissions/services/
 import { Injectable, Logger, type MessageEvent } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TokenService, TokenType } from '@vritti/api-sdk/auth';
-import type { ServiceCode } from '@vritti/api-sdk/catalog-resolver';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, UnauthorizedException } from '@vritti/api-sdk/exceptions';
+import type { ServiceCode } from '@vritti/platform/licensing';
 import * as argon2 from 'argon2';
 import { concat, merge, NEVER, type Observable, of } from 'rxjs';
 import { AUTH_STATUS_EVENTS, SessionRevokedEvent } from '@/common/events/auth-status.events';

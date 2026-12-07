@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { CatalogLicense, SignedDocument } from '@vritti/api-sdk/license';
+import type { CatalogLicense, SignedDocument } from '@vritti/platform/licensing';
 import { Type } from 'class-transformer';
 import { IsObject, IsString } from 'class-validator';
 

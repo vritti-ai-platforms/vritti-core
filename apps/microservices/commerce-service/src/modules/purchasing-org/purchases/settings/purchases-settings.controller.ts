@@ -4,8 +4,9 @@ import { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-set
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import { type NatsSiteContext, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 
 @Controller()
 export class PurchasesSettingsController {

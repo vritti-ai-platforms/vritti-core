@@ -1,7 +1,7 @@
 import { PurchasingOrganizationSiteDomainRepository } from '@domain/purchasing-organization/repositories/purchasing-organization-site.repository';
 import { UserRoleAssignmentDomainRepository } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { Injectable } from '@nestjs/common';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import {
   type LegalEntityPurchasingContext,
   PurchasingOrgContextCacheService,

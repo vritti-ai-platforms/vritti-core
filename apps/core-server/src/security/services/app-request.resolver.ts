@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { type OnAuthenticatedCallback } from '@vritti/api-sdk/auth';
+import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import {
   CLIENT_ID_HEADER,
   MAX_CLOCK_SKEW_SECONDS,
-  type OnAuthenticatedCallback,
   PARTY_ID_HEADER,
+  verifySignedRequest,
   WORKSPACE_HEADER_ORDER,
-} from '@vritti/api-sdk/auth';
-import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
-import { verifySignedRequest } from '@vritti/api-sdk/signing';
+} from '@vritti/platform/tenancy';
 import type { VrittiAppAuth } from 'fastify';
 import { AppDomainService } from '@/modules/domain/app/services/app.service';
 

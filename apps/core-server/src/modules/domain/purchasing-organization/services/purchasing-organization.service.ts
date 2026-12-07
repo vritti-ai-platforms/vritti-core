@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { FeatureLocks, VersionSnapshot } from '@vritti/api-sdk/catalog-resolver';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+import type { FeatureLocks, VersionSnapshot } from '@vritti/platform/licensing';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { AUTH_STATUS_EVENTS, PurchasingOrgUpdatedEvent } from '@/common/events/auth-status.events';
 import type { PurchasingOrganization } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';

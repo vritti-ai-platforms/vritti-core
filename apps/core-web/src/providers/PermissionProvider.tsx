@@ -6,14 +6,14 @@ import type {
   AssignedSiteGroup,
 } from '@services/permissions.service';
 import { type ActiveWorkspace, extractWorkspaceFromPath, type WorkspaceKind } from '@utils/workspace';
-import { OrgContextProvider, type OrgContextValue } from '@vritti/quantum-ui/context';
-import { useTheme } from '@vritti/quantum-ui/hooks';
+import type { PermissionFeature, ScopeType, ServiceCode } from '@vritti/platform/catalog';
 import {
-  type PermissionGateFn,
-  PermissionGateProvider,
-  type PermissionGateResult,
-} from '@vritti/quantum-ui/PermissionGate';
-import type { PermissionFeature, ScopeType, ServiceCode } from '@vritti/quantum-ui/types/catalog-resolver';
+  OrgContextProvider,
+  type OrgContextValue,
+  type PlatformPermission,
+  PlatformPermissionProvider,
+} from '@vritti/platform-ui';
+import { useTheme } from '@vritti/quantum-ui/hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
@@ -51,7 +51,7 @@ const PermissionContext = createContext<PermissionContextValue>({
   isLoadingPermissions: false,
 });
 
-const DENY: PermissionGateResult = Object.freeze({
+const DENY: PlatformPermission = Object.freeze({
   granted: false,
   locked: false,
   reason: null,
@@ -75,11 +75,11 @@ const NO_WORKSPACE: WorkspaceIdentity = { label: null, scope: null };
 function grant(
   workspace: WorkspaceIdentity,
   locked: boolean,
-  reason: PermissionGateResult['reason'],
+  reason: PlatformPermission['reason'],
   unlockPlans: string[],
   featureName: string,
   missingServices: ServiceCode[] = [],
-): PermissionGateResult {
+): PlatformPermission {
   return {
     granted: true,
     locked,
@@ -94,7 +94,7 @@ function grant(
 }
 
 // Denied but the feature is known — carries its name so messages can stay feature-specific
-function deny(featureName: string): PermissionGateResult {
+function deny(featureName: string): PlatformPermission {
   return { ...DENY, featureName };
 }
 
@@ -125,7 +125,7 @@ function buildGate(
   features: PermissionFeature[],
   workspaceScopePrefix: string | null,
   workspace: WorkspaceIdentity,
-): PermissionGateFn {
+): (code: string) => PlatformPermission {
   return (rawCode) => {
     const carriedScope = SCOPE_PREFIXES.find((p) => rawCode.startsWith(p));
     // A code carrying a scope other than this workspace's belongs to a different scope — deny it.
@@ -281,7 +281,7 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   return (
     <PermissionContext.Provider value={contextValue}>
       <OrgContextProvider value={orgContextValue}>
-        <PermissionGateProvider value={gate}>{children}</PermissionGateProvider>
+        <PlatformPermissionProvider value={gate}>{children}</PlatformPermissionProvider>
       </OrgContextProvider>
     </PermissionContext.Provider>
   );

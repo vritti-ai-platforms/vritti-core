@@ -1,6 +1,6 @@
 import { IsStorefrontOrigin, IsStorefrontUrl, MAX_ALLOWED_ORIGINS } from '@domain/app/allowed-origins';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import type { FeatureUnlocks } from '@vritti/api-sdk/catalog-resolver';
+import type { FeatureUnlocks } from '@vritti/platform/licensing';
 import {
   ArrayMaxSize,
   IsArray,

@@ -41,8 +41,10 @@ import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
-import { type NatsHeaders, RpcNatsHeaders, SelectModePayload } from '@vritti/api-sdk/nats';
+import { SelectModePayload } from '@vritti/api-sdk/nats';
 import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { PartyTypeValues } from '@/db/schema';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
 import { CostCategoriesSelectQueryDto } from './dto/request/cost-categories-select-query.dto';

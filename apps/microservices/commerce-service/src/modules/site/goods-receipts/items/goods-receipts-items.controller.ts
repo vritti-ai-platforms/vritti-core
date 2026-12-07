@@ -5,8 +5,8 @@ import { GoodsReceiptItemsDomainService } from '@domain/goods-receipts/services/
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { GoodsReceiptItemQuantsWithDisplayDto } from './dto/entity/goods-receipt-item-quants-with-display.dto';
 import type { GoodsReceiptItemsCostWithDisplayDto } from './dto/entity/goods-receipt-items-cost-with-display.dto';
 import { GoodsReceiptsItemsService } from './services/goods-receipts-items.service';

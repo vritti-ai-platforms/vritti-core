@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@vritti/api-sdk/cache';
-import type { PlatformBucket } from '@vritti/api-sdk/catalog-resolver';
+import type { PlatformBucket } from '@vritti/platform/licensing';
 import type { PermissionContext } from '@/modules/domain/user-permissions/services/user-permissions.service';
 
 const TTL_SECONDS = 5 * 60;

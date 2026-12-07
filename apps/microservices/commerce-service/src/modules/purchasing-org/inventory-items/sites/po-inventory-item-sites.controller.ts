@@ -3,8 +3,9 @@ import { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/
 import { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsSiteContext, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import { PoInventoryItemSitesService } from './services/po-inventory-item-sites.service';
 
 @Controller()

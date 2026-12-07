@@ -2,8 +2,8 @@ import { AddSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/
 import { UpdateSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/update-supplier-billing-line.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { SupplierBillingLinesService } from '@/modules/site/suppliers/billing/lines/services/supplier-billing-lines.service';
 
 @Controller()

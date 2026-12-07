@@ -1,3 +1,4 @@
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import {
   buildDependsMap,
   cascadeLocked,
@@ -10,8 +11,7 @@ import {
   type SnapshotRoleTemplate,
   type VersionSnapshot,
   type WorkspaceFeatureLocks,
-} from '@vritti/api-sdk/catalog-resolver';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+} from '@vritti/platform/licensing';
 
 // Rejects role grants that enable a dependent permission without its prerequisite (per feature, per platform)
 export function validateGrantDependencies(features: FeatureUnlocks, snapshot: VersionSnapshot): void {

@@ -1,6 +1,6 @@
-import { WORKSPACE_ROLES, type WorkspaceRole, WorkspaceRoleValues } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { pgPolicy } from '@vritti/api-sdk/drizzle-pg-core';
+import { WORKSPACE_ROLES, type WorkspaceRole, WorkspaceRoleValues } from '@vritti/platform/tenancy';
 import { LE_GUC, ORG_GUC, PURCHASING_ORG_GUC, SITE_GROUP_GUC, SITE_GUC, SITE_SET_WORKSPACE } from './settings';
 
 export type WorkspaceCondition = { sql: string; byRole: Record<WorkspaceRole, string> };

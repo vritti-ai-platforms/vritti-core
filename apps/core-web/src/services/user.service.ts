@@ -1,6 +1,6 @@
+import type { PermissionFeature } from '@vritti/platform/catalog';
+import type { OrgService } from '@vritti/platform-ui';
 import axios from '@vritti/quantum-ui/axios';
-import type { OrgService } from '@vritti/quantum-ui/context';
-import type { PermissionFeature } from '@vritti/quantum-ui/types/catalog-resolver';
 import type {
   AssignedLegalEntity,
   AssignedPurchasingOrg,

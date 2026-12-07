@@ -1,4 +1,4 @@
-import type { PermissionFeature } from '@vritti/quantum-ui/types/catalog-resolver';
+import type { PermissionFeature } from '@vritti/platform/catalog';
 
 export interface PermissionsResponse {
   features: PermissionFeature[];

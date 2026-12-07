@@ -7,6 +7,8 @@ import {
   UserRoleAssignmentDomainRepository,
 } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   type ClientPlatform,
   composeRoleGrants,
@@ -20,9 +22,7 @@ import {
   type ServiceCode,
   type VersionSnapshot,
   type WorkspaceFeatureLocks,
-} from '@vritti/api-sdk/catalog-resolver';
-import { ForbiddenException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+} from '@vritti/platform/licensing';
 
 const CLIENT_BY_BUCKET: Record<PlatformBucket, ClientPlatform> = {
   web: 'web',

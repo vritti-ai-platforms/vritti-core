@@ -1,4 +1,4 @@
-import { API_SURFACES, BUCKET_BY_SURFACE, type PlatformBucket } from '@vritti/api-sdk/catalog-resolver';
+import { API_SURFACES, BUCKET_BY_SURFACE, type PlatformBucket } from '@vritti/platform/licensing';
 import type { FastifyRequest } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
 import type {

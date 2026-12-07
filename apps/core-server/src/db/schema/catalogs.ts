@@ -1,6 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, jsonb, timestamp, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
-import type { CatalogLicense, SignedDocument } from '@vritti/api-sdk/license';
+import type { CatalogLicense, SignedDocument } from '@vritti/platform/licensing';
 import { coreSchema } from './core-schema';
 
 export const catalogs = coreSchema.table(

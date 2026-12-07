@@ -43,7 +43,7 @@ transaction settings and switches to the workspace's database role:
 | `app.site_ids` | the sites of a site group or purchasing org workspace |
 | `app.purchasing_org_ids` | the purchasing orgs serving a site or LE workspace |
 | `app.purchasing_group_ids` | the buyer groups the caller is limited to in a purchasing org (unset = all) |
-| role `vritti_ws_<workspace>` | `site`, `purchasing_org`, `site_group`, `le` or `org` — `workspaceRoleOf` in api-sdk |
+| role `vritti_ws_<workspace>` | `site`, `purchasing_org`, `site_group`, `le` or `org` — `workspaceRoleOf` in `@vritti/platform/tenancy` |
 
 ### Who owns a row
 
@@ -75,8 +75,9 @@ The branch passes exactly the rows the `CASE` passes for that workspace, so what
 Roles sharing a branch share a policy; a branch that passes every row (`true`) gets none.
 
 The roles cannot log in. The app login switches into them (`SET`) without taking on their policies or privileges
-(`INHERIT FALSE`), so a connection that never switches still reads through the `CASE` policies alone. api-sdk's
-`runMigrationsAndGrants` creates them on deploy; commerce's `db:migrate*` scripts run `tools/prepare-workspace-roles.mjs`
+(`INHERIT FALSE`), so a connection that never switches still reads through the `CASE` policies alone. commerce's
+`src/db/migrate.ts` passes `@vritti/platform/tenancy`'s `ensureWorkspaceRoles` / `grantWorkspaceRoles` as
+`runMigrationsAndGrants`' `beforeMigrate` / `afterMigrate` hooks, which create them on deploy; commerce's `db:migrate*` scripts run `tools/prepare-workspace-roles.mjs`
 before `drizzle-kit migrate`. Code that moves a transaction into another workspace mid-way (`CheckoutsService.enterStore`)
 switches the role along with the settings.
 

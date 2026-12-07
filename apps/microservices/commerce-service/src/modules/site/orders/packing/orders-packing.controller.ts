@@ -15,8 +15,8 @@ import { UnverifyOrderAllocationDto } from '@domain/orders/dto/request/unverify-
 import { VerifyOrderAllocationDto } from '@domain/orders/dto/request/verify-order-allocation.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { RpcLeCurrencyCode } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { OrdersPackagesService } from './services/orders-packages.service';
 import { OrdersPackingService } from './services/orders-packing.service';
 import { OrdersStockService } from './services/orders-stock.service';

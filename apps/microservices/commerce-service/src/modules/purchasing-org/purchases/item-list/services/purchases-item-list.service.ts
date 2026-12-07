@@ -16,9 +16,9 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
-import type { NatsSiteContext } from '@vritti/api-sdk/nats';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { PurchaseStatusValues } from '@/db/schema';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import {

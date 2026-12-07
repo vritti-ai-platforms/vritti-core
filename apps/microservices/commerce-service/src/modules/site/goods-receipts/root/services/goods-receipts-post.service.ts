@@ -24,7 +24,7 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { allocateByWeight, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
-import type { NatsHeaders } from '@vritti/api-sdk/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 import {
   CostDistributionMethodValues,
   CostSourceTypeValues,

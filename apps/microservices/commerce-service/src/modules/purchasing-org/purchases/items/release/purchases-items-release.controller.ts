@@ -2,8 +2,9 @@ import { PurchaseItemIdsDto } from '@domain/purchases/dto/request/purchase-item-
 import { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { type NatsHeaders, type NatsSiteContext, RpcNatsHeaders, RpcSiteContexts } from '@vritti/api-sdk/nats';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseReleasePreviewDto } from './dto/entity/purchase-release-preview.dto';
 import { PurchasesItemsReleaseService } from './services/purchases-items-release.service';
 
