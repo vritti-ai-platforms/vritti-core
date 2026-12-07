@@ -12,17 +12,17 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
-import { purchaseTypeEnum } from './enums';
-import { partyCommunications, partyRelationships } from './parties';
-import { paymentTerms } from './payment-terms';
-import { suppliers } from './suppliers';
 import {
   organizationIdColumn,
   purchasingOrganizationIdColumn,
   purchasingOrgOwnedPolicies,
   readPurchasingOrgIds,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
+import { purchaseTypeEnum } from './enums';
+import { partyCommunications, partyRelationships } from './parties';
+import { paymentTerms } from './payment-terms';
+import { suppliers } from './suppliers';
 
 export const supplierPoEnrollments = commerceSchema.table(
   'supplier_po_enrollments',

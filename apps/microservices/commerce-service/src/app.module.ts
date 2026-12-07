@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import {
+  DatabaseModule,
+  type DatabaseModuleOptions,
+  PrimaryDatabaseService,
+  workspaceRoleOf,
+} from '@vritti/api-sdk/database';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
 import type { NatsHeaders } from '@vritti/api-sdk/nats';
 import { DB_SCHEMA } from '@/db/schema/commerce-schema';
@@ -98,6 +103,10 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
             // compiling; a query that gains from it turns it back on with SET LOCAL jit = on in its transaction
             const parts = ["set_config('app.org_id', $1, true)", "set_config('jit', 'off', true)"];
             const values: string[] = [r.orgId];
+            // The request runs as the role of its workspace, so each read policy adds the plain test that workspace
+            // applies, which an index can serve
+            parts.push(`set_config('role', $${values.length + 1}, true)`);
+            values.push(workspaceRoleOf(r));
             if (r.siteId) {
               parts.push(`set_config('app.site_id', $${values.length + 1}, true)`);
               values.push(r.siteId);

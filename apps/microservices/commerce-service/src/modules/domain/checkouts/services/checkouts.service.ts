@@ -9,7 +9,7 @@ import { addressGaps } from '@domain/party-addresses/address-rules';
 import { PartyAddressesDomainRepository } from '@domain/party-addresses/repositories/party-addresses.repository';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable, Logger } from '@nestjs/common';
-import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryDatabaseService, WorkspaceRoleValues } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { NatsHeaders } from '@vritti/api-sdk/nats';
@@ -438,10 +438,11 @@ export class CheckoutsDomainService {
   }
 
   // Moves the rest of the transaction into one store, the way the request's own headers would have: the order stamps
-  // its site from this, and the store's cart is only reachable under it. Transaction-local, so it ends with the commit
+  // its site from this, and the store's cart is only reachable under it — as the site's role too, whose read policies
+  // test the site the settings now name. Transaction-local, so it ends with the commit
   private async enterStore(siteId: string, legalEntityId: string): Promise<void> {
     await this.database.drizzleClient.execute(
-      sql`select set_config('app.site_id', ${siteId}, true), set_config('app.le_id', ${legalEntityId}, true)`,
+      sql`select set_config('app.site_id', ${siteId}, true), set_config('app.le_id', ${legalEntityId}, true), set_config('role', ${WorkspaceRoleValues.SITE}, true)`,
     );
   }
 

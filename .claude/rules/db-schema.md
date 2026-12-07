@@ -2,19 +2,126 @@
 description: Drizzle schema + RLS policy conventions for commerce-service tables
 paths:
   - "apps/microservices/commerce-service/src/db/schema/**/*.ts"
+  - "libs/workspace-scope/src/**/*.ts"
 ---
 
 # Commerce Schema Files
 
 Every table lives in its own file under `src/db/schema/`, is registered in `index.ts`, and is built
-with `commerceSchema.table(...)`. The shared scope/RLS helpers live in `workspace-scope.ts` — that
-file is the single source of truth for tenancy and workspace rules. Nothing in it should be
-re-implemented inline.
+with `commerceSchema.table(...)`. The shared scope/RLS helpers live in the `@vritti/workspace-scope` lib
+(`libs/workspace-scope`, also used by payments-service and logistics-service) — the single source of truth for
+tenancy and workspace rules. Nothing in it should be re-implemented inline. Import from `@vritti/workspace-scope`;
+each service's schema barrel re-exports it, so `@/db/schema` works too.
+
+Services consume the lib's built `dist/`: rebuild it after an edit (`pnpm --filter @vritti/workspace-scope build`).
+`pnpm dev`, `dev:dev` and `dev:apw1` build it through `build:libs`, and each service's Dockerfile builds it first.
+
+| File in `libs/workspace-scope/src/` | Holds |
+|---|---|
+| `settings.ts` | the request's workspace as SQL (`app.*` settings) and `currentSiteId()`-style values |
+| `workspace-condition.ts` | `byWorkspace` and the `forSite` / `forSiteSets` / … branches; the per-role read policies |
+| `building-blocks.ts` | column names, `anyOf`, `orFalse`, small reusable conditions |
+| `read-conditions.ts` | which rows each workspace sees |
+| `write-conditions.ts` | which rows each workspace may change, and the same as can-write columns |
+| `columns.ts` | `organizationIdColumn()` and the other owner columns |
+| `policies.ts` | `orgIsolationPolicy()` and the policy sets table files spread |
+| `owner-scope.ts` | `scopeFromOwnerPolicies` for tables scoped through an owner ancestor |
+
+## How the policies decide (the model `@vritti/workspace-scope` implements)
+
+### A request runs in one workspace
+
+Every request runs in exactly one workspace: the **organization**, a **legal entity (LE)**, a **site**, a **site group**
+or a **purchasing organization**. core-server sends it in the NATS headers; commerce's `applyRlsContext` copies it into
+transaction settings and switches to the workspace's database role:
+
+| Setting | Holds |
+|---|---|
+| `app.org_id` | the organization (every request) |
+| `app.site_id` / `app.le_id` | the site, and its LE (a site request carries both) / the LE |
+| `app.site_group_id` / `app.purchasing_org_id` | the site group / the purchasing org |
+| `app.site_ids` | the sites of a site group or purchasing org workspace |
+| `app.purchasing_org_ids` | the purchasing orgs serving a site or LE workspace |
+| `app.purchasing_group_ids` | the buyer groups the caller is limited to in a purchasing org (unset = all) |
+| role `vritti_ws_<workspace>` | `site`, `purchasing_org`, `site_group`, `le` or `org` — `workspaceRoleOf` in api-sdk |
+
+### Who owns a row
+
+A row's owner is its `(legal_entity_id, site_id)` pair: both empty = the organization's, LE set and site empty = the LE's,
+both set = the site's. A purchasing-org row carries `purchasing_organization_id` instead. Reading is wider than writing:
+a site reads its LE's and its organization's rows but never changes them.
+
+### Five policies on every table
+
+Postgres allows a row when **one permissive policy passes and every restrictive policy passes**:
+
+| Policy | Kind | Decides |
+|---|---|---|
+| `org_isolation` | permissive, all commands | the row is the organization's — the only policy that lets anything through |
+| `reach_read` | restrictive, SELECT | which of those rows this workspace sees |
+| `owner_insert` | restrictive, INSERT (WITH CHECK) | a new row lands where this workspace may write |
+| `owner_update` | restrictive, UPDATE | only rows it may write, and they cannot move out |
+| `owner_delete` | restrictive, DELETE (USING — a delete has no new row to check) | only rows it may write |
+
+### Conditions, branches and the per-role read policies
+
+A **condition** is the SQL boolean a policy checks on each row. Most depend on the workspace, so the lib writes
+them as one **branch** per workspace — `forSite(…)`, `forSiteSets(…)` (a site group and a purchasing org alike),
+`forPurchasingOrg(…)`, `forSiteGroup(…)`, `forLegalEntity(…)`, `forOrg(…)` — and `byWorkspace` renders them as one
+`CASE` on the settings. Postgres cannot use an index through a `CASE`, so every read condition also gets **one
+restrictive SELECT policy per workspace role** holding just that role's branch (`reach_read_site`, `reach_read_po_sg`,
+`reach_read_le`, …). A request reads through both: the `CASE` and its role's plain comparison, which an index serves.
+The branch passes exactly the rows the `CASE` passes for that workspace, so what each workspace reads is unchanged.
+Roles sharing a branch share a policy; a branch that passes every row (`true`) gets none.
+
+The roles cannot log in. The app login switches into them (`SET`) without taking on their policies or privileges
+(`INHERIT FALSE`), so a connection that never switches still reads through the `CASE` policies alone. api-sdk's
+`runMigrationsAndGrants` creates them on deploy; commerce's `db:migrate*` scripts run `tools/prepare-workspace-roles.mjs`
+before `drizzle-kit migrate`. Code that moves a transaction into another workspace mid-way (`CheckoutsService.enterStore`)
+switches the role along with the settings.
+
+### What each policy set lets a workspace do
+
+| Policy set | Reads | Writes |
+|---|---|---|
+| `workspaceScopePolicies(name)` | its own rows and those of every workspace above it | exactly its own rows |
+| `workspaceHierarchyPolicies()` | its own, those above, and those below (an LE its sites'); sibling sites never | exactly its own rows |
+| `legalEntityOwnedPolicies()` | an LE and its sites the LE's rows; site groups, purchasing orgs and the org every LE's | the LE |
+| `purchasingOrgOwnedPolicies()` | the purchasing org its own; a site or LE those of the purchasing orgs serving it; site groups and the org all | the purchasing org |
+| `legalEntityDocumentPolicies()` | a site its own; a site group or purchasing org its sites'; an LE its sites'; the org all | a site its own; the LE all its rows |
+| `siteDocumentPolicies()` | as `legalEntityDocumentPolicies` | a site its own rows; an LE its sites' |
+| `scopeFromOwnerPolicies({…})` | whatever its parent reads | only under an owner this workspace may write |
+
+Options:
+
+- `workspaceHierarchyPolicies({ sharedThrough })` — a site also sees an LE row a link table points at for it (a quotation
+  posted to the site). The link table must be a site document whose policies do not read this table back.
+- `workspaceHierarchyPolicies({ legalEntityWritesSites })` — the LE also writes its sites' rows.
+- `legalEntityOwnedPolicies({ orgWrites })` / `purchasingOrgOwnedPolicies({ orgWrites })` — the organization also adds and
+  updates rows for an LE / purchasing org it names; deleting stays with the owner.
+- `purchasingOrgOwnedPolicies({ siteRows })` — a row may override the purchasing org's row for one site: a site reads only
+  its own overrides, the purchasing org writes them only for its sites.
+- `purchasingOrgOwnedPolicies({ purchasingGroups })` — the row carries a buyer group: everyone reads every group's, the
+  purchasing org writes only the caller's groups.
+- `purchasingOrgOwnedPolicies({ servedUpdates })` — a site or LE the purchasing org serves also updates its rows (a
+  receipt completing a purchase), never inserts or deletes them.
+- `siteDocumentPolicies({ legalEntityRows })` — a row may leave `site_id` empty to stand for the whole LE: the LE writes
+  it, and every workspace reading the LE's rows reads it.
+- `siteDocumentPolicies({ readByOwnerSite: column })` — a site also reads (never writes) rows whose `column` names it.
+- `siteDocumentPolicies({ legalEntityWritesOnly })` — only the LE writes; each site only reads its own.
+- `siteDocumentPolicies({ purchasingOrgWrites, purchasingGroups })` — the purchasing org also writes the documents of its
+  sites raised in it (POs), only in the caller's groups when grouped.
+- `siteDocumentPolicies({ purchasingOrgWritesOnly })` — only the purchasing org writes, for its sites.
+- `siteDocumentPolicies({ purchasingOrgUpdates })` — a purchasing org also updates its sites' rows (an item's group).
+- `scopeFromOwnerPolicies` — `ownerIs` names the owner's policy set when it is not the plain pair; `through` lists the
+  tables between the child and the owner; `siteInsertsThrough` lets a site insert under an owner an active link row at
+  the site points at; `purchasingGroups` / `parentPurchasingGroups` limit purchasing-org writes to the caller's groups by
+  the child's / the direct parent's `purchasing_group_id`.
 
 ## 1. Scope columns come from the column functions
 
 ```typescript
-import { organizationIdColumn, siteDocumentColumns } from './workspace-scope';
+import { organizationIdColumn, siteDocumentColumns } from '@vritti/workspace-scope';
 
 organizationId: organizationIdColumn(),   // every table: notNull + defaults from app.org_id
 ...siteDocumentColumns(),                 // a site document: legal_entity_id + site_id, both notNull
@@ -175,7 +282,7 @@ export const PurchaseOrderStatusValues = {
 ## 8. No comments on tables, columns, types, or enums
 
 The name is the documentation. A `//` comment is warranted only above a helper whose behaviour is
-genuinely non-obvious (see `workspace-scope.ts`), never on a column or a type alias.
+genuinely non-obvious (see `libs/workspace-scope`), never on a column or a type alias.
 
 ## 9. Migrations come from `generate`, never by hand
 

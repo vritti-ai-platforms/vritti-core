@@ -13,6 +13,14 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  scopeFromOwnerPolicies,
+  siteDocumentColumns,
+  siteDocumentPolicies,
+  siteStratum,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import {
   PurchaseOrderStatusValues,
@@ -26,14 +34,6 @@ import { paymentTerms } from './payment-terms';
 import { purchasingGroups } from './purchasing-groups';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
-import {
-  organizationIdColumn,
-  purchasingOrganizationIdColumn,
-  scopeFromOwnerPolicies,
-  siteDocumentColumns,
-  siteDocumentPolicies,
-  siteStratum,
-} from './workspace-scope';
 
 // The statuses a PO is done with: nothing more on it is coming to the site
 export const CLOSED_PURCHASE_ORDER_STATUSES = [
@@ -186,3 +186,7 @@ export const purchaseOrderItems = commerceSchema.table(
 
 export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type NewPurchaseOrderItem = typeof purchaseOrderItems.$inferInsert;
+
+// What the outer PO line still has to bring to its site, in primary units: ordered and free less cancelled, less what
+// was received and kept; never below 0. Only a PO that is not closed still brings it
+export const purchaseOrderItemOpenQty = sql<number>`greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)`;

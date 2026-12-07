@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { serialStatusEnum } from './enums';
 import { inventoryItemQuants } from './inventory-item-quants';
 import { inventoryItems } from './inventory-items';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const inventoryItemSerials = commerceSchema.table(
   'inventory_item_serials',

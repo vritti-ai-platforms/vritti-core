@@ -1,8 +1,8 @@
 import { bigint, index, primaryKey, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemCosts } from './inventory-item-costs';
 import { inventoryItemQuants } from './inventory-item-quants';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const inventoryItemQuantCosts = commerceSchema.table(
   'inventory_item_quant_costs',

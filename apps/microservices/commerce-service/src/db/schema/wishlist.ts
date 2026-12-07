@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { foreignKey, index, pgPolicy, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { offeringVariants } from './offering-variants';
 import { parties } from './parties';
-import { organizationIdColumn } from './workspace-scope';
 
 export const wishlistItems = commerceSchema.table(
   'wishlist_items',

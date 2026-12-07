@@ -1,5 +1,7 @@
 import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
 import { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import { BulkCreateSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-create-site-items.dto';
+import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
 import { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
@@ -27,6 +29,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -37,6 +40,8 @@ import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import {
   ApiBulkAddToSite,
   ApiBulkBlock,
+  ApiBulkRemoveFromSite,
+  ApiBulkSetPurchasingGroup,
   ApiBulkUnblock,
   ApiFindInventoryItemCounts,
   ApiGetLedgerTable,
@@ -67,12 +72,13 @@ export class SiteInventoryItemsGatewayController {
     return this.service.addToSite(id, dto);
   }
 
-  // Adds the selected inventory items to the current site, each restocked manually; refused while it carries any
+  // Adds the selected inventory items to the current site, each restocked manually and bought by the chosen purchasing
+  // group, else the organization's default; refused while it carries any
   @Post('setup/bulk')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiBulkAddToSite()
-  bulkAddToSite(@Body() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+  bulkAddToSite(@Body() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/inventory-items/setup/bulk — ${dto.inventoryItemIds.length} selected`);
     return this.service.bulkAddToSite(dto);
   }
@@ -121,7 +127,7 @@ export class SiteInventoryItemsGatewayController {
     return this.service.block(id, dto);
   }
 
-  // Stops the current site buying the selected inventory items, with one reason for all
+  // Stops the current site buying the ticked inventory items, with one reason for all
   @Post('setup/bulk/block')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
   @HttpCode(HttpStatus.OK)
@@ -142,7 +148,7 @@ export class SiteInventoryItemsGatewayController {
     return this.service.unblock(id);
   }
 
-  // Lets the current site buy the selected inventory items again where it has blocked them
+  // Lets the current site buy the ticked inventory items again where it has blocked them
   @Post('setup/bulk/unblock')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
   @HttpCode(HttpStatus.OK)
@@ -152,6 +158,17 @@ export class SiteInventoryItemsGatewayController {
       `POST /commerce-api/site/inventory-items/setup/bulk/unblock — ${dto.inventoryItemIds.length} selected`,
     );
     return this.service.bulkUnblock(dto);
+  }
+
+  // Sets one purchasing group on the ticked inventory items the current site carries
+  @Put('setup/bulk/purchasing-group')
+  @RequirePermission(SITE_INVENTORY_ITEMS.setup.purchasingGroup)
+  @ApiBulkSetPurchasingGroup()
+  bulkSetPurchasingGroup(@Body() dto: BulkSetSiteItemsPurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `PUT /commerce-api/site/inventory-items/setup/bulk/purchasing-group — ${dto.inventoryItemIds.length} selected`,
+    );
+    return this.service.bulkSetPurchasingGroup(dto);
   }
 
   // Returns a single inventory item
@@ -238,12 +255,22 @@ export class SiteInventoryItemsGatewayController {
     return this.service.findStocks(id);
   }
 
-  // Removes an inventory item from the current site; refused while the site holds it or has it on an open purchase
+  // Removes an inventory item from the current site; refused while the site holds it or has it on an open purchase or
+  // purchase order
   @Delete(':id/setup')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.delete)
   removeFromSite(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.removeFromSite(id);
+  }
+
+  // Removes the selected inventory items from the current site — one call, so a refusal leaves every item in place
+  @Delete('setup/bulk')
+  @RequirePermission(SITE_INVENTORY_ITEMS.setup.delete)
+  @ApiBulkRemoveFromSite()
+  bulkRemoveFromSite(@Body() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/inventory-items/setup/bulk — ${dto.inventoryItemIds.length} selected`);
+    return this.service.bulkRemoveFromSite(dto);
   }
 
   // Deletes an item-location config

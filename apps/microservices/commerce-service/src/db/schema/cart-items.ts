@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, foreignKey, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { carts } from './carts';
 import { commerceSchema } from './commerce-schema';
 import { offeringVariants } from './offering-variants';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const cartItems = commerceSchema.table(
   'cart_items',

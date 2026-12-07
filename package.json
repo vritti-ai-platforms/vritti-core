@@ -5,9 +5,10 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "build:permissions": "pnpm --filter @vritti/commerce-permissions --filter @vritti/communications-permissions --filter @vritti/gitea-permissions build",
-    "dev": "pnpm build:permissions && nx run-many --target=dev --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
-    "dev:dev": "pnpm build:permissions && nx run-many --target=dev:dev --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
-    "dev:apw1": "pnpm build:permissions && nx run-many --target=dev:apw1 --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
+    "build:libs": "pnpm build:permissions && pnpm --filter @vritti/workspace-scope build",
+    "dev": "pnpm build:libs && nx run-many --target=dev --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
+    "dev:dev": "pnpm build:libs && nx run-many --target=dev:dev --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
+    "dev:apw1": "pnpm build:libs && nx run-many --target=dev:apw1 --projects=vritti-core-server,vritti-core-web,commerce-service,communications-service,payments-service,logistics-service,commerce-mf,communications-mf,gitea-mf --parallel=9 --output-style=stream",
     "dev:tunnel": "bash apps/core-server/scripts/tunnel.sh",
     "dev:tunnel:stop": "pkill -f 'cloudflared tunnel.*run' && echo 'Stopped tunnel connector.' || echo 'No tunnel connector running.'",
     "dev:server": "nx run vritti-core-server:dev",

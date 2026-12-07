@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, index, timestamp, unique, uniqueIndex, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
 import { locations } from './locations';
-import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const inventoryItemLocations = commerceSchema.table(
   'inventory_item_locations',

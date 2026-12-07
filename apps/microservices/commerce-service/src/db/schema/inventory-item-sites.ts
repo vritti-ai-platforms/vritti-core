@@ -2,12 +2,12 @@ import { FilterOperators } from '@vritti/api-sdk/conditions';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
 import { and, eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { ReplenishmentMethodValues, replenishmentMethodEnum, SiteItemStatusValues, siteItemStatusEnum } from './enums';
 import { siteStockOnHand } from './inventory-item-quants';
 import { inventoryItems } from './inventory-items';
 import { purchasingGroups } from './purchasing-groups';
-import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const inventoryItemSites = commerceSchema.table(
   'inventory_item_sites',

@@ -10,9 +10,9 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const packagingTypes = commerceSchema.table(
   'packaging_types',

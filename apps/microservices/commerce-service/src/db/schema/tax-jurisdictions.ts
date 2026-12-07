@@ -9,9 +9,9 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { taxJurisdictionLevelEnum } from './enums';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const taxJurisdictions = commerceSchema.table(
   'tax_jurisdictions',

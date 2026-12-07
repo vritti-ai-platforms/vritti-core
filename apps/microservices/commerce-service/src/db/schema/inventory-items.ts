@@ -11,12 +11,12 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { categories } from './categories';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemTypeEnum, inventoryPickStrategyEnum, inventoryTrackingEnum } from './enums';
 import { taxClasses } from './tax-classes';
 import { uom } from './uom';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const inventoryItems = commerceSchema.table(
   'inventory_items',

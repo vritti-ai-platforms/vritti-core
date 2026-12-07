@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { PurchaseCandidateRow } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { Logger } from '@nestjs/common';
+import { FilterOperators } from '@vritti/api-sdk/conditions';
 import { PurchasesItemsService } from './purchases-items.service';
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -100,17 +101,25 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
 
 const table = { filters: { panel: [], context: [] }, sort: [], search: null, pagination: { limit: 50, offset: 0 } };
 
+// The table state with a site picked in its context
+function atSite(siteId: string) {
+  return {
+    ...table,
+    filters: { panel: [], context: [{ field: 'site', operator: FilterOperators.EQUALS, value: siteId }] },
+  } as never;
+}
+
 describe('PurchasesItemsService.findCandidatesForTable', () => {
   // Reads one row's suggested quantity off the table
   async function fillOf(row: PurchaseCandidateRow) {
     const { service } = setup([row]);
-    const page = await service.findCandidatesForTable('pur-1', 'site-1', table as never, sites, headers);
+    const page = await service.findCandidatesForTable('pur-1', atSite('site-1'), sites, headers);
     return page.result[0];
   }
 
   it("reads the chosen site's candidates, the caller's purchasing groups first, valued in its legal entity's currency", async () => {
     const { service, inventoryItemsService } = setup([candidate({ stockValue: 1500n })]);
-    const page = await service.findCandidatesForTable('pur-1', 'site-2', table as never, sites, {
+    const page = await service.findCandidatesForTable('pur-1', atSite('site-2'), sites, {
       ...(headers as object),
       purchasingGroupIds: 'pg-ph,pg-fm',
     } as never);
@@ -121,11 +130,18 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
     expect(page.result[0].stockValue.currency).toBe('OMR');
   });
 
+  it('lists nothing until a site is picked in the table context', async () => {
+    const { service, inventoryItemsService } = setup([candidate()]);
+    await expect(service.findCandidatesForTable('pur-1', table as never, sites, headers)).resolves.toEqual({
+      result: [],
+      count: 0,
+    });
+    expect(inventoryItemsService.findPurchaseCandidatesForTable).not.toHaveBeenCalled();
+  });
+
   it('refuses a site outside the purchasing organization', async () => {
     const { service } = setup([candidate()]);
-    await expect(
-      service.findCandidatesForTable('pur-1', 'site-9', table as never, sites, headers),
-    ).rejects.toMatchObject({
+    await expect(service.findCandidatesForTable('pur-1', atSite('site-9'), sites, headers)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Site Not Served' }),
     });
   });

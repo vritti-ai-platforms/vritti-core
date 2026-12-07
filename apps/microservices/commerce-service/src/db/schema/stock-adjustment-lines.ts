@@ -10,14 +10,13 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-
+import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemQuants } from './inventory-item-quants';
 import { locations } from './locations';
 import { stockAdjustmentLots } from './stock-adjustment-lots';
 import { stockAdjustments } from './stock-adjustments';
 import { uom } from './uom';
-import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from './workspace-scope';
 
 export const stockAdjustmentLines = commerceSchema.table(
   'stock_adjustment_lines',

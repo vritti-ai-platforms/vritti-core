@@ -10,12 +10,12 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { taxBaseEnum, taxCalculationEnum, taxJurisdictionCheckEnum, taxMeasureEnum } from './enums';
 import { taxComponents } from './tax-components';
 import { taxGroups } from './tax-groups';
 import { taxJurisdictions } from './tax-jurisdictions';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const taxGroupRates = commerceSchema.table(
   'tax_group_rates',

@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { stockAdjustmentLines } from './stock-adjustment-lines';
 import { stockAdjustments } from './stock-adjustments';
-import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from './workspace-scope';
 
 export const stockAdjustmentLineItems = commerceSchema.table(
   'stock_adjustment_line_items',

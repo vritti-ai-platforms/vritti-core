@@ -49,8 +49,6 @@ interface PurchaseItemsTabProps {
   purchase: PurchaseDetail;
 }
 
-const ALL_MATCHING_TIP = "Every matching item can't be changed at once — tick the items instead.";
-
 // Whether an item may be released: not released yet and allocated in full
 function isReleasable(item: PurchaseItemTableRow): boolean {
   return item.releasedAt === null && item.allocatedPrimaryQty >= item.primaryQty;
@@ -359,8 +357,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 permission={permissions.edit}
                 startAdornment={<Trash2 className="size-4" />}
                 isLoading={bulkRemoveMutation.isPending}
-                disabled={selection.allMatching || removeTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : removeTip}
+                disabled={removeTip !== undefined}
+                disabledTip={removeTip}
                 onClick={async () => {
                   const ok = await confirm({
                     title: `Remove ${pluralize('item', selection.ids.length, true)}?`,
@@ -384,8 +382,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 permission={permissions.edit}
                 startAdornment={<Undo2 className="size-4" />}
                 isLoading={unreleaseMutation.isPending}
-                disabled={selection.allMatching || unreleaseTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : unreleaseTip}
+                disabled={unreleaseTip !== undefined}
+                disabledTip={unreleaseTip}
                 onClick={async () => {
                   const ok = await confirm({
                     title: `Unrelease ${pluralize('item', selection.ids.length, true)}?`,
@@ -407,8 +405,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 size="sm"
                 permission={permissions.edit}
                 startAdornment={<Send className="size-4" />}
-                disabled={selection.allMatching || releaseTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : releaseTip}
+                disabled={releaseTip !== undefined}
+                disabledTip={releaseTip}
                 onClick={() => {
                   setReleasing({ items: selection.rows, clear: selection.clear });
                   releaseDialog.open();

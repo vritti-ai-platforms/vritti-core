@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { catalogFilterModeEnum } from './enums';
-import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from './workspace-scope';
 
 export const catalogs = commerceSchema.table(
   'catalogs',

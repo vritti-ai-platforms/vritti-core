@@ -94,14 +94,9 @@ export function getPurchaseItemsTable(id: string): Promise<PurchaseItemsTableRes
   return axios.get<PurchaseItemsTableResponse>(`${BASE}/${id}/items/table`).then((r) => r.data);
 }
 
-// One page of the items a site of the purchasing organization carries that the purchase does not hold there yet
-export function getPurchaseItemCandidatesTable(
-  id: string,
-  siteId: string,
-): Promise<PurchaseItemCandidatesTableResponse> {
-  return axios
-    .get<PurchaseItemCandidatesTableResponse>(`${BASE}/${id}/items/candidates/table`, { params: { siteId } })
-    .then((r) => r.data);
+// One page of the items the site picked in the saved table context carries that the purchase does not hold there yet
+export function getPurchaseItemCandidatesTable(id: string): Promise<PurchaseItemCandidatesTableResponse> {
+  return axios.get<PurchaseItemCandidatesTableResponse>(`${BASE}/${id}/items/candidates/table`).then((r) => r.data);
 }
 
 // Counts a purchase's items in each bucket of the items table

@@ -79,10 +79,11 @@ export class InventoryItemsDomainService {
     uomId: { column: inventoryItems.uomId, type: 'string' },
   };
 
-  // The site stock table's filters: the stock status, and the locations holding the stock, a picked
-  // location including everything below it
+  // The site stock table's filters: the item name, the stock status, and the locations holding the stock, a
+  // picked location including everything below it
   private static readonly SITE_FILTER_FIELD_MAP: FieldMap = {
     ...InventoryItemsDomainService.FILTER_FIELD_MAP,
+    name: { column: inventoryItems.name, type: 'string' },
     stockStatus: {
       multiExpression: (values, operator) => {
         const matches = siteStockStatusMatchesSql(values, siteStockTableStock);
@@ -293,6 +294,7 @@ export class InventoryItemsDomainService {
         purchasingGroupId: row.purchasingGroupId,
         purchasingGroupName: row.purchasingGroupName,
         purchasingGroupCode: row.purchasingGroupCode,
+        canDelete: row.canDelete,
       })),
       count,
     };
@@ -318,27 +320,6 @@ export class InventoryItemsDomainService {
       orderBy: orderBy.length > 0 ? orderBy : [asc(inventoryItems.name)],
       limit,
       offset,
-    });
-  }
-
-  // Every item the site stock table's saved filters and search match that the site carries, minus the excluded ones —
-  // the rows a "select all matching" action reaches; RLS narrows everything to the request's site
-  findSiteStockTableCarriedIds(
-    state: Pick<TableState, 'filters' | 'search'>,
-    leCurrencyCode: CurrencyCode,
-    excludedIds: string[],
-  ): Promise<string[]> {
-    const filterFields: FieldMap = {
-      ...InventoryItemsDomainService.SITE_FILTER_FIELD_MAP,
-      stockValue: { moneyExpression: compareMoney(siteStockValue, leCurrencyCode), type: 'number' },
-    };
-    return this.repository.findSiteStockTableCarriedIds({
-      withOnOrder: stockStatusReadsOnOrder(stockStatusCondition(state.filters).options),
-      where: and(
-        FilterProcessor.buildWhere(state.filters, filterFields),
-        FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
-      ),
-      excludedIds,
     });
   }
 

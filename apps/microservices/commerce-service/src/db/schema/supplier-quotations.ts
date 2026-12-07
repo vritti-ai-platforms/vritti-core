@@ -11,6 +11,12 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  purchasingOrgOwnedPolicies,
+  scopeFromOwnerPolicies,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { inventoryItems } from './inventory-items';
@@ -18,12 +24,6 @@ import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
-import {
-  organizationIdColumn,
-  purchasingOrganizationIdColumn,
-  purchasingOrgOwnedPolicies,
-  scopeFromOwnerPolicies,
-} from './workspace-scope';
 
 // A supplier's price list document: the purchasing organization records it once and posts it to itself or to the sites
 // it applies to

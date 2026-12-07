@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, foreignKey, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { legalEntityIdColumn, legalEntityOwnedPolicies, organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { partyBankAccounts } from './parties';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
-import { legalEntityIdColumn, legalEntityOwnedPolicies, organizationIdColumn } from './workspace-scope';
 
 export const supplierLeEnrollments = commerceSchema.table(
   'supplier_le_enrollments',

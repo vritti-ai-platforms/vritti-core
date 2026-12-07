@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
 import { Equals, IsArray, IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
-import { IsLeSite } from '@/security/validators/is-le-site.validator';
+import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 export const SupplierSelectModeValues = {
   PLAIN: 'plain',
@@ -57,7 +57,7 @@ export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @ApiPropertyOptional({
     description:
-      "Only suppliers with an active enrollment at this one of the legal entity's sites; required with supplyingInventoryItemIds or forPurchaseId",
+      "Only suppliers with an active enrollment at this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for); required with supplyingInventoryItemIds or forPurchaseId",
   })
   @ValidateIf(
     (query: SuppliersSelectQueryDto) =>
@@ -66,7 +66,7 @@ export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
       query.forPurchaseId !== undefined,
   )
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   enrolledAtSiteId?: string;
 }
 
@@ -75,9 +75,12 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   @Equals(SupplierSelectModeValues.PRICED)
   mode: typeof SupplierSelectModeValues.PRICED;
 
-  @ApiProperty({ description: "The legal entity's site the suppliers are enrolled at and priced for" })
+  @ApiProperty({
+    description:
+      "The workspace's site (the legal entity's, or one the purchasing organization buys for) the suppliers are enrolled at and priced for",
+  })
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   enrolledAtSiteId: string;
 
   @ApiProperty({

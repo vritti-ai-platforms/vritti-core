@@ -1,13 +1,13 @@
 import { and, eq, exists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, boolean, QueryBuilder, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
-import { locations } from './locations';
 import {
   organizationIdColumn,
   purchasingOrganizationIdColumn,
   siteDocumentColumns,
   siteDocumentPolicies,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
+import { locations } from './locations';
 
 export const sitePurchasingSettings = commerceSchema.table(
   'site_purchasing_settings',

@@ -10,10 +10,10 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { CategoryRoleValues, categoryRoleEnum } from './enums';
 import { taxClasses } from './tax-classes';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 const ltreeType = customType<{ data: string }>({
   dataType() {

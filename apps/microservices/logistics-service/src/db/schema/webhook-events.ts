@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, jsonb, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { webhookEventStatusEnum } from './enums';
 import { logisticsSchema } from './logistics-schema';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 // Every update a provider posted to an account's webhook URL, kept as received
 export const webhookEvents = logisticsSchema.table(

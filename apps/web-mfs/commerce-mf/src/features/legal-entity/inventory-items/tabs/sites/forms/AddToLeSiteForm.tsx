@@ -80,6 +80,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
           <PurchasingGroupSelector
             name="purchasingGroupId"
             clearable
+            selectFirst
             description="The desk that buys it at the site; the organization's default group when left empty"
           />
         </FormSection>

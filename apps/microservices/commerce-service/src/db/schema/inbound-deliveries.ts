@@ -1,15 +1,15 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, date, decimal, index, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
-import { inboundDeliverySourceEnum, inboundDeliveryStatusEnum } from './enums';
-import { purchaseOrderItems } from './purchase-orders';
-import { suppliers } from './suppliers';
 import {
   organizationIdColumn,
   scopeFromOwnerPolicies,
   siteDocumentColumns,
   siteDocumentPolicies,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
+import { inboundDeliverySourceEnum, inboundDeliveryStatusEnum } from './enums';
+import { purchaseOrderItems } from './purchase-orders';
+import { suppliers } from './suppliers';
 
 export const inboundDeliveries = commerceSchema.table(
   'inbound_deliveries',

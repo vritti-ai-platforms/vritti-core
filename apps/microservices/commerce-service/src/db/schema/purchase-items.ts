@@ -10,12 +10,12 @@ import {
   uniqueIndex,
   uuid,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { purchaseItemSourceEnum } from './enums';
 import { inventoryItems } from './inventory-items';
 import { purchases } from './purchases';
 import { purchasingGroups } from './purchasing-groups';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const purchaseItems = commerceSchema.table(
   'purchase_items',

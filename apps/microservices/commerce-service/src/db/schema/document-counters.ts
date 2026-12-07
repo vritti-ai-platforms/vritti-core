@@ -1,7 +1,7 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { bigint, pgPolicy, timestamp, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { organizationIdColumn } from './workspace-scope';
 
 export const documentCounters = commerceSchema.table(
   'document_counters',

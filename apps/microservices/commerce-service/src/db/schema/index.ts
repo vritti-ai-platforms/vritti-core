@@ -1,3 +1,4 @@
+export * from '@vritti/workspace-scope';
 export * from './attribute-templates';
 export * from './cart-items';
 export * from './carts';
@@ -56,6 +57,7 @@ export * from './purchase-types';
 export * from './purchases';
 export * from './purchasing-groups';
 export * from './sequences';
+export * from './site-item-usage';
 export * from './site-purchasing-settings';
 export * from './stock-adjustment-line-items';
 export * from './stock-adjustment-lines';
@@ -81,4 +83,3 @@ export * from './tax-registrations';
 export * from './uom';
 export * from './uom-dimensions';
 export * from './wishlist';
-export * from './workspace-scope';

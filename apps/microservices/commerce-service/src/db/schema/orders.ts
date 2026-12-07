@@ -14,6 +14,7 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from '@vritti/workspace-scope';
 import { checkouts } from './checkouts';
 import { commerceSchema } from './commerce-schema';
 import { customers } from './customers';
@@ -31,7 +32,6 @@ import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { orderPackageInventoryItems } from './order-packages';
 import { parties } from './parties';
-import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from './workspace-scope';
 
 // Where a delivery order goes, kept on the order as it was chosen so a later edit of the customer's saved address
 // never changes it. A courier needs the city, state and pincode; an order placed before they were kept holds its

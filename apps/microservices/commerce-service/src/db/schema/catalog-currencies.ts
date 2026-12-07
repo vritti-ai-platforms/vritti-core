@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { catalogs } from './catalogs';
 import { commerceSchema } from './commerce-schema';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const catalogCurrencies = commerceSchema.table(
   'catalog_currencies',

@@ -1,7 +1,7 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, index, pgPolicy, text, timestamp, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from './workspace-scope';
 
 export const customers = commerceSchema.table(
   'customers',

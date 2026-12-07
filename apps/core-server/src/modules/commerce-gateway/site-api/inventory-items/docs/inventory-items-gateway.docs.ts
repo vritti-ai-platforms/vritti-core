@@ -1,7 +1,7 @@
 import { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import { BulkCreateSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-create-site-items.dto';
 import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
-import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-lot-table-response.dto';
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
@@ -16,11 +16,26 @@ export function ApiBulkAddToSite() {
     ApiOperation({
       summary: 'Add inventory items to the site',
       description:
-        'Adds the selected items to the current site, each restocked manually until its levels are set. Refused whole while the site already carries any of them.',
+        "Adds the selected items to the current site, each restocked manually until its levels are set and bought by the chosen purchasing group, else the organization's default. Refused whole while the site already carries any of them.",
+    }),
+    ApiBody({ type: BulkCreateSiteItemsDto }),
+    ApiResponse({ status: 201, description: 'Items added to the site.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchasing group is inactive or does not exist.' }),
+    ApiResponse({ status: 409, description: 'The site already carries a selected item.' }),
+  );
+}
+
+// Swagger decorator for DELETE setup/bulk
+export function ApiBulkRemoveFromSite() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Remove inventory items from the site',
+      description:
+        'Removes the selected items from the current site with their location settings there. Refused whole, naming each item, while the site does not carry one or one is still held: stock on hand, an open purchase, a purchase order with quantity still to come, a draft stock adjustment or goods receipt, or a stock transfer on its way in.',
     }),
     ApiBody({ type: BulkSiteItemsDto }),
-    ApiResponse({ status: 201, description: 'Items added to the site.', type: SuccessResponseDto }),
-    ApiResponse({ status: 409, description: 'The site already carries a selected item.' }),
+    ApiResponse({ status: 200, description: 'Items removed from the site.', type: SuccessResponseDto }),
+    ApiResponse({ status: 409, description: 'A selected item is not carried here or is still in use at the site.' }),
   );
 }
 
@@ -30,10 +45,11 @@ export function ApiBulkBlock() {
     ApiOperation({
       summary: 'Block purchasing of inventory items at the site',
       description:
-        'Stops the current site buying the selected items it carries, with one reason for all. Items it does not carry or has already blocked are skipped; stock on hand and goods already ordered still move.',
+        'Stops the current site buying the ticked items (up to 500) it carries, with one reason for all. Items it does not carry or has already blocked are skipped; stock on hand and goods already ordered still move.',
     }),
     ApiBody({ type: BulkBlockSiteItemsDto }),
     ApiResponse({ status: 200, description: 'Purchasing blocked.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No items or more than 500.' }),
     ApiResponse({ status: 409, description: 'None of the selected items can be blocked.' }),
   );
 }
@@ -44,10 +60,11 @@ export function ApiBulkUnblock() {
     ApiOperation({
       summary: 'Allow purchasing of inventory items at the site',
       description:
-        'Lets the current site buy the selected items again where it has blocked them. Items not blocked here are skipped.',
+        'Lets the current site buy the ticked items (up to 500) again where it has blocked them. Items not blocked here are skipped.',
     }),
     ApiBody({ type: BulkSiteItemsDto }),
     ApiResponse({ status: 200, description: 'Purchasing allowed.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No items or more than 500.' }),
     ApiResponse({ status: 409, description: 'None of the selected items is blocked here.' }),
   );
 }
@@ -102,34 +119,19 @@ export function ApiFindInventoryItemCounts() {
   );
 }
 
-// Swagger decorator for PATCH :id/setup/purchasing-group
-export function ApiSetPurchasingGroup() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Set the purchasing group of an inventory item at the site',
-      description: 'Sets the active purchasing group (buyer desk) that buys the item for the current site.',
-    }),
-    ApiParam({ name: 'id', description: 'Inventory item ID' }),
-    ApiBody({ type: PurchasingGroupChoiceDto }),
-    ApiResponse({ status: 200, description: 'Purchasing group set or cleared.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: 'The purchasing group is inactive or does not exist.' }),
-    ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
-  );
-}
-
-// Swagger decorator for POST setup/bulk/purchasing-group
+// Swagger decorator for PUT setup/bulk/purchasing-group
 export function ApiBulkSetPurchasingGroup() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Set the purchasing group of many inventory items at the site',
+      summary: 'Change the purchasing group of many inventory items at the site',
       description:
-        "Sets one purchasing group on the ticked items, or with allMatching on every item the saved site stock table's filters and search match minus excludedIds. Items the site does not carry are skipped.",
+        'Changes the purchasing group (buyer desk) of the ticked items (up to 500) the current site carries to one active group; the others are skipped.',
     }),
     ApiBody({ type: BulkSetSiteItemsPurchasingGroupDto }),
-    ApiResponse({ status: 200, description: 'Purchasing group set or cleared.', type: SuccessResponseDto }),
+    ApiResponse({ status: 200, description: 'Purchasing group set.', type: SuccessResponseDto }),
     ApiResponse({
       status: 400,
-      description: 'Nothing selected, or the purchasing group is inactive or does not exist.',
+      description: 'No items or more than 500, or the purchasing group is inactive or does not exist.',
     }),
     ApiResponse({ status: 409, description: 'The site carries none of the selected items.' }),
   );

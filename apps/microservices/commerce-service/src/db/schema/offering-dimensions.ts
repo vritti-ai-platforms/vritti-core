@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { codeCheck, index, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { offerings } from './offerings';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const offeringDimensions = commerceSchema.table(
   'offering_dimensions',

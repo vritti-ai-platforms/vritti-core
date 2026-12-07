@@ -14,6 +14,13 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  legalEntityDocumentPolicies,
+  legalEntityIdColumn,
+  organizationIdColumn,
+  scopeFromOwnerPolicies,
+  siteIdColumn,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { costCategories } from './cost-categories';
 import {
@@ -33,13 +40,6 @@ import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
-import {
-  legalEntityDocumentPolicies,
-  legalEntityIdColumn,
-  organizationIdColumn,
-  scopeFromOwnerPolicies,
-  siteIdColumn,
-} from './workspace-scope';
 
 export const supplierBilling = commerceSchema.table(
   'supplier_billing',

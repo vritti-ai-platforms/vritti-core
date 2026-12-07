@@ -11,9 +11,9 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { paymentChannelTypeEnum, paymentIntentStatusEnum } from './enums';
 import { paymentsSchema } from './payments-schema';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export interface PaymentIntentCustomer {
   name?: string;

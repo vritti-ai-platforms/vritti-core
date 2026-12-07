@@ -10,13 +10,13 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
 import {
   organizationIdColumn,
   scopeFromOwnerPolicies,
   workspaceHierarchyPolicies,
   workspaceScopeColumns,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
 
 export const attributeTemplates = commerceSchema.table(
   'attribute_templates',

@@ -30,9 +30,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { SelectModeQueryOf, SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import type { INVENTORY_ITEM_MRP_SELECT_MODES } from '../dto/inventory-item-mrps-select-query.dto';
 import type { OfferingVariantsSelectQueryDto } from '../dto/offering-variants-select-query.dto';
 import type { OfferingsSelectQueryDto } from '../dto/offerings-select-query.dto';
+
+// The workspace a picker's site must belong to
+interface SiteWorkspace {
+  siteId: string | undefined;
+  legalEntityId: string | undefined;
+  purchasingOrganizationId: string | undefined;
+}
 
 @Injectable()
 export class SelectApiGatewayService {
@@ -41,6 +49,7 @@ export class SelectApiGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly siteService: SiteDomainService,
+    private readonly purchasingOrgContext: PurchasingOrgContextResolverService,
   ) {}
 
   // Returns category options for select dropdowns
@@ -97,13 +106,12 @@ export class SelectApiGatewayService {
   // and levels there, or only those it does not carry yet
   async selectInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
-    workspaceSiteId: string | undefined,
-    legalEntityId: string | undefined,
+    workspace: SiteWorkspace,
   ): Promise<SelectQueryResult> {
     if (query.mode !== InventoryItemSelectModeValues.PLAIN) {
-      await this.assertSiteInWorkspace(query.atSiteId, workspaceSiteId, legalEntityId, 'atSiteId');
+      await this.assertSiteInWorkspace(query.atSiteId, workspace, 'atSiteId');
     } else if (query.notAtSiteId) {
-      await this.assertSiteInWorkspace(query.notAtSiteId, workspaceSiteId, legalEntityId, 'notAtSiteId');
+      await this.assertSiteInWorkspace(query.notAtSiteId, workspace, 'notAtSiteId');
     }
     this.logger.log(`select.inventoryItems — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.inventoryItems', query);
@@ -295,19 +303,33 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.locations', query);
   }
 
-  // Rejects a site the user is not working in: a site workspace may name only itself, a legal entity one of its sites
-  private async assertSiteInWorkspace(
-    siteId: string,
-    workspaceSiteId: string | undefined,
-    legalEntityId: string | undefined,
-    field: string,
-  ): Promise<void> {
-    if (!workspaceSiteId) return this.assertSiteInLegalEntity(siteId, legalEntityId, field);
-    if (siteId === workspaceSiteId) return;
+  // Rejects a site the user is not working in: a site workspace may name only itself, a purchasing organization one of
+  // the sites it buys for, a legal entity one of its sites
+  private async assertSiteInWorkspace(siteId: string, workspace: SiteWorkspace, field: string): Promise<void> {
+    if (workspace.purchasingOrganizationId) {
+      return this.assertSiteInPurchasingOrg(siteId, workspace.purchasingOrganizationId, field);
+    }
+    if (!workspace.siteId) return this.assertSiteInLegalEntity(siteId, workspace.legalEntityId, field);
+    if (siteId === workspace.siteId) return;
     throw new BadRequestException({
       label: 'Site Not In Workspace',
       detail: 'Only the site you are working in can be picked.',
       errors: [{ field, message: 'Not your site' }],
+    });
+  }
+
+  // Rejects a site the purchasing organization the user is working in does not buy for
+  private async assertSiteInPurchasingOrg(
+    siteId: string,
+    purchasingOrganizationId: string,
+    field: string,
+  ): Promise<void> {
+    const sites = await this.purchasingOrgContext.resolveSiteContexts(purchasingOrganizationId);
+    if (sites.some((site) => site.siteId === siteId)) return;
+    throw new BadRequestException({
+      label: 'Site Not In Purchasing Organization',
+      detail: 'Only the sites the purchasing organization you are working in buys for can be picked.',
+      errors: [{ field, message: 'Not one of its sites' }],
     });
   }
 

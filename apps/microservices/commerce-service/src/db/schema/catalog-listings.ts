@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from '@vritti/workspace-scope';
 import { catalogs } from './catalogs';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { offeringVariants } from './offering-variants';
-import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from './workspace-scope';
 
 export const catalogListings = commerceSchema.table(
   'catalog_listings',

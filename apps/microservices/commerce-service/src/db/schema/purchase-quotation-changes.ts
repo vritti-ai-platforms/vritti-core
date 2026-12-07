@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, smallint, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { purchaseQuotationChangeTypeEnum } from './enums';
 import { purchases } from './purchases';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const purchaseQuotationChanges = commerceSchema.table(
   'purchase_quotation_changes',

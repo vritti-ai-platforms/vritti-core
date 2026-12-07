@@ -27,7 +27,12 @@ import { parties } from './parties';
 import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItems } from './purchase-items';
 import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
-import { CLOSED_PURCHASE_ORDER_STATUSES, purchaseOrderItems, purchaseOrders } from './purchase-orders';
+import {
+  CLOSED_PURCHASE_ORDER_STATUSES,
+  purchaseOrderItemOpenQty,
+  purchaseOrderItems,
+  purchaseOrders,
+} from './purchase-orders';
 import { DIRECT_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
@@ -419,7 +424,7 @@ const openOnPoLines = () =>
       onOrderLine({
         inventoryItemId: sql`${purchaseOrderItems.inventoryItemId}`,
         siteId: sql`${purchaseOrders.siteId}`,
-        onPo: sql`greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)`,
+        onPo: purchaseOrderItemOpenQty,
         requested: sql`0`,
       }),
     )

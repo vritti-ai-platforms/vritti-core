@@ -11,6 +11,7 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import {
   messagingAppEnum,
@@ -24,7 +25,6 @@ import {
   taxRegistrationTypeEnum,
 } from './enums';
 import { taxJurisdictions } from './tax-jurisdictions';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const parties = commerceSchema.table(
   'parties',

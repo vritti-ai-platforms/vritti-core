@@ -320,19 +320,15 @@ export class PoPurchasesGatewayService {
   }
 
   // Returns one page of the items a site carries that the purchase does not hold for it yet, with server-stored state
-  async findItemCandidatesTable(
-    id: string,
-    siteId: string,
-    userId: string,
-  ): Promise<PurchaseItemCandidateTableResponseDto> {
-    this.logger.log(`po.purchases.items.candidatesTable — id: ${id}, siteId: ${siteId}`);
+  async findItemCandidatesTable(id: string, userId: string): Promise<PurchaseItemCandidateTableResponseDto> {
+    this.logger.log(`po.purchases.items.candidatesTable — id: ${id}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       'commerce-po-purchase-add-items',
     );
     const { result, count } = await this.nats.send<
       Omit<PurchaseItemCandidateTableResponseDto, 'state' | 'activeViewId'>
-    >('commerce', 'po.purchases.items.candidatesTable', { id, siteId, ...state });
+    >('commerce', 'po.purchases.items.candidatesTable', { id, ...state });
     return { result, count, state, activeViewId };
   }
 

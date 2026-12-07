@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID } from 'class-validator';
-import { IsLeSite } from '@/security/validators/is-le-site.validator';
+import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 import { CreateSupplierBillingDto } from './create-supplier-billing.dto';
 
 export class LeCreateSupplierBillingDto extends CreateSupplierBillingDto {
@@ -10,6 +10,6 @@ export class LeCreateSupplierBillingDto extends CreateSupplierBillingDto {
 
   @ApiProperty({ description: "One of the legal entity's sites; the stock invoiced was received there" })
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   siteId: string;
 }

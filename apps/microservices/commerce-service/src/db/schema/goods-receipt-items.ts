@@ -1,12 +1,12 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { decimal, index, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveryLines } from './inbound-deliveries';
 import { inventoryItems } from './inventory-items';
 import { purchaseOrderItems } from './purchase-orders';
 import { uom } from './uom';
-import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from './workspace-scope';
 
 export const goodsReceiptItems = commerceSchema.table(
   'goods_receipt_items',

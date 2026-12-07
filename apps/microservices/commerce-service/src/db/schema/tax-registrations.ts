@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { legalEntityIdColumn, organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { taxRegistrationTypeEnum } from './enums';
 import { taxJurisdictions } from './tax-jurisdictions';
-import { legalEntityIdColumn, organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const taxRegistrations = commerceSchema.table(
   'tax_registrations',

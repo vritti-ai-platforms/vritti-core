@@ -1,6 +1,8 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
+import { BulkSetSiteItemsPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-site-items.dto';
 import { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
@@ -29,9 +31,10 @@ export class InventoryItemsRootController {
     return this.rootService.addToSite(dto);
   }
 
-  // Adds the selected items to the current site, each restocked manually until its levels are set; refused while it carries any
+  // Adds the selected items to the current site, each restocked manually until its levels are set and bought by the
+  // chosen purchasing group, else the organization's default; refused while it carries any
   @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkCreate' })
-  bulkAddToSite(@Payload() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+  bulkAddToSite(@Payload() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.inventoryItemIds.length} selected`);
     return this.rootService.bulkAddToSite(dto);
   }
@@ -50,7 +53,7 @@ export class InventoryItemsRootController {
     return this.rootService.block(dto);
   }
 
-  // Stops the current site buying the selected items, with one reason for all
+  // Stops the current site buying the ticked items, with one reason for all
   @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkBlock' })
   bulkBlock(@Payload() dto: BulkBlockSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkBlock — ${dto.inventoryItemIds.length} selected`);
@@ -64,11 +67,18 @@ export class InventoryItemsRootController {
     return this.rootService.unblock(dto.inventoryItemId);
   }
 
-  // Lets the current site buy the selected items again where it has blocked them
+  // Lets the current site buy the ticked items again where it has blocked them
   @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkUnblock' })
   bulkUnblock(@Payload() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkUnblock — ${dto.inventoryItemIds.length} selected`);
     return this.rootService.bulkUnblock(dto);
+  }
+
+  // Sets one purchasing group on the ticked items the current site carries
+  @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkSetPurchasingGroup' })
+  bulkSetPurchasingGroup(@Payload() dto: BulkSetSiteItemsPurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.bulkSetPurchasingGroup — ${dto.inventoryItemIds.length} selected`);
+    return this.rootService.bulkSetPurchasingGroup(dto);
   }
 
   // Returns a single master inventory item by ID (shared detail)
@@ -107,5 +117,12 @@ export class InventoryItemsRootController {
   removeFromSite(@Payload() dto: SiteItemRefDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.delete — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.removeFromSite(dto);
+  }
+
+  // Removes the selected items from the current site; refused whole while any of them is still in use here
+  @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkDelete' })
+  bulkRemoveFromSite(@Payload() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.bulkDelete — ${dto.inventoryItemIds.length} selected`);
+    return this.rootService.bulkRemoveFromSite(dto);
   }
 }
