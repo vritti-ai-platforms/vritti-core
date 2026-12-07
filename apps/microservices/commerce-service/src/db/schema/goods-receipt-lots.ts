@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { bigint, check, index, jsonb, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
 import { inventoryItemLots } from './inventory-item-lots';
-import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from './workspace-scope';
 
 export const goodsReceiptLots = commerceSchema.table(
   'goods_receipt_lots',

@@ -80,17 +80,3 @@ export type SetPurchasingGroupFormData = z.infer<typeof setPurchasingGroupSchema
 export interface SetPurchasingGroupPayload {
   purchasingGroupId: string;
 }
-
-export interface BulkSetPurchasingGroupPayload {
-  purchasingGroupId: string;
-  allMatching: boolean;
-  inventoryItemIds: string[];
-  excludedIds: string[];
-}
-
-export interface SiteItemsSelectionData {
-  allMatching: boolean;
-  ids: string[];
-  excludedIds: string[];
-  count: number;
-}

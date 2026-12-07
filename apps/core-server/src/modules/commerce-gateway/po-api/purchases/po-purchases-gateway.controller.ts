@@ -14,7 +14,6 @@ import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-pu
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
-import { PurchaseItemCandidatesQueryDto } from '@commerce/purchases/dto/request/purchase-item-candidates-query.dto';
 import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
 import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
 import { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
@@ -69,7 +68,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -458,17 +456,16 @@ export class PoPurchasesGatewayController {
     return this.service.findItemsTable(id, userId, orgId);
   }
 
-  // Returns one page of the items a site of the purchasing organization carries that the purchase does not hold for it yet
+  // Returns one page of the items the site in the saved table context carries that the purchase does not hold for it yet
   @Get(':id/items/candidates/table')
   @RequirePermission(PO_PURCHASES.view)
   @ApiGetItemCandidatesTable()
   getItemCandidatesTable(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query() query: PurchaseItemCandidatesQueryDto,
     @UserId() userId: string,
   ): Promise<PurchaseItemCandidateTableResponseDto> {
-    this.logger.log(`GET /commerce-api/po/purchases/${id}/items/candidates/table — siteId: ${query.siteId}`);
-    return this.service.findItemCandidatesTable(id, query.siteId, userId);
+    this.logger.log(`GET /commerce-api/po/purchases/${id}/items/candidates/table`);
+    return this.service.findItemCandidatesTable(id, userId);
   }
 
   // Returns one page of a purchase's items with the quotation lines that quote each

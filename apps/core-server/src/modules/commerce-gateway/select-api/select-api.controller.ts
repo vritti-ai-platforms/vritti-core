@@ -33,7 +33,7 @@ import {
   type SelectQueryResult,
 } from '@vritti/api-sdk/select';
 import { SessionTypeValues } from '@/db/schema';
-import { LegalEntityId, SiteId } from '@/security/decorators';
+import { LegalEntityId, PurchasingOrgId, SiteId } from '@/security/decorators';
 import {
   ApiAttributeTemplatesSelect,
   ApiCatalogsSelect,
@@ -164,9 +164,10 @@ export class SelectApiController {
     @SelectModeQuery(INVENTORY_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     @SiteId() siteId: string | undefined,
     @LegalEntityId() legalEntityId: string | undefined,
+    @PurchasingOrgId() purchasingOrganizationId: string | undefined,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/inventory-items');
-    return this.service.selectInventoryItems(query, siteId, legalEntityId);
+    return this.service.selectInventoryItems(query, { siteId, legalEntityId, purchasingOrganizationId });
   }
 
   // Returns location options for select dropdowns, only one of the legal entity's sites' when `atSiteId` is given

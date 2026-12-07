@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, index, pgPolicy, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { locations } from './locations';
-import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from './workspace-scope';
 
 export const posTerminals = commerceSchema.table(
   'pos_terminals',

@@ -117,10 +117,7 @@ export type UsePurchaseProgress = (id: string) => { data: PurchaseProgressSummar
 export type UsePurchaseActions = (id: string) => { data: PurchaseActions };
 type TableQuery<T> = (id: string) => { data: T | undefined; isLoading: boolean; isFetching: boolean };
 export type UsePurchaseItemsTable = TableQuery<PurchaseItemsTableResponse>;
-export type UsePurchaseItemCandidatesTable = (
-  id: string,
-  siteId: string | undefined,
-) => { data: PurchaseItemCandidatesTableResponse | undefined; isLoading: boolean; isFetching: boolean };
+export type UsePurchaseItemCandidatesTable = TableQuery<PurchaseItemCandidatesTableResponse>;
 export type UsePurchaseItemComparison = TableQuery<PurchaseItemComparisonTableResponse>;
 export type UsePurchaseQuotationsTable = TableQuery<PurchaseQuotationsTableResponse>;
 export type UsePurchaseItemFacets = (id: string) => { data: PurchaseItemFacets | undefined; isLoading: boolean };

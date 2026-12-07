@@ -16,15 +16,17 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
-import { Ban, CircleCheck, Eye, Package, PackagePlus, Pencil } from 'lucide-react';
+import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
+import { Ban, CircleCheck, Eye, Package, PackagePlus, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import {
   INVENTORY_ITEMS_STOCK_TABLE_KEY,
-  useBulkAddToSite,
+  useBulkRemoveFromSite,
   useBulkUnblockSiteItems,
   useInventoryItemsStockTable,
+  useRemoveFromSite,
 } from '@/hooks/site/inventory-items';
 import { type SiteStockTableItemData, stockStatusFilterOptions } from '@/schemas/inventory-items';
 import { SiteItemStatusValues } from '@/schemas/site-items';
@@ -33,10 +35,15 @@ import { LocationFilter } from '@/selectors/location';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { UomFilter } from '@/selectors/uom';
 import { AddToSiteForm } from './forms/AddToSiteForm';
+import { BulkAddToSiteForm } from './forms/BulkAddToSiteForm';
 import { BulkBlockSiteItemsForm } from './forms/BulkBlockSiteItemsForm';
+import { BulkSetPurchasingGroupForm } from './forms/BulkSetPurchasingGroupForm';
 import { EditReplenishmentForm } from './forms/EditReplenishmentForm';
 
-const ALL_MATCHING_TIP = "Every matching item can't be changed this way at once — tick the items instead.";
+// A bulk dialog's items before it first opens; each opens with the items ticked then
+const NO_IDS: string[] = [];
+const IN_USE_TIP =
+  'Still in use at this site: it holds stock of it, or it is on an open purchase, a purchase order with quantity still to come, a draft stock adjustment or goods receipt, or a transfer on its way in.';
 
 // The organization's items with how this site carries them: the stock on hand against their levels, split by the
 // locations holding it; an item is bought and stocked here only once it is added to the site
@@ -46,11 +53,18 @@ export const InventoryItemsPage = () => {
   const inventoryItemsStockTableQuery = useInventoryItemsStockTable();
   const addDialog = useDialog();
   const workspaceCurrency = useWorkspaceCurrency();
-  const confirm = useConfirm();
-  const bulkAddMutation = useBulkAddToSite();
+  const bulkAddDialog = useDialog();
+  const [addIds, setAddIds] = useState<string[]>([]);
   const bulkUnblockMutation = useBulkUnblockSiteItems();
+  const removeMutation = useRemoveFromSite();
+  const bulkRemoveMutation = useBulkRemoveFromSite();
+  const confirm = useConfirm();
   const blockDialog = useDialog();
-  const [blockIds, setBlockIds] = useState<string[]>([]);
+  const [blockIds, setBlockIds] = useState<string[]>(NO_IDS);
+  const groupDialog = useDialog();
+  const [groupSelection, setGroupSelection] = useState<{ inventoryItemIds: string[]; purchasingGroupId?: string }>({
+    inventoryItemIds: NO_IDS,
+  });
 
   const openItem = useCallback((item: SiteStockTableItemData) => navigate(buildSlug(item.name, item.id)), [navigate]);
 
@@ -135,6 +149,23 @@ export const InventoryItemsPage = () => {
                   content: (close) => <EditReplenishmentForm item={row.original} onSuccess={close} onCancel={close} />,
                 },
               },
+              {
+                id: 'remove',
+                icon: Trash2,
+                label: 'Remove from Site',
+                variant: 'destructive',
+                permission: SITE_INVENTORY_ITEMS.setup.delete,
+                hidden: !row.original.atSite,
+                disabled: !row.original.canDelete,
+                disabledTip: IN_USE_TIP,
+                confirm: {
+                  title: `Remove ${row.original.name} from this site?`,
+                  description: 'This site can no longer buy, receive or stock it until it is added again.',
+                  confirmLabel: 'Remove',
+                  variant: 'destructive',
+                },
+                onClick: () => removeMutation.mutate(row.original.id),
+              },
             ]}
           />
         ),
@@ -142,7 +173,7 @@ export const InventoryItemsPage = () => {
         enableHiding: false,
       },
     ],
-    [openItem],
+    [openItem, removeMutation.mutate],
   );
 
   const inventoryItemsTable = useDataTable({
@@ -151,7 +182,6 @@ export const InventoryItemsPage = () => {
     label: 'item',
     query: inventoryItemsStockTableQuery,
     enableRowSelection: true,
-    enableSelectAllMatching: true,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: INVENTORY_ITEMS_STOCK_TABLE_KEY }),
@@ -164,11 +194,16 @@ export const InventoryItemsPage = () => {
       <DataTable
         table={inventoryItemsTable}
         permission={SITE_INVENTORY_ITEMS.view}
-        selectActions={(rows, selection) => {
-          const ids = rows.map((row) => row.original.id);
-          const carried = rows.some((row) => row.original.atSite);
-          const allBlocked = rows.every((row) => row.original.siteItemStatus === SiteItemStatusValues.BLOCKED);
-          const allBuyable = rows.every((row) => row.original.siteItemStatus === SiteItemStatusValues.ACTIVE);
+        selectActions={(_pageRows, selection) => {
+          // Every ticked item, from whichever page it was ticked on
+          const ticked = selection.rows;
+          const ids = selection.ids;
+          const carried = ticked.some((item) => item.atSite);
+          const allCarried = ticked.every((item) => item.atSite);
+          const groupIds = new Set(ticked.map((item) => item.purchasingGroupId));
+          const allBlocked = ticked.every((item) => item.siteItemStatus === SiteItemStatusValues.BLOCKED);
+          const allBuyable = ticked.every((item) => item.siteItemStatus === SiteItemStatusValues.ACTIVE);
+          const allRemovable = ticked.every((item) => item.canDelete);
           const resetSelection = { onSuccess: () => table.resetRowSelection() };
           return (
             <>
@@ -177,20 +212,11 @@ export const InventoryItemsPage = () => {
                 variant="outline"
                 permission={SITE_INVENTORY_ITEMS.setup.add}
                 startAdornment={<PackagePlus className="size-4" />}
-                isLoading={bulkAddMutation.isPending}
-                disabled={selection.allMatching || carried}
-                disabledTip={
-                  selection.allMatching
-                    ? ALL_MATCHING_TIP
-                    : 'Some selected items are already at this site; select only items it does not carry.'
-                }
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: `Add ${pluralize('item', ids.length, true)} to this site?`,
-                    description: 'Each is restocked manually until you set its stock levels.',
-                    confirmLabel: 'Add to Site',
-                  });
-                  if (ok) bulkAddMutation.mutate(ids, resetSelection);
+                disabled={carried}
+                disabledTip="Some selected items are already at this site; select only items it does not carry."
+                onClick={() => {
+                  setAddIds(ids);
+                  bulkAddDialog.open();
                 }}
               >
                 Add to Site
@@ -198,14 +224,28 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="outline"
+                permission={SITE_INVENTORY_ITEMS.setup.purchasingGroup}
+                startAdornment={<UsersRound className="size-4" />}
+                disabled={!allCarried}
+                disabledTip="Some selected items are not at this site; select only items it carries."
+                onClick={() => {
+                  const [sharedGroupId] = groupIds;
+                  setGroupSelection({
+                    inventoryItemIds: ids,
+                    purchasingGroupId: groupIds.size === 1 ? (sharedGroupId ?? undefined) : undefined,
+                  });
+                  groupDialog.open();
+                }}
+              >
+                Change Purchasing Group
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 permission={SITE_INVENTORY_ITEMS.setup.block}
                 startAdornment={<Ban className="size-4" />}
-                disabled={selection.allMatching || !allBuyable}
-                disabledTip={
-                  selection.allMatching
-                    ? ALL_MATCHING_TIP
-                    : 'Some selected items are not at this site or already blocked; select only items it can buy.'
-                }
+                disabled={!allBuyable}
+                disabledTip="Some selected items are not at this site or already blocked; select only items it can buy."
                 onClick={() => {
                   setBlockIds(ids);
                   blockDialog.open();
@@ -219,15 +259,31 @@ export const InventoryItemsPage = () => {
                 permission={SITE_INVENTORY_ITEMS.setup.block}
                 startAdornment={<CircleCheck className="size-4" />}
                 isLoading={bulkUnblockMutation.isPending}
-                disabled={selection.allMatching || !allBlocked}
-                disabledTip={
-                  selection.allMatching
-                    ? ALL_MATCHING_TIP
-                    : 'Some selected items are not blocked; select only items whose purchasing is blocked.'
-                }
+                disabled={!allBlocked}
+                disabledTip="Some selected items are not blocked; select only items whose purchasing is blocked."
                 onClick={() => bulkUnblockMutation.mutate(ids, resetSelection)}
               >
                 Allow Purchasing
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                permission={SITE_INVENTORY_ITEMS.setup.delete}
+                startAdornment={<Trash2 className="size-4" />}
+                isLoading={bulkRemoveMutation.isPending}
+                disabled={!allRemovable}
+                disabledTip="Some selected items are not at this site or still in use here; select only items it can remove."
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Remove ${pluralize('item', ids.length, true)} from this site?`,
+                    description: 'This site can no longer buy, receive or stock them until they are added again.',
+                    confirmLabel: 'Remove',
+                    variant: 'destructive',
+                  });
+                  if (ok) bulkRemoveMutation.mutate(ids, resetSelection);
+                }}
+              >
+                Remove from Site
               </Button>
             </>
           );
@@ -244,6 +300,7 @@ export const InventoryItemsPage = () => {
           />
         }
         filters={[
+          <ValueFilter key="name" name="name" label="Name" fieldType="string" />,
           <CategoryFilter key="categoryId" multiple />,
           <LocationFilter key="locationId" multiple />,
           <PurchasingGroupFilter key="purchasingGroupId" multiple />,
@@ -290,6 +347,41 @@ export const InventoryItemsPage = () => {
         className="max-w-2xl"
         description="Pick an item this site does not carry yet. The site can buy and stock it once it is added; levels are in the item's primary unit."
         content={(close) => <AddToSiteForm onSuccess={close} onCancel={close} />}
+      />
+
+      <Dialog
+        handle={bulkAddDialog}
+        icon={PackagePlus}
+        title="Add to Site"
+        description={`Add ${pluralize('selected item', addIds.length, true)} to this site. Each is restocked manually until you set its stock levels.`}
+        content={(close) => (
+          <BulkAddToSiteForm
+            inventoryItemIds={addIds}
+            onSuccess={() => {
+              close();
+              table.resetRowSelection();
+            }}
+            onCancel={close}
+          />
+        )}
+      />
+
+      <Dialog
+        handle={groupDialog}
+        icon={UsersRound}
+        title="Change Purchasing Group"
+        description={`The buying desk responsible for ${pluralize('selected item', groupSelection.inventoryItemIds.length, true)} at this site.`}
+        content={(close) => (
+          <BulkSetPurchasingGroupForm
+            inventoryItemIds={groupSelection.inventoryItemIds}
+            purchasingGroupId={groupSelection.purchasingGroupId}
+            onSuccess={() => {
+              close();
+              table.resetRowSelection();
+            }}
+            onCancel={close}
+          />
+        )}
       />
 
       <Dialog

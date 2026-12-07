@@ -2,7 +2,7 @@ import { LocationRoleValues } from '@commerce/locations/constants/location-role.
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { IsOptional, IsString, IsUUID, Matches } from 'class-validator';
-import { IsLeSite } from '@/security/validators/is-le-site.validator';
+import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 const LOCATION_ROLE_VALUES = Object.values(LocationRoleValues);
 const LOCATION_ROLES_CSV_REGEX = new RegExp(
@@ -45,9 +45,12 @@ export class LocationsSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   goodsReceiptLotId?: string;
 
-  @ApiPropertyOptional({ description: "Only the locations of this one of the legal entity's sites" })
+  @ApiPropertyOptional({
+    description:
+      "Only the locations of this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for)",
+  })
   @IsOptional()
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   atSiteId?: string;
 }

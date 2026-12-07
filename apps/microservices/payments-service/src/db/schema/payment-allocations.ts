@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { bigint, boolean, char, index, timestamp, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { paymentIntents } from './payment-intents';
 import { paymentsSchema } from './payments-schema';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 // One store's share of a payment, and where it was paid out — written with the intent, never changed after. A payment
 // across several stores has one row per store, and a payment for one store has one row, so every payment says whose

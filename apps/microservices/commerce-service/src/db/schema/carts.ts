@@ -1,8 +1,13 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  legalEntityIdColumn,
+  organizationIdColumn,
+  siteIdColumn,
+  workspaceScopePolicies,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { parties } from './parties';
-import { legalEntityIdColumn, organizationIdColumn, siteIdColumn, workspaceScopePolicies } from './workspace-scope';
 
 export const carts = commerceSchema.table(
   'carts',

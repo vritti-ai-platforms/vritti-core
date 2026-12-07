@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { decimal, index, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemLedgerReferenceTypeEnum, inventoryItemLedgerTypeEnum } from './enums';
 import { inventoryItems } from './inventory-items';
-import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const inventoryItemLedger = commerceSchema.table(
   'inventory_item_ledger',

@@ -1,19 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  eq,
-  exists,
-  getColumns,
-  gt,
-  inArray,
-  isNotNull,
-  notExists,
-  notInArray,
-  or,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, exists, getColumns, gt, inArray, notExists, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias, QueryBuilder, union } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -50,6 +37,8 @@ import {
   type SiteStockLocation,
   type SiteStockStatusSql,
   type StockStatus,
+  siteItemRemovableSql,
+  siteItemUsageSql,
   siteOnOrder,
   siteOnOrderByItem,
   siteOnOrderJoin,
@@ -185,6 +174,7 @@ export type SiteStockTableRow = TableRow &
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
     purchasingGroupId: string | null;
+    canDelete: boolean;
   };
 
 // A UOM's family: the base unit it converts to, or itself when it is a base unit
@@ -570,6 +560,9 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         requestedPrimaryQty: itemSiteOnOrder.requested,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
+        canDelete: sql<boolean>`(${inventoryItemSites.id} is not null and ${siteItemRemovableSql(
+          siteItemUsageSql(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId),
+        )})`,
       },
       joins: this.siteStockTableJoins(options.withOnOrder),
       where: options.where,
@@ -577,24 +570,6 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       limit: options.limit,
       offset: options.offset,
     });
-  }
-
-  // Every item the site stock table's filters match that the site carries, minus the excluded ones
-  async findSiteStockTableCarriedIds(options: {
-    withOnOrder: boolean;
-    where?: SQL;
-    excludedIds: string[];
-  }): Promise<string[]> {
-    const rows = await this.findAllWithSelect<{ id: string }>({
-      select: { id: inventoryItems.id },
-      joins: this.siteStockTableJoins(options.withOnOrder),
-      where: and(
-        isNotNull(inventoryItemSites.id),
-        options.excludedIds.length > 0 ? notInArray(inventoryItems.id, options.excludedIds) : undefined,
-        options.where,
-      ),
-    });
-    return rows.map((row) => row.id);
   }
 
   // Returns a page of a purchase's candidates at a site — the items the site carries that the purchase does not hold for

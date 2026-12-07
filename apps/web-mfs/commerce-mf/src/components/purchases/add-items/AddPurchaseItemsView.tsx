@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, getSelectionColumn, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
-import { filter } from '@vritti/quantum-ui/filter';
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -10,7 +9,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import type { AxiosError } from 'axios';
 import { ListPlus, PackageSearch } from 'lucide-react';
 import type React from 'react';
-import { useState } from 'react';
+
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CandidateQuantitiesProvider,
@@ -19,11 +18,11 @@ import {
   useCandidateQuantities,
   useCandidateQuantitiesStore,
 } from '@/providers/purchases/CandidateQuantitiesProvider';
-import { purchasableStatusFilterOptions, StockStatusFilterValues } from '@/schemas/inventory-items';
+import { inventoryItemTypeOptions, purchasableStatusFilterOptions } from '@/schemas/inventory-items';
 import type { PurchaseItemCandidateRow } from '@/schemas/purchases';
 import { SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
-import { SiteSelector } from '@/selectors/site';
+import { SiteFilter } from '@/selectors/site';
 import { workspaceBase } from '@/utils/workspace';
 import type { PurchasesBinding } from '../bindings';
 import { purchasePath } from '../documentPaths';
@@ -139,9 +138,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
   const queryClient = useQueryClient();
   const purchaseSlug = useSlugParams('purchaseSlug');
   const { data: purchase } = binding.usePurchase(purchaseSlug.id);
-  // The site whose items and stock levels the table lists; each item added is needed there
-  const [siteId, setSiteId] = useState<string>();
-  const query = binding.usePurchaseItemCandidatesTable(purchase.id, siteId);
+  const query = binding.usePurchaseItemCandidatesTable(purchase.id);
   const bulkAddMutation = binding.useBulkAddItems();
   const quantities = useCandidateQuantitiesStore();
 
@@ -153,11 +150,12 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
     enableRowSelection: (row) => row.original.siteItemStatus === SiteItemStatusValues.ACTIVE,
     enableSorting: true,
     enableMultiSort: false,
-    defaultContext: [filter('stockStatus').isAnyOf([StockStatusFilterValues.NEEDS_ORDERING])],
-    resetOnOpen: ['stockStatus'],
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemCandidatesTableKey(purchase.id) }),
   });
   const { selection } = candidatesTable;
+  // The site picked in the table context: the one whose items and stock levels the table lists, and where each item
+  // added is needed
+  const siteId = candidatesTable.contextValue('site');
   const itemsPath = `${purchasePath(workspaceBase(pathname), purchase)}/items`;
 
   // Sends every selected item (from whichever page it was picked on) with its quantity — the button is enabled only
@@ -196,18 +194,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         permission={binding.permissions.edit}
         contextBar={
           <>
-            <div className="w-64">
-              <SiteSelector
-                name="addItemsSiteId"
-                label="Site"
-                placeholder="Pick a site"
-                value={siteId}
-                onOptionSelect={(option) => {
-                  setSiteId(option ? String(option.value) : undefined);
-                  selection.clear();
-                }}
-              />
-            </div>
+            <SiteFilter key="site" name="site" label="Site" mode="context" clearable={false} selectFirst />
             <SelectFilter
               key="stockStatus"
               name="stockStatus"
@@ -220,6 +207,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
             <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
           </>
         }
+        filters={[<SelectFilter key="type" name="type" label="Type" multiple options={inventoryItemTypeOptions} />]}
         searchConfig={{
           columns: [
             { id: 'name', label: 'Name' },

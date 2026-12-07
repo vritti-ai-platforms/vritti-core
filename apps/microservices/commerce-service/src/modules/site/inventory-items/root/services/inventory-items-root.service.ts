@@ -1,6 +1,8 @@
 import { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import type { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import type { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
+import type { BulkSetSiteItemsPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import type { BulkSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-site-items.dto';
 import type { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
@@ -41,11 +43,13 @@ export class SiteInventoryItemsService {
   }
 
   // Adds the selected items to the current site, each restocked manually until its levels are set and bought by the
-  // organization's default purchasing group; refused while it carries any
-  async bulkAddToSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+  // chosen purchasing group, else the organization's default; refused while it carries any
+  async bulkAddToSite(dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`bulkAddToSite — ${dto.inventoryItemIds.length} selected`);
-    const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
-    return this.siteItemsService.createMany({ inventoryItemIds: dto.inventoryItemIds }, defaultGroup.id);
+    const group = dto.purchasingGroupId
+      ? await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId')
+      : await this.purchasingGroupsService.findOrCreateDefault();
+    return this.siteItemsService.createMany({ inventoryItemIds: dto.inventoryItemIds }, group.id);
   }
 
   // Changes how the current site replenishes an item
@@ -60,7 +64,7 @@ export class SiteInventoryItemsService {
     return this.siteItemsService.block({ ...dto, siteId: undefined });
   }
 
-  // Stops the current site buying the selected items, with one reason for all
+  // Stops the current site buying the ticked items, with one reason for all
   bulkBlock(dto: BulkBlockSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`bulkBlock — ${dto.inventoryItemIds.length} selected`);
     return this.siteItemsService.blockMany({ inventoryItemIds: dto.inventoryItemIds, reason: dto.reason });
@@ -72,10 +76,17 @@ export class SiteInventoryItemsService {
     return this.siteItemsService.unblock({ inventoryItemId });
   }
 
-  // Lets the current site buy the selected items again where it has blocked them
+  // Lets the current site buy the ticked items again where it has blocked them
   bulkUnblock(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`bulkUnblock — ${dto.inventoryItemIds.length} selected`);
     return this.siteItemsService.unblockMany({ inventoryItemIds: dto.inventoryItemIds });
+  }
+
+  // Sets one active purchasing group on the ticked items the current site carries; the others are skipped
+  async bulkSetPurchasingGroup(dto: BulkSetSiteItemsPurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`bulkSetPurchasingGroup — ${dto.inventoryItemIds.length} selected`);
+    const group = await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
+    return this.siteItemsService.setPurchasingGroupMany(dto.inventoryItemIds, group);
   }
 
   // Returns a single master inventory item by ID (shared detail)
@@ -112,9 +123,16 @@ export class SiteInventoryItemsService {
     return siteItem ? InventoryItemSiteDto.from(siteItem) : null;
   }
 
-  // Removes an item from the current site, refused while it is held or on an open purchase here
+  // Removes an item from the current site, refused while it is held or on an open purchase or purchase order here
   removeFromSite(dto: SiteItemRefDto): Promise<SuccessResponseDto> {
     this.logger.log(`removeFromSite — inventoryItemId=${dto.inventoryItemId}`);
     return this.siteItemsService.delete({ inventoryItemId: dto.inventoryItemId });
+  }
+
+  // Removes the selected items from the current site, refused whole while any of them is held or on an open purchase or
+  // purchase order here
+  bulkRemoveFromSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`bulkRemoveFromSite — ${dto.inventoryItemIds.length} selected`);
+    return this.siteItemsService.deleteMany({ inventoryItemIds: dto.inventoryItemIds });
   }
 }

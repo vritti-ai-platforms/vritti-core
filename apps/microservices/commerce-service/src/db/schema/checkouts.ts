@@ -9,12 +9,12 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { checkoutStatusEnum } from './enums';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { parties, partyAddresses } from './parties';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 // A checkout is the cart frozen at the moment the shopper pays: the lines of every store they are buying from, priced
 // as they were. Payment intents point at it (payments.payment_intents.checkout_id); orders are made from it once one of

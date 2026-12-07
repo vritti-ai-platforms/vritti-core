@@ -10,12 +10,16 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  purchasingOrgOwnedPolicies,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { supplierPriceSourceEnum } from './enums';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
-import { organizationIdColumn, purchasingOrganizationIdColumn, purchasingOrgOwnedPolicies } from './workspace-scope';
 
 export const supplierItemPrices = commerceSchema.table(
   'supplier_item_prices',

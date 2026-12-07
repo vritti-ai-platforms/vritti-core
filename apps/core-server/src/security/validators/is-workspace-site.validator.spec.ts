@@ -3,24 +3,26 @@ import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { plainToInstance } from 'class-transformer';
 import { IsUUID, useContainer, validate } from 'class-validator';
+import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
 import { WorkspaceContextService } from '../services/workspace-context.service';
-import { IsLeSite, IsLeSiteConstraint } from './is-le-site.validator';
+import { IsWorkspaceSite, IsWorkspaceSiteConstraint } from './is-workspace-site.validator';
 
 const LE_ID = '019a0000-0000-7000-8000-000000000001';
 const OTHER_LE_ID = '019a0000-0000-7000-8000-000000000002';
 const OWN_SITE = '019a0000-0000-7000-8000-00000000000a';
 const OTHER_SITE = '019a0000-0000-7000-8000-00000000000b';
 const MISSING_SITE = '019a0000-0000-7000-8000-00000000000c';
+const PO_ID = '019a0000-0000-7000-8000-000000000010';
 
 class SiteDto {
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   siteId: string;
 }
 
 class SitesDto {
-  @IsLeSite({ each: true })
+  @IsWorkspaceSite({ each: true })
   siteIds: string[];
 }
 
@@ -30,21 +32,28 @@ const resolve = jest.fn(async (siteId: string) => {
   throw new NotFoundException('Site not found.');
 });
 
+// The purchasing organization buys for the legal entity's own site only
+const resolveSiteContexts = jest.fn(async () => [{ siteId: OWN_SITE }]);
+
 let workspaceContext: WorkspaceContextService;
 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     providers: [
       WorkspaceContextService,
-      IsLeSiteConstraint,
+      IsWorkspaceSiteConstraint,
       { provide: SiteContextResolverService, useValue: { resolve } },
+      { provide: PurchasingOrgContextResolverService, useValue: { resolveSiteContexts } },
     ],
   }).compile();
   useContainer(moduleRef, { fallbackOnErrors: true });
   workspaceContext = moduleRef.get(WorkspaceContextService);
 });
 
-beforeEach(() => resolve.mockClear());
+beforeEach(() => {
+  resolve.mockClear();
+  resolveSiteContexts.mockClear();
+});
 
 // The constraints that fail for a site, validated inside a workspace of the given legal entity
 async function failures(siteId: unknown, legalEntityId?: string): Promise<string[]> {
@@ -52,26 +61,26 @@ async function failures(siteId: unknown, legalEntityId?: string): Promise<string
   return errors.flatMap((error) => Object.keys(error.constraints ?? {}));
 }
 
-describe('IsLeSite', () => {
+describe('IsWorkspaceSite', () => {
   it("accepts a site of the workspace's legal entity", async () => {
     await expect(failures(OWN_SITE, LE_ID)).resolves.toEqual([]);
   });
 
   it('rejects a site of another legal entity', async () => {
-    await expect(failures(OTHER_SITE, LE_ID)).resolves.toEqual(['isLeSite']);
+    await expect(failures(OTHER_SITE, LE_ID)).resolves.toEqual(['isWorkspaceSite']);
   });
 
   it('rejects a site that does not exist', async () => {
-    await expect(failures(MISSING_SITE, LE_ID)).resolves.toEqual(['isLeSite']);
+    await expect(failures(MISSING_SITE, LE_ID)).resolves.toEqual(['isWorkspaceSite']);
   });
 
-  it('rejects every site outside a legal entity workspace', async () => {
-    await expect(failures(OWN_SITE)).resolves.toEqual(['isLeSite']);
+  it('rejects every site outside a legal entity or purchasing organization workspace', async () => {
+    await expect(failures(OWN_SITE)).resolves.toEqual(['isWorkspaceSite']);
     expect(resolve).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed id without looking it up', async () => {
-    await expect(failures('not-a-uuid', LE_ID)).resolves.toEqual(['isUuid', 'isLeSite']);
+    await expect(failures('not-a-uuid', LE_ID)).resolves.toEqual(['isUuid', 'isWorkspaceSite']);
     expect(resolve).not.toHaveBeenCalled();
   });
 
@@ -85,6 +94,26 @@ describe('IsLeSite', () => {
       workspaceContext.run({ legalEntityId: LE_ID }, () => validate(plainToInstance(SitesDto, { siteIds })));
     await expect(validateSites([OWN_SITE])).resolves.toEqual([]);
     const errors = await validateSites([OWN_SITE, OTHER_SITE]);
-    expect(errors.flatMap((error) => Object.keys(error.constraints ?? {}))).toEqual(['isLeSite']);
+    expect(errors.flatMap((error) => Object.keys(error.constraints ?? {}))).toEqual(['isWorkspaceSite']);
+  });
+});
+
+describe('IsWorkspaceSite in a purchasing organization workspace', () => {
+  // The constraints that fail for a site, validated inside the purchasing organization's workspace
+  async function poFailures(siteId: unknown): Promise<string[]> {
+    const errors = await workspaceContext.run({ purchasingOrganizationId: PO_ID }, () =>
+      validate(plainToInstance(SiteDto, { siteId })),
+    );
+    return errors.flatMap((error) => Object.keys(error.constraints ?? {}));
+  }
+
+  it('accepts a site the purchasing organization buys for, whichever legal entity holds it', async () => {
+    await expect(poFailures(OWN_SITE)).resolves.toEqual([]);
+    expect(resolveSiteContexts).toHaveBeenCalledWith(PO_ID);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('rejects a site it does not buy for', async () => {
+    await expect(poFailures(OTHER_SITE)).resolves.toEqual(['isWorkspaceSite']);
   });
 });

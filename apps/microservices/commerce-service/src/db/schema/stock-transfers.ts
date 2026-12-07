@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { decimal, index, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { stockTransferStatusEnum } from './enums';
 import { inventoryItems } from './inventory-items';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const stockTransfers = commerceSchema.table(
   'stock_transfers',

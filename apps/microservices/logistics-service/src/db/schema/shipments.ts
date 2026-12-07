@@ -12,9 +12,9 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { logisticsAccountModeEnum, shipmentPaymentModeEnum, shipmentStatusEnum } from './enums';
 import { logisticsSchema } from './logistics-schema';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 // An address as it was sent to the provider, kept on the shipment so a later edit of the site or the customer
 // never changes what was booked

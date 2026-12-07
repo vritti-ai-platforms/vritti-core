@@ -28,4 +28,5 @@ export type SiteStockTableItemDto = InventoryItemDto & {
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
+  canDelete: boolean;
 };

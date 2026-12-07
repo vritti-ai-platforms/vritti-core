@@ -1,8 +1,12 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, decimal, index, integer, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  organizationIdColumn,
+  purchasingOrganizationIdColumn,
+  purchasingOrgOwnedPolicies,
+} from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { supplierItems } from './suppliers';
-import { organizationIdColumn, purchasingOrganizationIdColumn, purchasingOrgOwnedPolicies } from './workspace-scope';
 
 export const supplierItemPurchasingOrgs = commerceSchema.table(
   'supplier_item_purchasing_orgs',

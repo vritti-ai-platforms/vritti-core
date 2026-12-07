@@ -34,7 +34,7 @@ export const SetPurchasingGroupForm = <TVariables,>({
 
   return (
     <Form form={form} mutation={mutation} onCancel={onCancel} transformSubmit={toVariables}>
-      <PurchasingGroupSelector name="purchasingGroupId" description="Only active groups can be picked" />
+      <PurchasingGroupSelector name="purchasingGroupId" selectFirst description="Only active groups can be picked" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

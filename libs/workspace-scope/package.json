@@ -1,0 +1,28 @@
+{
+  "name": "@vritti/workspace-scope",
+  "description": "Row-level security for the services' tables: who sees and changes which rows in each workspace",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "@vritti/api-sdk": "*"
+  },
+  "devDependencies": {
+    "@vritti/api-sdk": "0.6.18",
+    "typescript": "^6.0.3"
+  }
+}

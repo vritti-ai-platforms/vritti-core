@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { index, jsonb, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { webhookEventStatusEnum } from './enums';
 import { paymentsSchema } from './payments-schema';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const webhookEvents = paymentsSchema.table(
   'webhook_events',

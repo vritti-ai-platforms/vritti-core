@@ -9,9 +9,11 @@ import type {
   SiteInventoryItemCounts,
   SiteStockTableResponse,
 } from '@/schemas/inventory-items';
+import type { SetPurchasingGroupPayload } from '@/schemas/purchasing-groups';
 import type {
   AddToSitePayload,
   BlockSiteItemFormData,
+  BulkAddToSitePayload,
   InventoryItemSiteData,
   ReplenishmentPayload,
 } from '@/schemas/site-items';
@@ -38,8 +40,8 @@ export function addToSite(
 }
 
 // Adds the selected items the current site does not carry yet, each restocked manually
-export function bulkAddToSite(inventoryItemIds: string[]): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/setup/bulk`, { inventoryItemIds }).then((r) => r.data);
+export function bulkAddToSite(inventoryItemIds: string[], data: BulkAddToSitePayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/setup/bulk`, { inventoryItemIds, ...data }).then((r) => r.data);
 }
 
 // Changes how the current site replenishes an item
@@ -67,6 +69,16 @@ export function bulkUnblockSiteItems(inventoryItemIds: string[]): Promise<Succes
   return axios.post<SuccessResponse>(`${BASE}/setup/bulk/unblock`, { inventoryItemIds }).then((r) => r.data);
 }
 
+// Sets one purchasing group on the selected items the current site carries
+export function bulkSetSiteItemsPurchasingGroup(
+  inventoryItemIds: string[],
+  data: SetPurchasingGroupPayload,
+): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/setup/bulk/purchasing-group`, { inventoryItemIds, ...data })
+    .then((r) => r.data);
+}
+
 // How the current site carries an item, or null while it does not
 export function getSiteItem(inventoryItemId: string): Promise<InventoryItemSiteData | null> {
   return axios.get<InventoryItemSiteData | null>(`${BASE}/${inventoryItemId}/setup`).then((r) => r.data);
@@ -75,6 +87,11 @@ export function getSiteItem(inventoryItemId: string): Promise<InventoryItemSiteD
 // Removes an item from the current site
 export function removeFromSite(inventoryItemId: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${inventoryItemId}/setup`).then((r) => r.data);
+}
+
+// Removes the selected items from the current site; refused whole while any of them is still in use here
+export function bulkRemoveFromSite(inventoryItemIds: string[]): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/setup/bulk`, { data: { inventoryItemIds } }).then((r) => r.data);
 }
 
 export function getInventoryItem(id: string): Promise<InventoryItemData> {

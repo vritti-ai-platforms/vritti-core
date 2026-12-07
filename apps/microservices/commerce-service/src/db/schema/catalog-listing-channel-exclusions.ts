@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { catalogChannels } from './catalog-channels';
 import { catalogListings } from './catalog-listings';
 import { commerceSchema } from './commerce-schema';
 import { posTerminals } from './pos-terminals';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const catalogListingChannelExclusions = commerceSchema.table(
   'catalog_listing_channel_exclusions',

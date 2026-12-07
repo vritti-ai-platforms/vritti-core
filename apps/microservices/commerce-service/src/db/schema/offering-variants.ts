@@ -12,7 +12,7 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { fulfilmentTypeEnum } from './enums';
 import { inventoryItems } from './inventory-items';
@@ -21,7 +21,6 @@ import { offeringDimensions, offeringDimensionValues } from './offering-dimensio
 import { offerings } from './offerings';
 import { taxClasses } from './tax-classes';
 import { uom } from './uom';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export interface VariantFacet {
   code: string;

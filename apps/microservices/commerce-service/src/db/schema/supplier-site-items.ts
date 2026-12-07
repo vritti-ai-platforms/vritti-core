@@ -1,14 +1,14 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, date, index, timestamp, unique, uniqueIndex, uuid } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
-import { inventoryItems } from './inventory-items';
-import { supplierItems } from './suppliers';
 import {
   organizationIdColumn,
   purchasingOrganizationIdColumn,
   siteDocumentColumns,
   siteDocumentPolicies,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
+import { inventoryItems } from './inventory-items';
+import { supplierItems } from './suppliers';
 
 export const supplierSiteItems = commerceSchema.table(
   'supplier_site_items',

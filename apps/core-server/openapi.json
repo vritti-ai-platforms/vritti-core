@@ -22859,7 +22859,7 @@
     },
     "/commerce-api/site/inventory-items/setup/bulk": {
       "post": {
-        "description": "Adds the selected items to the current site, each restocked manually until its levels are set. Refused whole while the site already carries any of them.",
+        "description": "Adds the selected items to the current site, each restocked manually until its levels are set and bought by the chosen purchasing group, else the organization's default. Refused whole while the site already carries any of them.",
         "operationId": "SiteInventoryItemsGatewayController_bulkAddToSite",
         "parameters": [],
         "requestBody": {
@@ -22867,7 +22867,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkSiteItemsDto"
+                "$ref": "#/components/schemas/BulkCreateSiteItemsDto"
               }
             }
           }
@@ -22883,6 +22883,9 @@
               }
             }
           },
+          "400": {
+            "description": "The purchasing group is inactive or does not exist."
+          },
           "409": {
             "description": "The site already carries a selected item."
           }
@@ -22893,6 +22896,45 @@
           }
         ],
         "summary": "Add inventory items to the site",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      },
+      "delete": {
+        "description": "Removes the selected items from the current site with their location settings there. Refused whole, naming each item, while the site does not carry one or one is still held: stock on hand, an open purchase, a purchase order with quantity still to come, a draft stock adjustment or goods receipt, or a stock transfer on its way in.",
+        "operationId": "SiteInventoryItemsGatewayController_bulkRemoveFromSite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSiteItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Items removed from the site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A selected item is not carried here or is still in use at the site."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove inventory items from the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -23056,7 +23098,7 @@
     },
     "/commerce-api/site/inventory-items/setup/bulk/block": {
       "post": {
-        "description": "Stops the current site buying the selected items it carries, with one reason for all. Items it does not carry or has already blocked are skipped; stock on hand and goods already ordered still move.",
+        "description": "Stops the current site buying the ticked items (up to 500) it carries, with one reason for all. Items it does not carry or has already blocked are skipped; stock on hand and goods already ordered still move.",
         "operationId": "SiteInventoryItemsGatewayController_bulkBlock",
         "parameters": [],
         "requestBody": {
@@ -23079,6 +23121,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "No items or more than 500."
           },
           "409": {
             "description": "None of the selected items can be blocked."
@@ -23125,7 +23170,7 @@
     },
     "/commerce-api/site/inventory-items/setup/bulk/unblock": {
       "post": {
-        "description": "Lets the current site buy the selected items again where it has blocked them. Items not blocked here are skipped.",
+        "description": "Lets the current site buy the ticked items (up to 500) again where it has blocked them. Items not blocked here are skipped.",
         "operationId": "SiteInventoryItemsGatewayController_bulkUnblock",
         "parameters": [],
         "requestBody": {
@@ -23149,6 +23194,9 @@
               }
             }
           },
+          "400": {
+            "description": "No items or more than 500."
+          },
           "409": {
             "description": "None of the selected items is blocked here."
           }
@@ -23159,6 +23207,50 @@
           }
         ],
         "summary": "Allow purchasing of inventory items at the site",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/setup/bulk/purchasing-group": {
+      "put": {
+        "description": "Changes the purchasing group (buyer desk) of the ticked items (up to 500) the current site carries to one active group; the others are skipped.",
+        "operationId": "SiteInventoryItemsGatewayController_bulkSetPurchasingGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSetSiteItemsPurchasingGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Purchasing group set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items or more than 500, or the purchasing group is inactive or does not exist."
+          },
+          "409": {
+            "description": "The site carries none of the selected items."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the purchasing group of many inventory items at the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -55110,7 +55202,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/candidates/table": {
       "get": {
-        "description": "Returns one page of the items the given site of the purchasing organization carries that the purchase does not hold for it yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the saved Add Items table state (stock status, category, search).",
+        "description": "Returns one page of the items the site picked in the saved Add Items table context carries that the purchase does not hold for it yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the rest of that saved state (stock status, category, search). No site in the context returns an empty page.",
         "operationId": "PoPurchasesGatewayController_getItemCandidatesTable",
         "parameters": [
           {
@@ -55118,15 +55210,6 @@
             "required": true,
             "in": "path",
             "description": "Purchase ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "siteId",
-            "required": true,
-            "in": "query",
-            "description": "Site of the purchasing organization to add items for",
             "schema": {
               "type": "string"
             }
@@ -72119,7 +72202,7 @@
           "replenishment"
         ]
       },
-      "BulkSiteItemsDto": {
+      "BulkCreateSiteItemsDto": {
         "type": "object",
         "properties": {
           "inventoryItemIds": {
@@ -72129,6 +72212,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The active purchasing group that buys the items at the site; the organization's default when omitted",
+            "format": "uuid"
           }
         },
         "required": [
@@ -72185,6 +72273,44 @@
         "required": [
           "inventoryItemIds",
           "reason"
+        ]
+      },
+      "BulkSiteItemsDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemIds": {
+            "description": "Inventory item IDs the action applies to",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "inventoryItemIds"
+        ]
+      },
+      "BulkSetSiteItemsPurchasingGroupDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemIds": {
+            "description": "Inventory item IDs the action applies to",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The active purchasing group that buys the items for the site",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "inventoryItemIds",
+          "purchasingGroupId"
         ]
       },
       "InventoryItemLedgerDisplayResponseDto": {
@@ -87179,7 +87305,7 @@
           },
           "enrolledAtSiteId": {
             "type": "string",
-            "description": "Only suppliers with an active enrollment at this one of the legal entity's sites; required with supplyingInventoryItemIds or forPurchaseId"
+            "description": "Only suppliers with an active enrollment at this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for); required with supplyingInventoryItemIds or forPurchaseId"
           }
         },
         "required": [
@@ -87291,7 +87417,7 @@
           },
           "enrolledAtSiteId": {
             "type": "string",
-            "description": "The legal entity's site the suppliers are enrolled at and priced for"
+            "description": "The workspace's site (the legal entity's, or one the purchasing organization buys for) the suppliers are enrolled at and priced for"
           },
           "pricedItemId": {
             "type": "string",
@@ -91038,7 +91164,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "Whether this item can be deleted"
+            "description": "Whether the site can stop carrying the item: it carries it, holds none of it, and no open purchase, purchase order with quantity still to come, draft stock adjustment or goods receipt, or incoming stock transfer holds it here"
           },
           "createdAt": {
             "type": "string"

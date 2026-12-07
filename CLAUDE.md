@@ -107,7 +107,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `backend-repository.md` — Repository data access rules
 - `select-queries.md` — select endpoints: allow-lists for value/label/description/groupId/additionals/sort (unknown keys are a 400), computed additionals, modes (one endpoint, a DTO per mode)
 - `backend-dto.md` — DTO organization (request/response/entity)
-- `db-schema.md` — Drizzle schema + RLS policy conventions (workspace-scope helpers, no hardcoded table/column names, migration rules)
+- `db-schema.md` — Drizzle schema + RLS policy conventions (the `@vritti/workspace-scope` lib in `libs/workspace-scope`, no hardcoded table/column names, migration rules)
 - `backend-module-structure.md` — module folder split + dependency direction (domain owns its boundary DTOs; API layer imports them downward; domain NEVER imports up from an API layer)
 - `frontend-conventions.md` — Frontend patterns and component usage
 - `frontend-hook.md` — TanStack Query hook conventions

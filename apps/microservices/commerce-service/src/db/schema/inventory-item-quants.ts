@@ -10,6 +10,7 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { costSourceTypeEnum } from './enums';
 import { inventoryItemLots } from './inventory-item-lots';
@@ -17,7 +18,6 @@ import { inventoryItems } from './inventory-items';
 import { locations } from './locations';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
-import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from './workspace-scope';
 
 export const inventoryItemQuants = commerceSchema.table(
   'inventory_item_quants',

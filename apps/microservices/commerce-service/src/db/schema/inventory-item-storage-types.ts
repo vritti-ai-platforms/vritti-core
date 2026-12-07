@@ -1,10 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, decimal, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
 import { storageTypes } from './storage-types';
 import { uom } from './uom';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const inventoryItemStorageTypes = commerceSchema.table(
   'inventory_item_storage_types',

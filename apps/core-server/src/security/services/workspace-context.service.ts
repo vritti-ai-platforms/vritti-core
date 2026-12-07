@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 
 export interface WorkspaceContext {
   legalEntityId?: string;
+  purchasingOrganizationId?: string;
 }
 
 @Injectable()
@@ -17,5 +18,10 @@ export class WorkspaceContextService {
   // Returns the legal entity the user is working in, from the x-le-id header
   get legalEntityId(): string | undefined {
     return this.storage.getStore()?.legalEntityId;
+  }
+
+  // Returns the purchasing organization the user is working in, from the x-po-id header
+  get purchasingOrganizationId(): string | undefined {
+    return this.storage.getStore()?.purchasingOrganizationId;
   }
 }

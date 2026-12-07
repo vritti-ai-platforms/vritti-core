@@ -1,8 +1,8 @@
 import { IsUUID } from 'class-validator';
-import { IsLeSite } from '@/security/validators/is-le-site.validator';
+import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 export class SupplierBillingSiteParamsDto {
   @IsUUID('7')
-  @IsLeSite()
+  @IsWorkspaceSite()
   siteId: string;
 }

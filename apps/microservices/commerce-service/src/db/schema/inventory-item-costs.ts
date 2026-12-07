@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { bigint, index, text, timestamp, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { costCategories } from './cost-categories';
 import { costDistributionMethodEnum, costSourceTypeEnum } from './enums';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const inventoryItemCosts = commerceSchema.table(
   'inventory_item_costs',

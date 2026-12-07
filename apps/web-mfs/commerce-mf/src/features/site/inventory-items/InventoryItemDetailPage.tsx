@@ -35,7 +35,7 @@ export const InventoryItemDetailPage = () => {
   const { data: counts, isLoading: countsLoading } = useInventoryItemCounts(id);
   const [activeTab, setActiveTab] = useState('overview');
   const { data: siteItem } = useSiteItem(id);
-  const removeFromSite = useRemoveFromSite(id);
+  const removeFromSite = useRemoveFromSite();
   const unblockMutation = useUnblockSiteItem();
   const blockDialog = useDialog();
   const confirm = useConfirm();
@@ -179,7 +179,7 @@ export const InventoryItemDetailPage = () => {
       {siteItem && (
         <DangerZone
           title="Remove from site"
-          description="The site stops buying, receiving and stocking this item until it is added again. Not allowed while the site holds stock of it or has it on an open purchase."
+          description="The site stops buying, receiving and stocking this item until it is added again. Not allowed while the site holds stock of it, has it on an open purchase or a purchase order with quantity still to come, or has it on a draft stock adjustment, a draft goods receipt or a transfer on its way in."
           buttonText="Remove from Site"
           confirm={{
             title: 'Remove from this site?',
@@ -187,7 +187,7 @@ export const InventoryItemDetailPage = () => {
             confirmLabel: 'Remove',
             variant: 'destructive',
           }}
-          onClick={() => removeFromSite.mutate()}
+          onClick={() => removeFromSite.mutate(id)}
           isLoading={removeFromSite.isPending}
           disabled={removeFromSite.isPending}
           permission={SITE_INVENTORY_ITEMS.setup.delete}

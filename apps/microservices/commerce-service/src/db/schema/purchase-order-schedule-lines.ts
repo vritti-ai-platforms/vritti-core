@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, date, decimal, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const purchaseOrderScheduleLines = commerceSchema.table(
   'purchase_order_schedule_lines',

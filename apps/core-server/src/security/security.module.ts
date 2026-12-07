@@ -6,7 +6,7 @@ import { RlsInterceptor } from './interceptors/rls.interceptor';
 import { AppRequestResolver } from './services/app-request.resolver';
 import { CloudRequestResolver } from './services/cloud-request.resolver';
 import { WorkspaceContextService } from './services/workspace-context.service';
-import { IsLeSiteConstraint } from './validators/is-le-site.validator';
+import { IsWorkspaceSiteConstraint } from './validators/is-workspace-site.validator';
 
 @Global()
 @Module({
@@ -16,7 +16,7 @@ import { IsLeSiteConstraint } from './validators/is-le-site.validator';
     AppRequestResolver,
     CloudRequestResolver,
     WorkspaceContextService,
-    IsLeSiteConstraint,
+    IsWorkspaceSiteConstraint,
     RlsInterceptor,
     // RLS runs on every request — bind it globally here so the concern stays fully owned by this module
     { provide: APP_INTERCEPTOR, useExisting: RlsInterceptor },

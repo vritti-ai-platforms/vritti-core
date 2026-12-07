@@ -11,13 +11,13 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
 import { supplierQuotationItems } from './supplier-quotations';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
-import { organizationIdColumn, scopeFromOwnerPolicies } from './workspace-scope';
 
 export const purchaseItemAllocations = commerceSchema.table(
   'purchase_item_allocations',

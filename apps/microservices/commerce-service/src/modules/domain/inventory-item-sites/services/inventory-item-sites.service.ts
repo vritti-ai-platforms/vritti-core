@@ -27,6 +27,7 @@ import {
   InventoryItemSitesDomainRepository,
   type InventoryItemSiteWithGroup,
   itemSiteStock,
+  type SiteItemUsage,
 } from '../repositories/inventory-item-sites.repository';
 
 type Replenishment = Pick<InventoryItemSite, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
@@ -70,9 +71,9 @@ export class InventoryItemSitesDomainService {
     return entity;
   }
 
-  // Adds the given items to the site, each replenished manually until its levels are set; refused whole while the site
-  // already carries any of them, so nothing it carries is touched
-  async createMany(dto: BulkSiteItemsDto, defaultPurchasingGroupId: string): Promise<SuccessResponseDto> {
+  // Adds the given items to the site, each replenished manually until its levels are set and bought by the given
+  // purchasing group; refused whole while the site already carries any of them, so nothing it carries is touched
+  async createMany(dto: BulkSiteItemsDto, purchasingGroupId: string): Promise<SuccessResponseDto> {
     const requested = [...new Set(dto.inventoryItemIds)];
     const addable = await this.repository.findAddableItemIds(requested, dto.siteId);
     const refused = requested.length - addable.length;
@@ -86,7 +87,7 @@ export class InventoryItemSitesDomainService {
       addable.map((inventoryItemId) => ({
         inventoryItemId,
         siteId: dto.siteId,
-        purchasingGroupId: defaultPurchasingGroupId,
+        purchasingGroupId,
         replenishment: ReplenishmentMethodValues.MANUAL,
         safetyStock: null,
         reorderPoint: null,
@@ -352,16 +353,61 @@ export class InventoryItemSitesDomainService {
     return { replenishment: dto.replenishment, safetyStock, reorderPoint, maxStock };
   }
 
-  // Removes the item from a site, which stops the site buying and stocking it; refused while anything could still bring
-  // stock of it there: stock on hand, an open purchase, a draft stock adjustment or goods receipt, or a transfer still to
-  // be received
+  // Stops a site carrying the item, removing its location settings there with it; refused while anything still holds
+  // it there — stock on hand, an open purchase, a PO with quantity still to come, a draft stock adjustment or goods
+  // receipt, or a transfer on its way in. Its history stays
   async delete(dto: SiteItemRefDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findAtSiteOrThrow(dto.inventoryItemId, dto.siteId);
-    const usage = await this.repository.findUsage(existing);
+    const blockers = this.removalBlockers(await this.repository.findUsage(existing));
+    if (blockers.length > 0) {
+      throw new ConflictException({ label: 'Item Still in Use at Site', detail: blockers.join(' ') });
+    }
+    await this.repository.deleteAtSite([existing.inventoryItemId], existing.siteId);
+    this.logger.log(`Removed inventory item ${dto.inventoryItemId} from site ${existing.siteId}`);
+    return { success: true, message: 'Item removed from the site.' };
+  }
+
+  // Stops the named site, else the request's site, carrying the given items, with their location settings there;
+  // refused whole, naming each item and what still holds it, while the site does not carry one or anything holds one
+  async deleteMany(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+    const requested = [...new Set(dto.inventoryItemIds)];
+    const rows = await this.repository.findUsageOfItems(requested, dto.siteId);
+    const carried = new Set(rows.map((row) => row.inventoryItemId));
+    const errors = [
+      ...requested
+        .filter((inventoryItemId) => !carried.has(inventoryItemId))
+        .map((inventoryItemId) => ({ field: `items.${inventoryItemId}`, message: 'Not carried at this site' })),
+      ...rows.flatMap((row) => {
+        const blockers = this.removalBlockers(row);
+        return blockers.length > 0
+          ? [{ field: `items.${row.inventoryItemId}`, message: `${row.name}: ${blockers.join(' ')}` }]
+          : [];
+      }),
+    ];
+    if (errors.length > 0) {
+      throw new ConflictException({
+        label: 'Items Still in Use at Site',
+        detail: `${pluralize('selected item', errors.length, true)} can't be removed; untick them and remove the rest.`,
+        errors,
+      });
+    }
+    await this.repository.deleteAtSite(requested, dto.siteId);
+    this.logger.log(`Removed ${requested.length} inventory items from a site`);
+    return { success: true, message: `${pluralize('item', requested.length, true)} removed from the site.` };
+  }
+
+  // The purchasing group a reference site buys the item through, rejecting a site that does not carry it
+  // What still holds an item at a site, each as a sentence; none when it can be removed
+  private removalBlockers(usage: SiteItemUsage): string[] {
     const blockers: string[] = [];
     if (usage.onHand > 0) blockers.push(`The site still holds ${usage.onHand} of it on hand.`);
     if (usage.openPurchaseNumbers.length > 0) {
       blockers.push(`It is on ${this.documentList('open purchase', usage.openPurchaseNumbers)}.`);
+    }
+    if (usage.openPurchaseOrderNumbers.length > 0) {
+      blockers.push(
+        `Some of it is still to come on ${this.documentList('purchase order', usage.openPurchaseOrderNumbers)}.`,
+      );
     }
     if (usage.draftAdjustmentCodes.length > 0) {
       blockers.push(`It is on ${this.documentList('draft stock adjustment', usage.draftAdjustmentCodes)}.`);
@@ -374,15 +420,9 @@ export class InventoryItemSitesDomainService {
         `It has ${pluralize('stock transfer', usage.incomingTransferCount, true)} still to be received here.`,
       );
     }
-    if (blockers.length > 0) {
-      throw new ConflictException({ label: 'Item Still in Use at Site', detail: blockers.join(' ') });
-    }
-    await this.repository.delete(existing.id);
-    this.logger.log(`Removed inventory item ${dto.inventoryItemId} from site ${existing.siteId}`);
-    return { success: true, message: 'Item removed from the site.' };
+    return blockers;
   }
 
-  // The purchasing group a reference site buys the item through, rejecting a site that does not carry it
   private async purchasingGroupAt(inventoryItemId: string, referenceSiteId: string): Promise<string> {
     const reference = await this.repository.findByCompositeKey(inventoryItemId, referenceSiteId);
     if (reference) return reference.purchasingGroupId;

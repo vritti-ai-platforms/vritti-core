@@ -147,14 +147,23 @@ export const blockSiteItemSchema = z.object({
   reason: z.string({ error: 'Reason is required' }).trim().min(1, 'Reason is required').max(500),
 });
 
+export const bulkAddToSiteSchema = z.object({
+  purchasingGroupId: z.uuid().nullish(),
+});
+
 export type ReplenishmentFormData = z.infer<ReturnType<typeof buildReplenishmentSchema>>;
 export type AddToSiteFormData = z.infer<ReturnType<typeof buildAddToSiteSchema>>;
 export type AddToLeSiteFormData = z.infer<ReturnType<typeof buildAddToLeSiteSchema>>;
 export type BlockSiteItemFormData = z.infer<typeof blockSiteItemSchema>;
+export type BulkAddToSiteFormData = z.infer<typeof bulkAddToSiteSchema>;
 
 export type ReplenishmentPayload = ReplenishmentFields;
 
 export type AddToSitePayload = ReplenishmentPayload & { purchasingGroupId?: string };
+
+export interface BulkAddToSitePayload {
+  purchasingGroupId?: string;
+}
 
 // The levels sent for the form's method: manual replenishment sends none
 export function replenishmentPayload(fields: ReplenishmentFields): ReplenishmentPayload {

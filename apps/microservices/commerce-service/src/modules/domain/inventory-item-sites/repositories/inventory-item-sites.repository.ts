@@ -6,29 +6,22 @@ import {
   currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
-  GoodsReceiptStatusValues,
-  goodsReceiptItems,
-  goodsReceipts,
   type InventoryItemSite,
-  inventoryItemQuants,
+  inventoryItemLocations,
   inventoryItemSites,
   inventoryItems,
   itemOnOrderAtSite,
   itemStockAtSite,
   type NewInventoryItemSite,
   needsOrderingSql,
-  PurchaseStatusValues,
   type PurchasingGroupNames,
-  purchaseItems,
-  purchases,
   purchasingGroupNamesSql,
   type SiteItemStatus,
   SiteItemStatusValues,
   type SiteStockLocation,
   type SiteStockStatusSql,
-  StockAdjustmentStatusValues,
   type StockStatus,
-  StockTransferStatusValues,
+  siteItemUsageSql,
   siteOnOrder,
   siteOnOrderByItem,
   siteOnOrderJoin,
@@ -37,9 +30,7 @@ import {
   siteStockOnHand,
   siteStockStatus,
   siteStockValue,
-  stockAdjustments,
   stockStatusSql,
-  stockTransfers,
   uom,
 } from '@/db/schema';
 
@@ -55,10 +46,13 @@ export type ItemPurchasingAtSite = {
 export type SiteItemUsage = {
   onHand: number;
   openPurchaseNumbers: string[];
+  openPurchaseOrderNumbers: string[];
   draftAdjustmentCodes: string[];
   draftReceiptNumbers: string[];
   incomingTransferCount: number;
 };
+
+export type SiteItemUsageRow = SiteItemUsage & { inventoryItemId: string; name: string };
 
 export type SiteItemStockRow = Omit<ItemSiteStockRow, 'matchesFilter'>;
 
@@ -338,68 +332,53 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.inventoryItemId);
   }
 
-  // What still ties the item to the site: the stock it holds there, the open purchases and draft stock adjustments and
-  // goods receipts that include it, and the transfers of it still to be received there
-  async findUsage({ id, inventoryItemId, siteId }: InventoryItemSite): Promise<SiteItemUsage> {
+  // What still ties the item to the site: the stock it holds there, the open purchases and the POs with quantity of it
+  // still to come, the draft stock adjustments and goods receipts that include it, and the transfers of it still to be
+  // received there
+  async findUsage({ id }: InventoryItemSite): Promise<SiteItemUsage> {
     const [row] = await this.db
-      .select({
-        onHand: sql<number>`coalesce((${this.db
-          .select({ total: sql`sum(${inventoryItemQuants.quantity})` })
-          .from(inventoryItemQuants)
-          .where(
-            and(eq(inventoryItemQuants.inventoryItemId, inventoryItemId), eq(inventoryItemQuants.siteId, siteId)),
-          )}), 0)`.mapWith(Number),
-        openPurchaseNumbers: sql<string[]>`coalesce((${this.db
-          .select({
-            numbers: sql`array_agg(distinct ${purchases.purchaseNumber} order by ${purchases.purchaseNumber})`,
-          })
-          .from(purchases)
-          .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
-          .where(
-            and(
-              eq(purchaseItems.siteId, siteId),
-              eq(purchases.status, PurchaseStatusValues.OPEN),
-              eq(purchaseItems.inventoryItemId, inventoryItemId),
-            ),
-          )}), '{}')`,
-        draftAdjustmentCodes: sql<string[]>`coalesce((${this.db
-          .select({ codes: sql`array_agg(${stockAdjustments.code} order by ${stockAdjustments.code})` })
-          .from(stockAdjustments)
-          .where(
-            and(
-              eq(stockAdjustments.siteId, siteId),
-              eq(stockAdjustments.status, StockAdjustmentStatusValues.DRAFT),
-              eq(stockAdjustments.inventoryItemId, inventoryItemId),
-            ),
-          )}), '{}')`,
-        draftReceiptNumbers: sql<string[]>`coalesce((${this.db
-          .select({ numbers: sql`array_agg(distinct ${goodsReceipts.grNumber} order by ${goodsReceipts.grNumber})` })
-          .from(goodsReceipts)
-          .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.goodsReceiptId, goodsReceipts.id))
-          .where(
-            and(
-              eq(goodsReceipts.siteId, siteId),
-              eq(goodsReceipts.status, GoodsReceiptStatusValues.DRAFT),
-              eq(goodsReceiptItems.inventoryItemId, inventoryItemId),
-            ),
-          )}), '{}')`,
-        incomingTransferCount: sql<number>`(${this.db
-          .select({ count: sql`count(*)` })
-          .from(stockTransfers)
-          .where(
-            and(
-              eq(stockTransfers.toSiteId, siteId),
-              inArray(stockTransfers.status, [
-                StockTransferStatusValues.REQUESTED,
-                StockTransferStatusValues.IN_TRANSIT,
-              ]),
-              eq(stockTransfers.inventoryItemId, inventoryItemId),
-            ),
-          )})`.mapWith(Number),
-      })
+      .select(siteItemUsageSql(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId))
       .from(inventoryItemSites)
       .where(eq(inventoryItemSites.id, id));
     return row;
+  }
+
+  // What still holds each of the given items the named site, else the request's site, carries, with the item's name;
+  // items it does not carry are left out
+  findUsageOfItems(inventoryItemIds: string[], siteId?: string): Promise<SiteItemUsageRow[]> {
+    return this.db
+      .select({
+        inventoryItemId: inventoryItemSites.inventoryItemId,
+        name: inventoryItems.name,
+        ...siteItemUsageSql(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId),
+      })
+      .from(inventoryItemSites)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemSites.inventoryItemId))
+      .where(
+        and(
+          inArray(inventoryItemSites.inventoryItemId, inventoryItemIds),
+          eq(inventoryItemSites.siteId, siteId ?? currentSiteId()),
+        ),
+      );
+  }
+
+  // Stops the named site, else the request's site, carrying the given items, removing their location settings there with
+  // them, in one transaction
+  async deleteAtSite(inventoryItemIds: string[], siteId?: string): Promise<void> {
+    const site = siteId ?? currentSiteId();
+    await this.transaction(async () => {
+      await this.db
+        .delete(inventoryItemLocations)
+        .where(
+          and(
+            eq(inventoryItemLocations.siteId, site),
+            inArray(inventoryItemLocations.inventoryItemId, inventoryItemIds),
+          ),
+        );
+      await this.db
+        .delete(inventoryItemSites)
+        .where(and(eq(inventoryItemSites.siteId, site), inArray(inventoryItemSites.inventoryItemId, inventoryItemIds)));
+    });
   }
 
   // Loads how the named site, else the request's site, carries the item, or 404s when it does not

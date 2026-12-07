@@ -5,9 +5,11 @@ import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
+import type { SetPurchasingGroupPayload } from '@/schemas/purchasing-groups';
 import type {
   AddToSitePayload,
   BlockSiteItemFormData,
+  BulkAddToSitePayload,
   InventoryItemSiteData,
   ReplenishmentPayload,
 } from '@/schemas/site-items';
@@ -16,6 +18,8 @@ import {
   blockSiteItem,
   bulkAddToSite,
   bulkBlockSiteItems,
+  bulkRemoveFromSite,
+  bulkSetSiteItemsPurchasingGroup,
   bulkUnblockSiteItems,
   getSiteItem,
   removeFromSite,
@@ -27,7 +31,9 @@ import { INVENTORY_ITEM_SETUP_KEY } from './keys';
 type AddToSiteVariables = { inventoryItemId: string; data: AddToSitePayload };
 type ReplenishmentVariables = { inventoryItemId: string; data: ReplenishmentPayload };
 type BlockVariables = { inventoryItemId: string; data: BlockSiteItemFormData };
+type BulkAddToSiteVariables = { inventoryItemIds: string[]; data: BulkAddToSitePayload };
 type BulkBlockVariables = { inventoryItemIds: string[]; data: BlockSiteItemFormData };
+type BulkSetPurchasingGroupVariables = { inventoryItemIds: string[]; data: SetPurchasingGroupPayload };
 
 // Adds an item to the current site and invalidates the table and how the site carries it
 export function useAddToSite(
@@ -50,13 +56,13 @@ export function useAddToSite(
 
 // Adds the selected items the current site does not carry yet and invalidates the table and how the site carries them
 export function useBulkAddToSite(
-  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string[]>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, BulkAddToSiteVariables>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
 
-  return useMutation<SuccessResponse, AxiosError, string[]>({
+  return useMutation<SuccessResponse, AxiosError, BulkAddToSiteVariables>({
     ...options,
-    mutationFn: bulkAddToSite,
+    mutationFn: ({ inventoryItemIds, data }) => bulkAddToSite(inventoryItemIds, data),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.inventoryItemSites]);
       options?.onSuccess?.(...args);
@@ -144,6 +150,23 @@ export function useBulkUnblockSiteItems(
   });
 }
 
+// Sets one purchasing group on the selected items the current site carries and invalidates the table and how the
+// site carries them
+export function useBulkSetSiteItemsPurchasingGroup(
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, BulkSetPurchasingGroupVariables>, 'mutationFn'>,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation<SuccessResponse, AxiosError, BulkSetPurchasingGroupVariables>({
+    ...options,
+    mutationFn: ({ inventoryItemIds, data }) => bulkSetSiteItemsPurchasingGroup(inventoryItemIds, data),
+    onSuccess: (...args) => {
+      invalidateWrites(queryClient, [Tables.inventoryItemSites]);
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
 // Fetches how the current site carries an item, null while it does not; self-gates on the site setup view
 export function useSiteItem(
   inventoryItemId: string,
@@ -160,14 +183,29 @@ export function useSiteItem(
 
 // Removes an item from the current site and invalidates the table and how the site carries it
 export function useRemoveFromSite(
-  inventoryItemId: string,
-  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, void>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
 
-  return useMutation<SuccessResponse, AxiosError, void>({
+  return useMutation<SuccessResponse, AxiosError, string>({
     ...options,
-    mutationFn: () => removeFromSite(inventoryItemId),
+    mutationFn: removeFromSite,
+    onSuccess: (...args) => {
+      invalidateWrites(queryClient, [Tables.inventoryItemSites]);
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+// Removes the selected items from the current site and invalidates the table and how the site carries them
+export function useBulkRemoveFromSite(
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string[]>, 'mutationFn'>,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation<SuccessResponse, AxiosError, string[]>({
+    ...options,
+    mutationFn: bulkRemoveFromSite,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.inventoryItemSites]);
       options?.onSuccess?.(...args);

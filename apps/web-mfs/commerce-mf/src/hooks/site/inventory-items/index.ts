@@ -37,6 +37,8 @@ export {
   useBlockSiteItem,
   useBulkAddToSite,
   useBulkBlockSiteItems,
+  useBulkRemoveFromSite,
+  useBulkSetSiteItemsPurchasingGroup,
   useBulkUnblockSiteItems,
   useRemoveFromSite,
   useSiteItem,

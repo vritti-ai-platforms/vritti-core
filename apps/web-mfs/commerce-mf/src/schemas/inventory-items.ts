@@ -374,6 +374,8 @@ export interface SiteStockTableItemData extends InventoryItemData {
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
+  // Whether the site can stop carrying the item: it carries it and nothing holds it here any more
+  canDelete: boolean;
 }
 
 export interface InventoryItemStockData {

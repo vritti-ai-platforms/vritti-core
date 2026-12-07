@@ -20,6 +20,7 @@ import { PurchasesDomainRepository } from '@domain/purchases/repositories/purcha
 import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio.dto';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
+import { conditionValue } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
@@ -184,17 +185,18 @@ export class PurchasesItemsService {
     return { result: result.map((row) => PurchaseItemRowDto.fromRow(row, this.progressInDisplayUnit(row))), count };
   }
 
-  // Returns one page of a purchase's candidates at one of the purchasing organization's sites — the items the site
-  // carries that the purchase does not hold for it yet, the purchase's purchasing group's items first — each with its
-  // stock there valued in the site's legal entity's currency, what is on order, the suggested quantity up to its
-  // maximum and the units it can be entered in
+  // Returns one page of a purchase's candidates at the purchasing organization's site picked in the table context — the
+  // items the site carries that the purchase does not hold for it yet, the purchase's purchasing group's items first —
+  // each with its stock there valued in the site's legal entity's currency, what is on order, the suggested quantity up
+  // to its maximum and the units it can be entered in; none until a site is picked
   async findCandidatesForTable(
     id: string,
-    siteId: string,
     state: TableState,
     sites: NatsSiteContext[],
     headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
+    const siteId = conditionValue(state.filters.context, 'site');
+    if (!siteId) return { result: [], count: 0 };
     const site = this.purchasesRepository.requireSiteOf(sites, siteId);
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const page = await this.inventoryItemsService.findPurchaseCandidatesForTable(
@@ -203,7 +205,10 @@ export class PurchasesItemsService {
         purchaseId: purchase.id,
         purchasingGroupIds: this.purchasesRepository.callerPurchasingGroupIds(headers.purchasingGroupIds),
       },
-      state,
+      {
+        ...state,
+        filters: { ...state.filters, context: state.filters.context.filter((condition) => condition.field !== 'site') },
+      },
     );
     const units = await this.unitsOf(page.result);
     return {

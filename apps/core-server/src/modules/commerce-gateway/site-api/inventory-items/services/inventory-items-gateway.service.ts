@@ -1,5 +1,7 @@
 import type { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
+import type { BulkCreateSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-create-site-items.dto';
+import type { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import type { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import type { CreateSiteInventoryItemDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item.dto';
 import type { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
@@ -57,11 +59,13 @@ export class SiteInventoryItemsGatewayService {
     return this.nats.send('commerce', 'site.inventoryItems.setup.create', { inventoryItemId, ...dto });
   }
 
-  // Adds the selected inventory items to the current site, each restocked manually; refused while it carries any
-  bulkAddToSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+  // Adds the selected inventory items to the current site, each restocked manually and bought by the chosen purchasing
+  // group, else the organization's default; refused while it carries any
+  bulkAddToSite(dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.inventoryItemIds.length} selected`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.bulkCreate', {
       inventoryItemIds: dto.inventoryItemIds,
+      purchasingGroupId: dto.purchasingGroupId,
     });
   }
 
@@ -116,13 +120,10 @@ export class SiteInventoryItemsGatewayService {
     return this.nats.send('commerce', 'site.inventoryItems.setup.block', { inventoryItemId, ...dto });
   }
 
-  // Stops the current site buying the selected inventory items, with one reason for all
+  // Stops the current site buying the ticked inventory items, with one reason for all
   bulkBlock(dto: BulkBlockSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkBlock — ${dto.inventoryItemIds.length} selected`);
-    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkBlock', {
-      inventoryItemIds: dto.inventoryItemIds,
-      reason: dto.reason,
-    });
+    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkBlock', dto);
   }
 
   // Lets the current site buy an inventory item again
@@ -131,12 +132,16 @@ export class SiteInventoryItemsGatewayService {
     return this.nats.send('commerce', 'site.inventoryItems.setup.unblock', { inventoryItemId });
   }
 
-  // Lets the current site buy the selected inventory items again where it has blocked them
+  // Lets the current site buy the ticked inventory items again where it has blocked them
   bulkUnblock(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkUnblock — ${dto.inventoryItemIds.length} selected`);
-    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkUnblock', {
-      inventoryItemIds: dto.inventoryItemIds,
-    });
+    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkUnblock', dto);
+  }
+
+  // Sets one purchasing group on the ticked inventory items the current site carries
+  bulkSetPurchasingGroup(dto: BulkSetSiteItemsPurchasingGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.bulkSetPurchasingGroup — ${dto.inventoryItemIds.length} selected`);
+    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkSetPurchasingGroup', dto);
   }
 
   // Returns a single inventory item
@@ -397,6 +402,14 @@ export class SiteInventoryItemsGatewayService {
   removeFromSite(inventoryItemId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.delete — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.delete', { inventoryItemId });
+  }
+
+  // Removes the selected inventory items from the current site — one call, so a refusal leaves every item in place
+  bulkRemoveFromSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.bulkDelete — ${dto.inventoryItemIds.length} selected`);
+    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkDelete', {
+      inventoryItemIds: dto.inventoryItemIds,
+    });
   }
 
   // Deletes an item-location config

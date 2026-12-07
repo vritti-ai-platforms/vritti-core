@@ -10,11 +10,11 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, workspaceHierarchyPolicies, workspaceScopeColumns } from '@vritti/workspace-scope';
 import { categories } from './categories';
 import { commerceSchema } from './commerce-schema';
 import { fulfilmentTypeEnum } from './enums';
 import { taxClasses } from './tax-classes';
-import { organizationIdColumn, workspaceHierarchyPolicies, workspaceScopeColumns } from './workspace-scope';
 
 export const offerings = commerceSchema.table(
   'offerings',

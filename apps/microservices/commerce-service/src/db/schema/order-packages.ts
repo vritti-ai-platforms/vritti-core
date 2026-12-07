@@ -1,15 +1,15 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { boolean, check, decimal, index, integer, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
-import { commerceSchema } from './commerce-schema';
-import { inventoryItems } from './inventory-items';
-import { orderItemQuantAllocations, orderItems, orders } from './orders';
-import { packagingTypes } from './packaging-types';
 import {
   organizationIdColumn,
   scopeFromOwnerPolicies,
   siteDocumentColumns,
   siteDocumentPolicies,
-} from './workspace-scope';
+} from '@vritti/workspace-scope';
+import { commerceSchema } from './commerce-schema';
+import { inventoryItems } from './inventory-items';
+import { orderItemQuantAllocations, orderItems, orders } from './orders';
+import { packagingTypes } from './packaging-types';
 
 export const orderPackages = commerceSchema.table(
   'order_packages',

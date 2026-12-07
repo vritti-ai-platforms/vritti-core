@@ -54,12 +54,14 @@ export const LE_INVENTORY_ITEMS = {
 export const SITE_INVENTORY_ITEMS = {
   featureCode: 'inventory-items',
   view: 'site.inventory-items.view',
-  // How this site carries the item: add it to the site, change its replenishment, block its purchasing, remove it
+  // How this site carries the item: add it to the site, change its replenishment, block its purchasing, change the
+  // purchasing group that buys it, remove it
   setup: {
     view: 'site.inventory-items.setup.view',
     add: 'site.inventory-items.setup.add',
     edit: 'site.inventory-items.setup.edit',
     block: 'site.inventory-items.setup.block',
+    purchasingGroup: 'site.inventory-items.setup.purchasing-group',
     delete: 'site.inventory-items.setup.delete',
   },
   prices: {

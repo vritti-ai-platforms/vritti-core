@@ -115,7 +115,13 @@ export class PurchasingGroupsDomainService {
       label: { default: 'name', allowed: { name: purchasingGroups.name } },
       description: { default: 'code', allowed: { code: purchasingGroups.code } },
       searchKeys: ['name', 'code'],
-      orderBy: { default: 'name', allowed: { name: purchasingGroups.name, code: purchasingGroups.code } },
+      orderBy: {
+        default: 'name',
+        allowed: {
+          name: [{ by: purchasingGroups.isDefault, direction: 'desc' }, purchasingGroups.name],
+          code: purchasingGroups.code,
+        },
+      },
       where: options?.includeInactive ? undefined : { isActive: true },
     });
   }

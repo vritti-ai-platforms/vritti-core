@@ -70,17 +70,17 @@ export class PurchasesItemsController {
     return this.service.findForTable(id, state);
   }
 
-  // Returns one page of the items a site of the purchasing organization carries that the purchase does not hold for it
-  // yet, to add from
+  // Returns one page of the items the site in the table context carries that the purchase does not hold for it yet, to
+  // add from
   @MessagePattern({ cmd: 'po.purchases.items.candidatesTable' })
   candidatesTable(
-    @Payload() data: { id: string; siteId: string } & TableState,
+    @Payload() data: { id: string } & TableState,
     @RpcSiteContexts() sites: NatsSiteContext[],
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
-    const { id, siteId, ...state } = data;
-    this.logger.log(`po.purchases.items.candidatesTable — id: ${id}, site: ${siteId}`);
-    return this.service.findCandidatesForTable(id, siteId, state, sites, headers);
+    const { id, ...state } = data;
+    this.logger.log(`po.purchases.items.candidatesTable — id: ${id}`);
+    return this.service.findCandidatesForTable(id, state, sites, headers);
   }
 
   // Returns one page of the document lines that move a purchase item

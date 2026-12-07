@@ -1,11 +1,11 @@
 import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from '@vritti/workspace-scope';
 import { catalogs } from './catalogs';
 import { commerceSchema } from './commerce-schema';
 import { catalogChannelTypeEnum } from './enums';
 import { parties } from './parties';
 import { posTerminals } from './pos-terminals';
-import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from './workspace-scope';
 
 export const catalogChannels = commerceSchema.table(
   'catalog_channels',

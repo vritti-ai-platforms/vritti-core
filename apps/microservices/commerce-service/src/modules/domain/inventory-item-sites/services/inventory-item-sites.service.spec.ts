@@ -96,6 +96,7 @@ describe('InventoryItemSitesDomainService.delete', () => {
   const unused: SiteItemUsage = {
     onHand: 0,
     openPurchaseNumbers: [],
+    openPurchaseOrderNumbers: [],
     draftAdjustmentCodes: [],
     draftReceiptNumbers: [],
     incomingTransferCount: 0,
@@ -106,7 +107,8 @@ describe('InventoryItemSitesDomainService.delete', () => {
     const repository = {
       findAtSiteOrThrow: jest.fn().mockResolvedValue(siteItem),
       findUsage: jest.fn().mockResolvedValue({ ...unused, ...usage }),
-      delete: jest.fn().mockResolvedValue(undefined),
+      findUsageOfItems: jest.fn(),
+      deleteAtSite: jest.fn().mockResolvedValue(undefined),
     };
     return {
       service: new InventoryItemSitesDomainService(repository as unknown as InventoryItemSitesDomainRepository),
@@ -114,10 +116,54 @@ describe('InventoryItemSitesDomainService.delete', () => {
     };
   }
 
-  it('removes an item nothing ties to the site any more', async () => {
+  it('removes an item nothing ties to the site any more, with its location settings there', async () => {
     const { service, repository } = serviceWith({});
     await expect(service.delete({ inventoryItemId: 'item-1' })).resolves.toMatchObject({ success: true });
-    expect(repository.delete).toHaveBeenCalledWith('site-item-1');
+    expect(repository.deleteAtSite).toHaveBeenCalledWith(['item-1'], 'site-1');
+  });
+
+  it('refuses while stock is on hand or a purchase order still has some of it to bring', async () => {
+    const { service, repository } = serviceWith({ onHand: 12, openPurchaseOrderNumbers: ['PO-202612-0003'] });
+    await expect(service.delete({ inventoryItemId: 'item-1' })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        detail:
+          'The site still holds 12 of it on hand. Some of it is still to come on purchase order "PO-202612-0003".',
+      }),
+    });
+    expect(repository.deleteAtSite).not.toHaveBeenCalled();
+  });
+
+  it('removes every selected item at once when nothing holds any of them', async () => {
+    const { service, repository } = serviceWith({});
+    repository.findUsageOfItems.mockResolvedValue([
+      { ...unused, inventoryItemId: 'a', name: 'Paracetamol' },
+      { ...unused, inventoryItemId: 'b', name: 'Dettol' },
+    ]);
+    await expect(service.deleteMany({ inventoryItemIds: ['a', 'b', 'a'] })).resolves.toEqual({
+      success: true,
+      message: '2 items removed from the site.',
+    });
+    expect(repository.findUsageOfItems).toHaveBeenCalledWith(['a', 'b'], undefined);
+    expect(repository.deleteAtSite).toHaveBeenCalledWith(['a', 'b'], undefined);
+  });
+
+  it('removes nothing while any selected item is held or not carried, naming each', async () => {
+    const { service, repository } = serviceWith({});
+    repository.findUsageOfItems.mockResolvedValue([
+      { ...unused, inventoryItemId: 'a', name: 'Paracetamol', onHand: 5 },
+      { ...unused, inventoryItemId: 'b', name: 'Dettol' },
+    ]);
+    await expect(service.deleteMany({ inventoryItemIds: ['a', 'b', 'c'] })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Items Still in Use at Site',
+        detail: "2 selected items can't be removed; untick them and remove the rest.",
+        errors: [
+          { field: 'items.c', message: 'Not carried at this site' },
+          { field: 'items.a', message: 'Paracetamol: The site still holds 5 of it on hand.' },
+        ],
+      }),
+    });
+    expect(repository.deleteAtSite).not.toHaveBeenCalled();
   });
 
   it('refuses while a draft document or an incoming transfer could still bring stock of it', async () => {
@@ -133,7 +179,7 @@ describe('InventoryItemSitesDomainService.delete', () => {
           'It is on draft stock adjustment "ADJ-7". It is on draft goods receipts "GR-3", "GR-4". It has 1 stock transfer still to be received here.',
       }),
     });
-    expect(repository.delete).not.toHaveBeenCalled();
+    expect(repository.deleteAtSite).not.toHaveBeenCalled();
   });
 });
 

@@ -56,7 +56,7 @@ import {
 import { PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
 import { RequestedPurchaseQuotationResponseDto } from '@commerce/purchases/dto/response/requested-purchase-quotation-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 export function ApiGetTable() {
   return applyDecorators(
@@ -452,10 +452,9 @@ export function ApiGetItemCandidatesTable() {
     ApiOperation({
       summary: 'Get the items to add to a purchase',
       description:
-        'Returns one page of the items the given site of the purchasing organization carries that the purchase does not hold for it yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the saved Add Items table state (stock status, category, search).',
+        'Returns one page of the items the site picked in the saved Add Items table context carries that the purchase does not hold for it yet — each with its stock and levels there, what is already on order (open POs and other Open purchases), the suggested quantity up to its maximum and the units it can be entered in — filtered by the rest of that saved state (stock status, category, search). No site in the context returns an empty page.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
-    ApiQuery({ name: 'siteId', description: 'Site of the purchasing organization to add items for' }),
     ApiResponse({ status: 200, description: 'Candidates retrieved.', type: PurchaseItemCandidateTableResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
   );

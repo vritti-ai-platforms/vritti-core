@@ -44,8 +44,6 @@ interface PurchaseItemListViewProps {
   binding: PurchasesBinding;
 }
 
-const ALL_MATCHING_TIP = "Every matching row can't be acted on at once — tick the rows instead.";
-
 // The stages the list narrows to; quotations are a purchase's own matter, so it has no "needs quotations" stage
 const BUCKET_OPTIONS = (Object.keys(purchaseItemBucketConfig) as PurchaseItemBucket[])
   .filter((bucket) => bucket !== PurchaseItemBucketValues.NEEDS_QUOTATIONS)
@@ -211,10 +209,10 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                     {
                       id: 'purchasing-group',
                       icon: UsersRound,
-                      label: 'Set Purchasing Group',
+                      label: 'Change Purchasing Group',
                       permission: purchasingGroup.permission,
                       dialog: {
-                        title: 'Set Purchasing Group',
+                        title: 'Change Purchasing Group',
                         description: `The buying desk responsible for ${row.original.inventoryItemName} at ${row.original.siteName}.`,
                         content: (close: () => void) => (
                           <SetItemSitePurchasingGroupForm
@@ -314,8 +312,8 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 variant="outline"
                 permission={permissions.receive}
                 startAdornment={<Truck className="size-4" />}
-                disabled={selection.allMatching || receiptTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : receiptTip}
+                disabled={receiptTip !== undefined}
+                disabledTip={receiptTip}
                 onClick={() =>
                   navigate(
                     newDirectReceiptPath(workspace, {
@@ -332,8 +330,8 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 variant="outline"
                 permission={permissions.edit}
                 startAdornment={<FilePlus2 className="size-4" />}
-                disabled={selection.allMatching || orderTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : orderTip}
+                disabled={orderTip !== undefined}
+                disabledTip={orderTip}
                 onClick={() => act('order', selection.rows, selection.clear)}
               >
                 Add to Draft PO
@@ -342,8 +340,8 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 size="sm"
                 permission={permissions.edit}
                 startAdornment={<Send className="size-4" />}
-                disabled={selection.allMatching || releaseTip !== undefined}
-                disabledTip={selection.allMatching ? ALL_MATCHING_TIP : releaseTip}
+                disabled={releaseTip !== undefined}
+                disabledTip={releaseTip}
                 onClick={() => act('release', selection.rows, selection.clear)}
               >
                 Release

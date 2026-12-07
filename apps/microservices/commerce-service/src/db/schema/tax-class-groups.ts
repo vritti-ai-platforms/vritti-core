@@ -1,9 +1,9 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { bigint, check, date, index, timestamp, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { taxClasses } from './tax-classes';
 import { taxGroups } from './tax-groups';
-import { organizationIdColumn, orgIsolationPolicy } from './workspace-scope';
 
 export const taxClassGroups = commerceSchema.table(
   'tax_class_groups',

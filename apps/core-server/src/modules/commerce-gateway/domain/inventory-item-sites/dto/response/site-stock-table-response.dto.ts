@@ -94,6 +94,12 @@ export class SiteStockTableRowDto extends SiteInventoryItemResponseDto {
   purchasingGroupCode: string | null;
 
   @ApiProperty({
+    description:
+      'Whether the site can stop carrying the item: it carries it, holds none of it, and no open purchase, purchase order with quantity still to come, draft stock adjustment or goods receipt, or incoming stock transfer holds it here',
+  })
+  declare canDelete: boolean;
+
+  @ApiProperty({
     description: "On hand, the levels and what is on order in the item's display unit; a level not set is null",
     type: SiteStockDisplayResponseDto,
   })

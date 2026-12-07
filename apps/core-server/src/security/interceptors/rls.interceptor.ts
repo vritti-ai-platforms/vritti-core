@@ -51,7 +51,10 @@ export class RlsInterceptor implements NestInterceptor {
     };
 
     return this.db.runWithRlsContext(rlsContext, () =>
-      this.workspaceContext.run({ legalEntityId: auth?.legalEntityId }, async () => next.handle().toPromise()),
+      this.workspaceContext.run(
+        { legalEntityId: auth?.legalEntityId, purchasingOrganizationId: auth?.purchasingOrganizationId },
+        async () => next.handle().toPromise(),
+      ),
     );
   }
 }
