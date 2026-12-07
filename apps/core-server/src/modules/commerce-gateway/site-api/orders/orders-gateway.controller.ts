@@ -1,12 +1,19 @@
+import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
 import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
 import { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
+import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
 import { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import { OrderShippingEstimatesQueryDto } from '@commerce/orders/dto/request/order-shipping-estimates-query.dto';
+import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
+import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
+import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
 import { UpdateOrderShipmentStatusDto } from '@commerce/orders/dto/request/update-order-shipment-status.dto';
 import { UpdateOrderStatusDto } from '@commerce/orders/dto/request/update-order-status.dto';
 import { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/verify-order-allocation.dto';
+import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
+import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
@@ -20,15 +27,25 @@ import type {
   OrderShippingResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
 import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
-import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { SiteId } from '@/security/decorators';
-import { ApiFindOrderCounts } from './docs/orders-gateway.docs';
+import {
+  ApiAddOrderPackageMaterial,
+  ApiCreateOrderPackage,
+  ApiDeleteOrderPackage,
+  ApiFindOrderCounts,
+  ApiRemoveOrderPackageMaterial,
+  ApiReopenOrderPackage,
+  ApiSealOrderPackage,
+  ApiUnpackOrderPackageItem,
+  ApiUpdateOrderPackageMaterial,
+} from './docs/orders-gateway.docs';
 import { OrderShipmentsGatewayService } from './services/order-shipments-gateway.service';
 import { OrdersGatewayService } from './services/orders-gateway.service';
 
@@ -38,6 +55,8 @@ import { OrdersGatewayService } from './services/orders-gateway.service';
 @RequireFeature(SITE_ORDERS.featureCode)
 @Controller('site/orders')
 export class OrdersGatewayController {
+  private readonly logger = new Logger(OrdersGatewayController.name);
+
   constructor(
     private readonly ordersGatewayService: OrdersGatewayService,
     private readonly orderShipmentsService: OrderShipmentsGatewayService,
@@ -49,6 +68,33 @@ export class OrdersGatewayController {
   @HttpCode(HttpStatus.CREATED)
   create(@Body() dto: CreateOrderDto): Promise<OrderResponseDto> {
     return this.ordersGatewayService.create(dto);
+  }
+
+  // Opens a package for the order, from a packaging type or empty
+  @Post(':id/packages')
+  @RequirePermission(SITE_ORDERS.packages.add)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateOrderPackage()
+  createPackage(
+    @Param('id') id: string,
+    @Body() dto: CreateOrderPackageDto,
+  ): Promise<CreateResponseDto<CreatedOrderPackageResponseDto>> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages`);
+    return this.ordersGatewayService.createPackage(id, dto);
+  }
+
+  // Holds packaging material for a package of the order
+  @Post(':id/packages/:packageId/materials')
+  @RequirePermission(SITE_ORDERS.packages.add)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiAddOrderPackageMaterial()
+  addPackageMaterial(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Body() dto: AddOrderPackageMaterialDto,
+  ): Promise<CreateResponseDto<CreatedOrderPackageMaterialResponseDto>> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/materials`);
+    return this.ordersGatewayService.addPackageMaterial(id, packageId, dto);
   }
 
   // Updates the status of an order
@@ -65,6 +111,20 @@ export class OrdersGatewayController {
   @HttpCode(HttpStatus.OK)
   updateShipmentStatus(@Param('id') id: string, @Body() dto: UpdateOrderShipmentStatusDto): Promise<OrderResponseDto> {
     return this.ordersGatewayService.updateShipmentStatus(id, dto);
+  }
+
+  // Changes how much of a material a package of the order uses
+  @Patch(':id/packages/:packageId/materials/:materialId')
+  @RequirePermission(SITE_ORDERS.packages.edit)
+  @ApiUpdateOrderPackageMaterial()
+  updatePackageMaterial(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Param('materialId') materialId: string,
+    @Body() dto: UpdateOrderPackageMaterialDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/orders/${id}/packages/${packageId}/materials/${materialId}`);
+    return this.ordersGatewayService.updatePackageMaterial(id, packageId, materialId, dto);
   }
 
   // Pauses an order that has not been handed over
@@ -131,6 +191,30 @@ export class OrdersGatewayController {
     @Param('allocationId') allocationId: string,
   ): Promise<OrderPickListResponseDto> {
     return this.ordersGatewayService.removePackaging(id, allocationId);
+  }
+
+  // Seals a package of the order at its weight and size
+  @Post(':id/packages/:packageId/seal')
+  @RequirePermission(SITE_ORDERS.packages.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSealOrderPackage()
+  sealPackage(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Body() dto: SealOrderPackageDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/seal`);
+    return this.ordersGatewayService.sealPackage(id, packageId, dto);
+  }
+
+  // Opens a sealed package of the order again
+  @Post(':id/packages/:packageId/reopen')
+  @RequirePermission(SITE_ORDERS.packages.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiReopenOrderPackage()
+  reopenPackage(@Param('id') id: string, @Param('packageId') packageId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/reopen`);
+    return this.ordersGatewayService.reopenPackage(id, packageId);
   }
 
   // Retries the refund of a payment no order uses, after the gateway refused it
@@ -227,5 +311,45 @@ export class OrdersGatewayController {
   @RequirePermission(SITE_ORDERS.payments.view)
   listPayments(@Param('id') id: string): Promise<OrderPaymentResponseDto[]> {
     return this.ordersGatewayService.listPayments(id);
+  }
+
+  // Deletes an open, empty package of the order, restocking or writing off its material
+  @Delete(':id/packages/:packageId')
+  @RequirePermission(SITE_ORDERS.packages.delete)
+  @ApiDeleteOrderPackage()
+  deletePackage(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Query() query: RestockQueryDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/orders/${id}/packages/${packageId}`);
+    return this.ordersGatewayService.deletePackage(id, packageId, query);
+  }
+
+  // Takes a material out of a package of the order, restocking or writing it off
+  @Delete(':id/packages/:packageId/materials/:materialId')
+  @RequirePermission(SITE_ORDERS.packages.delete)
+  @ApiRemoveOrderPackageMaterial()
+  removePackageMaterial(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Param('materialId') materialId: string,
+    @Query() query: RestockQueryDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/orders/${id}/packages/${packageId}/materials/${materialId}`);
+    return this.ordersGatewayService.removePackageMaterial(id, packageId, materialId, query);
+  }
+
+  // Takes packed stock back out of a package of the order
+  @Delete(':id/packages/:packageId/items/:packageItemId')
+  @RequirePermission(SITE_ORDERS.packages.delete)
+  @ApiUnpackOrderPackageItem()
+  unpackItem(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Param('packageItemId') packageItemId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/orders/${id}/packages/${packageId}/items/${packageItemId}`);
+    return this.ordersGatewayService.unpackItem(id, packageId, packageItemId);
   }
 }

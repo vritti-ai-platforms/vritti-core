@@ -31,6 +31,7 @@ import { OrgCostCategoriesModule } from './modules/organization/cost-categories/
 import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
+import { OrgPackagingTypesModule } from './modules/organization/packaging-types/packaging-types.module';
 import { OrgPaymentTermsModule } from './modules/organization/payment-terms/payment-terms.module';
 import { OrgPeopleModule } from './modules/organization/people/people.module';
 import { OrgPurchasingGroupsModule } from './modules/organization/purchasing-groups/purchasing-groups.module';
@@ -157,6 +158,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgPaymentTermsModule,
     OrgSuppliersModule,
     OrgStorageTypesModule,
+    OrgPackagingTypesModule,
     OrgTaxClassesModule,
     OrgTaxComponentsModule,
     OrgTaxGroupsModule,

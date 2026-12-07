@@ -33,7 +33,7 @@ export class OrdersRootController {
     @RpcLeCurrencyCode() currencyCode: string,
   ): Promise<OrderDto> {
     this.logger.log(`orders.updateStatus — id: ${dto.id}, status: ${dto.status}`);
-    return this.stockService.updateStatus(dto.id, dto.status, dto.damagedPicks, currencyCode);
+    return this.stockService.updateStatus(dto.id, dto.status, dto.damagedPicks, currencyCode, dto.materialReturns);
   }
 
   @MessagePattern({ cmd: 'site.orders.updateShipmentStatus' })
@@ -48,6 +48,7 @@ export class OrdersRootController {
       dto.damagedPicks,
       currencyCode,
       dto.shippingLocationId,
+      dto.materialReturns,
     );
   }
 

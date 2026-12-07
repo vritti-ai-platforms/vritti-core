@@ -15,16 +15,7 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useBarcodeScanner, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { formatHotkey, KbdGroup } from '@vritti/quantum-ui/Kbd';
 import { ScanBarcodeButton } from '@vritti/quantum-ui/ScanBarcodeButton';
-import {
-  ArrowLeftRight,
-  CircleCheck,
-  Keyboard,
-  PackageCheck,
-  PackagePlus,
-  ScanBarcode,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
+import { ArrowLeftRight, CircleCheck, Keyboard, PackageCheck, ScanBarcode, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
@@ -43,7 +34,6 @@ import {
   orderPickLocations,
   orderPickProgress,
 } from '@/schemas/orders';
-import { AddOrderPackagingDialog } from '../forms/AddOrderPackagingDialog';
 import { ChangeOrderPickDialog } from '../forms/ChangeOrderPickDialog';
 import { VerifyOrderPickDialog } from '../forms/VerifyOrderPickDialog';
 
@@ -98,7 +88,6 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
   // The pick being moved to other stock
   const [changing, setChanging] = useState<PickRow | null>(null);
   const serialDialog = useDialog();
-  const packagingDialog = useDialog();
   // A pick can move, and be verified, only while it is being packed: on this step, with its stock still on the shelf
   const canChange = editable;
 
@@ -347,13 +336,6 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
         description="Type the serial number printed on the unit you picked. It must be one set aside for this order."
         content={(close) => <VerifyOrderPickDialog orderId={order.id} onSuccess={close} onCancel={close} />}
       />
-      <Dialog
-        handle={packagingDialog}
-        icon={PackagePlus}
-        title="Add Packaging"
-        description="Choose the packaging material this order goes out in. Its stock is held for the order and leaves with it."
-        content={(close) => <AddOrderPackagingDialog orderId={order.id} onSuccess={close} onCancel={close} />}
-      />
       {scanner.isActive && (
         <Alert
           variant="info"
@@ -385,16 +367,6 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
               )}
               {/* Disabled rather than hidden on a step the order has left, where the stock is no longer on the shelf */}
               <ScanBarcodeButton scanner={scanner} disabled={!canChange || progress.verified === progress.total} />
-              <Button
-                size="sm"
-                variant="outline"
-                startAdornment={<PackagePlus className="size-4" />}
-                permission={SITE_ORDERS.edit}
-                disabled={!canChange}
-                onClick={packagingDialog.open}
-              >
-                Add Packaging
-              </Button>
               {actions}
             </div>
           ),

@@ -35,6 +35,7 @@ import { CostCategoriesGatewayService } from './org-api/cost-categories/services
 import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
+import { PackagingTypesGatewayService } from './org-api/packaging-types/services/packaging-types-gateway.service';
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
@@ -118,6 +119,7 @@ const services = [
   OrgSuppliersGatewayService,
   PurchasingGroupsGatewayService,
   StorageTypesGatewayService,
+  PackagingTypesGatewayService,
   TaxClassesGatewayService,
   TaxComponentsGatewayService,
   TaxJurisdictionsGatewayService,

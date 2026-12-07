@@ -69,6 +69,10 @@
       "types": "./dist/locations.d.ts",
       "default": "./dist/locations.js"
     },
+    "./packaging-types": {
+      "types": "./dist/packaging-types.d.ts",
+      "default": "./dist/packaging-types.js"
+    },
     "./storage-types": {
       "types": "./dist/storage-types.d.ts",
       "default": "./dist/storage-types.js"

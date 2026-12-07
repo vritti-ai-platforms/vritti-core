@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, inArray, isNotNull, isNull } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
+import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItemSerials,
   inventoryItems,
+  LocationRoleValues,
   locations,
   type NewOrderItem,
   type NewOrderItemQuantAllocation,
+  type Order,
   type OrderItem,
   type OrderItemQuantAllocation,
   offerings,
@@ -25,16 +28,20 @@ import {
 // One allocation of an order as the packer reads it: what to pick, how much, and where it is stored
 export interface PickAllocationRow {
   id: string;
-  // Empty for packaging material, which belongs to the order as a whole
   orderItemId: string | null;
+  orderPackageInventoryItemId: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
   inventoryItemSku: string | null;
   uomSymbol: string | null;
   quantId: string;
   quantity: number;
+  locationId: string;
   locationName: string | null;
   locationPath: string | null;
+  locationSortOrder: number | null;
+  zoneName: string | null;
+  zoneSortOrder: number | null;
   lotNumber: string | null;
   expiryDate: string | null;
   serialId: string | null;
@@ -59,6 +66,12 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     const counts = await this.findById<OrderCounts>(id, { select: this.counts() });
     if (!counts) throw new NotFoundException('Order not found.');
     return counts;
+  }
+
+  // Returns one order locked for the caller's transaction
+  async findByIdForUpdate(id: string): Promise<Order | undefined> {
+    const rows = await this.db.select().from(orders).where(eq(orders.id, id)).for('update');
+    return rows[0];
   }
 
   // Returns all line items for an order
@@ -141,6 +154,17 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return rows[0];
   }
 
+  // Returns the locked stock issued for package material, latest first so giving some back returns what left last
+  async findMaterialAllocationsForUpdate(materialIds: string[]): Promise<OrderItemQuantAllocation[]> {
+    if (materialIds.length === 0) return [];
+    return this.db
+      .select()
+      .from(orderItemQuantAllocations)
+      .where(inArray(orderItemQuantAllocations.orderPackageInventoryItemId, materialIds))
+      .orderBy(desc(orderItemQuantAllocations.createdAt), desc(orderItemQuantAllocations.id))
+      .for('update');
+  }
+
   // Points an allocation at another quant, and another unit for a serial-tracked item. The new stock has not been
   // checked, so the allocation is no longer verified
   async moveQuantAllocation(id: string, quantId: string, serialId: string | null): Promise<void> {
@@ -166,24 +190,40 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     await this.db.delete(orderItemQuantAllocations).where(inArray(orderItemQuantAllocations.id, ids));
   }
 
-  async deleteQuantAllocations(orderId: string): Promise<void> {
-    await this.db.delete(orderItemQuantAllocations).where(eq(orderItemQuantAllocations.orderId, orderId));
-  }
-
-  // The order's allocations with the item, location and lot of each, in the order they were set aside
+  // The order's allocations with the item, location, zone and lot of each, in the order they were set aside
   async findPickAllocations(orderId: string): Promise<PickAllocationRow[]> {
+    // The deepest zone on the location's path, itself when it is one
+    const zone = alias(locations, 'zone');
+    const candidate = alias(locations, 'zone_candidate');
+    const nearestZoneId = this.db
+      .select({ id: candidate.id })
+      .from(candidate)
+      .where(
+        and(
+          eq(candidate.siteId, locations.siteId),
+          eq(candidate.locationRole, LocationRoleValues.ZONE),
+          sql`${candidate.path} @> ${locations.path}`,
+        ),
+      )
+      .orderBy(sql`commerce.nlevel(${candidate.path}) desc`)
+      .limit(1);
     return this.db
       .select({
         id: orderItemQuantAllocations.id,
         orderItemId: orderItemQuantAllocations.orderItemId,
+        orderPackageInventoryItemId: orderItemQuantAllocations.orderPackageInventoryItemId,
         inventoryItemId: orderItemQuantAllocations.inventoryItemId,
         inventoryItemName: inventoryItems.name,
         inventoryItemSku: inventoryItems.sku,
         uomSymbol: uom.symbol,
         quantId: orderItemQuantAllocations.quantId,
         quantity: orderItemQuantAllocations.quantity,
+        locationId: inventoryItemQuants.locationId,
         locationName: locations.name,
         locationPath: locations.pathBreadcrumb,
+        locationSortOrder: locations.sortOrder,
+        zoneName: zone.name,
+        zoneSortOrder: zone.sortOrder,
         lotNumber: inventoryItemLots.lotNumber,
         expiryDate: inventoryItemLots.expiryDate,
         serialId: orderItemQuantAllocations.serialId,
@@ -197,6 +237,7 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
       .leftJoin(uom, eq(inventoryItems.uomId, uom.id))
       .innerJoin(inventoryItemQuants, eq(orderItemQuantAllocations.quantId, inventoryItemQuants.id))
       .leftJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
+      .leftJoin(zone, eq(zone.id, sql`(${nearestZoneId})`))
       .leftJoin(inventoryItemLots, eq(inventoryItemQuants.lotId, inventoryItemLots.id))
       .leftJoin(inventoryItemSerials, eq(orderItemQuantAllocations.serialId, inventoryItemSerials.id))
       .where(eq(orderItemQuantAllocations.orderId, orderId))

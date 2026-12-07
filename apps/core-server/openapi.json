@@ -27843,6 +27843,129 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/packages": {
+      "post": {
+        "description": "From a packaging type the package takes its size and takes each of its materials out of stock; without one it starts empty, for an item that goes in its own packaging.",
+        "operationId": "OrdersGatewayController_createPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Package created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOrderPackageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the packaging type is inactive."
+          },
+          "404": {
+            "description": "Order or packaging type not found."
+          },
+          "409": {
+            "description": "Not enough stock of one of the packaging type’s materials."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a package for an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/materials": {
+      "post": {
+        "description": "Takes a packaging item out of stock into an open package, adding to the material already there.",
+        "operationId": "OrdersGatewayController_addPackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOrderPackageMaterialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Material added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOrderPackageMaterialResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, the package is sealed, or the item is not packaging."
+          },
+          "404": {
+            "description": "Order or package not found."
+          },
+          "409": {
+            "description": "Not enough stock of the item."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add packaging material to a package",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/status": {
       "post": {
         "operationId": "OrdersGatewayController_updateStatus",
@@ -27914,6 +28037,160 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/{materialId}": {
+      "patch": {
+        "description": "More takes more out of stock; less puts the difference back at the given storage location, or writes it off as wasted when the location is null.",
+        "operationId": "OrdersGatewayController_updatePackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "materialId",
+            "required": true,
+            "in": "path",
+            "description": "Package material ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderPackageMaterialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Material quantity updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, the package is sealed, or the location is missing or not a storage location at the site."
+          },
+          "404": {
+            "description": "Order, package or material not found."
+          },
+          "409": {
+            "description": "Not enough stock of the item."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change how much material a package uses",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      },
+      "delete": {
+        "description": "All of it goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
+        "operationId": "OrdersGatewayController_removePackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "materialId",
+            "required": true,
+            "in": "path",
+            "description": "Package material ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "restockLocationId",
+            "required": false,
+            "in": "query",
+            "description": "Storage location at the order’s site the material goes back to. Send this or wasted=true",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "wasted",
+            "required": false,
+            "in": "query",
+            "description": "Writes the material off as wasted instead of restocking it. Send this or restockLocationId",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of restockLocationId and wasted were sent, the order is not being packed, the package is sealed, or the location is not a storage location at the site."
+          },
+          "404": {
+            "description": "Order, package or material not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove packaging material from a package",
         "tags": [
           "Commerce - Orders"
         ]
@@ -28174,6 +28451,122 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/seal": {
+      "post": {
+        "description": "Records its weight and size. The package must hold at least one item; one of a packaging type needs all three sizes, one in its own packaging all three or none.",
+        "operationId": "OrdersGatewayController_sealPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SealOrderPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Package sealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the package cannot be sealed as given."
+          },
+          "404": {
+            "description": "Order or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Seal a package of an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/reopen": {
+      "post": {
+        "description": "Its weight and size are kept.",
+        "operationId": "OrdersGatewayController_reopenPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Package reopened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the package is not sealed."
+          },
+          "404": {
+            "description": "Order or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reopen a sealed package of an order",
         "tags": [
           "Commerce - Orders"
         ]
@@ -28530,6 +28923,140 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}": {
+      "delete": {
+        "description": "Only an open package holding no items. Its material goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
+        "operationId": "OrdersGatewayController_deletePackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "restockLocationId",
+            "required": false,
+            "in": "query",
+            "description": "Storage location at the order’s site the material goes back to. Send this or wasted=true",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "wasted",
+            "required": false,
+            "in": "query",
+            "description": "Writes the material off as wasted instead of restocking it. Send this or restockLocationId",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Package deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of restockLocationId and wasted were sent, the order is not being packed, the package is sealed or holds items, or the location is not a storage location at the site."
+          },
+          "404": {
+            "description": "Order or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a package of an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/items/{packageItemId}": {
+      "delete": {
+        "description": "The pick it came from is no longer verified.",
+        "operationId": "OrdersGatewayController_unpackItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageItemId",
+            "required": true,
+            "in": "path",
+            "description": "Package item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item taken out of the package.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the package is sealed."
+          },
+          "404": {
+            "description": "Order, package or package item not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take packed stock out of a package",
         "tags": [
           "Commerce - Orders"
         ]
@@ -41297,6 +41824,379 @@
         ]
       }
     },
+    "/commerce-api/org/packaging-types": {
+      "post": {
+        "description": "A template for one package: its outside size in centimetres and the Packaging inventory items it uses. It holds no stock.",
+        "operationId": "PackagingTypesGatewayController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackagingTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Packaging type created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedPackagingTypeResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed code, a non-positive dimension or more than 3 decimals."
+          },
+          "409": {
+            "description": "Another packaging type of the organization has the code or the name."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      }
+    },
+    "/commerce-api/org/packaging-types/{id}/items": {
+      "post": {
+        "description": "The item must be an inventory item of type Packaging that is not serial-tracked. Quantity is in its stock unit.",
+        "operationId": "PackagingTypesGatewayController_addItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPackagingTypeItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Item added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedPackagingTypeItemResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The item is not a Packaging item, is serial-tracked, or the quantity is not positive."
+          },
+          "404": {
+            "description": "Packaging type or inventory item not found."
+          },
+          "409": {
+            "description": "The item is already on the packaging type."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an item to a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      }
+    },
+    "/commerce-api/org/packaging-types/{id}": {
+      "patch": {
+        "description": "Only the fields sent change.",
+        "operationId": "PackagingTypesGatewayController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackagingTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Packaging type updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed code, a non-positive dimension or more than 3 decimals."
+          },
+          "404": {
+            "description": "Packaging type not found."
+          },
+          "409": {
+            "description": "Another packaging type of the organization has the code or the name."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      },
+      "get": {
+        "description": "The packaging type with the items it uses.",
+        "operationId": "PackagingTypesGatewayController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagingTypeResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Packaging type not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      },
+      "delete": {
+        "description": "Its items are removed with it.",
+        "operationId": "PackagingTypesGatewayController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Packaging type deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Packaging type not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      }
+    },
+    "/commerce-api/org/packaging-types/{id}/items/{itemId}": {
+      "patch": {
+        "operationId": "PackagingTypesGatewayController_updateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackagingTypeItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Item quantity updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A non-positive quantity or more than 3 decimals."
+          },
+          "404": {
+            "description": "Packaging type item not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the quantity of a packaging type item",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      },
+      "delete": {
+        "operationId": "PackagingTypesGatewayController_removeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Packaging type item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Packaging type item not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an item from a packaging type",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      }
+    },
+    "/commerce-api/org/packaging-types/table": {
+      "get": {
+        "description": "Every packaging type of the organization, active and inactive, with how many items one package uses. Items themselves are not loaded. Paging, sorting and filters come from the saved table state. Dimensions are in centimetres.",
+        "operationId": "PackagingTypesGatewayController_findForTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagingTypeTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Packaging types table",
+        "tags": [
+          "Commerce - Packaging Types"
+        ]
+      }
+    },
     "/commerce-api/org/tax-classes": {
       "post": {
         "operationId": "TaxClassesGatewayController_create",
@@ -49338,6 +50238,167 @@
           }
         ],
         "summary": "Get storage type select options",
+        "tags": [
+          "Commerce - Select"
+        ]
+      }
+    },
+    "/commerce-api/select-api/packaging-types": {
+      "get": {
+        "description": "Returns paginated active packaging type options of the organization for the select component: value id, label name, description code.",
+        "operationId": "SelectApiController_selectPackagingTypes",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term to filter by name",
+            "schema": {
+              "example": "united",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of results",
+            "schema": {
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "withTotalCount",
+            "required": false,
+            "in": "query",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to skip",
+            "schema": {
+              "default": 0,
+              "example": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "values",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to fetch specific options",
+            "schema": {
+              "example": "1,2,3",
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to exclude",
+            "schema": {
+              "example": "5,10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "valueKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "schema": {
+              "example": "id",
+              "type": "string"
+            }
+          },
+          {
+            "name": "labelKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "descriptionKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option description",
+            "schema": {
+              "example": "description",
+              "type": "string"
+            }
+          },
+          {
+            "name": "additionalKeys",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "schema": {
+              "example": "locationName,availableQuantity",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupIdKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the grouping the select allows",
+            "schema": {
+              "example": "regionId",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderByKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "schema": {
+              "example": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Packaging type select options retrieved successfully."
+          },
+          "401": {
+            "description": "Unauthorized."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get packaging type select options",
         "tags": [
           "Commerce - Select"
         ]
@@ -73019,6 +74080,64 @@
           "items"
         ]
       },
+      "CreateOrderPackageDto": {
+        "type": "object",
+        "properties": {
+          "packagingTypeId": {
+            "type": "string",
+            "description": "The packaging type the package is made from: its size is copied and its material held. Left out or null for an item that goes in its own packaging",
+            "nullable": true
+          }
+        }
+      },
+      "CreatedOrderPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new package"
+          },
+          "label": {
+            "type": "string",
+            "description": "The order number and the sequence",
+            "example": "SO-0042-1"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AddOrderPackageMaterialDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The packaging material to put in the package: an inventory item of type Packaging"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it, in the item’s stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "CreatedOrderPackageMaterialResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The package's material row"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "DamagedOrderPickDto": {
         "type": "object",
         "properties": {
@@ -73034,6 +74153,24 @@
         },
         "required": [
           "allocationId"
+        ]
+      },
+      "MaterialReturnDto": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "description": "The package material being returned"
+          },
+          "restockLocationId": {
+            "type": "string",
+            "description": "Storage location at the order’s site the material goes back to; null writes it off as wasted",
+            "nullable": true
+          }
+        },
+        "required": [
+          "materialId",
+          "restockLocationId"
         ]
       },
       "UpdateOrderStatusDto": {
@@ -73061,6 +74198,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DamagedOrderPickDto"
+            }
+          },
+          "materialReturns": {
+            "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialReturnDto"
             }
           }
         },
@@ -73098,10 +74242,35 @@
           "shippingLocationId": {
             "type": "string",
             "description": "The shipping location the packed order waits in for its courier. Needed when the status moves to PICKUP_PENDING"
+          },
+          "materialReturns": {
+            "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialReturnDto"
+            }
           }
         },
         "required": [
           "shipmentStatus"
+        ]
+      },
+      "UpdateOrderPackageMaterialDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "How much of the material the package uses now, in the item’s stock unit",
+            "example": 2
+          },
+          "restockLocationId": {
+            "type": "string",
+            "description": "Storage location at the order’s site the freed material goes back to when the quantity goes down; null writes it off as wasted",
+            "nullable": true
+          }
+        },
+        "required": [
+          "quantity"
         ]
       },
       "HoldOrderDto": {
@@ -73153,6 +74322,15 @@
           "allocationId": {
             "type": "string",
             "description": "The pick to mark verified without a code. Refused for a unit tracked by serial number"
+          },
+          "packageId": {
+            "type": "string",
+            "description": "The open package to pack the verified stock into. Left out, the pick is verified whole without a package, as before packages"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "With a package: how much to pack, in the item’s stock unit, up to what is still unpacked. Left out, one line unit’s worth is packed (one for a serial-tracked unit)",
+            "example": 1
           }
         }
       },
@@ -73172,6 +74350,34 @@
         "required": [
           "inventoryItemId",
           "quantity"
+        ]
+      },
+      "SealOrderPackageDto": {
+        "type": "object",
+        "properties": {
+          "weightGrams": {
+            "type": "number",
+            "description": "What the packed package weighs, in whole grams",
+            "example": 850
+          },
+          "length": {
+            "type": "number",
+            "description": "Length in centimetres (cm), up to 3 decimals. Required with width and height for a package of a packaging type; all three or none for an item in its own packaging",
+            "example": 30
+          },
+          "width": {
+            "type": "number",
+            "description": "Width in centimetres (cm), up to 3 decimals",
+            "example": 20
+          },
+          "height": {
+            "type": "number",
+            "description": "Height in centimetres (cm), up to 3 decimals",
+            "example": 10
+          }
+        },
+        "required": [
+          "weightGrams"
         ]
       },
       "CreateOrderShipmentDto": {
@@ -83211,6 +84417,281 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StorageTypeResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "CreatePackagingTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code within the organization",
+            "example": "box-small"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique within the organization",
+            "example": "Small box"
+          },
+          "length": {
+            "type": "number",
+            "description": "Length in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 30
+          },
+          "width": {
+            "type": "number",
+            "description": "Width in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 20
+          },
+          "height": {
+            "type": "number",
+            "description": "Height in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 10
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the packaging type can be chosen for new packages",
+            "default": true
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "length",
+          "width",
+          "height"
+        ]
+      },
+      "CreatedPackagingTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new packaging type"
+          },
+          "code": {
+            "type": "string",
+            "example": "small-carton"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ]
+      },
+      "AddPackagingTypeItemDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "An inventory item of type Packaging that is not serial-tracked"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it one package uses, in the item’s stock unit, greater than 0 with up to 3 decimals",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "CreatedPackagingTypeItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The packaging type's new item row"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "UpdatePackagingTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code within the organization",
+            "example": "box-small"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique within the organization",
+            "example": "Small box"
+          },
+          "length": {
+            "type": "number",
+            "description": "Length in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 30
+          },
+          "width": {
+            "type": "number",
+            "description": "Width in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 20
+          },
+          "height": {
+            "type": "number",
+            "description": "Height in centimetres (cm), greater than 0 with up to 3 decimals",
+            "example": 10
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the packaging type can be chosen for new packages",
+            "default": true
+          }
+        }
+      },
+      "UpdatePackagingTypeItemDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "How much of the item one package uses, in its stock unit, greater than 0 with up to 3 decimals",
+            "example": 2
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "PackagingTypeItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Packaging type item ID"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item one package of this type uses"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Inventory item name",
+            "example": "Corrugated box 30x20x10"
+          },
+          "inventoryItemSku": {
+            "type": "string",
+            "description": "Inventory item SKU",
+            "example": "PKG-BOX-S"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Symbol of the item’s stock unit; null when it has none",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of the item one package uses, in its stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "id",
+          "inventoryItemId",
+          "inventoryItemName",
+          "inventoryItemSku",
+          "uomSymbol",
+          "quantity"
+        ]
+      },
+      "PackagingTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Packaging type ID"
+          },
+          "code": {
+            "type": "string",
+            "description": "Unique code within the organization",
+            "example": "box-small"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Small box"
+          },
+          "length": {
+            "type": "number",
+            "description": "Length in centimetres (cm)",
+            "example": 30
+          },
+          "width": {
+            "type": "number",
+            "description": "Width in centimetres (cm)",
+            "example": 20
+          },
+          "height": {
+            "type": "number",
+            "description": "Height in centimetres (cm)",
+            "example": 10
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the packaging type can be chosen for new packages"
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "Number of items one package of this type uses"
+          },
+          "items": {
+            "description": "Items one package of this type uses; empty in the table, where they are not loaded",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackagingTypeItemResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the packaging type was created"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the packaging type was last updated"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "length",
+          "width",
+          "height",
+          "isActive",
+          "itemCount",
+          "items",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PackagingTypeTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackagingTypeResponseDto"
             }
           },
           "count": {

@@ -1,11 +1,11 @@
 import type { UseMutationOptions } from '@tanstack/react-query';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AxiosError } from 'axios';
-import type { OrderData, OrderShipmentStatus } from '@/schemas/orders';
+import type { MaterialReturn, OrderData, OrderShipmentStatus } from '@/schemas/orders';
 import { updateOrderShipmentStatus } from '@/services/site/orders.service';
 import { ORDER_KEY, ORDERS_TABLE_KEY } from './keys';
 
-type Variables = { id: string; shipmentStatus: OrderShipmentStatus };
+type Variables = { id: string; shipmentStatus: OrderShipmentStatus; materialReturns?: MaterialReturn[] };
 
 export function useUpdateOrderShipmentStatus(
   options?: Omit<UseMutationOptions<OrderData, AxiosError, Variables>, 'mutationFn'>,

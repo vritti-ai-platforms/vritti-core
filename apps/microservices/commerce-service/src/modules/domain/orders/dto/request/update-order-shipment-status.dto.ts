@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsIn, IsNotEmpty, IsOptional, IsUUID, ValidateNested } from 'class-validator';
+import { ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { type OrderShipmentStatus, orderShipmentStatusEnum } from '@/db/schema';
 import { DamagedOrderPickDto } from './damaged-order-pick.dto';
+import { OrderMaterialReturnDto } from './order-material-return.dto';
 
 export class UpdateOrderShipmentStatusDto {
   @IsUUID('7')
@@ -22,4 +23,12 @@ export class UpdateOrderShipmentStatusDto {
   @IsOptional()
   @IsUUID('7')
   shippingLocationId?: string;
+
+  // Where each package material goes if this change cancels the order; unlisted material goes back to its quant
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique((entry: OrderMaterialReturnDto) => entry.materialId)
+  @ValidateNested({ each: true })
+  @Type(() => OrderMaterialReturnDto)
+  materialReturns?: OrderMaterialReturnDto[];
 }

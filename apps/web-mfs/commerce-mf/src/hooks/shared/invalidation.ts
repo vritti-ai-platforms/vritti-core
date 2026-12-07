@@ -21,6 +21,7 @@ import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
 import { DIMENSION_TEMPLATES_KEY as ORG_DIMENSION_TEMPLATES_KEY } from '@/hooks/organization/dimension-templates/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
+import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
 import { PARTY_TAX_REGISTRATIONS_KEY } from '@/hooks/organization/party-tax-registrations/keys';
 import { PAYMENT_TERMS_KEY } from '@/hooks/organization/payment-terms/keys';
 import { PEOPLE_KEY } from '@/hooks/organization/people/keys';
@@ -102,8 +103,14 @@ export const Tables = {
   offeringVariantValues: 'offeringVariantValues',
   offeringVariants: 'offeringVariants',
   offerings: 'offerings',
+  orderItemQuantAllocations: 'orderItemQuantAllocations',
   orderItems: 'orderItems',
+  orderPackageInventoryItems: 'orderPackageInventoryItems',
+  orderPackageItems: 'orderPackageItems',
+  orderPackages: 'orderPackages',
   orders: 'orders',
+  packagingTypeItems: 'packagingTypeItems',
+  packagingTypes: 'packagingTypes',
   parties: 'parties',
   partyAddresses: 'partyAddresses',
   partyBankAccounts: 'partyBankAccounts',
@@ -191,6 +198,7 @@ const PICKERS = {
   posTerminalLocations: selectResolveKey('commerce-api/site/pos-terminals/locations/select'),
   offeringVariants: selectResolveKey('commerce-api/select-api/offering-variants'),
   offerings: selectResolveKey('commerce-api/select-api/offerings'),
+  packagingTypes: selectResolveKey('commerce-api/select-api/packaging-types'),
   paymentTerms: selectResolveKey('commerce-api/select-api/payment-terms'),
   purchaseOrderItems: selectResolveKey('commerce-api/select-api/purchase-order-items'),
   purchaseOrders: selectResolveKey('commerce-api/select-api/purchase-orders'),
@@ -516,6 +524,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_OFFERINGS_KEY,
     SITE_OFFERINGS_KEY,
     CATEGORIES_KEY,
+    PACKAGING_TYPES_KEY,
     UOM_KEY,
     UOM_DIMENSIONS_KEY,
     PICKERS.deliverablePurchaseOrderItems,
@@ -585,8 +594,14 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.offeringVariants,
     PICKERS.offerings,
   ],
+  [Tables.orderItemQuantAllocations]: [ORDERS_KEY],
   [Tables.orderItems]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY, ORDERS_KEY],
+  [Tables.orderPackageInventoryItems]: [ORDERS_KEY],
+  [Tables.orderPackageItems]: [ORDERS_KEY],
+  [Tables.orderPackages]: [ORDERS_KEY],
   [Tables.orders]: [ORDERS_KEY],
+  [Tables.packagingTypeItems]: [PACKAGING_TYPES_KEY],
+  [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, ORDERS_KEY],
   [Tables.parties]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -962,6 +977,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_CATALOG_CHANNELS_KEY,
     SITE_CATALOG_CHANNELS_KEY,
     CATEGORIES_KEY,
+    PACKAGING_TYPES_KEY,
     UOM_KEY,
     UOM_DIMENSIONS_KEY,
     PICKERS.deliverablePurchaseOrderItems,

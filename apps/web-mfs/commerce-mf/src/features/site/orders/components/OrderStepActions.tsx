@@ -1,11 +1,18 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { PackageCheck } from 'lucide-react';
 import type React from 'react';
 import { useOrderPickList, useUpdateOrderShipmentStatus, useUpdateOrderStatus } from '@/hooks/site/orders';
-import { type OrderAction, type OrderData, orderPickProgress, unverifiedOrderPicks } from '@/schemas/orders';
+import {
+  type OrderAction,
+  type OrderData,
+  orderPackingProgress,
+  orderPickProgress,
+  unpackedOrderPicks,
+  unverifiedOrderPicks,
+} from '@/schemas/orders';
 import { CompleteOrderPackingDialog } from '../forms/CompleteOrderPackingDialog';
 import { ORDER_STEP_ACTIONS, type OrderActionConfig } from './order-flow';
 
@@ -24,6 +31,7 @@ interface OrderStepActionsProps {
 // confirmed, then moves the order status or the shipment status — the other follows on the server
 export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only, disabled = false }) => {
   const confirm = useConfirm();
+  const fmt = useFormatters();
   const statusMutation = useUpdateOrderStatus();
   const deliveryMutation = useUpdateOrderShipmentStatus();
   const isPending = statusMutation.isPending || deliveryMutation.isPending;
@@ -33,11 +41,17 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
   const pickListQuery = useOrderPickList(takesStock ? order.id : null);
   const shortLines = (pickListQuery.data?.lines ?? []).filter((line) => line.allocatedQuantity < line.quantity);
 
-  // Only verified picks leave the shelf, so packing can end once one is verified; the rest stays behind
-  const progress = orderPickProgress(pickListQuery.data?.lines ?? []);
-  const unverified = unverifiedOrderPicks(pickListQuery.data?.lines ?? []);
+  // Only verified picks leave the shelf, so packing can end once one is verified; the rest stays behind. An order packed
+  // into packages sends what its packages hold, so there a pick counts by how much of it is packed
+  const lines = pickListQuery.data?.lines ?? [];
+  const packages = pickListQuery.data?.packages ?? [];
+  const packaged = packages.length > 0;
+  const openPackages = packages.filter((pkg) => !pkg.sealedAt);
+  const progress = orderPickProgress(lines);
+  const packing = orderPackingProgress(lines);
+  const unverified = packaged ? unpackedOrderPicks(lines) : unverifiedOrderPicks(lines);
   const packingDialog = useDialog();
-  const isUnverified = progress.total > 0 && progress.verified === 0;
+  const isUnverified = packaged ? packing.packed === 0 : progress.total > 0 && progress.verified === 0;
 
   // What the confirmation says: the lines stock does not cover, so staff know the order goes out partially fulfilled
   const describe = (action: OrderAction, config: OrderActionConfig) => {
@@ -62,8 +76,8 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
 
   const run = async (action: OrderAction, config: OrderActionConfig, label: string) => {
     // A shipped order names where it waits for its courier, and picks left unverified do not go out, so staff say
-    // what becomes of each before packing ends
-    if (action === stockAction && (unverified.length > 0 || order.shipmentStatus !== null)) {
+    // what becomes of each before packing ends; an order with packages also checks every package is sealed
+    if (action === stockAction && (packaged || unverified.length > 0 || order.shipmentStatus !== null)) {
       packingDialog.open();
       return;
     }
@@ -93,12 +107,23 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
         icon={PackageCheck}
         title="Complete Packing"
         description={
-          unverified.length === 0
-            ? 'All picks are verified. The packed stock stays in stock, held for the order, until the order is handed over.'
-            : `${progress.verified} of ${progress.total} picks are verified. The picks below do not go out, and the order becomes partially fulfilled. Each goes back to stock unless you mark it damaged.`
+          packaged
+            ? unverified.length === 0
+              ? 'Everything is in a package. The packed stock stays in stock, held for the order, until the order is handed over.'
+              : `${fmt.number(packing.packed).primary} of ${fmt.number(packing.total).primary} is in a package. What is not packed below does not go out, and the order becomes partially fulfilled. Each goes back to stock unless you mark it damaged.`
+            : unverified.length === 0
+              ? 'All picks are verified. The packed stock stays in stock, held for the order, until the order is handed over.'
+              : `${progress.verified} of ${progress.total} picks are verified. The picks below do not go out, and the order becomes partially fulfilled. Each goes back to stock unless you mark it damaged.`
         }
         content={(close) => (
-          <CompleteOrderPackingDialog order={order} unverified={unverified} onSuccess={close} onCancel={close} />
+          <CompleteOrderPackingDialog
+            order={order}
+            unverified={unverified}
+            packaged={packaged}
+            openPackages={openPackages}
+            onSuccess={close}
+            onCancel={close}
+          />
         )}
       />
       {actions.map(({ action, config }) => (

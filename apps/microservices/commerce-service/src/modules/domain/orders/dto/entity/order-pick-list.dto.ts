@@ -1,3 +1,5 @@
+import type { OrderPackageDto } from '@domain/order-packages/dto/entity/order-package.dto';
+
 // One free unit of a serial-tracked item
 export class OrderPickSerialDto {
   id: string;
@@ -55,6 +57,10 @@ export class OrderPickDto {
   issuedAt: string | null;
   // When whoever packs checked the picked stock against this pick; null until then
   verifiedAt: string | null;
+  packedQuantity: number;
+  zoneName: string | null;
+  zoneSortOrder: number | null;
+  locationSortOrder: number;
 }
 
 export class OrderPickLineDto {
@@ -79,6 +85,6 @@ export class OrderPackagingDto extends OrderPickDto {
 export class OrderPickListDto {
   orderId: string;
   lines: OrderPickLineDto[];
-  // The packaging material the order goes out in, added by whoever packs
   packaging: OrderPackagingDto[];
+  packages: OrderPackageDto[];
 }

@@ -7,4 +7,10 @@ export const SITE_ORDERS = {
     view: 'site.orders.payments.view',
     refund: 'site.orders.payments.refund',
   },
+  packages: {
+    view: 'site.orders.packages.view',
+    add: 'site.orders.packages.add',
+    edit: 'site.orders.packages.edit',
+    delete: 'site.orders.packages.delete',
+  },
 } as const;
