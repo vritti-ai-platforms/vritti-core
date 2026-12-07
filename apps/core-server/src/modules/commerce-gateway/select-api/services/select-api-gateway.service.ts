@@ -211,6 +211,12 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.storageTypes', query);
   }
 
+  // Returns active packaging type options for select dropdowns
+  selectPackagingTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.packagingTypes');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.packagingTypes', query);
+  }
+
   // Returns tax class options for select dropdowns
   selectTaxClasses(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.taxClasses');

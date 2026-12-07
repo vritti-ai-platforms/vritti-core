@@ -514,6 +514,43 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.checkouts.id,
     }),
     orderItems: r.many.orderItems(),
+    packages: r.many.orderPackages(),
+  },
+  orderPackages: {
+    order: r.one.orders({
+      from: r.orderPackages.orderId,
+      to: r.orders.id,
+    }),
+    packagingType: r.one.packagingTypes({
+      from: r.orderPackages.packagingTypeId,
+      to: r.packagingTypes.id,
+    }),
+    materials: r.many.orderPackageInventoryItems(),
+    items: r.many.orderPackageItems(),
+  },
+  orderPackageInventoryItems: {
+    package: r.one.orderPackages({
+      from: r.orderPackageInventoryItems.orderPackageId,
+      to: r.orderPackages.id,
+    }),
+    inventoryItem: r.one.inventoryItems({
+      from: r.orderPackageInventoryItems.inventoryItemId,
+      to: r.inventoryItems.id,
+    }),
+  },
+  orderPackageItems: {
+    package: r.one.orderPackages({
+      from: r.orderPackageItems.orderPackageId,
+      to: r.orderPackages.id,
+    }),
+    orderItem: r.one.orderItems({
+      from: r.orderPackageItems.orderItemId,
+      to: r.orderItems.id,
+    }),
+    allocation: r.one.orderItemQuantAllocations({
+      from: r.orderPackageItems.allocationId,
+      to: r.orderItemQuantAllocations.id,
+    }),
   },
   checkouts: {
     party: r.one.parties({
@@ -617,6 +654,19 @@ export const relations = defineRelations(schema, (r) => ({
     template: r.one.dimensionTemplates({
       from: r.dimensionTemplateValues.templateId,
       to: r.dimensionTemplates.id,
+    }),
+  },
+  packagingTypes: {
+    items: r.many.packagingTypeItems(),
+  },
+  packagingTypeItems: {
+    packagingType: r.one.packagingTypes({
+      from: r.packagingTypeItems.packagingTypeId,
+      to: r.packagingTypes.id,
+    }),
+    inventoryItem: r.one.inventoryItems({
+      from: r.packagingTypeItems.inventoryItemId,
+      to: r.inventoryItems.id,
     }),
   },
 }));

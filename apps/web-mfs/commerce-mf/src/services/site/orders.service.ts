@@ -1,13 +1,20 @@
 import axios from '@vritti/quantum-ui/axios';
-import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
+  AddOrderPackageMaterialVars,
   ChangeOrderPickPayload,
+  CreatedOrderPackage,
+  CreatedOrderPackageMaterial,
+  CreateOrderPackageVars,
   CreateOrderShipmentPayload,
   DamagedOrderPick,
+  DeleteOrderPackageVars,
+  MaterialReturn,
   OrderAddress,
   OrderCounts,
   OrderData,
   OrderDetail,
+  OrderPackageVars,
   OrderPayment,
   OrderPickList,
   OrderShipment,
@@ -16,6 +23,11 @@ import type {
   OrderShippingEstimates,
   OrderStatus,
   OrdersTableResponse,
+  RemoveOrderPackageMaterialVars,
+  RestockParams,
+  SealOrderPackageVars,
+  UnpackOrderPackageItemVars,
+  UpdateOrderPackageMaterialVars,
   VerifyOrderPickPayload,
 } from '@/schemas/orders';
 
@@ -65,6 +77,7 @@ export function updateOrderStatus({
   id: string;
   status: OrderStatus;
   damagedPicks?: DamagedOrderPick[];
+  materialReturns?: MaterialReturn[];
 }): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`commerce-api/site/orders/${id}/status`, payload).then((r) => r.data);
 }
@@ -78,6 +91,7 @@ export function updateOrderShipmentStatus({
   shipmentStatus: OrderShipmentStatus;
   damagedPicks?: DamagedOrderPick[];
   shippingLocationId?: string;
+  materialReturns?: MaterialReturn[];
 }): Promise<OrderData> {
   return axios.post<OrderData>(`commerce-api/site/orders/${id}/shipment-status`, payload).then((r) => r.data);
 }
@@ -164,6 +178,92 @@ export function removeOrderPackaging({
     .then((r) => r.data);
 }
 
+// Opens a new package for the order, from a packaging type or in the item's own packaging
+export function createOrderPackage({
+  id,
+  ...payload
+}: CreateOrderPackageVars): Promise<CreateResponse<CreatedOrderPackage>> {
+  return axios
+    .post<CreateResponse<CreatedOrderPackage>>(`commerce-api/site/orders/${id}/packages`, payload)
+    .then((r) => r.data);
+}
+
+// Deletes an open, empty package; its material goes back to a storage location or is written off as wasted
+export function deleteOrderPackage({
+  id,
+  packageId,
+  restockLocationId,
+}: DeleteOrderPackageVars): Promise<SuccessResponse> {
+  return axios
+    .delete<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}`, {
+      params: restockParams(restockLocationId),
+    })
+    .then((r) => r.data);
+}
+
+// Closes a package with its weight and, where it needs them, its sizes
+export function sealOrderPackage({ id, packageId, ...payload }: SealOrderPackageVars): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/seal`, payload)
+    .then((r) => r.data);
+}
+
+// Opens a sealed package again, keeping its weight and sizes
+export function reopenOrderPackage({ id, packageId }: OrderPackageVars): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/reopen`).then((r) => r.data);
+}
+
+// Adds packaging material to a package, taking it out of stock
+export function addOrderPackageMaterial({
+  id,
+  packageId,
+  ...payload
+}: AddOrderPackageMaterialVars): Promise<CreateResponse<CreatedOrderPackageMaterial>> {
+  return axios
+    .post<CreateResponse<CreatedOrderPackageMaterial>>(
+      `commerce-api/site/orders/${id}/packages/${packageId}/materials`,
+      payload,
+    )
+    .then((r) => r.data);
+}
+
+// Changes how much of one material a package uses; less puts the difference back at a storage location or wastes it
+export function updateOrderPackageMaterial({
+  id,
+  packageId,
+  materialId,
+  ...payload
+}: UpdateOrderPackageMaterialVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/materials/${materialId}`, payload)
+    .then((r) => r.data);
+}
+
+// Takes one material out of a package; it goes back to a storage location or is written off as wasted
+export function removeOrderPackageMaterial({
+  id,
+  packageId,
+  materialId,
+  restockLocationId,
+}: RemoveOrderPackageMaterialVars): Promise<SuccessResponse> {
+  return axios
+    .delete<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/materials/${materialId}`, {
+      params: restockParams(restockLocationId),
+    })
+    .then((r) => r.data);
+}
+
+// Takes packed stock back out of a package; its pick is no longer verified
+export function unpackOrderPackageItem({
+  id,
+  packageId,
+  packageItemId,
+}: UnpackOrderPackageItemVars): Promise<SuccessResponse> {
+  return axios
+    .delete<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/items/${packageItemId}`)
+    .then((r) => r.data);
+}
+
 export function getOrderPayments(id: string): Promise<OrderPayment[]> {
   return axios
     .get<OrderPayment[]>(`commerce-api/site/orders/${id}/payments`, { showSuccessToast: false })
@@ -228,4 +328,9 @@ export function createOrderShipment({
 // Cancels the order's parcel at its courier before pickup
 export function cancelOrderShipment({ id, shipmentId }: { id: string; shipmentId: string }): Promise<OrderShipment> {
   return axios.post<OrderShipment>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/cancel`).then((r) => r.data);
+}
+
+// The restock choice as query params: back to a storage location, or written off as wasted when there is none
+function restockParams(restockLocationId: string | null): RestockParams {
+  return restockLocationId ? { restockLocationId } : { wasted: true };
 }

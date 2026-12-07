@@ -16,6 +16,7 @@ import { InventoryItemSerialsDomainService } from '@domain/inventory-item-serial
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import { OfferingsDomainService } from '@domain/offerings/services/offerings.service';
+import { PackagingTypesDomainService } from '@domain/packaging-types/services/packaging-types.service';
 import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
@@ -100,6 +101,7 @@ export class SelectController {
     private readonly taxClassesService: TaxClassesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly storageTypesService: StorageTypesDomainService,
+    private readonly packagingTypesService: PackagingTypesDomainService,
     private readonly taxComponentsService: TaxComponentsDomainService,
     private readonly taxGroupsService: TaxGroupsDomainService,
     private readonly taxJurisdictionsService: TaxJurisdictionsDomainService,
@@ -373,6 +375,13 @@ export class SelectController {
   async storageTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.storageTypes');
     return this.storageTypesService.findForSelect(query);
+  }
+
+  // Returns paginated active packaging type options for the select component
+  @MessagePattern({ cmd: 'select.packagingTypes' })
+  async packagingTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.packagingTypes');
+    return this.packagingTypesService.findForSelect(query);
   }
 
   @MessagePattern({ cmd: 'select.taxClasses' })

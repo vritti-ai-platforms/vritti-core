@@ -41,6 +41,7 @@ import {
   locations,
   needsOrderingSql,
   type PurchasingGroupNames,
+  packagingTypeItems,
   purchaseItems,
   purchaseOrderItems,
   purchasingGroupNamesSql,
@@ -686,26 +687,18 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     stockAdjustments: number;
     stockTransfers: number;
     purchaseOrderItems: number;
+    packagingTypeItems: number;
   }> {
-    const [adjResult, transferResult, poResult] = await Promise.all([
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(stockAdjustments)
-        .where(eq(stockAdjustments.inventoryItemId, id)),
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(stockTransfers)
-        .where(eq(stockTransfers.inventoryItemId, id)),
-      this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(purchaseOrderItems)
-        .where(eq(purchaseOrderItems.inventoryItemId, id)),
-    ]);
-    return {
-      stockAdjustments: Number(adjResult[0]?.count ?? 0),
-      stockTransfers: Number(transferResult[0]?.count ?? 0),
-      purchaseOrderItems: Number(poResult[0]?.count ?? 0),
-    };
+    const [row] = await this.db
+      .select({
+        stockAdjustments: this.db.$count(stockAdjustments, eq(stockAdjustments.inventoryItemId, id)),
+        stockTransfers: this.db.$count(stockTransfers, eq(stockTransfers.inventoryItemId, id)),
+        purchaseOrderItems: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.inventoryItemId, id)),
+        packagingTypeItems: this.db.$count(packagingTypeItems, eq(packagingTypeItems.inventoryItemId, id)),
+      })
+      .from(inventoryItems)
+      .where(eq(inventoryItems.id, id));
+    return row ?? { stockAdjustments: 0, stockTransfers: 0, purchaseOrderItems: 0, packagingTypeItems: 0 };
   }
 
   // Returns the symbols of the item's units whose conversions would not come exactly to the given primary unit: to 3

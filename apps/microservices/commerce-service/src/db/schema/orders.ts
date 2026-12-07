@@ -1,5 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   decimal,
@@ -28,6 +29,7 @@ import { inventoryItemSerials } from './inventory-item-serials';
 import { inventoryItems } from './inventory-items';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
+import { orderPackageInventoryItems } from './order-packages';
 import { parties } from './parties';
 import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from './workspace-scope';
 
@@ -186,9 +188,16 @@ export const orderItemQuantAllocations = commerceSchema.table(
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     // Set once whoever packs has checked the picked stock against this row; moving the row to other stock empties it
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    orderPackageInventoryItemId: uuid('order_package_inventory_item_id').references(
+      (): AnyPgColumn => orderPackageInventoryItems.id,
+    ),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index('idx_order_item_quant_allocations_order').on(table.orderId), orgIsolationPolicy()],
+  (table) => [
+    index('idx_order_item_quant_allocations_order').on(table.orderId),
+    index('idx_order_item_quant_allocations_package_material').on(table.orderPackageInventoryItemId),
+    orgIsolationPolicy(),
+  ],
 );
 
 export type OrderItemQuantAllocation = typeof orderItemQuantAllocations.$inferSelect;

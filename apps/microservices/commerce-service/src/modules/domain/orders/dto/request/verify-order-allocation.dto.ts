@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
 
 // Verifies one pick of the order: by the code scanned off the stock, or by naming the pick. One of the two is given
 export class VerifyOrderAllocationDto {
@@ -15,4 +15,13 @@ export class VerifyOrderAllocationDto {
   @IsOptional()
   @IsUUID('7')
   allocationId?: string;
+
+  @IsOptional()
+  @IsUUID('7')
+  packageId?: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  quantity?: number;
 }

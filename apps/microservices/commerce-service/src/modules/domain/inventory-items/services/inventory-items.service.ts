@@ -491,6 +491,7 @@ export class InventoryItemsDomainService {
       [refs.stockAdjustments, 'stock adjustment'],
       [refs.stockTransfers, 'stock transfer'],
       [refs.purchaseOrderItems, 'purchase order item'],
+      [refs.packagingTypeItems, 'packaging type'],
     ];
     const parts = refLabels.filter(([n]) => n > 0).map(([n, label]) => `${n} ${pluralize(label, n)}`);
     if (parts.length > 0) {

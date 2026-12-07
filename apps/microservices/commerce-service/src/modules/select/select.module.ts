@@ -12,6 +12,7 @@ import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-it
 import { LocationsDomainModule } from '@domain/locations/locations.module';
 import { OfferingVariantsDomainModule } from '@domain/offering-variants/offering-variants.module';
 import { OfferingsDomainModule } from '@domain/offerings/offerings.module';
+import { PackagingTypesDomainModule } from '@domain/packaging-types/packaging-types.module';
 import { PartiesDomainModule } from '@domain/parties/parties.module';
 import { PartyBankAccountsDomainModule } from '@domain/party-bank-accounts/party-bank-accounts.module';
 import { PartyCommunicationsDomainModule } from '@domain/party-communications/party-communications.module';
@@ -73,6 +74,7 @@ import { PurchasingPickersService } from './services/purchasing-pickers.service'
     SuppliersDomainModule,
     PaymentTermsDomainModule,
     StorageTypesDomainModule,
+    PackagingTypesDomainModule,
     TaxClassesDomainModule,
     TaxComponentsDomainModule,
     TaxGroupsDomainModule,

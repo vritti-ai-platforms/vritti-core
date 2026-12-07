@@ -1,5 +1,9 @@
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
-import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
+import {
+  InventoryItemQuantsDomainRepository,
+  type PickItemRow,
+  type PickQuantRow,
+} from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { LocationsDomainRepository } from '@domain/locations/repositories/locations.repository';
 import { OfferingBomDomainRepository } from '@domain/offering-bom/repositories/offering-bom.repository';
@@ -15,15 +19,17 @@ import {
   InventoryItemLedgerReferenceTypeValues,
   type InventoryItemLedgerType,
   InventoryItemLedgerTypeValues,
+  type InventoryItemQuant,
   InventoryItemTypeValues,
   InventoryTrackingValues,
+  type LocationRole,
   LocationRoleValues,
   type NewOrderItemQuantAllocation,
   type OrderItemQuantAllocation,
   OrderStatusValues,
   SerialStatusValues,
 } from '@/db/schema';
-import { inPickOrder, isSerialTracked, planOrderStock } from '../order-stock-plan';
+import { inPickOrder, isSerialTracked, planOrderStock, type StockTake } from '../order-stock-plan';
 
 // Stock an order held and gave up without sending it
 export interface ReleasedStock {
@@ -34,6 +40,32 @@ export interface ReleasedStock {
   quantity: number;
   serialId: string | null;
 }
+
+export interface OrderPackingState {
+  openSequence: number | undefined;
+  packed: Map<string, number>;
+}
+
+export interface PackOutcome {
+  damaged: ReleasedStock[];
+  trims: { allocationId: string; keep: number }[];
+}
+
+export interface PickToPack {
+  allocationId: string;
+  orderItemId: string;
+  quantity: number;
+  completes: boolean;
+}
+
+export interface MaterialStockPlan {
+  inventoryItemId: string;
+  takes: StockTake[];
+}
+
+export type MaterialRestock = { to: 'origin' } | { to: 'location'; locationId: string } | { to: 'waste' };
+
+const RESTOCK_ROLES: readonly LocationRole[] = [LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE];
 
 // The stock an order sets aside, from the moment it is placed until it leaves the store or is freed. It crosses what
 // was ordered, what each variant is made of and where that stock sits, so it is composed here rather than inside any
@@ -152,7 +184,8 @@ export class OrderAllocationsDomainService {
   // Packs the stock whoever packs has verified, and marks each line packed for as many as that stock covers. A pick
   // left unverified does not go out: its stock is freed, and so is verified stock a line cannot use because another of
   // its components was not verified. The lines that go out short make the order partially fulfilled when it is handed
-  // over. Packaging material goes out with whatever is packed. Given a shipping location, the packed stock moves there
+  // over. Packaging added to the whole order goes out with whatever is packed; package material left stock as it went
+  // into its package, so it is neither moved nor held again here. Given a shipping location, the packed stock moves there
   // to wait for its courier; it stays on hand, held for the order, either way. Refused when nothing was set aside, or
   // nothing verified covers a whole unit. Answers with the unverified picks named as damaged, freed like the rest,
   // for the caller to write off
@@ -160,7 +193,8 @@ export class OrderAllocationsDomainService {
     orderId: string,
     damagedAllocationIds: string[] = [],
     shippingLocationId?: string,
-  ): Promise<ReleasedStock[]> {
+    packages?: OrderPackingState,
+  ): Promise<PackOutcome> {
     return this.database.runInTransaction(async () => {
       const items = await this.ordersRepository.findItemsByOrderId(orderId);
       if (items.every((item) => item.allocatedQuantity === 0)) {
@@ -175,14 +209,28 @@ export class OrderAllocationsDomainService {
       const held = rows.filter((row) => !isGone(row));
       if (held.length === 0) {
         await this.ordersRepository.fulfilAllocatedItems(orderId);
-        return [];
+        return { damaged: [], trims: [] };
+      }
+      if (packages?.openSequence !== undefined) {
+        throw new BadRequestException({
+          label: 'Package Open',
+          detail: `Seal or delete Package ${packages.openSequence} first.`,
+        });
       }
       if (shippingLocationId) await this.requireShippingLocation(shippingLocationId);
+
+      // With packages a row counts as checked for what went into them; without, all of a verified row
+      const inPackages = packages?.packed;
+      const checkedOf = (row: OrderItemQuantAllocation) =>
+        inPackages ? new Decimal(inPackages.get(row.id) ?? 0) : new Decimal(row.verifiedAt ? row.quantity : 0);
+      const isChecked = (row: OrderItemQuantAllocation) =>
+        inPackages ? checkedOf(row).greaterThan(0) : !!row.verifiedAt;
 
       const packed: { row: OrderItemQuantAllocation; quantity: number }[] = [];
       const freedSerialIds: string[] = [];
       const freedRowIds: string[] = [];
       const damaged: ReleasedStock[] = [];
+      const trims: PackOutcome['trims'] = [];
       const free = async (row: OrderItemQuantAllocation, quantity: number) => {
         await this.quantsRepository.adjustReserved(row.quantId, -quantity);
         if (quantity < row.quantity) return;
@@ -197,14 +245,16 @@ export class OrderAllocationsDomainService {
 
         // What one unit of the line takes of each stock item, read back from what was set aside for the line
         const sum = (list: typeof own) => list.reduce((total, row) => total.plus(row.quantity), new Decimal(0));
+        const sumChecked = (list: typeof own) =>
+          list.reduce((total, row) => total.plus(checkedOf(row)), new Decimal(0));
         const components = [...new Set(own.map((row) => row.inventoryItemId))].map((inventoryItemId) => {
           const ofItem = own.filter((row) => row.inventoryItemId === inventoryItemId);
           return {
             inventoryItemId,
             perUnit: sum(ofItem).dividedBy(item.allocatedQuantity),
             gone: sum(ofItem.filter(isGone)),
-            verified: ofItem.filter((row) => !isGone(row) && row.verifiedAt),
-            unverified: ofItem.filter((row) => !isGone(row) && !row.verifiedAt),
+            verified: ofItem.filter((row) => !isGone(row) && isChecked(row)),
+            unverified: ofItem.filter((row) => !isGone(row) && !isChecked(row)),
           };
         });
         // Whole units only: as many as the least-verified component covers
@@ -213,7 +263,7 @@ export class OrderAllocationsDomainService {
             Math.min(
               units,
               component.gone
-                .plus(sum(component.verified))
+                .plus(sumChecked(component.verified))
                 .dividedBy(component.perUnit)
                 .toDecimalPlaces(6)
                 .floor()
@@ -225,13 +275,21 @@ export class OrderAllocationsDomainService {
         for (const component of components) {
           let left = component.perUnit.times(sendable).minus(component.gone).toDecimalPlaces(3);
           for (const row of component.verified) {
-            const take = Decimal.max(0, Decimal.min(left, row.quantity)).toNumber();
+            const checked = checkedOf(row);
+            const take = Decimal.max(0, Decimal.min(left, checked)).toNumber();
             left = left.minus(take);
             if (take > 0) {
               if (take < row.quantity) await this.ordersRepository.setQuantAllocationQuantity(row.id, take);
               packed.push({ row, quantity: take });
             }
             if (take < row.quantity) await free(row, new Decimal(row.quantity).minus(take).toNumber());
+            // A package keeps no more of a row than goes out; a row freed whole takes its package rows with it
+            if (inPackages && take > 0 && checked.greaterThan(take)) trims.push({ allocationId: row.id, keep: take });
+            // Only the part of a row never put in a package can be damaged
+            const unchecked = new Decimal(row.quantity).minus(checked);
+            if (unchecked.greaterThan(0) && damagedAllocationIds.includes(row.id)) {
+              damaged.push({ ...toReleased(row), quantity: unchecked.toNumber() });
+            }
           }
           for (const row of component.unverified) {
             await free(row, row.quantity);
@@ -242,12 +300,21 @@ export class OrderAllocationsDomainService {
       }
 
       if (packed.length === 0) {
-        throw new BadRequestException({
-          label: 'Picks Not Verified',
-          detail: 'Nothing verified covers a whole item of the order yet. Verify the picks that go out first.',
-        });
+        throw new BadRequestException(
+          inPackages
+            ? {
+                label: 'Nothing Packed',
+                detail:
+                  'Nothing in the packages covers a whole item of the order yet. Pack the items that go out first.',
+              }
+            : {
+                label: 'Picks Not Verified',
+                detail: 'Nothing verified covers a whole item of the order yet. Verify the picks that go out first.',
+              },
+        );
       }
-      // Packaging is not checked pick by pick: what was added goes out with the order
+      // Packaging added to the whole order is not checked pick by pick: it goes out with the order. Package material
+      // is issued already, so it is not among the held rows
       packed.push(...held.filter((row) => !row.orderItemId).map((row) => ({ row, quantity: row.quantity })));
 
       const packedAt = new Date();
@@ -268,12 +335,12 @@ export class OrderAllocationsDomainService {
       this.logger.log(
         `Order ${orderId} packed — ${packed.length} pick(s) packed, ${moved.length} moved to shipping, ${freedRowIds.length} unverified freed`,
       );
-      return damaged;
+      return { damaged, trims };
     });
   }
 
   // Takes the order's packed stock out of stock, as the order leaves the store. Safe to repeat: stock already taken
-  // is left alone
+  // is left alone, which includes package material, issued as it went into its package
   async deduct(orderId: string): Promise<void> {
     return this.database.runInTransaction(async () => {
       const rows = await this.ordersRepository.findQuantAllocations(orderId);
@@ -298,10 +365,13 @@ export class OrderAllocationsDomainService {
   }
 
   // Gives up everything set aside for the order: stock held or packed is freed where it sits — packed stock stays in
-  // its shipping location until it is moved back — and stock already taken out goes back into the quant it left
+  // its shipping location until it is moved back — and stock already taken out goes back into the quant it left.
+  // Package material is not touched: the caller returns it first, where each material's choice sends it
   async release(orderId: string): Promise<void> {
     return this.database.runInTransaction(async () => {
-      const rows = await this.ordersRepository.findQuantAllocations(orderId);
+      const rows = (await this.ordersRepository.findQuantAllocations(orderId)).filter(
+        (row) => !row.orderPackageInventoryItemId,
+      );
       const issued = rows.filter((row) => row.issuedAt);
       for (const row of rows) {
         if (!row.issuedAt) {
@@ -319,7 +389,8 @@ export class OrderAllocationsDomainService {
         SerialStatusValues.AVAILABLE,
       );
       await this.writeLedger(orderId, InventoryItemLedgerTypeValues.ORDER_CANCEL, issued, 1);
-      await this.ordersRepository.deleteQuantAllocations(orderId);
+      // Only the rows given up here: material rows left behind keep their package from being deleted
+      await this.ordersRepository.deleteQuantAllocationsByIds(rows.map((row) => row.id));
       await this.ordersRepository.resetItemsStock(orderId);
       if (rows.length > 0) {
         this.logger.log(
@@ -336,6 +407,7 @@ export class OrderAllocationsDomainService {
     orderId: string,
     allocationId: string,
     target: { quantId: string; serialId?: string },
+    packedIn?: number,
   ): Promise<ReleasedStock | undefined> {
     return this.database.runInTransaction(async () => {
       const order = await this.ordersRepository.findById(orderId);
@@ -346,6 +418,12 @@ export class OrderAllocationsDomainService {
         throw new BadRequestException({
           label: 'Already Packed',
           detail: 'This stock is packed, so where it is picked from can no longer change.',
+        });
+      }
+      if (packedIn !== undefined) {
+        throw new BadRequestException({
+          label: 'Packed in a Package',
+          detail: `This stock is in Package ${packedIn}. Take it out of the package before picking it from elsewhere.`,
         });
       }
 
@@ -460,37 +538,13 @@ export class OrderAllocationsDomainService {
         });
       }
 
-      const [pickItem] = await this.quantsRepository.findPickItems([inventoryItemId]);
-      if (!pickItem) throw new NotFoundException('Inventory item not found.');
-      if (pickItem.type !== InventoryItemTypeValues.PACKAGING || isSerialTracked(pickItem.tracking)) {
-        throw new BadRequestException({
-          label: 'Not Packaging',
-          detail: 'Choose an item of type Packaging that is not tracked by serial number.',
-          errors: [{ field: 'inventoryItemId', message: 'Not a packaging item' }],
-        });
-      }
-
-      // Held for this transaction, so two orders cannot take the same packaging
-      const quants = inPickOrder(
-        await this.quantsRepository.findPickQuants([inventoryItemId], true),
-        pickItem.pickStrategy,
-      );
-      let left = new Decimal(quantity);
-      const rows: NewOrderItemQuantAllocation[] = [];
-      for (const quant of quants) {
-        if (left.lessThanOrEqualTo(0)) break;
-        const taken = Decimal.min(left, new Decimal(quant.quantity).minus(quant.reservedQuantity));
-        if (taken.lessThanOrEqualTo(0)) continue;
-        left = left.minus(taken);
-        rows.push({ orderId, inventoryItemId, quantId: quant.quantId, quantity: taken.toNumber() });
-      }
-      if (left.greaterThan(0)) {
-        throw new ConflictException({
-          label: 'Not Enough Stock',
-          detail: `This store has ${new Decimal(quantity).minus(left).toNumber()} free of this packaging item. Lower the quantity or choose another.`,
-          errors: [{ field: 'quantity', message: 'Not enough free stock' }],
-        });
-      }
+      const pickItem = await this.requirePackagingItem(inventoryItemId);
+      const rows: NewOrderItemQuantAllocation[] = (await this.takePackagingStock(pickItem, quantity)).map((take) => ({
+        orderId,
+        inventoryItemId,
+        quantId: take.quantId,
+        quantity: take.quantity,
+      }));
 
       for (const row of rows) await this.quantsRepository.adjustReserved(row.quantId, row.quantity);
       await this.ordersRepository.createQuantAllocations(rows);
@@ -498,11 +552,221 @@ export class OrderAllocationsDomainService {
     });
   }
 
+  // Takes the stock picked for one material row of a package out of stock at once, recording each part as issued from
+  // the quant it left, so a later return knows where it came from
+  async issueMaterialStock(orderId: string, materialId: string, takes: StockTake[]): Promise<void> {
+    for (const take of takes) {
+      await this.quantsService.adjustQuantScoped(take.quantId, {
+        tracking: InventoryTrackingValues.QUANTITY,
+        delta: -take.quantity,
+      });
+    }
+    const issuedAt = new Date();
+    await this.ordersRepository.createQuantAllocations(
+      takes.map((take) => ({
+        orderId,
+        inventoryItemId: take.inventoryItemId,
+        quantId: take.quantId,
+        quantity: take.quantity,
+        orderPackageInventoryItemId: materialId,
+        packedAt: issuedAt,
+        issuedAt,
+      })),
+    );
+    await this.writeLedger(orderId, InventoryItemLedgerTypeValues.ORDER_DEDUCT, takes, -1);
+  }
+
+  // Gives back so much of the stock issued for package material, latest issued first, or all of it when no quantity is
+  // named: into the quant each part left, into a storage location, or nowhere when it was wasted
+  async returnMaterialStock(
+    orderId: string,
+    materialIds: string[],
+    restock: MaterialRestock,
+    quantity?: Decimal,
+  ): Promise<void> {
+    const rows = await this.ordersRepository.findMaterialAllocationsForUpdate(materialIds);
+    let left = quantity ?? rows.reduce((total, row) => total.plus(row.quantity), new Decimal(0));
+    const emptied: string[] = [];
+    const returned: { inventoryItemId: string; quantity: number }[] = [];
+    for (const row of rows) {
+      if (left.lessThanOrEqualTo(0)) break;
+      const part = Decimal.min(left, row.quantity);
+      left = left.minus(part);
+      if (restock.to !== 'waste') {
+        await this.restockMaterial(
+          orderId,
+          row,
+          part.toNumber(),
+          restock.to === 'location' ? restock.locationId : null,
+        );
+        returned.push({ inventoryItemId: row.inventoryItemId, quantity: part.toNumber() });
+      }
+      if (part.equals(row.quantity)) emptied.push(row.id);
+      else
+        await this.ordersRepository.setQuantAllocationQuantity(
+          row.id,
+          new Decimal(row.quantity).minus(part).toNumber(),
+        );
+    }
+    await this.ordersRepository.deleteQuantAllocationsByIds(emptied);
+    await this.writeLedger(orderId, InventoryItemLedgerTypeValues.ORDER_CANCEL, returned, 1);
+  }
+
+  // Returns the item when it can be packaging material: of type Packaging and not tracked by serial number
+  async requirePackagingItem(inventoryItemId: string): Promise<PickItemRow> {
+    const [pickItem] = await this.quantsRepository.findPickItems([inventoryItemId]);
+    if (!pickItem) throw new NotFoundException('Inventory item not found.');
+    if (!isPackagingItem(pickItem)) {
+      throw new BadRequestException({
+        label: 'Not Packaging',
+        detail: 'Choose an item of type Packaging that is not tracked by serial number.',
+        errors: [{ field: 'inventoryItemId', message: 'Not a packaging item' }],
+      });
+    }
+    return pickItem;
+  }
+
+  // Throws unless the location can take material back: an active storage or reserved storage location of the store
+  async requireStorageLocation(siteId: string, locationId: string, field = 'restockLocationId'): Promise<void> {
+    const location = await this.locationsRepository.findById(locationId);
+    if (
+      !location ||
+      location.siteId !== siteId ||
+      !location.isActive ||
+      !RESTOCK_ROLES.includes(location.locationRole)
+    ) {
+      throw new BadRequestException({
+        label: 'Not A Storage Location',
+        detail: 'Choose an active storage location at this store to put the material back in, or mark it wasted.',
+        errors: [{ field, message: 'Not a storage location' }],
+      });
+    }
+  }
+
+  // Returns the locked quants to take so much of a packaging item from, refused when the store has too little free
+  async takePackagingStock(pickItem: PickItemRow, quantity: number): Promise<StockTake[]> {
+    // Held for this transaction, so two orders cannot take the same packaging
+    const quants = await this.quantsRepository.findPickQuants([pickItem.inventoryItemId], true);
+    const { takes, missing } = planPackagingStock(quants, pickItem, quantity);
+    if (missing.greaterThan(0)) {
+      throw new ConflictException({
+        label: 'Not Enough Stock',
+        detail: `This store has ${new Decimal(quantity).minus(missing).toNumber()} free of this packaging item. Lower the quantity or choose another.`,
+        errors: [{ field: 'quantity', message: 'Not enough free stock' }],
+      });
+    }
+    return takes;
+  }
+
+  // Returns the locked stock for every material of a packaging type, refused when any one falls short
+  async planMaterialStock(
+    materials: { inventoryItemId: string; name: string; quantity: number }[],
+  ): Promise<MaterialStockPlan[]> {
+    const inventoryItemIds = materials.map((material) => material.inventoryItemId);
+    const [pickItems, quants] = await Promise.all([
+      this.quantsRepository.findPickItems(inventoryItemIds),
+      // Held for this transaction, so two orders cannot take the same packaging
+      this.quantsRepository.findPickQuants(inventoryItemIds, true),
+    ]);
+    return materials.map((material) => {
+      const pickItem = pickItems.find((item) => item.inventoryItemId === material.inventoryItemId);
+      if (!pickItem || !isPackagingItem(pickItem)) {
+        throw new BadRequestException({
+          label: 'Not Packaging',
+          detail: `${material.name} is not a Packaging item, or is tracked by serial number. Fix the packaging type first.`,
+          errors: [{ field: 'packagingTypeId', message: 'Has a non-packaging item' }],
+        });
+      }
+      const { takes, missing } = planPackagingStock(
+        quants.filter((quant) => quant.inventoryItemId === material.inventoryItemId),
+        pickItem,
+        material.quantity,
+      );
+      if (missing.greaterThan(0)) {
+        throw new ConflictException({
+          label: 'Not Enough Stock',
+          detail: `This store has ${new Decimal(material.quantity).minus(missing).toNumber()} free of ${material.name}, and the packaging type takes ${material.quantity}. Choose another packaging type.`,
+          errors: [{ field: 'packagingTypeId', message: 'Not enough packaging stock' }],
+        });
+      }
+      return { inventoryItemId: material.inventoryItemId, takes };
+    });
+  }
+
+  // Returns the pick a scan or a named pick packs and how much of it: one line unit's worth unless a quantity is named
+  async findPickToPack(
+    orderId: string,
+    packed: Map<string, number>,
+    by: { code?: string; allocationId?: string; quantity?: number },
+  ): Promise<PickToPack> {
+    const [allocations, items] = await Promise.all([
+      this.ordersRepository.findPickAllocations(orderId),
+      this.ordersRepository.findItemsByOrderId(orderId),
+    ]);
+    // Packaging is not packed pick by pick, so a scan never lands on it
+    const held = allocations.filter((row) => row.orderItemId && !row.packedAt && !row.issuedAt);
+    const unpacked = (row: PickAllocationRow) => new Decimal(row.quantity).minus(packed.get(row.id) ?? 0);
+
+    const code = by.code?.trim();
+    const row = code
+      ? matchScannedPick(held, code, (pick) => unpacked(pick).lessThanOrEqualTo(0))
+      : held.find((pick) => pick.id === by.allocationId);
+    if (!row?.orderItemId) throw new NotFoundException('This stock is no longer set aside for the order.');
+    if (!code && row.serialId) {
+      throw new BadRequestException({
+        label: 'Serial Number Needed',
+        detail: 'Scan or enter the serial number of the unit to pack it.',
+      });
+    }
+    const left = unpacked(row);
+    if (left.lessThanOrEqualTo(0)) {
+      throw new BadRequestException({
+        label: 'Already Packed',
+        detail: 'All of this pick is in a package already. Scan the next item.',
+      });
+    }
+
+    let quantity = left;
+    if (!row.serialId && by.quantity !== undefined) {
+      if (new Decimal(by.quantity).greaterThan(left)) {
+        throw new BadRequestException({
+          label: 'More Than Picked',
+          detail: `Only ${left.toNumber()} of this pick is left to pack.`,
+          errors: [{ field: 'quantity', message: 'More than is left' }],
+        });
+      }
+      quantity = new Decimal(by.quantity);
+    } else if (!row.serialId) {
+      // One unit of the line's worth of this item, read back from what was set aside for the line
+      const item = items.find((line) => line.id === row.orderItemId);
+      const ofComponent = allocations.filter(
+        (pick) => pick.orderItemId === row.orderItemId && pick.inventoryItemId === row.inventoryItemId,
+      );
+      const perUnit = item?.allocatedQuantity
+        ? ofComponent
+            .reduce((total, pick) => total.plus(pick.quantity), new Decimal(0))
+            .dividedBy(item.allocatedQuantity)
+            .toDecimalPlaces(3)
+        : left;
+      if (perUnit.greaterThan(0)) quantity = Decimal.min(perUnit, left);
+    }
+
+    return {
+      allocationId: row.id,
+      orderItemId: row.orderItemId,
+      quantity: quantity.toNumber(),
+      completes: quantity.greaterThanOrEqualTo(left),
+    };
+  }
+
   // Gives up packaging material held for the order that is not packed yet
   async removePackaging(orderId: string, allocationId: string): Promise<void> {
     return this.database.runInTransaction(async () => {
       const row = await this.ordersRepository.findQuantAllocationForUpdate(orderId, allocationId);
-      if (!row || row.orderItemId) throw new NotFoundException('This packaging is no longer held for the order.');
+      // Package material is given up through its package, so its stock and the material row stay in step
+      if (!row || row.orderItemId || row.orderPackageInventoryItemId) {
+        throw new NotFoundException('This packaging is no longer held for the order.');
+      }
       if (row.packedAt || row.issuedAt) {
         throw new BadRequestException({
           label: 'Already Packed',
@@ -532,9 +796,44 @@ export class OrderAllocationsDomainService {
       delta: -quantity,
     });
     await this.quantsRepository.adjustReserved(source.id, -quantity);
-    // Created as plain quantity: the units of a serial-tracked item move with their stock instead of being made anew
+    const quantId = await this.createQuantLike(orderId, source, quantity, locationId);
+    await this.quantsRepository.adjustReserved(quantId, quantity);
+    if (row.serialId) await this.quantsRepository.moveSerials([row.serialId], quantId);
+    return quantId;
+  }
+
+  // Puts so much of an issued material row back on hand: into the quant it left, or into a storage location with the
+  // lot and cost it left with
+  private async restockMaterial(
+    orderId: string,
+    row: OrderItemQuantAllocation,
+    quantity: number,
+    locationId: string | null,
+  ): Promise<void> {
+    if (locationId) {
+      const origin = await this.quantsRepository.findQuantForUpdate(row.quantId);
+      if (!origin) throw new NotFoundException('The stock this material came from was not found.');
+      if (origin.locationId !== locationId) {
+        await this.createQuantLike(orderId, origin, quantity, locationId);
+        return;
+      }
+    }
+    await this.quantsService.adjustQuantScoped(row.quantId, {
+      tracking: InventoryTrackingValues.QUANTITY,
+      delta: quantity,
+    });
+  }
+
+  // Adds so much stock at a location with a source quant's lot, unit cost and currency, answering with its quant.
+  // Created as plain quantity: the units of a serial-tracked item move with their stock instead of being made anew
+  private async createQuantLike(
+    orderId: string,
+    source: InventoryItemQuant,
+    quantity: number,
+    locationId: string,
+  ): Promise<string> {
     const { quant } = await this.quantsService.createQuantScoped({
-      inventoryItemId: row.inventoryItemId,
+      inventoryItemId: source.inventoryItemId,
       locationId,
       tracking: InventoryTrackingValues.QUANTITY,
       quantity,
@@ -544,8 +843,6 @@ export class OrderAllocationsDomainService {
       sourceType: CostSourceTypeValues.STOCK_TRANSFER,
       sourceId: orderId,
     });
-    await this.quantsRepository.adjustReserved(quant.id, quantity);
-    if (row.serialId) await this.quantsRepository.moveSerials([row.serialId], quant.id);
     return quant.id;
   }
 
@@ -584,6 +881,11 @@ export class OrderAllocationsDomainService {
   }
 }
 
+// Where material taken out of a package goes when someone chose: a storage location, or nowhere when wasted (null)
+export function restockTo(locationId: string | null): MaterialRestock {
+  return locationId ? { to: 'location', locationId } : { to: 'waste' };
+}
+
 function toReleased(row: OrderItemQuantAllocation): ReleasedStock {
   return {
     allocationId: row.id,
@@ -594,9 +896,36 @@ function toReleased(row: OrderItemQuantAllocation): ReleasedStock {
   };
 }
 
+// Tells whether an item can be packaging material: of type Packaging and not tracked by serial number
+function isPackagingItem(pickItem: PickItemRow): boolean {
+  return pickItem.type === InventoryItemTypeValues.PACKAGING && !isSerialTracked(pickItem.tracking);
+}
+
+// Takes so much of a packaging item from its quants in pick order, answering with what free stock could not cover
+function planPackagingStock(
+  quants: PickQuantRow[],
+  pickItem: PickItemRow,
+  quantity: number,
+): { takes: StockTake[]; missing: Decimal } {
+  let left = new Decimal(quantity);
+  const takes: StockTake[] = [];
+  for (const quant of inPickOrder(quants, pickItem.pickStrategy)) {
+    if (left.lessThanOrEqualTo(0)) break;
+    const taken = Decimal.min(left, new Decimal(quant.quantity).minus(quant.reservedQuantity));
+    if (taken.lessThanOrEqualTo(0)) continue;
+    left = left.minus(taken);
+    takes.push({ inventoryItemId: pickItem.inventoryItemId, quantId: quant.quantId, quantity: taken.toNumber() });
+  }
+  return { takes, missing: left };
+}
+
 // The pick a scanned code stands for. Scanners differ in letter case, so the match ignores it. A pick already
 // verified is passed over for one still to check, so scanning the same lot twice checks two picks of it
-function matchScannedPick(held: PickAllocationRow[], code: string): PickAllocationRow {
+function matchScannedPick(
+  held: PickAllocationRow[],
+  code: string,
+  isDone: (pick: PickAllocationRow) => boolean = (pick) => !!pick.verifiedAt,
+): PickAllocationRow {
   const scanned = code.toLowerCase();
   const same = (value: string | null) => value?.toLowerCase() === scanned;
   const matches = [
@@ -604,7 +933,7 @@ function matchScannedPick(held: PickAllocationRow[], code: string): PickAllocati
     ...held.filter((pick) => !pick.serialId && same(pick.lotNumber)),
     ...held.filter((pick) => !pick.serialId && same(pick.inventoryItemSku)),
   ];
-  const match = matches.find((pick) => !pick.verifiedAt) ?? matches[0];
+  const match = matches.find((pick) => !isDone(pick)) ?? matches[0];
   if (match) return match;
 
   // The item's own code proves which item it is, not which unit

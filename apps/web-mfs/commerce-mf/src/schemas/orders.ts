@@ -1,4 +1,5 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
+import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 
@@ -199,6 +200,10 @@ export interface OrderPick {
   issuedAt: string | null;
   // When whoever packs checked the picked stock against this pick; null until then
   verifiedAt: string | null;
+  packedQuantity: number;
+  zoneName: string | null;
+  zoneSortOrder: number | null;
+  locationSortOrder: number;
 }
 
 export interface OrderPickLine {
@@ -219,11 +224,53 @@ export interface OrderPackaging extends OrderPick {
   locations: OrderPickLocation[];
 }
 
+export interface OrderPackageItem {
+  id: string;
+  allocationId: string;
+  orderItemId: string;
+  name: string;
+  sku: string | null;
+  lotNumber: string | null;
+  serialNumber: string | null;
+  quantity: number;
+  uomSymbol: string | null;
+}
+
+export interface OrderPackageMaterial {
+  id: string;
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  quantity: number;
+  uomSymbol: string | null;
+  fromType: boolean;
+  sourceLocationId: string | null;
+  sourceLocationName: string | null;
+}
+
+export interface OrderPackage {
+  id: string;
+  sequence: number;
+  label: string;
+  packagingTypeId: string | null;
+  packagingTypeName: string | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  weightGrams: number | null;
+  volumetricWeightGrams: number | null;
+  chargedWeightGrams: number | null;
+  sealedAt: string | null;
+  items: OrderPackageItem[];
+  materials: OrderPackageMaterial[];
+}
+
 export interface OrderPickList {
   orderId: string;
   lines: OrderPickLine[];
   // The packaging material the order goes out in, added by whoever packs
   packaging: OrderPackaging[];
+  packages: OrderPackage[];
 }
 
 export type OrderPaymentStatus =
@@ -407,6 +454,80 @@ export type VerifyOrderPickFormData = z.infer<typeof verifyOrderPickSchema>;
 export interface VerifyOrderPickPayload {
   code?: string;
   allocationId?: string;
+  packageId?: string;
+  quantity?: number;
+}
+
+export interface CreateOrderPackagePayload {
+  packagingTypeId?: string | null;
+}
+
+export interface CreateOrderPackageVars extends CreateOrderPackagePayload {
+  id: string;
+}
+
+export interface OrderPackageVars {
+  id: string;
+  packageId: string;
+}
+
+export interface SealOrderPackagePayload {
+  weightGrams: number;
+  length?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface SealOrderPackageVars extends OrderPackageVars, SealOrderPackagePayload {}
+
+export interface DeleteOrderPackagePayload {
+  restockLocationId: string | null;
+}
+
+export interface DeleteOrderPackageVars extends OrderPackageVars, DeleteOrderPackagePayload {}
+
+export interface AddOrderPackageMaterialPayload {
+  inventoryItemId: string;
+  quantity: number;
+}
+
+export interface AddOrderPackageMaterialVars extends OrderPackageVars, AddOrderPackageMaterialPayload {}
+
+export interface OrderPackageMaterialVars extends OrderPackageVars {
+  materialId: string;
+}
+
+export interface UpdateOrderPackageMaterialPayload {
+  quantity: number;
+  restockLocationId?: string | null;
+}
+
+export interface UpdateOrderPackageMaterialVars extends OrderPackageMaterialVars, UpdateOrderPackageMaterialPayload {}
+
+export interface RemoveOrderPackageMaterialPayload {
+  restockLocationId: string | null;
+}
+
+export interface RemoveOrderPackageMaterialVars extends OrderPackageMaterialVars, RemoveOrderPackageMaterialPayload {}
+
+export type RestockParams = { restockLocationId: string } | { wasted: true };
+
+export interface MaterialReturn {
+  materialId: string;
+  restockLocationId: string | null;
+}
+
+export interface UnpackOrderPackageItemVars extends OrderPackageVars {
+  packageItemId: string;
+}
+
+export interface CreatedOrderPackage {
+  id: string;
+  label: string;
+}
+
+export interface CreatedOrderPackageMaterial {
+  id: string;
 }
 
 // The picks of the order still on the shelf, and how many of them whoever packs has checked
@@ -415,13 +536,165 @@ export function orderPickProgress(lines: OrderPickLine[]): { total: number; veri
   return { total: held.length, verified: held.filter((pick) => pick.verifiedAt).length };
 }
 
-// Packaging material the order goes out in: so much of one packaging item
-export const addOrderPackagingSchema = z.object({
-  inventoryItemId: z.string().min(1, 'Choose a packaging item'),
-  quantity: zodNumericField({ required: 'Quantity is required', positive: true }),
+// How much of a pick is still to go into a package, in the item's stock unit
+export function orderPickLeft(pick: OrderPick): number {
+  return Decimal.max(0, new Decimal(pick.quantity).minus(pick.packedQuantity)).toNumber();
+}
+
+// The picks still on the shelf that are not wholly in a package, each with the order line it belongs to
+export function unpackedOrderPicks(lines: OrderPickLine[]): { line: OrderPickLine; pick: OrderPick }[] {
+  return lines.flatMap((line) =>
+    line.picks
+      .filter((pick) => !pick.packedAt && !pick.issuedAt && orderPickLeft(pick) > 0)
+      .map((pick) => ({ line, pick })),
+  );
+}
+
+// How much of the order's held stock is packed into packages, against all of it
+export function orderPackingProgress(lines: OrderPickLine[]): { total: number; packed: number } {
+  const held = lines.flatMap((line) => line.picks).filter((pick) => !pick.packedAt && !pick.issuedAt);
+  return {
+    total: held.reduce((sum, pick) => sum.plus(pick.quantity), new Decimal(0)).toNumber(),
+    packed: held.reduce((sum, pick) => sum.plus(pick.packedQuantity), new Decimal(0)).toNumber(),
+  };
+}
+
+export const OWN_PACKAGING = 'OWN';
+
+// The New Package card for an item shipped in its own packaging, beside one card per packaging type
+export const OWN_PACKAGING_OPTION = {
+  value: OWN_PACKAGING,
+  label: "Item's own packaging",
+  description: 'Ships in its retail packaging, with no material taken. Enter the size when sealing.',
+};
+
+// A new package is packed in one packaging type, or in the item's own packaging
+export const newOrderPackageSchema = z.object({
+  packaging: z.union([z.uuid(), z.literal(OWN_PACKAGING)], { error: 'Choose what to pack in' }),
 });
 
-export type AddOrderPackagingFormData = z.infer<typeof addOrderPackagingSchema>;
+export type NewOrderPackageFormData = z.infer<typeof newOrderPackageSchema>;
+
+// The new package as the API takes it: no packaging type for the item's own packaging
+export function toCreateOrderPackagePayload(data: NewOrderPackageFormData): CreateOrderPackagePayload {
+  return { packagingTypeId: data.packaging === OWN_PACKAGING ? null : data.packaging };
+}
+
+const SIZE_FIELDS = [
+  ['length', 'Length'],
+  ['width', 'Width'],
+  ['height', 'Height'],
+] as const;
+
+const packageSizeField = (label: string) =>
+  zodNumericField({ nullable: true, positive: true, positiveMessage: `${label} must be more than 0` });
+
+// A package is sealed at its weight in kg and its size in cm: a typed package needs its size, an item in its own
+// packaging gives all three sizes or none
+export const sealOrderPackageSchema = z
+  .object({
+    typed: z.boolean(),
+    length: packageSizeField('Length'),
+    width: packageSizeField('Width'),
+    height: packageSizeField('Height'),
+    weightKg: zodNumericField({
+      required: 'Weight is required',
+      positive: true,
+      positiveMessage: 'Weight must be more than 0',
+      min: 0.001,
+      minMessage: 'Weight must be at least 0.001 kg',
+      max: 1000,
+      maxMessage: 'Weight must be at most 1000 kg',
+    }),
+  })
+  .superRefine((data, ctx) => {
+    const given = SIZE_FIELDS.filter(([field]) => data[field] !== null).length;
+    if (!data.typed && given === 0) return;
+    for (const [field, label] of SIZE_FIELDS) {
+      if (data[field] !== null) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: [field],
+        message: data.typed ? `${label} is required` : 'Enter all three sizes, or none',
+      });
+    }
+  });
+
+export type SealOrderPackageFormData = z.infer<typeof sealOrderPackageSchema>;
+
+// The seal as the API takes it: the weight in whole grams, the size only when all three are given
+export function toSealOrderPackagePayload(data: SealOrderPackageFormData): SealOrderPackagePayload {
+  const { length, width, height } = data;
+  return {
+    weightGrams: new Decimal(data.weightKg).times(1000).round().toNumber(),
+    ...(length !== null && width !== null && height !== null ? { length, width, height } : {}),
+  };
+}
+
+// The volumetric weight of a package in grams: length × width × height in cm divided by 5000 gives kg, rounded up
+export function volumetricWeightGrams(length: number | null, width: number | null, height: number | null) {
+  if (!length || !width || !height) return null;
+  return new Decimal(length).times(width).times(height).div(5).ceil().toNumber();
+}
+
+export const addOrderPackageMaterialSchema = z.object({
+  inventoryItemId: z.uuid('Choose a packaging item'),
+  quantity: zodNumericField({
+    required: 'Quantity is required',
+    positive: true,
+    positiveMessage: 'Quantity must be more than 0',
+  }),
+});
+
+export type AddOrderPackageMaterialFormData = z.infer<typeof addOrderPackageMaterialSchema>;
+
+// What becomes of packaging material taken back out of a package: back on a storage shelf, or written off as wasted
+export const MATERIAL_RETURN_OPTIONS = [
+  { value: 'RESTOCK', label: 'Put back in stock' },
+  { value: 'WASTED', label: 'Wasted' },
+];
+
+const materialReturnFields = {
+  outcome: z.enum(['RESTOCK', 'WASTED']),
+  restockLocationId: z.uuid().nullable().optional(),
+};
+
+const needsRestockLocation = (data: { outcome: 'RESTOCK' | 'WASTED'; restockLocationId?: string | null }) =>
+  data.outcome === 'WASTED' || !!data.restockLocationId;
+
+const RESTOCK_LOCATION_ISSUE = { path: ['restockLocationId'], message: 'Choose the storage location it goes back to' };
+
+export const restockMaterialSchema = z
+  .object(materialReturnFields)
+  .refine(needsRestockLocation, RESTOCK_LOCATION_ISSUE);
+
+export type RestockMaterialFormData = z.infer<typeof restockMaterialSchema>;
+
+// The restock choice as the API takes it: a storage location, or null for material written off as wasted
+export function toRestockLocationId(data: RestockMaterialFormData): string | null {
+  return data.outcome === 'WASTED' ? null : (data.restockLocationId ?? null);
+}
+
+// The restock form starting at the storage location the material came from
+export function restockMaterialDefaults(sourceLocationId: string | null): RestockMaterialFormData {
+  return { outcome: 'RESTOCK', ...(sourceLocationId && { restockLocationId: sourceLocationId }) };
+}
+
+// Cancelling an order with package material says, for each material, where it goes
+export const cancelOrderSchema = z.object({
+  materials: z.array(
+    z.object({ materialId: z.string(), ...materialReturnFields }).refine(needsRestockLocation, RESTOCK_LOCATION_ISSUE),
+  ),
+});
+
+export type CancelOrderFormData = z.infer<typeof cancelOrderSchema>;
+
+export function toMaterialReturns(data: CancelOrderFormData): MaterialReturn[] {
+  return data.materials.map((material) => ({
+    materialId: material.materialId,
+    restockLocationId: toRestockLocationId(material),
+  }));
+}
 
 // Every place a line's pick can be taken from: where the line's bill of materials finds that stock item
 export function orderPickLocations(line: OrderPickLine, pick: OrderPick): OrderPickLocation[] {

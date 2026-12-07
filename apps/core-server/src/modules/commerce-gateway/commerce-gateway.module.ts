@@ -24,6 +24,7 @@ import { CostCategoriesResolver } from './org-api/cost-categories/cost-categorie
 import { OrgDimensionTemplatesGatewayController } from './org-api/dimension-templates/dimension-templates-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
+import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
 import { PaymentTermsGatewayController } from './org-api/payment-terms/payment-terms-gateway.controller';
 import { PeopleAppController } from './org-api/people/people.app.controller';
 import { PeopleGatewayController } from './org-api/people/people-gateway.controller';
@@ -111,6 +112,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     OrgSuppliersGatewayController,
     PurchasingGroupsGatewayController,
     StorageTypesGatewayController,
+    PackagingTypesGatewayController,
     TaxClassesGatewayController,
     TaxComponentsGatewayController,
     TaxGroupsGatewayController,

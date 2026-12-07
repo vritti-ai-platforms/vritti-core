@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { IsArray, IsIn, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { ORDER_SHIPMENT_STATUSES, type OrderShipmentStatusValue } from '../../order-statuses';
 import { DamagedOrderPickDto } from './damaged-order-pick.dto';
+import { MaterialReturnDto } from './material-return.dto';
 
 export class UpdateOrderShipmentStatusDto {
   @ApiProperty({ description: 'Target shipment status', example: 'IN_TRANSIT', enum: ORDER_SHIPMENT_STATUSES })
@@ -27,4 +28,15 @@ export class UpdateOrderShipmentStatusDto {
   @IsOptional()
   @IsUUID('7')
   shippingLocationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from',
+    type: [MaterialReturnDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MaterialReturnDto)
+  materialReturns?: MaterialReturnDto[];
 }

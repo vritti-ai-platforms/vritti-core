@@ -486,6 +486,19 @@ export function ApiStorageTypesSelect() {
   );
 }
 
+export function ApiPackagingTypesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get packaging type select options',
+      description:
+        'Returns paginated active packaging type options of the organization for the select component: value id, label name, description code.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Packaging type select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
 export function ApiTaxClassesSelect() {
   return applyDecorators(
     ApiOperation({

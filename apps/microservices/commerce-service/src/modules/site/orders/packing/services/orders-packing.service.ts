@@ -4,6 +4,13 @@ import {
 } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { OfferingBomDomainRepository } from '@domain/offering-bom/repositories/offering-bom.repository';
 import { inPickOrder, isSerialTracked } from '@domain/order-allocations/order-stock-plan';
+import {
+  type MaterialSource,
+  OrderPackageDto,
+  OrderPackageItemDto,
+  OrderPackageMaterialDto,
+} from '@domain/order-packages/dto/entity/order-package.dto';
+import { OrderPackagesDomainService } from '@domain/order-packages/services/order-packages.service';
 import type {
   OrderPackagingDto,
   OrderPickComponentDto,
@@ -24,6 +31,7 @@ import type { InventoryItemSerial } from '@/db/schema';
 export class OrdersPackingService {
   constructor(
     private readonly ordersRepository: OrdersDomainRepository,
+    private readonly packagesService: OrderPackagesDomainService,
     private readonly bomRepository: OfferingBomDomainRepository,
     private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly uomConversionsService: UomConversionsDomainService,
@@ -39,7 +47,19 @@ export class OrdersPackingService {
     const items = await this.ordersRepository.findItemsByOrderId(orderId);
     const bomLines = await this.bomRepository.findLines([...new Set(items.map((item) => item.offeringVariantId))]);
     const allocations = await this.ordersRepository.findPickAllocations(orderId);
-    const packaging = allocations.filter((row) => !row.orderItemId);
+    // Material held for a package shows with its package, so only packaging added to the whole order is listed apart
+    const packaging = allocations.filter((row) => !row.orderItemId && !row.orderPackageInventoryItemId);
+    const packages = await this.packagesService.findAllByOrderId(orderId);
+    const packageIds = packages.map((pkg) => pkg.id);
+    const [packageItems, materials] = await Promise.all([
+      this.packagesService.findItems(packageIds),
+      this.packagesService.findMaterials(packageIds),
+    ]);
+    const packedOf = new Map<string, Decimal>();
+    for (const packed of packageItems) {
+      packedOf.set(packed.allocationId, (packedOf.get(packed.allocationId) ?? new Decimal(0)).plus(packed.quantity));
+    }
+    const toPick = (row: PickAllocationRow) => toPickDto(row, packedOf.get(row.id)?.toNumber() ?? 0);
     const inventoryItemIds = [...new Set([...bomLines, ...packaging].map((row) => row.inventoryItemId))];
     const [factors, pickItems, quants] = await Promise.all([
       this.uomConversionsService.resolveFactors(
@@ -98,11 +118,28 @@ export class OrdersPackingService {
       packaging: packaging.map(
         (row): OrderPackagingDto => ({ ...toPick(row), locations: locationsByItem.get(row.inventoryItemId) ?? [] }),
       ),
+      packages: packages.map((pkg) =>
+        OrderPackageDto.from(
+          pkg,
+          order.orderNumber,
+          packageItems
+            .filter((packed) => packed.orderPackageId === pkg.id)
+            .map((packed) =>
+              OrderPackageItemDto.from(
+                packed,
+                allocations.find((row) => row.id === packed.allocationId),
+              ),
+            ),
+          materials
+            .filter((material) => material.orderPackageId === pkg.id)
+            .map((material) => OrderPackageMaterialDto.from(material, findMaterialSource(allocations, material.id))),
+        ),
+      ),
     };
   }
 }
 
-function toPick(row: PickAllocationRow): OrderPickDto {
+function toPickDto(row: PickAllocationRow, packedQuantity: number): OrderPickDto {
   return {
     allocationId: row.id,
     inventoryItemId: row.inventoryItemId,
@@ -120,7 +157,28 @@ function toPick(row: PickAllocationRow): OrderPickDto {
     packedAt: row.packedAt?.toISOString() ?? null,
     issuedAt: row.issuedAt?.toISOString() ?? null,
     verifiedAt: row.verifiedAt?.toISOString() ?? null,
+    zoneName: row.zoneName,
+    zoneSortOrder: row.zoneSortOrder,
+    locationSortOrder: row.locationSortOrder ?? 0,
+    packedQuantity,
   };
+}
+
+// The location most of a material was taken from, where removing it puts it back unless someone chooses otherwise
+function findMaterialSource(allocations: PickAllocationRow[], materialId: string): MaterialSource | undefined {
+  const byLocation = new Map<string, { source: MaterialSource; quantity: Decimal }>();
+  for (const row of allocations) {
+    if (row.orderPackageInventoryItemId !== materialId) continue;
+    const entry = byLocation.get(row.locationId) ?? {
+      source: { locationId: row.locationId, locationName: row.locationName },
+      quantity: new Decimal(0),
+    };
+    entry.quantity = entry.quantity.plus(row.quantity);
+    byLocation.set(row.locationId, entry);
+  }
+  let most: { source: MaterialSource; quantity: Decimal } | undefined;
+  for (const entry of byLocation.values()) if (!most || entry.quantity.greaterThan(most.quantity)) most = entry;
+  return most?.source;
 }
 
 function toPickLocation(quant: PickQuantRow, units: InventoryItemSerial[]): OrderPickLocationDto {

@@ -3,7 +3,7 @@ import { OrderStepActions } from '../components/OrderStepActions';
 import { orderStatusStep } from '../components/order-flow';
 import { OrderCourier } from './OrderCourier';
 import { OrderItems } from './OrderItems';
-import { OrderPickList } from './OrderPickList';
+import { OrderPacking } from './OrderPacking';
 import { OrderReadyForPickup } from './OrderReadyForPickup';
 
 interface OrderStepViewProps {
@@ -12,9 +12,9 @@ interface OrderStepViewProps {
   viewed: OrderStatus;
 }
 
-// The view of the status looked at. Unfulfilled lists what was ordered, Packing in progress where to pick it, Shipment
-// pending the couriers to book, Ready for pickup the booked shipment with what was packed; the other statuses have
-// no view yet. A view's actions can be pressed only on the status the order is on; elsewhere they show disabled
+// The view of the status looked at. Unfulfilled lists what was ordered, Packing in progress packs it into packages,
+// Shipment pending the couriers to book, Ready for pickup the booked shipment with what was packed; the other statuses
+// have no view yet. A view's actions can be pressed only on the status the order is on; elsewhere they show disabled
 export const OrderStepView = ({ order, viewed }: OrderStepViewProps) => {
   const isCurrent = viewed === orderStatusStep(order);
 
@@ -28,7 +28,7 @@ export const OrderStepView = ({ order, viewed }: OrderStepViewProps) => {
   }
   if (viewed === 'PACKING_IN_PROGRESS') {
     return (
-      <OrderPickList
+      <OrderPacking
         order={order}
         editable={isCurrent}
         actions={<OrderStepActions order={order} only={['MARK_PACKED', 'HAND_OVER']} disabled={!isCurrent} />}

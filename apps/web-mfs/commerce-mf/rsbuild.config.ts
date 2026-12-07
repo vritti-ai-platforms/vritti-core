@@ -84,6 +84,7 @@ export default defineConfig({
         './Org/PurchasingGroups': './src/features/organization/purchasing-groups/index.tsx',
         './Org/Suppliers': './src/features/organization/suppliers/index.tsx',
         './Org/StorageTypes': './src/features/organization/storage-types/index.tsx',
+        './Org/PackagingTypes': './src/features/organization/packaging-types/index.tsx',
         './Org/TaxClasses': './src/features/organization/tax-classes/index.tsx',
         './Org/TaxComponents': './src/features/organization/tax-components/index.tsx',
         './Org/TaxGroups': './src/features/organization/tax-groups/index.tsx',

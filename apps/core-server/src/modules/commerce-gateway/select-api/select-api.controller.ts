@@ -51,6 +51,7 @@ import {
   ApiLocationsSelect,
   ApiOfferingsSelect,
   ApiOfferingVariantsSelect,
+  ApiPackagingTypesSelect,
   ApiPaymentTermsSelect,
   ApiPosTerminalsSelect,
   ApiPurchaseOrderItemsSelect,
@@ -326,6 +327,14 @@ export class SelectApiController {
   selectStorageTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/storage-types');
     return this.service.selectStorageTypes(query);
+  }
+
+  // Returns active packaging type options for select dropdowns
+  @Get('packaging-types')
+  @ApiPackagingTypesSelect()
+  selectPackagingTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/packaging-types');
+    return this.service.selectPackagingTypes(query);
   }
 
   // Returns tax class options for select dropdowns

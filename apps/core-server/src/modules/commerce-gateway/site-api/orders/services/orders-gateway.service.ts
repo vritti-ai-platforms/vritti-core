@@ -1,10 +1,17 @@
+import type { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
 import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
 import type { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import type { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
+import type { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
 import type { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
+import type { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
+import type { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
+import type { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
 import type { UpdateOrderShipmentStatusDto } from '@commerce/orders/dto/request/update-order-shipment-status.dto';
 import type { UpdateOrderStatusDto } from '@commerce/orders/dto/request/update-order-status.dto';
 import type { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/verify-order-allocation.dto';
+import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
+import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
@@ -19,7 +26,7 @@ import { TableStateService } from '@vritti/api-sdk/data-table';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type {
   PaymentIntentResponseDto,
   PaymentIntentStatusValue,
@@ -41,6 +48,25 @@ export class OrdersGatewayService {
     return this.nats.send('commerce', 'site.orders.create', dto);
   }
 
+  // Opens a new package for the order, from a packaging type or empty
+  async createPackage(
+    id: string,
+    dto: CreateOrderPackageDto,
+  ): Promise<CreateResponseDto<CreatedOrderPackageResponseDto>> {
+    this.logger.log(`site.orders.createPackage — id: ${id}, packagingType: ${dto.packagingTypeId ?? 'none'}`);
+    return this.nats.send('commerce', 'site.orders.createPackage', { id, ...dto });
+  }
+
+  // Holds packaging material for a package of the order
+  async addPackageMaterial(
+    id: string,
+    packageId: string,
+    dto: AddOrderPackageMaterialDto,
+  ): Promise<CreateResponseDto<CreatedOrderPackageMaterialResponseDto>> {
+    this.logger.log(`site.orders.addPackageMaterial — id: ${id}, package: ${packageId}, item: ${dto.inventoryItemId}`);
+    return this.nats.send('commerce', 'site.orders.addPackageMaterial', { id, packageId, ...dto });
+  }
+
   // Updates order status
   async updateStatus(id: string, dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
     this.logger.log(`orders.updateStatus — id: ${id}, status: ${dto.status}`);
@@ -51,6 +77,17 @@ export class OrdersGatewayService {
   async updateShipmentStatus(id: string, dto: UpdateOrderShipmentStatusDto): Promise<OrderResponseDto> {
     this.logger.log(`orders.updateShipmentStatus — id: ${id}, shipmentStatus: ${dto.shipmentStatus}`);
     return this.nats.send('commerce', 'site.orders.updateShipmentStatus', { id, ...dto });
+  }
+
+  // Changes how much of a material a package of the order uses
+  async updatePackageMaterial(
+    id: string,
+    packageId: string,
+    materialId: string,
+    dto: UpdateOrderPackageMaterialDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.updatePackageMaterial — id: ${id}, package: ${packageId}, material: ${materialId}`);
+    return this.nats.send('commerce', 'site.orders.updatePackageMaterial', { id, packageId, materialId, ...dto });
   }
 
   // Pauses an order that has not been handed over
@@ -110,6 +147,18 @@ export class OrdersGatewayService {
   async removePackaging(id: string, allocationId: string): Promise<OrderPickListResponseDto> {
     this.logger.log(`orders.removePackaging — id: ${id}, allocation: ${allocationId}`);
     return this.nats.send('commerce', 'site.orders.removePackaging', { id, allocationId });
+  }
+
+  // Seals a package of the order at its weight and size
+  async sealPackage(id: string, packageId: string, dto: SealOrderPackageDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.sealPackage — id: ${id}, package: ${packageId}, weightGrams: ${dto.weightGrams}`);
+    return this.nats.send('commerce', 'site.orders.sealPackage', { id, packageId, ...dto });
+  }
+
+  // Opens a sealed package of the order again
+  async reopenPackage(id: string, packageId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.reopenPackage — id: ${id}, package: ${packageId}`);
+    return this.nats.send('commerce', 'site.orders.reopenPackage', { id, packageId });
   }
 
   // Retries the refund of a payment of the order's checkout that no order uses, after the gateway refused it. Such a
@@ -204,6 +253,40 @@ export class OrdersGatewayService {
     const order = await this.findById(id);
     const intents = await this.orderIntents(order);
     return intents.map((intent) => toOrderPayment(intent, order));
+  }
+
+  // Deletes an open, empty package of the order, restocking or writing off its material
+  async deletePackage(id: string, packageId: string, query: RestockQueryDto): Promise<SuccessResponseDto> {
+    const restockLocationId = query.restockLocationId ?? null;
+    this.logger.log(
+      `site.orders.deletePackage — id: ${id}, package: ${packageId}, restockLocation: ${restockLocationId ?? 'wasted'}`,
+    );
+    return this.nats.send('commerce', 'site.orders.deletePackage', { id, packageId, restockLocationId });
+  }
+
+  // Takes a material out of a package of the order, restocking or writing it off
+  async removePackageMaterial(
+    id: string,
+    packageId: string,
+    materialId: string,
+    query: RestockQueryDto,
+  ): Promise<SuccessResponseDto> {
+    const restockLocationId = query.restockLocationId ?? null;
+    this.logger.log(
+      `site.orders.removePackageMaterial — id: ${id}, package: ${packageId}, material: ${materialId}, restockLocation: ${restockLocationId ?? 'wasted'}`,
+    );
+    return this.nats.send('commerce', 'site.orders.removePackageMaterial', {
+      id,
+      packageId,
+      materialId,
+      restockLocationId,
+    });
+  }
+
+  // Takes packed stock back out of a package of the order
+  async unpackItem(id: string, packageId: string, packageItemId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.unpackItem — id: ${id}, package: ${packageId}, packageItem: ${packageItemId}`);
+    return this.nats.send('commerce', 'site.orders.unpackItem', { id, packageId, packageItemId });
   }
 
   // The order's checkout's payments, or the one payment of an order paid without a checkout

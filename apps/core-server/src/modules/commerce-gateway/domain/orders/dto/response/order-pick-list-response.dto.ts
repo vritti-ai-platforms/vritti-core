@@ -129,6 +129,22 @@ export class OrderPickResponseDto {
     nullable: true,
   })
   verifiedAt: string | null;
+
+  @ApiProperty({ description: 'How much of the pick is packed in packages, in the item’s stock unit', example: 0 })
+  packedQuantity: number;
+
+  @ApiPropertyOptional({
+    description: 'Name of the zone the stock sits in: the nearest zone location above it, or itself',
+    type: String,
+    nullable: true,
+  })
+  zoneName: string | null;
+
+  @ApiPropertyOptional({ description: 'Sort order of that zone, for walking the store', type: Number, nullable: true })
+  zoneSortOrder: number | null;
+
+  @ApiProperty({ description: 'Sort order of the location itself, for walking the store' })
+  locationSortOrder: number;
 }
 
 export class OrderPickLineResponseDto {
@@ -168,6 +184,136 @@ export class OrderPackagingResponseDto extends OrderPickResponseDto {
   locations: OrderPickLocationResponseDto[];
 }
 
+export class OrderPackageItemResponseDto {
+  @ApiProperty({ description: 'Package item ID' })
+  id: string;
+
+  @ApiProperty({ description: 'The allocation the packed stock comes from' })
+  allocationId: string;
+
+  @ApiProperty({ description: 'The order line the stock is for' })
+  orderItemId: string;
+
+  @ApiProperty({ description: 'Inventory item name' })
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Inventory item SKU', type: String, nullable: true })
+  sku: string | null;
+
+  @ApiPropertyOptional({ description: 'Lot number, for a lot-tracked item', type: String, nullable: true })
+  lotNumber: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Serial number, for an item tracked by serial number',
+    type: String,
+    nullable: true,
+  })
+  serialNumber: string | null;
+
+  @ApiProperty({ description: 'How much is packed, in the item’s stock unit', example: 1 })
+  quantity: number;
+
+  @ApiPropertyOptional({ description: 'Symbol of the item’s stock unit', type: String, nullable: true })
+  uomSymbol: string | null;
+}
+
+export class OrderPackageMaterialResponseDto {
+  @ApiProperty({ description: 'Package material ID' })
+  id: string;
+
+  @ApiProperty({ description: 'The packaging inventory item' })
+  inventoryItemId: string;
+
+  @ApiProperty({ description: 'Inventory item name' })
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Inventory item SKU', type: String, nullable: true })
+  sku: string | null;
+
+  @ApiProperty({ description: 'How much the package uses, in the item’s stock unit', example: 1 })
+  quantity: number;
+
+  @ApiPropertyOptional({ description: 'Symbol of the item’s stock unit', type: String, nullable: true })
+  uomSymbol: string | null;
+
+  @ApiProperty({ description: 'True when the material came with the package’s packaging type' })
+  fromType: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The location the most of this material came from; where removing it puts it back by default',
+    type: String,
+    nullable: true,
+  })
+  sourceLocationId: string | null;
+
+  @ApiPropertyOptional({ description: 'Name of that location', type: String, nullable: true })
+  sourceLocationName: string | null;
+}
+
+export class OrderPackageResponseDto {
+  @ApiProperty({ description: 'Package ID' })
+  id: string;
+
+  @ApiProperty({ description: 'The package’s number within the order, from 1', example: 1 })
+  sequence: number;
+
+  @ApiProperty({ description: 'The order number and the sequence', example: 'SO-0042-1' })
+  label: string;
+
+  @ApiPropertyOptional({
+    description: 'The packaging type the package was made from; null for an item in its own packaging',
+    type: String,
+    nullable: true,
+  })
+  packagingTypeId: string | null;
+
+  @ApiPropertyOptional({ description: 'Name of that packaging type', type: String, nullable: true })
+  packagingTypeName: string | null;
+
+  @ApiPropertyOptional({ description: 'Length in centimetres (cm)', type: Number, nullable: true })
+  length: number | null;
+
+  @ApiPropertyOptional({ description: 'Width in centimetres (cm)', type: Number, nullable: true })
+  width: number | null;
+
+  @ApiPropertyOptional({ description: 'Height in centimetres (cm)', type: Number, nullable: true })
+  height: number | null;
+
+  @ApiPropertyOptional({
+    description: 'What the package weighs, in whole grams; set when it is sealed',
+    type: Number,
+    nullable: true,
+  })
+  weightGrams: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Length × width × height ÷ 5 in grams, rounded up; null without all three sizes',
+    type: Number,
+    nullable: true,
+  })
+  volumetricWeightGrams: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The greater of the weight and the volumetric weight; null until the weight is set',
+    type: Number,
+    nullable: true,
+  })
+  chargedWeightGrams: number | null;
+
+  @ApiPropertyOptional({
+    description: 'ISO timestamp the package was sealed; null while it is open',
+    type: String,
+    nullable: true,
+  })
+  sealedAt: string | null;
+
+  @ApiProperty({ description: 'The order stock packed in it', type: [OrderPackageItemResponseDto] })
+  items: OrderPackageItemResponseDto[];
+
+  @ApiProperty({ description: 'The packaging material it uses', type: [OrderPackageMaterialResponseDto] })
+  materials: OrderPackageMaterialResponseDto[];
+}
+
 export class OrderPickListResponseDto {
   @ApiProperty({ description: 'Order ID' })
   orderId: string;
@@ -176,8 +322,11 @@ export class OrderPickListResponseDto {
   lines: OrderPickLineResponseDto[];
 
   @ApiProperty({
-    description: 'The packaging material the order goes out in, added by whoever packs',
+    description: 'The packaging material held for the order as a whole, outside any package',
     type: [OrderPackagingResponseDto],
   })
   packaging: OrderPackagingResponseDto[];
+
+  @ApiProperty({ description: 'The order’s packages, by sequence', type: [OrderPackageResponseDto] })
+  packages: OrderPackageResponseDto[];
 }
