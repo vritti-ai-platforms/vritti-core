@@ -15,6 +15,7 @@ type LocationInputs = {
   excludeUsedOnGoodsReceiptItemId?: string;
   goodsReceiptLotId?: string;
   siteId?: string;
+  excludeIds?: string[];
 };
 
 export type LocationSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
@@ -43,6 +44,7 @@ function locationParams({
   excludeUsedOnGoodsReceiptItemId,
   goodsReceiptLotId,
   siteId,
+  excludeIds,
 }: LocationInputs) {
   return {
     ...(roles?.length ? { locationRoles: roles.join(',') } : {}),
@@ -50,6 +52,7 @@ function locationParams({
     ...(excludeUsedOnGoodsReceiptItemId ? { excludeUsedOnGoodsReceiptItemId } : {}),
     ...(goodsReceiptLotId ? { goodsReceiptLotId } : {}),
     ...(siteId ? { atSiteId: siteId } : {}),
+    ...(excludeIds?.length ? { excludeIds: excludeIds.join(',') } : {}),
   };
 }
 
@@ -58,13 +61,14 @@ const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, LocationSelec
   rendering: { transformDescription: formatLocationPath },
 };
 
-// A location picker grouped by role, each described by its parent path; `roles` keeps only locations of those roles
+// A location picker grouped by role and described by its parent path; `roles` narrows it, `excludeIds` leaves some out
 export function LocationSelector<TKeys extends string = never, TClearable extends boolean = false>({
   roles,
   inventoryItemId,
   excludeUsedOnGoodsReceiptItemId,
   goodsReceiptLotId,
   siteId,
+  excludeIds,
   fieldKeys,
   ...props
 }: LocationSelectorProps<TKeys, TClearable>) {
@@ -76,7 +80,14 @@ export function LocationSelector<TKeys extends string = never, TClearable extend
       {...selectorProps(DEFAULTS, fieldKeys)}
       {...props}
       optionsEndpoint="commerce-api/select-api/locations"
-      params={locationParams({ roles, inventoryItemId, excludeUsedOnGoodsReceiptItemId, goodsReceiptLotId, siteId })}
+      params={locationParams({
+        roles,
+        inventoryItemId,
+        excludeUsedOnGoodsReceiptItemId,
+        goodsReceiptLotId,
+        siteId,
+        excludeIds,
+      })}
     />
   );
 }

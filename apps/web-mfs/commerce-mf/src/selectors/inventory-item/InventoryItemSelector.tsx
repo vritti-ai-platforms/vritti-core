@@ -9,6 +9,7 @@ import {
   selectorProps,
 } from '@vritti/quantum-ui/Select';
 import {
+  type InventoryItemFreeStockFields,
   InventoryItemPickerModeValues,
   type InventoryItemSelectSort,
   type InventoryItemSelectSource,
@@ -20,9 +21,12 @@ import {
   type SupplierSiteInventoryItemFields,
 } from '@/schemas/inventory-items';
 import { CategoryFilter } from '@/selectors/category';
+import { InventoryItemFreeStockOptionRow } from './InventoryItemFreeStockOptionRow';
 import { InventoryItemStockOptionRow } from './InventoryItemStockOptionRow';
 
 const UNIT_KEYS = 'uomSymbol,allowDecimal' as const;
+
+const FREE_STOCK_KEYS = `${UNIT_KEYS},freeStock` as const;
 
 const SITE_KEYS =
   `${UNIT_KEYS},onHand,siteItemStatus,blockedReason,replenishment,safetyStock,reorderPoint,maxStock,stockStatus,stockValueMinor,stockValue,locations,onPoPrimaryQty,requestedPrimaryQty,displayUnitRatios,display` as const;
@@ -35,12 +39,22 @@ const SITE_FILTER_DEFAULTS = [filter('stockStatus').isAnyOf([StockStatusFilterVa
 
 export type InventoryItemOption = SelectedOption<InventoryItemUnitFields, typeof UNIT_KEYS>;
 
+export type FreeStockInventoryItemOption = SelectedOption<InventoryItemFreeStockFields, typeof FREE_STOCK_KEYS>;
+
 export type SiteInventoryItemOption = SelectedOption<SiteInventoryItemFields, typeof SITE_KEYS>;
 
 export type SupplierSiteInventoryItemOption = SelectedOption<
   SupplierSiteInventoryItemFields,
   typeof SUPPLIER_SITE_KEYS
 >;
+
+type PlainInputs = {
+  mode?: typeof InventoryItemPickerModeValues.PLAIN;
+  newForSupplierId?: string;
+  notAtSiteId?: string;
+  // Only the items of these types, e.g. the packaging an order goes out in
+  types?: InventoryItemType[];
+};
 
 export type InventoryItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
   | (SelectorProps<
@@ -50,13 +64,20 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       typeof UNIT_KEYS,
       TClearable,
       InventoryItemSelectSort
-    > & {
-      mode?: typeof InventoryItemPickerModeValues.PLAIN;
-      newForSupplierId?: string;
-      notAtSiteId?: string;
-      // Only the items of these types, e.g. the packaging an order goes out in
-      types?: InventoryItemType[];
-    })
+    > &
+      PlainInputs & { stockAtSiteId?: undefined })
+  | (SelectorProps<
+      InventoryItemFreeStockFields,
+      TKeys,
+      InventoryItemSelectSource,
+      typeof FREE_STOCK_KEYS,
+      TClearable,
+      InventoryItemSelectSort
+    > &
+      PlainInputs & {
+        // The site whose free stock each item shows, e.g. where an order is packed
+        stockAtSiteId: string;
+      })
   | (SelectorProps<
       SiteInventoryItemFields,
       TKeys,
@@ -68,6 +89,7 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       mode: typeof InventoryItemPickerModeValues.AT_SITE;
       siteId: string;
       notOnPurchaseId?: string;
+      stockAtSiteId?: undefined;
     })
   | (SelectorProps<
       SupplierSiteInventoryItemFields,
@@ -80,6 +102,7 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       mode: typeof InventoryItemPickerModeValues.FOR_SUPPLIER;
       siteId: string;
       supplierId: string;
+      stockAtSiteId?: undefined;
     });
 
 const PLAIN_DEFAULTS: SelectorDefaults<
@@ -90,6 +113,26 @@ const PLAIN_DEFAULTS: SelectorDefaults<
 > = {
   fieldKeys: { ...FIELD_KEYS, additionalKeys: UNIT_KEYS },
 };
+
+const FREE_STOCK_DEFAULTS: SelectorDefaults<
+  InventoryItemFreeStockFields,
+  typeof FREE_STOCK_KEYS,
+  InventoryItemSelectSource,
+  InventoryItemSelectSort
+> = {
+  fieldKeys: { ...FIELD_KEYS, additionalKeys: FREE_STOCK_KEYS },
+  rendering: { renderOption: (row) => <InventoryItemFreeStockOptionRow {...row} /> },
+};
+
+// The plain mode's params: the supplier and site the items are new for and the types they are of, when given
+function plainParams({ newForSupplierId, notAtSiteId, types }: Omit<PlainInputs, 'mode'>) {
+  return {
+    mode: InventoryItemPickerModeValues.PLAIN,
+    ...(newForSupplierId ? { excludeOnSupplierId: newForSupplierId } : {}),
+    ...(notAtSiteId ? { notAtSiteId } : {}),
+    ...(types?.length ? { types: types.join(',') } : {}),
+  };
+}
 
 // The atSite defaults: each item drawn with its stock at the site, what is on purchases being on other ones when the
 // picker leaves out a purchase's items
@@ -116,11 +159,12 @@ const SUPPLIER_SITE_DEFAULTS: SelectorDefaults<
   },
 };
 
-// An inventory item picker grouped by category. Plain mode lists the items with their primary unit; atSite lists the
-// items a site carries, each with its stock and levels there, narrowed by category and status — starting at the ones
-// that need a purchase each time the picker mounts, and never at no status at all — the ones it has blocked buying
-// coming disabled; forSupplier does the same for a supplier, marking the items it has set up at the site and leaving out
-// those the site buys only from suppliers set up for them
+// An inventory item picker grouped by category. Plain mode lists the items with their primary unit — with a site named
+// for stock, each drawn with how much of it is free there; atSite lists the items a site carries, each with its stock
+// and levels there, narrowed by category and status — starting at the ones that need a purchase each time the picker
+// mounts, and never at no status at all — the ones it has blocked buying coming disabled; forSupplier does the same for
+// a supplier, marking the items it has set up at the site and leaving out those the site buys only from suppliers set up
+// for them
 export function InventoryItemSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: InventoryItemSelectorProps<TKeys, TClearable>,
 ) {
@@ -139,7 +183,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
   );
 
   if (props.mode === InventoryItemPickerModeValues.FOR_SUPPLIER) {
-    const { mode, siteId, supplierId, fieldKeys, ...rest } = props;
+    const { mode, siteId, supplierId, stockAtSiteId, fieldKeys, ...rest } = props;
     return (
       <Select<
         SupplierSiteInventoryItemFields,
@@ -161,7 +205,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
     );
   }
   if (props.mode === InventoryItemPickerModeValues.AT_SITE) {
-    const { mode, siteId, notOnPurchaseId, fieldKeys, ...rest } = props;
+    const { mode, siteId, notOnPurchaseId, stockAtSiteId, fieldKeys, ...rest } = props;
     return (
       <Select<
         SiteInventoryItemFields,
@@ -182,7 +226,27 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
       />
     );
   }
-  const { mode, newForSupplierId, notAtSiteId, types, fieldKeys, ...rest } = props;
+  if (props.stockAtSiteId !== undefined) {
+    const { mode, newForSupplierId, notAtSiteId, types, stockAtSiteId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        InventoryItemFreeStockFields,
+        SelectorKeys<TKeys, typeof FREE_STOCK_KEYS>,
+        InventoryItemSelectSource,
+        TClearable,
+        InventoryItemSelectSort
+      >
+        label="Inventory Item"
+        placeholder="Select inventory item"
+        searchable
+        {...selectorProps(FREE_STOCK_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/inventory-items"
+        params={{ ...plainParams({ newForSupplierId, notAtSiteId, types }), stockAtSiteId }}
+      />
+    );
+  }
+  const { mode, newForSupplierId, notAtSiteId, types, stockAtSiteId, fieldKeys, ...rest } = props;
   return (
     <Select<
       InventoryItemUnitFields,
@@ -197,12 +261,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
       optionsEndpoint="commerce-api/select-api/inventory-items"
-      params={{
-        mode: InventoryItemPickerModeValues.PLAIN,
-        ...(newForSupplierId ? { excludeOnSupplierId: newForSupplierId } : {}),
-        ...(notAtSiteId ? { notAtSiteId } : {}),
-        ...(types?.length ? { types: types.join(',') } : {}),
-      }}
+      params={plainParams({ newForSupplierId, notAtSiteId, types })}
     />
   );
 }

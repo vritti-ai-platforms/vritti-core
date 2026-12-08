@@ -18,6 +18,7 @@ export { useCreateOrderPackage } from './useCreateOrderPackage';
 export { useCreateOrderShipment } from './useCreateOrderShipment';
 export { useDeleteOrderPackage } from './useDeleteOrderPackage';
 export { useHoldOrder } from './useHoldOrder';
+export { useMoveOrderPackage } from './useMoveOrderPackage';
 export { useOrder } from './useOrder';
 export { useOrderCounts } from './useOrderCounts';
 export { useOrderPayments } from './useOrderPayments';

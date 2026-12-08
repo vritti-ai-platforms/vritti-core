@@ -103,15 +103,20 @@ export class SelectApiGatewayService {
   }
 
   // Returns inventory item options for select dropdowns; with a site named, only those it carries, each with its stock
-  // and levels there, or only those it does not carry yet
+  // and levels there, only those it does not carry yet, or each one's free stock there
   async selectInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     workspace: SiteWorkspace,
   ): Promise<SelectQueryResult> {
     if (query.mode !== InventoryItemSelectModeValues.PLAIN) {
       await this.assertSiteInWorkspace(query.atSiteId, workspace, 'atSiteId');
-    } else if (query.notAtSiteId) {
-      await this.assertSiteInWorkspace(query.notAtSiteId, workspace, 'notAtSiteId');
+    } else {
+      if (query.notAtSiteId) {
+        await this.assertSiteInWorkspace(query.notAtSiteId, workspace, 'notAtSiteId');
+      }
+      if (query.stockAtSiteId) {
+        await this.assertSiteInWorkspace(query.stockAtSiteId, workspace, 'stockAtSiteId');
+      }
     }
     this.logger.log(`select.inventoryItems — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.inventoryItems', query);

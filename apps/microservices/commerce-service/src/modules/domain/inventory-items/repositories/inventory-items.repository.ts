@@ -73,6 +73,8 @@ export type InventoryItemSelectFilters = {
   notAtSiteId?: string;
   // Only the items of one of these types, e.g. the packaging an order goes out in
   types?: InventoryItemType[];
+  // The site whose free stock of each item the picker may ask for
+  stockAtSiteId?: string;
 };
 
 export type SiteInventoryItemSelectFilters = {
@@ -239,12 +241,17 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // Inventory item options with their primary unit, leaving out the items a site already carries or a supplier already
-  // has in every unit they allow, when one is named
+  // has in every unit they allow, when one is named. With a site named for stock, the picker may also ask for each
+  // item's free stock there, which the app layer reads from the quants
   findForSelectOptions(page: SelectPageOptions, filters: InventoryItemSelectFilters) {
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: [this.uomJoin()],
-      additionals: { allowed: this.unitFields() },
+      additionals: {
+        allowed: filters.stockAtSiteId
+          ? { ...this.unitFields(), freeStock: computedAdditional<number>() }
+          : this.unitFields(),
+      },
       conditions: this.itemConditions(filters),
     });
   }

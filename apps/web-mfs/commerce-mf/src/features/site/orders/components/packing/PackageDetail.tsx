@@ -7,7 +7,7 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Lock, LockOpen, Minus, Package, PackageMinus, PackagePlus, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
+import { Lock, LockOpen, Package, PackageMinus, PackagePlus, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
@@ -16,11 +16,18 @@ import {
   useUnpackOrderPackageItem,
   useUpdateOrderPackageMaterial,
 } from '@/hooks/site/orders';
-import type { OrderPackage, OrderPackageItem, OrderPackageMaterial, OrderPickList } from '@/schemas/orders';
+import {
+  type OrderPackage,
+  type OrderPackageItem,
+  type OrderPackageMaterial,
+  type OrderPickList,
+  orderPackingProgress,
+} from '@/schemas/orders';
 import { AddPackageMaterialDialog } from '../../forms/AddPackageMaterialDialog';
 import { type RestockAction, RestockMaterialDialog } from '../../forms/RestockMaterialDialog';
 import { SealPackageDialog } from '../../forms/SealPackageDialog';
 import { amountText, kgText, packageSizeText, packageTypeName, packageUnits } from '../order-packing';
+import { MaterialQuantityStepper } from './MaterialQuantityStepper';
 
 interface PackageDetailProps {
   orderId: string;
@@ -28,13 +35,21 @@ interface PackageDetailProps {
   pkg: OrderPackage;
   onDeleted: () => void;
   editable?: boolean;
+  isTarget?: boolean;
+  onScanInto?: () => void;
 }
-
-const STEP = 1;
 
 // One package of the order: the stock packed into it, which can be taken back out; its packaging material, with
 // steppers, Remove and Add Material; its size and weight; and Seal or Reopen, or Delete while it is open and empty
-export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList, pkg, onDeleted, editable = true }) => {
+export const PackageDetail: React.FC<PackageDetailProps> = ({
+  orderId,
+  pickList,
+  pkg,
+  onDeleted,
+  editable = true,
+  isTarget = false,
+  onScanInto,
+}) => {
   const fmt = useFormatters();
   const confirm = useConfirm();
   const sealDialog = useDialog();
@@ -53,6 +68,8 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList,
   const lockedTip = editable
     ? 'Reopen the package to change it'
     : 'Packing is complete; the package can no longer change';
+  const progress = orderPackingProgress(pickList.lines);
+  const notPacked = Decimal.max(0, new Decimal(progress.total).minus(progress.packed)).toNumber();
   const kg = (grams: number | null) => (grams === null ? null : kgText(fmt, grams));
 
   // The order line each packed pick belongs to, so a bundle's components read against what was ordered
@@ -162,47 +179,20 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList,
         header: 'Quantity',
         cell: ({ row }) => {
           const material = row.original;
-          const lower = new Decimal(material.quantity).minus(STEP).toNumber();
           return (
-            <div className="flex w-fit items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label={`Less ${material.name}`}
-                permission={SITE_ORDERS.packages.edit}
-                disabled={locked || lower <= 0 || updateMaterialMutation.isPending}
-                disabledTip={locked ? lockedTip : lower <= 0 ? 'Use Remove to take it all out' : undefined}
-                onClick={() => {
-                  setRestockAction({ kind: 'lower', material, quantity: lower });
-                  restockDialog.open();
-                }}
-              >
-                <Minus className="size-4" />
-              </Button>
-              <StringCell
-                value={amountText(fmt, material.quantity, material.uomSymbol)}
-                mono
-                className="min-w-16 text-center"
-              />
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label={`More ${material.name}`}
-                permission={SITE_ORDERS.packages.edit}
-                disabled={locked || updateMaterialMutation.isPending}
-                disabledTip={locked ? lockedTip : undefined}
-                onClick={() =>
-                  updateMaterialMutation.mutate({
-                    id: orderId,
-                    packageId: pkg.id,
-                    materialId: material.id,
-                    quantity: new Decimal(material.quantity).plus(STEP).toNumber(),
-                  })
-                }
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
+            <MaterialQuantityStepper
+              material={material}
+              locked={locked}
+              lockedTip={lockedTip}
+              pending={updateMaterialMutation.isPending}
+              onRaise={(quantity) =>
+                updateMaterialMutation.mutate({ id: orderId, packageId: pkg.id, materialId: material.id, quantity })
+              }
+              onLower={(quantity) => {
+                setRestockAction({ kind: 'lower', material, quantity });
+                restockDialog.open();
+              }}
+            />
           );
         },
       },
@@ -242,7 +232,6 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList,
       },
     ],
     [
-      fmt,
       locked,
       lockedTip,
       orderId,
@@ -297,7 +286,26 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList,
         <StringCell value={pkg.label} mono className="text-xs text-muted-foreground" />
         <Badge variant={isSealed ? 'success' : 'info'}>{isSealed ? 'Sealed' : 'Open'}</Badge>
         <Badge variant="outline">{packageTypeName(pkg)}</Badge>
+        {!isSealed && isTarget && <Badge variant="secondary">Scanning into this package</Badge>}
+        {pkg.shippingLocationName && (
+          <Typography variant="caption" intent="muted">
+            Waiting in {pkg.shippingLocationName}
+          </Typography>
+        )}
         <div className="ml-auto flex items-center gap-2">
+          {!isSealed && !isTarget && onScanInto && (
+            <Button
+              size="sm"
+              variant="outline"
+              startAdornment={<ScanBarcode className="size-4" />}
+              permission={SITE_ORDERS.edit}
+              disabled={!editable}
+              disabledTip={editable ? undefined : lockedTip}
+              onClick={onScanInto}
+            >
+              Scan Into This Package
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -400,7 +408,9 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({ orderId, pickList,
             ? `${packageTypeName(pkg)}. Size prefilled from the packaging type; weigh the package and enter its weight.`
             : 'The item ships in its own packaging. Enter its weight, and its size if it has one.'
         }
-        content={(close) => <SealPackageDialog orderId={orderId} pkg={pkg} onSuccess={close} onCancel={close} />}
+        content={(close) => (
+          <SealPackageDialog orderId={orderId} pkg={pkg} notPacked={notPacked} onSuccess={close} onCancel={close} />
+        )}
       />
       <Dialog
         handle={addMaterialDialog}

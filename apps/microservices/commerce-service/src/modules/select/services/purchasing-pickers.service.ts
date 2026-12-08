@@ -1,3 +1,4 @@
+import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppliers.repository';
@@ -27,15 +28,16 @@ import {
 export class PurchasingPickersService {
   constructor(
     private readonly inventoryItemsService: InventoryItemsDomainService,
+    private readonly quantsService: InventoryItemQuantsDomainService,
     private readonly suppliersService: SuppliersDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly supplierPickerPricesService: SupplierPickerPricesService,
   ) {}
 
-  // Returns inventory item options in the request's mode: plain lists the items with their unit; atSite lists a site's
-  // items with their stock there; forSupplier those too, marking the supplier's items and leaving out the ones the site's
-  // rules keep from it
+  // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
+  // a site when asked for; atSite lists a site's items with their stock there; forSupplier those too, marking the
+  // supplier's items and leaving out the ones the site's rules keep from it
   findInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     leCurrencyCode: CurrencyCode,
@@ -100,13 +102,17 @@ export class PurchasingPickersService {
     };
   }
 
-  // Lists the items with their unit, leaving out those a site carries or a supplier has in every unit when named
-  private findPlainInventoryItems(query: InventoryItemsSelectQueryDto): Promise<SelectQueryResult> {
-    return this.inventoryItemsService.findForSelect(query, {
+  // Lists the items with their unit, leaving out those a site carries or a supplier has in every unit when named, adding
+  // each one's free stock at the site named for stock when the picker asks for it
+  private async findPlainInventoryItems(query: InventoryItemsSelectQueryDto): Promise<SelectQueryResult> {
+    const result = await this.inventoryItemsService.findForSelect(query, {
       excludeOnSupplierId: query.excludeOnSupplierId,
       notAtSiteId: query.notAtSiteId,
       types: query.types,
+      stockAtSiteId: query.stockAtSiteId,
     });
+    if (!query.stockAtSiteId || !requestsAdditional(query, 'freeStock')) return result;
+    return this.withFreeStock(result, query.stockAtSiteId);
   }
 
   // Lists a site's items with their stock there, leaving out those already on a purchase when one is named
@@ -144,6 +150,22 @@ export class PurchasingPickersService {
       leCurrencyCode,
     );
     return this.withStockDisplay(query, result);
+  }
+
+  // Adds freeStock: what each item's quants at the site hold beyond what is reserved, outside shipping locations — read
+  // for the whole page at once
+  private async withFreeStock(result: SelectQueryResult, siteId: string): Promise<SelectQueryResult> {
+    const freeStock = await this.quantsService.findFreeStockAtSite(
+      siteId,
+      result.options.map((option) => String(option.value)),
+    );
+    return {
+      ...result,
+      options: result.options.map((option) => ({
+        ...option,
+        additionals: { ...option.additionals, freeStock: freeStock.get(String(option.value)) ?? 0 },
+      })),
+    };
   }
 
   // Adds display when asked for: the stock and its levels in the item's display unit, worked out from the ratios and the

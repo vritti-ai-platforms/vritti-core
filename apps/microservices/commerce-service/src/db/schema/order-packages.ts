@@ -8,6 +8,7 @@ import {
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
+import { locations } from './locations';
 import { orderItemQuantAllocations, orderItems, orders } from './orders';
 import { packagingTypes } from './packaging-types';
 
@@ -27,6 +28,7 @@ export const orderPackages = commerceSchema.table(
     height: decimal('height', { precision: 12, scale: 3, mode: 'number' }),
     weightGrams: integer('weight_grams'),
     sealedAt: timestamp('sealed_at', { withTimezone: true }),
+    shippingLocationId: uuid('shipping_location_id').references(() => locations.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

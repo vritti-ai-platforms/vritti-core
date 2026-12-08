@@ -1,5 +1,6 @@
 import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
 import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
+import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
 import { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
@@ -91,6 +92,26 @@ export function ApiReopenOrderPackage() {
     ApiParam(PACKAGE_ID),
     ApiResponse({ status: 200, description: 'Package reopened.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'The order is not being packed, or the package is not sealed.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiMoveOrderPackage() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Move a package of an order to another shipping location',
+      description:
+        'Only once the order is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.',
+    }),
+    ApiParam(ID),
+    ApiParam(PACKAGE_ID),
+    ApiBody({ type: MoveOrderPackageDto }),
+    ApiResponse({ status: 200, description: 'Package moved.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'The order is cancelled, not packed or already picked up, the location is not an active shipping location, or the package is already there.',
+    }),
     ApiResponse(NOT_FOUND),
   );
 }

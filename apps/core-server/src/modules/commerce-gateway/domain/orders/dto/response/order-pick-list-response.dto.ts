@@ -236,6 +236,9 @@ export class OrderPackageMaterialResponseDto {
   @ApiPropertyOptional({ description: 'Symbol of the item’s stock unit', type: String, nullable: true })
   uomSymbol: string | null;
 
+  @ApiProperty({ description: 'True when the item’s stock unit allows decimal quantities', example: false })
+  allowDecimal: boolean;
+
   @ApiProperty({ description: 'True when the material came with the package’s packaging type' })
   fromType: boolean;
 
@@ -306,6 +309,16 @@ export class OrderPackageResponseDto {
     nullable: true,
   })
   sealedAt: string | null;
+
+  @ApiPropertyOptional({
+    description: 'The shipping location the package waits in for its courier; null until packing is complete',
+    type: String,
+    nullable: true,
+  })
+  shippingLocationId: string | null;
+
+  @ApiPropertyOptional({ description: 'Name of that shipping location', type: String, nullable: true })
+  shippingLocationName: string | null;
 
   @ApiProperty({ description: 'The order stock packed in it', type: [OrderPackageItemResponseDto] })
   items: OrderPackageItemResponseDto[];

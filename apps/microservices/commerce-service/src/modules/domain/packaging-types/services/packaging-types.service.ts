@@ -4,9 +4,15 @@ import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import {
+  computedAdditional,
+  requestsAdditional,
+  type SelectOptionsQueryDto,
+  type SelectQueryResult,
+  selectPageOptions,
+} from '@vritti/api-sdk/select';
 import { packagingTypes } from '@/db/schema';
-import { PackagingTypeDto } from '../dto/entity/packaging-type.dto';
+import { PackagingTypeDto, type PackagingTypeMaterial } from '../dto/entity/packaging-type.dto';
 import type { CreatePackagingTypeDto } from '../dto/request/create-packaging-type.dto';
 import type { UpdatePackagingTypeDto } from '../dto/request/update-packaging-type.dto';
 import { PackagingTypeItemsDomainRepository } from '../repositories/packaging-type-items.repository';
@@ -87,17 +93,36 @@ export class PackagingTypesDomainService {
     return { result: result.map((row) => PackagingTypeDto.from(row)), count };
   }
 
-  // Returns active packaging type options for select dropdowns
-  findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    return this.repository.findForSelect({
+  // Returns active packaging type options for select dropdowns, with each type's size and, when asked for, its materials
+  async findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    const result = await this.repository.findForSelect({
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: packagingTypes.id } },
       label: { default: 'name', allowed: { name: packagingTypes.name } },
       description: { default: 'code', allowed: { code: packagingTypes.code } },
+      additionals: {
+        allowed: {
+          length: packagingTypes.length,
+          width: packagingTypes.width,
+          height: packagingTypes.height,
+          materials: computedAdditional<PackagingTypeMaterial[]>(),
+        },
+      },
       searchKeys: ['name', 'code'],
       orderBy: { default: 'name', allowed: { name: packagingTypes.name, code: packagingTypes.code } },
       where: { isActive: true },
     });
+    if (!requestsAdditional(query, 'materials')) return result;
+    const materials = await this.itemsRepository.findMaterialsByPackagingTypeIds(
+      result.options.map((option) => String(option.value)),
+    );
+    return {
+      ...result,
+      options: result.options.map((option) => ({
+        ...option,
+        additionals: { ...option.additionals, materials: materials.get(String(option.value)) ?? [] },
+      })),
+    };
   }
 
   // Deletes a packaging type together with its items

@@ -1,20 +1,29 @@
 import {
+  type AreaPart,
   type MaterialRestock,
   OrderAllocationsDomainService,
+  type PackOutcome,
   restockTo,
 } from '@domain/order-allocations/services/order-allocations.service';
+import type { OrderPackageRow } from '@domain/order-packages/repositories/order-packages.repository';
 import { OrderPackagesDomainService } from '@domain/order-packages/services/order-packages.service';
 import type { OrderDto } from '@domain/orders/dto/entity/order.dto';
 import type { ChangeOrderAllocationDto } from '@domain/orders/dto/request/change-order-allocation.dto';
 import type { CreateOrderDto } from '@domain/orders/dto/request/create-order.dto';
 import type { DamagedOrderPickDto } from '@domain/orders/dto/request/damaged-order-pick.dto';
 import type { OrderMaterialReturnDto } from '@domain/orders/dto/request/order-material-return.dto';
+import type { OrderPackageLocationDto } from '@domain/orders/dto/request/order-package-location.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Injectable } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type OrderShipmentStatus, OrderShipmentStatusValues, type OrderStatus, OrderStatusValues } from '@/db/schema';
 import { OrdersDamageService } from './orders-damage.service';
+
+interface ShippingAreas {
+  shippingLocationId?: string;
+  areaByPackage: Map<string, string>;
+}
 
 // An order's changes that move stock: placing it sets stock aside, packing moves that stock to a shipping location,
 // handing it over takes it out of stock, cancelling gives it up. Each change and its stock move share one transaction
@@ -57,7 +66,7 @@ export class OrdersStockService {
           : [];
       if (status === OrderStatusValues.PACKING_IN_PROGRESS) await this.allocationsService.allocate(id);
       if (status === OrderStatusValues.FULFILLED) {
-        await this.pack(id, damagedPicks, leCurrencyCode);
+        await this.pack(id, damagedPicks, leCurrencyCode, await this.packagesService.findAllByOrderId(id));
         await this.allocationsService.deduct(id);
       }
       const order = await this.ordersService.updateStatus(id, status);
@@ -66,9 +75,10 @@ export class OrdersStockService {
     });
   }
 
-  // Moves the shipment's status. Marking it packed (pickup pending) moves its stock to the shipping location named,
-  // where it waits, still held; the courier taking it (in transit) takes it out of stock; cancelling it gives the
-  // stock up, its package material going where each return names
+  // Moves the shipment's status. Marking it packed (pickup pending) moves its stock to the shipping location named for
+  // the whole order, or each package's stock to the area named for that package, where it waits, still held; the
+  // courier taking it (in transit) takes it out of stock; cancelling it gives the stock up, its package material going
+  // where each return names
   async updateShipmentStatus(
     id: string,
     shipmentStatus: OrderShipmentStatus,
@@ -76,6 +86,7 @@ export class OrdersStockService {
     leCurrencyCode = '',
     shippingLocationId?: string,
     materialReturns: OrderMaterialReturnDto[] = [],
+    packageLocations?: OrderPackageLocationDto[],
   ): Promise<OrderDto> {
     return this.database.runInTransaction(async () => {
       const returns =
@@ -84,14 +95,9 @@ export class OrdersStockService {
           : [];
       const order = await this.ordersService.updateShipmentStatus(id, shipmentStatus);
       if (shipmentStatus === OrderShipmentStatusValues.PICKUP_PENDING) {
-        if (!shippingLocationId) {
-          throw new BadRequestException({
-            label: 'Shipping Location Needed',
-            detail: 'Choose the shipping location the packed order waits in.',
-            errors: [{ field: 'shippingLocationId', message: 'Choose a shipping location' }],
-          });
-        }
-        await this.pack(id, damagedPicks, leCurrencyCode, shippingLocationId);
+        const packages = await this.packagesService.findAllByOrderId(id);
+        const areas = await this.planShippingAreas(packages, shippingLocationId, packageLocations);
+        await this.pack(id, damagedPicks, leCurrencyCode, packages, areas);
       }
       if (shipmentStatus === OrderShipmentStatusValues.IN_TRANSIT) await this.allocationsService.deduct(id);
       if (shipmentStatus === OrderShipmentStatusValues.CANCELLED) await this.release(id, returns);
@@ -127,14 +133,15 @@ export class OrdersStockService {
     });
   }
 
-  // Packs the order's verified stock, then writes off the unverified picks named damaged
+  // Packs the order's verified stock and sends it to its shipping areas, then writes off the unverified picks named
+  // damaged
   private async pack(
     id: string,
     damagedPicks: DamagedOrderPickDto[],
     leCurrencyCode: string,
-    shippingLocationId?: string,
+    packages: OrderPackageRow[],
+    areas?: ShippingAreas,
   ): Promise<void> {
-    const packages = await this.packagesService.findAllByOrderId(id);
     const packing =
       packages.length > 0
         ? {
@@ -142,13 +149,17 @@ export class OrdersStockService {
             packed: await this.packagesService.findPackedQuantities(id),
           }
         : undefined;
-    const { damaged, trims } = await this.allocationsService.pack(
+    const { damaged, trims, packed } = await this.allocationsService.pack(
       id,
       damagedPicks.map((pick) => pick.allocationId),
-      shippingLocationId,
+      areas?.shippingLocationId,
       packing,
     );
     await this.packagesService.trimItems(trims);
+    if (areas && packages.length > 0 && packed.length > 0) {
+      if (!areas.shippingLocationId) await this.moveToPackageAreas(id, packages, areas.areaByPackage, packed);
+      await this.packagesService.setShippingLocations(areas.areaByPackage);
+    }
     await this.damageService.writeOff(
       id,
       damaged.map((stock) => ({
@@ -156,6 +167,39 @@ export class OrdersStockService {
         note: damagedPicks.find((pick) => pick.allocationId === stock.allocationId)?.note,
       })),
       leCurrencyCode,
+    );
+  }
+
+  // Splits each packed allocation by the packages holding it and moves every part to its package's area, then points
+  // each package's rows at the allocation row its stock now sits in. Packaging added to the whole order sits in no
+  // package, so it waits with the first one
+  private async moveToPackageAreas(
+    id: string,
+    packages: OrderPackageRow[],
+    areaByPackage: Map<string, string>,
+    packed: PackOutcome['packed'],
+  ): Promise<void> {
+    const items = await this.packagesService.findItems(packages.map((pkg) => pkg.id));
+    const firstArea = areaByPackage.get(packages[0].id);
+    const parts: AreaPart[] = [];
+    for (const { allocationId, quantity } of packed) {
+      const own = items.filter((item) => item.allocationId === allocationId);
+      if (own.length === 0 && firstArea) parts.push({ allocationId, locationId: firstArea, quantity });
+      for (const item of own) {
+        const locationId = areaByPackage.get(item.orderPackageId);
+        if (locationId) parts.push({ allocationId, locationId, quantity: item.quantity });
+      }
+    }
+
+    const rows = await this.allocationsService.moveToAreas(id, parts);
+    await this.packagesService.setItemAllocations(
+      items.flatMap((item) => {
+        const locationId = areaByPackage.get(item.orderPackageId);
+        const row = rows.find(
+          (placed) => placed.allocationId === item.allocationId && placed.locationId === locationId,
+        );
+        return row && row.rowId !== item.allocationId ? [{ packageItemId: item.id, allocationId: row.rowId }] : [];
+      }),
     );
   }
 
@@ -167,6 +211,48 @@ export class OrdersStockService {
     }
     await this.allocationsService.release(id);
     await this.packagesService.deleteAllByOrderId(id);
+  }
+
+  // Checks where the packed order waits: one shipping location for the whole order, every package taking it, or one
+  // area named for each package of the order, exactly once each
+  private async planShippingAreas(
+    packages: OrderPackageRow[],
+    shippingLocationId: string | undefined,
+    packageLocations: OrderPackageLocationDto[] | undefined,
+  ): Promise<ShippingAreas> {
+    if (shippingLocationId && packageLocations) {
+      throw new BadRequestException({
+        label: 'Choose One Way',
+        detail: 'Choose one shipping location for the whole order or one for each package, not both.',
+        errors: [{ field: 'packageLocations', message: 'Choose one way' }],
+      });
+    }
+    if (shippingLocationId) {
+      return { shippingLocationId, areaByPackage: new Map(packages.map((pkg) => [pkg.id, shippingLocationId])) };
+    }
+    if (!packageLocations || packages.length === 0) {
+      throw new BadRequestException({
+        label: 'Shipping Location Needed',
+        detail: 'Choose the shipping location the packed order waits in.',
+        errors: [{ field: 'shippingLocationId', message: 'Choose a shipping location' }],
+      });
+    }
+
+    const named = new Set(packageLocations.map((entry) => entry.packageId));
+    if (packageLocations.length !== packages.length || packages.some((pkg) => !named.has(pkg.id))) {
+      throw new BadRequestException({
+        label: 'Every Package Needs an Area',
+        detail: 'Choose a shipping area for each package of the order, once each.',
+        errors: [{ field: 'packageLocations', message: 'Choose an area for every package' }],
+      });
+    }
+    for (const [index, entry] of packageLocations.entries()) {
+      await this.allocationsService.requireShippingLocation(
+        entry.shippingLocationId,
+        `packageLocations.${index}.shippingLocationId`,
+      );
+    }
+    return { areaByPackage: new Map(packageLocations.map((entry) => [entry.packageId, entry.shippingLocationId])) };
   }
 
   // Checks the returns named for a cancel and groups every package material of the order by where it goes: as

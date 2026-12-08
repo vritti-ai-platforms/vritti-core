@@ -3,6 +3,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
+import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Select } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -19,9 +20,11 @@ import {
   type OrderPickLine,
   orderPickLeft,
   PICK_OUTCOME_OPTIONS,
+  SHIPPING_AREA_MODE_OPTIONS,
   toDamagedOrderPicks,
 } from '@/schemas/orders';
 import { LocationSelector } from '@/selectors/location';
+import { packageTypeName } from '../components/order-packing';
 
 interface CompleteOrderPackingDialogProps {
   order: OrderData;
@@ -29,6 +32,8 @@ interface CompleteOrderPackingDialogProps {
   unverified: { line: OrderPickLine; pick: OrderPick }[];
   packaged: boolean;
   openPackages: OrderPackage[];
+  // Every package of the order; with two or more, each can wait in its own shipping area
+  packages?: OrderPackage[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -41,20 +46,29 @@ export const CompleteOrderPackingDialog: React.FC<CompleteOrderPackingDialogProp
   unverified,
   packaged,
   openPackages,
+  packages = [],
   onSuccess,
   onCancel,
 }) => {
   const fmt = useFormatters();
   const shipped = order.shipmentStatus !== null;
+  // Only an order with two or more packages chooses between one area and one per package
+  const splittable = shipped && packages.length > 1;
   const form = useForm<CompleteOrderPackingFormData>({
     resolver: zodResolver(completeOrderPackingSchema),
     defaultValues: {
       shipped,
+      areaMode: 'ONE',
       shippingLocationId: '',
+      packageLocations: packages.map((pkg) => ({ packageId: pkg.id, shippingLocationId: '' })),
       picks: unverified.map(({ pick }) => ({ allocationId: pick.allocationId, outcome: 'AVAILABLE', note: '' })),
     },
   });
   const pickFields = useFieldArray({ control: form.control, name: 'picks' });
+  const packageLocationFields = useFieldArray({ control: form.control, name: 'packageLocations' });
+  const packagesById = new Map(packages.map((pkg) => [pkg.id, pkg]));
+  const areaMode = form.watch('areaMode');
+  const eachArea = splittable && areaMode === 'EACH';
   const picks = new Map(unverified.map((entry) => [entry.pick.allocationId, entry]));
   const completeMutation = useCompleteOrderPacking({ onSuccess });
   const outcomes = form.watch('picks');
@@ -69,24 +83,58 @@ export const CompleteOrderPackingDialog: React.FC<CompleteOrderPackingDialogProp
       form={form}
       mutation={completeMutation}
       onCancel={onCancel}
+      // "Every package needs an area" names the whole list; it shows under the choice of one area or one per package
+      fieldMapping={{ packageLocations: 'areaMode' }}
       transformSubmit={(data) => ({
         id: order.id,
         shipped,
         damagedPicks: toDamagedOrderPicks(data),
-        ...(shipped && { shippingLocationId: data.shippingLocationId }),
+        ...(shipped &&
+          (eachArea ? { packageLocations: data.packageLocations } : { shippingLocationId: data.shippingLocationId })),
       })}
     >
       <div className="space-y-4">
         {blocked && <Alert variant="warning" title="Package Open" description={blockedText} />}
-        {shipped && (
+        {splittable && <RadioGroup name="areaMode" label="Shipping area" options={SHIPPING_AREA_MODE_OPTIONS} />}
+        {shipped && !eachArea && (
           <LocationSelector
             name="shippingLocationId"
             label="Shipping location"
             placeholder="Where the packed order waits"
             description="The packed stock moves here and stays held for the order until its courier takes it."
             roles={[LocationRoleValues.SHIPPING]}
+            // The single area chosen so far is where each package starts when each gets its own
+            onOptionSelect={(option) => {
+              if (!splittable || !option) return;
+              packageLocationFields.fields.forEach((_, index) => {
+                form.setValue(`packageLocations.${index}.shippingLocationId`, String(option.value), {
+                  shouldDirty: true,
+                });
+              });
+            }}
           />
         )}
+        {eachArea &&
+          packageLocationFields.fields.map((field, index) => {
+            const pkg = packagesById.get(field.packageId);
+            if (!pkg) return null;
+            return (
+              <div key={field.id} className="space-y-3 rounded-md border p-3">
+                <div>
+                  <p className="font-medium text-sm">
+                    Package {pkg.sequence}, {pkg.label}
+                  </p>
+                  <p className="text-muted-foreground text-xs">{packageTypeName(pkg)}</p>
+                </div>
+                <LocationSelector
+                  name={`packageLocations.${index}.shippingLocationId`}
+                  label="Shipping location"
+                  placeholder="Where this package waits"
+                  roles={[LocationRoleValues.SHIPPING]}
+                />
+              </div>
+            );
+          })}
         {pickFields.fields.map((field, index) => {
           const entry = picks.get(field.allocationId);
           if (!entry) return null;

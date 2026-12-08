@@ -5,6 +5,7 @@ import { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
 import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
 import { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
+import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { OrderShippingEstimatesQueryDto } from '@commerce/orders/dto/request/order-shipping-estimates-query.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
@@ -40,6 +41,7 @@ import {
   ApiCreateOrderPackage,
   ApiDeleteOrderPackage,
   ApiFindOrderCounts,
+  ApiMoveOrderPackage,
   ApiRemoveOrderPackageMaterial,
   ApiReopenOrderPackage,
   ApiSealOrderPackage,
@@ -215,6 +217,20 @@ export class OrdersGatewayController {
   reopenPackage(@Param('id') id: string, @Param('packageId') packageId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/reopen`);
     return this.ordersGatewayService.reopenPackage(id, packageId);
+  }
+
+  // Moves a packed package of the order, and its stock, to another shipping location before pickup
+  @Post(':id/packages/:packageId/move')
+  @RequirePermission(SITE_ORDERS.packages.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiMoveOrderPackage()
+  movePackage(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Body() dto: MoveOrderPackageDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/move`);
+    return this.ordersGatewayService.movePackage(id, packageId, dto);
   }
 
   // Retries the refund of a payment no order uses, after the gateway refused it

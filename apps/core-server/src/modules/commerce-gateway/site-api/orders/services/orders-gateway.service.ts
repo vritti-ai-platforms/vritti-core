@@ -4,6 +4,7 @@ import type { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/chan
 import type { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
 import type { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
 import type { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
+import type { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import type { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import type { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import type { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
@@ -159,6 +160,14 @@ export class OrdersGatewayService {
   async reopenPackage(id: string, packageId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.orders.reopenPackage — id: ${id}, package: ${packageId}`);
     return this.nats.send('commerce', 'site.orders.reopenPackage', { id, packageId });
+  }
+
+  // Moves a packed package of the order, and its stock, to another shipping location before pickup
+  async movePackage(id: string, packageId: string, dto: MoveOrderPackageDto): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `site.orders.movePackage — id: ${id}, package: ${packageId}, shippingLocation: ${dto.shippingLocationId}`,
+    );
+    return this.nats.send('commerce', 'site.orders.movePackage', { id, packageId, ...dto });
   }
 
   // Retries the refund of a payment of the order's checkout that no order uses, after the gateway refused it. Such a

@@ -6,6 +6,12 @@ export type PackagingTypeItemRow = PackagingTypeItem & {
   uomSymbol: string | null;
 };
 
+export type PackagingTypeMaterial = {
+  name: string;
+  quantity: number;
+  uomSymbol: string | null;
+};
+
 export class PackagingTypeItemDto {
   id: string;
   inventoryItemId: string;

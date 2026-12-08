@@ -3,6 +3,7 @@ import { ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsUUID, ValidateNes
 import { type OrderShipmentStatus, orderShipmentStatusEnum } from '@/db/schema';
 import { DamagedOrderPickDto } from './damaged-order-pick.dto';
 import { OrderMaterialReturnDto } from './order-material-return.dto';
+import { OrderPackageLocationDto } from './order-package-location.dto';
 
 export class UpdateOrderShipmentStatusDto {
   @IsUUID('7')
@@ -23,6 +24,14 @@ export class UpdateOrderShipmentStatusDto {
   @IsOptional()
   @IsUUID('7')
   shippingLocationId?: string;
+
+  // The shipping location each package waits in, in place of one shippingLocationId for the whole order
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique((entry: OrderPackageLocationDto) => entry.packageId)
+  @ValidateNested({ each: true })
+  @Type(() => OrderPackageLocationDto)
+  packageLocations?: OrderPackageLocationDto[];
 
   // Where each package material goes if this change cancels the order; unlisted material goes back to its quant
   @IsOptional()

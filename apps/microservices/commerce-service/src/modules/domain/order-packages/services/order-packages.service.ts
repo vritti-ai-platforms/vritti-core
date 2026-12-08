@@ -117,6 +117,18 @@ export class OrderPackagesDomainService {
     this.logger.log(`Order ${pkg.orderId} — package ${pkg.sequence} reopened`);
   }
 
+  // Points each packed row at the allocation row its stock sits in once packed stock is split across shipping areas
+  async setItemAllocations(moves: { packageItemId: string; allocationId: string }[]): Promise<void> {
+    for (const move of moves) await this.repository.setItemAllocation(move.packageItemId, move.allocationId);
+  }
+
+  // Records the shipping area each package waits in for its courier
+  async setShippingLocations(areaByPackage: Map<string, string>): Promise<void> {
+    for (const [packageId, shippingLocationId] of areaByPackage) {
+      await this.repository.update(packageId, { shippingLocationId });
+    }
+  }
+
   // Sets the whole quantity of one material in a package
   async setMaterialQuantity(material: OrderPackageInventoryItem, quantity: number): Promise<void> {
     await this.repository.setMaterialQuantity(material.id, quantity);

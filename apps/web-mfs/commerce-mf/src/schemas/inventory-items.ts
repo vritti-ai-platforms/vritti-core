@@ -284,6 +284,10 @@ export interface InventoryItemUnitFields {
   allowDecimal: boolean;
 }
 
+export interface InventoryItemFreeStockFields extends InventoryItemUnitFields {
+  freeStock: number;
+}
+
 export interface DisplayUnitRatios {
   conversion: { primaryUomQty: number; uomQty: number } | null;
   displayUom: { symbol: string; baseUomQty: number; uomQty: number };

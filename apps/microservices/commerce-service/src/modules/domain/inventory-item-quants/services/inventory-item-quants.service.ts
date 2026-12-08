@@ -468,6 +468,11 @@ export class InventoryItemQuantsDomainService {
     };
   }
 
+  // Returns each item's stock free to take at the site — what packing can still take there — leaving out items with none
+  findFreeStockAtSite(siteId: string, inventoryItemIds: string[]): Promise<Map<string, number>> {
+    return this.repository.findFreeStockAtSite(siteId, inventoryItemIds);
+  }
+
   // Returns quant options in the request's mode: item lists one item's quants by lot and location, all every item's by
   // item and lot
   findForSelect(query: SelectModeQueryOf<typeof QUANT_SELECT_MODES>): Promise<SelectQueryResult> {

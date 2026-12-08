@@ -571,6 +571,31 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return lock ? query.for('update', { of: inventoryItemQuants }) : query;
   }
 
+  // Each item's stock free to take at the site: what its quants there hold beyond what is reserved, counting only the
+  // quants findPickQuants picks from, so stock waiting in a shipping location is left out. Items with none are absent
+  async findFreeStockAtSite(siteId: string, inventoryItemIds: string[]): Promise<Map<string, number>> {
+    if (inventoryItemIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        inventoryItemId: inventoryItemQuants.inventoryItemId,
+        freeStock: sql<number>`sum(${inventoryItemQuants.quantity} - ${inventoryItemQuants.reservedQuantity})`.mapWith(
+          Number,
+        ),
+      })
+      .from(inventoryItemQuants)
+      .innerJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
+      .where(
+        and(
+          eq(inventoryItemQuants.siteId, siteId),
+          inArray(inventoryItemQuants.inventoryItemId, inventoryItemIds),
+          gt(inventoryItemQuants.quantity, 0),
+          ne(locations.locationRole, LocationRoleValues.SHIPPING),
+        ),
+      )
+      .groupBy(inventoryItemQuants.inventoryItemId);
+    return new Map(rows.map((row) => [row.inventoryItemId, row.freeStock]));
+  }
+
   // Groups a location's non-zero quants by inventory item: SUM(quantity), SUM(reserved), SUM(quant_value), COUNT(*) as
   // batchCount, joined to item name/code and uom symbol.
   async findItemsForLocation(

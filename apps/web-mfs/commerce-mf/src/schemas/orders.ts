@@ -243,6 +243,7 @@ export interface OrderPackageMaterial {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
+  allowDecimal: boolean;
   fromType: boolean;
   sourceLocationId: string | null;
   sourceLocationName: string | null;
@@ -261,6 +262,9 @@ export interface OrderPackage {
   volumetricWeightGrams: number | null;
   chargedWeightGrams: number | null;
   sealedAt: string | null;
+  // The shipping area the package waits in for its courier, set at Complete Packing
+  shippingLocationId: string | null;
+  shippingLocationName: string | null;
   items: OrderPackageItem[];
   materials: OrderPackageMaterial[];
 }
@@ -410,17 +414,45 @@ export function toChangeOrderPickPayload(data: ChangeOrderPickFormData): ChangeO
   };
 }
 
+export type ShippingAreaMode = 'ONE' | 'EACH';
+
+export const SHIPPING_AREA_MODE_OPTIONS: { value: ShippingAreaMode; label: string }[] = [
+  { value: 'ONE', label: 'All in one shipping area' },
+  { value: 'EACH', label: 'Each package in its own area' },
+];
+
+export interface OrderPackageLocation {
+  packageId: string;
+  shippingLocationId: string;
+}
+
 // The end of an order's packing. Each unverified pick goes back to stock unless it is marked damaged; an order that
-// is shipped names the shipping location it waits in for its courier
+// is shipped names the shipping location it waits in for its courier, one for all its packages or one per package
 export const completeOrderPackingSchema = z
   .object({
     shipped: z.boolean(),
+    areaMode: z.enum(['ONE', 'EACH']),
     shippingLocationId: z.string(),
+    packageLocations: z.array(z.object({ packageId: z.string(), shippingLocationId: z.string() })),
     picks: z.array(z.object({ allocationId: z.string(), outcome: pickOutcomeSchema, note: pickNoteSchema })),
   })
-  .refine((data) => !data.shipped || data.shippingLocationId !== '', {
-    path: ['shippingLocationId'],
-    message: 'Choose a shipping location',
+  .superRefine((data, ctx) => {
+    if (!data.shipped) return;
+    if (data.areaMode === 'ONE') {
+      if (data.shippingLocationId === '') {
+        ctx.addIssue({ code: 'custom', path: ['shippingLocationId'], message: 'Choose a shipping location' });
+      }
+      return;
+    }
+    data.packageLocations.forEach((row, index) => {
+      if (row.shippingLocationId === '') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['packageLocations', index, 'shippingLocationId'],
+          message: 'Choose a shipping location',
+        });
+      }
+    });
   });
 
 export type CompleteOrderPackingFormData = z.infer<typeof completeOrderPackingSchema>;
@@ -520,6 +552,20 @@ export interface MaterialReturn {
 export interface UnpackOrderPackageItemVars extends OrderPackageVars {
   packageItemId: string;
 }
+
+export interface MoveOrderPackagePayload {
+  shippingLocationId: string;
+}
+
+export interface MoveOrderPackageVars extends OrderPackageVars, MoveOrderPackagePayload {}
+
+// A packed package moved to another shipping area while it waits for its courier
+export const moveOrderPackageSchema = z.object({
+  packageId: z.string().min(1, 'Choose a package'),
+  shippingLocationId: z.string().min(1, 'Choose a shipping location'),
+});
+
+export type MoveOrderPackageFormData = z.infer<typeof moveOrderPackageSchema>;
 
 export interface CreatedOrderPackage {
   id: string;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
-import { and, asc, eq, exists, getColumns, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, exists, getColumns, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type InventoryItemType,
   type InventoryTracking,
@@ -9,7 +9,7 @@ import {
   packagingTypes,
   uom,
 } from '@/db/schema';
-import type { PackagingTypeItemRow } from '../dto/entity/packaging-type.dto';
+import type { PackagingTypeItemRow, PackagingTypeMaterial } from '../dto/entity/packaging-type.dto';
 
 export interface PackagingItemCandidate {
   packagingTypeName: string;
@@ -38,6 +38,27 @@ export class PackagingTypeItemsDomainRepository extends PrimaryBaseRepository<ty
   // Returns one packaging type item with item name, SKU and stock unit symbol
   findDetail(id: string): Promise<PackagingTypeItemRow | undefined> {
     return this.findById<PackagingTypeItemRow>(id, { select: this.selection(), joins: this.joins() });
+  }
+
+  // Returns each given packaging type's items as materials (item name, quantity, stock unit symbol) by item name, in one
+  // query; a type with no items is absent from the map
+  async findMaterialsByPackagingTypeIds(packagingTypeIds: string[]): Promise<Map<string, PackagingTypeMaterial[]>> {
+    if (packagingTypeIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        packagingTypeId: packagingTypeItems.packagingTypeId,
+        materials: sql<PackagingTypeMaterial[]>`json_agg(json_build_object(
+          'name', ${inventoryItems.name},
+          'quantity', ${packagingTypeItems.quantity},
+          'uomSymbol', ${uom.symbol}
+        ) ORDER BY ${inventoryItems.name}, ${packagingTypeItems.id})`,
+      })
+      .from(packagingTypeItems)
+      .innerJoin(inventoryItems, eq(packagingTypeItems.inventoryItemId, inventoryItems.id))
+      .leftJoin(uom, eq(inventoryItems.uomId, uom.id))
+      .where(inArray(packagingTypeItems.packagingTypeId, packagingTypeIds))
+      .groupBy(packagingTypeItems.packagingTypeId);
+    return new Map(rows.map((row) => [row.packagingTypeId, row.materials]));
   }
 
   // Returns the packaging type with the item about to be added, its type and tracking and whether the type has it
