@@ -35,6 +35,14 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsArray()
   @IsString({ each: true })
   types?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      "The site whose free stock of each item the freeStock additional reads — the user's site, or one of the legal entity's sites",
+  })
+  @IsOptional()
+  @IsUUID('7')
+  stockAtSiteId?: string;
 }
 
 class SiteInventoryItemsSelectFiltersDto extends SelectOptionsQueryDto {

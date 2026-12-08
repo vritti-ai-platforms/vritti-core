@@ -74,6 +74,11 @@ export const PackageCard: React.FC<PackageCardProps> = ({ pkg, active, isTarget,
       <Typography variant="caption" intent="muted" className="mt-0.5 block truncate">
         {packageTypeName(pkg)}, {size ?? 'size on sealing'}
       </Typography>
+      {pkg.shippingLocationName && (
+        <Typography variant="caption" intent="muted" className="block truncate">
+          Waiting in {pkg.shippingLocationName}
+        </Typography>
+      )}
       {lines.length === 0 ? (
         <Typography variant="caption" intent="muted" className="mt-2 block">
           {isSealed ? 'Empty' : 'Nothing packed yet'}

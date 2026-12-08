@@ -49,6 +49,7 @@ export class OrdersRootController {
       currencyCode,
       dto.shippingLocationId,
       dto.materialReturns,
+      dto.packageLocations,
     );
   }
 

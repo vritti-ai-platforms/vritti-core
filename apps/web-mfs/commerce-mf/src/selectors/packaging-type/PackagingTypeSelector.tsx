@@ -1,19 +1,22 @@
 import {
   type NoAdditionalKeys,
-  type NoSelectFields,
   Select,
   type SelectorDefaults,
   type SelectorKeys,
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import type { PackagingTypeSelectSort, PackagingTypeSelectSource } from '@/schemas/packaging-types';
+import type {
+  PackagingTypeSelectFields,
+  PackagingTypeSelectSort,
+  PackagingTypeSelectSource,
+} from '@/schemas/packaging-types';
 
 export type PackagingTypeSelectorProps<
   TKeys extends string = never,
   TClearable extends boolean = false,
 > = SelectorProps<
-  NoSelectFields,
+  PackagingTypeSelectFields,
   TKeys,
   PackagingTypeSelectSource,
   NoAdditionalKeys,
@@ -21,10 +24,14 @@ export type PackagingTypeSelectorProps<
   PackagingTypeSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, PackagingTypeSelectSource, PackagingTypeSelectSort> =
-  {
-    fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
-  };
+const DEFAULTS: SelectorDefaults<
+  PackagingTypeSelectFields,
+  NoAdditionalKeys,
+  PackagingTypeSelectSource,
+  PackagingTypeSelectSort
+> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+};
 
 // An active packaging type picker, each described by its code
 export function PackagingTypeSelector<TKeys extends string = never, TClearable extends boolean = false>({
@@ -33,7 +40,7 @@ export function PackagingTypeSelector<TKeys extends string = never, TClearable e
 }: PackagingTypeSelectorProps<TKeys, TClearable>) {
   return (
     <Select<
-      NoSelectFields,
+      PackagingTypeSelectFields,
       SelectorKeys<TKeys, NoAdditionalKeys>,
       PackagingTypeSelectSource,
       TClearable,

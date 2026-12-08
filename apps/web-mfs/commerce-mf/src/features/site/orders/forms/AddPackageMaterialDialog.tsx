@@ -7,6 +7,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAddOrderPackageMaterial } from '@/hooks/site/orders';
+import { useSiteId } from '@/hooks/site/useSiteId';
 import { InventoryItemTypeValues } from '@/schemas/inventory-items';
 import {
   type AddOrderPackageMaterialFormData,
@@ -29,6 +30,7 @@ export const AddPackageMaterialDialog: React.FC<AddPackageMaterialDialogProps> =
   onSuccess,
   onCancel,
 }) => {
+  const siteId = useSiteId();
   const [unit, setUnit] = useState<{ symbol: string; allowDecimal: boolean } | null>(null);
   const form = useForm<AddOrderPackageMaterialFormData>({
     resolver: zodResolver(addOrderPackageMaterialSchema),
@@ -48,6 +50,7 @@ export const AddPackageMaterialDialog: React.FC<AddPackageMaterialDialogProps> =
         label="Packaging Item"
         placeholder="Select packaging item"
         types={[InventoryItemTypeValues.PACKAGING]}
+        stockAtSiteId={siteId}
         description="Inventory items of type Packaging. Serial-tracked items can't be used."
         onOptionSelect={(option) =>
           setUnit(

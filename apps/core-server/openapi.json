@@ -28664,6 +28664,69 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/move": {
+      "post": {
+        "description": "Only once the order is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.",
+        "operationId": "OrdersGatewayController_movePackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveOrderPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Package moved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is cancelled, not packed or already picked up, the location is not an active shipping location, or the package is already there."
+          },
+          "404": {
+            "description": "Order or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a package of an order to another shipping location",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/payments/{paymentIntentId}/refund": {
       "post": {
         "operationId": "OrdersGatewayController_refundPayment",
@@ -47198,6 +47261,13 @@
             "schema": {}
           },
           {
+            "name": "stockAtSiteId",
+            "required": false,
+            "in": "query",
+            "description": "The site whose free stock of each item (on hand less reserved, outside shipping locations) the freeStock additional returns; plain mode only, and freeStock is allowed only with it",
+            "schema": {}
+          },
+          {
             "name": "notOnPurchaseId",
             "required": false,
             "in": "query",
@@ -50337,7 +50407,7 @@
     },
     "/commerce-api/select-api/packaging-types": {
       "get": {
-        "description": "Returns paginated active packaging type options of the organization for the select component: value id, label name, description code.",
+        "description": "Returns paginated active packaging type options of the organization for the select component: value id, label name, description code, ordered by name (or code). Additionals, only when requested: length, width and height (numbers), and materials, the items one package of the type uses ({ name, quantity, uomSymbol } by name, [] when it has none).",
         "operationId": "SelectApiController_selectPackagingTypes",
         "parameters": [
           {
@@ -50436,7 +50506,7 @@
             "name": "additionalKeys",
             "required": false,
             "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
+            "description": "Comma-separated additionals to return: length, width, height, materials",
             "schema": {
               "example": "locationName,availableQuantity",
               "type": "string"
@@ -50480,6 +50550,9 @@
         "responses": {
           "200": {
             "description": "Packaging type select options retrieved successfully."
+          },
+          "400": {
+            "description": "Unknown additional key."
           },
           "401": {
             "description": "Unauthorized."
@@ -74338,6 +74411,23 @@
           "status"
         ]
       },
+      "OrderPackageLocationDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "description": "A package of the order"
+          },
+          "shippingLocationId": {
+            "type": "string",
+            "description": "The shipping location the package waits in for its courier"
+          }
+        },
+        "required": [
+          "packageId",
+          "shippingLocationId"
+        ]
+      },
       "UpdateOrderShipmentStatusDto": {
         "type": "object",
         "properties": {
@@ -74368,6 +74458,13 @@
           "shippingLocationId": {
             "type": "string",
             "description": "The shipping location the packed order waits in for its courier. Needed when the status moves to PICKUP_PENDING"
+          },
+          "packageLocations": {
+            "description": "The shipping location each package waits in, one entry per package of the order. Send this or shippingLocationId, not both",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderPackageLocationDto"
+            }
           },
           "materialReturns": {
             "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
@@ -74504,6 +74601,18 @@
         },
         "required": [
           "weightGrams"
+        ]
+      },
+      "MoveOrderPackageDto": {
+        "type": "object",
+        "properties": {
+          "shippingLocationId": {
+            "type": "string",
+            "description": "The shipping location the package moves to, to wait for its courier"
+          }
+        },
+        "required": [
+          "shippingLocationId"
         ]
       },
       "CreateOrderShipmentDto": {
@@ -86977,6 +87086,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "stockAtSiteId": {
+            "type": "string",
+            "description": "The site whose free stock of each item the freeStock additional reads — the user's site, or one of the legal entity's sites"
           }
         },
         "required": [

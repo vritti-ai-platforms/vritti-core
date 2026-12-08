@@ -27,6 +27,11 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsArray()
   @IsIn(inventoryItemTypeEnum.enumValues, { each: true })
   types?: InventoryItemType[];
+
+  // The site whose free stock of each item freeStock reads
+  @IsOptional()
+  @IsUUID('7')
+  stockAtSiteId?: string;
 }
 
 class SiteInventoryItemsSelectFiltersDto extends SelectOptionsQueryDto {

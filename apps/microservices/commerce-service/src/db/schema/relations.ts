@@ -525,6 +525,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.orderPackages.packagingTypeId,
       to: r.packagingTypes.id,
     }),
+    shippingLocation: r.one.locations({
+      from: r.orderPackages.shippingLocationId,
+      to: r.locations.id,
+    }),
     materials: r.many.orderPackageInventoryItems(),
     items: r.many.orderPackageItems(),
   },

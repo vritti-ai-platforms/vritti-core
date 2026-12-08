@@ -10,10 +10,12 @@ import type {
   DamagedOrderPick,
   DeleteOrderPackageVars,
   MaterialReturn,
+  MoveOrderPackageVars,
   OrderAddress,
   OrderCounts,
   OrderData,
   OrderDetail,
+  OrderPackageLocation,
   OrderPackageVars,
   OrderPayment,
   OrderPickList,
@@ -91,6 +93,7 @@ export function updateOrderShipmentStatus({
   shipmentStatus: OrderShipmentStatus;
   damagedPicks?: DamagedOrderPick[];
   shippingLocationId?: string;
+  packageLocations?: OrderPackageLocation[];
   materialReturns?: MaterialReturn[];
 }): Promise<OrderData> {
   return axios.post<OrderData>(`commerce-api/site/orders/${id}/shipment-status`, payload).then((r) => r.data);
@@ -111,15 +114,24 @@ export function completeOrderPacking({
   shipped,
   damagedPicks,
   shippingLocationId,
+  packageLocations,
 }: {
   id: string;
   shipped: boolean;
   damagedPicks: DamagedOrderPick[];
-  // Where the packed order waits for its courier, for an order that is shipped
+  // Where the packed order waits for its courier, for an order that is shipped: one area for every package, or one
+  // per package
   shippingLocationId?: string;
+  packageLocations?: OrderPackageLocation[];
 }): Promise<unknown> {
   return shipped
-    ? updateOrderShipmentStatus({ id, shipmentStatus: 'PICKUP_PENDING', damagedPicks, shippingLocationId })
+    ? updateOrderShipmentStatus({
+        id,
+        shipmentStatus: 'PICKUP_PENDING',
+        damagedPicks,
+        shippingLocationId,
+        packageLocations,
+      })
     : updateOrderStatus({ id, status: 'FULFILLED', damagedPicks });
 }
 
@@ -211,6 +223,13 @@ export function sealOrderPackage({ id, packageId, ...payload }: SealOrderPackage
 // Opens a sealed package again, keeping its weight and sizes
 export function reopenOrderPackage({ id, packageId }: OrderPackageVars): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/reopen`).then((r) => r.data);
+}
+
+// Moves a packed package, and the stock it holds, to another shipping area while it waits for its courier
+export function moveOrderPackage({ id, packageId, ...payload }: MoveOrderPackageVars): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/move`, payload)
+    .then((r) => r.data);
 }
 
 // Adds packaging material to a package, taking it out of stock

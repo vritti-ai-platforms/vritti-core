@@ -171,6 +171,12 @@ export function ApiInventoryItemsSelect() {
       required: false,
     }),
     ApiQuery({
+      name: 'stockAtSiteId',
+      description:
+        'The site whose free stock of each item (on hand less reserved, outside shipping locations) the freeStock additional returns; plain mode only, and freeStock is allowed only with it',
+      required: false,
+    }),
+    ApiQuery({
       name: 'notOnPurchaseId',
       description: 'Only the items not on this purchase yet; atSite mode only',
       required: false,
@@ -491,10 +497,16 @@ export function ApiPackagingTypesSelect() {
     ApiOperation({
       summary: 'Get packaging type select options',
       description:
-        'Returns paginated active packaging type options of the organization for the select component: value id, label name, description code.',
+        'Returns paginated active packaging type options of the organization for the select component: value id, label name, description code, ordered by name (or code). Additionals, only when requested: length, width and height (numbers), and materials, the items one package of the type uses ({ name, quantity, uomSymbol } by name, [] when it has none).',
     }),
     ...BASE_SELECT_QUERIES,
+    ApiQuery({
+      name: 'additionalKeys',
+      description: 'Comma-separated additionals to return: length, width, height, materials',
+      required: false,
+    }),
     ApiResponse({ status: 200, description: 'Packaging type select options retrieved successfully.' }),
+    ApiResponse({ status: 400, description: 'Unknown additional key.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }

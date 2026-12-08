@@ -25,11 +25,18 @@ interface SealPackageDialogProps {
   pkg: OrderPackage;
   onSuccess: () => void;
   onCancel: () => void;
+  notPacked?: number;
 }
 
 // Seals a package at its weight in kg and its size in cm: a typed package starts at its type's size and needs all
 // three, an item in its own packaging gives all three or none. Shows the volumetric weight and the charged weight
-export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({ orderId, pkg, onSuccess, onCancel }) => {
+export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({
+  orderId,
+  pkg,
+  onSuccess,
+  onCancel,
+  notPacked = 0,
+}) => {
   const fmt = useFormatters();
   const form = useForm<SealOrderPackageFormData>({
     resolver: zodResolver(sealOrderPackageSchema),
@@ -53,6 +60,7 @@ export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({ orderId, p
       form={form}
       mutation={sealMutation}
       onCancel={onCancel}
+      fieldMapping={{ weightGrams: 'weightKg' }}
       transformSubmit={(data) => ({ id: orderId, packageId: pkg.id, ...toSealOrderPackagePayload(data) })}
     >
       <div className="rounded-lg border">
@@ -81,6 +89,11 @@ export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({ orderId, p
           </Typography>
         </div>
       </div>
+      {notPacked > 0 && (
+        <Typography variant="caption" intent="muted" className="tabular-nums">
+          {fmt.number(notPacked).primary} still not packed in this order
+        </Typography>
+      )}
       <div className="grid grid-cols-3 gap-3">
         <TextField name="length" label="Length" type="number" positive step="0.001" endAdornment="cm" />
         <TextField name="width" label="Width" type="number" positive step="0.001" endAdornment="cm" />

@@ -1,7 +1,7 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
-import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { useBarcodeScanner, useDialog } from '@vritti/quantum-ui/hooks';
 import { useHotkeys } from '@vritti/quantum-ui/hotkeys';
 import { PermissionGate } from '@vritti/quantum-ui/PermissionGate';
@@ -13,7 +13,12 @@ import { Lock, PackagePlus, ScanBarcode } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { useVerifyOrderPick } from '@/hooks/site/orders';
-import type { OrderPackage, OrderPickList, VerifyOrderPickPayload } from '@/schemas/orders';
+import {
+  type OrderPackage,
+  type OrderPickList,
+  orderPackingProgress,
+  type VerifyOrderPickPayload,
+} from '@/schemas/orders';
 import { NewPackageDialog } from '../../forms/NewPackageDialog';
 import { SealPackageDialog } from '../../forms/SealPackageDialog';
 import { packageByLabel } from '../order-packing';
@@ -54,6 +59,8 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
   const canScan = editable && target !== null;
   const hasItems = !!target && target.items.length > 0;
+  const progress = orderPackingProgress(pickList.lines);
+  const notPacked = Decimal.max(0, new Decimal(progress.total).minus(progress.packed)).toNumber();
 
   const choose = (pkg: OrderPackage) => {
     onTarget(pkg.id);
@@ -141,19 +148,8 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      {editable && !target && (
-        <Alert
-          variant="warning"
-          title="No open package"
-          description={
-            packages.length === 0
-              ? 'Create a package to scan the items into.'
-              : 'Every package is sealed. Create a package, or reopen one, to scan the rest in.'
-          }
-        />
-      )}
-      <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-2">
         <div className="flex items-center gap-3">
           <Typography variant="body2" className="shrink-0 font-medium">
             Scan into
@@ -179,7 +175,7 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
             {hasLeft ? [sealButton, newButton] : [newButton, sealButton]}
           </div>
         </div>
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           <TextField
             className="flex-1"
             value={code}
@@ -203,16 +199,11 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
           />
           <ScanBarcodeButton scanner={scanner} disabled={!canScan} />
         </div>
-        <Typography
-          variant="caption"
-          intent={feedback ? (feedback.ok ? 'success' : 'error') : 'muted'}
-          className="block min-h-4"
-        >
-          <span aria-live="polite">
-            {feedback?.text ??
-              'Scan a serial number, lot number or SKU. Switch package with a tile, its number key or its label.'}
-          </span>
-        </Typography>
+        {feedback && (
+          <Typography variant="caption" intent={feedback.ok ? 'success' : 'error'} className="block">
+            <span aria-live="polite">{feedback.text}</span>
+          </Typography>
+        )}
       </div>
 
       <Dialog
@@ -242,6 +233,7 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
             <SealPackageDialog
               orderId={orderId}
               pkg={target}
+              notPacked={notPacked}
               onSuccess={() => {
                 setFeedback({ ok: true, text: `Package ${target.sequence} sealed.` });
                 close();

@@ -1,8 +1,13 @@
-import { OrderAllocationsDomainService, restockTo } from '@domain/order-allocations/services/order-allocations.service';
+import {
+  type AreaPart,
+  OrderAllocationsDomainService,
+  restockTo,
+} from '@domain/order-allocations/services/order-allocations.service';
 import { orderPackageLabel } from '@domain/order-packages/dto/entity/order-package.dto';
 import type { AddOrderPackageMaterialDto } from '@domain/order-packages/dto/request/add-order-package-material.dto';
 import type { CreateOrderPackageDto } from '@domain/order-packages/dto/request/create-order-package.dto';
 import type { DeleteOrderPackageDto } from '@domain/order-packages/dto/request/delete-order-package.dto';
+import type { MoveOrderPackageDto } from '@domain/order-packages/dto/request/move-order-package.dto';
 import type { RemoveOrderPackageMaterialDto } from '@domain/order-packages/dto/request/remove-order-package-material.dto';
 import type { ReopenOrderPackageDto } from '@domain/order-packages/dto/request/reopen-order-package.dto';
 import type { SealOrderPackageDto } from '@domain/order-packages/dto/request/seal-order-package.dto';
@@ -10,13 +15,14 @@ import type { UnpackOrderPackageItemDto } from '@domain/order-packages/dto/reque
 import type { UpdateOrderPackageMaterialDto } from '@domain/order-packages/dto/request/update-order-package-material.dto';
 import { OrderPackagesDomainService } from '@domain/order-packages/services/order-packages.service';
 import type { VerifyOrderAllocationDto } from '@domain/orders/dto/request/verify-order-allocation.dto';
+import { CANCELLED_STATUSES } from '@domain/orders/order-transitions';
 import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type Order, OrderStatusValues } from '@/db/schema';
+import { type Order, OrderShipmentStatusValues, OrderStatusValues } from '@/db/schema';
 
 // The order's packages cross the package rows and the stock their material and contents take, so each change is
 // composed here, in one transaction, while the order is locked
@@ -128,6 +134,59 @@ export class OrdersPackagesService {
     });
   }
 
+  // Moves a packed package to another shipping area while it waits for its courier. Each allocation row it holds
+  // moves with it; a row it shares with another package is split first, the other package keeping the row and its
+  // area, and this package's part taking a copy in the new one
+  async movePackage(dto: MoveOrderPackageDto): Promise<SuccessResponseDto> {
+    return this.database.runInTransaction(async () => {
+      const order = await this.requireAwaitingPickup(dto.id);
+      const pkg = await this.packagesService.requireForUpdate(dto.id, dto.packageId);
+      const label = orderPackageLabel(order.orderNumber, pkg.sequence);
+      const from = pkg.shippingLocationId;
+      if (!from) {
+        throw new BadRequestException({
+          label: "Package Can't Move",
+          detail: `Package ${label} has no shipping area to move from.`,
+        });
+      }
+      const to = await this.allocationsService.requireShippingLocation(dto.shippingLocationId);
+      if (to.id === from) {
+        throw new BadRequestException({
+          label: 'Already There',
+          detail: `Package ${label} already waits in ${to.name}. Choose another shipping location.`,
+          errors: [{ field: 'shippingLocationId', message: 'Already in this area' }],
+        });
+      }
+
+      const packages = await this.packagesService.findAllByOrderId(order.id);
+      const items = await this.packagesService.findItems(packages.map((other) => other.id));
+      const own = items.filter((item) => item.orderPackageId === pkg.id);
+      const sum = (list: typeof items) => list.reduce((total, item) => total.plus(item.quantity), new Decimal(0));
+      const parts: AreaPart[] = [];
+      for (const allocationId of new Set(own.map((item) => item.allocationId))) {
+        const sharing = items.filter((item) => item.allocationId === allocationId);
+        // A shared row sits where this package waits; the other packages' part stays there first, keeping the row
+        const staying = sum(sharing.filter((item) => item.orderPackageId !== pkg.id));
+        if (staying.greaterThan(0)) parts.push({ allocationId, locationId: from, quantity: staying.toNumber() });
+        const moving = sum(sharing.filter((item) => item.orderPackageId === pkg.id));
+        parts.push({ allocationId, locationId: to.id, quantity: moving.toNumber() });
+      }
+
+      if (parts.length > 0) {
+        const rows = await this.allocationsService.moveToAreas(order.id, parts);
+        await this.packagesService.setItemAllocations(
+          own.flatMap((item) => {
+            const row = rows.find((placed) => placed.allocationId === item.allocationId && placed.locationId === to.id);
+            return row && row.rowId !== item.allocationId ? [{ packageItemId: item.id, allocationId: row.rowId }] : [];
+          }),
+        );
+      }
+      await this.packagesService.setShippingLocations(new Map([[pkg.id, to.id]]));
+      this.logger.log(`Order ${order.id} — package ${pkg.sequence} moved from ${from} to ${to.id}`);
+      return { success: true, message: `Package ${label} moved to ${to.name}.` };
+    });
+  }
+
   // Checks one pick of the order, or packs it into the package named
   async verifyAllocation(dto: VerifyOrderAllocationDto): Promise<void> {
     if (!dto.packageId) return this.allocationsService.verify(dto.id, dto);
@@ -206,6 +265,23 @@ export class OrdersPackagesService {
   // Throws unless a chosen restock location can take material back at the order's store; null (wasted) passes
   private async requireRestockLocation(order: Order, locationId: string | null): Promise<void> {
     if (locationId) await this.allocationsService.requireStorageLocation(order.siteId, locationId);
+  }
+
+  // Locks the order so changes to its packages queue behind each other, throwing unless it is packed and its courier
+  // has not taken it yet
+  private async requireAwaitingPickup(orderId: string): Promise<Order> {
+    const order = await this.ordersRepository.findByIdForUpdate(orderId);
+    if (!order) throw new NotFoundException('Order not found.');
+    if (CANCELLED_STATUSES.includes(order.status)) {
+      throw new BadRequestException({ label: "Package Can't Move", detail: 'This order is cancelled.' });
+    }
+    if (order.shipmentStatus !== OrderShipmentStatusValues.PICKUP_PENDING) {
+      throw new BadRequestException({
+        label: "Package Can't Move",
+        detail: 'Packages move between shipping areas once the order is packed and before the courier takes it.',
+      });
+    }
+    return order;
   }
 
   // Locks the order so changes to its packages queue behind each other, throwing unless it is being packed

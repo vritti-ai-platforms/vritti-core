@@ -2,6 +2,7 @@ import { OrderAllocationsDomainService } from '@domain/order-allocations/service
 import { AddOrderPackageMaterialDto } from '@domain/order-packages/dto/request/add-order-package-material.dto';
 import { CreateOrderPackageDto } from '@domain/order-packages/dto/request/create-order-package.dto';
 import { DeleteOrderPackageDto } from '@domain/order-packages/dto/request/delete-order-package.dto';
+import { MoveOrderPackageDto } from '@domain/order-packages/dto/request/move-order-package.dto';
 import { RemoveOrderPackageMaterialDto } from '@domain/order-packages/dto/request/remove-order-package-material.dto';
 import { ReopenOrderPackageDto } from '@domain/order-packages/dto/request/reopen-order-package.dto';
 import { SealOrderPackageDto } from '@domain/order-packages/dto/request/seal-order-package.dto';
@@ -112,6 +113,13 @@ export class OrdersPackingController {
   async reopenPackage(@Payload() dto: ReopenOrderPackageDto): Promise<SuccessResponseDto> {
     this.logger.log(`orders.reopenPackage — id: ${dto.id}, package: ${dto.packageId}`);
     return this.packagesService.reopenPackage(dto);
+  }
+
+  // Moves a packed package to another shipping area while it waits for its courier
+  @MessagePattern({ cmd: 'site.orders.movePackage' })
+  async movePackage(@Payload() dto: MoveOrderPackageDto): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.movePackage — id: ${dto.id}, package: ${dto.packageId}, to: ${dto.shippingLocationId}`);
+    return this.packagesService.movePackage(dto);
   }
 
   // Gives up packaging material held for the order, and answers with the pick list as it now reads

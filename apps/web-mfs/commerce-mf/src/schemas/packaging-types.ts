@@ -95,6 +95,19 @@ export type PackagingTypeSelectSource = 'id' | 'name' | 'code';
 
 export type PackagingTypeSelectSort = 'name' | 'code';
 
+export interface PackagingTypeSelectMaterial {
+  name: string;
+  quantity: number;
+  uomSymbol: string | null;
+}
+
+export interface PackagingTypeSelectFields {
+  length: number;
+  width: number;
+  height: number;
+  materials: PackagingTypeSelectMaterial[];
+}
+
 export interface CreatedPackagingType {
   id: string;
   code: string;

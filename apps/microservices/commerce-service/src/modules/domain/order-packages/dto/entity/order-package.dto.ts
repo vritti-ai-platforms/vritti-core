@@ -49,6 +49,7 @@ export class OrderPackageMaterialDto {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
+  allowDecimal: boolean;
   fromType: boolean;
   sourceLocationId: string | null;
   sourceLocationName: string | null;
@@ -62,6 +63,7 @@ export class OrderPackageMaterialDto {
     dto.sku = row.sku;
     dto.quantity = row.quantity;
     dto.uomSymbol = row.uomSymbol;
+    dto.allowDecimal = row.allowDecimal ?? false;
     dto.fromType = row.fromType;
     dto.sourceLocationId = source?.locationId ?? null;
     dto.sourceLocationName = source?.locationName ?? null;
@@ -82,6 +84,8 @@ export class OrderPackageDto {
   volumetricWeightGrams: number | null;
   chargedWeightGrams: number | null;
   sealedAt: string | null;
+  shippingLocationId: string | null;
+  shippingLocationName: string | null;
   items: OrderPackageItemDto[];
   materials: OrderPackageMaterialDto[];
 
@@ -110,6 +114,8 @@ export class OrderPackageDto {
     dto.chargedWeightGrams =
       row.weightGrams === null ? null : Math.max(row.weightGrams, volumetricWeightGrams ?? row.weightGrams);
     dto.sealedAt = row.sealedAt?.toISOString() ?? null;
+    dto.shippingLocationId = row.shippingLocationId;
+    dto.shippingLocationName = row.shippingLocationName;
     dto.items = items;
     dto.materials = materials;
     return dto;

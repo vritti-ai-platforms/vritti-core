@@ -121,6 +121,7 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
             unverified={unverified}
             packaged={packaged}
             openPackages={openPackages}
+            packages={packages}
             onSuccess={close}
             onCancel={close}
           />

@@ -22,6 +22,7 @@ import {
   type InventoryItemQuant,
   InventoryItemTypeValues,
   InventoryTrackingValues,
+  type Location,
   type LocationRole,
   LocationRoleValues,
   type NewOrderItemQuantAllocation,
@@ -49,6 +50,19 @@ export interface OrderPackingState {
 export interface PackOutcome {
   damaged: ReleasedStock[];
   trims: { allocationId: string; keep: number }[];
+  packed: { allocationId: string; quantity: number }[];
+}
+
+export interface AreaPart {
+  allocationId: string;
+  locationId: string;
+  quantity: number;
+}
+
+export interface AreaRow {
+  allocationId: string;
+  locationId: string;
+  rowId: string;
 }
 
 export interface PickToPack {
@@ -187,8 +201,8 @@ export class OrderAllocationsDomainService {
   // over. Packaging added to the whole order goes out with whatever is packed; package material left stock as it went
   // into its package, so it is neither moved nor held again here. Given a shipping location, the packed stock moves there
   // to wait for its courier; it stays on hand, held for the order, either way. Refused when nothing was set aside, or
-  // nothing verified covers a whole unit. Answers with the unverified picks named as damaged, freed like the rest,
-  // for the caller to write off
+  // nothing verified covers a whole unit. Answers with what it packed, and with the unverified picks named as damaged,
+  // freed like the rest, for the caller to write off
   async pack(
     orderId: string,
     damagedAllocationIds: string[] = [],
@@ -209,7 +223,7 @@ export class OrderAllocationsDomainService {
       const held = rows.filter((row) => !isGone(row));
       if (held.length === 0) {
         await this.ordersRepository.fulfilAllocatedItems(orderId);
-        return { damaged: [], trims: [] };
+        return { damaged: [], trims: [], packed: [] };
       }
       if (packages?.openSequence !== undefined) {
         throw new BadRequestException({
@@ -335,7 +349,82 @@ export class OrderAllocationsDomainService {
       this.logger.log(
         `Order ${orderId} packed — ${packed.length} pick(s) packed, ${moved.length} moved to shipping, ${freedRowIds.length} unverified freed`,
       );
-      return { damaged, trims };
+      return {
+        damaged,
+        trims,
+        packed: packed.map(({ row, quantity }) => ({ allocationId: row.id, quantity })),
+      };
+    });
+  }
+
+  // Moves packed stock to the shipping areas its packages wait in. Each allocation keeps its own row for the first
+  // area it goes to and gets a copy for every other one, so each row sits in one area; the parts of an allocation
+  // must add up to all of it. Answers with the row each allocation's part in each area now is
+  async moveToAreas(orderId: string, parts: AreaPart[]): Promise<AreaRow[]> {
+    return this.database.runInTransaction(async () => {
+      const rows = await this.ordersRepository.findQuantAllocations(orderId);
+      const areasOf = new Map<string, Map<string, Decimal>>();
+      for (const part of parts) {
+        const areas = areasOf.get(part.allocationId) ?? new Map<string, Decimal>();
+        areas.set(part.locationId, (areas.get(part.locationId) ?? new Decimal(0)).plus(part.quantity));
+        areasOf.set(part.allocationId, areas);
+      }
+
+      const placed: AreaRow[] = [];
+      const moved = new Map<string, { inventoryItemId: string; quantity: number }[]>();
+      for (const [allocationId, areas] of areasOf) {
+        const row = rows.find((candidate) => candidate.id === allocationId);
+        if (!row || !row.packedAt || row.issuedAt) {
+          throw new NotFoundException('The packed stock of this order changed while it was being moved. Try again.');
+        }
+        const total = [...areas.values()].reduce((sum, quantity) => sum.plus(quantity), new Decimal(0));
+        if (!total.equals(row.quantity) || (row.serialId && areas.size > 1)) {
+          throw new ConflictException({
+            label: 'Packages Changed',
+            detail: 'What the packages hold no longer matches the packed stock. Check the packages and try again.',
+          });
+        }
+
+        let first = true;
+        for (const [locationId, quantity] of areas) {
+          const quantId = await this.moveToLocation(orderId, row, quantity.toNumber(), locationId);
+          if (quantId !== row.quantId) {
+            const into = moved.get(locationId) ?? [];
+            into.push({ inventoryItemId: row.inventoryItemId, quantity: quantity.toNumber() });
+            moved.set(locationId, into);
+          }
+          if (first) {
+            if (areas.size > 1) await this.ordersRepository.setQuantAllocationQuantity(row.id, quantity.toNumber());
+            await this.ordersRepository.packQuantAllocation(row.id, quantId, row.packedAt);
+            placed.push({ allocationId, locationId, rowId: row.id });
+            first = false;
+            continue;
+          }
+          const [copy] = await this.ordersRepository.createQuantAllocations([
+            {
+              orderId,
+              orderItemId: row.orderItemId,
+              inventoryItemId: row.inventoryItemId,
+              quantId,
+              serialId: row.serialId,
+              quantity: quantity.toNumber(),
+              verifiedAt: row.verifiedAt,
+              packedAt: row.packedAt,
+            },
+          ]);
+          placed.push({ allocationId, locationId, rowId: copy.id });
+        }
+      }
+
+      // One entry per item for all it left its shelves, one per item for what each area took in
+      await this.writeLedger(orderId, InventoryItemLedgerTypeValues.TRANSFER_OUT, [...moved.values()].flat(), -1);
+      for (const into of moved.values()) {
+        await this.writeLedger(orderId, InventoryItemLedgerTypeValues.TRANSFER_IN, into, 1);
+      }
+      this.logger.log(
+        `Order ${orderId} — packed stock of ${areasOf.size} pick(s) moved to ${moved.size} shipping area(s)`,
+      );
+      return placed;
     });
   }
 
@@ -626,6 +715,20 @@ export class OrderAllocationsDomainService {
     return pickItem;
   }
 
+  // Returns the location when packed orders may wait in it: an active one whose role is shipping, at the store in
+  // context
+  async requireShippingLocation(locationId: string, field = 'shippingLocationId'): Promise<Location> {
+    const location = await this.locationsRepository.findById(locationId);
+    if (!location || !location.isActive || location.locationRole !== LocationRoleValues.SHIPPING) {
+      throw new BadRequestException({
+        label: 'Not A Shipping Location',
+        detail: 'Choose an active location whose role is Shipping Area.',
+        errors: [{ field, message: 'Not a shipping location' }],
+      });
+    }
+    return location;
+  }
+
   // Throws unless the location can take material back: an active storage or reserved storage location of the store
   async requireStorageLocation(siteId: string, locationId: string, field = 'restockLocationId'): Promise<void> {
     const location = await this.locationsRepository.findById(locationId);
@@ -844,18 +947,6 @@ export class OrderAllocationsDomainService {
       sourceId: orderId,
     });
     return quant.id;
-  }
-
-  // A location packed orders may wait in: an active one whose role is shipping, at the store in context
-  private async requireShippingLocation(locationId: string): Promise<void> {
-    const location = await this.locationsRepository.findById(locationId);
-    if (!location || !location.isActive || location.locationRole !== LocationRoleValues.SHIPPING) {
-      throw new BadRequestException({
-        label: 'Not A Shipping Location',
-        detail: 'Choose an active location whose role is Shipping Area.',
-        errors: [{ field: 'shippingLocationId', message: 'Not a shipping location' }],
-      });
-    }
   }
 
   // One ledger entry per stock item, for the total the order moved on or off the shelf

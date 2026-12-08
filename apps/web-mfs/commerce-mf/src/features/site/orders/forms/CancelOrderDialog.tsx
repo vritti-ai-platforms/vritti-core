@@ -53,6 +53,12 @@ export const CancelOrderDialog: React.FC<CancelOrderDialogProps> = ({ order, pac
       form={form}
       mutation={statusMutation}
       onCancel={onCancel}
+      fieldMapping={Object.fromEntries(
+        materialFields.fields.map((_, index) => [
+          `materialReturns.${index}.restockLocationId`,
+          `materials.${index}.restockLocationId`,
+        ]),
+      )}
       transformSubmit={(data) => ({
         id: order.id,
         status: 'CANCELLED_BEFORE_FULFILLMENT' as const,

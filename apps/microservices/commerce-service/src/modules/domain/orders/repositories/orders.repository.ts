@@ -112,9 +112,9 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   }
 
   // Records the stock set aside for the order from each quant
-  async createQuantAllocations(data: NewOrderItemQuantAllocation[]): Promise<void> {
-    if (data.length === 0) return;
-    await this.db.insert(orderItemQuantAllocations).values(data);
+  async createQuantAllocations(data: NewOrderItemQuantAllocation[]): Promise<OrderItemQuantAllocation[]> {
+    if (data.length === 0) return [];
+    return this.db.insert(orderItemQuantAllocations).values(data).returning();
   }
 
   // The stock set aside for the order: held, or already off the shelf

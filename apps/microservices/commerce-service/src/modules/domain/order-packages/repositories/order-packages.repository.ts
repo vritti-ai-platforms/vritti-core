@@ -3,6 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, asc, desc, eq, getColumns, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   inventoryItems,
+  locations,
   type NewOrderPackageInventoryItem,
   type NewOrderPackageItem,
   type OrderPackage,
@@ -16,7 +17,11 @@ import {
   uom,
 } from '@/db/schema';
 
-export type OrderPackageRow = OrderPackage & { packagingTypeName: string | null; itemCount: number };
+export type OrderPackageRow = OrderPackage & {
+  packagingTypeName: string | null;
+  shippingLocationName: string | null;
+  itemCount: number;
+};
 
 export interface OrderPackageMaterialRow {
   id: string;
@@ -26,6 +31,7 @@ export interface OrderPackageMaterialRow {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
+  allowDecimal: boolean | null;
   fromType: boolean;
 }
 
@@ -75,6 +81,11 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
   // Changes how much of an allocation a package holds
   async setItemQuantity(id: string, quantity: number): Promise<void> {
     await this.db.update(orderPackageItems).set({ quantity }).where(eq(orderPackageItems.id, id));
+  }
+
+  // Points a packed row at the allocation row its stock now sits in
+  async setItemAllocation(id: string, allocationId: string): Promise<void> {
+    await this.db.update(orderPackageItems).set({ allocationId }).where(eq(orderPackageItems.id, id));
   }
 
   // Returns one package of the order with its type name and item count, locked for the caller's transaction
@@ -148,7 +159,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
       .orderBy(asc(inventoryItems.name), asc(packagingTypeItems.id));
   }
 
-  // Returns the material in the packages with item name, SKU and stock unit symbol, by item name
+  // Returns the material in the packages with item name, SKU, stock unit symbol and whether that unit allows decimals, by item name
   async findMaterials(packageIds: string[]): Promise<OrderPackageMaterialRow[]> {
     if (packageIds.length === 0) return [];
     return this.db
@@ -160,6 +171,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
         sku: inventoryItems.sku,
         quantity: orderPackageInventoryItems.quantity,
         uomSymbol: uom.symbol,
+        allowDecimal: uom.allowDecimal,
         fromType: orderPackageInventoryItems.fromType,
       })
       .from(orderPackageInventoryItems)
@@ -265,7 +277,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
     await this.deleteMany(eq(orderPackages.orderId, orderId));
   }
 
-  // Selects a package with its packaging type name and how many items it holds
+  // Selects a package with its packaging type name, its shipping area's name and how many items it holds
   private selection() {
     return {
       ...getColumns(orderPackages),
@@ -273,6 +285,10 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
         .select({ name: packagingTypes.name })
         .from(packagingTypes)
         .where(eq(packagingTypes.id, orderPackages.packagingTypeId))})`,
+      shippingLocationName: sql<string | null>`(${this.db
+        .select({ name: locations.name })
+        .from(locations)
+        .where(eq(locations.id, orderPackages.shippingLocationId))})`,
       itemCount: this.db.$count(orderPackageItems, eq(orderPackageItems.orderPackageId, orderPackages.id)),
     };
   }
