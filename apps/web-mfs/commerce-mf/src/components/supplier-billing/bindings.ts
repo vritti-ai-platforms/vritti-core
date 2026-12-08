@@ -1,4 +1,5 @@
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
+import type { FeaturePaths } from '@/utils/featurePaths';
 import type {
   SupplierBillingPath,
   SupplierBillingPermissions,
@@ -50,7 +51,10 @@ export interface SupplierBillingBinding extends SupplierBillingListBinding, Supp
 }
 
 export interface PurchaseOrderSupplierBillingBinding extends SupplierBillingListBinding {
-  newInvoicePath: (purchaseOrder: Pick<PurchaseOrderDetail, 'supplierId' | 'supplierName' | 'siteId'>) => string;
+  newInvoicePath: (
+    paths: FeaturePaths,
+    purchaseOrder: Pick<PurchaseOrderDetail, 'supplierId' | 'supplierName' | 'siteId'>,
+  ) => string | undefined;
   tableKey: (purchaseOrderId: string) => readonly unknown[];
   tableSlug: (purchaseOrderId: string) => string;
   useTable: UsePurchaseOrderBillingTable;

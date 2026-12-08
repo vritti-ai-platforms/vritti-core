@@ -1,15 +1,15 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import type React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   PurchaseActionValues,
   type PurchaseDetail,
   type PurchaseItemView,
   purchaseStatusConfig,
 } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
+import { purchasePath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../bindings';
-import { purchasePath } from '../documentPaths';
 
 interface PurchaseItemDangerZoneProps {
   binding: PurchasesBinding;
@@ -21,7 +21,7 @@ interface PurchaseItemDangerZoneProps {
 // changes or part of the item is allocated
 export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ binding, purchase, item }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const itemsPath = purchasePath(useFeaturePaths(), purchase, 'items');
   const removeMutation = binding.useRemoveItem();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const blocker = removeBlocker(actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS), purchase, item);
@@ -40,7 +40,7 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
       onClick={() =>
         removeMutation.mutate(
           { id: purchase.id, itemId: item.id },
-          { onSuccess: () => navigate(`${purchasePath(workspaceBase(pathname), purchase)}/items`) },
+          { onSuccess: () => itemsPath && navigate(itemsPath) },
         )
       }
       isLoading={removeMutation.isPending}

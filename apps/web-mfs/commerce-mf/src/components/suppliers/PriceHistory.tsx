@@ -11,6 +11,7 @@ import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import type { SupplierItemPriceHistory } from '@/schemas/suppliers';
+import { SiteFilter } from '@/selectors/site';
 import { defaultPriceRange, NO_PRICES_IN_RANGE, selectPurchasingOrgPriceHistory } from '@/utils/supplierPrice';
 import type { SupplierItemPricesBinding } from './bindings';
 import { PriceKeyDetail } from './PriceKeyDetail';
@@ -23,8 +24,8 @@ interface PriceHistoryProps {
   siteId?: string;
 }
 
-// A supplier item's price history in one currency in the purchasing organization, at the context saved in its context
-// bar, with its price in force below
+// A supplier item's price history in one currency in the purchasing organization — the price every site pays, or what
+// the site picked in its context bar pays — with its price in force below
 export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, itemId, currencyCode, siteId }) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
@@ -55,6 +56,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
         chart={chart}
         contextBar={
           <ContextBar state={chart.context} className="justify-end">
+            <SiteFilter name="site" label="Site" mode="context" placeholder="Every site" />
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
             <DateRangeFilter name="period" label="Period" mode="context" />
           </ContextBar>

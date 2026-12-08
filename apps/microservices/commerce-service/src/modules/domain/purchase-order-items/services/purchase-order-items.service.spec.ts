@@ -84,6 +84,7 @@ const po = (overrides: Partial<PurchaseOrderLinesContext> = {}): PurchaseOrderLi
 const newLine = {
   inventoryItemId: 'item-1',
   uomId: 'uom-1',
+  mrpId: null,
   expectedDeliveryDate: '2026-11-05',
   primaryUomQty: 10,
   scheme: { buyQty: null, freeQty: null, hasScheme: false },
@@ -103,6 +104,7 @@ const item = (overrides: Partial<PurchaseOrderItemRow> = {}): PurchaseOrderItemR
     id: 'poi-1',
     inventoryItemId: 'item-1',
     uomId: 'uom-1',
+    mrpId: null,
     uomQty: 1,
     isTaxDateLocked: false,
     ...overrides,
@@ -197,6 +199,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     id: 'poi-1',
     inventoryItemId: 'item-1',
     uomId: 'uom-1',
+    mrpId: null,
     unitPrice: 1000n,
     schemeBuyQty: null,
     schemeFreeQty: null,
@@ -209,6 +212,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
   const ordered = (overrides: Partial<OrderedPurchaseOrderLine> = {}): OrderedPurchaseOrderLine => ({
     inventoryItemId: 'item-1',
     uomId: 'uom-1',
+    mrpId: null,
     unitPrice: 1000n,
     scheme: { buyQty: null, freeQty: null, hasScheme: false },
     scheduleLines: [{ allocationId: 'alloc-2', deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50 }],
@@ -277,6 +281,25 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     expect(addForAllocations).toHaveBeenCalledTimes(2);
   });
 
+  it('refuses to change the MRP of a line a goods receipt counts', async () => {
+    const service = serviceWith(
+      {
+        findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(item()),
+        isOnGoodsReceipt: jest.fn().mockResolvedValue(true),
+      },
+      {},
+    );
+    await expect(
+      service.updateItem(po(), { itemId: 'poi-1' } as never, { ...newLine, mrpId: 'mrp-40' }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Cannot Change MRP' }) });
+  });
+
+  it('adds a new line for the same item at another MRP', async () => {
+    const { service, create } = mergeSetup();
+    await service.addOrMergeLines(po(), [ordered({ mrpId: 'mrp-40' })]);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ mrpId: 'mrp-40' }));
+  });
+
   it('merges two new lines on the same terms within one call', async () => {
     const { service, create, addForAllocations } = mergeSetup();
     await service.addOrMergeLines(po(), [ordered({ uomId: 'uom-2' }), ordered({ uomId: 'uom-2' })]);
@@ -302,7 +325,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
         ]),
       },
     );
-    const changed = { primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] };
+    const changed = { mrpId: null, primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] };
     await expect(
       service.updateItem(po(), { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20 }, changed),
     ).rejects.toMatchObject(rejection('Quantity From Purchases', 'uomQty'));
@@ -336,7 +359,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     await service.updateItem(
       po(),
       { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20, expectedDeliveryDate: '2026-11-07' },
-      { primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] },
+      { mrpId: null, primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] },
     );
     expect(updateToMatchLine).toHaveBeenCalledWith('sl-1', {
       deliveryDate: '2026-11-07',

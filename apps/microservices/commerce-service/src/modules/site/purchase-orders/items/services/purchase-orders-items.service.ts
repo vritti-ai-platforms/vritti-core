@@ -1,3 +1,7 @@
+import {
+  InventoryItemMrpsDomainService,
+  type MrpLine,
+} from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { AddPurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/add-purchase-order-item.dto';
 import type { UpdatePurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/update-purchase-order-item.dto';
@@ -7,6 +11,7 @@ import {
 } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
+import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -15,7 +20,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, formatISO, parseISO } from 'date-fns';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
@@ -37,6 +43,8 @@ export class PurchaseOrdersItemsService {
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly purchasingRulesService: PurchasingRulesService,
+    private readonly mrpsService: InventoryItemMrpsDomainService,
+    private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
   ) {}
 
   // Orders an item the PO's site carries, in one of its units, defaulting the scheme from the price in force for the
@@ -51,12 +59,13 @@ export class PurchaseOrdersItemsService {
       dto.inventoryItemId,
       dto.uomId,
     );
+    const mrpId = await this.lineMrpId(po, dto, dto);
     const [primaryUomQty, price, leadTimes, supplier] = await Promise.all([
       this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
       supplierItem
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
-            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined },
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined, mrpId },
             po.orderDate,
           )
         : undefined,
@@ -70,6 +79,7 @@ export class PurchaseOrdersItemsService {
       const created = await this.itemsService.addItem(pricedPo, dto, {
         inventoryItemId: dto.inventoryItemId,
         uomId: dto.uomId,
+        mrpId,
         expectedDeliveryDate:
           dto.expectedDeliveryDate ??
           formatISO(addDays(parseISO(po.orderDate), leadTimeDays), { representation: 'date' }),
@@ -110,12 +120,17 @@ export class PurchaseOrdersItemsService {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([inventoryItemId], 'uomQty', po.siteId);
     }
     const supplier = await this.supplierTerms(po);
+    const mrpId =
+      dto.mrpId !== undefined || dto.mrp !== undefined || inventoryItemId !== item.inventoryItemId
+        ? await this.lineMrpId(po, { inventoryItemId, uomId: item.uomId }, dto)
+        : item.mrpId;
 
     return this.database.runInTransaction(async () => {
       const pricedPo = dto.unitPrice
         ? await this.withConversionRate(po, dto.unitPrice.currency, dto.conversionRate)
         : po;
       const result = await this.itemsService.updateItem(pricedPo, dto, {
+        mrpId,
         primaryUomQty,
         scheme: {
           buyQty: dto.schemeBuyQty ?? item.schemeBuyQty,
@@ -159,7 +174,8 @@ export class PurchaseOrdersItemsService {
   }
 
   // What a new line of an item starts with on the PO: the supplier's unit for it at the site unless one is given, the
-  // price in force there for the supplier's item in that unit with its scheme, and the delivery its lead time gives — each
+  // item's current MRP in that unit unless one is given, the price in force there for the supplier's item in that unit
+  // and MRP with its scheme, and the delivery its lead time gives — each
   // empty where the supplier has nothing set up
   async findItemDefaults(query: PurchaseOrderItemDefaultsQueryDto): Promise<PurchaseOrderItemDefaultsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(query.id);
@@ -169,14 +185,17 @@ export class PurchaseOrdersItemsService {
         query.inventoryItemId,
       ) ??
       null;
-    const supplierItem = uomId
-      ? await this.supplierItemsService.findByItemAndUnit(po.supplierId, query.inventoryItemId, uomId)
-      : undefined;
-    const [price, leadTimes] = await Promise.all([
+    const [supplierItem, mrpId] = uomId
+      ? await Promise.all([
+          this.supplierItemsService.findByItemAndUnit(po.supplierId, query.inventoryItemId, uomId),
+          this.lineMrpId(po, { inventoryItemId: query.inventoryItemId, uomId }, { mrpId: query.mrpId }),
+        ])
+      : [undefined, null];
+    const [price, leadTimes, mrp] = await Promise.all([
       supplierItem
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
-            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined },
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined, mrpId },
             po.orderDate,
           )
         : undefined,
@@ -185,12 +204,15 @@ export class PurchaseOrdersItemsService {
             { inventoryItemId: query.inventoryItemId, uomId },
           ])
         : new Map<string, number>(),
+      mrpId ? this.mrpsService.findById(mrpId) : undefined,
     ]);
     const leadTimeDays = uomId
       ? (leadTimes.get(SupplierItemsDomainService.leadTimeKey({ inventoryItemId: query.inventoryItemId, uomId })) ?? 0)
       : 0;
     return {
       uomId,
+      mrpId,
+      mrp: mrp ? CurrencyAmountDto.from(mrp.amount, mrp.currencyCode) : null,
       supplierItemCode: supplierItem?.supplierItemCode ?? null,
       minOrderQuantity: supplierItem?.minOrderQuantity ?? null,
       unitPrice: price ? CurrencyAmountDto.from(price.unitPrice, price.currencyCode) : null,
@@ -221,6 +243,61 @@ export class PurchaseOrdersItemsService {
     const pricedPo = { ...po, conversionRates: { ...po.conversionRates, [currencyCode]: stored } };
     await this.itemsService.repriceSourceCurrency(pricedPo, currencyCode, stored);
     return pricedPo;
+  }
+
+  // The MRP a line orders: a new one entered in the PO's currency, recorded on the item when the PO's purchasing org may;
+  // the one picked when it is the item's in the unit and the PO's currency; none when null; else the item's current one
+  private async lineMrpId(
+    po: PurchaseOrderRow,
+    line: MrpLine,
+    asked: { mrpId?: string | null; mrp?: CurrencyAmountDto },
+  ): Promise<string | null> {
+    if (asked.mrp) {
+      if (asked.mrpId !== undefined) {
+        throw new BadRequestException({
+          label: 'Two MRPs',
+          detail: "Pick one of the item's MRPs or enter a new one, not both.",
+          errors: [{ field: 'mrp', message: 'Pick or enter, not both' }],
+        });
+      }
+      return this.recordedMrpId(po, line, asked.mrp);
+    }
+    if (asked.mrpId) {
+      await this.mrpsService.assertOfItem(asked.mrpId, line, po.currencyCode);
+      return asked.mrpId;
+    }
+    if (asked.mrpId === null) return null;
+    const current = await this.mrpsService.findCurrentIds([line], po.currencyCode);
+    return current.get(InventoryItemMrpsDomainService.mrpLineKey(line)) ?? null;
+  }
+
+  // Records a new MRP entered on a line, refused unless the PO's purchasing org may record MRPs and it is in the PO's
+  // currency; an amount the item already has in the unit is reused
+  private async recordedMrpId(po: PurchaseOrderRow, line: MrpLine, mrp: CurrencyAmountDto): Promise<string> {
+    if (
+      po.purchasingOrganizationId &&
+      !(await this.purchasingOrgSupplierSettings.purchaseOrdersAddMrps(po.purchasingOrganizationId))
+    ) {
+      throw new BadRequestException({
+        label: 'MRP Entry Not Allowed',
+        detail: "Your organization doesn't let this purchasing organization record MRPs. Pick one of the item's MRPs.",
+        errors: [{ field: 'mrp', message: "Pick one of the item's MRPs" }],
+      });
+    }
+    if (mrp.currency !== po.currencyCode) {
+      throw new BadRequestException({
+        label: 'Wrong Currency',
+        detail: `The MRP must be in the purchase order's currency (${po.currencyCode}).`,
+        errors: [{ field: 'mrp', message: `Must be in ${po.currencyCode}` }],
+      });
+    }
+    const row = await this.mrpsService.findOrRecord(
+      line.inventoryItemId,
+      line.uomId,
+      po.currencyCode,
+      majorToMinor(mrp.value, po.currencyCode as CurrencyCode, 'mrp'),
+    );
+    return row.id;
   }
 
   // Loads the supplier's terms in force at the PO's site in the PO's purchasing org — the currencies it orders in

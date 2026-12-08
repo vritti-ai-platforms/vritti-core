@@ -5,12 +5,12 @@ export class SupplierItemPriceDto {
   id: string;
   supplierItemId: string;
   purchasingOrganizationId: string;
+  siteId: string | null;
   unitPrice: CurrencyAmountDto;
   mrpId: string | null;
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
-  taxInclusive: boolean;
   validFrom: string;
   validTo: string | null;
   source: SupplierPriceSource;
@@ -24,12 +24,12 @@ export class SupplierItemPriceDto {
     dto.id = entity.id;
     dto.supplierItemId = entity.supplierItemId;
     dto.purchasingOrganizationId = entity.purchasingOrganizationId;
+    dto.siteId = entity.siteId ?? null;
     dto.unitPrice = CurrencyAmountDto.from(entity.unitPrice, entity.currencyCode);
     dto.mrpId = entity.mrpId ?? null;
     dto.mrp = entity.mrpAmount != null ? CurrencyAmountDto.from(entity.mrpAmount, entity.currencyCode) : null;
     dto.schemeBuyQty = entity.schemeBuyQty ?? null;
     dto.schemeFreeQty = entity.schemeFreeQty ?? null;
-    dto.taxInclusive = entity.taxInclusive;
     dto.validFrom = entity.validFrom;
     dto.validTo = entity.validTo ?? null;
     dto.source = entity.source;

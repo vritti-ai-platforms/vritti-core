@@ -1,5 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
+import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { Dialog, DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
@@ -17,17 +18,26 @@ interface AddLotFormProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   itemId: string;
+  orderedMrp: CurrencyValue | null;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-// Adds a batch of the item with its dates and, where the role may set it, its printed MRP in the company's currency
-const AddLotForm: React.FC<AddLotFormProps> = ({ binding, goodsReceiptId, itemId, onSuccess, onCancel }) => {
+// Adds a batch of the item with its dates and, where the role may set it, its printed MRP in the company's currency,
+// starting from the MRP the order line ordered
+const AddLotForm: React.FC<AddLotFormProps> = ({
+  binding,
+  goodsReceiptId,
+  itemId,
+  orderedMrp,
+  onSuccess,
+  onCancel,
+}) => {
   const canSetMrp = usePermission(binding.mrpEditPermission).available;
   const leCurrencyCode = useWorkspaceCurrency();
   const form = useForm<GoodsReceiptLotFormData>({
     resolver: zodResolver(goodsReceiptLotSchema),
-    defaultValues: { lotNumber: '' },
+    defaultValues: { lotNumber: '', mrp: orderedMrp ?? undefined },
   });
   const mutation = binding.useAddLot(goodsReceiptId, itemId, { onSuccess });
 
@@ -68,11 +78,12 @@ interface AddLotDialogProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   itemId: string;
+  orderedMrp: CurrencyValue | null;
   handle: DialogHandle;
 }
 
 // The Add Lot dialog of a lot-tracked item
-export const AddLotDialog: React.FC<AddLotDialogProps> = ({ binding, goodsReceiptId, itemId, handle }) => (
+export const AddLotDialog: React.FC<AddLotDialogProps> = ({ binding, goodsReceiptId, itemId, orderedMrp, handle }) => (
   <Dialog
     handle={handle}
     icon={PackageCheck}
@@ -83,6 +94,7 @@ export const AddLotDialog: React.FC<AddLotDialogProps> = ({ binding, goodsReceip
         binding={binding}
         goodsReceiptId={goodsReceiptId}
         itemId={itemId}
+        orderedMrp={orderedMrp}
         onSuccess={close}
         onCancel={close}
       />

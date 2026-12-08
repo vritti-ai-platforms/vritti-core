@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import {
   type ColumnDef,
   DataTable,
@@ -8,15 +9,14 @@ import {
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Truck } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { InboundDeliveryStatusBadge } from '@/components/inbound-deliveries/InboundDeliveryStatusBadge';
 import { type InboundDeliveryData, inboundDeliverySourceConfig } from '@/schemas/inbound-deliveries';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
-import { workspaceBase } from '@/utils/workspace';
+import { inboundDeliveryPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface InboundDeliveriesTabProps {
@@ -29,14 +29,16 @@ interface InboundDeliveriesTabProps {
 export const InboundDeliveriesTab: React.FC<InboundDeliveriesTabProps> = ({ binding, purchaseOrder }) => {
   const purchaseOrderId = purchaseOrder.id;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
   const inboundDeliveriesTableQuery = binding.useInboundDeliveriesTable(purchaseOrderId);
 
   const openDelivery = useCallback(
-    (delivery: InboundDeliveryData) =>
-      navigate(`${workspaceBase(pathname)}/inbound-deliveries/${buildSlug(delivery.deliveryNumber, delivery.id)}`),
-    [navigate, pathname],
+    (delivery: InboundDeliveryData) => {
+      const path = inboundDeliveryPath(featurePaths, delivery);
+      if (path) navigate(path);
+    },
+    [navigate, featurePaths],
   );
 
   const columns = useMemo<ColumnDef<InboundDeliveryData>[]>(

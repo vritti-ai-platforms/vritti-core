@@ -29,7 +29,6 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { StorageTypesDomainService } from '@domain/storage-types/services/storage-types.service';
-import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classes.service';
 import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-components.service';
@@ -62,7 +61,7 @@ import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-q
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from './dto/request/purchasing-groups-select-query.dto';
-import { SupplierItemsSelectQueryDto } from './dto/request/supplier-items-select-query.dto';
+import { SUPPLIER_ITEM_SELECT_MODES } from './dto/request/supplier-items-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from './dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from './dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from './dto/request/tax-groups-select-query.dto';
@@ -98,7 +97,6 @@ export class SelectController {
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
     private readonly costCategoriesService: CostCategoriesDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
-    private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly taxClassesService: TaxClassesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
@@ -340,12 +338,14 @@ export class SelectController {
     return this.costCategoriesService.findForSelect(query, { chargeOnly });
   }
 
-  // Returns paginated supplier item options for the select component
+  // Returns paginated supplier item options in the request's mode: priced with the price in force, plain only one
+  // supplier's items and units
   @MessagePattern({ cmd: 'select.supplierItems' })
-  async supplierItems(@Payload() data: SupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
-    const { supplierId, purchaseOrderId, excludeOnGoodsReceiptId, ...query } = data;
-    this.logger.log(`select.supplierItems — supplierId: ${supplierId ?? 'all'}`);
-    return this.supplierItemsService.findForSelect(query, { supplierId, purchaseOrderId, excludeOnGoodsReceiptId });
+  supplierItems(
+    @SelectModePayload(SUPPLIER_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.supplierItems — ${query.mode}, supplierId: ${query.supplierId ?? 'all'}`);
+    return this.purchasingPickersService.findSupplierItems(query);
   }
 
   // Returns paginated supplier options for the select component, narrowed by enrollment at a site and by the picker's items

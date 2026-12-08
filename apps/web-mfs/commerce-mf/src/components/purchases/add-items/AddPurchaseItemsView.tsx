@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, getSelectionColumn, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
@@ -9,8 +10,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import type { AxiosError } from 'axios';
 import { ListPlus, PackageSearch } from 'lucide-react';
 import type React from 'react';
-
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   CandidateQuantitiesProvider,
   quantityIssue,
@@ -23,9 +23,8 @@ import type { PurchaseItemCandidateRow } from '@/schemas/purchases';
 import { SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { SiteFilter } from '@/selectors/site';
-import { workspaceBase } from '@/utils/workspace';
+import { purchasePath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../bindings';
-import { purchasePath } from '../documentPaths';
 import { CandidateQuantityCell, type CandidateRowRef } from './CandidateQuantityCell';
 import { CandidateStockCell } from './CandidateStockCell';
 import { UpToMaxCaption } from './UpToMaxCaption';
@@ -134,7 +133,7 @@ const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ binding
 // The page under its quantities provider: the candidates table, its filters and the Add button
 const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
   const purchaseSlug = useSlugParams('purchaseSlug');
   const { data: purchase } = binding.usePurchase(purchaseSlug.id);
@@ -156,7 +155,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
   // The site picked in the table context: the one whose items and stock levels the table lists, and where each item
   // added is needed
   const siteId = candidatesTable.contextValue('site');
-  const itemsPath = `${purchasePath(workspaceBase(pathname), purchase)}/items`;
+  const itemsPath = purchasePath(featurePaths, purchase, 'items');
 
   // Sends every selected item (from whichever page it was picked on) with its quantity — the button is enabled only
   // when each has one it can be added with
@@ -184,7 +183,7 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         title="Add Items"
         description={`${purchase.purchaseNumber} — pick a site, then the items it carries that the purchase doesn't hold for it yet, with their quantities`}
         actions={
-          <Button variant="outline" size="sm" onClick={() => navigate(itemsPath)}>
+          <Button variant="outline" size="sm" onClick={() => itemsPath && navigate(itemsPath)}>
             Cancel
           </Button>
         }

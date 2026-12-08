@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, asc } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import {
   requestsAdditional,
@@ -21,6 +23,8 @@ import {
   InventoryItemMrpsDomainRepository,
   type InventoryItemMrpWithUom,
 } from '../repositories/inventory-item-mrps.repository';
+
+export type MrpLine = { inventoryItemId: string; uomId: string };
 
 type InventoryItemMrpSelectResult = Awaited<ReturnType<InventoryItemMrpsDomainRepository['findForItemSelectOptions']>>;
 
@@ -135,6 +139,43 @@ export class InventoryItemMrpsDomainService {
     amount: bigint,
   ): Promise<InventoryItemMrp> {
     return this.repository.findOrInsert(inventoryItemId, uomId, currencyCode, amount);
+  }
+
+  // Returns the current MRP id of each item in its unit in the currency, keyed by mrpLineKey; lines without one are absent
+  async findCurrentIds(lines: MrpLine[], currencyCode: string): Promise<Map<string, string>> {
+    const rows = await this.repository.findCurrentOfItems(
+      _.uniq(lines.map((line) => line.inventoryItemId)),
+      currencyCode,
+    );
+    return new Map(rows.map((row) => [InventoryItemMrpsDomainService.mrpLineKey(row), row.id]));
+  }
+
+  // Rejects an MRP that is not one of the item's in the unit and currency
+  async assertOfItem(mrpId: string, line: MrpLine, currencyCode: string): Promise<void> {
+    const mrp = await this.repository.findById(mrpId);
+    if (
+      mrp &&
+      mrp.inventoryItemId === line.inventoryItemId &&
+      mrp.uomId === line.uomId &&
+      mrp.currencyCode === currencyCode
+    ) {
+      return;
+    }
+    throw new BadRequestException({
+      label: 'Invalid MRP',
+      detail: `Pick one of the item's MRPs for this unit in ${currencyCode}.`,
+      errors: [{ field: 'mrpId', message: "Not one of this item's MRPs for the unit" }],
+    });
+  }
+
+  // Keys a line by its item and unit
+  static mrpLineKey(line: MrpLine): string {
+    return `${line.inventoryItemId}|${line.uomId}`;
+  }
+
+  // Returns one MRP, or undefined when it is out of reach
+  findById(id: string): Promise<InventoryItemMrp | undefined> {
+    return this.repository.findById(id);
   }
 
   // Returns true when the uom shares the item's primary-uom family

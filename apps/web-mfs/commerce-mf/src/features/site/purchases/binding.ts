@@ -14,6 +14,7 @@ import {
   useUpdateReceiveWithInvoice,
 } from '@/hooks/site/purchases';
 import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
+import { supplierPath } from '@/utils/featurePaths';
 
 // What the session site receives against the purchasing organization's released items: goods received directly, goods
 // that come with their invoice, and a supplier invoice for what was received
@@ -23,8 +24,8 @@ export const binding: ReceivingBinding = {
   SupplierSelector: SiteSupplierSelector,
   SupplierFilter: SiteSupplierFilter,
   // A site's invoices live under their supplier
-  invoicePath: (invoice) =>
-    `suppliers/${buildSlug(invoice.supplierName, invoice.supplierId)}/billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
+  invoicePath: (paths, invoice) =>
+    supplierPath(paths, invoice, `billing/${buildSlug(invoice.documentNumber, invoice.id)}`),
   mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
   useCreateSupplierBilling: useCreatePurchaseSupplierBilling,
   receiveWithInvoices: {

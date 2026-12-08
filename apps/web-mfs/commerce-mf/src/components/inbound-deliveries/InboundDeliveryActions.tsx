@@ -1,10 +1,11 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DropdownMenu, type MenuItem } from '@vritti/quantum-ui/DropdownMenu';
-import { useConfirm } from '@vritti/quantum-ui/hooks';
+import { dialogLink, useConfirm } from '@vritti/quantum-ui/hooks';
 import { Ban, MapPin, MoreVertical, PackageCheck, Pencil, Truck } from 'lucide-react';
 import type React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { receiveDeliverySearch } from '@/components/goods-receipts/receiveDeliverySearch';
+import { useNavigate } from 'react-router-dom';
+import { RECEIVE_DELIVERY_LINK } from '@/components/goods-receipts/GoodsReceiptsTable';
 import {
   type InboundDeliveryData,
   InboundDeliverySourceValues,
@@ -12,7 +13,7 @@ import {
   type ManualInboundDeliveryStatus,
   manualInboundDeliveryStatusTransitions,
 } from '@/schemas/inbound-deliveries';
-import { workspaceBase } from '@/utils/workspace';
+import { goodsReceiptPath, goodsReceiptsPath } from '@/utils/featurePaths';
 import type { InboundDeliveriesBinding, InboundDeliveryMutationsBinding } from './bindings';
 import { UpdateInboundDeliveryDialog } from './forms/UpdateInboundDeliveryDialog';
 
@@ -34,25 +35,32 @@ interface InboundDeliveryActionsProps {
 // receiving it — the goods receipts list opens with the delivery preselected, or its draft receipt opens
 export const InboundDeliveryActions: React.FC<InboundDeliveryActionsProps> = ({ binding, delivery }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const receiptsPath = `${workspaceBase(pathname)}/goods-receipts`;
+  const featurePaths = useFeaturePaths();
+  const draftReceiptPath = delivery.draftGoodsReceiptId
+    ? goodsReceiptPath(featurePaths, { id: delivery.draftGoodsReceiptId })
+    : undefined;
+  const receivePath = goodsReceiptsPath(
+    featurePaths,
+    dialogLink(RECEIVE_DELIVERY_LINK, { inboundDeliveryId: delivery.id }),
+  );
   const receiveAction =
-    delivery.source !== InboundDeliverySourceValues.ANNOUNCED ? null : delivery.draftGoodsReceiptId ? (
+    delivery.source !== InboundDeliverySourceValues.ANNOUNCED ? null : draftReceiptPath ? (
       <Button
         size="sm"
         permission={binding.receivePermission}
         startAdornment={<PackageCheck className="size-4" />}
-        onClick={() => navigate(`${receiptsPath}/${delivery.draftGoodsReceiptId}`)}
+        onClick={() => navigate(draftReceiptPath)}
       >
         Open Draft Receipt
       </Button>
     ) : (
-      delivery.canReceive && (
+      delivery.canReceive &&
+      receivePath && (
         <Button
           size="sm"
           permission={binding.receivePermission}
           startAdornment={<PackageCheck className="size-4" />}
-          onClick={() => navigate(`${receiptsPath}${receiveDeliverySearch(delivery.id)}`)}
+          onClick={() => navigate(receivePath)}
         >
           Receive
         </Button>

@@ -1,6 +1,6 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsBoolean, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 export class SupplierQuotationItemFieldsDto {
   @Trim()
@@ -18,6 +18,10 @@ export class SupplierQuotationItemFieldsDto {
   mrp?: CurrencyAmountDto | null;
 
   @IsOptional()
+  @IsUUID('7')
+  mrpId?: string | null;
+
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeBuyQty?: number | null;
@@ -26,8 +30,4 @@ export class SupplierQuotationItemFieldsDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
-
-  @IsOptional()
-  @IsBoolean()
-  taxInclusive?: boolean;
 }

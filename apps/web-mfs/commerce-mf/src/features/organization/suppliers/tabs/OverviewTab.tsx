@@ -1,5 +1,6 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
+import { useFeaturePath } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
@@ -18,7 +19,10 @@ interface OverviewTabProps {
 export const OverviewTab = ({ supplier }: OverviewTabProps) => {
   const navigate = useNavigate();
   const isCompany = supplier.partyType === SupplierPartyTypeValues.COMPANY;
-  const partySlug = buildSlug(supplier.partyName, supplier.partyId);
+  const partyPath = useFeaturePath(
+    isCompany ? ORG_COMPANIES.featureCode : ORG_PEOPLE.featureCode,
+    buildSlug(supplier.partyName, supplier.partyId),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -26,17 +30,17 @@ export const OverviewTab = ({ supplier }: OverviewTabProps) => {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <CardTitle>Details</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            permission={isCompany ? ORG_COMPANIES.view : ORG_PEOPLE.view}
-            startAdornment={<ExternalLink className="size-4" />}
-            onClick={() =>
-              navigate(`../../../${isCompany ? 'companies' : 'people'}/${partySlug}`, { relative: 'path' })
-            }
-          >
-            View Details
-          </Button>
+          {partyPath && (
+            <Button
+              variant="outline"
+              size="sm"
+              permission={isCompany ? ORG_COMPANIES.view : ORG_PEOPLE.view}
+              startAdornment={<ExternalLink className="size-4" />}
+              onClick={() => navigate(partyPath)}
+            >
+              View Details
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-6">

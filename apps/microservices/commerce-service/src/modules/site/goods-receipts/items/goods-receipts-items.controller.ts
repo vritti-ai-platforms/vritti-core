@@ -29,19 +29,23 @@ export class GoodsReceiptsItemsController {
 
   // Returns one item of a goods receipt
   @MessagePattern({ cmd: 'site.goodsReceipts.itemById' })
-  itemById(@Payload() data: { goodsReceiptId: string; itemId: string }): Promise<GoodsReceiptItemDto> {
+  itemById(
+    @Payload() data: { goodsReceiptId: string; itemId: string },
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<GoodsReceiptItemDto> {
     this.logger.log(`site.goodsReceipts.itemById — item: ${data.itemId}`);
-    return this.itemsService.findById(data.goodsReceiptId, data.itemId);
+    return this.itemsService.findById(data.goodsReceiptId, data.itemId, leCurrencyCode);
   }
 
   // Returns one page of a goods receipt's items
   @MessagePattern({ cmd: 'site.goodsReceipts.itemsTable' })
   itemsTable(
     @Payload() data: { goodsReceiptId: string } & TableState,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
   ): Promise<{ result: GoodsReceiptItemDto[]; count: number }> {
     this.logger.log(`site.goodsReceipts.itemsTable — receipt: ${data.goodsReceiptId}`);
     const { goodsReceiptId, ...state } = data;
-    return this.itemsService.findForTable(goodsReceiptId, state);
+    return this.itemsService.findForTable(goodsReceiptId, state, leCurrencyCode);
   }
 
   // Returns a goods receipt's items with their lots and lines as a tree

@@ -39,6 +39,7 @@ import { CommerceAppGatewayModule } from './modules/commerce-gateway/commerce-ap
 import { CommerceGatewayModule } from './modules/commerce-gateway/commerce-gateway.module';
 import { PoPurchaseOrdersGatewayModule } from './modules/commerce-gateway/po-api/purchase-orders/po-purchase-orders-gateway.module';
 import { PoPurchasesGatewayModule } from './modules/commerce-gateway/po-api/purchases/po-purchases-gateway.module';
+import { PoQuotationsGatewayModule } from './modules/commerce-gateway/po-api/quotations/po-quotations-gateway.module';
 import { PoSupplierPricingGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-supplier-pricing-gateway.module';
 import { PoSuppliersGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-suppliers-gateway.module';
 import { CommunicationsAppGatewayModule } from './modules/communications-gateway/communications-app-gateway.module';
@@ -506,6 +507,7 @@ const graphqlBaseOptions = {
           PoSupplierPricingGatewayModule,
           PoPurchasesGatewayModule,
           PoPurchaseOrdersGatewayModule,
+          PoQuotationsGatewayModule,
         ],
       },
     ]),

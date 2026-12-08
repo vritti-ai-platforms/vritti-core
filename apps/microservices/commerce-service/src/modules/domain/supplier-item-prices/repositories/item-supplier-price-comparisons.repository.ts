@@ -7,6 +7,7 @@ import {
   inventoryItemMrps,
   inventoryItems,
   inventoryItemUomConversions,
+  mrpRank,
   parties,
   supplierItemPrices,
   supplierItems,
@@ -61,6 +62,15 @@ const schemeShare = sql`case
   else 1::numeric
 end`;
 
+// A price row of the source list entry's purchasing organization that its site pays: one for all its sites or its own
+function paidBySourceSite(prices: typeof supplierItemPrices): SQL {
+  return and(
+    eq(prices.supplierItemId, supplierSiteItems.supplierItemId),
+    eq(prices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
+    or(isNull(prices.siteId), eq(prices.siteId, supplierSiteItems.siteId)),
+  ) as SQL;
+}
+
 // A numeric amount rounded half up to whole minor units
 function minorUnits(amount: SQL, name: string) {
   return sql<bigint>`round(${amount})`.mapWith((value) => BigInt(value)).as(name);
@@ -105,14 +115,14 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     };
   }
 
-  // Builds the lateral subquery of each source list entry's price in force on the day — its purchasing organization's —
-  // with every per-unit and after-scheme figure that filters and sorts
-  // read
+  // Builds the lateral subquery of each source list entry's price in force on the day — its site's own in its purchasing
+  // organization, else the one for all sites — with every per-unit and after-scheme figure that filters and sorts read
   currentPriceOn(asOf: string) {
     return this.db
       .select({
         id: supplierItemPrices.id,
         purchasingOrganizationId: supplierItemPrices.purchasingOrganizationId,
+        siteId: supplierItemPrices.siteId,
         currencyCode: supplierItemPrices.currencyCode,
         unitPrice: supplierItemPrices.unitPrice,
         validFrom: supplierItemPrices.validFrom,
@@ -138,18 +148,22 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .from(supplierItemPrices)
       .where(
         and(
-          eq(supplierItemPrices.supplierItemId, supplierSiteItems.supplierItemId),
-          eq(supplierItemPrices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
+          paidBySourceSite(supplierItemPrices),
           lte(supplierItemPrices.validFrom, asOf),
           or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, asOf)),
         ),
       )
-      .orderBy(desc(supplierItemPrices.validFrom))
+      .orderBy(
+        mrpRank(supplierItemPrices),
+        sql`${supplierItemPrices.siteId} is null`,
+        desc(supplierItemPrices.validFrom),
+      )
       .limit(1)
       .as('current_price');
   }
 
-  // The price the one in force replaced in its purchasing organization, and the move between them in percent when both are in one currency
+  // The price the one in force replaced in its stratum (its purchasing organization, for all sites or for the site), and
+  // the move between them in percent when both are in one currency
   previousPriceBefore(current: ReturnType<ItemSupplierPriceComparisonsRepository['currentPriceOn']>) {
     return this.db
       .select({
@@ -167,6 +181,8 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         and(
           eq(earlierPrices.supplierItemId, supplierSiteItems.supplierItemId),
           eq(earlierPrices.purchasingOrganizationId, current.purchasingOrganizationId),
+          sql`${earlierPrices.siteId} is not distinct from ${current.siteId}`,
+          sql`${earlierPrices.mrpId} is not distinct from ${current.mrpId}`,
           lt(earlierPrices.validFrom, current.validFrom),
         ),
       )
@@ -210,8 +226,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         changePercent: previous.changePercent,
         priceCount: sql<number>`(
           select count(*)::int from ${supplierItemPrices}
-          where ${supplierItemPrices.supplierItemId} = ${supplierSiteItems.supplierItemId}
-            and ${supplierItemPrices.purchasingOrganizationId} = ${supplierSiteItems.purchasingOrganizationId}
+          where ${paidBySourceSite(supplierItemPrices)}
         )`.mapWith(Number),
       },
       joins: [
@@ -234,17 +249,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       ],
       where: and(
         eq(supplierSiteItems.inventoryItemId, options.inventoryItemId),
-        exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(supplierItemPrices)
-            .where(
-              and(
-                eq(supplierItemPrices.supplierItemId, supplierSiteItems.supplierItemId),
-                eq(supplierItemPrices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
-              ),
-            ),
-        ),
+        exists(this.db.select({ one: sql`1` }).from(supplierItemPrices).where(paidBySourceSite(supplierItemPrices))),
         options.where,
       ),
       orderBy: options.orderBy,

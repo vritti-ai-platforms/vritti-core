@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import {
   and,
   asc,
@@ -28,6 +28,7 @@ import {
   currentSiteId,
   goodsReceiptItems,
   inventoryItems,
+  mrpRank,
   type NewSupplierItem,
   type NewSupplierItemPurchasingOrg,
   type NewSupplierSiteItem,
@@ -63,7 +64,7 @@ interface PriceLookup<T> {
 
 const priceRows = alias(supplierItemPrices, 'price_rows');
 
-type PriceColumn = 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'taxInclusive';
+type PriceColumn = 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty';
 
 // The purchasing org a workspace buys for: a purchasing org's own, else the first a site or LE reads (a site's standard)
 const workspacePurchasingOrgId = () => sql`coalesce(${currentPurchasingOrgId()}, (${readPurchasingOrgIds()})[1])`;
@@ -101,10 +102,12 @@ export function itemTermsInForce(purchasingOrgId: SQL) {
   };
 }
 
-// Correlated scalar subquery reading one column of the price row a purchasing org pays in force
+// Correlated scalar subquery reading one column of the price row in force that a site pays in a purchasing org: its own,
+// else the one for all sites (only that one when there is no site)
 function currentPriceColumnSql<T>(
   column: PriceColumn,
   purchasingOrgId: SQL,
+  siteId: SQL,
   { map, asOf, currency }: PriceLookup<T> = {},
 ): SQL<T | null> {
   const day = asOf ? sql`${asOf}::date` : sql`CURRENT_DATE`;
@@ -115,25 +118,27 @@ function currentPriceColumnSql<T>(
       and(
         eq(priceRows.supplierItemId, supplierItems.id),
         sql`${priceRows.purchasingOrganizationId} = ${purchasingOrgId}`,
+        sql`(${priceRows.siteId} is null or ${priceRows.siteId} = ${siteId})`,
         lte(priceRows.validFrom, day),
         or(isNull(priceRows.validTo), gte(priceRows.validTo, day)),
         currency ? eq(priceRows.currencyCode, currency) : undefined,
       ),
     )
-    .orderBy(desc(priceRows.validFrom))
+    .orderBy(mrpRank(priceRows), sql`${priceRows.siteId} is null`, desc(priceRows.validFrom))
     .limit(1);
   const expr = sql<T | null>`(${row})`;
   return map ? expr.mapWith((value: unknown) => (value == null ? null : map(value))) : expr;
 }
 
-function currentPriceSql(purchasingOrgId: SQL): SQL<bigint | null> {
-  return currentPriceColumnSql('unitPrice', purchasingOrgId, { map: (value) => BigInt(value as string) });
+function currentPriceSql(purchasingOrgId: SQL, siteId: SQL): SQL<bigint | null> {
+  return currentPriceColumnSql('unitPrice', purchasingOrgId, siteId, { map: (value) => BigInt(value as string) });
 }
 
 // A site's source list entry (joined supplier_site_items row), and the lead time, minimum order and price in force today
-// in the purchasing org it buys through
+// in the purchasing org it buys through, the site's own price before the one for all sites
 function siteItemTermsSelect() {
   const purchasingOrgId = siteItemPurchasingOrgId();
+  const siteId = sql`${supplierSiteItems.siteId}`;
   const inForce = itemTermsInForce(purchasingOrgId);
   return {
     supplierSiteItemId: supplierSiteItems.id,
@@ -143,11 +148,14 @@ function siteItemTermsSelect() {
     siteValidTo: supplierSiteItems.validTo,
     inForceLeadTimeDays: inForce.leadTimeDays,
     inForceMinOrderQuantity: inForce.minOrderQuantity,
-    currentUnitPrice: currentPriceSql(purchasingOrgId),
-    currentCurrencyCode: currentPriceColumnSql<string>('currencyCode', purchasingOrgId),
-    currentSchemeBuyQty: currentPriceColumnSql('schemeBuyQty', purchasingOrgId, { map: (value) => Number(value) }),
-    currentSchemeFreeQty: currentPriceColumnSql('schemeFreeQty', purchasingOrgId, { map: (value) => Number(value) }),
-    currentTaxInclusive: currentPriceColumnSql<boolean>('taxInclusive', purchasingOrgId),
+    currentUnitPrice: currentPriceSql(purchasingOrgId, siteId),
+    currentCurrencyCode: currentPriceColumnSql<string>('currencyCode', purchasingOrgId, siteId),
+    currentSchemeBuyQty: currentPriceColumnSql('schemeBuyQty', purchasingOrgId, siteId, {
+      map: (value) => Number(value),
+    }),
+    currentSchemeFreeQty: currentPriceColumnSql('schemeFreeQty', purchasingOrgId, siteId, {
+      map: (value) => Number(value),
+    }),
   };
 }
 
@@ -249,6 +257,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     const purchasingOrgId = purchaseOrder
       ? sql`${purchaseOrder.purchasingOrganizationId}::uuid`
       : workspacePurchasingOrgId();
+    const pricedSiteId = siteParam(siteId);
     const conditions: SQL[] = [];
 
     // At a site — the order's, the named one, else the request's when it is a site workspace — only the items set up
@@ -288,28 +297,45 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
 
     return super.findForSelect({
       ...config,
-      joins: [
-        { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
-        { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'left' },
-        { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
-      ],
+      joins: this.selectJoins(),
       conditions,
-      // The price in force in the order's purchasing org, else the workspace's
+      // The price in force in the order's purchasing org, else the workspace's, at the site (its own before the one for
+      // all sites)
       additionals: {
         allowed: {
           ...config.additionals?.allowed,
-          unitPrice: currentPriceColumnSql('unitPrice', purchasingOrgId, {
+          unitPrice: currentPriceColumnSql('unitPrice', purchasingOrgId, pricedSiteId, {
             ...lookup,
             map: (value) => BigInt(value as string),
           }),
-          currencyCode: currentPriceColumnSql('currencyCode', purchasingOrgId, lookup),
-          schemeBuyQty: currentPriceColumnSql('schemeBuyQty', purchasingOrgId, lookup),
-          schemeFreeQty: currentPriceColumnSql('schemeFreeQty', purchasingOrgId, lookup),
-          hasScheme: sql`(${currentPriceColumnSql('schemeBuyQty', purchasingOrgId, lookup)} IS NOT NULL AND ${currentPriceColumnSql('schemeFreeQty', purchasingOrgId, lookup)} IS NOT NULL)`,
-          taxInclusive: currentPriceColumnSql('taxInclusive', purchasingOrgId, lookup),
+          currencyCode: currentPriceColumnSql('currencyCode', purchasingOrgId, pricedSiteId, lookup),
+          schemeBuyQty: currentPriceColumnSql('schemeBuyQty', purchasingOrgId, pricedSiteId, lookup),
+          schemeFreeQty: currentPriceColumnSql('schemeFreeQty', purchasingOrgId, pricedSiteId, lookup),
+          hasScheme: sql`(${currentPriceColumnSql('schemeBuyQty', purchasingOrgId, pricedSiteId, lookup)} IS NOT NULL AND ${currentPriceColumnSql('schemeFreeQty', purchasingOrgId, pricedSiteId, lookup)} IS NOT NULL)`,
         },
       },
     }) as Promise<SelectQueryResultOf<TAllowed>>;
+  }
+
+  // Returns paginated options of one supplier's items and units, with no price
+  findForPlainSelectOptions<const TAllowed extends SelectAdditionalDefinitions = Record<never, never>>(
+    config: FindForSelectConfig<TAllowed>,
+    supplierId: string,
+  ): Promise<SelectQueryResultOf<TAllowed>> {
+    return super.findForSelect({
+      ...config,
+      joins: this.selectJoins(),
+      conditions: [eq(supplierItems.supplierId, supplierId)],
+    });
+  }
+
+  // Joins a supplier item's inventory item, its category and its unit, which every supplier item picker reads
+  private selectJoins(): RepositoryJoin[] {
+    return [
+      { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
+      { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'left' },
+      { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+    ];
   }
 
   async findSupplierById(id: string): Promise<Supplier | undefined> {

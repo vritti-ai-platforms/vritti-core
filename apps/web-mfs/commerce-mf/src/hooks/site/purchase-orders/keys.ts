@@ -7,7 +7,8 @@ export const PURCHASE_ORDER_ITEM_DEFAULTS_KEY = (
   id: string,
   inventoryItemId: string | undefined,
   uomId: string | undefined,
-) => [...PURCHASE_ORDER_KEY(id), 'items', 'defaults', inventoryItemId, uomId] as const;
+  mrpId?: string | null,
+) => [...PURCHASE_ORDER_KEY(id), 'items', 'defaults', inventoryItemId, uomId, mrpId ?? null] as const;
 export const PURCHASE_ORDER_ITEMS_TABLE_KEY = (id: string) => [...PURCHASE_ORDER_KEY(id), 'items', 'table'] as const;
 export const PURCHASE_ORDER_GOODS_RECEIPTS_TABLE_KEY = (id: string) =>
   [...PURCHASE_ORDER_KEY(id), 'goods-receipts', 'table'] as const;

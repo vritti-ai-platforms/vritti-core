@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -11,18 +12,17 @@ import {
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Boxes, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { PurchaseOrderReceiptStatusBadge } from '@/components/purchase-orders/PurchaseOrderStatusBadge';
 import {
   type InboundDeliveryData,
   type InboundDeliveryLineData,
   InboundDeliverySourceValues,
 } from '@/schemas/inbound-deliveries';
-import { workspaceBase } from '@/utils/workspace';
+import { purchaseOrderPath } from '@/utils/featurePaths';
 import type { InboundDeliveriesBinding, InboundDeliveryMutationsBinding } from '../../bindings';
 import { AddInboundDeliveryLinesDialog } from './forms/AddInboundDeliveryLinesDialog';
 import { UpdateInboundDeliveryLineDialog } from './forms/UpdateInboundDeliveryLineDialog';
@@ -41,15 +41,17 @@ interface DeliveryLinesTableProps {
 const DeliveryLinesTable: React.FC<DeliveryLinesTableProps> = ({ binding, delivery, rowActions, toolbarAction }) => {
   const deliveryId = delivery.id;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const linesTableQuery = binding.useLinesTable(deliveryId);
 
   const openPurchaseOrder = useCallback(
-    (line: InboundDeliveryLineData) =>
-      navigate(`${workspaceBase(pathname)}/purchase-orders/${buildSlug(line.poNumber, line.purchaseOrderId)}`),
-    [navigate, pathname],
+    (line: InboundDeliveryLineData) => {
+      const path = purchaseOrderPath(featurePaths, { id: line.purchaseOrderId, poNumber: line.poNumber });
+      if (path) navigate(path);
+    },
+    [navigate, featurePaths],
   );
 
   const columns = useMemo<ColumnDef<InboundDeliveryLineData>[]>(

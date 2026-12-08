@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import {
   type ColumnDef,
   DataTable,
@@ -7,15 +8,14 @@ import {
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, PackageCheck } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { GoodsReceiptStatusBadge } from '@/components/goods-receipts/GoodsReceiptStatusBadge';
 import type { GoodsReceiptData } from '@/schemas/goods-receipts';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
-import { workspaceBase } from '@/utils/workspace';
+import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface GoodsReceiptsTabProps {
@@ -28,14 +28,16 @@ interface GoodsReceiptsTabProps {
 export const GoodsReceiptsTab: React.FC<GoodsReceiptsTabProps> = ({ binding, purchaseOrder }) => {
   const purchaseOrderId = purchaseOrder.id;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
   const goodsReceiptsTableQuery = binding.useGoodsReceiptsTable(purchaseOrderId);
 
   const openReceipt = useCallback(
-    (receipt: GoodsReceiptData) =>
-      navigate(`${workspaceBase(pathname)}/goods-receipts/${buildSlug(receipt.grNumber, receipt.id)}`),
-    [navigate, pathname],
+    (receipt: GoodsReceiptData) => {
+      const path = goodsReceiptPath(featurePaths, receipt);
+      if (path) navigate(path);
+    },
+    [navigate, featurePaths],
   );
 
   const columns = useMemo<ColumnDef<GoodsReceiptData>[]>(

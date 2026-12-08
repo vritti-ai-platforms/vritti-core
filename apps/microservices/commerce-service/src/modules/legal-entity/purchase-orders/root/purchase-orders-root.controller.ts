@@ -109,9 +109,12 @@ export class LePurchaseOrdersRootController {
 
   // Returns the flags raised on a purchase order's receipts and the open holds on its invoices, grouped by order line
   @MessagePattern({ cmd: 'le.purchaseOrders.problems' })
-  problems(@Payload() data: { id: string }): Promise<PurchaseOrderProblemsDto> {
+  problems(
+    @Payload() data: { id: string },
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<PurchaseOrderProblemsDto> {
     this.logger.log(`le.purchaseOrders.problems — id: ${data.id}`);
-    return this.service.findProblems(data.id);
+    return this.service.findProblems(data.id, leCurrencyCode);
   }
 
   // Counts a purchase order's lines and the deliveries, receipts and invoices on them, one per tab of its detail page

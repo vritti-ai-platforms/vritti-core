@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import type { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import type { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import { InventoryItemMrpsDomainService } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import {
   type OrderingAllocationRow,
   PurchaseItemAllocationsDomainRepository,
@@ -111,6 +112,7 @@ function setup() {
     }),
   };
   const supplierItemsService = { findSiteLeadTimes: jest.fn().mockResolvedValue(new Map()) };
+  const mrpsService = { findCurrentIds: jest.fn().mockResolvedValue(new Map([['item-1|uom-strip', 'mrp-50']])) };
   const service = new PurchaseOrderingService(
     database as unknown as PrimaryDatabaseService,
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
@@ -127,6 +129,7 @@ function setup() {
     {} as InboundDeliveriesDomainService,
     {} as InboundDeliveryLinesDomainService,
     {} as GoodsReceiptsDomainService,
+    mrpsService as unknown as InventoryItemMrpsDomainService,
   );
   return {
     service,
@@ -137,6 +140,7 @@ function setup() {
     scheduleLinesService,
     supplierItemsService,
     supplierTermsService,
+    mrpsService,
   };
 }
 
@@ -293,6 +297,26 @@ describe('PurchaseOrderingService.addAllocations', () => {
 
     const [, [line]] = purchaseOrderItemsService.addOrMergeLines.mock.calls[0];
     expect(line.scheduleLines[0].deliveryDate).toBe('2026-11-20');
+  });
+
+  it("orders each released item at its current MRP in the order's currency", async () => {
+    const { service, purchaseOrderItemsService, purchaseOrdersRepository, mrpsService } = setup();
+    purchaseOrdersRepository.findOpenDraftForUpdate.mockResolvedValue({
+      id: 'po-1',
+      poNumber: 'PO-1',
+      supplierId: 'sup-a',
+      currencyCode: 'INR',
+      orderDate: '2026-11-20',
+    });
+
+    await service.addAllocations([allocation()], site);
+
+    const [, [line]] = purchaseOrderItemsService.addOrMergeLines.mock.calls[0];
+    expect(line.mrpId).toBe('mrp-50');
+    expect(mrpsService.findCurrentIds).toHaveBeenCalledWith(
+      [expect.objectContaining({ inventoryItemId: 'item-1' })],
+      'INR',
+    );
   });
 
   it('refuses a new draft in a foreign currency without its rate', async () => {

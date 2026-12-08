@@ -1,5 +1,8 @@
+// The feature's catalog code, the same in every scope it serves; links resolve its path from the catalog by it
+export const PURCHASE_ORDERS_FEATURE = 'purchase-orders';
+
 export const LE_PURCHASE_ORDERS = {
-  featureCode: 'purchase-orders',
+  featureCode: PURCHASE_ORDERS_FEATURE,
   view: 'le.purchase-orders.view',
   add: 'le.purchase-orders.add',
   edit: 'le.purchase-orders.edit',
@@ -11,7 +14,7 @@ export const LE_PURCHASE_ORDERS = {
 } as const;
 
 export const SITE_PURCHASE_ORDERS = {
-  featureCode: 'purchase-orders',
+  featureCode: PURCHASE_ORDERS_FEATURE,
   view: 'site.purchase-orders.view',
   // Marks a purchase order delivery completed once the site has received what it will
   edit: 'site.purchase-orders.edit',
@@ -21,7 +24,7 @@ export const SITE_PURCHASE_ORDERS = {
 } as const;
 
 export const PO_PURCHASE_ORDERS = {
-  featureCode: 'purchase-orders',
+  featureCode: PURCHASE_ORDERS_FEATURE,
   view: 'purchasing-org.purchase-orders.view',
   add: 'purchasing-org.purchase-orders.add',
   edit: 'purchasing-org.purchase-orders.edit',

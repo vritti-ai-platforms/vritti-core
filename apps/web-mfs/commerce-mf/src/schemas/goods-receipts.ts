@@ -60,12 +60,13 @@ export interface GoodsReceiptData {
   createdAt: string;
 }
 
-export type GoodsReceiptItemFlagCode = 'OVER_RECEIVED' | 'SHORT_EXPIRY' | 'REJECTED';
+export type GoodsReceiptItemFlagCode = 'OVER_RECEIVED' | 'SHORT_EXPIRY' | 'REJECTED' | 'MRP_DIFFERS';
 
 export const goodsReceiptItemFlagLabels: Record<GoodsReceiptItemFlagCode, string> = {
   OVER_RECEIVED: 'Over-received',
   SHORT_EXPIRY: 'Short expiry',
   REJECTED: 'Rejected on arrival',
+  MRP_DIFFERS: 'MRP differs',
 };
 
 export interface GoodsReceiptItemFlag {
@@ -95,6 +96,7 @@ export interface GoodsReceiptItemData {
   expectedFreeQty: number;
   alreadyReceivedQty: number;
   poUnitPrice: CurrencyValue;
+  orderedMrp: CurrencyValue | null;
   lotsCount: number;
   linesCount: number;
   unbalancedLinesCount: number;

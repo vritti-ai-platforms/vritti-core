@@ -8,6 +8,7 @@ import {
   exists,
   getColumns,
   inArray,
+  isNull,
   ne,
   notExists,
   or,
@@ -26,6 +27,7 @@ import {
   type InventoryTracking,
   inboundDeliveries,
   inboundDeliveryLines,
+  inventoryItemMrps,
   inventoryItemSites,
   inventoryItems,
   type PurchaseOrderItem,
@@ -46,6 +48,8 @@ export type PurchaseOrderItemRow = PurchaseOrderItem & {
   tracking: InventoryTracking;
   orderUomSymbol: string;
   primaryUomSymbol: string;
+  mrpAmount: bigint | null;
+  mrpCurrencyCode: string | null;
   inboundDeliveryNumbers: string[];
   inboundDeliveryIds: string[];
   inboundDeliveryDates: string[];
@@ -58,7 +62,7 @@ export type PurchaseOrderItemTableRow = PurchaseOrderItemRow & { displayUnitRati
 
 export type PurchaseOrderLineKey = Pick<
   PurchaseOrderItem,
-  'inventoryItemId' | 'uomId' | 'unitPrice' | 'schemeBuyQty' | 'schemeFreeQty'
+  'inventoryItemId' | 'uomId' | 'mrpId' | 'unitPrice' | 'schemeBuyQty' | 'schemeFreeQty'
 >;
 
 export type PurchaseOrderItemCounters = Pick<
@@ -221,6 +225,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
         eq(purchaseOrderItems.inventoryItemId, line.inventoryItemId),
         eq(purchaseOrderItems.uomId, line.uomId),
         eq(purchaseOrderItems.unitPrice, line.unitPrice),
+        line.mrpId ? eq(purchaseOrderItems.mrpId, line.mrpId) : isNull(purchaseOrderItems.mrpId),
         sql`${purchaseOrderItems.schemeBuyQty} is not distinct from ${line.schemeBuyQty}`,
         sql`${purchaseOrderItems.schemeFreeQty} is not distinct from ${line.schemeFreeQty}`,
         excludeItemId ? ne(purchaseOrderItems.id, excludeItemId) : undefined,
@@ -272,6 +277,8 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
       tracking: inventoryItems.tracking,
       orderUomSymbol: orderUom.symbol,
       primaryUomSymbol: uom.symbol,
+      mrpAmount: inventoryItemMrps.amount,
+      mrpCurrencyCode: inventoryItemMrps.currencyCode,
       inboundDeliveryNumbers: sql<
         string[]
       >`coalesce((${liveDeliveries(sql`${inboundDeliveries.deliveryNumber}`)}), '{}')`,
@@ -325,6 +332,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
       { table: inventoryItems, on: eq(inventoryItems.id, purchaseOrderItems.inventoryItemId), type: 'inner' },
       { table: orderUom, on: eq(orderUom.id, purchaseOrderItems.uomId), type: 'inner' },
       { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
+      { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, purchaseOrderItems.mrpId), type: 'left' },
     ];
   }
 }

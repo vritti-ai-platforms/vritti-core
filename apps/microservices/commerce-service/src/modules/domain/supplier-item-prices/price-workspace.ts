@@ -14,12 +14,16 @@ export function standardPurchasingOrgIdOf(headers: NatsHeaders): string | undefi
 }
 
 // Rejects a site that is not one of the purchasing organization's; an empty site stands for the purchasing organization
-export function assertSitesOfPurchasingOrg(workspace: PurchasingOrgWorkspace, siteIds: (string | null)[]): void {
+export function assertSitesOfPurchasingOrg(
+  workspace: PurchasingOrgWorkspace,
+  siteIds: (string | null)[],
+  field = 'siteIds',
+): void {
   const ownSites = new Set(workspace.siteIds);
   if (siteIds.every((siteId) => siteId === null || ownSites.has(siteId))) return;
   throw new BadRequestException({
     label: 'Site Not In Purchasing Organization',
     detail: 'Prices and quotations can only be set for sites of this purchasing organization.',
-    errors: [{ field: 'siteIds', message: 'Not a site of this purchasing organization' }],
+    errors: [{ field, message: 'Not a site of this purchasing organization' }],
   });
 }

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
@@ -7,14 +8,14 @@ import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { CheckCheck, ExternalLink, FileText } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   PurchaseActionValues,
   type PurchaseDetail,
   type PurchaseQuotation,
   purchaseStatusConfig,
 } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
+import { quotationPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../../bindings';
 import { RequestQuotationDialog } from '../../forms/RequestQuotationDialog';
 
@@ -30,7 +31,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
   const { permissions, quotations } = binding;
   const fmt = useFormatters();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
   const quotationsQuery = binding.usePurchaseQuotationsTable(purchase.id);
   const allocateMutation = binding.useAddAllocationsFromQuotation();
@@ -109,17 +110,17 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
                   id: 'open',
                   icon: ExternalLink,
                   label: 'Open in Quotations',
-                  hidden: !quotations.quotationPath,
-                  onClick: () =>
-                    quotations.quotationPath &&
-                    navigate(
-                      `${workspaceBase(pathname)}/${quotations.quotationPath({
-                        supplierId: quotation.supplierId,
-                        supplierName: quotation.supplierName,
-                        quotationId: quotation.id,
-                        quotationNumber: quotation.quotationNumber,
-                      })}`,
-                    ),
+                  hidden: !quotationPath(featurePaths, {
+                    id: quotation.id,
+                    quotationNumber: quotation.quotationNumber,
+                  }),
+                  onClick: () => {
+                    const path = quotationPath(featurePaths, {
+                      id: quotation.id,
+                      quotationNumber: quotation.quotationNumber,
+                    });
+                    if (path) navigate(path);
+                  },
                 },
               ]}
             />
@@ -134,7 +135,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
       canAllocate,
       closedTip,
       navigate,
-      pathname,
+      featurePaths,
       allocateMutation.mutate,
       purchase.id,
     ],
@@ -191,8 +192,11 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
             purchase={purchase}
             onSuccess={(quotation) => {
               close();
-              if (quotations.quotationPath)
-                navigate(`${workspaceBase(pathname)}/${quotations.quotationPath(quotation)}`);
+              const path = quotationPath(featurePaths, {
+                id: quotation.quotationId,
+                quotationNumber: quotation.quotationNumber,
+              });
+              if (path) navigate(path);
             }}
             onCancel={close}
           />

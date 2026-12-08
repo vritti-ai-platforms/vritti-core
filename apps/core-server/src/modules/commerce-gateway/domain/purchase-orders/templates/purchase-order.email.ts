@@ -3,6 +3,7 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 export interface PurchaseOrderEmailItem {
   inventoryItemId: string;
   inventoryItemName: string | null;
+  mrp: CurrencyAmountDto | null;
   uomQty: number;
   unitPrice: CurrencyAmountDto | null;
   totalPrice: CurrencyAmountDto | null;
@@ -58,7 +59,9 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
   const notes = escapeHtml(po.notes ?? '-');
   const lineItems = po.items
     .map((item, index) => {
-      const itemName = escapeHtml(item.inventoryItemName ?? item.inventoryItemId);
+      const itemName = escapeHtml(
+        `${item.inventoryItemName ?? item.inventoryItemId}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`,
+      );
       return `
         <tr>
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${index + 1}</td>
@@ -126,7 +129,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
   const totalAmountDisplay = resolveTotalAmountDisplay(po);
   const itemLines = po.items
     .map((item, index) => {
-      const itemName = item.inventoryItemName ?? item.inventoryItemId;
+      const itemName = `${item.inventoryItemName ?? item.inventoryItemId}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`;
       return `${index + 1}. ${itemName} | Qty: ${item.uomQty} | Unit: ${formatAmount(item.unitPrice)} | Total: ${formatAmount(item.totalPrice)}`;
     })
     .join('\n');

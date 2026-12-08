@@ -17,6 +17,7 @@ import {
 import {
   type InventoryItemMrp,
   inventoryItemMrps,
+  mrpRank,
   type NewSupplierItemPrice,
   parties,
   readPurchasingOrgIds,
@@ -40,14 +41,17 @@ export type ItemSupplierPriceRow = SupplierItemPriceRow & {
 
 export type PriceInForceRow = Pick<
   SupplierItemPrice,
-  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
+  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
 > & {
   supplierId: string;
   uomId: string;
   uomSymbol: string;
+  mrpRank: number;
 };
 
-export type ItemPriceAtSiteRow = SupplierItemPrice & {
+export type RankedPrice = SupplierItemPrice & { mrpRank: number };
+
+export type ItemPriceAtSiteRow = RankedPrice & {
   supplierId: string;
   supplierName: string;
   supplierCode: string;
@@ -56,23 +60,40 @@ export type ItemPriceAtSiteRow = SupplierItemPrice & {
   mrpAmount: bigint | null;
 };
 
-export type PriceStratum = { purchasingOrgId: string };
+export type PriceScope = { purchasingOrgId: string; siteId: string | null };
 
-export type PriceAtSite = { siteId: string; purchasingOrgId?: string };
+export type PriceStratum = PriceScope & { mrpId: string | null };
+
+export type PriceAtSite = { siteId: string; purchasingOrgId?: string; mrpId?: string | null };
 
 export type PriceContext = { supplierId: string; inventoryItemId: string; uomId: string };
 
 export type OrderCurrencies = { currencyCode: string; currencyCodes: string[] };
 
-// One purchasing organization's prices
-function inStratum({ purchasingOrgId }: PriceStratum): SQL {
-  return eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId);
+// One purchasing organization's prices for all its sites or for one site, for one MRP or for any
+function inStratum({ purchasingOrgId, siteId, mrpId }: PriceStratum): SQL {
+  return and(
+    eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId),
+    siteId ? eq(supplierItemPrices.siteId, siteId) : isNull(supplierItemPrices.siteId),
+    mrpId ? eq(supplierItemPrices.mrpId, mrpId) : isNull(supplierItemPrices.mrpId),
+  ) as SQL;
 }
 
-// What a site pays: the prices of the named purchasing organization, else of any the workspace reads
-function ofPurchasingOrg({ purchasingOrgId }: PriceAtSite): SQL | undefined {
-  return purchasingOrgId ? eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId) : undefined;
+// What a site pays: the prices for all sites and its own, of the named purchasing organization, else of any the
+// workspace reads; for a named MRP, only that MRP's prices and those for any MRP
+function paidAt({ siteId, purchasingOrgId, mrpId }: PriceAtSite): SQL {
+  return and(
+    purchasingOrgId ? eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId) : undefined,
+    or(isNull(supplierItemPrices.siteId), eq(supplierItemPrices.siteId, siteId)),
+    mrpId ? or(isNull(supplierItemPrices.mrpId), eq(supplierItemPrices.mrpId, mrpId)) : undefined,
+  ) as SQL;
 }
+
+// The prices a chart draws: those for the asked MRP (the item's current when none is asked) and those for any MRP
+const chartedMrps = (mrpId?: string | null) => sql`${mrpRank(supplierItemPrices, mrpId)} < 2`;
+
+// A site's own price before the one for all sites
+const sitePreference = () => sql`${supplierItemPrices.siteId} is null`;
 
 // The purchasing organizations a site reads in order, its standard one first
 const purchasingOrgPreference = () =>
@@ -103,7 +124,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       joins: [{ table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) }],
       where: and(
         eq(supplierItemPrices.supplierItemId, supplierItemId),
-        reading ? ofPurchasingOrg(reading) : undefined,
+        reading ? paidAt(reading) : undefined,
         options.where,
       ),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
@@ -135,21 +156,30 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
       ],
-      where: and(eq(supplierItems.inventoryItemId, inventoryItemId), ofPurchasingOrg(at), options.where),
+      where: and(eq(supplierItems.inventoryItemId, inventoryItemId), paidAt(at), options.where),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
       limit: options.limit,
       offset: options.offset,
     });
   }
 
-  // A supplier item's price windows overlapping a date range, unpaged, ordered by purchasing organization then start
-  // date
-  findPriceHistory(supplierItemId: string, where: SQL | undefined): Promise<SupplierItemPrice[]> {
-    return this.db
-      .select()
+  // A supplier item's price windows overlapping a date range for the asked MRP and for any MRP, each with how well it
+  // fits the MRP, unpaged, ordered by purchasing organization, then site (all sites first), then start date
+  async findPriceHistory(
+    supplierItemId: string,
+    where: SQL | undefined,
+    mrpId?: string | null,
+  ): Promise<RankedPrice[]> {
+    const rows = await this.db
+      .select({ ...getColumns(supplierItemPrices), mrpRank: mrpRank(supplierItemPrices, mrpId) })
       .from(supplierItemPrices)
-      .where(and(eq(supplierItemPrices.supplierItemId, supplierItemId), where))
-      .orderBy(asc(supplierItemPrices.purchasingOrganizationId), asc(supplierItemPrices.validFrom));
+      .where(and(eq(supplierItemPrices.supplierItemId, supplierItemId), chartedMrps(mrpId), where))
+      .orderBy(
+        asc(supplierItemPrices.purchasingOrganizationId),
+        sql`${supplierItemPrices.siteId} nulls first`,
+        asc(supplierItemPrices.validFrom),
+      );
+    return rows as RankedPrice[];
   }
 
   // Every supplier's price rows for an inventory item in the site's purchasing organization, with the supplier and the
@@ -168,6 +198,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         uomId: supplierItems.uomId,
         uomSymbol: uom.symbol,
         mrpAmount: inventoryItemMrps.amount,
+        mrpRank: mrpRank(supplierItemPrices),
       })
       .from(supplierItemPrices)
       .innerJoin(supplierItems, eq(supplierItems.id, supplierItemPrices.supplierItemId))
@@ -175,7 +206,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
       .innerJoin(uom, eq(uom.id, supplierItems.uomId))
       .leftJoin(inventoryItemMrps, eq(inventoryItemMrps.id, supplierItemPrices.mrpId))
-      .where(and(eq(supplierItems.inventoryItemId, inventoryItemId), ofPurchasingOrg(at), where))
+      .where(and(eq(supplierItems.inventoryItemId, inventoryItemId), paidAt(at), chartedMrps(), where))
       .orderBy(asc(parties.displayName), asc(supplierItemPrices.supplierItemId), asc(supplierItemPrices.validFrom));
     return rows as ItemPriceAtSiteRow[];
   }
@@ -195,7 +226,8 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.supplierItemId);
   }
 
-  // Resolves the price a site pays on a date: its purchasing organization's in force (its standard one first)
+  // Resolves the price a site pays on a date: the named MRP's (the item's current when none is named) before the one for
+  // any MRP, then its own before the one for all sites of its purchasing organization (its standard one first)
   async resolvePrice(supplierItemId: string, at: PriceAtSite, onDate?: string): Promise<SupplierItemPrice | undefined> {
     const dateExpr = onDate ? sql`${onDate}::date` : sql`CURRENT_DATE`;
     const [row] = await this.db
@@ -204,12 +236,17 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .where(
         and(
           eq(supplierItemPrices.supplierItemId, supplierItemId),
-          ofPurchasingOrg(at),
+          paidAt(at),
           sql`${supplierItemPrices.validFrom} <= ${dateExpr}`,
           sql`(${supplierItemPrices.validTo} IS NULL OR ${supplierItemPrices.validTo} >= ${dateExpr})`,
         ),
       )
-      .orderBy(purchasingOrgPreference(), desc(supplierItemPrices.validFrom))
+      .orderBy(
+        mrpRank(supplierItemPrices, at.mrpId),
+        sitePreference(),
+        purchasingOrgPreference(),
+        desc(supplierItemPrices.validFrom),
+      )
       .limit(1);
     return row as SupplierItemPrice | undefined;
   }
@@ -224,6 +261,9 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   ): Promise<PriceInForceRow[]> {
     return this.db
       .select({
+        siteId: supplierItemPrices.siteId,
+        mrpId: supplierItemPrices.mrpId,
+        mrpRank: mrpRank(supplierItemPrices, at.mrpId),
         unitPrice: supplierItemPrices.unitPrice,
         currencyCode: supplierItemPrices.currencyCode,
         schemeBuyQty: supplierItemPrices.schemeBuyQty,
@@ -241,7 +281,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
           eq(supplierItems.inventoryItemId, inventoryItemId),
           eq(supplierItems.uomId, uomId),
           inArray(supplierItems.supplierId, supplierIds),
-          ofPurchasingOrg(at),
+          paidAt(at),
           inForceToday(),
         ),
       );

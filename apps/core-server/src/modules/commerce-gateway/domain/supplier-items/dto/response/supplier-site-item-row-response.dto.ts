@@ -63,9 +63,6 @@ export class SupplierSiteItemRowResponseDto {
   @ApiProperty({ description: 'Whether a free-goods scheme applies.' })
   hasScheme: boolean;
 
-  @ApiProperty({ description: 'Whether the unit price is quoted tax-inclusive.' })
-  taxInclusive: boolean;
-
   @ApiPropertyOptional({ description: 'Price rows of the item at all sites (item detail only)' })
   priceCount?: number;
 

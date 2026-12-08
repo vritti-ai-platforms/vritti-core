@@ -2,7 +2,7 @@ import type { SupplierItemPriceDto } from '@domain/supplier-item-prices/dto/enti
 import type { SupplierItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
 import type { AddSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price.dto';
-import type { PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
+import { assertSitesOfPurchasingOrg, type PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { Injectable } from '@nestjs/common';
 import type { FilterCondition } from '@vritti/api-sdk/conditions';
@@ -13,12 +13,14 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 export class PoSupplierPricesService {
   constructor(private readonly pricesService: SupplierItemPricesDomainService) {}
 
-  // Adds a validity-dated price of the purchasing organization
+  // Adds a validity-dated price of the purchasing organization, for all its sites or for one of them
   addPrice(
     dto: AddSupplierItemPriceDto,
     workspace: PurchasingOrgWorkspace,
   ): Promise<CreateResponseDto<SupplierItemPriceDto>> {
-    return this.pricesService.addPrice(dto, workspace.purchasingOrgId);
+    const siteId = dto.siteId ?? null;
+    assertSitesOfPurchasingOrg(workspace, [siteId], 'siteId');
+    return this.pricesService.addPrice(dto, { purchasingOrgId: workspace.purchasingOrgId, siteId });
   }
 
   // Updates a price row's amount, scheme, or end date
@@ -35,7 +37,8 @@ export class PoSupplierPricesService {
     return this.pricesService.findPricesForTable(supplierItemId, state, workspace.purchasingOrgId);
   }
 
-  // Returns a supplier item's price windows in one currency in the purchasing organization
+  // Returns a supplier item's price windows in one currency in the purchasing organization, for all sites or at the
+  // context's site
   findPriceHistory(
     supplierItemId: string,
     context: FilterCondition[],

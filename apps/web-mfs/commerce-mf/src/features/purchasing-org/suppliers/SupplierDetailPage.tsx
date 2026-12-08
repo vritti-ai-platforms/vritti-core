@@ -11,16 +11,15 @@ import { Pencil, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { purchasingTermsOf } from '@/components/suppliers/purchasingTerms';
 import { SupplierTermsOverview } from '@/components/suppliers/SupplierTermsOverview';
-import { QuotationsTab } from '@/components/suppliers/tabs/quotations/QuotationsTab';
 import {
   useDeleteSupplierPoEnrollment,
   useSetSupplierPoEnrollmentActive,
   useSetSupplierPoEnrollmentBlocked,
   useSupplierPoEnrollment,
 } from '@/hooks/purchasing-org/suppliers';
-import { quotationsBinding } from './binding';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
 import { ItemPricesTab } from './tabs/items/ItemPricesTab';
+import { SupplierQuotationsTab } from './tabs/quotations/SupplierQuotationsTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
@@ -109,7 +108,7 @@ export const SupplierDetailPage = () => {
             value: 'quotations',
             label: 'Quotations',
             permission: PO_SUPPLIERS.quotations.view,
-            content: <QuotationsTab binding={quotationsBinding} supplierId={id} />,
+            content: <SupplierQuotationsTab supplierId={id} />,
           },
         ]}
       />

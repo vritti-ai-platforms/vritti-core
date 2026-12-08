@@ -1,10 +1,21 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
-import { type ColumnDef, CurrencyCell, DateCell, DateTimeCell } from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, CurrencyCell, DateCell, DateTimeCell, StringCell } from '@vritti/quantum-ui/DataTable';
 import { PRICE_SOURCE_LABELS, type SupplierItemPriceRow } from '@/schemas/suppliers';
 
-// The data columns of a supplier item's price table: the purchasing organization's prices
+// The data columns of a supplier item's price table: the purchasing organization's prices, for every site or one
 export function supplierPriceColumns({ showMrp }: { showMrp: boolean }): ColumnDef<SupplierItemPriceRow>[] {
   return [
+    {
+      accessorKey: 'siteName',
+      header: 'Site',
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.siteName ? (
+          <StringCell value={row.original.siteName} />
+        ) : (
+          <Badge variant="outline">Every site</Badge>
+        ),
+    },
     {
       accessorKey: 'unitPrice',
       header: 'Unit Price',
@@ -20,12 +31,6 @@ export function supplierPriceColumns({ showMrp }: { showMrp: boolean }): ColumnD
           } satisfies ColumnDef<SupplierItemPriceRow>,
         ]
       : []),
-    {
-      accessorKey: 'taxInclusive',
-      header: 'Tax',
-      enableSorting: false,
-      cell: ({ row }) => <Badge variant="outline">{row.original.taxInclusive ? 'Inclusive' : 'Exclusive'}</Badge>,
-    },
     {
       accessorKey: 'scheme',
       header: 'Scheme',

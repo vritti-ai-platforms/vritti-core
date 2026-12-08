@@ -605,25 +605,44 @@ export function orderPackingProgress(lines: OrderPickLine[]): { total: number; p
   };
 }
 
-export const OWN_PACKAGING = 'OWN';
+export const PackingInValues = {
+  PACKAGING_TYPE: 'PACKAGING_TYPE',
+  OWN_PACKAGING: 'OWN_PACKAGING',
+} as const;
 
-// The New Package card for an item shipped in its own packaging, beside one card per packaging type
-export const OWN_PACKAGING_OPTION = {
-  value: OWN_PACKAGING,
-  label: "Item's own packaging",
-  description: 'Ships in its retail packaging, with no material taken. Enter the size when sealing.',
-};
+export type PackingIn = (typeof PackingInValues)[keyof typeof PackingInValues];
+
+export const PACKING_IN_OPTIONS = [
+  {
+    value: PackingInValues.PACKAGING_TYPE,
+    label: 'Packaging type',
+    description: 'A box, envelope or other packaging set up under Packaging Types.',
+  },
+  {
+    value: PackingInValues.OWN_PACKAGING,
+    label: "Item's own packaging",
+    description: 'Ships in its retail packaging, with no material taken. Enter the size when sealing.',
+  },
+];
 
 // A new package is packed in one packaging type, or in the item's own packaging
-export const newOrderPackageSchema = z.object({
-  packaging: z.union([z.uuid(), z.literal(OWN_PACKAGING)], { error: 'Choose what to pack in' }),
-});
+export const newOrderPackageSchema = z
+  .object({
+    packingIn: z.enum([PackingInValues.PACKAGING_TYPE, PackingInValues.OWN_PACKAGING]),
+    packagingTypeId: z.uuid().optional(),
+  })
+  .refine((data) => data.packingIn === PackingInValues.OWN_PACKAGING || !!data.packagingTypeId, {
+    message: 'Packaging type is required',
+    path: ['packagingTypeId'],
+  });
 
 export type NewOrderPackageFormData = z.infer<typeof newOrderPackageSchema>;
 
 // The new package as the API takes it: no packaging type for the item's own packaging
 export function toCreateOrderPackagePayload(data: NewOrderPackageFormData): CreateOrderPackagePayload {
-  return { packagingTypeId: data.packaging === OWN_PACKAGING ? null : data.packaging };
+  return {
+    packagingTypeId: data.packingIn === PackingInValues.OWN_PACKAGING ? null : (data.packagingTypeId ?? null),
+  };
 }
 
 const SIZE_FIELDS = [

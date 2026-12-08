@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
+import type { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SitePurchasingSettingsDto } from '@domain/site-purchasing-settings/dto/entity/site-purchasing-settings.dto';
 import type { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-settings/services/site-purchasing-settings.service';
 import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
@@ -17,6 +18,8 @@ function setup(
     flaggedItemIds?: string[];
     supplyingInventoryItemIds?: string[];
     unallocatedItemIds?: string[];
+    canAddSupplierItems?: boolean;
+    existingSupplierItemIds?: string[];
   } = {},
 ) {
   const settings = Object.assign(SitePurchasingSettingsDto.defaults('site-1'), {
@@ -35,11 +38,19 @@ function setup(
       findOrCreateItemAtSite,
       assertSetUp,
       findSetUpItemIds: jest.fn().mockResolvedValue(new Set(options.supplyingInventoryItemIds ?? [])),
+      findByItemAndUnit: jest.fn((_supplierId: string, inventoryItemId: string) =>
+        Promise.resolve(
+          options.existingSupplierItemIds?.includes(inventoryItemId) ? { id: `si-${inventoryItemId}` } : undefined,
+        ),
+      ),
     } as unknown as SupplierItemsDomainService,
     { recordOrderPrice } as unknown as SupplierItemPricesDomainService,
     {
       findUnallocatedItemIds: jest.fn().mockResolvedValue(options.unallocatedItemIds ?? []),
     } as unknown as PurchaseItemsDomainService,
+    {
+      purchaseOrdersAddSupplierItems: jest.fn().mockResolvedValue(options.canAddSupplierItems ?? true),
+    } as unknown as PurchasingOrgSupplierSettingsDomainService,
   );
   return { service, findOrCreateItemAtSite, assertSetUp, recordOrderPrice };
 }
@@ -55,6 +66,7 @@ const order = {
 const line = (overrides: Partial<OrderedLine> = {}): OrderedLine => ({
   inventoryItemId: 'item-1',
   uomId: 'uom-strip',
+  mrpId: 'mrp-50',
   expectedDeliveryDate: '2026-11-21',
   unitPrice: 2850n,
   currencyCode: 'INR',
@@ -166,6 +178,7 @@ describe('PurchasingRulesService.recordSentOrder', () => {
         currencyCode: 'INR',
         schemeBuyQty: 10,
         schemeFreeQty: 1,
+        mrpId: 'mrp-50',
         orderDate: '2026-11-17',
         poNumber: 'PO-202611-0001',
       },
@@ -178,7 +191,7 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     expect(recordOrderPrice).toHaveBeenCalledWith(
       'si-1',
       { purchasingOrgId: 'po-1', siteId: 'site-1' },
-      expect.objectContaining({ unitPrice: 3400n, currencyCode: 'USD' }),
+      expect.objectContaining({ unitPrice: 3400n, currencyCode: 'USD', mrpId: undefined }),
     );
   });
 
@@ -187,5 +200,20 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     await service.recordSentOrder({ ...order, purchasingOrgId: undefined }, [line()]);
     expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
     expect(recordOrderPrice).not.toHaveBeenCalled();
+  });
+
+  it('skips the items the supplier has none for when the organization does not let the purchasing org add them', async () => {
+    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup({
+      updateSupplierItemsFromOrders: true,
+      canAddSupplierItems: false,
+      existingSupplierItemIds: ['item-2'],
+    });
+    await service.recordSentOrder(order, [line(), line({ inventoryItemId: 'item-2' })]);
+    expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
+    expect(findOrCreateItemAtSite).toHaveBeenCalledWith(
+      expect.objectContaining({ inventoryItemId: 'item-2' }),
+      'site-1',
+    );
+    expect(recordOrderPrice).toHaveBeenCalledTimes(1);
   });
 });

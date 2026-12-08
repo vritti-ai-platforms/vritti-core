@@ -100,7 +100,6 @@ export class InventoryItemSupplierDto {
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
-  taxInclusive: boolean;
 
   static from(
     entity: SupplierItem & SupplierSiteItemTermsRow & { siteCount: number },

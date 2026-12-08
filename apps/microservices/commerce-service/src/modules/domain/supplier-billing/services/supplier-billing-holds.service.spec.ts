@@ -34,7 +34,10 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   poNumber: 'PO-1',
   poExchangeRate: 1,
   poUnitPrice: 5000n,
+  poUomQty: 10,
   poPrimaryUomQty: 100,
+  orderedMrp: 5000n,
+  orderedMrpCurrencyCode: 'INR',
   poFreePrimaryQty: 10,
   poCancelledPrimaryQty: 0,
   schemeBuyQty: 10,
@@ -43,6 +46,7 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   otherPostedInvoicedPrimaryQty: 0,
   lotNumber: 'B1',
   lotExpiryDate: '2028-01-01 00:00:00+00',
+  lotMrp: 500n,
   receivedDate: '2026-11-01 00:00:00+00',
   ...overrides,
 });
@@ -120,6 +124,21 @@ describe('SupplierBillingHoldsDomainService.evaluate', () => {
   it('notes a short shelf life without blocking payment', () => {
     const [computed] = service.evaluate(invoice(), [line({ lotExpiryDate: '2027-03-01 00:00:00+00' })], 'INR');
     expect(computed).toMatchObject({ code: 'SHORT_EXPIRY', blocksPayment: false });
+  });
+
+  it('holds a lot that came at another MRP than its order line ordered, in the line unit', () => {
+    const [computed] = service.evaluate(invoice(), [line({ lotMrp: 400n })], 'INR');
+    expect(computed).toEqual({
+      supplierBillingLineId: 'line-1',
+      code: 'MRP_DIFFERS',
+      detail: 'PO-1 ordered it at MRP INR 50.00 per strip; lot B1 came at MRP INR 40.00.',
+      blocksPayment: true,
+    });
+  });
+
+  it('allows the rounding of an MRP split over its primary units, and leaves MRPs in another currency alone', () => {
+    expect(service.evaluate(invoice(), [line({ poPrimaryUomQty: 150, lotMrp: 333n })], 'INR')).toEqual([]);
+    expect(service.evaluate(invoice(), [line({ lotMrp: 400n, orderedMrpCurrencyCode: 'USD' })], 'INR')).toEqual([]);
   });
 
   it('never raises the later-phase receipt holds', () => {

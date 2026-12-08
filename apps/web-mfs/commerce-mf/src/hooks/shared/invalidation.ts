@@ -35,6 +35,7 @@ import { TAX_JURISDICTIONS_KEY } from '@/hooks/organization/tax-jurisdictions/ke
 import { UOM_KEY } from '@/hooks/organization/uom/keys';
 import { UOM_DIMENSIONS_KEY } from '@/hooks/organization/uom-dimensions/keys';
 import { PURCHASES_KEY as PO_PURCHASES_KEY } from '@/hooks/purchasing-org/purchases/keys';
+import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as SITE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/site/attribute-templates/keys';
 import { CARTS_KEY as SITE_CARTS_KEY } from '@/hooks/site/carts/keys';
@@ -132,6 +133,7 @@ export const Tables = {
   purchaseQuotationChanges: 'purchaseQuotationChanges',
   purchases: 'purchases',
   purchasingGroups: 'purchasingGroups',
+  purchasingOrgSupplierSettings: 'purchasingOrgSupplierSettings',
   sitePurchasingSettings: 'sitePurchasingSettings',
   stockAdjustmentLineItems: 'stockAdjustmentLineItems',
   stockAdjustmentLines: 'stockAdjustmentLines',
@@ -148,7 +150,6 @@ export const Tables = {
   supplierPoEnrollments: 'supplierPoEnrollments',
   supplierItems: 'supplierItems',
   supplierQuotationItems: 'supplierQuotationItems',
-  supplierQuotationSites: 'supplierQuotationSites',
   supplierQuotations: 'supplierQuotations',
   supplierSiteItems: 'supplierSiteItems',
   suppliers: 'suppliers',
@@ -437,6 +438,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.inventoryItems,
   ],
   [Tables.inventoryItemMrps]: [
+    PO_QUOTATIONS_KEY,
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
@@ -501,6 +503,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.uom,
   ],
   [Tables.inventoryItems]: [
+    PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,
@@ -603,6 +606,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.packagingTypeItems]: [PACKAGING_TYPES_KEY],
   [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, ORDERS_KEY],
   [Tables.parties]: [
+    PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,
@@ -746,7 +750,9 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     PICKERS.purchasingGroups,
   ],
+  [Tables.purchasingOrgSupplierSettings]: [ORG_SUPPLIERS_KEY],
   [Tables.purchases]: [
+    PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,
@@ -865,27 +871,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
   ],
-  [Tables.supplierQuotationItems]: [
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-    ORG_SUPPLIERS_KEY,
-    LE_SUPPLIERS_KEY,
-    PO_SUPPLIERS_KEY,
-  ],
-  [Tables.supplierQuotationSites]: [
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-    ORG_SUPPLIERS_KEY,
-    LE_SUPPLIERS_KEY,
-    PO_SUPPLIERS_KEY,
-  ],
-  [Tables.supplierQuotations]: [
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-    ORG_SUPPLIERS_KEY,
-    LE_SUPPLIERS_KEY,
-    PO_SUPPLIERS_KEY,
-  ],
+  [Tables.supplierQuotationItems]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
+  [Tables.supplierQuotations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
   [Tables.supplierSiteItems]: [
     SITE_PURCHASE_ORDERS_KEY,
     LE_PURCHASE_ORDERS_KEY,
@@ -951,6 +938,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.taxRegistrations]: [TAX_JURISDICTIONS_KEY, TAX_REGISTRATIONS_KEY],
   [Tables.uom]: [
+    PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,

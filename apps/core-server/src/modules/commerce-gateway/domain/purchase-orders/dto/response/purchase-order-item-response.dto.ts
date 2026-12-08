@@ -58,6 +58,12 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty({ description: 'Symbol of the unit the line is ordered in' })
   orderUomSymbol: string;
 
+  @ApiPropertyOptional({ description: 'The MRP printed on what the line orders', type: String, nullable: true })
+  mrpId: string | null;
+
+  @ApiPropertyOptional({ type: () => CurrencyAmountDto, nullable: true })
+  mrp: CurrencyAmountDto | null;
+
   @ApiProperty({ description: 'Ordered quantity in the line unit' })
   uomQty: number;
 

@@ -331,7 +331,14 @@ export class PurchaseOrderDocumentsService {
       });
 
       const textY = rowY + 7;
-      const itemName = truncate(item.inventoryItemName ?? item.inventoryItemId, colDesc - 16, 9, font);
+      const mrpText = item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : '';
+      const itemName =
+        truncate(
+          item.inventoryItemName ?? item.inventoryItemId,
+          colDesc - 16 - font.widthOfTextAtSize(mrpText, 9),
+          9,
+          font,
+        ) + mrpText;
       page.drawText(String(index + 1), { x: MARGIN + 8, y: textY, size: 9, font, color: BLACK });
       page.drawText(itemName, { x: MARGIN + colNum + 8, y: textY, size: 9, font, color: BLACK });
 

@@ -47,6 +47,7 @@ import { OrgWishlistModule } from './modules/organization/wishlist/wishlist.modu
 import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items/inventory-items.module';
 import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
 import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.module';
+import { PoQuotationsModule } from './modules/purchasing-org/quotations/quotations.module';
 import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SelectModule } from './modules/select/select.module';
@@ -200,6 +201,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     PoPurchasesModule,
     PoPurchaseOrdersModule,
     PoSupplierPricingModule,
+    PoQuotationsModule,
     PoSuppliersModule,
     SiteGoodsReceiptsModule,
     SiteInboundDeliveriesModule,

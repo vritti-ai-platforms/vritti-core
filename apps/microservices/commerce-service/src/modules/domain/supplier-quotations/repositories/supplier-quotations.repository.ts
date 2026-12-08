@@ -3,7 +3,6 @@ import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } fr
 import {
   and,
   asc,
-  desc,
   eq,
   getColumns,
   gte,
@@ -22,7 +21,7 @@ import {
   inventoryItems,
   type NewSupplierQuotationItem,
   parties,
-  purchasingOrgWritableExpression,
+  purchases,
   type SupplierQuotation,
   type SupplierQuotationItem,
   supplierQuotationItems,
@@ -31,9 +30,7 @@ import {
   uom,
 } from '@/db/schema';
 
-export type SupplierQuotationTableRow = SupplierQuotation & { itemCount: number; canWrite: boolean };
-
-export type SupplierQuotationRow = SupplierQuotation & { canWrite: boolean };
+export type SupplierQuotationRow = SupplierQuotation & { supplierName: string; purchaseNumber: string | null };
 
 export type SupplierQuotationCounts = { itemCount: number };
 
@@ -100,59 +97,56 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     super(database, supplierQuotations);
   }
 
-  // Returns a supplier's quotations with their line counts
-  findForSupplierTable(
-    supplierId: string,
-    options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
-  ): Promise<{ result: SupplierQuotationTableRow[]; count: number }> {
-    const scope = eq(supplierQuotations.supplierId, supplierId);
-    return this.findAllAndCount<SupplierQuotationTableRow>({
-      select: {
-        ...getColumns(supplierQuotations),
-        itemCount: sql<number>`(
-          SELECT count(*)::int FROM ${supplierQuotationItems} qi WHERE qi.quotation_id = ${supplierQuotations}.id
-        )`.mapWith(Number),
-        canWrite: purchasingOrgWritableExpression(supplierQuotations),
-      },
-      where: options.where ? and(scope, options.where) : scope,
-      orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierQuotations.validFrom)],
+  // Returns one page of the quotations the request can read, each with its supplier's name and the purchase that
+  // requested it, filtered and ordered by already-built clauses
+  findForTable(options: {
+    where?: SQL;
+    orderBy: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: SupplierQuotationRow[]; count: number }> {
+    return this.findAllAndCount<SupplierQuotationRow>({
+      select: this.quotationSelection(),
+      joins: this.quotationJoins(),
+      where: options.where,
+      orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
     });
   }
 
-  // Loads one of a supplier's quotations the request can read, with whether the request can change it
-  async findForSupplier(supplierId: string, quotationId: string): Promise<SupplierQuotationRow | undefined> {
-    const [row] = await this.findAllWithSelect<SupplierQuotationRow>({
-      select: this.rowSelection(),
-      where: and(eq(supplierQuotations.id, quotationId), eq(supplierQuotations.supplierId, supplierId)),
-    });
-    return row;
-  }
-
-  // Loads a quotation the request can read, with whether the request can change it
+  // Loads a quotation the request can read with its supplier's name and the purchase that requested it
   async findRow(quotationId: string): Promise<SupplierQuotationRow | undefined> {
     const [row] = await this.findAllWithSelect<SupplierQuotationRow>({
-      select: this.rowSelection(),
+      select: this.quotationSelection(),
+      joins: this.quotationJoins(),
       where: eq(supplierQuotations.id, quotationId),
     });
     return row;
   }
 
-  // Counts a quotation's lines and the sites it is posted to, only one of the supplier's when a supplier is named,
-  // throwing when it is out of reach
-  async findCountsOrThrow(quotationId: string, supplierId?: string): Promise<SupplierQuotationCounts> {
-    const counts = await this.findById<SupplierQuotationCounts>(quotationId, {
-      select: this.counts(),
-      where: supplierId ? eq(supplierQuotations.supplierId, supplierId) : undefined,
-    });
+  // Counts a quotation's lines, throwing when it is out of reach
+  async findCountsOrThrow(quotationId: string): Promise<SupplierQuotationCounts> {
+    const counts = await this.findById<SupplierQuotationCounts>(quotationId, { select: this.counts() });
     if (!counts) throw new NotFoundException('Quotation not found.');
     return counts;
   }
 
-  // Selects a quotation with whether the request can change it: only its purchasing organization's workspace
-  private rowSelection() {
-    return { ...getColumns(supplierQuotations), canWrite: purchasingOrgWritableExpression(supplierQuotations) };
+  // Selects a quotation with its supplier's name and the number of the purchase that requested it
+  private quotationSelection() {
+    return {
+      ...getColumns(supplierQuotations),
+      supplierName: parties.displayName,
+      purchaseNumber: purchases.purchaseNumber,
+    };
+  }
+
+  // Joins a quotation's supplier for its name and the purchase that requested it, if any
+  private quotationJoins(): RepositoryJoin[] {
+    return [
+      ...this.supplierJoins(),
+      { table: purchases, on: eq(purchases.id, supplierQuotations.purchaseId), type: 'left' },
+    ];
   }
 
   // Returns the supplier's quotation numbers that start with the prefix
@@ -436,6 +430,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     quotationId: string,
     inventoryItemId: string,
     uomId: string,
+    mrpId: string | null,
   ): Promise<SupplierQuotationItem | undefined> {
     const [row] = await this.db
       .select()
@@ -445,6 +440,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
           eq(supplierQuotationItems.quotationId, quotationId),
           eq(supplierQuotationItems.inventoryItemId, inventoryItemId),
           eq(supplierQuotationItems.uomId, uomId),
+          mrpId ? eq(supplierQuotationItems.mrpId, mrpId) : isNull(supplierQuotationItems.mrpId),
         ),
       )
       .limit(1);

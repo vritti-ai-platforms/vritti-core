@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
@@ -17,7 +18,7 @@ import { ListChecks, PackageCheck, Plus, Truck } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   buildDirectReceiptSchema,
   type CreateDirectReceiptPayload,
@@ -25,9 +26,8 @@ import {
   type DirectReceiptFormValues,
   type DirectReceiptOpenLine,
 } from '@/schemas/direct-receipts';
-import { workspaceBase } from '@/utils/workspace';
+import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from '../bindings';
-import { goodsReceiptPath } from '../documentPaths';
 import { DirectReceiptLineDialog } from './DirectReceiptLineDialog';
 import { DirectReceiptLinesTable } from './DirectReceiptLinesTable';
 
@@ -86,7 +86,7 @@ interface DirectReceiptEditorProps {
 const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, siteId, supplierId }) => {
   const { permissions, SupplierSelector, directReceipts } = binding;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const lineDialog = useDialog();
   const leCurrencyCode = useWorkspaceCurrency();
   // The open lines are only known once the supplier is picked, so the schema reads them as they load
@@ -154,7 +154,10 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message;
 
   const createMutation = directReceipts.useCreate({
-    onSuccess: (response) => navigate(goodsReceiptPath(workspaceBase(pathname), response.data)),
+    onSuccess: (response) => {
+      const receiptPath = goodsReceiptPath(featurePaths, response.data);
+      if (receiptPath) navigate(receiptPath);
+    },
   });
 
   // Another supplier starts the lines over, since they are picked from its allocations

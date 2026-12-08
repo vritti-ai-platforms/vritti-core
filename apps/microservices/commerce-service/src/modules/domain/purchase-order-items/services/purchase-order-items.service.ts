@@ -56,6 +56,7 @@ export interface FreeGoodsScheme {
 export interface NewPurchaseOrderLine {
   inventoryItemId: string;
   uomId: string;
+  mrpId: string | null;
   expectedDeliveryDate: string;
   primaryUomQty: number;
   scheme: FreeGoodsScheme;
@@ -65,12 +66,14 @@ export interface NewPurchaseOrderLine {
 export interface OrderedPurchaseOrderLine {
   inventoryItemId: string;
   uomId: string;
+  mrpId: string | null;
   unitPrice: bigint | CurrencyAmountDto;
   scheme: FreeGoodsScheme;
   scheduleLines: AllocationScheduledQuantity[];
 }
 
 export interface ChangedPurchaseOrderLine {
+  mrpId: string | null;
   primaryUomQty: number;
   scheme: FreeGoodsScheme;
   supplierCurrencies: string[];
@@ -142,6 +145,7 @@ export class PurchaseOrderItemsDomainService {
     await this.assertNotOnPurchaseOrder(po.id, {
       inventoryItemId: line.inventoryItemId,
       uomId: line.uomId,
+      mrpId: line.mrpId,
       unitPrice,
       schemeBuyQty: line.scheme.buyQty,
       schemeFreeQty: line.scheme.freeQty,
@@ -154,6 +158,7 @@ export class PurchaseOrderItemsDomainService {
       taxDate: po.taxDate,
       isTaxDateOverridden: false,
       uomId: line.uomId,
+      mrpId: line.mrpId,
       uomQty: dto.uomQty,
       primaryUomQty: line.primaryUomQty,
       ...this.lineAmounts(unitPrice, dto.uomQty, line.primaryUomQty),
@@ -192,6 +197,7 @@ export class PurchaseOrderItemsDomainService {
       const key = this.lineKey({
         inventoryItemId: line.inventoryItemId,
         uomId: line.uomId,
+        mrpId: line.mrpId,
         unitPrice,
         schemeBuyQty: line.scheme.buyQty,
         schemeFreeQty: line.scheme.freeQty,
@@ -211,6 +217,7 @@ export class PurchaseOrderItemsDomainService {
         taxDate: po.taxDate,
         isTaxDateOverridden: false,
         uomId: line.uomId,
+        mrpId: line.mrpId,
         uomQty: scheduled.uomQty,
         primaryUomQty: scheduled.primaryUomQty,
         ...this.lineAmounts(unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
@@ -248,6 +255,7 @@ export class PurchaseOrderItemsDomainService {
     if (inventoryItemId !== item.inventoryItemId) {
       await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change Item');
     }
+    if (line.mrpId !== item.mrpId) await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change MRP');
 
     const uomQty = dto.uomQty ?? item.uomQty;
     const quotedCurrency = dto.unitPrice?.currency ?? item.sourceCurrencyCode ?? po.currencyCode;
@@ -266,6 +274,7 @@ export class PurchaseOrderItemsDomainService {
     const key: PurchaseOrderLineKey = {
       inventoryItemId,
       uomId: item.uomId,
+      mrpId: line.mrpId,
       unitPrice,
       schemeBuyQty: line.scheme.buyQty,
       schemeFreeQty: line.scheme.freeQty,
@@ -281,6 +290,7 @@ export class PurchaseOrderItemsDomainService {
     await this.repository.update(item.id, {
       inventoryItemId,
       expectedDeliveryDate,
+      mrpId: line.mrpId,
       taxDate: dto.followPoTaxDate ? po.taxDate : (dto.taxDate ?? item.taxDate),
       isTaxDateOverridden: isTaxDateChanged ? !dto.followPoTaxDate : item.isTaxDateOverridden,
       uomQty,
@@ -582,7 +592,7 @@ export class PurchaseOrderItemsDomainService {
     });
   }
 
-  // Rejects ordering an item in a unit, at a price and on a scheme another line of the PO already orders it on
+  // Rejects ordering an item in a unit and MRP, at a price and on a scheme another line of the PO already orders it on
   private async assertNotOnPurchaseOrder(
     purchaseOrderId: string,
     line: PurchaseOrderLineKey,
@@ -593,7 +603,7 @@ export class PurchaseOrderItemsDomainService {
     throw new ConflictException({
       label: 'Already Ordered',
       detail:
-        'This item is already on the purchase order in the same unit at the same price and scheme. Edit that line instead.',
+        'This item is already on the purchase order in the same unit and MRP at the same price and scheme. Edit that line instead.',
       errors: [{ field: 'inventoryItemId', message: 'Already on this order' }],
     });
   }
@@ -622,12 +632,13 @@ export class PurchaseOrderItemsDomainService {
     }
   }
 
-  // Returns the key a line merges on: its item, unit, unit price in the PO currency and scheme
+  // Returns the key a line merges on: its item, unit, MRP, unit price in the PO currency and scheme
   private lineKey(line: PurchaseOrderLineKey): string {
     const quantityKey = (qty: number | null) => (qty === null ? '' : new Decimal(qty).toString());
     return [
       line.inventoryItemId,
       line.uomId,
+      line.mrpId ?? '',
       line.unitPrice.toString(),
       quantityKey(line.schemeBuyQty),
       quantityKey(line.schemeFreeQty),

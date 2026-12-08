@@ -1,5 +1,8 @@
+// The feature's catalog code, the same in every scope it serves; links resolve its path from the catalog by it
+export const GOODS_RECEIPTS_FEATURE = 'goods-receipts';
+
 export const LE_GOODS_RECEIPTS = {
-  featureCode: 'goods-receipts',
+  featureCode: GOODS_RECEIPTS_FEATURE,
   view: 'le.goods-receipts.view',
   add: 'le.goods-receipts.add',
   edit: 'le.goods-receipts.edit',
@@ -9,7 +12,7 @@ export const LE_GOODS_RECEIPTS = {
 } as const;
 
 export const SITE_GOODS_RECEIPTS = {
-  featureCode: 'goods-receipts',
+  featureCode: GOODS_RECEIPTS_FEATURE,
   view: 'site.goods-receipts.view',
   add: 'site.goods-receipts.add',
   edit: 'site.goods-receipts.edit',

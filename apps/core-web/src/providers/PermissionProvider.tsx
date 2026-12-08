@@ -5,9 +5,12 @@ import type {
   AssignedSite,
   AssignedSiteGroup,
 } from '@services/permissions.service';
-import { type ActiveWorkspace, extractWorkspaceFromPath, type WorkspaceKind } from '@utils/workspace';
+import { type ActiveWorkspace, extractWorkspaceFromPath, type WorkspaceKind, workspacePath } from '@utils/workspace';
 import type { PermissionFeature, ScopeType, ServiceCode } from '@vritti/platform/catalog';
 import {
+  FeatureRoutesProvider,
+  type FeatureRoutesValue,
+  featureRoutePrefixes,
   OrgContextProvider,
   type OrgContextValue,
   type PlatformPermission,
@@ -278,10 +281,21 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     [org, theme],
   );
 
+  // Published to federated remotes so a link to another feature resolves its path from the catalog, by feature code
+  const featureRoutesValue = useMemo<FeatureRoutesValue>(
+    () => ({
+      workspaceBase: workspace?.id ? workspacePath(workspace.kind, workspace.id) : null,
+      routePrefixes: featureRoutePrefixes(features),
+    }),
+    [workspace, features],
+  );
+
   return (
     <PermissionContext.Provider value={contextValue}>
       <OrgContextProvider value={orgContextValue}>
-        <PlatformPermissionProvider value={gate}>{children}</PlatformPermissionProvider>
+        <FeatureRoutesProvider value={featureRoutesValue}>
+          <PlatformPermissionProvider value={gate}>{children}</PlatformPermissionProvider>
+        </FeatureRoutesProvider>
       </OrgContextProvider>
     </PermissionContext.Provider>
   );

@@ -92,11 +92,23 @@ export const legalEntityOwnedPolicies = (options: { orgWrites?: boolean } = {}) 
   ];
 };
 
-// Guards a table a purchasing organization owns: the purchasing org writes, every other workspace reads
+// Guards a table a purchasing organization owns: the purchasing org writes, every other workspace reads. With
+// orgWritesOnly the organization writes its purchasing orgs' rows and each purchasing org only reads its own — the
+// rules the organization sets for it
 export const purchasingOrgOwnedPolicies = (
-  options: PurchasingOrgRowOptions & { servedUpdates?: boolean; orgWrites?: boolean } = {},
+  options: PurchasingOrgRowOptions & { servedUpdates?: boolean; orgWrites?: boolean; orgWritesOnly?: boolean } = {},
 ) => {
   const read = purchasingOrgReadCondition(options)();
+  if (options.orgWritesOnly) {
+    const orgWrite = sql.raw(orFalse(orgWritesForPurchasingOrgSql()));
+    return [
+      orgIsolationPolicy(),
+      ...workspaceReadPolicies('reach_read', orFalse(read.sql), read),
+      pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: orgWrite }),
+      pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: orgWrite, withCheck: orgWrite }),
+      pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: orgWrite }),
+    ];
+  }
   const write = sql.raw(orFalse(purchasingOrgWriteSql(options)()));
   const orgWrite = options.orgWrites ? [orgWritesForPurchasingOrgSql()] : [];
   const insert = options.orgWrites ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), ...orgWrite))) : write;

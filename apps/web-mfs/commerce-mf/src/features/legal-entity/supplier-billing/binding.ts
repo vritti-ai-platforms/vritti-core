@@ -17,6 +17,7 @@ import {
   useUpdateSupplierBillingLine,
 } from '@/hooks/legal-entity/supplier-billing';
 import { SupplierSelector } from '@/selectors/supplier';
+import { supplierBillingPath } from '@/utils/featurePaths';
 
 // The invoices of every site of the legal entity, which also cancels invoices and deletes drafts
 export const binding: SupplierBillingBinding = {
@@ -26,7 +27,7 @@ export const binding: SupplierBillingBinding = {
     edit: LE_SUPPLIER_BILLING.edit,
   },
   spansSites: true,
-  invoicePath: (invoice) => buildSlug(invoice.documentNumber, invoice.id),
+  invoicePath: (paths, invoice) => supplierBillingPath(paths, buildSlug(invoice.documentNumber, invoice.id)),
   listPath: '..',
   SupplierSelector: SupplierSelector,
   useCreateInvoice: useCreateSupplierBilling,

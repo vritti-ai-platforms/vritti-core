@@ -31,6 +31,7 @@ import { PeopleGatewayController } from './org-api/people/people-gateway.control
 import { PurchasingGroupsGatewayController } from './org-api/purchasing-groups/purchasing-groups-gateway.controller';
 import { StorageTypesGatewayController } from './org-api/storage-types/storage-types-gateway.controller';
 import { OrgSuppliersGatewayController } from './org-api/suppliers/org-suppliers-gateway.controller';
+import { OrgSupplierSettingsGatewayController } from './org-api/suppliers/settings/org-supplier-settings-gateway.controller';
 import { TaxClassesGatewayController } from './org-api/tax-classes/tax-classes-gateway.controller';
 import { TaxComponentsGatewayController } from './org-api/tax-components/tax-components-gateway.controller';
 import { TaxGroupsGatewayController } from './org-api/tax-groups/tax-groups-gateway.controller';
@@ -109,6 +110,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     PeopleAppController,
     CompaniesGatewayController,
     PaymentTermsGatewayController,
+    OrgSupplierSettingsGatewayController,
     OrgSuppliersGatewayController,
     PurchasingGroupsGatewayController,
     StorageTypesGatewayController,

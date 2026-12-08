@@ -9,6 +9,7 @@ import { ContextStateService } from '@vritti/api-sdk/context-state';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OwnerNameService } from '@/owner-names/owner-name.service';
 
 @Injectable()
 export class PoSupplierPricesGatewayService {
@@ -18,9 +19,10 @@ export class PoSupplierPricesGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly contextStateService: ContextStateService,
+    private readonly ownerNames: OwnerNameService,
   ) {}
 
-  // Adds a price of the purchasing organization
+  // Adds a price of the purchasing organization, for all its sites or for one of them
   createPrice(
     supplierItemId: string,
     dto: AddSupplierItemPriceDto,
@@ -35,8 +37,12 @@ export class PoSupplierPricesGatewayService {
     return this.nats.send('commerce', 'po.suppliers.prices.update', { id: priceId, ...dto });
   }
 
-  // A supplier item's prices in the purchasing organization
-  async findPricesTable(supplierItemId: string, userId: string): Promise<SupplierItemPriceTableResponseDto> {
+  // A supplier item's prices in the purchasing organization, each named by the site it is for
+  async findPricesTable(
+    supplierItemId: string,
+    userId: string,
+    orgId: string,
+  ): Promise<SupplierItemPriceTableResponseDto> {
     this.logger.log(`po.suppliers.prices.table — supplierItemId: ${supplierItemId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
@@ -47,10 +53,11 @@ export class PoSupplierPricesGatewayService {
       'po.suppliers.prices.table',
       { supplierItemId, ...state },
     );
-    return { result, count, state, activeViewId };
+    return { result: await this.ownerNames.withOptionalSiteNames(orgId, result), count, state, activeViewId };
   }
 
-  // A supplier item's price windows in one currency in the purchasing organization, at the history's saved context
+  // A supplier item's price windows in one currency in the purchasing organization, for all sites or at the site in the
+  // history's saved context
   async findPriceHistory(supplierItemId: string, userId: string): Promise<SupplierItemPriceHistoryResponseDto> {
     this.logger.log(`po.suppliers.prices.priceHistory — supplierItemId: ${supplierItemId}`);
     const context = await this.contextStateService.getContextState(

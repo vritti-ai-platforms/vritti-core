@@ -100,6 +100,10 @@ Options:
 - `workspaceHierarchyPolicies({ legalEntityWritesSites })` — the LE also writes its sites' rows.
 - `legalEntityOwnedPolicies({ orgWrites })` / `purchasingOrgOwnedPolicies({ orgWrites })` — the organization also adds and
   updates rows for an LE / purchasing org it names; deleting stays with the owner.
+- `purchasingOrgOwnedPolicies({ orgWritesOnly })` — the organization's rules for a purchasing org
+  (`purchasing_org_supplier_settings`): only the organization writes them, the purchasing org reads its own row. A table
+  those rules guard checks them in its own restrictive policy through a helper in the rules' schema file (e.g.
+  `requestMayAddSupplierItems()` on `supplier_items` inserts).
 - `purchasingOrgOwnedPolicies({ siteRows })` — a row may override the purchasing org's row for one site: a site reads only
   its own overrides, the purchasing org writes them only for its sites.
 - `purchasingOrgOwnedPolicies({ purchasingGroups })` — the row carries a buyer group: everyone reads every group's, the

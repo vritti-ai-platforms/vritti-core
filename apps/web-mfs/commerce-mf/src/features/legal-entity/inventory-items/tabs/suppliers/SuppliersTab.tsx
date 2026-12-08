@@ -1,19 +1,18 @@
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { LE_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
 import { SuppliersTab as SharedSuppliersTab } from '@/components/inventory-items/tabs/SuppliersTab';
 import {
   LE_INVENTORY_ITEM_SUPPLIERS_TABLE_KEY,
   useInventoryItemSuppliersTable,
 } from '@/hooks/legal-entity/inventory-items';
-import { workspaceBase } from '@/utils/workspace';
+import { supplierPath } from '@/utils/featurePaths';
 import { AddInventoryItemSupplierForm } from './forms/AddInventoryItemSupplierForm';
 
 interface SuppliersTabProps {
@@ -22,16 +21,15 @@ interface SuppliersTabProps {
 }
 
 export const SuppliersTab: React.FC<SuppliersTabProps> = ({ inventoryItemId, itemName }) => {
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const addDialog = useDialog();
   // A supplier opens in the Suppliers feature of the same legal entity, on its Overview
   const supplierView = useMemo(
     () => ({
-      path: (row: { supplierId: string; supplierName: string }) =>
-        `${workspaceBase(pathname)}/suppliers/${buildSlug(row.supplierName, row.supplierId)}/overview`,
+      path: (row: { supplierId: string; supplierName: string }) => supplierPath(featurePaths, row, 'overview'),
       permission: LE_SUPPLIERS.view,
     }),
-    [pathname],
+    [featurePaths],
   );
 
   return (

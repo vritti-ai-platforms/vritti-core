@@ -14,7 +14,7 @@ import { and, eq, gte, isNull, lte, or, type SQL } from '@vritti/api-sdk/drizzle
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { isMatch } from 'date-fns';
+import { addDays, format, isMatch, parseISO, subDays } from 'date-fns';
 import {
   type NewSupplierItemPrice,
   parties,
@@ -44,7 +44,9 @@ import {
   type PriceAtSite,
   type PriceContext,
   type PriceInForceRow,
+  type PriceScope,
   type PriceStratum,
+  type RankedPrice,
   SupplierItemPricesDomainRepository,
 } from '../repositories/supplier-item-prices.repository';
 
@@ -56,7 +58,6 @@ export interface QuotationPriceLine {
   mrpId: string | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
-  taxInclusive: boolean;
 }
 
 export interface OrderedPrice {
@@ -64,6 +65,7 @@ export interface OrderedPrice {
   currencyCode: string;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  mrpId?: string | null;
   orderDate: string;
   poNumber: string;
 }
@@ -72,10 +74,8 @@ export interface AddSupplierItemPriceInput {
   unitPrice: bigint;
   // One of the supplier's currencies
   currencyCode: string;
-  mrpId?: string | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
-  taxInclusive?: boolean;
   validFrom: string;
   validTo?: string | null;
   source?: SupplierPriceSource;
@@ -85,6 +85,8 @@ export interface AddSupplierItemPriceInput {
 export interface PriceHistoryOptions {
   purchasingOrgId?: string;
 }
+
+type PriceSpan = Pick<PriceWindowDto, 'validFrom' | 'validTo'>;
 
 // A chart draws at most this many suppliers, one colour each from the categorical palette
 export const MAX_CHARTED_SUPPLIERS = 8;
@@ -140,43 +142,50 @@ export class SupplierItemPricesDomainService {
     private readonly comparisonsRepository: ItemSupplierPriceComparisonsRepository,
   ) {}
 
-  // Adds a validity-dated price of a purchasing organization, delimiting its open row (SAP ME11)
-  async addPrice(
-    dto: AddSupplierItemPriceDto,
-    purchasingOrgId: string,
-  ): Promise<CreateResponseDto<SupplierItemPriceDto>> {
+  // Adds a validity-dated price of a purchasing organization, for all its sites or for one and for one MRP or any,
+  // delimiting the open row of that stratum (SAP ME11)
+  async addPrice(dto: AddSupplierItemPriceDto, scope: PriceScope): Promise<CreateResponseDto<SupplierItemPriceDto>> {
+    const stratum: PriceStratum = { ...scope, mrpId: dto.mrpId ?? null };
     const context = await this.requirePriceContext(dto.supplierItemId);
-    const currencies = await this.requireOrderCurrencies(context.supplierId, purchasingOrgId);
+    const currencies = await this.requireOrderCurrencies(context.supplierId, stratum.purchasingOrgId);
     SupplierItemPricesDomainService.assertSupplierCurrency(currencies, dto.unitPrice.currency, 'unitPrice');
     if (dto.mrpId) await this.assertMrpMatches(dto.mrpId, context, dto.unitPrice.currency);
     const data: AddSupplierItemPriceInput = {
       unitPrice: majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice'),
       currencyCode: dto.unitPrice.currency,
-      mrpId: dto.mrpId,
       schemeBuyQty: dto.schemeBuyQty,
       schemeFreeQty: dto.schemeFreeQty,
-      taxInclusive: dto.taxInclusive,
       validFrom: dto.validFrom,
       validTo: dto.validTo,
       note: dto.note,
     };
-    const row = await this.applyPriceInsert({ purchasingOrgId }, dto.supplierItemId, data);
+    const row = await this.applyPriceInsert(stratum, dto.supplierItemId, data);
     return { success: true, message: 'Price added successfully.', data: SupplierItemPriceDto.from(row) };
   }
 
-  // Updates a price row — only the end date of one in force
+  // Updates a price row — only the end date of one in force; its MRP is part of what the price is for, so it stays
   async updatePrice(dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findPriceById(dto.id);
     if (!existing) throw new NotFoundException('Price not found.');
     SupplierItemPricesDomainService.assertNotFromQuotation(existing);
 
+    if (dto.mrpId !== undefined && (dto.mrpId ?? null) !== existing.mrpId) {
+      throw new BadRequestException({
+        label: 'MRP Fixed',
+        detail: "A price is for its MRP. Add a price for the other MRP instead of changing this one's.",
+        errors: [{ field: 'mrpId', message: 'Fixed once the price is added' }],
+      });
+    }
+    if (existing.mrpId && dto.unitPrice && dto.unitPrice.currency !== existing.currencyCode) {
+      throw new BadRequestException({
+        label: 'Currency Fixed',
+        detail: `This price is for an MRP in ${existing.currencyCode}. Add a price in the other currency instead.`,
+        errors: [{ field: 'unitPrice', message: `Must stay in ${existing.currencyCode}` }],
+      });
+    }
     const inForce = existing.validFrom <= SupplierItemPricesDomainService.today();
     const changesTerms =
-      dto.unitPrice !== undefined ||
-      dto.schemeBuyQty !== undefined ||
-      dto.schemeFreeQty !== undefined ||
-      dto.taxInclusive !== undefined ||
-      dto.mrpId !== undefined;
+      dto.unitPrice !== undefined || dto.schemeBuyQty !== undefined || dto.schemeFreeQty !== undefined;
     if (inForce && changesTerms) {
       throw new BadRequestException({
         label: 'Price In Force',
@@ -195,16 +204,11 @@ export class SupplierItemPricesDomainService {
       update.unitPrice = majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice');
       update.currencyCode = dto.unitPrice.currency;
     }
-    const currencyCode = update.currencyCode ?? existing.currencyCode;
-    if (dto.mrpId !== undefined) {
-      if (dto.mrpId) await this.assertMrpMatches(dto.mrpId, context, currencyCode);
-      update.mrpId = dto.mrpId;
-    } else if (update.currencyCode && existing.mrpId) {
-      await this.assertMrpMatches(existing.mrpId, context, currencyCode);
+    if (update.currencyCode && existing.mrpId) {
+      await this.assertMrpMatches(existing.mrpId, context, update.currencyCode);
     }
     if (dto.schemeBuyQty !== undefined) update.schemeBuyQty = dto.schemeBuyQty;
     if (dto.schemeFreeQty !== undefined) update.schemeFreeQty = dto.schemeFreeQty;
-    if (dto.taxInclusive !== undefined) update.taxInclusive = dto.taxInclusive;
     if (dto.validTo !== undefined) {
       if (dto.validTo && dto.validTo < existing.validFrom) {
         throw new BadRequestException({
@@ -227,18 +231,16 @@ export class SupplierItemPricesDomainService {
   // Writes a quotation's lines as QUOTATION prices of the purchasing organization, inside the caller's transaction
   async postQuotationPrices(
     quotationId: string,
-    stratum: PriceStratum,
+    scope: PriceScope,
     lines: QuotationPriceLine[],
     validity: { validFrom: string; validTo: string | null; note: string | null },
   ): Promise<number> {
     for (const line of lines) {
-      const row = await this.applyPriceInsert(stratum, line.supplierItemId, {
+      const row = await this.applyPriceInsert({ ...scope, mrpId: line.mrpId }, line.supplierItemId, {
         unitPrice: line.unitPrice,
         currencyCode: line.currencyCode,
-        mrpId: line.mrpId,
         schemeBuyQty: line.schemeBuyQty,
         schemeFreeQty: line.schemeFreeQty,
-        taxInclusive: line.taxInclusive,
         validFrom: validity.validFrom,
         validTo: validity.validTo,
         source: SupplierPriceSourceValues.QUOTATION,
@@ -249,18 +251,26 @@ export class SupplierItemPricesDomainService {
     return lines.length;
   }
 
-  // Records what a sent purchase order paid as the purchasing organization's price of the supplier item from the order
-  // date, inside the caller's transaction; leaves prices alone when one starts on or after
-  // that date (a quotation's, say) or the price in force there is the same. Returns whether it wrote one
+  // Records what a sent purchase order paid as the price of the supplier item from the order date, inside the caller's
+  // transaction, for the MRP its line names (else the MRP of the price in force): the site's own price when it has one in
+  // force then, else the purchasing organization's for all its sites; leaves prices alone when that stratum has one starting on or after the date (a quotation's, say) or the price
+  // in force there is the same. Returns whether it wrote one
   async recordOrderPrice(
     supplierItemId: string,
     at: { purchasingOrgId: string; siteId: string },
     order: OrderedPrice,
   ): Promise<boolean> {
-    if (await this.repository.hasPriceOnOrAfter(supplierItemId, at, order.orderDate)) return false;
-    const current = await this.repository.resolvePrice(supplierItemId, at, order.orderDate);
-    if (current && SupplierItemPricesDomainService.isSamePrice(current, order)) return false;
-    await this.applyPriceInsert(at, supplierItemId, {
+    const current = await this.repository.resolvePrice(supplierItemId, { ...at, mrpId: order.mrpId }, order.orderDate);
+    const stratum: PriceStratum = {
+      purchasingOrgId: at.purchasingOrgId,
+      siteId: current?.siteId ?? null,
+      mrpId: order.mrpId ?? current?.mrpId ?? null,
+    };
+    if (await this.repository.hasPriceOnOrAfter(supplierItemId, stratum, order.orderDate)) return false;
+    if (current && current.mrpId === stratum.mrpId && SupplierItemPricesDomainService.isSamePrice(current, order)) {
+      return false;
+    }
+    await this.applyPriceInsert(stratum, supplierItemId, {
       unitPrice: order.unitPrice,
       currencyCode: order.currencyCode,
       schemeBuyQty: order.schemeBuyQty,
@@ -278,10 +288,9 @@ export class SupplierItemPricesDomainService {
     return row ? SupplierItemPriceDto.from(row) : null;
   }
 
-  // Returns the paginated price timeline of a supplier item as a site reads it — the site in the table's context: its
-  // override prices and the purchasing organization's it falls back to (of the named purchasing organization when one is
-  // given); without one, every price RLS shows (a purchasing organization its own, a site its overrides and its
-  // purchasing organizations')
+  // Returns the paginated price timeline of a supplier item as a site reads it — the site in the table's context: its own
+  // prices and those for all sites (of the named purchasing organization when one is given); without one, every price
+  // RLS shows (a purchasing organization all of its own, a site its own and those for all sites)
   async findPricesForTable(
     supplierItemId: string,
     state: TableState,
@@ -313,8 +322,7 @@ export class SupplierItemPricesDomainService {
     return { result: result.map((row) => SupplierItemPriceDto.from(row)), count };
   }
 
-  // Returns the paginated prices of every supplier for an inventory item at one site: its overrides and the purchasing
-  // organization's
+  // Returns the paginated prices of every supplier for an inventory item at one site: its own and those for all sites
   async findItemPricesAtSiteForTable(
     inventoryItemId: string,
     at: PriceAtSite,
@@ -369,9 +377,9 @@ export class SupplierItemPricesDomainService {
     return { result: result.map((row) => ItemSupplierPriceComparisonDto.from(row)), count };
   }
 
-  // Returns the price a site pays today for each supplier's item of an inventory item in one unit — the site's override
-  // in force, else the purchasing organization's, the later start winning — keyed by supplier in one read; one with none
-  // is left out
+  // Returns the price a site pays today for each supplier's item of an inventory item in one unit — the site's own in
+  // force, else the one for all sites, the later start winning between equals — keyed by supplier in one read; one with
+  // none is left out
   async findPricesInForceBySupplier(
     inventoryItemId: string,
     uomId: string,
@@ -388,8 +396,8 @@ export class SupplierItemPricesDomainService {
     return new Map([...bySupplier].map(([supplierId, row]) => [supplierId, SupplierItemPriceInForceDto.from(row)]));
   }
 
-  // Resolves the price row a purchase order line defaults its scheme from: the site's override in force on the date,
-  // else the purchasing organization's, or undefined when unpriced
+  // Resolves the price row a purchase order line defaults its scheme from: the site's own in force on the date, else the
+  // one for all sites, or undefined when unpriced
   resolvePriceForOrderLine(
     supplierItemId: string,
     at: PriceAtSite,
@@ -399,7 +407,8 @@ export class SupplierItemPricesDomainService {
   }
 
   // A supplier item's price windows within a date range in one currency — the named purchasing organization's when given
-  // — with the price in force, the one it replaced and the next scheduled; unpaged, for charts
+  // — for all sites, or what the site in the context pays, with the price in force, the one it replaced and the next
+  // scheduled; unpaged, for charts
   async findPriceHistory(
     supplierItemId: string,
     context: FilterCondition[],
@@ -408,12 +417,17 @@ export class SupplierItemPricesDomainService {
     await this.requirePriceContext(supplierItemId);
     const currency = conditionValue(context, 'currency') ?? null;
     if (!currency) return { currency, timeline: null };
+    const siteId = conditionValue(context, 'site');
     const where = and(
       FilterProcessor.buildWhere(context, SupplierItemPricesDomainService.PRICE_HISTORY_FIELD_MAP),
       options.purchasingOrgId ? eq(supplierItemPrices.purchasingOrganizationId, options.purchasingOrgId) : undefined,
+      siteId
+        ? or(isNull(supplierItemPrices.siteId), eq(supplierItemPrices.siteId, siteId))
+        : isNull(supplierItemPrices.siteId),
     );
-    const windows = (await this.repository.findPriceHistory(supplierItemId, where)).map((row) =>
-      PriceWindowDto.from(row),
+    const windows = SupplierItemPricesDomainService.paidWindows(
+      await this.repository.findPriceHistory(supplierItemId, where),
+      (row) => PriceWindowDto.from(row),
     );
     return {
       currency,
@@ -464,7 +478,7 @@ export class SupplierItemPricesDomainService {
       lines.push(
         PriceHistoryLineDto.from(
           { id: supplierItemId, supplierId: first.supplierId, label },
-          group.map((row) =>
+          SupplierItemPricesDomainService.paidWindows(group, (row) =>
             PriceWindowDto.from(row, SupplierItemPricesDomainService.perPrimary(row.unitPrice, factor)),
           ),
           today,
@@ -472,6 +486,11 @@ export class SupplierItemPricesDomainService {
       );
     }
     return { currency, lines };
+  }
+
+  // The currencies the purchasing organization orders from the supplier in; none when the supplier is not enrolled there
+  async findOrderCurrencyCodes(supplierId: string, purchasingOrgId: string): Promise<string[]> {
+    return (await this.repository.findOrderCurrencies(supplierId, purchasingOrgId))?.currencyCodes ?? [];
   }
 
   // The order currency and every currency the purchasing organization orders from the supplier in, rejecting a supplier
@@ -528,14 +547,60 @@ export class SupplierItemPricesDomainService {
     return rows.length;
   }
 
-  // Whether a price in force wins over the one kept so far: the later start
+  // Whether a price in force wins over the one kept so far: the one fitting the MRP better, then the site's own over the
+  // one for all sites, else the later start
   private static overrides(row: PriceInForceRow, kept: PriceInForceRow): boolean {
+    if (row.mrpRank !== kept.mrpRank) return row.mrpRank < kept.mrpRank;
+    if (Boolean(row.siteId) !== Boolean(kept.siteId)) return Boolean(row.siteId);
     return row.validFrom > kept.validFrom;
   }
 
   // The stratum a price row belongs to
   private static stratumOf(row: SupplierItemPrice): PriceStratum {
-    return { purchasingOrgId: row.purchasingOrganizationId };
+    return { purchasingOrgId: row.purchasingOrganizationId, siteId: row.siteId, mrpId: row.mrpId };
+  }
+
+  // The windows a site pays on, ascending by start: layer by layer — the MRP's own prices before those for any MRP, the
+  // site's own before those for all sites — each paid on the days no better layer covers
+  private static paidWindows<T extends RankedPrice>(rows: T[], toWindow: (row: T) => PriceWindowDto): PriceWindowDto[] {
+    const layerOf = (row: T) => row.mrpRank * 2 + (row.siteId ? 0 : 1);
+    const layers = [...new Set(rows.map(layerOf))].sort((a, b) => a - b);
+    const covered: PriceSpan[] = [];
+    const paid: PriceWindowDto[] = [];
+    for (const layer of layers) {
+      const windows = rows.filter((row) => layerOf(row) === layer).map(toWindow);
+      for (const window of windows) {
+        for (const span of SupplierItemPricesDomainService.uncovered(window, covered)) {
+          paid.push(Object.assign(new PriceWindowDto(), window, span));
+        }
+      }
+      covered.push(...windows);
+    }
+    return paid.sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+  }
+
+  // The parts of a span that none of the covering spans takes in
+  private static uncovered(span: PriceSpan, covers: PriceSpan[]): PriceSpan[] {
+    return covers.reduce<PriceSpan[]>(
+      (parts, cover) => parts.flatMap((part) => SupplierItemPricesDomainService.without(part, cover)),
+      [span],
+    );
+  }
+
+  // A span less the days another takes in: itself when they do not meet, else what is left before and after it
+  private static without(part: PriceSpan, cover: PriceSpan): PriceSpan[] {
+    const endsBefore = cover.validTo !== null && cover.validTo < part.validFrom;
+    const startsAfter = part.validTo !== null && part.validTo < cover.validFrom;
+    if (endsBefore || startsAfter) return [part];
+    const before =
+      part.validFrom < cover.validFrom
+        ? [{ validFrom: part.validFrom, validTo: SupplierItemPricesDomainService.dayBefore(cover.validFrom) }]
+        : [];
+    const after =
+      cover.validTo !== null && (part.validTo === null || part.validTo > cover.validTo)
+        ? [{ validFrom: SupplierItemPricesDomainService.dayAfter(cover.validTo), validTo: part.validTo }]
+        : [];
+    return [...before, ...after];
   }
 
   // Delimit core (SAP ME11): rejects a later-or-equal row in the stratum, closes the open row, inserts
@@ -555,13 +620,13 @@ export class SupplierItemPricesDomainService {
     await this.repository.closeOpenPrice(supplierItemId, stratum, data.validFrom);
     return this.repository.create({
       purchasingOrganizationId: stratum.purchasingOrgId,
+      siteId: stratum.siteId,
       supplierItemId,
       unitPrice: data.unitPrice,
       currencyCode: data.currencyCode,
-      mrpId: data.mrpId,
+      mrpId: stratum.mrpId,
       schemeBuyQty: data.schemeBuyQty,
       schemeFreeQty: data.schemeFreeQty,
-      taxInclusive: data.taxInclusive,
       validFrom: data.validFrom,
       validTo: data.validTo,
       source: data.source,
@@ -658,9 +723,12 @@ export class SupplierItemPricesDomainService {
 
   // The ISO calendar day before the given one
   private static dayBefore(isoDate: string): string {
-    const date = new Date(`${isoDate}T00:00:00Z`);
-    date.setUTCDate(date.getUTCDate() - 1);
-    return date.toISOString().slice(0, 10);
+    return format(subDays(parseISO(isoDate), 1), 'yyyy-MM-dd');
+  }
+
+  // The ISO calendar day after the given one
+  private static dayAfter(isoDate: string): string {
+    return format(addDays(parseISO(isoDate), 1), 'yyyy-MM-dd');
   }
 
   // Today's date as an ISO calendar day (YYYY-MM-DD) for a new price's start

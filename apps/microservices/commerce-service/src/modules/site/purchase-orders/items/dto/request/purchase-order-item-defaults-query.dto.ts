@@ -11,4 +11,9 @@ export class PurchaseOrderItemDefaultsQueryDto {
   @IsOptional()
   @IsUUID('7')
   uomId?: string;
+
+  // The MRP to price the line for; the item's current one in the unit when omitted
+  @IsOptional()
+  @IsUUID('7')
+  mrpId?: string;
 }

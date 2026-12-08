@@ -1,7 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bigint,
-  boolean,
   check,
   date,
   decimal,
@@ -18,7 +17,7 @@ import {
   scopeFromOwnerPolicies,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { inventoryItemMrps } from './inventory-item-mrps';
+import { inventoryItemMrps, mrpStratum } from './inventory-item-mrps';
 import { inventoryItems } from './inventory-items';
 import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
@@ -91,7 +90,6 @@ export const supplierQuotationItems = commerceSchema.table(
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
-    taxInclusive: boolean('tax_inclusive').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -99,7 +97,12 @@ export const supplierQuotationItems = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex('uq_supplier_quotation_items_item_uom').on(table.quotationId, table.inventoryItemId, table.uomId),
+    uniqueIndex('uq_supplier_quotation_items_item_uom_mrp').on(
+      table.quotationId,
+      table.inventoryItemId,
+      table.uomId,
+      mrpStratum(table.mrpId),
+    ),
     index('idx_supplier_quotation_items_inventory_item').on(table.inventoryItemId),
     index('idx_supplier_quotation_items_purchase_item').on(table.purchaseItemId),
     check(

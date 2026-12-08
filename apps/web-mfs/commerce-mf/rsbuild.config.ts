@@ -92,6 +92,7 @@ export default defineConfig({
         './Org/UOM': './src/features/organization/uom/index.tsx',
         './PurchasingOrg/PurchaseOrders': './src/features/purchasing-org/purchase-orders/index.tsx',
         './PurchasingOrg/Purchases': './src/features/purchasing-org/purchases/index.tsx',
+        './PurchasingOrg/Quotations': './src/features/purchasing-org/quotations/index.tsx',
         './PurchasingOrg/Suppliers': './src/features/purchasing-org/suppliers/index.tsx',
         './Le/Carts': './src/features/legal-entity/carts/index.tsx',
         './Le/Catalogs': './src/features/legal-entity/catalogs/index.tsx',

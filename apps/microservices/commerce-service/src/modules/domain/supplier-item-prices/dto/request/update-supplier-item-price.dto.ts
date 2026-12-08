@@ -1,5 +1,5 @@
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsBoolean, IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
 
 export class UpdateSupplierItemPriceDto {
   @IsUUID('7')
@@ -22,10 +22,6 @@ export class UpdateSupplierItemPriceDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
-
-  @IsOptional()
-  @IsBoolean()
-  taxInclusive?: boolean;
 
   @IsOptional()
   @IsDateString()

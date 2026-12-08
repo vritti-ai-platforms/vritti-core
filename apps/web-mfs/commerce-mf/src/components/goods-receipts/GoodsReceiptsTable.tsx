@@ -9,20 +9,22 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDialog } from '@vritti/quantum-ui/hooks';
+import { useDialog, useDialogLink } from '@vritti/quantum-ui/hooks';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, PackageCheck, Plus } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { type GoodsReceiptData, goodsReceiptStatusConfig } from '@/schemas/goods-receipts';
 import { SiteFilter } from '@/selectors/site';
 import type { GoodsReceiptsBinding } from './bindings';
 import { CreateGoodsReceiptDialog } from './forms/CreateGoodsReceiptDialog';
 import { GoodsReceiptStatusBadge } from './GoodsReceiptStatusBadge';
-import { RECEIVE_DELIVERY_PARAM } from './receiveDeliverySearch';
+
+// The flag of a dialogLink() that opens a goods receipts list's New Goods Receipt with an inbound delivery preselected
+export const RECEIVE_DELIVERY_LINK = 'receiveDelivery';
 
 interface GoodsReceiptsTableProps {
   binding: GoodsReceiptsBinding;
@@ -37,26 +39,13 @@ export const GoodsReceiptsTable: React.FC<GoodsReceiptsTableProps> = ({ binding 
   const { permissions } = binding;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
   const { available: canAdd } = usePermission(permissions.add);
-  const [preselectedDeliveryId, setPreselectedDeliveryId] = useState<string>();
-  const createDialog = useDialog({ onClose: () => setPreselectedDeliveryId(undefined) });
-  const { open: openCreateDialog } = createDialog;
+  const createDialog = useDialog();
+  const { prefill } = useDialogLink(createDialog, RECEIVE_DELIVERY_LINK, {
+    keys: ['inboundDeliveryId'],
+    enabled: canAdd,
+  });
   const goodsReceiptsTableQuery = binding.useTable();
-  const requestedDeliveryId = searchParams.get(RECEIVE_DELIVERY_PARAM);
-
-  useEffect(() => {
-    if (!requestedDeliveryId || !canAdd) return;
-    setPreselectedDeliveryId(requestedDeliveryId);
-    openCreateDialog();
-    setSearchParams(
-      (params) => {
-        params.delete(RECEIVE_DELIVERY_PARAM);
-        return params;
-      },
-      { replace: true },
-    );
-  }, [requestedDeliveryId, canAdd, openCreateDialog, setSearchParams]);
 
   const openReceipt = useCallback(
     (receipt: Pick<GoodsReceiptData, 'grNumber' | 'id'>) => navigate(buildSlug(receipt.grNumber, receipt.id)),
@@ -197,7 +186,7 @@ export const GoodsReceiptsTable: React.FC<GoodsReceiptsTableProps> = ({ binding 
         content={(close) => (
           <CreateGoodsReceiptDialog
             useCreateFromDelivery={binding.useCreateFromDelivery}
-            inboundDeliveryId={preselectedDeliveryId}
+            inboundDeliveryId={prefill.inboundDeliveryId}
             onSuccess={(receipt) => {
               close();
               openReceipt(receipt);

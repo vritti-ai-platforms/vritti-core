@@ -12,7 +12,12 @@ import {
 } from '@vritti/quantum-ui/Select';
 import { Check, Gift } from 'lucide-react';
 import type React from 'react';
-import type { SupplierItemSelectFields, SupplierItemSelectSort, SupplierItemSelectSource } from '@/schemas/suppliers';
+import {
+  SupplierItemPickerModeValues,
+  type SupplierItemSelectFields,
+  type SupplierItemSelectSort,
+  type SupplierItemSelectSource,
+} from '@/schemas/suppliers';
 
 export type SupplierItemInputs = {
   supplierId?: string;
@@ -23,21 +28,35 @@ export type SupplierItemInputs = {
 const ADDITIONAL_KEYS =
   'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,allowDecimal,inventoryItemId,uomId,minOrderQuantity' as const;
 
+const PLAIN_ADDITIONAL_KEYS = 'symbol,allowDecimal,inventoryItemId,uomId' as const;
+
 export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>;
 
-export type SupplierItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = SelectorProps<
-  SupplierItemSelectFields,
-  TKeys,
-  SupplierItemSelectSource,
-  typeof ADDITIONAL_KEYS,
-  TClearable,
-  SupplierItemSelectSort
-> &
-  SupplierItemInputs;
+export type PlainSupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof PLAIN_ADDITIONAL_KEYS>;
+
+export type SupplierItemSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
+  | (SelectorProps<
+      SupplierItemSelectFields,
+      TKeys,
+      SupplierItemSelectSource,
+      typeof ADDITIONAL_KEYS,
+      TClearable,
+      SupplierItemSelectSort
+    > &
+      SupplierItemInputs & { mode?: typeof SupplierItemPickerModeValues.PRICED })
+  | (SelectorProps<
+      SupplierItemSelectFields,
+      TKeys,
+      SupplierItemSelectSource,
+      typeof PLAIN_ADDITIONAL_KEYS,
+      TClearable,
+      SupplierItemSelectSort
+    > & { mode: typeof SupplierItemPickerModeValues.PLAIN; supplierId: string });
 
 // The query params for the inputs given — one supplier's items, those a purchase order or goods receipt lacks yet
 export function supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId }: SupplierItemInputs) {
   return {
+    mode: SupplierItemPickerModeValues.PRICED,
     ...(supplierId ? { supplierId } : {}),
     ...(purchaseOrderId ? { purchaseOrderId } : {}),
     ...(excludeOnGoodsReceiptId ? { excludeOnGoodsReceiptId } : {}),
@@ -61,6 +80,12 @@ function labelSupplierItem(_label: string, option: SupplierItemOption): string {
   const { name, uom, price } = optionParts(option);
   const item = uom ? `${name} (${uom})` : name;
   return price ? `${item} · ${price}` : item;
+}
+
+// The closed field's and the option's text in plain mode: "Item (uom)"
+function labelPlainSupplierItem(label: string, option: PlainSupplierItemOption): string {
+  const uom = option.additionals.symbol.trim();
+  return uom ? `${label} (${uom})` : label;
 }
 
 // Humanises the inventory_items.tracking enum served as the option description
@@ -157,14 +182,51 @@ const DEFAULTS: SelectorDefaults<
   },
 };
 
-// A supplier item picker, each option showing its unit, tracking, scheme and the price in force
-export function SupplierItemSelector<TKeys extends string = never, TClearable extends boolean = false>({
-  supplierId,
-  purchaseOrderId,
-  excludeOnGoodsReceiptId,
-  fieldKeys,
-  ...props
-}: SupplierItemSelectorProps<TKeys, TClearable>) {
+const PLAIN_DEFAULTS: SelectorDefaults<
+  SupplierItemSelectFields,
+  typeof PLAIN_ADDITIONAL_KEYS,
+  SupplierItemSelectSource,
+  SupplierItemSelectSort
+> = {
+  fieldKeys: {
+    valueKey: 'id',
+    labelKey: 'name',
+    descriptionKey: 'tracking',
+    groupIdKey: 'categoryId',
+    additionalKeys: PLAIN_ADDITIONAL_KEYS,
+  },
+  rendering: {
+    transformLabel: labelPlainSupplierItem,
+    transformDescription: describeTracking,
+  },
+};
+
+// A supplier item picker: priced shows each option's unit, tracking, scheme and the price in force; plain only one
+// supplier's items in their units
+export function SupplierItemSelector<TKeys extends string = never, TClearable extends boolean = false>(
+  props: SupplierItemSelectorProps<TKeys, TClearable>,
+) {
+  if (props.mode === SupplierItemPickerModeValues.PLAIN) {
+    const { mode, supplierId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        SupplierItemSelectFields,
+        SelectorKeys<TKeys, typeof PLAIN_ADDITIONAL_KEYS>,
+        SupplierItemSelectSource,
+        TClearable,
+        SupplierItemSelectSort
+      >
+        label="Supplier Item"
+        placeholder="Select supplier item"
+        searchable
+        {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/supplier-items"
+        params={{ mode, supplierId }}
+      />
+    );
+  }
+  const { mode, supplierId, purchaseOrderId, excludeOnGoodsReceiptId, fieldKeys, ...rest } = props;
   return (
     <Select<
       SupplierItemSelectFields,
@@ -177,7 +239,7 @@ export function SupplierItemSelector<TKeys extends string = never, TClearable ex
       placeholder="Select supplier item"
       searchable
       {...selectorProps(DEFAULTS, fieldKeys)}
-      {...props}
+      {...rest}
       optionsEndpoint="commerce-api/select-api/supplier-items"
       params={supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId })}
     />

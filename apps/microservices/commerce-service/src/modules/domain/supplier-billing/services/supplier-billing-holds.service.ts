@@ -8,6 +8,7 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import {
   computeFreeQty,
+  lotMrpDiffers,
   type NewSupplierBillingHold,
   type SupplierBilling,
   type SupplierBillingHold,
@@ -164,6 +165,26 @@ export class SupplierBillingHoldsDomainService {
         onLine(
           SupplierBillingHoldCodeValues.RATE_DIFFERS,
           `${line.poNumber} converts at ${line.poExchangeRate}, the invoice at ${invoice.exchangeRate}.`,
+        );
+      }
+
+      // MRP: the invoiced lot came at another MRP than its order line ordered, which changes the margin its price leaves
+      if (
+        line.lotMrp !== null &&
+        line.orderedMrp !== null &&
+        line.orderedMrpCurrencyCode === leCurrencyCode &&
+        lotMrpDiffers(line.lotMrp, line.orderedMrp, line.poUomQty, line.poPrimaryUomQty)
+      ) {
+        const lotMrpPerLineUnit = BigInt(
+          new Decimal(line.lotMrp.toString())
+            .times(line.poPrimaryUomQty)
+            .div(line.poUomQty)
+            .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+            .toFixed(0),
+        );
+        onLine(
+          SupplierBillingHoldCodeValues.MRP_DIFFERS,
+          `${line.poNumber} ordered it at MRP ${money(line.orderedMrp, leCurrencyCode)} per ${line.uomSymbol}; lot ${line.lotNumber} came at MRP ${money(lotMrpPerLineUnit, leCurrencyCode)}.`,
         );
       }
 

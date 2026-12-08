@@ -26,6 +26,7 @@ import type {
   BulkSetSupplierItemMinOrderPayload,
   CreatedSupplier,
   CreateSupplierPayload,
+  PurchasingOrgSupplierSettingsRow,
   SetSupplierActiveVars,
   SetSupplierPostingBlockedVars,
   SetSupplierPurchasingBlockedVars,
@@ -36,6 +37,7 @@ import type {
   SupplierItemDetail,
   SupplierItemsTableResponse,
   SuppliersTableResponse,
+  UpdatePurchasingOrgSupplierSettingsVars,
   UpdateSupplierItemPayload,
   UpdateSupplierVars,
 } from '@/schemas/suppliers';
@@ -294,4 +296,17 @@ export function getSupplierItem(supplierId: string, itemId: string): Promise<Sup
 // Fetches how many sites and prices a supplier item has, one per tab
 export function getSupplierItemCounts(supplierId: string, itemId: string): Promise<SupplierItemCounts> {
   return axios.get<SupplierItemCounts>(`${BASE}/${supplierId}/items/${itemId}/counts`).then((r) => r.data);
+}
+
+// Fetches what the organization lets each of its purchasing orgs do with its supplier records
+export function getSupplierSettings(): Promise<PurchasingOrgSupplierSettingsRow[]> {
+  return axios.get<PurchasingOrgSupplierSettingsRow[]>(`${BASE}/settings`).then((r) => r.data);
+}
+
+// Sets what the organization lets one of its purchasing orgs do with its supplier records
+export function updateSupplierSettings({
+  purchasingOrganizationId,
+  ...data
+}: UpdatePurchasingOrgSupplierSettingsVars): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/settings/${purchasingOrganizationId}`, data).then((r) => r.data);
 }

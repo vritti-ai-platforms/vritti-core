@@ -1,22 +1,20 @@
-import { Badge } from '@vritti/quantum-ui/Badge';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import type React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { DocumentBadge } from '@/components/DocumentBadge';
 import { PurchaseOrderStatusBadge } from '@/components/purchase-orders/PurchaseOrderStatusBadge';
 import type { PurchaseSupplierSummary } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
-import { purchaseOrderPath } from '../../documentPaths';
+import { purchaseOrderPath } from '@/utils/featurePaths';
 import { SupplierProgressBars } from './SupplierProgressBars';
 
 // One supplier of the purchase: what it sources, the POs its allocations are on, each opening its page, and how much of
 // what it was allocated is ordered, received and invoiced
 export const PurchaseSupplierCard: React.FC<{ supplier: PurchaseSupplierSummary }> = ({ supplier }) => {
   const fmt = useFormatters();
-  const { pathname } = useLocation();
-  const workspace = workspaceBase(pathname);
+  const featurePaths = useFeaturePaths();
 
   return (
     <Card>
@@ -38,9 +36,7 @@ export const PurchaseSupplierCard: React.FC<{ supplier: PurchaseSupplierSummary 
           <div className="flex flex-wrap items-center gap-3">
             {supplier.purchaseOrders.map((order) => (
               <span key={order.id} className="flex items-center gap-1.5">
-                <Badge variant="outline" asChild>
-                  <Link to={purchaseOrderPath(workspace, order)}>{order.poNumber}</Link>
-                </Badge>
+                <DocumentBadge path={purchaseOrderPath(featurePaths, order)} label={order.poNumber} />
                 <PurchaseOrderStatusBadge status={order.status} />
               </span>
             ))}

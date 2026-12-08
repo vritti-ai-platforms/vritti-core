@@ -2,11 +2,12 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useCreateTaxClassGroupMapping, useUpdateTaxClassGroupMapping } from '@/hooks/organization/tax-classes';
 import type { UpdateTaxClassGroupMappingPayload } from '@/schemas/tax-classes';
 import { type TaxClassGroupData, type TaxClassGroupFormData, taxClassGroupSchema } from '@/schemas/tax-groups';
@@ -49,6 +50,7 @@ export const TaxClassGroupMappingDialog: React.FC<TaxClassGroupMappingDialogProp
         }
       : { taxClassId },
   });
+  const validFrom = useWatch({ control: form.control, name: 'validFrom' });
 
   const createMutation = useCreateTaxClassGroupMapping({ onSuccess });
   const updateMutation = useUpdateTaxClassGroupMapping({ onSuccess });
@@ -74,7 +76,11 @@ export const TaxClassGroupMappingDialog: React.FC<TaxClassGroupMappingDialogProp
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DatePicker name="validFrom" label="Valid From" />
-          <DatePicker name="validTo" label="Valid To (optional)" />
+          <DatePicker
+            name="validTo"
+            label="Valid To (optional)"
+            minDate={validFrom ? parseISO(validFrom) : undefined}
+          />
         </div>
       </div>
       <DialogActions>

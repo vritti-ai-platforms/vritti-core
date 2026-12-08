@@ -1,0 +1,4 @@
+ALTER TABLE "commerce"."purchase_order_items" ADD COLUMN "mrp_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_order_items" DROP CONSTRAINT "uq_purchase_order_items_po_item_price";--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_order_items" ADD CONSTRAINT "uq_purchase_order_items_po_item_price" UNIQUE NULLS NOT DISTINCT("purchase_order_id","inventory_item_id","uom_id","mrp_id","unit_price","scheme_buy_qty","scheme_free_qty");--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_order_items" ADD CONSTRAINT "purchase_order_items_mrp_id_inventory_item_mrps_id_fkey" FOREIGN KEY ("mrp_id") REFERENCES "commerce"."inventory_item_mrps"("id") ON DELETE RESTRICT;

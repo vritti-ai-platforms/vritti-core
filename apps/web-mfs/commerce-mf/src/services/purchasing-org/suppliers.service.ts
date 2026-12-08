@@ -1,5 +1,6 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { QuotationsTableResponse } from '@/schemas/quotations';
 import type {
   CreatedSupplierPoEnrollment,
   CreateSupplierPoEnrollmentPayload,
@@ -220,4 +221,9 @@ export function deleteSupplierSiteItem({
   return axios
     .delete<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}/site-items/${supplierSiteItemId}`)
     .then((r) => r.data);
+}
+
+// Fetches one page of a supplier's quotations to the purchasing organization
+export function getSupplierQuotationsTable(supplierId: string): Promise<QuotationsTableResponse> {
+  return axios.get<QuotationsTableResponse>(`${BASE}/${supplierId}/quotations/table`).then((r) => r.data);
 }

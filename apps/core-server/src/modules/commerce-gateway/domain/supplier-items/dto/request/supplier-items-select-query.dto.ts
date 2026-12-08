@@ -1,8 +1,17 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsOptional, IsUUID } from 'class-validator';
 
-export class SupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+export const SupplierItemSelectModeValues = {
+  PRICED: 'priced',
+  PLAIN: 'plain',
+} as const;
+
+export class PricedSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierItemSelectModeValues.PRICED] })
+  @Equals(SupplierItemSelectModeValues.PRICED)
+  mode: typeof SupplierItemSelectModeValues.PRICED;
+
   @ApiPropertyOptional({ description: 'Restrict options to items linked to this supplier' })
   @IsOptional()
   @IsUUID('7')
@@ -21,3 +30,18 @@ export class SupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   excludeOnGoodsReceiptId?: string;
 }
+
+export class SupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierItemSelectModeValues.PLAIN] })
+  @Equals(SupplierItemSelectModeValues.PLAIN)
+  mode: typeof SupplierItemSelectModeValues.PLAIN;
+
+  @ApiProperty({ description: 'The supplier whose items are listed' })
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export const SUPPLIER_ITEM_SELECT_MODES = {
+  [SupplierItemSelectModeValues.PRICED]: PricedSupplierItemsSelectQueryDto,
+  [SupplierItemSelectModeValues.PLAIN]: SupplierItemsSelectQueryDto,
+} as const;

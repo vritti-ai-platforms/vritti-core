@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { Select } from '@vritti/quantum-ui/Select';
@@ -77,6 +78,7 @@ export const TaxGroupRateDialog: React.FC<TaxGroupRateDialogProps> = ({ taxGroup
           sequence: 1,
         },
   });
+  const validFrom = useWatch({ control: form.control, name: 'validFrom' });
   const calculation = useWatch({ control: form.control, name: 'calculation' });
 
   const createMutation = useCreateTaxGroupRate({ onSuccess });
@@ -135,7 +137,11 @@ export const TaxGroupRateDialog: React.FC<TaxGroupRateDialogProps> = ({ taxGroup
       <FormSection title="Validity" contentClassName="block">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DatePicker name="validFrom" label="Valid From" />
-          <DatePicker name="validTo" label="Valid To (optional)" />
+          <DatePicker
+            name="validTo"
+            label="Valid To (optional)"
+            minDate={validFrom ? parseISO(validFrom) : undefined}
+          />
         </div>
       </FormSection>
       <DialogActions>

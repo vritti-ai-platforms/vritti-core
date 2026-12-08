@@ -71,7 +71,8 @@ export type SupplierBillingHoldCode =
   | 'RATE_DIFFERS'
   | 'SHORT_EXPIRY'
   | 'QTY_NOT_RECEIVED'
-  | 'QTY_NOT_RELEASED';
+  | 'QTY_NOT_RELEASED'
+  | 'MRP_DIFFERS';
 
 export const SUPPLIER_BILLING_HOLD_LABELS: Record<SupplierBillingHoldCode, string> = {
   PRICE_DIFFERS: 'Price differs',
@@ -81,6 +82,7 @@ export const SUPPLIER_BILLING_HOLD_LABELS: Record<SupplierBillingHoldCode, strin
   SHORT_EXPIRY: 'Short expiry',
   QTY_NOT_RECEIVED: 'Not yet received',
   QTY_NOT_RELEASED: 'Not yet released',
+  MRP_DIFFERS: 'MRP differs',
 };
 
 export const SupplierBillingHoldStatusValues = {

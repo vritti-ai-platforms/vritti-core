@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import {
   type ColumnDef,
@@ -13,7 +14,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { ExternalLink, FileStack } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { PurchaseOrderStatusBadge } from '@/components/purchase-orders/PurchaseOrderStatusBadge';
 import { SupplierBillingStatusBadge } from '@/components/supplier-billing/SupplierBillingStatusBadge';
 import type { SupplierBillingPath } from '@/components/supplier-billing/types';
@@ -27,9 +28,8 @@ import {
   purchaseItemDocumentTypeConfig,
   purchaseItemDocumentTypeOptions,
 } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
+import { type FeaturePaths, goodsReceiptPath, inboundDeliveryPath, purchaseOrderPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../bindings';
-import { goodsReceiptPath, inboundDeliveryPath, purchaseOrderPath } from '../documentPaths';
 
 interface PurchaseItemDocumentsTabProps {
   binding: PurchasesBinding;
@@ -59,23 +59,27 @@ const DocumentStatusBadge = ({ document }: { document: PurchaseItemDocument }) =
   }
 };
 
-// Where a document opens, from the workspace root
-function documentPath(document: PurchaseItemDocument, workspace: string, invoicePath: SupplierBillingPath): string {
+// Where a document opens in the workspace; undefined when the user can't open it there
+function documentPath(
+  document: PurchaseItemDocument,
+  featurePaths: FeaturePaths,
+  invoicePath: SupplierBillingPath,
+): string | undefined {
   const { documentId: id, documentNumber } = document;
   switch (document.type) {
     case PurchaseItemDocumentTypeValues.PURCHASE_ORDER:
-      return purchaseOrderPath(workspace, { id, poNumber: documentNumber });
+      return purchaseOrderPath(featurePaths, { id, poNumber: documentNumber });
     case PurchaseItemDocumentTypeValues.INBOUND_DELIVERY:
-      return inboundDeliveryPath(workspace, { id, deliveryNumber: documentNumber });
+      return inboundDeliveryPath(featurePaths, { id, deliveryNumber: documentNumber });
     case PurchaseItemDocumentTypeValues.GOODS_RECEIPT:
-      return goodsReceiptPath(workspace, { id, grNumber: documentNumber });
+      return goodsReceiptPath(featurePaths, { id, grNumber: documentNumber });
     case PurchaseItemDocumentTypeValues.SUPPLIER_BILLING:
-      return `${workspace}/${invoicePath({
+      return invoicePath(featurePaths, {
         id,
         documentNumber: documentNumber,
         supplierId: document.supplierId,
         supplierName: document.supplierName,
-      })}`;
+      });
   }
 }
 
@@ -84,10 +88,9 @@ function documentPath(document: PurchaseItemDocument, workspace: string, invoice
 export const PurchaseItemDocumentsTab: React.FC<PurchaseItemDocumentsTabProps> = ({ binding, purchase, item }) => {
   const { permissions } = binding;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const documentsQuery = binding.usePurchaseItemDocumentsTable(purchase.id, item.id);
-  const workspace = workspaceBase(pathname);
+  const featurePaths = useFeaturePaths();
   const fmt = useFormatters();
 
   const columns = useMemo<ColumnDef<PurchaseItemDocument>[]>(
@@ -131,14 +134,18 @@ export const PurchaseItemDocumentsTab: React.FC<PurchaseItemDocumentsTabProps> =
                 id: 'open',
                 icon: ExternalLink,
                 label: `Open ${purchaseItemDocumentTypeConfig[row.original.type].label}`,
-                onClick: () => navigate(documentPath(row.original, workspace, binding.invoicePath)),
+                hidden: !documentPath(row.original, featurePaths, binding.invoicePath),
+                onClick: () => {
+                  const path = documentPath(row.original, featurePaths, binding.invoicePath);
+                  if (path) navigate(path);
+                },
               },
             ]}
           />
         ),
       },
     ],
-    [fmt, navigate, workspace, binding.invoicePath],
+    [fmt, navigate, featurePaths, binding.invoicePath],
   );
 
   const documentsTable = useDataTable({

@@ -1,7 +1,6 @@
 import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type {
   PurchasePermissions,
-  PurchaseQuotationPath,
   PurchaseSupplierFilter,
   PurchaseSupplierSelector,
   ReceivingPermissions,
@@ -59,11 +58,9 @@ import type {
   UseUpdateReceiveWithInvoice,
 } from './types';
 
-// How a purchase's quotations are reached: the legal entity prices and posts them in its Quotations feature, a site
-// only sees them once posted
+// How a purchase's quotations are reached: the purchasing organization prices and posts them in its Quotations feature
 export interface PurchaseQuotationsBinding {
   draftLabel: string;
-  quotationPath?: PurchaseQuotationPath;
 }
 
 // A supplier invoice entered once with the goods it brings: its open allocations and order lines, and the draft until it

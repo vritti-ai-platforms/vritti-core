@@ -11,11 +11,22 @@ export class SupplierQuotationResponseDto {
   @ApiProperty({ description: 'Supplier ID' })
   supplierId: string;
 
+  @ApiProperty({ description: 'Name of the supplier that quoted', example: 'Sun Bright Distributors' })
+  supplierName: string;
+
+  @ApiPropertyOptional({ description: 'Purchase that requested it', type: String, nullable: true })
+  purchaseId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Number of the purchase that requested it',
+    type: String,
+    nullable: true,
+    example: 'PUR-202611-0042',
+  })
+  purchaseNumber: string | null;
+
   @ApiProperty({ description: 'Purchasing organization that owns it' })
   purchasingOrganizationId: string;
-
-  @ApiProperty({ description: 'Name of the purchasing organization that owns it', example: 'PVS Purchasing' })
-  purchasingOrganizationName: string;
 
   @ApiProperty({ description: "The supplier's quotation reference", example: 'SBD-Q-0411' })
   quotationNumber: string;
@@ -41,17 +52,11 @@ export class SupplierQuotationResponseDto {
   })
   status: SupplierQuotationStatus;
 
-  @ApiProperty({ description: 'Number of quoted lines' })
-  itemCount: number;
-
   @ApiPropertyOptional({ description: 'ISO timestamp it was posted; null while a draft', type: String, nullable: true })
   postedAt: string | null;
 
   @ApiPropertyOptional({ description: 'User who posted it', type: String, nullable: true })
   postedBy: string | null;
-
-  @ApiProperty({ description: "Whether the caller's workspace can change it: only its purchasing organization's" })
-  canWrite: boolean;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;
@@ -93,12 +98,29 @@ export class SupplierQuotationItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Scheme free quantity', type: Number, nullable: true })
   schemeFreeQty: number | null;
-
-  @ApiProperty({ description: 'Whether the price includes tax' })
-  taxInclusive: boolean;
 }
 
 export class SupplierQuotationDetailResponseDto extends SupplierQuotationResponseDto {
   @ApiProperty({ type: [SupplierQuotationItemResponseDto] })
   items: SupplierQuotationItemResponseDto[];
+
+  @ApiProperty({
+    description:
+      'Currencies the purchasing organization orders from the supplier in, which a draft without lines can switch to; empty once the supplier is no longer enrolled',
+    type: [String],
+    example: ['USD', 'INR'],
+  })
+  orderCurrencyCodes: string[];
+
+  @ApiProperty({
+    description:
+      "Whether its lines may quote items the supplier has none for yet (posting adds them), as the organization lets the purchasing organization; otherwise only the supplier's items and units",
+  })
+  canAddSupplierItems: boolean;
+
+  @ApiProperty({
+    description:
+      "Whether its lines may record new MRPs (an amount) or only pick one of the item's MRPs, as the organization lets the purchasing organization",
+  })
+  canAddItemMrps: boolean;
 }

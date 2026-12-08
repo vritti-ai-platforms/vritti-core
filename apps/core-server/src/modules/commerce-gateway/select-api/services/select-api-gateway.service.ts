@@ -18,7 +18,7 @@ import type { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/req
 import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
-import type { SupplierItemsSelectQueryDto } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import type { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
 import type { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import type { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
@@ -188,9 +188,9 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.purchases', query);
   }
 
-  // Returns supplier item options for select dropdowns
-  selectSupplierItems(query: SupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.supplierItems');
+  // Returns supplier item options for select dropdowns in the request's mode
+  selectSupplierItems(query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>): Promise<SelectQueryResult> {
+    this.logger.log(`select.supplierItems — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.supplierItems', query);
   }
 

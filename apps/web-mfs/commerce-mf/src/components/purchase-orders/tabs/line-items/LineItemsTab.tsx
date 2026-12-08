@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
@@ -13,12 +14,11 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
 import { Boxes, CalendarClock, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import {
   type PurchaseOrderDetail,
@@ -27,7 +27,7 @@ import {
   type PurchaseOrderStatus,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
-import { workspaceBase } from '@/utils/workspace';
+import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { ExpectedDeliveryCell } from '../../ExpectedDeliveryCell';
 import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
@@ -96,7 +96,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
   const addItemDialog = useDialog();
   const fmt = useFormatters();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const itemsTableQuery = binding.useItemsTable(purchaseOrderId);
   const { data: problems } = binding.useProblems(purchaseOrderId);
   const removeItemMutation = binding.useRemoveItem();
@@ -111,7 +111,11 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
   const openProblemDocument = useCallback(
     (problem: PurchaseOrderProblem) => {
       if (problem.source === 'GOODS_RECEIPT') {
-        navigate(`${workspaceBase(pathname)}/goods-receipts/${buildSlug(problem.documentNumber, problem.documentId)}`);
+        const receiptPath = goodsReceiptPath(featurePaths, {
+          id: problem.documentId,
+          grNumber: problem.documentNumber,
+        });
+        if (receiptPath) navigate(receiptPath);
       } else if (invoices) {
         const invoice = {
           id: problem.documentId,
@@ -119,10 +123,11 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
           supplierId: purchaseOrder.supplierId,
           supplierName: purchaseOrder.supplierName,
         };
-        navigate(invoices.invoicePath(invoice), { relative: 'path' });
+        const invoicePath = invoices.invoicePath(featurePaths, invoice);
+        if (invoicePath) navigate(invoicePath);
       }
     },
-    [navigate, pathname, invoices, purchaseOrder.supplierId, purchaseOrder.supplierName],
+    [navigate, featurePaths, invoices, purchaseOrder.supplierId, purchaseOrder.supplierName],
   );
 
   const columns = useMemo<ColumnDef<PurchaseOrderItemData>[]>(
@@ -235,6 +240,12 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
         id: 'price',
         header: 'Price',
         columns: [
+          {
+            accessorKey: 'mrp',
+            header: 'MRP',
+            size: 110,
+            cell: ({ row }) => <CurrencyCell value={row.original.mrp} />,
+          },
           {
             accessorKey: 'unitPrice',
             header: 'Unit',

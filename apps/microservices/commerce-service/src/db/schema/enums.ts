@@ -414,6 +414,7 @@ export const supplierBillingHoldCodeEnum = commerceSchema.enum('supplier_billing
   'RATE_DIFFERS',
   'QTY_NOT_RELEASED',
   'SHORT_EXPIRY',
+  'MRP_DIFFERS',
 ]);
 export type SupplierBillingHoldCode = (typeof supplierBillingHoldCodeEnum.enumValues)[number];
 export const SupplierBillingHoldCodeValues = {
@@ -424,6 +425,7 @@ export const SupplierBillingHoldCodeValues = {
   RATE_DIFFERS: 'RATE_DIFFERS',
   QTY_NOT_RELEASED: 'QTY_NOT_RELEASED',
   SHORT_EXPIRY: 'SHORT_EXPIRY',
+  MRP_DIFFERS: 'MRP_DIFFERS',
 } as const satisfies Record<SupplierBillingHoldCode, SupplierBillingHoldCode>;
 
 export const supplierBillingHoldStatusEnum = commerceSchema.enum('supplier_billing_hold_status', [

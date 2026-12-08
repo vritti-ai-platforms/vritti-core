@@ -60,6 +60,7 @@ export function useBuyingTermsSections(form: BuyingTermsForm, current?: Supplier
           label="Default Currency"
           includeCodes={currencyCodes ?? []}
           disabled={!currencyCodes?.length}
+          selectFirst
           description="Purchase orders and quotations start in it; amounts below are in it"
         />
         <PaymentTermSelector

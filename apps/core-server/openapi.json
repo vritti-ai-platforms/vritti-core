@@ -33637,7 +33637,7 @@
     },
     "/commerce-api/le/purchase-orders/{id}/items/defaults": {
       "get": {
-        "description": "Returns the supplier's unit for the item at the purchase order's site (unless one is given), the price in force there for the supplier's item in that unit with its scheme, and the delivery its lead time gives; each empty where the supplier has nothing set up.",
+        "description": "Returns the supplier's unit for the item at the purchase order's site (unless one is given), the item's current MRP in that unit (unless one is given), the price in force there for the supplier's item in that unit and MRP with its scheme, and the delivery its lead time gives; each empty where the supplier has nothing set up.",
         "operationId": "LePurchaseOrdersGatewayController_findItemDefaults",
         "parameters": [
           {
@@ -33663,6 +33663,15 @@
             "required": false,
             "in": "query",
             "description": "The unit the line orders in; the supplier's unit at the site when omitted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mrpId",
+            "required": false,
+            "in": "query",
+            "description": "The MRP to price the line for; the item's current one in the unit when omitted",
             "schema": {
               "type": "string"
             }
@@ -40000,6 +40009,88 @@
         "summary": "Count a payment term's rules",
         "tags": [
           "Commerce - Payment Terms"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/settings/{purchasingOrganizationId}": {
+      "patch": {
+        "description": "Sets what the organization lets one of its purchasing organizations add to its records, document by document: supplier items from its quotations and from its sent purchase orders, and new MRPs from its quotations.",
+        "operationId": "OrgSupplierSettingsGatewayController_update",
+        "parameters": [
+          {
+            "name": "purchasingOrganizationId",
+            "required": true,
+            "in": "path",
+            "description": "Purchasing organization ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePurchasingOrgSupplierSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchasing organization not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a purchasing organization's supplier rules",
+        "tags": [
+          "Commerce - Org Supplier Settings"
+        ]
+      }
+    },
+    "/commerce-api/org/suppliers/settings": {
+      "get": {
+        "description": "Returns every purchasing organization of the organization with what its quotations and purchase orders may add to the organization's records; one the organization set nothing for may add everything.",
+        "operationId": "OrgSupplierSettingsGatewayController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchasingOrgSupplierSettingsRowResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the purchasing organizations' supplier rules",
+        "tags": [
+          "Commerce - Org Supplier Settings"
         ]
       }
     },
@@ -49503,171 +49594,77 @@
     },
     "/commerce-api/select-api/supplier-items": {
       "get": {
-        "description": "Returns paginated supplier item options for select/filter components.",
+        "description": "Returns paginated supplier item options for select/filter components. priced mode (the default) carries the price in force; plain mode lists one supplier's items and units, with no price.",
         "operationId": "SelectApiController_selectSupplierItems",
         "parameters": [
+          {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "The picker mode; priced when none. Each mode takes the inputs of its own DTO: priced → PricedSupplierItemsSelectQueryDto, plain → SupplierItemsSelectQueryDto.",
+            "schema": {
+              "enum": [
+                "priced",
+                "plain"
+              ],
+              "type": "string"
+            }
+          },
           {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Search term to filter by name",
-            "schema": {
-              "example": "united",
-              "type": "string"
-            }
+            "schema": {}
           },
           {
             "name": "limit",
             "required": false,
             "in": "query",
             "description": "Maximum number of results",
-            "schema": {
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "withTotalCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
+            "schema": {}
           },
           {
             "name": "offset",
             "required": false,
             "in": "query",
             "description": "Number of results to skip",
-            "schema": {
-              "default": 0,
-              "example": 0,
-              "type": "number"
-            }
+            "schema": {}
           },
           {
             "name": "values",
             "required": false,
             "in": "query",
             "description": "Comma-separated IDs to fetch specific options",
-            "schema": {
-              "example": "1,2,3",
-              "type": "string"
-            }
+            "schema": {}
           },
           {
             "name": "excludeIds",
             "required": false,
             "in": "query",
             "description": "Comma-separated IDs to exclude",
-            "schema": {
-              "example": "5,10",
-              "type": "string"
-            }
-          },
-          {
-            "name": "valueKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option value; the select's default when left out",
-            "schema": {
-              "example": "id",
-              "type": "string"
-            }
-          },
-          {
-            "name": "labelKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option label; the select's default when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "descriptionKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the source the select allows for the option description",
-            "schema": {
-              "example": "description",
-              "type": "string"
-            }
-          },
-          {
-            "name": "additionalKeys",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated keys of the additionals the select allows",
-            "schema": {
-              "example": "locationName,availableQuantity",
-              "type": "string"
-            }
-          },
-          {
-            "name": "groupIdKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of the grouping the select allows",
-            "schema": {
-              "example": "regionId",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderByKey",
-            "required": false,
-            "in": "query",
-            "description": "Key of a sort the select allows; the select's default sort when left out",
-            "schema": {
-              "example": "name",
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderDirection",
-            "required": false,
-            "in": "query",
-            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
-            "schema": {
-              "example": "asc",
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
+            "schema": {}
           },
           {
             "name": "supplierId",
             "required": false,
             "in": "query",
-            "description": "Filter to a specific supplier",
-            "schema": {
-              "type": "string"
-            }
+            "description": "Filter to a specific supplier; required in plain mode",
+            "schema": {}
           },
           {
             "name": "purchaseOrderId",
             "required": false,
             "in": "query",
             "description": "Items orderable on this purchase order: set up at its site, priced as of its order date, and not already on it",
-            "schema": {
-              "type": "string"
-            }
+            "schema": {}
           },
           {
             "name": "excludeOnGoodsReceiptId",
             "required": false,
             "in": "query",
             "description": "Exclude supplier items whose (inventoryItemId, uomId) is already on this goods receipt",
-            "schema": {
-              "type": "string"
-            }
+            "schema": {}
           }
         ],
         "responses": {
@@ -52429,7 +52426,7 @@
     },
     "/commerce-api/po/suppliers/{id}/items/{itemId}/prices": {
       "post": {
-        "description": "Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.",
+        "description": "Adds a validity-dated price of the purchasing organization: without a site every site of it pays it, with one of its sites only that site does, ahead of the price for all sites (SAP's plant-specific info record). The open price of the same level is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.",
         "operationId": "PoSupplierPricesGatewayController_createPrice",
         "parameters": [
           {
@@ -52466,7 +52463,7 @@
             "description": "Price added; data holds the new price row."
           },
           "400": {
-            "description": "Validation failed, the supplier is not enrolled in the purchasing organization, the currency is not an order currency, or a price already starts on or after the date."
+            "description": "Validation failed, the site is not one of the purchasing organization, the supplier is not enrolled in it, the currency is not an order currency, or a price of the same level already starts on or after the date."
           },
           "404": {
             "description": "Supplier item not found."
@@ -52617,7 +52614,7 @@
     },
     "/commerce-api/po/suppliers/{id}/items/{itemId}/prices/table": {
       "get": {
-        "description": "Returns one page of the supplier item's prices in the purchasing organization by the user's saved table state.",
+        "description": "Returns one page of the supplier item's prices in the purchasing organization — those for all sites and each site's own, named by its site — by the user's saved table state.",
         "operationId": "PoSupplierPricesGatewayController_getPricesTable",
         "parameters": [
           {
@@ -52667,7 +52664,7 @@
     },
     "/commerce-api/po/suppliers/{id}/items/{itemId}/price-history": {
       "get": {
-        "description": "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period, with the price in force, the one it replaced and the next scheduled.",
+        "description": "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period — the prices for all sites, or what the context's site pays (its own prices, and those for all sites on the days its own leave uncovered) — with the price in force, the one it replaced and the next scheduled.",
         "operationId": "PoSupplierPricesGatewayController_getPriceHistory",
         "parameters": [
           {
@@ -52712,596 +52709,6 @@
         "summary": "Get a supplier item's price history",
         "tags": [
           "Commerce - Purchasing Org Supplier Prices"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations": {
-      "post": {
-        "description": "Records a draft quotation of the purchasing organization, in one of the currencies it orders from the supplier in (its order currency when none is given).",
-        "operationId": "PoSupplierQuotationsGatewayController_create",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSupplierQuotationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Quotation recorded as a draft."
-          },
-          "400": {
-            "description": "Validation failed, the supplier is not enrolled in the purchasing organization, or the currency is not one of its order currencies."
-          },
-          "409": {
-            "description": "The supplier already has a quotation by this number here."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Record a supplier quotation",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/{quotationId}/items": {
-      "post": {
-        "description": "Adds a line to a draft quotation, recording its MRP among the item's when new.",
-        "operationId": "PoSupplierQuotationsGatewayController_addItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddSupplierQuotationItemDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The quotation is posted, or the unit or an amount is not allowed."
-          },
-          "409": {
-            "description": "The item is already on the quotation in this unit."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add a quotation line",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/{quotationId}": {
-      "patch": {
-        "description": "The validity changes only while the quotation is a draft, the currency only while it also has no lines.",
-        "operationId": "PoSupplierQuotationsGatewayController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateSupplierQuotationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The quotation is posted or has lines, or the currency is not an order currency."
-          },
-          "404": {
-            "description": "Quotation not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a quotation's header",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      },
-      "get": {
-        "description": "Returns a quotation of the purchasing organization with its lines.",
-        "operationId": "PoSupplierQuotationsGatewayController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierQuotationDetailResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Quotation not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a supplier quotation",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      },
-      "delete": {
-        "description": "Deletes the quotation, removing every posting first with its prices, which restores the prices they replaced.",
-        "operationId": "PoSupplierQuotationsGatewayController_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Quotation not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete a supplier quotation",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/{quotationId}/items/{itemId}": {
-      "patch": {
-        "description": "Changes a line of a draft quotation.",
-        "operationId": "PoSupplierQuotationsGatewayController_updateItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Quotation line ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupplierQuotationItemFieldsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The quotation is posted, or an amount is not allowed."
-          },
-          "404": {
-            "description": "Quotation line not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a quotation line",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      },
-      "delete": {
-        "description": "Removes a line from a draft quotation.",
-        "operationId": "PoSupplierQuotationsGatewayController_removeItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Quotation line ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The quotation is posted."
-          },
-          "404": {
-            "description": "Quotation line not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove a quotation line",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/{quotationId}/postings": {
-      "post": {
-        "description": "Posts the quotation as the purchasing organization's prices: every line becomes its price from the quotation's start date, the supplier item created where missing.",
-        "operationId": "PoSupplierQuotationsGatewayController_post",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The quotation has no lines, or a price already starts on or after its start date."
-          },
-          "409": {
-            "description": "The quotation is already posted."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Post a quotation",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      },
-      "delete": {
-        "description": "Removes the quotation's posting as the purchasing organization's prices, as though it was never posted: its prices go and the ones they replaced return.",
-        "operationId": "PoSupplierQuotationsGatewayController_removePosting",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The quotation is not posted."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove a quotation's posting",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/table": {
-      "get": {
-        "description": "Returns one page of the supplier's quotations of the purchasing organization by the user's saved table state.",
-        "operationId": "PoSupplierQuotationsGatewayController_getTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierQuotationTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a supplier's quotations",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
-        ]
-      }
-    },
-    "/commerce-api/po/suppliers/{id}/quotations/{quotationId}/counts": {
-      "get": {
-        "description": "One count per list tab of the quotation's page, so each tab can show how many rows it lists.",
-        "operationId": "PoSupplierQuotationsGatewayController_findCounts",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "quotationId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier quotation ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierQuotationCountsResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Quotation not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Count a quotation's lines and postings",
-        "tags": [
-          "Commerce - Purchasing Org Supplier Quotations"
         ]
       }
     },
@@ -53693,6 +53100,44 @@
         "summary": "List a supplier item's sites",
         "tags": [
           "Commerce - Purchasing Org Supplier Site Items"
+        ]
+      }
+    },
+    "/commerce-api/po/suppliers/{id}/quotations/table": {
+      "get": {
+        "description": "Returns one page of the supplier's quotations to the purchasing organization, newest first unless the user's saved table state sorts them.",
+        "operationId": "PoSupplierQuotationsGatewayController_getTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Supplier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuotationTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a supplier's quotations",
+        "tags": [
+          "Commerce - Purchasing Org Supplier Quotations"
         ]
       }
     },
@@ -57329,6 +56774,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "mrpId",
+            "required": false,
+            "in": "query",
+            "description": "The MRP to price the line for; the item's current one in the unit when omitted",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -57529,6 +56983,502 @@
         "summary": "List the inventory items on a purchase order",
         "tags": [
           "Commerce - Purchasing Org Purchase Orders"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations": {
+      "post": {
+        "description": "Records a supplier's quotation as a draft of the purchasing organization, in one of the currencies it orders from the supplier in (its order currency when none is given).",
+        "operationId": "PoQuotationsGatewayController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupplierQuotationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Quotation recorded as a draft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSupplierQuotationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, the supplier is not enrolled in the purchasing organization, or the currency is not one of its order currencies."
+          },
+          "409": {
+            "description": "The supplier already has a quotation by this number here."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a quotation",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}/items": {
+      "post": {
+        "description": "Adds a line to a draft quotation, recording its MRP among the item's when new.",
+        "operationId": "PoQuotationsGatewayController_addItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSupplierQuotationItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quotation is posted, or the unit or an amount is not allowed."
+          },
+          "409": {
+            "description": "The item is already on the quotation in this unit."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a quotation line",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}": {
+      "patch": {
+        "description": "The validity changes only while the quotation is a draft, the currency only while it also has no lines.",
+        "operationId": "PoQuotationsGatewayController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupplierQuotationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quotation is posted or has lines, or the currency is not an order currency."
+          },
+          "404": {
+            "description": "Quotation not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a quotation's header",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      },
+      "get": {
+        "description": "Returns a quotation of the purchasing organization with its supplier, purchase and lines.",
+        "operationId": "PoQuotationsGatewayController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuotationDetailResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Quotation not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a quotation",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the quotation, removing its posting first with its prices, which restores the prices they replaced.",
+        "operationId": "PoQuotationsGatewayController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Quotation not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a quotation",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}/items/{itemId}": {
+      "patch": {
+        "description": "Changes a line of a draft quotation.",
+        "operationId": "PoQuotationsGatewayController_updateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Quotation line ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierQuotationItemFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quotation is posted, or an amount is not allowed."
+          },
+          "404": {
+            "description": "Quotation line not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a quotation line",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      },
+      "delete": {
+        "description": "Removes a line from a draft quotation.",
+        "operationId": "PoQuotationsGatewayController_removeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Quotation line ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quotation is posted."
+          },
+          "404": {
+            "description": "Quotation line not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a quotation line",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}/postings": {
+      "post": {
+        "description": "Posts the quotation as the purchasing organization's prices for all its sites: every line becomes its price from the quotation's start date, the supplier item created where missing.",
+        "operationId": "PoQuotationsGatewayController_post",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quotation has no lines, or a price already starts on or after its start date."
+          },
+          "409": {
+            "description": "The quotation is already posted."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Post a quotation",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      },
+      "delete": {
+        "description": "Removes the quotation's posting as the purchasing organization's prices, as though it was never posted: its prices go and the ones they replaced return.",
+        "operationId": "PoQuotationsGatewayController_removePosting",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The quotation is not posted."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a quotation's posting",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/table": {
+      "get": {
+        "description": "Returns one page of the purchasing organization's quotations from every supplier by the user's saved table state, filterable by supplier, purchase and status.",
+        "operationId": "PoQuotationsGatewayController_getTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuotationTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List quotations",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}/counts": {
+      "get": {
+        "description": "One count per list tab of the quotation's page, so each tab can show how many rows it lists.",
+        "operationId": "PoQuotationsGatewayController_findCounts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuotationCountsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Quotation not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count a quotation's lines",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
         ]
       }
     },
@@ -71112,7 +71062,8 @@
             "enum": [
               "OVER_RECEIVED",
               "SHORT_EXPIRY",
-              "REJECTED"
+              "REJECTED",
+              "MRP_DIFFERS"
             ]
           },
           "detail": {
@@ -71216,6 +71167,16 @@
           },
           "poUnitPrice": {
             "description": "Unit price agreed on the PO line, in the PO currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "orderedMrp": {
+            "description": "The MRP the PO line ordered the item at, per primary unit like a lot's MRP; null when it named none",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -75113,6 +75074,10 @@
             "type": "boolean",
             "description": "True when the user is one of the supplier's enrollment approvers at the site"
           },
+          "canAddItemMrps": {
+            "type": "boolean",
+            "description": "Whether its lines may name a new MRP instead of one of the item's"
+          },
           "sendRequestedByName": {
             "type": "string",
             "description": "Name of the user who last asked to send the order",
@@ -75157,7 +75122,8 @@
           "updatedAt",
           "approvalThreshold",
           "canApprove",
-          "canReject"
+          "canReject",
+          "canAddItemMrps"
         ]
       },
       "PurchaseOrderResponseDto": {
@@ -75591,6 +75557,20 @@
           "orderUomSymbol": {
             "type": "string",
             "description": "Symbol of the unit the line is ordered in"
+          },
+          "mrpId": {
+            "type": "string",
+            "description": "The MRP printed on what the line orders",
+            "nullable": true
+          },
+          "mrp": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           },
           "uomQty": {
             "type": "number",
@@ -76152,7 +76132,7 @@
           },
           "code": {
             "type": "string",
-            "description": "OVER_RECEIVED, SHORT_EXPIRY or REJECTED on a goods receipt; the hold code of an open hold on a supplier invoice",
+            "description": "OVER_RECEIVED, SHORT_EXPIRY, REJECTED or MRP_DIFFERS on a goods receipt; the hold code of an open hold on a supplier invoice",
             "example": "OVER_RECEIVED"
           },
           "detail": {
@@ -76770,7 +76750,8 @@
               "RATE_DIFFERS",
               "SHORT_EXPIRY",
               "QTY_NOT_RECEIVED",
-              "QTY_NOT_RELEASED"
+              "QTY_NOT_RELEASED",
+              "MRP_DIFFERS"
             ]
           },
           "detail": {
@@ -79034,6 +79015,19 @@
             "description": "Ordered uomQty",
             "example": 100
           },
+          "mrpId": {
+            "type": "string",
+            "description": "One of the item's MRPs in the unit and the PO's currency; the current one when omitted, none when null",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "A new MRP in the PO's currency, recorded on the item when the purchasing organization may; instead of mrpId",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "unitPrice": {
             "description": "Unit price in the PO currency, or in another of the supplier's currencies to be converted at the PO's rate for it",
             "allOf": [
@@ -79095,6 +79089,19 @@
             "type": "number",
             "description": "Ordered uomQty",
             "example": 100
+          },
+          "mrpId": {
+            "type": "string",
+            "description": "One of the item's MRPs in the unit and the PO's currency; none when null",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "A new MRP in the PO's currency, recorded on the item when the purchasing organization may; instead of mrpId",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           },
           "unitPrice": {
             "description": "Unit price in the PO currency, or in the supplier item's own currency to be converted at the PO's rate for it",
@@ -79463,6 +79470,10 @@
             "type": "boolean",
             "description": "True when the user is one of the supplier's enrollment approvers at the site"
           },
+          "canAddItemMrps": {
+            "type": "boolean",
+            "description": "Whether its lines may name a new MRP instead of one of the item's"
+          },
           "sendRequestedByName": {
             "type": "string",
             "description": "Name of the user who last asked to send the order",
@@ -79516,6 +79527,7 @@
           "approvalThreshold",
           "canApprove",
           "canReject",
+          "canAddItemMrps",
           "siteName",
           "siteCode"
         ]
@@ -79793,6 +79805,21 @@
             "description": "The supplier's unit for the item at the site, else the one asked for; null when the supplier has none",
             "nullable": true
           },
+          "mrpId": {
+            "type": "string",
+            "description": "The item's current MRP in that unit and the PO's currency, else the one asked for; null when it has none",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "The amount of that MRP",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "supplierItemCode": {
             "type": "string",
             "description": "The supplier's own code for the item in that unit",
@@ -79804,7 +79831,7 @@
             "nullable": true
           },
           "unitPrice": {
-            "description": "The price in force at the site for the supplier's item in that unit",
+            "description": "The price in force at the site for the supplier's item in that unit and MRP",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -83065,6 +83092,80 @@
         },
         "required": [
           "ruleCount"
+        ]
+      },
+      "UpdatePurchasingOrgSupplierSettingsDto": {
+        "type": "object",
+        "properties": {
+          "quotationsAddSupplierItems": {
+            "type": "boolean",
+            "description": "Whether posting the purchasing organization's quotations may add items to the organization's suppliers",
+            "example": false
+          },
+          "purchaseOrdersAddSupplierItems": {
+            "type": "boolean",
+            "description": "Whether the purchasing organization's sent purchase orders may add items to the organization's suppliers (with a site's Update supplier items from orders on)",
+            "example": false
+          },
+          "quotationsAddMrps": {
+            "type": "boolean",
+            "description": "Whether the purchasing organization's quotation lines may record new MRPs on the organization's items, or only pick existing ones",
+            "example": false
+          },
+          "purchaseOrdersAddMrps": {
+            "type": "boolean",
+            "description": "Whether the purchasing organization's purchase order lines may record new MRPs on the organization's items, or only pick existing ones",
+            "example": false
+          }
+        }
+      },
+      "PurchasingOrgSupplierSettingsRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "Purchasing organization ID"
+          },
+          "quotationsAddSupplierItems": {
+            "type": "boolean",
+            "description": "Whether posting its quotations may add items to the organization's suppliers; true when unset"
+          },
+          "purchaseOrdersAddSupplierItems": {
+            "type": "boolean",
+            "description": "Whether its sent purchase orders may add items to the organization's suppliers; true when unset"
+          },
+          "quotationsAddMrps": {
+            "type": "boolean",
+            "description": "Whether its quotation lines may record new MRPs on the organization's items, or only pick existing ones; true when unset"
+          },
+          "purchaseOrdersAddMrps": {
+            "type": "boolean",
+            "description": "Whether its purchase order lines may record new MRPs on the organization's items, or only pick existing ones; true when unset"
+          },
+          "purchasingOrganizationName": {
+            "type": "string",
+            "description": "Purchasing organization name",
+            "example": "PVS Central Purchasing"
+          },
+          "purchasingOrganizationCode": {
+            "type": "string",
+            "description": "Purchasing organization code",
+            "example": "pvs-central"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the purchasing organization is active"
+          }
+        },
+        "required": [
+          "purchasingOrganizationId",
+          "quotationsAddSupplierItems",
+          "purchaseOrdersAddSupplierItems",
+          "quotationsAddMrps",
+          "purchaseOrdersAddMrps",
+          "purchasingOrganizationName",
+          "purchasingOrganizationCode",
+          "isActive"
         ]
       },
       "CreateSupplierDto": {
@@ -87313,6 +87414,193 @@
           "supplierId"
         ]
       },
+      "PricedSupplierItemsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "priced"
+            ]
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Restrict options to items linked to this supplier"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "description": "Items orderable on this purchase order: set up at its site, priced as of its order date, not already on it"
+          },
+          "excludeOnGoodsReceiptId": {
+            "type": "string",
+            "description": "Exclude items already on this goods receipt"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "SupplierItemsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plain"
+            ]
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier whose items are listed"
+          }
+        },
+        "required": [
+          "mode",
+          "supplierId"
+        ]
+      },
       "SuppliersSelectQueryDto": {
         "type": "object",
         "properties": {
@@ -88471,6 +88759,11 @@
       "AddSupplierItemPriceDto": {
         "type": "object",
         "properties": {
+          "siteId": {
+            "type": "object",
+            "description": "Site of the purchasing organization the price is for; omitted, it is the price every site of it pays",
+            "nullable": true
+          },
           "unitPrice": {
             "description": "Unit price for this validity window",
             "allOf": [
@@ -88486,11 +88779,6 @@
           "schemeFreeQty": {
             "type": "number",
             "description": "Free-goods scheme free qty (e.g. 1 in \"9+1\")."
-          },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the quoted price includes tax",
-            "default": false
           },
           "validFrom": {
             "type": "string",
@@ -88537,11 +88825,6 @@
             "type": "object",
             "description": "Free-goods scheme free qty (e.g. 1 in \"9+1\")."
           },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the quoted price includes tax",
-            "default": false
-          },
           "validTo": {
             "type": "object",
             "description": "Date the price expires (ISO date); null re-opens the window",
@@ -88554,7 +88837,7 @@
           }
         }
       },
-      "SupplierItemPriceResponseDto": {
+      "SupplierItemPriceRowResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -88568,6 +88851,11 @@
           "purchasingOrganizationId": {
             "type": "string",
             "description": "Purchasing organization the price belongs to"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Site the price is for, overriding the purchasing organization's there; null = every site of it",
+            "nullable": true
           },
           "unitPrice": {
             "description": "Unit price for this validity window",
@@ -88587,10 +88875,6 @@
             "description": "Free-goods scheme free qty",
             "nullable": true
           },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the quoted price includes tax"
-          },
           "validFrom": {
             "type": "string",
             "description": "Date the price becomes valid (ISO date)"
@@ -88605,7 +88889,8 @@
             "description": "How the price was captured",
             "enum": [
               "QUOTATION",
-              "MANUAL"
+              "MANUAL",
+              "PURCHASE_ORDER"
             ]
           },
           "quotationId": {
@@ -88636,6 +88921,16 @@
           "createdAt": {
             "type": "string",
             "description": "ISO timestamp of creation"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Name of the site the price is for; null for every site",
+            "nullable": true
+          },
+          "siteCode": {
+            "type": "string",
+            "description": "Code of the site the price is for; null for every site",
+            "nullable": true
           }
         },
         "required": [
@@ -88643,7 +88938,6 @@
           "supplierItemId",
           "purchasingOrganizationId",
           "unitPrice",
-          "taxInclusive",
           "validFrom",
           "source",
           "createdAt"
@@ -88655,7 +88949,7 @@
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierItemPriceResponseDto"
+              "$ref": "#/components/schemas/SupplierItemPriceRowResponseDto"
             }
           },
           "count": {
@@ -88771,505 +89065,6 @@
             ]
           }
         }
-      },
-      "CreateSupplierQuotationDto": {
-        "type": "object",
-        "properties": {
-          "quotationNumber": {
-            "type": "string",
-            "description": "The supplier's quotation reference",
-            "example": "SBD-Q-0411"
-          },
-          "quotationDate": {
-            "type": "string",
-            "description": "Date on the quotation",
-            "example": "2026-11-01"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "One of the currencies the purchasing organization orders from the supplier in, every line priced in it; its order currency when omitted",
-            "example": "USD"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the quoted prices apply where it is posted",
-            "example": "2026-11-01"
-          },
-          "validTo": {
-            "type": "object",
-            "description": "Last day the quoted prices apply; open-ended when empty",
-            "nullable": true
-          },
-          "note": {
-            "type": "object",
-            "description": "Internal note",
-            "nullable": true
-          }
-        },
-        "required": [
-          "quotationNumber",
-          "quotationDate",
-          "validFrom"
-        ]
-      },
-      "AddSupplierQuotationItemDto": {
-        "type": "object",
-        "properties": {
-          "supplierItemCode": {
-            "type": "object",
-            "description": "Supplier's code for the item; used when posting creates the supplier item",
-            "nullable": true
-          },
-          "unitPrice": {
-            "description": "Quoted price in the supplier item's unit and currency",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "mrp": {
-            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "schemeBuyQty": {
-            "type": "object",
-            "description": "Scheme: quantity bought for the free quantity",
-            "example": 10,
-            "nullable": true
-          },
-          "schemeFreeQty": {
-            "type": "object",
-            "description": "Scheme: free quantity per bought block",
-            "example": 1,
-            "nullable": true
-          },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the price includes tax",
-            "default": false
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item quoted"
-          },
-          "uomId": {
-            "type": "string",
-            "description": "Unit the price is for; must be one the item can be bought in"
-          }
-        },
-        "required": [
-          "unitPrice",
-          "inventoryItemId",
-          "uomId"
-        ]
-      },
-      "UpdateSupplierQuotationDto": {
-        "type": "object",
-        "properties": {
-          "quotationNumber": {
-            "type": "string",
-            "description": "The supplier's quotation reference"
-          },
-          "quotationDate": {
-            "type": "string",
-            "description": "Date on the quotation"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "One of the currencies the purchasing organization orders from the supplier in; only while the quotation is a draft without lines",
-            "example": "USD"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the quoted prices apply; only while the quotation is a draft"
-          },
-          "validTo": {
-            "type": "object",
-            "description": "Last day the quoted prices apply; only while the quotation is a draft",
-            "nullable": true
-          },
-          "note": {
-            "type": "object",
-            "description": "Internal note",
-            "nullable": true
-          }
-        }
-      },
-      "SupplierQuotationItemFieldsDto": {
-        "type": "object",
-        "properties": {
-          "supplierItemCode": {
-            "type": "object",
-            "description": "Supplier's code for the item; used when posting creates the supplier item",
-            "nullable": true
-          },
-          "unitPrice": {
-            "description": "Quoted price in the supplier item's unit and currency",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "mrp": {
-            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "schemeBuyQty": {
-            "type": "object",
-            "description": "Scheme: quantity bought for the free quantity",
-            "example": 10,
-            "nullable": true
-          },
-          "schemeFreeQty": {
-            "type": "object",
-            "description": "Scheme: free quantity per bought block",
-            "example": 1,
-            "nullable": true
-          },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the price includes tax",
-            "default": false
-          }
-        },
-        "required": [
-          "unitPrice"
-        ]
-      },
-      "SupplierQuotationItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Line ID"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item ID"
-          },
-          "uomId": {
-            "type": "string",
-            "description": "Unit the price is for"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "description": "Inventory item name"
-          },
-          "supplierItemCode": {
-            "type": "string",
-            "description": "Supplier's code for the item",
-            "nullable": true
-          },
-          "uomSymbol": {
-            "type": "string",
-            "description": "Unit symbol"
-          },
-          "unitPrice": {
-            "description": "Quoted price",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "mrpId": {
-            "type": "string",
-            "description": "MRP ID",
-            "nullable": true
-          },
-          "mrp": {
-            "description": "MRP amount",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "schemeBuyQty": {
-            "type": "number",
-            "description": "Scheme bought quantity",
-            "nullable": true
-          },
-          "schemeFreeQty": {
-            "type": "number",
-            "description": "Scheme free quantity",
-            "nullable": true
-          },
-          "taxInclusive": {
-            "type": "boolean",
-            "description": "Whether the price includes tax"
-          }
-        },
-        "required": [
-          "id",
-          "inventoryItemId",
-          "uomId",
-          "inventoryItemName",
-          "uomSymbol",
-          "unitPrice",
-          "taxInclusive"
-        ]
-      },
-      "SupplierQuotationDetailResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Quotation ID"
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "Supplier ID"
-          },
-          "purchasingOrganizationId": {
-            "type": "string",
-            "description": "Purchasing organization that owns it"
-          },
-          "purchasingOrganizationName": {
-            "type": "string",
-            "description": "Name of the purchasing organization that owns it",
-            "example": "PVS Purchasing"
-          },
-          "quotationNumber": {
-            "type": "string",
-            "description": "The supplier's quotation reference",
-            "example": "SBD-Q-0411"
-          },
-          "quotationDate": {
-            "type": "string",
-            "description": "Date on the quotation"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "Currency every line is priced in (ISO 4217)",
-            "example": "USD"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the quoted prices apply"
-          },
-          "validTo": {
-            "type": "string",
-            "description": "Last day the quoted prices apply",
-            "nullable": true
-          },
-          "note": {
-            "type": "string",
-            "description": "Internal note",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "description": "Draft until posted; lines and validity are fixed once posted",
-            "enum": [
-              "DRAFT",
-              "POSTED"
-            ]
-          },
-          "itemCount": {
-            "type": "number",
-            "description": "Number of quoted lines"
-          },
-          "postedAt": {
-            "type": "string",
-            "description": "ISO timestamp it was posted; null while a draft",
-            "nullable": true
-          },
-          "postedBy": {
-            "type": "string",
-            "description": "User who posted it",
-            "nullable": true
-          },
-          "canWrite": {
-            "type": "boolean",
-            "description": "Whether the caller's workspace can change it: only its purchasing organization's"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
-          },
-          "updatedAt": {
-            "type": "string",
-            "description": "ISO timestamp of last update"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplierQuotationItemResponseDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "supplierId",
-          "purchasingOrganizationId",
-          "purchasingOrganizationName",
-          "quotationNumber",
-          "quotationDate",
-          "currencyCode",
-          "validFrom",
-          "status",
-          "itemCount",
-          "canWrite",
-          "createdAt",
-          "updatedAt",
-          "items"
-        ]
-      },
-      "SupplierQuotationResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Quotation ID"
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "Supplier ID"
-          },
-          "purchasingOrganizationId": {
-            "type": "string",
-            "description": "Purchasing organization that owns it"
-          },
-          "purchasingOrganizationName": {
-            "type": "string",
-            "description": "Name of the purchasing organization that owns it",
-            "example": "PVS Purchasing"
-          },
-          "quotationNumber": {
-            "type": "string",
-            "description": "The supplier's quotation reference",
-            "example": "SBD-Q-0411"
-          },
-          "quotationDate": {
-            "type": "string",
-            "description": "Date on the quotation"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "Currency every line is priced in (ISO 4217)",
-            "example": "USD"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the quoted prices apply"
-          },
-          "validTo": {
-            "type": "string",
-            "description": "Last day the quoted prices apply",
-            "nullable": true
-          },
-          "note": {
-            "type": "string",
-            "description": "Internal note",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "description": "Draft until posted; lines and validity are fixed once posted",
-            "enum": [
-              "DRAFT",
-              "POSTED"
-            ]
-          },
-          "itemCount": {
-            "type": "number",
-            "description": "Number of quoted lines"
-          },
-          "postedAt": {
-            "type": "string",
-            "description": "ISO timestamp it was posted; null while a draft",
-            "nullable": true
-          },
-          "postedBy": {
-            "type": "string",
-            "description": "User who posted it",
-            "nullable": true
-          },
-          "canWrite": {
-            "type": "boolean",
-            "description": "Whether the caller's workspace can change it: only its purchasing organization's"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
-          },
-          "updatedAt": {
-            "type": "string",
-            "description": "ISO timestamp of last update"
-          }
-        },
-        "required": [
-          "id",
-          "supplierId",
-          "purchasingOrganizationId",
-          "purchasingOrganizationName",
-          "quotationNumber",
-          "quotationDate",
-          "currencyCode",
-          "validFrom",
-          "status",
-          "itemCount",
-          "canWrite",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "SupplierQuotationTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplierQuotationResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "SupplierQuotationCountsResponseDto": {
-        "type": "object",
-        "properties": {
-          "itemCount": {
-            "type": "number",
-            "description": "The quotation's lines",
-            "example": 6
-          }
-        },
-        "required": [
-          "itemCount"
-        ]
       },
       "AddPurchasingOrgSupplierSiteItemDto": {
         "type": "object",
@@ -89500,6 +89295,133 @@
         "required": [
           "supplierItemId",
           "defaultLeadTimeDays"
+        ]
+      },
+      "SupplierQuotationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Quotation ID"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Supplier ID"
+          },
+          "supplierName": {
+            "type": "string",
+            "description": "Name of the supplier that quoted",
+            "example": "Sun Bright Distributors"
+          },
+          "purchaseId": {
+            "type": "string",
+            "description": "Purchase that requested it",
+            "nullable": true
+          },
+          "purchaseNumber": {
+            "type": "string",
+            "description": "Number of the purchase that requested it",
+            "nullable": true,
+            "example": "PUR-202611-0042"
+          },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "Purchasing organization that owns it"
+          },
+          "quotationNumber": {
+            "type": "string",
+            "description": "The supplier's quotation reference",
+            "example": "SBD-Q-0411"
+          },
+          "quotationDate": {
+            "type": "string",
+            "description": "Date on the quotation"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "Currency every line is priced in (ISO 4217)",
+            "example": "USD"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day the quoted prices apply"
+          },
+          "validTo": {
+            "type": "string",
+            "description": "Last day the quoted prices apply",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "description": "Internal note",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "Draft until posted; lines and validity are fixed once posted",
+            "enum": [
+              "DRAFT",
+              "POSTED"
+            ]
+          },
+          "postedAt": {
+            "type": "string",
+            "description": "ISO timestamp it was posted; null while a draft",
+            "nullable": true
+          },
+          "postedBy": {
+            "type": "string",
+            "description": "User who posted it",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "supplierId",
+          "supplierName",
+          "purchasingOrganizationId",
+          "quotationNumber",
+          "quotationDate",
+          "currencyCode",
+          "validFrom",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "SupplierQuotationTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierQuotationResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "CreatePurchaseDto": {
@@ -93292,6 +93214,420 @@
           "taxDate",
           "exchangeRate",
           "siteId"
+        ]
+      },
+      "CreateSupplierQuotationDto": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "description": "Supplier that quoted, enrolled in the purchasing organization"
+          },
+          "quotationNumber": {
+            "type": "string",
+            "description": "The supplier's quotation reference",
+            "example": "SBD-Q-0411"
+          },
+          "quotationDate": {
+            "type": "string",
+            "description": "Date on the quotation",
+            "example": "2026-11-01"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "One of the currencies the purchasing organization orders from the supplier in, every line priced in it; its order currency when omitted",
+            "example": "USD"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day the quoted prices apply once posted",
+            "example": "2026-11-01"
+          },
+          "validTo": {
+            "type": "object",
+            "description": "Last day the quoted prices apply; open-ended when empty",
+            "nullable": true
+          },
+          "note": {
+            "type": "object",
+            "description": "Internal note",
+            "nullable": true
+          }
+        },
+        "required": [
+          "supplierId",
+          "quotationNumber",
+          "quotationDate",
+          "validFrom"
+        ]
+      },
+      "CreatedSupplierQuotationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new quotation"
+          },
+          "quotationNumber": {
+            "type": "string",
+            "description": "The supplier's quotation reference",
+            "example": "SBD-Q-0411"
+          }
+        },
+        "required": [
+          "id",
+          "quotationNumber"
+        ]
+      },
+      "AddSupplierQuotationItemDto": {
+        "type": "object",
+        "properties": {
+          "supplierItemCode": {
+            "type": "object",
+            "description": "Supplier's code for the item; used when posting creates the supplier item. Refused while the organization doesn't let the purchasing organization add supplier items; leave it out to keep the line's code",
+            "nullable": true
+          },
+          "unitPrice": {
+            "description": "Quoted price in the supplier item's unit and currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "mrp": {
+            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new. Only while the organization lets the purchasing organization record MRPs; send mrpId instead otherwise",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "mrpId": {
+            "type": "object",
+            "description": "One of the item's MRPs for the line's unit, in the quotation's currency; instead of mrp",
+            "nullable": true
+          },
+          "schemeBuyQty": {
+            "type": "object",
+            "description": "Scheme: quantity bought for the free quantity",
+            "example": 10,
+            "nullable": true
+          },
+          "schemeFreeQty": {
+            "type": "object",
+            "description": "Scheme: free quantity per bought block",
+            "example": 1,
+            "nullable": true
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item quoted"
+          },
+          "uomId": {
+            "type": "string",
+            "description": "Unit the price is for; must be one the item can be bought in"
+          }
+        },
+        "required": [
+          "unitPrice",
+          "inventoryItemId",
+          "uomId"
+        ]
+      },
+      "UpdateSupplierQuotationDto": {
+        "type": "object",
+        "properties": {
+          "quotationNumber": {
+            "type": "string",
+            "description": "The supplier's quotation reference"
+          },
+          "quotationDate": {
+            "type": "string",
+            "description": "Date on the quotation"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "One of the currencies the purchasing organization orders from the supplier in; only while the quotation is a draft without lines",
+            "example": "USD"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day the quoted prices apply; only while the quotation is a draft"
+          },
+          "validTo": {
+            "type": "object",
+            "description": "Last day the quoted prices apply; only while the quotation is a draft",
+            "nullable": true
+          },
+          "note": {
+            "type": "object",
+            "description": "Internal note",
+            "nullable": true
+          }
+        }
+      },
+      "SupplierQuotationItemFieldsDto": {
+        "type": "object",
+        "properties": {
+          "supplierItemCode": {
+            "type": "object",
+            "description": "Supplier's code for the item; used when posting creates the supplier item. Refused while the organization doesn't let the purchasing organization add supplier items; leave it out to keep the line's code",
+            "nullable": true
+          },
+          "unitPrice": {
+            "description": "Quoted price in the supplier item's unit and currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "mrp": {
+            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new. Only while the organization lets the purchasing organization record MRPs; send mrpId instead otherwise",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "mrpId": {
+            "type": "object",
+            "description": "One of the item's MRPs for the line's unit, in the quotation's currency; instead of mrp",
+            "nullable": true
+          },
+          "schemeBuyQty": {
+            "type": "object",
+            "description": "Scheme: quantity bought for the free quantity",
+            "example": 10,
+            "nullable": true
+          },
+          "schemeFreeQty": {
+            "type": "object",
+            "description": "Scheme: free quantity per bought block",
+            "example": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "unitPrice"
+        ]
+      },
+      "SupplierQuotationItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Line ID"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item ID"
+          },
+          "uomId": {
+            "type": "string",
+            "description": "Unit the price is for"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Inventory item name"
+          },
+          "supplierItemCode": {
+            "type": "string",
+            "description": "Supplier's code for the item",
+            "nullable": true
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Unit symbol"
+          },
+          "unitPrice": {
+            "description": "Quoted price",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "mrpId": {
+            "type": "string",
+            "description": "MRP ID",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "MRP amount",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "schemeBuyQty": {
+            "type": "number",
+            "description": "Scheme bought quantity",
+            "nullable": true
+          },
+          "schemeFreeQty": {
+            "type": "number",
+            "description": "Scheme free quantity",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "inventoryItemId",
+          "uomId",
+          "inventoryItemName",
+          "uomSymbol",
+          "unitPrice"
+        ]
+      },
+      "SupplierQuotationDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Quotation ID"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Supplier ID"
+          },
+          "supplierName": {
+            "type": "string",
+            "description": "Name of the supplier that quoted",
+            "example": "Sun Bright Distributors"
+          },
+          "purchaseId": {
+            "type": "string",
+            "description": "Purchase that requested it",
+            "nullable": true
+          },
+          "purchaseNumber": {
+            "type": "string",
+            "description": "Number of the purchase that requested it",
+            "nullable": true,
+            "example": "PUR-202611-0042"
+          },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "Purchasing organization that owns it"
+          },
+          "quotationNumber": {
+            "type": "string",
+            "description": "The supplier's quotation reference",
+            "example": "SBD-Q-0411"
+          },
+          "quotationDate": {
+            "type": "string",
+            "description": "Date on the quotation"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "Currency every line is priced in (ISO 4217)",
+            "example": "USD"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day the quoted prices apply"
+          },
+          "validTo": {
+            "type": "string",
+            "description": "Last day the quoted prices apply",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "description": "Internal note",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "Draft until posted; lines and validity are fixed once posted",
+            "enum": [
+              "DRAFT",
+              "POSTED"
+            ]
+          },
+          "postedAt": {
+            "type": "string",
+            "description": "ISO timestamp it was posted; null while a draft",
+            "nullable": true
+          },
+          "postedBy": {
+            "type": "string",
+            "description": "User who posted it",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierQuotationItemResponseDto"
+            }
+          },
+          "orderCurrencyCodes": {
+            "description": "Currencies the purchasing organization orders from the supplier in, which a draft without lines can switch to; empty once the supplier is no longer enrolled",
+            "example": [
+              "USD",
+              "INR"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canAddSupplierItems": {
+            "type": "boolean",
+            "description": "Whether its lines may quote items the supplier has none for yet (posting adds them), as the organization lets the purchasing organization; otherwise only the supplier's items and units"
+          },
+          "canAddItemMrps": {
+            "type": "boolean",
+            "description": "Whether its lines may record new MRPs (an amount) or only pick one of the item's MRPs, as the organization lets the purchasing organization"
+          }
+        },
+        "required": [
+          "id",
+          "supplierId",
+          "supplierName",
+          "purchasingOrganizationId",
+          "quotationNumber",
+          "quotationDate",
+          "currencyCode",
+          "validFrom",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "items",
+          "orderCurrencyCodes",
+          "canAddSupplierItems",
+          "canAddItemMrps"
+        ]
+      },
+      "SupplierQuotationCountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "itemCount": {
+            "type": "number",
+            "description": "The quotation's lines",
+            "example": 6
+          }
+        },
+        "required": [
+          "itemCount"
         ]
       },
       "SmsOtpResponseDto": {

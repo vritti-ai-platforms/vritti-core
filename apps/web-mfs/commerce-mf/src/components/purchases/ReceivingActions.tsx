@@ -1,12 +1,12 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { FileText, ReceiptText, Truck } from 'lucide-react';
 import type React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { workspaceBase } from '@/utils/workspace';
+import { useNavigate } from 'react-router-dom';
+import { newDirectReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from './bindings';
-import { newDirectReceiptPath } from './documentPaths';
 import { CreatePurchaseSupplierBillingDialog } from './forms/CreatePurchaseSupplierBillingDialog';
 import { receiveWithInvoiceSearch } from './receive-with-invoices/receiveWithInvoiceSearch';
 
@@ -19,7 +19,8 @@ interface ReceivingActionsProps {
 export const ReceivingActions: React.FC<ReceivingActionsProps> = ({ binding }) => {
   const { permissions } = binding;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
+  const directReceiptPath = newDirectReceiptPath(featurePaths, {});
   const supplierBillingDialog = useDialog();
 
   return (
@@ -33,15 +34,17 @@ export const ReceivingActions: React.FC<ReceivingActionsProps> = ({ binding }) =
       >
         Create Supplier Invoice
       </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        permission={permissions.receive}
-        startAdornment={<Truck className="size-4" />}
-        onClick={() => navigate(newDirectReceiptPath(workspaceBase(pathname), {}))}
-      >
-        Direct Receipt
-      </Button>
+      {directReceiptPath && (
+        <Button
+          size="sm"
+          variant="outline"
+          permission={permissions.receive}
+          startAdornment={<Truck className="size-4" />}
+          onClick={() => navigate(directReceiptPath)}
+        >
+          Direct Receipt
+        </Button>
+      )}
       <Button
         size="sm"
         variant="outline"
@@ -62,7 +65,8 @@ export const ReceivingActions: React.FC<ReceivingActionsProps> = ({ binding }) =
             binding={binding}
             onSuccess={(invoice) => {
               close();
-              navigate(`${workspaceBase(pathname)}/${binding.invoicePath(invoice)}`);
+              const invoicePath = binding.invoicePath(featurePaths, invoice);
+              if (invoicePath) navigate(invoicePath);
             }}
             onCancel={close}
           />

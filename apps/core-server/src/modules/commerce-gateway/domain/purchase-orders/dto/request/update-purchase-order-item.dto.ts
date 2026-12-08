@@ -15,6 +15,24 @@ export class UpdatePurchaseOrderItemDto {
   uomQty?: number;
 
   @ApiPropertyOptional({
+    description: "One of the item's MRPs in the unit and the PO's currency; none when null",
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  mrpId?: string | null;
+
+  @ApiPropertyOptional({
+    type: CurrencyAmountDto,
+    description:
+      "A new MRP in the PO's currency, recorded on the item when the purchasing organization may; instead of mrpId",
+  })
+  @IsOptional()
+  @IsCurrency()
+  mrp?: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
     type: CurrencyAmountDto,
     description:
       "Unit price in the PO currency, or in the supplier item's own currency to be converted at the PO's rate for it",

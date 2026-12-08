@@ -67,14 +67,15 @@ export class GoodsReceiptItemsDomainService {
   }
 
   // Returns one item of a receipt with its purchase order context and flags
-  async findById(goodsReceiptId: string, itemId: string): Promise<GoodsReceiptItemDto> {
-    return GoodsReceiptItemDto.from(await this.findOnReceiptOrThrow(goodsReceiptId, itemId));
+  async findById(goodsReceiptId: string, itemId: string, leCurrencyCode: string): Promise<GoodsReceiptItemDto> {
+    return GoodsReceiptItemDto.from(await this.findOnReceiptOrThrow(goodsReceiptId, itemId), leCurrencyCode);
   }
 
   // Returns one page of a receipt's items with their purchase order context and flags
   async findForTable(
     goodsReceiptId: string,
     state: TableState,
+    leCurrencyCode: string,
   ): Promise<{ result: GoodsReceiptItemDto[]; count: number }> {
     const orderBy = FilterProcessor.buildOrderBy(state.sort, GoodsReceiptItemsDomainService.FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
@@ -88,7 +89,7 @@ export class GoodsReceiptItemsDomainService {
       limit,
       offset,
     });
-    return { result: result.map(GoodsReceiptItemDto.from), count };
+    return { result: result.map((row) => GoodsReceiptItemDto.from(row, leCurrencyCode)), count };
   }
 
   // Loads an item of the given receipt, throwing when it is not on it
@@ -110,9 +111,14 @@ export class GoodsReceiptItemsDomainService {
   }
 
   // Returns the flagged items of a purchase order's receipts, newest receipt first, each with its receipt and flags
-  async findFlaggedForPurchaseOrder(purchaseOrderId: string): Promise<PurchaseOrderReceiptItemFlagsDto[]> {
+  async findFlaggedForPurchaseOrder(
+    purchaseOrderId: string,
+    leCurrencyCode: string,
+  ): Promise<PurchaseOrderReceiptItemFlagsDto[]> {
     const items = await this.itemsRepository.findByPurchaseOrderId(purchaseOrderId);
-    return items.map(PurchaseOrderReceiptItemFlagsDto.from).filter((item) => item.flags.length > 0);
+    return items
+      .map((row) => PurchaseOrderReceiptItemFlagsDto.from(row, leCurrencyCode))
+      .filter((item) => item.flags.length > 0);
   }
 
   // Returns every item of a receipt with its PO line and distribution progress, in entry order

@@ -1,11 +1,12 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useUpdateSupplierSiteItem } from '@/hooks/purchasing-org/suppliers';
 import {
   type SupplierSiteItemRow,
@@ -37,6 +38,7 @@ export const EditSupplierSiteItemDialog: React.FC<EditSupplierSiteItemDialogProp
       validTo: supplierSiteItem.validTo,
     },
   });
+  const validFrom = useWatch({ control: form.control, name: 'validFrom' });
 
   const updateMutation = useUpdateSupplierSiteItem(supplierId, itemId, { onSuccess });
 
@@ -59,7 +61,11 @@ export const EditSupplierSiteItemDialog: React.FC<EditSupplierSiteItemDialogProp
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <DatePicker name="validFrom" label="Valid From (optional)" />
-            <DatePicker name="validTo" label="Valid To (optional)" />
+            <DatePicker
+              name="validTo"
+              label="Valid To (optional)"
+              minDate={validFrom ? parseISO(validFrom) : undefined}
+            />
           </div>
           <Switch
             name="isPreferred"

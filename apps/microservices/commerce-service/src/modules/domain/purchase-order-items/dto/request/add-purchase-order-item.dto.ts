@@ -16,6 +16,16 @@ export class AddPurchaseOrderItemDto {
   @IsPositive()
   uomQty: number;
 
+  // One of the item's MRPs in the unit and the PO's currency; the current one when omitted, none when null
+  @IsOptional()
+  @IsUUID('7')
+  mrpId?: string | null;
+
+  // A new MRP in the PO's currency, recorded on the item when the purchasing org may; instead of mrpId
+  @IsOptional()
+  @IsCurrency()
+  mrp?: CurrencyAmountDto;
+
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
 

@@ -56,6 +56,7 @@ export * from './purchase-quotation-changes';
 export * from './purchase-types';
 export * from './purchases';
 export * from './purchasing-groups';
+export * from './purchasing-org-supplier-settings';
 export * from './sequences';
 export * from './site-item-usage';
 export * from './site-purchasing-settings';

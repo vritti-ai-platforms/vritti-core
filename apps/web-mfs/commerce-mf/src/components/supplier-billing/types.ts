@@ -17,6 +17,7 @@ import type {
   UpdateSupplierBillingVars,
 } from '@/schemas/supplier-billing';
 import type { SupplierPicker } from '@/selectors/supplier';
+import type { FeaturePaths } from '@/utils/featurePaths';
 
 export interface SupplierBillingPermissions {
   view: string;
@@ -31,7 +32,8 @@ export interface SupplierBillingRemovalPermissions {
 
 export type SupplierBillingLink = Pick<SupplierBilling, 'id' | 'documentNumber' | 'supplierId' | 'supplierName'>;
 
-export type SupplierBillingPath = (invoice: SupplierBillingLink) => string;
+// Where a supplier invoice opens in the workspace, resolved from the catalog; undefined when the user can't open it there
+export type SupplierBillingPath = (paths: FeaturePaths, invoice: SupplierBillingLink) => string | undefined;
 
 export type SupplierSelectorComponent = SupplierPicker;
 

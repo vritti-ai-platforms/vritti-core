@@ -13,7 +13,7 @@ import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
-import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
+import { RpcLeCurrencyCode, RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseOrderProblemsDto } from '@/modules/site/purchase-orders/root/dto/entity/purchase-order-problems.dto';
 import { PurchaseOrdersService } from '@/modules/site/purchase-orders/root/services/purchase-orders-root.service';
 import { PoCreatePurchaseOrderDto } from './dto/request/po-create-purchase-order.dto';
@@ -110,9 +110,12 @@ export class PoPurchaseOrdersRootController {
 
   // Returns the flags raised on a purchase order's receipts and the open holds on its invoices, grouped by order line
   @MessagePattern({ cmd: 'po.purchaseOrders.problems' })
-  problems(@Payload() data: { id: string }): Promise<PurchaseOrderProblemsDto> {
+  problems(
+    @Payload() data: { id: string },
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<PurchaseOrderProblemsDto> {
     this.logger.log(`po.purchaseOrders.problems — id: ${data.id}`);
-    return this.service.findProblems(data.id);
+    return this.service.findProblems(data.id, leCurrencyCode);
   }
 
   // Counts a purchase order's lines and the deliveries, receipts and invoices on them, one per tab of its detail page

@@ -477,8 +477,9 @@ export function ApiFindItemDefaults() {
     ApiOperation({
       summary: 'What a new line of an item starts with',
       description:
-        "Returns the supplier's unit for the item at the purchase order's site (unless one is given), the price in force " +
-        "there for the supplier's item in that unit with its scheme, and the delivery its lead time gives; each empty " +
+        "Returns the supplier's unit for the item at the purchase order's site (unless one is given), the item's current " +
+        "MRP in that unit (unless one is given), the price in force there for the supplier's item in that unit and MRP with " +
+        'its scheme, and the delivery its lead time gives; each empty ' +
         'where the supplier has nothing set up.',
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
