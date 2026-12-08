@@ -28,7 +28,7 @@ interface SuppliersTabProps {
   // A clearable site in the context bar; picking one narrows the table to the suppliers of that site, with their terms there
   siteContext?: boolean;
   // Where a supplier's View action goes (absolute) and who may follow it; without it the rows have no View action
-  supplierView?: { path: (row: InventoryItemSupplierData) => string; permission: string };
+  supplierView?: { path: (row: InventoryItemSupplierData) => string | undefined; permission: string };
   // The scope's way to add a supplier, shown in the toolbar and the empty state
   addAction?: React.ReactNode;
 }
@@ -127,7 +127,11 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({
                       icon: Eye,
                       label: 'View',
                       permission: supplierView.permission,
-                      onClick: () => navigate(supplierView.path(row.original)),
+                      hidden: !supplierView.path(row.original),
+                      onClick: () => {
+                        const path = supplierView.path(row.original);
+                        if (path) navigate(path);
+                      },
                     },
                   ]}
                 />

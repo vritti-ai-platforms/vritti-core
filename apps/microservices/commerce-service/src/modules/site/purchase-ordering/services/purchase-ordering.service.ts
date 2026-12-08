@@ -1,6 +1,7 @@
 import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
+import { InventoryItemMrpsDomainService } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import {
   type OrderingAllocationRow,
   PurchaseItemAllocationsDomainRepository,
@@ -149,6 +150,7 @@ export class PurchaseOrderingService {
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
+    private readonly mrpsService: InventoryItemMrpsDomainService,
   ) {}
 
   // Puts what each allocation still has to order onto its supplier's open draft PO at its item's site for its item's
@@ -208,12 +210,17 @@ export class PurchaseOrderingService {
       status: PurchaseOrderStatusValues.CONFIRMED,
       enrollment,
     });
+    const currentMrps = await this.mrpsService.findCurrentIds(
+      order.lines.map((line) => line.allocation),
+      order.currencyCode,
+    );
     const lines = await this.purchaseOrderItemsService.addOrMergeLines(
       { ...po, hasPostedGoodsReceipt: false },
       order.lines.map(
         (line): OrderedPurchaseOrderLine => ({
           inventoryItemId: line.allocation.inventoryItemId,
           uomId: line.allocation.uomId,
+          mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(line.allocation)) ?? null,
           unitPrice: line.unitPrice,
           scheme: this.schemeOf(line.allocation),
           scheduleLines: [
@@ -375,6 +382,7 @@ export class PurchaseOrderingService {
         (line): OrderedPurchaseOrderLine => ({
           inventoryItemId: line.inventoryItemId,
           uomId: line.uomId,
+          mrpId: line.mrpId,
           unitPrice: line.unitPrice,
           scheme: { buyQty: line.schemeBuyQty, freeQty: line.schemeFreeQty, hasScheme: line.hasScheme },
           scheduleLines: (scheduleLines[line.id] ?? []).flatMap((scheduleLine) =>
@@ -541,11 +549,16 @@ export class PurchaseOrderingService {
         enrollment,
       }));
     if (existing) await this.purchaseOrdersService.refreshSnapshot(existing, enrollment);
+    const currentMrps = await this.mrpsService.findCurrentIds(
+      group.allocations.map(({ allocation }) => allocation),
+      po.currencyCode,
+    );
     await this.purchaseOrderItemsService.addOrMergeLines(
       { ...po, hasPostedGoodsReceipt: false },
       group.allocations.map(({ allocation, primaryUomQty }) => ({
         inventoryItemId: allocation.inventoryItemId,
         uomId: allocation.uomId,
+        mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(allocation)) ?? null,
         unitPrice: this.allocationsRepository.requireUnitPrice(allocation),
         scheme: this.schemeOf(allocation),
         scheduleLines: [

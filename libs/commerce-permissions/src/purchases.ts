@@ -1,5 +1,8 @@
+// The feature's catalog code, the same in every scope it serves; links resolve its path from the catalog by it
+export const PURCHASES_FEATURE = 'purchases';
+
 export const SITE_PURCHASES = {
-  featureCode: 'purchases',
+  featureCode: PURCHASES_FEATURE,
   view: 'site.purchases.view',
   // Receives the purchasing organization's released items at the site, directly or with their invoice
   receive: 'site.purchases.receive',
@@ -7,7 +10,7 @@ export const SITE_PURCHASES = {
 } as const;
 
 export const PO_PURCHASES = {
-  featureCode: 'purchases',
+  featureCode: PURCHASES_FEATURE,
   view: 'purchasing-org.purchases.view',
   add: 'purchasing-org.purchases.add',
   edit: 'purchasing-org.purchases.edit',

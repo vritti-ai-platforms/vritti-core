@@ -12,6 +12,7 @@ import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
+import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -47,6 +48,7 @@ export class PurchaseOrdersService {
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
+    private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
   ) {}
 
   // Creates a draft PO, for the organization's default purchasing group, at a site the supplier may be purchased from, in
@@ -199,7 +201,7 @@ export class PurchaseOrdersService {
   }
 
   // Returns one PO with what the user may do with its approval: approve as one of the approvers of its supplier's terms
-  // in force at the site who did not ask to send it, reject as any of them
+  // in force at the site who did not ask to send it, reject as any of them; and whether its lines may name new MRPs
   async findById(id: string, userId: string | null): Promise<PurchaseOrderDetailDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
     const terms = await this.supplierTermsService.findPurchasingSnapshot(
@@ -208,16 +210,21 @@ export class PurchaseOrdersService {
       this.termsScopeOf(po),
     );
     const approvers = { userId, approverUserIds: terms?.approverUserIds ?? [] };
+    const canAddItemMrps =
+      !po.purchasingOrganizationId ||
+      (await this.purchasingOrgSupplierSettings.purchaseOrdersAddMrps(po.purchasingOrganizationId));
     return PurchaseOrderDetailDto.fromDetail(po, {
+      canAddItemMrps,
       canApprove: this.purchaseOrdersService.mayApprove(po, approvers),
       canReject: this.purchaseOrdersService.isApprover(approvers),
     });
   }
 
-  // Gathers the flags raised on a PO's receipts and the open holds on its invoices, grouped by order line
-  async findProblems(id: string): Promise<PurchaseOrderProblemsDto> {
+  // Gathers the flags raised on a PO's receipts and the open holds on its invoices, grouped by order line; lots are
+  // checked against the ordered MRP only where the request names its legal entity's currency
+  async findProblems(id: string, leCurrencyCode: string): Promise<PurchaseOrderProblemsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(id);
-    const receiptItems = await this.goodsReceiptItemsService.findFlaggedForPurchaseOrder(po.id);
+    const receiptItems = await this.goodsReceiptItemsService.findFlaggedForPurchaseOrder(po.id, leCurrencyCode);
     const holds = await this.supplierBillingHoldsService.findOpenForPurchaseOrder(po.id);
     return PurchaseOrderProblemsDto.from(receiptItems, holds);
   }

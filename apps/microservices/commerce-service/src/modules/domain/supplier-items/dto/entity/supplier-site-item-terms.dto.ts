@@ -12,7 +12,6 @@ export type SupplierSiteItemTermsRow = {
   currentCurrencyCode: string | null;
   currentSchemeBuyQty: number | null;
   currentSchemeFreeQty: number | null;
-  currentTaxInclusive: boolean | null;
 };
 
 // One site's terms for a supplier item — its source list entry, and the lead time, minimum order and price in force
@@ -29,7 +28,6 @@ export class SupplierSiteItemTermsDto {
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
-  taxInclusive: boolean;
 
   // Copies one site's terms onto a DTO
   static assign<T extends SupplierSiteItemTermsDto>(dto: T, row: SupplierSiteItemTermsRow): T {
@@ -46,7 +44,6 @@ export class SupplierSiteItemTermsDto {
     dto.schemeBuyQty = row.currentSchemeBuyQty ?? null;
     dto.schemeFreeQty = row.currentSchemeFreeQty ?? null;
     dto.hasScheme = dto.schemeBuyQty != null && dto.schemeFreeQty != null;
-    dto.taxInclusive = row.currentTaxInclusive ?? false;
     return dto;
   }
 }

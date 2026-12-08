@@ -1,18 +1,39 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, asc, desc } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  not,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SupplierQuotation, type SupplierQuotationItem, supplierQuotations } from '@/db/schema';
+import { formatISO } from 'date-fns';
+import { parties, type SupplierQuotation, type SupplierQuotationItem, supplierQuotations } from '@/db/schema';
 import {
   PurchaseItemQuotationLineDto,
   PurchaseQuotationDto,
   PurchaseQuotationTableRowDto,
 } from '../dto/entity/purchase-quotation.dto';
 import { PurchaseQuotationItemTermsDto } from '../dto/entity/purchase-quotation-item-terms.dto';
-import { SupplierQuotationDetailDto, SupplierQuotationDto } from '../dto/entity/supplier-quotation.dto';
+import {
+  SupplierQuotationDetailDto,
+  SupplierQuotationDto,
+  SupplierQuotationStatusValues,
+  SupplierQuotationValidityValues,
+} from '../dto/entity/supplier-quotation.dto';
 import { SupplierQuotationCountsDto } from '../dto/entity/supplier-quotation-counts.dto';
 import type { CreatePurchaseQuotationDraftDto } from '../dto/request/create-purchase-quotation-draft.dto';
 import type { CreateSupplierQuotationDto } from '../dto/request/create-supplier-quotation.dto';
@@ -24,8 +45,48 @@ import { SupplierQuotationsDomainRepository } from '../repositories/supplier-quo
 export class SupplierQuotationsDomainService {
   private readonly logger = new Logger(SupplierQuotationsDomainService.name);
 
-  private static readonly FIELD_MAP: FieldMap = {
+  private static readonly SEARCH_FIELD_MAP: FieldMap = {
     quotationNumber: { column: supplierQuotations.quotationNumber, type: 'string' },
+    supplierName: { column: parties.displayName, type: 'string' },
+  };
+  private static readonly FILTER_FIELD_MAP: FieldMap = {
+    supplierId: { column: supplierQuotations.supplierId, type: 'string' },
+    purchaseId: { column: supplierQuotations.purchaseId, type: 'string' },
+    status: {
+      multiExpression: (values, operator) => {
+        const matches =
+          or(
+            values.includes(SupplierQuotationStatusValues.DRAFT) ? isNull(supplierQuotations.postedAt) : undefined,
+            values.includes(SupplierQuotationStatusValues.POSTED) ? isNotNull(supplierQuotations.postedAt) : undefined,
+          ) ?? sql`false`;
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
+      },
+      type: 'string',
+    },
+    quotationDate: { column: supplierQuotations.quotationDate, type: 'string' },
+    validOn: { expression: (date) => SupplierQuotationsDomainService.validOn(String(date)), type: 'string' },
+    validity: {
+      multiExpression: (values, operator) => {
+        const today = formatISO(new Date(), { representation: 'date' });
+        const matches =
+          or(
+            values.includes(SupplierQuotationValidityValues.CURRENT)
+              ? SupplierQuotationsDomainService.validOn(today)
+              : undefined,
+            values.includes(SupplierQuotationValidityValues.UPCOMING)
+              ? gt(supplierQuotations.validFrom, today)
+              : undefined,
+            values.includes(SupplierQuotationValidityValues.EXPIRED)
+              ? lt(supplierQuotations.validTo, today)
+              : undefined,
+          ) ?? sql`false`;
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
+      },
+      type: 'string',
+    },
+  };
+  private static readonly SORT_FIELD_MAP: FieldMap = {
+    ...SupplierQuotationsDomainService.SEARCH_FIELD_MAP,
     quotationDate: { column: supplierQuotations.quotationDate, type: 'string' },
     validFrom: { column: supplierQuotations.validFrom, type: 'string' },
     validTo: { column: supplierQuotations.validTo, type: 'string' },
@@ -35,7 +96,10 @@ export class SupplierQuotationsDomainService {
 
   // Records a draft quotation of the request's purchasing organization in a currency the caller has checked it orders
   // from the supplier in
-  async create(data: CreateSupplierQuotationDto, currencyCode: string): Promise<SupplierQuotationDto> {
+  async create(
+    data: CreateSupplierQuotationDto,
+    currencyCode: string,
+  ): Promise<{ id: string; quotationNumber: string }> {
     SupplierQuotationsDomainService.assertValidity(data.validFrom, data.validTo ?? null);
     await this.assertNumberFree(data.supplierId, data.quotationNumber);
     const entity = await this.repository.create({
@@ -48,7 +112,7 @@ export class SupplierQuotationsDomainService {
       note: data.note,
     });
     this.logger.log(`Created supplier quotation ${entity.quotationNumber} (${entity.id})`);
-    return SupplierQuotationDto.from({ ...entity, itemCount: 0, canWrite: true });
+    return { id: entity.id, quotationNumber: entity.quotationNumber };
   }
 
   // Records a draft quotation the purchase's purchasing organization owns, one unpriced line per purchase item, numbered
@@ -97,10 +161,10 @@ export class SupplierQuotationsDomainService {
     mrpId: string | null,
   ): Promise<void> {
     await this.assertDraft(quotation);
-    if (await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId)) {
+    if (await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrpId)) {
       throw new ConflictException({
         label: 'Item Already Quoted',
-        detail: 'This item is already on the quotation in this unit. Edit its line instead.',
+        detail: 'This item is already on the quotation in this unit and MRP. Edit its line instead.',
         errors: [{ field: 'inventoryItemId', message: 'Already on the quotation' }],
       });
     }
@@ -151,6 +215,19 @@ export class SupplierQuotationsDomainService {
     mrpId: string | null,
   ): Promise<void> {
     await this.assertDraft(quotation);
+    const sameMrp = await this.repository.findItemByInventoryItem(
+      quotation.id,
+      item.inventoryItemId,
+      item.uomId,
+      mrpId,
+    );
+    if (sameMrp && sameMrp.id !== item.id) {
+      throw new ConflictException({
+        label: 'MRP Already Quoted',
+        detail: 'Another line already quotes this item at this MRP. Edit that line instead.',
+        errors: [{ field: fields.mrp !== undefined ? 'mrp' : 'mrpId', message: 'Already on another line' }],
+      });
+    }
     await this.repository.updateItem(item.id, {
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
       mrpId,
@@ -162,28 +239,30 @@ export class SupplierQuotationsDomainService {
     return this.repository.setPosting(quotation.id, postedBy, true);
   }
 
-  // Returns a supplier's quotations for the data table
-  async findForSupplierTable(
-    supplierId: string,
+  // Returns one page of the quotations the request can read, or of one supplier's, newest first unless the table sorts them
+  async findForTable(
     state: TableState,
+    supplierId?: string,
   ): Promise<{ result: SupplierQuotationDto[]; count: number }> {
-    const fieldMap = SupplierQuotationsDomainService.FIELD_MAP;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, SupplierQuotationsDomainService.SORT_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
-    const { result, count } = await this.repository.findForSupplierTable(supplierId, {
+    const { result, count } = await this.repository.findForTable({
       where: and(
-        FilterProcessor.buildWhere(state.filters, fieldMap),
-        FilterProcessor.buildSearch(state.search, fieldMap),
+        FilterProcessor.buildWhere(state.filters, SupplierQuotationsDomainService.FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, SupplierQuotationsDomainService.SEARCH_FIELD_MAP),
+        supplierId ? eq(supplierQuotations.supplierId, supplierId) : undefined,
       ),
-      orderBy: FilterProcessor.buildOrderBy(state.sort, fieldMap),
+      orderBy:
+        orderBy.length > 0 ? orderBy : [desc(supplierQuotations.quotationDate), desc(supplierQuotations.createdAt)],
       limit,
       offset,
     });
     return { result: result.map(SupplierQuotationDto.from), count };
   }
 
-  // Counts a quotation's lines; a named supplier must own it
-  async findCounts(quotationId: string, supplierId?: string): Promise<SupplierQuotationCountsDto> {
-    return SupplierQuotationCountsDto.from(await this.repository.findCountsOrThrow(quotationId, supplierId));
+  // Counts a quotation's lines
+  async findCounts(quotationId: string): Promise<SupplierQuotationCountsDto> {
+    return SupplierQuotationCountsDto.from(await this.repository.findCountsOrThrow(quotationId));
   }
 
   // Returns a quotation with its lines
@@ -191,13 +270,6 @@ export class SupplierQuotationsDomainService {
     const quotation = await this.repository.findRow(id);
     if (!quotation) throw new NotFoundException('Quotation not found.');
     return SupplierQuotationDetailDto.fromDetail(quotation, await this.repository.findItems(id));
-  }
-
-  // Returns one of a supplier's quotations the request can read, with its lines
-  async findDetailOfSupplier(supplierId: string, quotationId: string): Promise<SupplierQuotationDetailDto> {
-    const quotation = await this.repository.findForSupplier(supplierId, quotationId);
-    if (!quotation) throw new NotFoundException('Quotation not found.');
-    return SupplierQuotationDetailDto.fromDetail(quotation, await this.repository.findItems(quotationId));
   }
 
   async requireQuotation(id: string): Promise<SupplierQuotation> {
@@ -382,11 +454,18 @@ export class SupplierQuotationsDomainService {
       });
     }
     return {
-      supplierItemCode: fields.supplierItemCode ?? null,
+      ...(fields.supplierItemCode !== undefined ? { supplierItemCode: fields.supplierItemCode ?? null } : {}),
       unitPrice: majorToMinor(fields.unitPrice.value, fields.unitPrice.currency, 'unitPrice'),
       schemeBuyQty: fields.schemeBuyQty ?? null,
       schemeFreeQty: fields.schemeFreeQty ?? null,
-      taxInclusive: fields.taxInclusive ?? false,
     };
+  }
+
+  // Whether a quotation's validity covers the date
+  private static validOn(date: string): SQL {
+    return and(
+      lte(supplierQuotations.validFrom, date),
+      or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, date)),
+    ) as SQL;
   }
 }

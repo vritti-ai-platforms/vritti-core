@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Plus } from 'lucide-react';
 import type React from 'react';
@@ -15,16 +16,17 @@ interface PurchaseOrderBillingTabProps {
 // feature with the order's supplier and site, and each opens on its own page there
 export const PurchaseOrderBillingTab: React.FC<PurchaseOrderBillingTabProps> = ({ binding, purchaseOrder }) => {
   const navigate = useNavigate();
+  const newInvoicePath = binding.newInvoicePath(useFeaturePaths(), purchaseOrder);
   const invoicesTableQuery = binding.useTable(purchaseOrder.id);
   const nothingToInvoice = purchaseOrder.invoiceStatus === 'NOTHING_TO_INVOICE';
   const fullyInvoiced = purchaseOrder.invoiceStatus === 'INVOICED';
 
-  const addAction = (
+  const addAction = newInvoicePath && (
     <Button
       size="sm"
       permission={binding.permissions.add}
       startAdornment={<Plus className="size-4" />}
-      onClick={() => navigate(binding.newInvoicePath(purchaseOrder), { relative: 'path' })}
+      onClick={() => navigate(newInvoicePath)}
       disabled={nothingToInvoice || fullyInvoiced}
       disabledTip={
         fullyInvoiced

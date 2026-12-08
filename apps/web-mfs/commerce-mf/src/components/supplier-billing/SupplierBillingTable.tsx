@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import {
   type ColumnDef,
   CurrencyCell,
@@ -66,6 +67,7 @@ export const SupplierBillingTable: React.FC<SupplierBillingTableProps> = ({
 }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const featurePaths = useFeaturePaths();
   const showSupplier = !supplierId && !purchaseOrderId;
   const showSite = binding.spansSites && !purchaseOrderId;
 
@@ -152,14 +154,18 @@ export const SupplierBillingTable: React.FC<SupplierBillingTableProps> = ({
                 icon: Eye,
                 label: 'View',
                 permission: binding.permissions.view,
-                onClick: () => navigate(binding.invoicePath(row.original), { relative: 'path' }),
+                hidden: !binding.invoicePath(featurePaths, row.original),
+                onClick: () => {
+                  const invoicePath = binding.invoicePath(featurePaths, row.original);
+                  if (invoicePath) navigate(invoicePath);
+                },
               },
             ]}
           />
         ),
       },
     ],
-    [binding, navigate, showSupplier, showSite],
+    [binding, navigate, featurePaths, showSupplier, showSite],
   );
 
   const supplierBillingTable = useDataTable({

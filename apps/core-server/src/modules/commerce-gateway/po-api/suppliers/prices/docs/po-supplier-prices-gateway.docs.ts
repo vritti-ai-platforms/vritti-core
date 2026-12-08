@@ -16,7 +16,7 @@ export function ApiAddPoSupplierItemPrice() {
     ApiOperation({
       summary: 'Add a supplier item price',
       description:
-        'Adds a validity-dated price of the purchasing organization, which every site of it pays. Its open price is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.',
+        "Adds a validity-dated price of the purchasing organization: without a site every site of it pays it, with one of its sites only that site does, ahead of the price for all sites (SAP's plant-specific info record). The open price of the same level is closed the day before the new one starts (SAP ME11). The supplier must be enrolled in the purchasing organization and the price in one of its order currencies.",
     }),
     ...SUPPLIER_ITEM_PARAMS,
     ApiBody({ type: AddSupplierItemPriceDto }),
@@ -24,7 +24,7 @@ export function ApiAddPoSupplierItemPrice() {
     ApiResponse({
       status: 400,
       description:
-        'Validation failed, the supplier is not enrolled in the purchasing organization, the currency is not an order currency, or a price already starts on or after the date.',
+        'Validation failed, the site is not one of the purchasing organization, the supplier is not enrolled in it, the currency is not an order currency, or a price of the same level already starts on or after the date.',
     }),
     ApiResponse({ status: 404, description: 'Supplier item not found.' }),
   );
@@ -51,7 +51,7 @@ export function ApiFindPoSupplierItemPricesTable() {
     ApiOperation({
       summary: "List a supplier item's prices",
       description:
-        "Returns one page of the supplier item's prices in the purchasing organization by the user's saved table state.",
+        "Returns one page of the supplier item's prices in the purchasing organization — those for all sites and each site's own, named by its site — by the user's saved table state.",
     }),
     ...SUPPLIER_ITEM_PARAMS,
     ApiResponse({ status: 200, type: SupplierItemPriceTableResponseDto }),
@@ -64,7 +64,7 @@ export function ApiFindPoSupplierItemPriceHistory() {
     ApiOperation({
       summary: "Get a supplier item's price history",
       description:
-        "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period, with the price in force, the one it replaced and the next scheduled.",
+        "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period — the prices for all sites, or what the context's site pays (its own prices, and those for all sites on the days its own leave uncovered) — with the price in force, the one it replaced and the next scheduled.",
     }),
     ...SUPPLIER_ITEM_PARAMS,
     ApiResponse({ status: 200, type: SupplierItemPriceHistoryResponseDto }),

@@ -258,3 +258,25 @@ it to the field map and the selector's keys), then set it in `onOptionSelect` �
   }}
 />
 ```
+
+## Required pickers whose list is never empty — `clearable={false}` + `selectFirst`
+
+A required form field whose options always include at least one is never cleared and starts on its first option:
+leave `clearable` out (false) and pass `selectFirst`. That covers active purchasing groups (the organization's default
+group is always active), an item's units (`UomSelector` with `inventoryItemId` and no supplier filter — the primary
+unit is always there) and a currency picker limited to a known non-empty list (`includeCodes` of a supplier's or a
+party's currencies).
+
+```tsx
+<UomSelector name="uomId" label="Unit" inventoryItemId={inventoryItemId} selectFirst />
+```
+
+- `selectFirst` picks once per mount and fires `onOptionSelect` as if picked. Where the list depends on a field of the
+  same form, remount on that field and pick only once it is set:
+  `key={inventoryItemId}` + `selectFirst={!!inventoryItemId}` (the parent's handler still `resetField`s the child).
+- Not for lists that can be empty (sites, suppliers, payment terms, a supplier-filtered unit list) — nothing to pick —
+  nor for world lists (every country, every currency, every unit), where the first entry is arbitrary; default those
+  from context (`useOrgCountryCode`, `useWorkspaceCurrency`) instead.
+- Optional pickers that fall back server-side when empty (the add-to-site purchasing group) stay `clearable`.
+- To read the option a picker holds, pass a `useContextState()` instance as its `context` and read `selectedOption`;
+  never mirror it into `useState` (quantum-ui's `useSelect` is internal).

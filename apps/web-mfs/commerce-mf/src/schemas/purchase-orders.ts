@@ -119,6 +119,7 @@ export interface PurchaseOrderDetail extends PurchaseOrderData {
   approvalThreshold: CurrencyValue;
   canApprove: boolean;
   canReject: boolean;
+  canAddItemMrps: boolean;
   sendRequestedByName: string | null;
   approvedByName: string | null;
   rejectedByName: string | null;
@@ -139,6 +140,8 @@ export interface PurchaseOrderItemData {
   purchasingBlockedReason: string | null;
   uomId: string;
   orderUomSymbol: string;
+  mrpId: string | null;
+  mrp: CurrencyValue | null;
   uomQty: number;
   expectedFreeQty: number;
   receivedQty: number;
@@ -287,6 +290,8 @@ export interface PurchaseOrderScheduleLineRef extends PurchaseOrderItemRef {
 
 export interface PurchaseOrderItemDefaults {
   uomId: string | null;
+  mrpId: string | null;
+  mrp: CurrencyValue | null;
   supplierItemCode: string | null;
   minOrderQuantity: number | null;
   unitPrice: CurrencyValue | null;
@@ -299,6 +304,8 @@ export interface AddPurchaseOrderItemPayload {
   id: string;
   inventoryItemId: string;
   uomId: string;
+  mrpId?: string | null;
+  mrp?: CurrencyValue;
   uomQty: number;
   unitPrice: CurrencyValue;
   conversionRate?: number;
@@ -310,6 +317,8 @@ export interface AddPurchaseOrderItemPayload {
 
 export interface UpdatePurchaseOrderItemPayload extends PurchaseOrderItemRef {
   uomQty?: number;
+  mrpId?: string | null;
+  mrp?: CurrencyValue;
   unitPrice?: CurrencyValue;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
@@ -416,6 +425,8 @@ export function buildAddPurchaseOrderItemSchema(orderDate: string) {
     .object({
       inventoryItemId: z.uuid('Item is required'),
       uomId: z.uuid('Unit is required'),
+      mrpId: z.uuid().nullish(),
+      mrp: zodCurrencyField({ positive: true }).optional(),
       uomQty: zodNumericField({ required: 'Quantity is required', positive: true }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required.' }),
       rateCurrency: zodCurrencyCode().optional(),
@@ -454,6 +465,8 @@ export function buildUpdatePurchaseOrderItemSchema(options: { orderDate: string;
           : {}),
       }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required.' }),
+      mrpId: z.uuid().nullish(),
+      mrp: zodCurrencyField({ positive: true }).optional(),
       expectedDeliveryDate: expectedDeliveryField,
       followPoTaxDate: z.boolean(),
       taxDate: z.string().nullish(),

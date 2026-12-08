@@ -6,6 +6,7 @@ import {
   goodsReceiptItems,
   goodsReceiptLots,
   goodsReceipts,
+  inventoryItemMrps,
   inventoryItems,
   type NewSupplierBillingHold,
   purchaseOrderItems,
@@ -47,7 +48,10 @@ export type HoldLineFacts = {
   poNumber: string;
   poExchangeRate: number;
   poUnitPrice: bigint;
+  poUomQty: number;
   poPrimaryUomQty: number;
+  orderedMrp: bigint | null;
+  orderedMrpCurrencyCode: string | null;
   poFreePrimaryQty: number;
   poCancelledPrimaryQty: number;
   schemeBuyQty: number | null;
@@ -56,6 +60,7 @@ export type HoldLineFacts = {
   otherPostedInvoicedPrimaryQty: number;
   lotNumber: string | null;
   lotExpiryDate: string | null;
+  lotMrp: bigint | null;
   receivedDate: string | null;
 };
 
@@ -148,7 +153,10 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         poNumber: purchaseOrders.poNumber,
         poExchangeRate: purchaseOrders.exchangeRate,
         poUnitPrice: purchaseOrderItems.unitPrice,
+        poUomQty: purchaseOrderItems.uomQty,
         poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
+        orderedMrp: inventoryItemMrps.amount,
+        orderedMrpCurrencyCode: inventoryItemMrps.currencyCode,
         poFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
         poCancelledPrimaryQty: purchaseOrderItems.cancelledPrimaryQty,
         schemeBuyQty: purchaseOrderItems.schemeBuyQty,
@@ -157,6 +165,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         otherPostedInvoicedPrimaryQty: sql<number>`(${otherPostedInvoiced})`.mapWith(Number),
         lotNumber: goodsReceiptLots.lotNumber,
         lotExpiryDate: goodsReceiptLots.expiryDate,
+        lotMrp: goodsReceiptLots.mrp,
         receivedDate: goodsReceipts.receivedDate,
       })
       .from(supplierBillingLines)
@@ -167,6 +176,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
       .leftJoin(goodsReceiptItems, eq(goodsReceiptItems.id, supplierBillingLines.goodsReceiptItemId))
       .leftJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId))
       .leftJoin(goodsReceiptLots, eq(goodsReceiptLots.id, supplierBillingLines.goodsReceiptLotId))
+      .leftJoin(inventoryItemMrps, eq(inventoryItemMrps.id, purchaseOrderItems.mrpId))
       .where(
         and(
           eq(supplierBillingLines.supplierBillingId, supplierBillingId),

@@ -1,0 +1,6 @@
+DROP INDEX "commerce"."uq_supplier_quotation_items_item_uom";--> statement-breakpoint
+DROP INDEX "commerce"."uq_supplier_item_prices_from";--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_supplier_item_prices_from" ON "commerce"."supplier_item_prices" ("supplier_item_id","purchasing_organization_id",coalesce("site_id", '00000000-0000-0000-0000-000000000000'::uuid),coalesce("mrp_id", '00000000-0000-0000-0000-000000000000'::uuid),"valid_from");--> statement-breakpoint
+DROP INDEX "commerce"."uq_supplier_item_prices_open";--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_supplier_item_prices_open" ON "commerce"."supplier_item_prices" ("supplier_item_id","purchasing_organization_id",coalesce("site_id", '00000000-0000-0000-0000-000000000000'::uuid),coalesce("mrp_id", '00000000-0000-0000-0000-000000000000'::uuid)) WHERE "valid_to" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_supplier_quotation_items_item_uom_mrp" ON "commerce"."supplier_quotation_items" ("quotation_id","inventory_item_id","uom_id",coalesce("mrp_id", '00000000-0000-0000-0000-000000000000'::uuid));

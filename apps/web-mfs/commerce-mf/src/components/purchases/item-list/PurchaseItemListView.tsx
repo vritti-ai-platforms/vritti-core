@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
@@ -20,7 +21,8 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Eye, FilePlus2, ListChecks, Send, Truck, UsersRound } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { DocumentBadge } from '@/components/DocumentBadge';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
@@ -32,9 +34,8 @@ import {
 import { CategoryFilter } from '@/selectors/category';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
-import { workspaceBase } from '@/utils/workspace';
+import { newDirectReceiptPath, purchasePath, purchasesPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../bindings';
-import { newDirectReceiptPath, purchasePath, purchasesPath } from '../documentPaths';
 import { allocationState } from '../purchaseState';
 import { OrderListedItemsDialog, ReleaseListedItemsDialog } from './ListedItemsActionDialog';
 import { ineligibleTip, isDirectlyReceivable, isOrderable, isReleasable } from './purchaseItemListRows';
@@ -60,9 +61,8 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
   const fmt = useFormatters();
   const { typeOf } = usePurchaseTypes();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const queryClient = useQueryClient();
-  const workspace = workspaceBase(pathname);
+  const featurePaths = useFeaturePaths();
   const actionDialog = useDialog();
   const [acting, setActing] = useState<{ action: ListedAction; rows: PurchaseItemListRow[]; clear: () => void }>();
   const itemListTableQuery = binding.itemList.useTable();
@@ -93,16 +93,13 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         meta: { label: 'Purchase' },
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-1">
-            <Badge variant="outline" asChild>
-              <Link
-                to={purchasePath(workspace, {
-                  id: row.original.purchaseId,
-                  purchaseNumber: row.original.purchaseNumber,
-                })}
-              >
-                {row.original.purchaseNumber}
-              </Link>
-            </Badge>
+            <DocumentBadge
+              path={purchasePath(featurePaths, {
+                id: row.original.purchaseId,
+                purchaseNumber: row.original.purchaseNumber,
+              })}
+              label={row.original.purchaseNumber}
+            />
             {binding.spansSites && (
               <Typography variant="caption" intent="muted">
                 {row.original.siteName}
@@ -199,10 +196,14 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 icon: Eye,
                 label: 'View',
                 permission: permissions.view,
-                onClick: () =>
-                  navigate(
-                    `${purchasePath(workspace, { id: row.original.purchaseId, purchaseNumber: row.original.purchaseNumber })}/items/${buildSlug(row.original.inventoryItemName, row.original.purchaseItemId)}`,
-                  ),
+                onClick: () => {
+                  const itemPath = purchasePath(
+                    featurePaths,
+                    { id: row.original.purchaseId, purchaseNumber: row.original.purchaseNumber },
+                    `items/${buildSlug(row.original.inventoryItemName, row.original.purchaseItemId)}`,
+                  );
+                  if (itemPath) navigate(itemPath);
+                },
               },
               ...(purchasingGroup
                 ? [
@@ -232,7 +233,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         ),
       },
     ],
-    [binding.spansSites, fmt, navigate, permissions.view, purchasingGroup, typeOf, workspace],
+    [binding.spansSites, fmt, navigate, permissions.view, purchasingGroup, typeOf, featurePaths],
   );
 
   const itemListTable = useDataTable({
@@ -259,7 +260,14 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         title="Purchase Items"
         description="What every Open purchase still needs, one row per supplier allocation — release items, put them on draft purchase orders or receive them directly"
         actions={
-          <Button variant="outline" size="sm" onClick={() => navigate(purchasesPath(workspace))}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const listPath = purchasesPath(featurePaths);
+              if (listPath) navigate(listPath);
+            }}
+          >
             Purchases
           </Button>
         }
@@ -314,14 +322,13 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 startAdornment={<Truck className="size-4" />}
                 disabled={receiptTip !== undefined}
                 disabledTip={receiptTip}
-                onClick={() =>
-                  navigate(
-                    newDirectReceiptPath(workspace, {
-                      supplierId: suppliers[0] ?? undefined,
-                      siteId: binding.spansSites ? sites[0] : undefined,
-                    }),
-                  )
-                }
+                onClick={() => {
+                  const receiptPath = newDirectReceiptPath(featurePaths, {
+                    supplierId: suppliers[0] ?? undefined,
+                    siteId: binding.spansSites ? sites[0] : undefined,
+                  });
+                  if (receiptPath) navigate(receiptPath);
+                }}
               >
                 Direct Receipt
               </Button>

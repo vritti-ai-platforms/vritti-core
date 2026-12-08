@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import {
   type ColumnDef,
   CurrencyCell,
@@ -22,6 +23,7 @@ interface LotsTableProps {
   itemId: string;
   isDraft: boolean;
   uomSymbol: string;
+  orderedMrp: CurrencyValue | null;
   onSelectLot: (lotId: string) => void;
 }
 
@@ -32,6 +34,7 @@ export const LotsTable: React.FC<LotsTableProps> = ({
   itemId,
   isDraft,
   uomSymbol,
+  orderedMrp,
   onSelectLot,
 }) => {
   const addLotDialog = useDialog();
@@ -123,7 +126,13 @@ export const LotsTable: React.FC<LotsTableProps> = ({
         }}
       />
 
-      <AddLotDialog binding={binding} goodsReceiptId={goodsReceiptId} itemId={itemId} handle={addLotDialog} />
+      <AddLotDialog
+        binding={binding}
+        goodsReceiptId={goodsReceiptId}
+        itemId={itemId}
+        orderedMrp={orderedMrp}
+        handle={addLotDialog}
+      />
     </div>
   );
 };

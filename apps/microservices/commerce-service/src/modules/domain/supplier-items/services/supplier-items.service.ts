@@ -322,7 +322,7 @@ export class SupplierItemsDomainService {
     return SupplierItemCountsDto.from(await this.repository.findCountsOrThrow(supplierItemId));
   }
 
-  // Returns paginated supplier item options for select dropdowns and filters.
+  // Returns paginated supplier item options for select dropdowns and filters, each with the price in force
   findForSelect(
     query: SelectOptionsQueryDto,
     options?: {
@@ -332,34 +332,12 @@ export class SupplierItemsDomainService {
       excludeOnGoodsReceiptId?: string;
     },
   ): Promise<SelectQueryResult> {
-    return this.repository.findForSelect(
-      {
-        ...selectPageOptions(query),
-        value: { default: 'id', allowed: { id: supplierItems.id } },
-        label: { default: 'name', allowed: { name: inventoryItems.name } },
-        description: { default: null, allowed: { tracking: inventoryItems.tracking } },
-        groupId: {
-          default: 'categoryId',
-          allowed: {
-            categoryId: {
-              value: inventoryItems.categoryId,
-              groups: { table: categories, id: categories.id, label: categories.name },
-            },
-          },
-        },
-        additionals: {
-          allowed: {
-            inventoryItemId: supplierItems.inventoryItemId,
-            uomId: supplierItems.uomId,
-            symbol: uom.symbol,
-            allowDecimal: uom.allowDecimal,
-            minOrderQuantity: supplierItems.minOrderQuantity,
-          },
-        },
-        orderBy: { default: 'name', allowed: { name: inventoryItems.name, sku: inventoryItems.sku } },
-      },
-      options,
-    );
+    return this.repository.findForSelect(SupplierItemsDomainService.selectConfig(query), options);
+  }
+
+  // Returns paginated options of one supplier's items and units, with no price
+  findForPlainSelect(query: SelectOptionsQueryDto, supplierId: string): Promise<SelectQueryResult> {
+    return this.repository.findForPlainSelectOptions(SupplierItemsDomainService.selectConfig(query), supplierId);
   }
 
   // Returns paginated suppliers carrying an inventory item with a site's terms; no site leaves them empty
@@ -661,5 +639,34 @@ export class SupplierItemsDomainService {
     return lines.filter((line) =>
       line.uomId ? !units.has(`${line.inventoryItemId}:${line.uomId}`) : !items.has(line.inventoryItemId),
     );
+  }
+
+  // What every supplier item picker lists by: the item's name, tracking and category, and its unit
+  private static selectConfig(query: SelectOptionsQueryDto) {
+    return {
+      ...selectPageOptions(query),
+      value: { default: 'id', allowed: { id: supplierItems.id } },
+      label: { default: 'name', allowed: { name: inventoryItems.name } },
+      description: { default: null, allowed: { tracking: inventoryItems.tracking } },
+      groupId: {
+        default: 'categoryId',
+        allowed: {
+          categoryId: {
+            value: inventoryItems.categoryId,
+            groups: { table: categories, id: categories.id, label: categories.name },
+          },
+        },
+      },
+      additionals: {
+        allowed: {
+          inventoryItemId: supplierItems.inventoryItemId,
+          uomId: supplierItems.uomId,
+          symbol: uom.symbol,
+          allowDecimal: uom.allowDecimal,
+          minOrderQuantity: supplierItems.minOrderQuantity,
+        },
+      },
+      orderBy: { default: 'name', allowed: { name: inventoryItems.name, sku: inventoryItems.sku } },
+    };
   }
 }

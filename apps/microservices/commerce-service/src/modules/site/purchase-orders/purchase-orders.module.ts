@@ -1,10 +1,12 @@
 import { GoodsReceiptsDomainModule } from '@domain/goods-receipts/goods-receipts.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
+import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inventory-item-mrps.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
+import { PurchasingOrgSupplierSettingsDomainModule } from '@domain/purchasing-org-supplier-settings/purchasing-org-supplier-settings.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
@@ -35,6 +37,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     GoodsReceiptsDomainModule,
     InboundDeliveriesDomainModule,
     InventoryItemSitesDomainModule,
+    InventoryItemMrpsDomainModule,
     SuppliersDomainModule,
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
@@ -42,6 +45,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     UomConversionsDomainModule,
     SupplierBillingDomainModule,
     PurchasingGroupsDomainModule,
+    PurchasingOrgSupplierSettingsDomainModule,
     PurchasesDomainModule,
     SitePurchaseProgressModule,
     SitePurchaseOrderingModule,

@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsBoolean, IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
 
 export class UpdateSupplierItemPriceDto {
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
@@ -19,11 +19,6 @@ export class UpdateSupplierItemPriceDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
-
-  @ApiPropertyOptional({ description: 'Whether the quoted price includes tax', default: false })
-  @IsOptional()
-  @IsBoolean()
-  taxInclusive?: boolean;
 
   @ApiPropertyOptional({ description: 'Date the price expires (ISO date); null re-opens the window', nullable: true })
   @IsOptional()

@@ -12,7 +12,7 @@ export class PurchaseOrderProblemResponseDto {
 
   @ApiProperty({
     description:
-      'OVER_RECEIVED, SHORT_EXPIRY or REJECTED on a goods receipt; the hold code of an open hold on a supplier invoice',
+      'OVER_RECEIVED, SHORT_EXPIRY, REJECTED or MRP_DIFFERS on a goods receipt; the hold code of an open hold on a supplier invoice',
     example: 'OVER_RECEIVED',
   })
   code: string;

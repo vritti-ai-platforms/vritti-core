@@ -16,7 +16,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { CircleCheck, CircleSlash, Eye, Plus, Truck } from 'lucide-react';
+import { CircleCheck, CircleSlash, Eye, Plus, Settings2, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -147,7 +147,21 @@ export const SuppliersPage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Suppliers" description="Every supplier of the organization, kept once, with what it sells" />
+      <PageHeader
+        title="Suppliers"
+        description="Every supplier of the organization, kept once, with what it sells"
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            permission={ORG_SUPPLIERS.settings.view}
+            startAdornment={<Settings2 className="size-4" />}
+            onClick={() => navigate('settings')}
+          >
+            Purchasing Org Rules
+          </Button>
+        }
+      />
 
       <DataTable
         table={suppliersTable}

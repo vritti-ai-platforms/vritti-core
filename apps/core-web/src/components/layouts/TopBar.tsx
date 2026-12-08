@@ -169,12 +169,6 @@ export const TopBar = () => {
                   // A site supplier's site item — `/site/<id>/suppliers/<supplier>/site-items/<item>` — has no page at
                   // `site-items` itself
                   (segment.raw === 'site-items' && all[index - 2]?.raw === 'suppliers' && !!all[index + 1]) ||
-                  // A site supplier's quotation — `/site/<id>/suppliers/<supplier>/quotations/<quotation>` — has no page at
-                  // `quotations` itself; the LE one does (its supplier's Quotations tab)
-                  (segment.raw === 'quotations' &&
-                    all[0]?.raw === 'site' &&
-                    all[index - 2]?.raw === 'suppliers' &&
-                    !!all[index + 1]) ||
                   // A site supplier's invoice — `/site/<id>/suppliers/<supplier>/invoices/<invoice>` — has no page at
                   // `invoices` itself
                   (segment.raw === 'invoices' &&

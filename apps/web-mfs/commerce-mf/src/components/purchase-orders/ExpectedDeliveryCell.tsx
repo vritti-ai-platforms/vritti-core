@@ -1,11 +1,11 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DateCell } from '@vritti/quantum-ui/DataTable';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import type React from 'react';
 import { Fragment } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { workspaceBase } from '@/utils/workspace';
+import { useNavigate } from 'react-router-dom';
+import { inboundDeliveryPath } from '@/utils/featurePaths';
 
 interface ExpectedDeliveryCellProps {
   date: string;
@@ -24,7 +24,7 @@ export const ExpectedDeliveryCell: React.FC<ExpectedDeliveryCellProps> = ({
 }) => {
   const fmt = useFormatters();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
 
   return (
     <span className="flex flex-col">
@@ -38,14 +38,15 @@ export const ExpectedDeliveryCell: React.FC<ExpectedDeliveryCellProps> = ({
             return (
               <Fragment key={deliveryId ?? deliveryNumber}>
                 {index > 0 && ', '}
-                {deliveryId ? (
+                {deliveryId && inboundDeliveryPath(featurePaths, { id: deliveryId, deliveryNumber }) ? (
                   <Button
                     variant="link"
                     size="xs"
                     className="h-auto p-0 text-xs"
-                    onClick={() =>
-                      navigate(`${workspaceBase(pathname)}/inbound-deliveries/${buildSlug(deliveryNumber, deliveryId)}`)
-                    }
+                    onClick={() => {
+                      const path = inboundDeliveryPath(featurePaths, { id: deliveryId, deliveryNumber });
+                      if (path) navigate(path);
+                    }}
                   >
                     {deliveryNumber}
                   </Button>

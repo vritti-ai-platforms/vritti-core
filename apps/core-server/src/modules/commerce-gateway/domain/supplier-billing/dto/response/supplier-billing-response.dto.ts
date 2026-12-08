@@ -43,6 +43,7 @@ export const SUPPLIER_BILLING_HOLD_CODES = [
   'SHORT_EXPIRY',
   'QTY_NOT_RECEIVED',
   'QTY_NOT_RELEASED',
+  'MRP_DIFFERS',
 ] as const;
 export type SupplierBillingHoldCode = (typeof SUPPLIER_BILLING_HOLD_CODES)[number];
 

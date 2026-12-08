@@ -52,6 +52,7 @@ export type UsePurchaseOrderItemDefaults = (
   id: string,
   inventoryItemId: string | undefined,
   uomId: string | undefined,
+  mrpId?: string | null,
 ) => { data: PurchaseOrderItemDefaults | undefined; isFetching: boolean };
 export type UsePurchaseOrderItemsTable = (id: string) => {
   data: PurchaseOrderItemsTableResponse | undefined;

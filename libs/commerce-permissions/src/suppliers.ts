@@ -1,5 +1,8 @@
+// The feature's catalog code, the same in every scope it serves; links resolve its path from the catalog by it
+export const SUPPLIERS_FEATURE = 'suppliers';
+
 export const LE_SUPPLIERS = {
-  featureCode: 'suppliers',
+  featureCode: SUPPLIERS_FEATURE,
   // The supplier's data at the legal entity: invoice terms without a PO, pay-to account, payment method
   view: 'le.suppliers.view',
   add: 'le.suppliers.add',
@@ -12,7 +15,7 @@ export const LE_SUPPLIERS = {
 } as const;
 
 export const ORG_SUPPLIERS = {
-  featureCode: 'suppliers',
+  featureCode: SUPPLIERS_FEATURE,
   view: 'org.suppliers.view',
   add: 'org.suppliers.add',
   edit: 'org.suppliers.edit',
@@ -35,6 +38,11 @@ export const ORG_SUPPLIERS = {
     toggle: 'org.suppliers.po-enrollments.toggle',
     purchasingBlock: 'org.suppliers.po-enrollments.purchasing-block',
   },
+  // What the organization lets each purchasing org do with its supplier records
+  settings: {
+    view: 'org.suppliers.settings.view',
+    edit: 'org.suppliers.settings.edit',
+  },
   leEnrollments: {
     add: 'org.suppliers.le-enrollments.add',
     edit: 'org.suppliers.le-enrollments.edit',
@@ -45,7 +53,7 @@ export const ORG_SUPPLIERS = {
 } as const;
 
 export const PO_SUPPLIERS = {
-  featureCode: 'suppliers',
+  featureCode: SUPPLIERS_FEATURE,
   view: 'purchasing-org.suppliers.view',
   // Enrolls a supplier in the purchasing organization with its buying terms
   add: 'purchasing-org.suppliers.add',
@@ -71,12 +79,8 @@ export const PO_SUPPLIERS = {
     edit: 'purchasing-org.suppliers.site-items.edit',
     delete: 'purchasing-org.suppliers.site-items.delete',
   },
-  // Quotations of the purchasing organization; posting writes its prices
+  // The supplier's quotations to the purchasing organization; they are written in the Quotations feature
   quotations: {
     view: 'purchasing-org.suppliers.quotations.view',
-    add: 'purchasing-org.suppliers.quotations.add',
-    edit: 'purchasing-org.suppliers.quotations.edit',
-    delete: 'purchasing-org.suppliers.quotations.delete',
-    post: 'purchasing-org.suppliers.quotations.post',
   },
 } as const;

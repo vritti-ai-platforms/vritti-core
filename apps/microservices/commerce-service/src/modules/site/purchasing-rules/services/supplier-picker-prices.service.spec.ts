@@ -7,6 +7,9 @@ import { SupplierPickerPricesService } from './supplier-picker-prices.service';
 const price = (value: bigint): SupplierItemPriceInForceDto =>
   SupplierItemPriceInForceDto.from({
     supplierId: 'unused',
+    siteId: null,
+    mrpId: null,
+    mrpRank: 1,
     unitPrice: value,
     currencyCode: 'INR',
     schemeBuyQty: null,

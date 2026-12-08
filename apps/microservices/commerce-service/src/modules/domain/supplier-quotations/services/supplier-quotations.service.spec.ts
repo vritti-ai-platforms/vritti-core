@@ -1,5 +1,7 @@
+import { PgDialect } from '@vritti/api-sdk/drizzle-pg-core';
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreatePurchaseQuotationDraftDto } from '../dto/request/create-purchase-quotation-draft.dto';
 import type {
   PurchaseQuotationItemRow,
@@ -140,5 +142,96 @@ describe('SupplierQuotationsDomainService quotations of a purchase', () => {
     expect(repository.findPostedItemsForPurchase).not.toHaveBeenCalled();
     await service.findPostedItemsForPurchase('pur-1', ['qi-1', 'qi-1', 'qi-2'], '2026-11-11');
     expect(repository.findPostedItemsForPurchase).toHaveBeenCalledWith('pur-1', ['qi-1', 'qi-2'], '2026-11-11');
+  });
+});
+
+describe('SupplierQuotationsDomainService quotations of the purchasing organization', () => {
+  const quotationRow = {
+    id: 'q-1',
+    organizationId: 'org-1',
+    purchasingOrganizationId: 'po-1',
+    supplierId: 'sup-1',
+    supplierName: 'Medline',
+    purchaseId: 'pur-1',
+    purchaseNumber: 'PUR-0007',
+    quotationNumber: 'MED-Q-11',
+    currencyCode: 'INR',
+    quotationDate: '2026-11-10',
+    validFrom: '2026-11-11',
+    validTo: null,
+    note: null,
+    postedAt: new Date('2026-11-12T09:00:00.000Z'),
+    postedBy: 'user-1',
+    createdAt: new Date('2026-11-10T09:00:00.000Z'),
+    updatedAt: new Date('2026-11-12T09:00:00.000Z'),
+  };
+
+  function tableSetup() {
+    const findForTable = jest.fn().mockResolvedValue({ result: [quotationRow], count: 1 });
+    const repository = { findForTable } as unknown as SupplierQuotationsDomainRepository;
+    return { service: new SupplierQuotationsDomainService(repository), findForTable };
+  }
+
+  it("lists every supplier's quotations newest first, each with its supplier, purchase and status", async () => {
+    const { service, findForTable } = tableSetup();
+    const state = {
+      filters: { panel: [], context: [] },
+      search: null,
+      sort: [],
+      pagination: { limit: 20, offset: 0 },
+    } as unknown as TableState;
+    const { result, count } = await service.findForTable(state);
+    expect(count).toBe(1);
+    expect(result[0]).toMatchObject({
+      supplierName: 'Medline',
+      purchaseId: 'pur-1',
+      purchaseNumber: 'PUR-0007',
+      status: 'POSTED',
+    });
+    expect(result[0]).not.toHaveProperty('itemCount');
+    expect(findForTable.mock.calls[0][0].orderBy).toHaveLength(2);
+  });
+
+  it('filters by the quotation date range, a date the validity covers, and validity against today', async () => {
+    const dialect = new PgDialect();
+    const whereOf = async (condition: object) => {
+      const { service, findForTable } = tableSetup();
+      await service.findForTable({
+        filters: { panel: [condition], context: [] },
+        search: null,
+        sort: [],
+        pagination: { limit: 20, offset: 0 },
+      } as unknown as TableState);
+      return dialect.sqlToQuery(findForTable.mock.calls[0][0].where);
+    };
+
+    const quoted = await whereOf({ field: 'quotationDate', operator: 'between', value: ['2026-11-01', '2026-11-30'] });
+    expect(quoted.sql).toContain('"quotation_date"');
+    expect(quoted.params).toEqual(['2026-11-01', '2026-11-30']);
+
+    const validOn = await whereOf({ field: 'validOn', operator: 'equals', value: '2026-12-09' });
+    expect(validOn.sql).toContain('"valid_from" <=');
+    expect(validOn.sql).toContain('"valid_to" is null');
+    expect(validOn.sql).toContain('"valid_to" >=');
+    expect(validOn.params).toEqual(['2026-12-09', '2026-12-09']);
+
+    const expired = await whereOf({ field: 'validity', operator: 'isAnyOf', value: ['EXPIRED'] });
+    expect(expired.sql).toContain('"valid_to" <');
+    expect(expired.sql).not.toContain('"valid_from"');
+  });
+
+  it('answers a new quotation with its id and number only', async () => {
+    const create = jest.fn().mockResolvedValue({ ...quotationRow, postedAt: null });
+    const repository = {
+      create,
+      findByNumber: jest.fn().mockResolvedValue(undefined),
+    } as unknown as SupplierQuotationsDomainRepository;
+    const service = new SupplierQuotationsDomainService(repository);
+    await expect(
+      service.create(
+        { supplierId: 'sup-1', quotationNumber: 'MED-Q-11', quotationDate: '2026-11-10', validFrom: '2026-11-11' },
+        'INR',
+      ),
+    ).resolves.toEqual({ id: 'q-1', quotationNumber: 'MED-Q-11' });
   });
 });

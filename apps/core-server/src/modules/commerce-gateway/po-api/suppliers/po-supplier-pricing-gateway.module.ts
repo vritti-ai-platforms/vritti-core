@@ -8,8 +8,8 @@ import { PoSupplierSiteItemsGatewayController } from './site-items/po-supplier-s
   imports: [CommerceGatewayServicesModule],
   controllers: [
     PoSupplierPricesGatewayController,
-    PoSupplierQuotationsGatewayController,
     PoSupplierSiteItemsGatewayController,
+    PoSupplierQuotationsGatewayController,
   ],
 })
 export class PoSupplierPricingGatewayModule {}

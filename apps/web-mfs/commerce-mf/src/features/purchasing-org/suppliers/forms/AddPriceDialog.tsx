@@ -1,12 +1,10 @@
-import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
-import { usePermission } from '@vritti/quantum-ui/PermissionGate';
-import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -20,6 +18,7 @@ import {
   addSupplierItemPriceSchema,
 } from '@/schemas/suppliers';
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
+import { SiteSelector } from '@/selectors/site';
 
 interface AddPriceDialogProps {
   supplierId: string;
@@ -46,10 +45,10 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   const form = useForm<AddSupplierItemPriceFormData>({
     resolver: zodResolver(addSupplierItemPriceSchema),
     defaultValues: {
-      taxInclusive: false,
       note: '',
     },
   });
+  const validFrom = useWatch({ control: form.control, name: 'validFrom' });
 
   // A price is in one of the supplier's currencies; switching drops an MRP printed in the old one
   const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? currencyCode;
@@ -61,7 +60,6 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   }, [currency, form]);
 
   const addMutation = useAddSupplierItemPrice(supplierId, itemId, { onSuccess });
-  const canSetMrp = usePermission(SITE_INVENTORY_ITEMS.mrp.edit).available;
 
   return (
     <Form
@@ -70,11 +68,11 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
+        siteId: data.siteId,
         unitPrice: data.unitPrice as AddSupplierItemPricePayload['unitPrice'],
-        mrpId: canSetMrp ? data.mrpId : undefined,
+        mrpId: data.mrpId,
         schemeBuyQty: data.schemeBuyQty ?? undefined,
         schemeFreeQty: data.schemeFreeQty ?? undefined,
-        taxInclusive: data.taxInclusive,
         validFrom: data.validFrom,
         validTo: data.validTo,
         note: data.note || undefined,
@@ -87,28 +85,28 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             label="Unit Price"
             currencies={currencyCodes}
             defaultCurrencyCode={currencyCode}
-            description="In one of the supplier's currencies"
           />
           <InventoryItemMrpSelector
             name="mrpId"
-            permission={SITE_INVENTORY_ITEMS.mrp.edit}
             label="MRP (optional)"
             placeholder="Select MRP"
             inventoryItemId={inventoryItemId}
             uomId={uomId}
             currencyCode={currency}
           />
-          <Switch
-            name="taxInclusive"
-            label="Price includes tax"
-            description="On = the supplier quotes tax-inclusive; off = tax is added on top"
-          />
         </FormSection>
 
         <div className="flex flex-col gap-6">
+          <FormSection title="Site">
+            <SiteSelector name="siteId" label="Site (optional)" placeholder="Every site" clearable />
+          </FormSection>
           <FormSection title="Validity">
             <DatePicker name="validFrom" label="Valid From" />
-            <DatePicker name="validTo" label="Valid To (optional)" />
+            <DatePicker
+              name="validTo"
+              label="Valid To (optional)"
+              minDate={validFrom ? parseISO(validFrom) : undefined}
+            />
           </FormSection>
           <FormSection title="Free Goods Scheme">
             <TextField name="schemeBuyQty" label="Buy Qty" type="number" integer positive placeholder="e.g. 9" />

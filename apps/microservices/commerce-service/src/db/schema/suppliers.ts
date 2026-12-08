@@ -6,6 +6,7 @@ import {
   decimal,
   index,
   integer,
+  pgPolicy,
   QueryBuilder,
   timestamp,
   uniqueIndex,
@@ -16,6 +17,7 @@ import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scop
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
 import { parties } from './parties';
+import { requestMayAddSupplierItems } from './purchasing-org-supplier-settings';
 import { uom } from './uom';
 
 export const suppliers = commerceSchema.table(
@@ -78,6 +80,8 @@ export const supplierItems = commerceSchema.table(
     check('supplier_items_default_lead_time_chk', sql`${table.defaultLeadTimeDays} between 0 and 365`),
     index('idx_supplier_items_supplier').on(table.supplierId),
     orgIsolationPolicy(),
+    // Lets a purchasing org add supplier items only while the organization allows it
+    pgPolicy('purchasing_org_insert', { as: 'restrictive', for: 'insert', withCheck: requestMayAddSupplierItems() }),
   ],
 );
 

@@ -19,6 +19,8 @@ export class PurchaseOrderItemDto {
   purchasingBlockedReason: string | null;
   uomId: string;
   orderUomSymbol: string;
+  mrpId: string | null;
+  mrp: CurrencyAmountDto | null;
   uomQty: number;
   expectedFreeQty: number;
   receivedQty: number;
@@ -66,6 +68,9 @@ export class PurchaseOrderItemDto {
     dto.purchasingBlockedReason = row.purchasingBlockedReason;
     dto.uomId = row.uomId;
     dto.orderUomSymbol = row.orderUomSymbol;
+    dto.mrpId = row.mrpId;
+    dto.mrp =
+      row.mrpAmount !== null && row.mrpCurrencyCode ? CurrencyAmountDto.from(row.mrpAmount, row.mrpCurrencyCode) : null;
     dto.uomQty = row.uomQty;
     dto.expectedFreeQty = inLineUnit(row.freePrimaryQty);
     dto.receivedQty = inLineUnit(row.receivedPrimaryQty);

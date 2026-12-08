@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -21,7 +22,7 @@ import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Eye, ListPlus, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   PurchaseActionValues,
   type PurchaseDetail,
@@ -32,9 +33,8 @@ import {
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
-import { workspaceBase } from '@/utils/workspace';
+import { purchasePath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../../bindings';
-import { purchasePath } from '../../documentPaths';
 import { AddAllocationDialog } from '../../forms/AddAllocationDialog';
 import { AddPurchaseItemDialog } from '../../forms/AddPurchaseItemDialog';
 import { EditPurchaseItemDialog } from '../../forms/EditPurchaseItemDialog';
@@ -69,7 +69,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const { permissions } = binding;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const addDialog = useDialog();
   const releaseDialog = useDialog();
   const [releasing, setReleasing] = useState<{ items: PurchaseItemTableRow[]; clear: () => void }>();
@@ -158,10 +158,14 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   icon: Eye,
                   label: 'View',
                   permission: permissions.view,
-                  onClick: () =>
-                    navigate(
-                      `${purchasePath(workspaceBase(pathname), purchase)}/items/${buildSlug(item.inventoryItemName, item.id)}`,
-                    ),
+                  onClick: () => {
+                    const itemPath = purchasePath(
+                      featurePaths,
+                      purchase,
+                      `items/${buildSlug(item.inventoryItemName, item.id)}`,
+                    );
+                    if (itemPath) navigate(itemPath);
+                  },
                 },
                 {
                   id: 'allocate',
@@ -252,7 +256,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
       canEditItems,
       closedTip,
       navigate,
-      pathname,
+      featurePaths,
       removeMutation.mutate,
     ],
   );
@@ -322,7 +326,10 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 variant="outline"
                 permission={permissions.edit}
                 startAdornment={<ListPlus className="size-4" />}
-                onClick={() => navigate(`${purchasePath(workspaceBase(pathname), purchase)}/items/add`)}
+                onClick={() => {
+                  const addPath = purchasePath(featurePaths, purchase, 'items/add');
+                  if (addPath) navigate(addPath);
+                }}
                 disabled={!canEditItems}
                 disabledTip={closedTip}
               >

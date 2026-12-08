@@ -22,7 +22,7 @@ interface RequestQuotationDialogProps {
 }
 
 // Opens a draft quotation for a supplier with a line for each item still to allocate that the supplier supplies at the
-// site, priced and posted under the supplier's Quotations
+// site, priced and posted in Quotations
 export const RequestQuotationDialog: React.FC<RequestQuotationDialogProps> = ({
   binding,
   purchase,

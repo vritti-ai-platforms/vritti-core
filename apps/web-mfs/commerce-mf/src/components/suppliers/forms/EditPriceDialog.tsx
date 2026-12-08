@@ -4,16 +4,14 @@ import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
-import { usePermission } from '@vritti/quantum-ui/PermissionGate';
-import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useRef } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import {
   type SupplierItemPriceRow,
   type UpdateSupplierItemPriceFormData,
@@ -24,7 +22,7 @@ import { isPriceInForce } from '@/utils/supplierPrice';
 import type { UseUpdatePrice } from '../types';
 
 interface EditPriceDialogProps {
-  // The workspace's price update, and the permission that lets an MRP be set
+  // The workspace's price update, and the permission that shows the MRP
   useUpdatePrice: UseUpdatePrice;
   mrpPermission: string;
   supplierId: string;
@@ -58,22 +56,11 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
       mrpId: price.mrpId ?? undefined,
       schemeBuyQty: price.schemeBuyQty ?? undefined,
       schemeFreeQty: price.schemeFreeQty ?? undefined,
-      taxInclusive: price.taxInclusive,
       validTo: price.validTo ?? '',
     },
   });
 
-  // A price is in one of the supplier's currencies; switching drops an MRP printed in the old one
-  const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? price.unitPrice.currency;
-  const previousCurrency = useRef(currency);
-  useEffect(() => {
-    if (currency === previousCurrency.current) return;
-    previousCurrency.current = currency;
-    form.setValue('mrpId', undefined);
-  }, [currency, form]);
-
   const updateMutation = useUpdatePrice(supplierId, itemId, { onSuccess });
-  const canSetMrp = usePermission(mrpPermission).available;
 
   return (
     <Form
@@ -86,10 +73,8 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
           ? { validTo: data.validTo || null }
           : {
               unitPrice: data.unitPrice,
-              ...(canSetMrp ? { mrpId: data.mrpId ?? null } : {}),
               schemeBuyQty: data.schemeBuyQty ?? null,
               schemeFreeQty: data.schemeFreeQty ?? null,
-              taxInclusive: data.taxInclusive,
               validTo: data.validTo || null,
             },
       })}
@@ -107,28 +92,22 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
             <CurrencyField
               name="unitPrice"
               label="Unit Price"
-              currencies={currencyCodes}
+              currencies={price.mrpId ? [price.unitPrice.currency] : currencyCodes}
               disabled={inForce}
-              description="In one of the supplier's currencies"
             />
             <InventoryItemMrpSelector
               name="mrpId"
               permission={mrpPermission}
-              label="MRP (optional)"
-              placeholder="Select MRP"
+              label="MRP"
+              placeholder="Any MRP"
               inventoryItemId={inventoryItemId}
               uomId={uomId}
-              currencyCode={currency}
-              disabled={inForce}
+              currencyCode={price.unitPrice.currency}
+              disabled
+              disabledTip="Add a new price for another MRP"
             />
           </div>
-          <DatePicker name="validTo" label="Valid To (optional)" minDate={new Date(price.validFrom)} />
-          <Switch
-            name="taxInclusive"
-            label="Price includes tax"
-            description="On = the supplier quotes tax-inclusive; off = tax is added on top"
-            disabled={inForce}
-          />
+          <DatePicker name="validTo" label="Valid To (optional)" minDate={parseISO(price.validFrom)} />
         </div>
       </FormSection>
       <FormSection title="Free Goods Scheme" contentClassName="block">

@@ -1,9 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type {
-  SupplierQuotationItemRow,
-  SupplierQuotationRow,
-  SupplierQuotationTableRow,
-} from '../../repositories/supplier-quotations.repository';
+import type { SupplierQuotationItemRow, SupplierQuotationRow } from '../../repositories/supplier-quotations.repository';
 
 export const SupplierQuotationStatusValues = {
   DRAFT: 'DRAFT' as const,
@@ -12,9 +8,18 @@ export const SupplierQuotationStatusValues = {
 export type SupplierQuotationStatus =
   (typeof SupplierQuotationStatusValues)[keyof typeof SupplierQuotationStatusValues];
 
+export const SupplierQuotationValidityValues = {
+  CURRENT: 'CURRENT' as const,
+  UPCOMING: 'UPCOMING' as const,
+  EXPIRED: 'EXPIRED' as const,
+};
+
 export class SupplierQuotationDto {
   id: string;
   supplierId: string;
+  supplierName: string;
+  purchaseId: string | null;
+  purchaseNumber: string | null;
   purchasingOrganizationId: string;
   quotationNumber: string;
   quotationDate: string;
@@ -24,18 +29,18 @@ export class SupplierQuotationDto {
   note: string | null;
   // Draft until posted; the lines and validity are fixed from then on
   status: SupplierQuotationStatus;
-  itemCount: number;
   postedAt: string | null;
   postedBy: string | null;
-  // Whether the caller's workspace changes it: only its purchasing organization's
-  canWrite: boolean;
   createdAt: string;
   updatedAt: string;
 
-  static from(row: SupplierQuotationTableRow): SupplierQuotationDto {
+  static from(row: SupplierQuotationRow): SupplierQuotationDto {
     const dto = new SupplierQuotationDto();
     dto.id = row.id;
     dto.supplierId = row.supplierId;
+    dto.supplierName = row.supplierName;
+    dto.purchaseId = row.purchaseId ?? null;
+    dto.purchaseNumber = row.purchaseNumber ?? null;
     dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.quotationNumber = row.quotationNumber;
     dto.quotationDate = row.quotationDate;
@@ -43,10 +48,8 @@ export class SupplierQuotationDto {
     dto.validFrom = row.validFrom;
     dto.validTo = row.validTo ?? null;
     dto.note = row.note ?? null;
-    dto.itemCount = row.itemCount;
     dto.postedAt = row.postedAt?.toISOString() ?? null;
     dto.postedBy = row.postedBy ?? null;
-    dto.canWrite = row.canWrite;
     dto.status = row.postedAt ? SupplierQuotationStatusValues.POSTED : SupplierQuotationStatusValues.DRAFT;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
@@ -66,7 +69,6 @@ export class SupplierQuotationItemDto {
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
-  taxInclusive: boolean;
 
   static from(row: SupplierQuotationItemRow): SupplierQuotationItemDto {
     const dto = new SupplierQuotationItemDto();
@@ -81,7 +83,6 @@ export class SupplierQuotationItemDto {
     dto.mrp = row.mrpAmount != null ? CurrencyAmountDto.from(row.mrpAmount, row.currencyCode) : null;
     dto.schemeBuyQty = row.schemeBuyQty ?? null;
     dto.schemeFreeQty = row.schemeFreeQty ?? null;
-    dto.taxInclusive = row.taxInclusive;
     return dto;
   }
 }
@@ -91,7 +92,7 @@ export class SupplierQuotationDetailDto extends SupplierQuotationDto {
 
   static fromDetail(entity: SupplierQuotationRow, items: SupplierQuotationItemRow[]): SupplierQuotationDetailDto {
     const dto = new SupplierQuotationDetailDto();
-    Object.assign(dto, SupplierQuotationDto.from({ ...entity, itemCount: items.length }));
+    Object.assign(dto, SupplierQuotationDto.from(entity));
     dto.items = items.map(SupplierQuotationItemDto.from);
     return dto;
   }

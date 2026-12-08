@@ -18,6 +18,7 @@ import {
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { UomSelector } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
@@ -53,29 +54,33 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     defaultValues: { uomQty: 0, hasScheme: false },
   });
 
-  const [inventoryItemId, uomId, hasScheme, unitPrice, uomQty, enteredRate, schemeBuyQty, schemeFreeQty] = useWatch({
-    control: form.control,
-    name: [
-      'inventoryItemId',
-      'uomId',
-      'hasScheme',
-      'unitPrice',
-      'uomQty',
-      'conversionRate',
-      'schemeBuyQty',
-      'schemeFreeQty',
-    ],
-  });
-  const { data: defaults } = binding.useItemDefaults(purchaseOrder.id, inventoryItemId, uomId);
+  const [inventoryItemId, uomId, mrpId, hasScheme, unitPrice, uomQty, enteredRate, schemeBuyQty, schemeFreeQty] =
+    useWatch({
+      control: form.control,
+      name: [
+        'inventoryItemId',
+        'uomId',
+        'mrpId',
+        'hasScheme',
+        'unitPrice',
+        'uomQty',
+        'conversionRate',
+        'schemeBuyQty',
+        'schemeFreeQty',
+      ],
+    });
+  const { data: defaults } = binding.useItemDefaults(purchaseOrder.id, inventoryItemId, uomId, mrpId);
   const minOrder = defaults?.minOrderQuantity ?? undefined;
   const belowMinOrder = minOrder != null && Number(uomQty) > 0 && Number(uomQty) < minOrder;
   const freeQtyPreview = computeFreeQty(uomQty, schemeBuyQty, schemeFreeQty, hasScheme);
 
-  // Fills the supplier's unit when none is picked, then its price and scheme in that unit; a currency without a PO rate
-  // asks for one
+  // Fills the supplier's unit when none is picked and the item's current MRP until one is picked or cleared, then the
+  // price and scheme for that unit and MRP; a currency without a PO rate asks for one
   useEffect(() => {
     if (!defaults) return;
     if (!form.getValues('uomId') && defaults.uomId) form.setValue('uomId', defaults.uomId);
+    if (form.getValues('mrpId') === undefined && defaults.mrpId) form.setValue('mrpId', defaults.mrpId);
+    if (form.getValues('mrp') === undefined && defaults.mrp) form.setValue('mrp', defaults.mrp);
     const currency = defaults.unitPrice?.currency ?? purchaseOrder.currencyCode;
     setItemCurrency(currency);
     const needsRate = currency !== purchaseOrder.currencyCode && !purchaseOrder.conversionRates[currency];
@@ -92,6 +97,8 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
   // supplier's units where the site's rules require supplier items
   const handleItemSelect = (allowDecimal: boolean, supplierItemsRequired: boolean) => {
     form.resetField('uomId');
+    form.resetField('mrpId');
+    form.resetField('mrp');
     setAllowDecimal(allowDecimal);
     setSupplierUnitsOnly(supplierItemsRequired);
   };
@@ -106,6 +113,11 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
         id: purchaseOrder.id,
         inventoryItemId: data.inventoryItemId,
         uomId: data.uomId,
+        ...(purchaseOrder.canAddItemMrps
+          ? data.mrp
+            ? { mrp: data.mrp as CurrencyValue }
+            : { mrpId: null }
+          : { mrpId: data.mrpId ?? null }),
         uomQty: data.uomQty,
         unitPrice: data.unitPrice as CurrencyValue,
         conversionRate: data.rateCurrency ? data.conversionRate : undefined,
@@ -133,13 +145,40 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           }
         />
         <UomSelector
+          key={inventoryItemId}
           name="uomId"
           label="Unit"
           inventoryItemId={inventoryItemId}
+          selectFirst={!!inventoryItemId}
           soldBySupplierId={supplierUnitsOnly ? purchaseOrder.supplierId : undefined}
           disabled={!inventoryItemId}
-          onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal === true)}
+          onOptionSelect={(option) => {
+            setAllowDecimal(option?.additionals.allowDecimal === true);
+            form.resetField('mrpId');
+            form.resetField('mrp');
+          }}
         />
+        {purchaseOrder.canAddItemMrps ? (
+          <CurrencyField
+            name="mrp"
+            label="MRP (optional)"
+            currencyCode={purchaseOrder.currencyCode}
+            placeholder={uomId ? 'No MRP' : 'Select a unit first'}
+            disabled={!uomId}
+          />
+        ) : (
+          <InventoryItemMrpSelector
+            key={`${inventoryItemId}:${uomId}`}
+            name="mrpId"
+            label="MRP (optional)"
+            placeholder={uomId ? 'No MRP' : 'Select a unit first'}
+            disabled={!uomId}
+            clearable
+            inventoryItemId={inventoryItemId}
+            uomId={uomId}
+            currencyCode={purchaseOrder.currencyCode}
+          />
+        )}
       </FormSection>
 
       <FormSection title="Quantity & Price">

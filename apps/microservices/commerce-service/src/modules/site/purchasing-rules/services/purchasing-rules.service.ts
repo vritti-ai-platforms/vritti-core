@@ -1,5 +1,6 @@
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
+import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-settings/services/site-purchasing-settings.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import {
@@ -13,6 +14,7 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 export interface OrderedLine {
   inventoryItemId: string;
   uomId: string;
+  mrpId: string | null;
   expectedDeliveryDate: string;
   unitPrice: bigint;
   currencyCode: string;
@@ -53,18 +55,30 @@ export class PurchasingRulesService {
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
     private readonly purchaseItemsService: PurchaseItemsDomainService,
+    private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
   ) {}
 
   // Records what a sent purchase order bought when the site's Info Update rule is on: each line's supplier item —
-  // created with the order's lead time when the supplier has none in that unit — set up at the site, and, when the
+  // created with the order's lead time when the supplier has none in that unit, unless the organization doesn't let the
+  // sending purchasing organization add supplier items, which skips that line — set up at the site, and, when the
   // order is sent from its purchasing organization's workspace (the only one that writes prices), what it paid as that
-  // purchasing organization's override price at the site from the order date. Runs inside the caller's transaction
+  // purchasing organization's override price at the site from the order date, for the line's MRP when it is priced in
+  // the order's currency. Runs inside the caller's transaction
   async recordSentOrder(order: SentOrder, lines: OrderedLine[]): Promise<void> {
     const settings = await this.settingsService.findForSite(order.siteId);
     if (!settings.updateSupplierItemsFromOrders) return;
-    const unique = _.uniqBy(lines, (line) => `${line.inventoryItemId}:${line.uomId}`);
+    const mayAddSupplierItems =
+      !order.purchasingOrgId ||
+      (await this.purchasingOrgSupplierSettings.purchaseOrdersAddSupplierItems(order.purchasingOrgId));
+    const unique = _.uniqBy(lines, (line) => `${line.inventoryItemId}:${line.uomId}:${line.mrpId}`);
     let priced = 0;
     for (const line of unique) {
+      if (
+        !mayAddSupplierItems &&
+        !(await this.supplierItemsService.findByItemAndUnit(order.supplierId, line.inventoryItemId, line.uomId))
+      ) {
+        continue;
+      }
       const supplierItemId = await this.supplierItemsService.findOrCreateItemAtSite(
         {
           supplierId: order.supplierId,
@@ -84,6 +98,7 @@ export class PurchasingRulesService {
           currencyCode: line.sourceCurrencyCode ?? line.currencyCode,
           schemeBuyQty: line.schemeBuyQty,
           schemeFreeQty: line.schemeFreeQty,
+          mrpId: line.sourceCurrencyCode ? undefined : line.mrpId,
           orderDate: order.orderDate,
           poNumber: order.poNumber,
         },

@@ -97,8 +97,6 @@ export interface PurchaseQuotationLink {
   quotationNumber?: string;
 }
 
-export type PurchaseQuotationPath = (quotation: PurchaseQuotationLink) => string;
-
 export type PurchaseSupplierSelector = SupplierPicker;
 export type PurchaseSupplierFilter = SelectorFilterComponent;
 

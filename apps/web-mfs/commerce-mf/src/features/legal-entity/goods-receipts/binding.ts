@@ -34,12 +34,13 @@ import {
   useUpdateGoodsReceiptLine,
   useUpdateGoodsReceiptLot,
 } from '@/hooks/legal-entity/goods-receipts';
+import { supplierBillingPath } from '@/utils/featurePaths';
 
 // The goods receipts of the legal entity's sites
 export const binding: GoodsReceiptsBinding = {
   permissions: LE_GOODS_RECEIPTS,
   mrpEditPermission: LE_INVENTORY_ITEMS.mrp.edit,
-  selfInvoicePath: (invoice) => `supplier-billing/${buildSlug(invoice.documentNumber, invoice.id)}`,
+  selfInvoicePath: (paths, invoice) => supplierBillingPath(paths, buildSlug(invoice.documentNumber, invoice.id)),
   spansSites: true,
 
   tableKey: GOODS_RECEIPTS_TABLE_KEY,

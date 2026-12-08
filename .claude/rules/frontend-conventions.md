@@ -215,6 +215,48 @@ For dialogs triggered from a `DropdownMenu` item, use the `dialog` item type ins
 ```
 The DropdownMenu renders the Dialog outside its content so it survives the dropdown unmount.
 
+## Links into another feature — resolve the path from the catalog by feature code
+A feature's route is set in the catalog (`routePrefix`), never in code, so a link into another feature (or a feature's
+absolute link to its own pages) must resolve its path by the feature's code from `@vritti/commerce-permissions`. Never
+write a route segment (`/quotations/`, `'../../supplier-billing'`, `` `${workspaceBase}/goods-receipts` ``).
+
+- `useFeaturePath(code, inside?)` / `useFeaturePaths()` from `@vritti/platform-ui` return
+  `/<kind>/<id>/<routePrefix>/<inside>` — or **`undefined` when the user doesn't hold the feature in this workspace**: hide
+  the action (`hidden: !path`), render plain text instead of a link (`<DocumentBadge path label />`), never fall back to
+  a guessed path. The host (`core-web` `PermissionProvider`) publishes the catalog routes through `FeatureRoutesProvider`.
+- Document links go through the helpers in `src/utils/featurePaths.ts` (`purchaseOrderPath(paths, order)`,
+  `goodsReceiptPath`, `inboundDeliveryPath`, `quotationPath`, `supplierPath(paths, supplier, 'billing/…')`, …), which use the
+  lib's scope-free codes (`PURCHASE_ORDERS_FEATURE`, `GOODS_RECEIPTS_FEATURE`, …). Add a helper there for a new target.
+- Binding path functions take the resolver: `invoicePath: (paths, invoice) => supplierBillingPath(paths, slug)`.
+- Links within the current page tree stay relative (`navigate(buildSlug(...))`, `'..'`).
+
+```tsx
+const featurePaths = useFeaturePaths();
+const path = goodsReceiptPath(featurePaths, receipt);
+{ id: 'view', icon: Eye, label: 'View', hidden: !path, onClick: () => path && navigate(path) }
+```
+
+## Opening another page's dialog — `dialogLink` + `useDialogLink`
+To send the user to another page with its create dialog open and prefilled (Add Quotation from a supplier, Add Invoice
+from a PO, Receive a delivery), never hand-roll query params and a `useEffect`. Use the quantum-ui pair:
+
+```tsx
+// The dialog's flag lives in src/components/<domain>/ (shared by both features), e.g. components/quotations/quotationLinks.ts
+export const NEW_QUOTATION_LINK = 'newQuotation';
+
+// Linking page — resolve the target feature from the catalog (see below); gate the button on the TARGET dialog's add permission
+const newQuotationPath = quotationsPath(useFeaturePaths(), dialogLink(NEW_QUOTATION_LINK, { supplierId }));
+{newQuotationPath && <Button permission={PO_QUOTATIONS.add} onClick={() => navigate(newQuotationPath)}>Add Quotation</Button>}
+
+// Page with the dialog — opens once, prefill lasts for that opening only, the link leaves the URL (replace)
+const createDialog = useDialog();
+const { available: canAdd } = usePermission(PO_QUOTATIONS.add);
+const { prefill } = useDialogLink(createDialog, NEW_QUOTATION_LINK, { keys: ['supplierId'], enabled: canAdd });
+<CreateQuotationForm supplierId={prefill.supplierId} ... />
+```
+- `keys` lists the values the dialog takes; the page's other params (e.g. `tab`, passed as `dialogLink`'s `extra`) stay.
+- A prefilled select fires `onOptionSelect` once when it resolves, so dependent defaults (currency) still fill.
+
 ## Destructive Actions — confirm first, never inline confirm
 - ALWAYS confirm before destructive mutations (delete, revoke, reset)
 - Never use `window.confirm()` or roll a custom state-based confirm dialog

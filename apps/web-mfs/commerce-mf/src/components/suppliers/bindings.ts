@@ -1,28 +1,13 @@
-import type { SupplierQuotationDetail } from '@/schemas/supplier-quotations';
 import type {
-  QuotationPath,
-  QuotationRef,
   SupplierItemPricesPermissions,
   SupplierSiteItemPagePermissions,
   UseAddPrice,
-  UseAddQuotationItem,
-  UseCreateQuotation,
   UseDeletePrice,
-  UseDeleteQuotation,
-  UsePostQuotation,
   UsePriceHistoryQuery,
   UsePricesTable,
-  UseQuotation,
-  UseQuotationCounts,
-  UseQuotationsTable,
-  UseRemoveQuotationItem,
-  UseRemoveQuotationPosting,
   UseSiteItem,
   UseSiteItemCounts,
-  UseSupplierCurrencies,
   UseUpdatePrice,
-  UseUpdateQuotation,
-  UseUpdateQuotationItem,
   UseUpdateSiteItem,
 } from './types';
 
@@ -53,47 +38,4 @@ export interface SupplierSiteItemPageBinding {
   useSiteItemCounts: UseSiteItemCounts;
   useUpdateSiteItem: UseUpdateSiteItem;
   prices: SupplierItemPricesBinding;
-}
-
-// A supplier's quotations — the list and a quotation's page. `authoring` records, edits and posts them; only the
-// purchasing organization authors, a site reads those posted to it.
-export interface SupplierQuotationsBinding {
-  // view: a supplier's quotations; mrpView: the MRP column on a quotation's lines
-  permissions: { view: string; mrpView: string };
-  useTable: UseQuotationsTable;
-  tableKey: (supplierId: string) => readonly unknown[];
-  tableSlug: (supplierId: string) => string;
-  // A quotation's page, relative to the list's URL path
-  useQuotationPath: () => QuotationPath;
-  emptyState: { title: string; description: string };
-  useQuotationRef: () => QuotationRef;
-  useQuotation: UseQuotation;
-  // How many rows each list tab of a quotation's page holds
-  useQuotationCounts: UseQuotationCounts;
-  quotationKey: (supplierId: string, quotationId: string) => readonly unknown[];
-  useSupplierName: (supplierId: string) => string;
-  authoring?: SupplierQuotationAuthoring;
-}
-
-// Recording a supplier's quotations, editing them and their lines, posting them and deleting them. A quotation the
-// workspace does not write (`canWrite`) stays read-only; a posting it does not remove (`canRemove`) stays put.
-export interface SupplierQuotationAuthoring {
-  permissions: { add: string; edit: string; delete: string; post: string; mrpEdit: string };
-  useCurrencies: UseSupplierCurrencies;
-  useCreate: UseCreateQuotation;
-  useUpdate: UseUpdateQuotation;
-  useDelete: UseDeleteQuotation;
-  useAddItem: UseAddQuotationItem;
-  useUpdateItem: UseUpdateQuotationItem;
-  useRemoveItem: UseRemoveQuotationItem;
-  usePost: UsePostQuotation;
-  useRemovePosting: UseRemoveQuotationPosting;
-}
-
-// What an authoring piece on a quotation's page works on
-export interface QuotationSlotProps {
-  binding: SupplierQuotationsBinding;
-  authoring: SupplierQuotationAuthoring;
-  supplierId: string;
-  quotation: SupplierQuotationDetail;
 }

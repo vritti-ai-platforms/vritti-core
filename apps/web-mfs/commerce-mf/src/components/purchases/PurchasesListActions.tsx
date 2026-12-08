@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { setTableContext } from '@vritti/quantum-ui/DataTable';
 import { filter } from '@vritti/quantum-ui/filter';
 import { ListChecks } from 'lucide-react';
 import type React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { workspaceBase } from '@/utils/workspace';
+import { useNavigate } from 'react-router-dom';
+import { purchasesPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from './bindings';
-import { purchasesPath } from './documentPaths';
 
 interface PurchasesListActionsProps {
   binding: PurchasesBinding;
@@ -19,7 +19,7 @@ interface PurchasesListActionsProps {
 export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ binding, siteId }) => {
   const { permissions } = binding;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const itemListPath = purchasesPath(useFeaturePaths(), 'items');
   const queryClient = useQueryClient();
 
   async function openItemList() {
@@ -27,7 +27,7 @@ export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ bind
       await setTableContext(binding.itemList.tableSlug, [filter('siteId').equals(siteId)]);
       queryClient.removeQueries({ queryKey: binding.itemList.tableKey });
     }
-    navigate(`${purchasesPath(workspaceBase(pathname))}/items`);
+    if (itemListPath) navigate(itemListPath);
   }
 
   return (

@@ -1,6 +1,8 @@
 export const PO_SUPPLIERS_KEY = ['commerce', 'po', 'suppliers'] as const;
 export const PO_SUPPLIERS_TABLE_KEY = [...PO_SUPPLIERS_KEY, 'table'] as const;
 export const PO_SUPPLIER_KEY = (supplierId: string) => [...PO_SUPPLIERS_KEY, supplierId] as const;
+export const PO_SUPPLIER_QUOTATIONS_TABLE_KEY = (supplierId: string) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'quotations', 'table'] as const;
 export const PO_SUPPLIER_ITEM_KEY = (supplierId: string, itemId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'items', itemId] as const;
 export const PO_SUPPLIER_ITEM_PRICES_TABLE_KEY = (supplierId: string, itemId: string) =>

@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -5,13 +6,13 @@ import {
   DateCell,
   NumberCell,
   RowActions,
+  StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Ban, CalendarClock, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { purchasePath } from '@/components/purchases/documentPaths';
+import { useNavigate } from 'react-router-dom';
 import {
   type PurchaseOrderDetail,
   type PurchaseOrderItemData,
@@ -20,7 +21,7 @@ import {
   PurchaseOrderStatusValues,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
-import { workspaceBase } from '@/utils/workspace';
+import { purchaseOrdersPath, purchasePath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
 
@@ -76,8 +77,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
 }) => {
   const { permissions } = binding;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const workspace = workspaceBase(pathname);
+  const featurePaths = useFeaturePaths();
   const scheduleLinesQuery = binding.useScheduleLines(purchaseOrder.id, line.id);
   const removeMutation = binding.useRemoveScheduleLine();
   const cancelMutation = binding.useCancelScheduleLine();
@@ -97,13 +97,10 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
           if (purchaseId === null || purchaseNumber === null) {
             return <span className="text-muted-foreground">Manual</span>;
           }
+          const path = purchasePath(featurePaths, { id: purchaseId, purchaseNumber });
+          if (!path) return <StringCell value={purchaseNumber} mono />;
           return (
-            <Button
-              variant="link"
-              size="xs"
-              className="h-auto p-0 font-mono"
-              onClick={() => navigate(purchasePath(workspace, { id: purchaseId, purchaseNumber }))}
-            >
+            <Button variant="link" size="xs" className="h-auto p-0 font-mono" onClick={() => navigate(path)}>
               {purchaseNumber}
             </Button>
           );
@@ -182,7 +179,8 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                   onClick: () =>
                     removeMutation.mutate(ref, {
                       onSuccess: () => {
-                        if (removesDraft) navigate(`${workspace}/purchase-orders`);
+                        const listPath = removesDraft ? purchaseOrdersPath(featurePaths) : undefined;
+                        if (listPath) navigate(listPath);
                       },
                     }),
                 },
@@ -213,7 +211,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
     ],
     [
       navigate,
-      workspace,
+      featurePaths,
       unit,
       purchaseOrder,
       line.id,

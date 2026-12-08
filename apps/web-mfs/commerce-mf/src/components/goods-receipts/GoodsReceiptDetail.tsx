@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -6,12 +7,11 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { CheckCircle, Pencil, ReceiptText } from 'lucide-react';
 import type React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { receiveWithInvoicePath } from '@/components/purchases/documentPaths';
+import { useNavigate } from 'react-router-dom';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import { GoodsReceiptStatus } from '@/schemas/goods-receipts';
-import { workspaceBase } from '@/utils/workspace';
+import { receiveWithInvoicePath } from '@/utils/featurePaths';
 import type { GoodsReceiptsBinding } from './bindings';
 import { UpdateGoodsReceiptDialog } from './forms/UpdateGoodsReceiptDialog';
 import { GoodsReceiptStatusBadge } from './GoodsReceiptStatusBadge';
@@ -30,7 +30,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
   const { permissions } = binding;
   const { id } = useSlugParams('grSlug');
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const confirm = useConfirm();
   const { data: receipt } = binding.useGoodsReceipt(id);
   const { data: counts, isLoading: countsLoading } = binding.useGoodsReceiptCounts(id);
@@ -40,6 +40,9 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
   const isDraft = receipt.status === GoodsReceiptStatus.DRAFT;
   // A Receive with Invoice's draft receipt is changed only on its Receive with Invoice
   const { receiveWithInvoiceInvoiceId } = receipt;
+  const receiveWithInvoiceDraftPath = receiveWithInvoiceInvoiceId
+    ? receiveWithInvoicePath(featurePaths, { id: receiveWithInvoiceInvoiceId })
+    : undefined;
   const receiveWithInvoiceLock = receiveWithInvoiceInvoiceId
     ? 'Part of a Receive with Invoice — edit, post or discard it on the Receive with Invoice.'
     : undefined;
@@ -70,15 +73,13 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
         actions={
           isDraft ? (
             <div className="flex items-center gap-2">
-              {receiveWithInvoiceInvoiceId && (
+              {receiveWithInvoiceDraftPath && (
                 <Button
                   size="sm"
                   variant="outline"
                   permission={permissions.view}
                   startAdornment={<ReceiptText className="size-4" />}
-                  onClick={() =>
-                    navigate(receiveWithInvoicePath(workspaceBase(pathname), { id: receiveWithInvoiceInvoiceId }))
-                  }
+                  onClick={() => navigate(receiveWithInvoiceDraftPath)}
                 >
                   Open Receive with Invoice
                 </Button>
@@ -112,26 +113,27 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
           ) : (
             receipt.selfInvoices.length > 0 && (
               <div className="flex items-center gap-2">
-                {receipt.selfInvoices.map((invoice) => (
-                  <Button
-                    key={invoice.id}
-                    size="sm"
-                    variant="outline"
-                    permission={permissions.view}
-                    startAdornment={<ReceiptText className="size-4" />}
-                    onClick={() =>
-                      navigate(
-                        `${workspaceBase(pathname)}/${binding.selfInvoicePath({
-                          ...invoice,
-                          supplierId: receipt.supplierId,
-                          supplierName: receipt.supplierName,
-                        })}`,
-                      )
-                    }
-                  >
-                    {`Self-Invoice ${invoice.documentNumber}`}
-                  </Button>
-                ))}
+                {receipt.selfInvoices.map((invoice) => {
+                  const selfInvoicePath = binding.selfInvoicePath(featurePaths, {
+                    ...invoice,
+                    supplierId: receipt.supplierId,
+                    supplierName: receipt.supplierName,
+                  });
+                  return (
+                    selfInvoicePath && (
+                      <Button
+                        key={invoice.id}
+                        size="sm"
+                        variant="outline"
+                        permission={permissions.view}
+                        startAdornment={<ReceiptText className="size-4" />}
+                        onClick={() => navigate(selfInvoicePath)}
+                      >
+                        {`Self-Invoice ${invoice.documentNumber}`}
+                      </Button>
+                    )
+                  );
+                })}
               </div>
             )
           )

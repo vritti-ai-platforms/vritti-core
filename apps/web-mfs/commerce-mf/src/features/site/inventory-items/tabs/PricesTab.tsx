@@ -44,6 +44,17 @@ export const PricesTab: React.FC<PricesTabProps> = ({ inventoryItemId }) => {
         header: 'Unit Price',
         cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
       },
+      {
+        accessorKey: 'siteId',
+        header: 'For',
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.siteId ? (
+            <Badge variant="secondary">This site</Badge>
+          ) : (
+            <Badge variant="outline">Every site</Badge>
+          ),
+      },
       ...(showMrp
         ? [
             {
@@ -54,12 +65,6 @@ export const PricesTab: React.FC<PricesTabProps> = ({ inventoryItemId }) => {
             } satisfies ColumnDef<ItemSupplierPriceRow>,
           ]
         : []),
-      {
-        accessorKey: 'taxInclusive',
-        header: 'Tax',
-        enableSorting: false,
-        cell: ({ row }) => <Badge variant="outline">{row.original.taxInclusive ? 'Inclusive' : 'Exclusive'}</Badge>,
-      },
       {
         accessorKey: 'scheme',
         header: 'Scheme',

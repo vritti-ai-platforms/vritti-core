@@ -132,6 +132,10 @@
     "./purchasing-groups": {
       "types": "./dist/purchasing-groups.d.ts",
       "default": "./dist/purchasing-groups.js"
+    },
+    "./quotations": {
+      "types": "./dist/quotations.d.ts",
+      "default": "./dist/quotations.js"
     }
   },
   "files": [

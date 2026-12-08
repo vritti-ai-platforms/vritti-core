@@ -29,6 +29,7 @@ import {
   purchaseOrderStatusEnum,
   purchaseTypeEnum,
 } from './enums';
+import { inventoryItemMrps } from './inventory-item-mrps';
 import { inventoryItems } from './inventory-items';
 import { paymentTerms } from './payment-terms';
 import { purchasingGroups } from './purchasing-groups';
@@ -134,6 +135,7 @@ export const purchaseOrderItems = commerceSchema.table(
       .notNull()
       .references(() => uom.id, { onDelete: 'restrict' }),
     uomQty: decimal('uom_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
     hasScheme: boolean('has_scheme').notNull().default(false),
@@ -168,6 +170,7 @@ export const purchaseOrderItems = commerceSchema.table(
         table.purchaseOrderId,
         table.inventoryItemId,
         table.uomId,
+        table.mrpId,
         table.unitPrice,
         table.schemeBuyQty,
         table.schemeFreeQty,

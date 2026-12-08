@@ -17,8 +17,8 @@ export {
   ORG_DIMENSION_TEMPLATES,
   SITE_DIMENSION_TEMPLATES,
 } from './dimension-templates';
-export { LE_GOODS_RECEIPTS, SITE_GOODS_RECEIPTS } from './goods-receipts';
-export { LE_INBOUND_DELIVERIES, SITE_INBOUND_DELIVERIES } from './inbound-deliveries';
+export { GOODS_RECEIPTS_FEATURE, LE_GOODS_RECEIPTS, SITE_GOODS_RECEIPTS } from './goods-receipts';
+export { INBOUND_DELIVERIES_FEATURE, LE_INBOUND_DELIVERIES, SITE_INBOUND_DELIVERIES } from './inbound-deliveries';
 export {
   ORG_INVENTORY_ITEMS,
   SITE_INVENTORY_ITEMS,
@@ -30,12 +30,18 @@ export { ORG_PACKAGING_TYPES } from './packaging-types';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
-export { LE_PURCHASE_ORDERS, PO_PURCHASE_ORDERS, SITE_PURCHASE_ORDERS } from './purchase-orders';
-export { PO_PURCHASES, SITE_PURCHASES } from './purchases';
+export {
+  LE_PURCHASE_ORDERS,
+  PO_PURCHASE_ORDERS,
+  PURCHASE_ORDERS_FEATURE,
+  SITE_PURCHASE_ORDERS,
+} from './purchase-orders';
+export { PO_PURCHASES, PURCHASES_FEATURE, SITE_PURCHASES } from './purchases';
 export { ORG_PURCHASING_GROUPS } from './purchasing-groups';
+export { PO_QUOTATIONS, QUOTATIONS_FEATURE } from './quotations';
 export { ORG_STORAGE_TYPES } from './storage-types';
-export { LE_SUPPLIER_BILLING } from './supplier-billing';
-export { LE_SUPPLIERS, ORG_SUPPLIERS, PO_SUPPLIERS } from './suppliers';
+export { LE_SUPPLIER_BILLING, SUPPLIER_BILLING_FEATURE } from './supplier-billing';
+export { LE_SUPPLIERS, ORG_SUPPLIERS, PO_SUPPLIERS, SUPPLIERS_FEATURE } from './suppliers';
 export { ORG_TAX_CLASSES } from './tax-classes';
 export { ORG_TAX_COMPONENTS } from './tax-components';
 export { ORG_TAX_GROUPS } from './tax-groups';

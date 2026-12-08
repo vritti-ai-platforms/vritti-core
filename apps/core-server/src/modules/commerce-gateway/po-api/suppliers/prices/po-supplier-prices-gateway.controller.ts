@@ -22,6 +22,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import {
   ApiAddPoSupplierItemPrice,
   ApiDeletePoSupplierItemPrice,
@@ -41,7 +42,7 @@ export class PoSupplierPricesGatewayController {
 
   constructor(private readonly service: PoSupplierPricesGatewayService) {}
 
-  // Adds a price of the purchasing organization
+  // Adds a price of the purchasing organization, for all its sites or for one of them
   @Post(':id/items/:itemId/prices')
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(PO_SUPPLIERS.prices.add)
@@ -69,7 +70,7 @@ export class PoSupplierPricesGatewayController {
     return this.service.updatePrice(priceId, dto);
   }
 
-  // Returns a supplier item's prices in the purchasing organization
+  // Returns a supplier item's prices in the purchasing organization, each named by the site it is for
   @Get(':id/items/:itemId/prices/table')
   @RequirePermission(PO_SUPPLIERS.prices.view)
   @ApiFindPoSupplierItemPricesTable()
@@ -77,12 +78,13 @@ export class PoSupplierPricesGatewayController {
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @UserId() userId: string,
+    @OrgId() orgId: string,
   ): Promise<SupplierItemPriceTableResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/items/${itemId}/prices/table`);
-    return this.service.findPricesTable(itemId, userId);
+    return this.service.findPricesTable(itemId, userId, orgId);
   }
 
-  // Returns a supplier item's price windows in one currency, by site, at the history's saved context
+  // Returns a supplier item's price windows in one currency, for all sites or at the site in the history's saved context
   @Get(':id/items/:itemId/price-history')
   @RequirePermission(PO_SUPPLIERS.prices.view)
   @ApiFindPoSupplierItemPriceHistory()

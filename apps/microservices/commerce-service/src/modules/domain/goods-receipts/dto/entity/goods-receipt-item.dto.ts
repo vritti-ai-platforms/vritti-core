@@ -1,8 +1,8 @@
 import Decimal from '@vritti/api-sdk/decimal';
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { CurrencyAmountDto, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import type { InventoryTracking } from '@/db/schema';
+import { type InventoryTracking, lotMrpDiffers, mrpPerPrimaryUnit } from '@/db/schema';
 import type { GoodsReceiptItemRow } from '../../repositories/goods-receipt-items.repository';
 import { MIN_SHELF_LIFE_DAYS } from '../../services/goods-receipts.service';
 
@@ -10,6 +10,7 @@ export const GoodsReceiptItemFlagCodeValues = {
   OVER_RECEIVED: 'OVER_RECEIVED',
   SHORT_EXPIRY: 'SHORT_EXPIRY',
   REJECTED: 'REJECTED',
+  MRP_DIFFERS: 'MRP_DIFFERS',
 } as const;
 
 export type GoodsReceiptItemFlagCode =
@@ -42,14 +43,17 @@ export class GoodsReceiptItemDto {
   expectedFreeQty: number;
   alreadyReceivedQty: number;
   poUnitPrice: CurrencyAmountDto;
+  // What the PO line ordered the item at, per primary unit like a lot's MRP; null when it named none in the company's currency
+  orderedMrp: CurrencyAmountDto | null;
   lotsCount: number;
   linesCount: number;
   unbalancedLinesCount: number;
   flags: GoodsReceiptItemFlagDto[];
   createdAt: string;
 
-  // Shapes an item and flags over-receipt, short shelf life and rejected goods — flags never block the receipt
-  static from(row: GoodsReceiptItemRow): GoodsReceiptItemDto {
+  // Shapes an item and flags over-receipt, short shelf life, rejected goods and lots at another MRP than ordered — flags
+  // never block the receipt
+  static from(row: GoodsReceiptItemRow, leCurrencyCode: string): GoodsReceiptItemDto {
     // A primary quantity in the receipt unit, by the PO line's ordered-to-primary ratio
     const inLineUnit = (primaryQty: Decimal.Value) =>
       new Decimal(primaryQty).times(row.orderedQty).div(row.poPrimaryUomQty).toDecimalPlaces(3).toNumber();
@@ -74,6 +78,18 @@ export class GoodsReceiptItemDto {
           detail: `Lot ${row.earliestExpiryLotNumber} had ${pluralize('day', shelfLifeDays, true)} of shelf life left on receipt; ${MIN_SHELF_LIFE_DAYS} are expected.`,
         });
       }
+    }
+    const orderedMrp = row.orderedMrpCurrencyCode === leCurrencyCode ? row.orderedMrp : null;
+    const otherMrpLots =
+      orderedMrp === null
+        ? 0
+        : row.lotMrps.filter((lotMrp) => lotMrpDiffers(BigInt(lotMrp), orderedMrp, row.orderedQty, row.poPrimaryUomQty))
+            .length;
+    if (orderedMrp !== null && otherMrpLots > 0) {
+      flags.push({
+        code: GoodsReceiptItemFlagCodeValues.MRP_DIFFERS,
+        detail: `${pluralize('lot', otherMrpLots, true)} came at another MRP than the ${leCurrencyCode} ${minorToMajor(orderedMrp, leCurrencyCode as CurrencyCode)} per ${row.uomSymbol} ordered.`,
+      });
     }
     if (row.rejectedQuantity > 0) {
       flags.push({
@@ -104,6 +120,17 @@ export class GoodsReceiptItemDto {
     dto.expectedFreeQty = expectedFreeQty;
     dto.alreadyReceivedQty = alreadyReceivedQty;
     dto.poUnitPrice = CurrencyAmountDto.from(row.poUnitPrice, row.poCurrencyCode);
+    dto.orderedMrp =
+      orderedMrp === null
+        ? null
+        : CurrencyAmountDto.from(
+            BigInt(
+              mrpPerPrimaryUnit(orderedMrp, row.orderedQty, row.poPrimaryUomQty)
+                .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+                .toFixed(0),
+            ),
+            leCurrencyCode,
+          );
     dto.lotsCount = row.lotsCount;
     dto.linesCount = row.linesCount;
     dto.unbalancedLinesCount = row.unbalancedLinesCount;

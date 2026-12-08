@@ -127,7 +127,7 @@ export const ItemPricesTab: React.FC<ItemPricesTabProps> = ({ supplierId, curren
           handle={addDialog}
           icon={CalendarClock}
           title="Add Price"
-          description="A price of the purchasing organization, which every site of it pays."
+          description="A price of the purchasing organization: one every site of it pays, or one site's own, which it pays instead."
           className="max-w-3xl"
           content={(close) => (
             <AddPriceDialog

@@ -385,10 +385,15 @@ export function ApiSupplierItemsSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get supplier item select options',
-      description: 'Returns paginated supplier item options for select/filter components.',
+      description:
+        "Returns paginated supplier item options for select/filter components. priced mode (the default) carries the price in force; plain mode lists one supplier's items and units, with no price.",
     }),
     ...BASE_SELECT_QUERIES,
-    ApiQuery({ name: 'supplierId', description: 'Filter to a specific supplier', required: false }),
+    ApiQuery({
+      name: 'supplierId',
+      description: 'Filter to a specific supplier; required in plain mode',
+      required: false,
+    }),
     ApiQuery({
       name: 'purchaseOrderId',
       description:

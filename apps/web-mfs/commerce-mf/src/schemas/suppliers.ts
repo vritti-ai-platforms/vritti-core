@@ -218,7 +218,6 @@ export interface SupplierSiteItemTerms {
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
-  taxInclusive: boolean;
 }
 
 // A supplier item as the session site buys it: the supplier's item with the site's terms and its price in force there
@@ -275,23 +274,26 @@ export interface SupplierCounts {
   legalEntityCount: number;
 }
 
-const PRICE_SOURCES = ['QUOTATION', 'MANUAL'] as const;
+const PRICE_SOURCES = ['QUOTATION', 'MANUAL', 'PURCHASE_ORDER'] as const;
 export type SupplierPriceSource = (typeof PRICE_SOURCES)[number];
 export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
   QUOTATION: 'Quotation',
   MANUAL: 'Manual',
+  PURCHASE_ORDER: 'Purchase Order',
 };
 
 export interface SupplierItemPriceRow {
   id: string;
   supplierItemId: string;
   purchasingOrganizationId: string;
+  siteId: string | null;
+  siteName: string | null;
+  siteCode: string | null;
   unitPrice: CurrencyValue;
   mrpId: string | null;
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
-  taxInclusive: boolean;
   validFrom: string;
   validTo: string | null;
   source: SupplierPriceSource;
@@ -305,7 +307,7 @@ export interface SupplierItemPriceRow {
 export type SupplierItemPricesTableResponse = TableResponse<SupplierItemPriceRow>;
 
 // A price row of one supplier for an inventory item, with the supplier and the unit the price is per
-export interface ItemSupplierPriceRow extends SupplierItemPriceRow {
+export interface ItemSupplierPriceRow extends Omit<SupplierItemPriceRow, 'siteName' | 'siteCode'> {
   supplierId: string;
   supplierName: string;
   supplierCode: string;
@@ -360,11 +362,11 @@ export interface SupplierItemPriceHistory {
 }
 
 const supplierItemPriceFields = {
+  siteId: z.uuid().optional(),
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
   mrpId: z.uuid().optional(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
-  taxInclusive: z.boolean(),
   validFrom: z.string({ error: 'Valid from is required' }).min(1, 'Valid from is required'),
   validTo: z.string().nullable().optional(),
   note: z.string().max(500, 'Note must be at most 500 characters'),
@@ -385,7 +387,6 @@ export const updateSupplierItemPriceSchema = z.object({
   mrpId: z.uuid().optional(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
-  taxInclusive: z.boolean(),
   validTo: z.string().optional(),
 });
 
@@ -488,11 +489,11 @@ export interface BulkSetSupplierSiteItemPreferredPayload {
 }
 
 export interface AddSupplierItemPricePayload {
+  siteId?: string;
   unitPrice: CurrencyValue;
   mrpId?: string;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
-  taxInclusive: boolean;
   validFrom: string;
   validTo?: string | null;
   note?: string;
@@ -503,7 +504,6 @@ export interface UpdateSupplierItemPricePayload {
   mrpId?: string | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
-  taxInclusive?: boolean;
   validTo?: string | null;
 }
 
@@ -565,6 +565,13 @@ export type SupplierItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId'
 
 export type SupplierItemSelectSort = 'name' | 'sku';
 
+// A supplier item picker's mode: priced lists the items with the price in force; plain lists one supplier's items and
+// units, with no price
+export const SupplierItemPickerModeValues = {
+  PRICED: 'priced',
+  PLAIN: 'plain',
+} as const;
+
 export interface SupplierItemSelectFields {
   inventoryItemId: string;
   uomId: string;
@@ -576,7 +583,6 @@ export interface SupplierItemSelectFields {
   schemeBuyQty: string | null;
   schemeFreeQty: string | null;
   hasScheme: boolean;
-  taxInclusive: boolean | null;
 }
 
 // A supplier picker's mode: plain lists the suppliers; priced lists them for an item — whether each supplies it, its
@@ -627,4 +633,29 @@ export type AddSupplierOrderContactFormData = z.infer<typeof addSupplierOrderCon
 export interface AddSupplierOrderContactVars {
   supplierId: string;
   personId: string;
+}
+
+export interface PurchasingOrgSupplierSettingsRow {
+  purchasingOrganizationId: string;
+  purchasingOrganizationName: string;
+  purchasingOrganizationCode: string;
+  isActive: boolean;
+  quotationsAddSupplierItems: boolean;
+  purchaseOrdersAddSupplierItems: boolean;
+  quotationsAddMrps: boolean;
+  purchaseOrdersAddMrps: boolean;
+}
+
+export type PurchasingOrgRule =
+  | 'quotationsAddSupplierItems'
+  | 'purchaseOrdersAddSupplierItems'
+  | 'quotationsAddMrps'
+  | 'purchaseOrdersAddMrps';
+
+export interface UpdatePurchasingOrgSupplierSettingsVars {
+  purchasingOrganizationId: string;
+  quotationsAddSupplierItems?: boolean;
+  purchaseOrdersAddSupplierItems?: boolean;
+  quotationsAddMrps?: boolean;
+  purchaseOrdersAddMrps?: boolean;
 }

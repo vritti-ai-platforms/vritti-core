@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
@@ -8,12 +9,12 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { ExternalLink } from 'lucide-react';
 import type React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { DocumentBadge } from '@/components/DocumentBadge';
 import type { ReceiveWithInvoiceDetail } from '@/schemas/receive-with-invoices';
 import { SupplierBillingHoldStatusValues } from '@/schemas/supplier-billing';
-import { workspaceBase } from '@/utils/workspace';
+import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from '../bindings';
-import { goodsReceiptPath } from '../documentPaths';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
 import { ReceiveWithInvoiceHoldsTable } from './ReceiveWithInvoiceHoldsTable';
 import { ReceiveWithInvoiceLinesTable } from './ReceiveWithInvoiceLinesTable';
@@ -29,12 +30,11 @@ interface ReceiveWithInvoicePostedProps {
 // raised on its payment — released from its invoice in the supplier's invoices
 export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> = ({ binding, invoice }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const workspace = workspaceBase(pathname);
+  const featurePaths = useFeaturePaths();
   const leCurrencyCode = useWorkspaceCurrency();
   const isForeign = invoice.currencyCode !== leCurrencyCode;
   const openHoldCount = invoice.holds.filter((hold) => hold.status === SupplierBillingHoldStatusValues.OPEN).length;
-  const invoicePath = binding.invoicePath({
+  const invoicePath = binding.invoicePath(featurePaths, {
     id: invoice.supplierBillingId,
     documentNumber: invoice.documentNumber,
     supplierId: invoice.supplierId,
@@ -56,15 +56,17 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
         }
         description={`Receive with Invoice from ${invoice.supplierName}`}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            permission={binding.permissions.view}
-            startAdornment={<ExternalLink className="size-4" />}
-            onClick={() => navigate(`${workspace}/${invoicePath}`)}
-          >
-            Open Invoice
-          </Button>
+          invoicePath && (
+            <Button
+              size="sm"
+              variant="outline"
+              permission={binding.permissions.view}
+              startAdornment={<ExternalLink className="size-4" />}
+              onClick={() => navigate(invoicePath)}
+            >
+              Open Invoice
+            </Button>
+          )
         }
       />
 
@@ -102,9 +104,11 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
               value={
                 <span className="flex flex-wrap items-center gap-2">
                   {invoice.goodsReceipts.map((receipt) => (
-                    <Badge key={receipt.id} variant="outline" asChild>
-                      <Link to={goodsReceiptPath(workspace, receipt)}>{receipt.grNumber}</Link>
-                    </Badge>
+                    <DocumentBadge
+                      key={receipt.id}
+                      path={goodsReceiptPath(featurePaths, receipt)}
+                      label={receipt.grNumber}
+                    />
                   ))}
                 </span>
               }

@@ -52,10 +52,11 @@ export function getPurchaseOrderItemDefaults(
   id: string,
   inventoryItemId: string,
   uomId?: string,
+  mrpId?: string | null,
 ): Promise<PurchaseOrderItemDefaults> {
   return axios
     .get<PurchaseOrderItemDefaults>(`commerce-api/po/purchase-orders/${id}/items/defaults`, {
-      params: { inventoryItemId, uomId },
+      params: { inventoryItemId, uomId, mrpId: mrpId ?? undefined },
     })
     .then((r) => r.data);
 }

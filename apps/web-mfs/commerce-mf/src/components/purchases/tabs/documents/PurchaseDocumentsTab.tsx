@@ -1,3 +1,4 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -5,16 +6,16 @@ import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ExternalLink, FileStack } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { SupplierBillingStatusBadge } from '@/components/supplier-billing/SupplierBillingStatusBadge';
 import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import { goodsReceiptStatusConfig } from '@/schemas/goods-receipts';
 import { inboundDeliveryStatusConfig } from '@/schemas/inbound-deliveries';
 import { purchaseOrderStatusConfig } from '@/schemas/purchase-orders';
 import type { PurchaseDetail, PurchaseSupplierDocuments } from '@/schemas/purchases';
-import { workspaceBase } from '@/utils/workspace';
+import { type FeaturePaths, goodsReceiptPath, inboundDeliveryPath, purchaseOrderPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../../bindings';
-import { goodsReceiptPath, inboundDeliveryPath, purchaseInvoicePath, purchaseOrderPath } from '../../documentPaths';
+import { purchaseInvoicePath } from '../../documentPaths';
 import { PurchaseSupplierCard } from './PurchaseSupplierCard';
 
 interface PurchaseDocumentsTabProps {
@@ -28,13 +29,13 @@ interface DocumentRow {
   type: string;
   supplierName: string;
   status: React.ReactNode;
-  path: string;
+  path: string | undefined;
 }
 
 // Every document the purchase's suppliers created, one row each: orders, deliveries, receipts, then invoices
 function documentRows(
   groups: PurchaseSupplierDocuments[],
-  workspace: string,
+  featurePaths: FeaturePaths,
   invoicePath: SupplierBillingPath,
 ): DocumentRow[] {
   return groups.flatMap(({ supplierId, supplierName, documents }) => [
@@ -48,7 +49,7 @@ function documentRows(
           {purchaseOrderStatusConfig[order.status].label}
         </Badge>
       ),
-      path: purchaseOrderPath(workspace, order),
+      path: purchaseOrderPath(featurePaths, order),
     })),
     ...documents.deliveries.map((delivery) => ({
       id: delivery.id,
@@ -60,7 +61,7 @@ function documentRows(
           {inboundDeliveryStatusConfig[delivery.status].label}
         </Badge>
       ),
-      path: inboundDeliveryPath(workspace, delivery),
+      path: inboundDeliveryPath(featurePaths, delivery),
     })),
     ...documents.receipts.map((receipt) => ({
       id: receipt.id,
@@ -72,7 +73,7 @@ function documentRows(
           {goodsReceiptStatusConfig[receipt.status].label}
         </Badge>
       ),
-      path: goodsReceiptPath(workspace, receipt),
+      path: goodsReceiptPath(featurePaths, receipt),
     })),
     ...documents.invoices.map((invoice) => ({
       id: invoice.id,
@@ -87,7 +88,7 @@ function documentRows(
           )}
         </span>
       ),
-      path: purchaseInvoicePath(workspace, invoicePath, invoice, { supplierId, supplierName }),
+      path: purchaseInvoicePath(featurePaths, invoicePath, invoice, { supplierId, supplierName }),
     })),
   ]);
 }
@@ -96,13 +97,12 @@ function documentRows(
 // in one list, each opening in its own feature
 export const PurchaseDocumentsTab: React.FC<PurchaseDocumentsTabProps> = ({ binding, purchase }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const documentsQuery = binding.usePurchaseDocuments(purchase.id);
   const suppliersQuery = binding.usePurchaseSuppliers(purchase.id);
-  const workspace = workspaceBase(pathname);
   const rows = useMemo(
-    () => documentRows(documentsQuery.data ?? [], workspace, binding.invoicePath),
-    [documentsQuery.data, workspace, binding.invoicePath],
+    () => documentRows(documentsQuery.data ?? [], featurePaths, binding.invoicePath),
+    [documentsQuery.data, featurePaths, binding.invoicePath],
   );
 
   const columns = useMemo<ColumnDef<DocumentRow>[]>(
@@ -121,7 +121,15 @@ export const PurchaseDocumentsTab: React.FC<PurchaseDocumentsTabProps> = ({ bind
         enableHiding: false,
         cell: ({ row }) => (
           <RowActions
-            actions={[{ id: 'open', icon: ExternalLink, label: 'Open', onClick: () => navigate(row.original.path) }]}
+            actions={[
+              {
+                id: 'open',
+                icon: ExternalLink,
+                label: 'Open',
+                hidden: !row.original.path,
+                onClick: () => row.original.path && navigate(row.original.path),
+              },
+            ]}
           />
         ),
       },

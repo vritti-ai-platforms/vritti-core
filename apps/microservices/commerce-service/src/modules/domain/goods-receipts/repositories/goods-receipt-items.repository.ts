@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
-import { aliasedTable, and, asc, desc, eq, getColumns, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  aliasedTable,
+  and,
+  asc,
+  desc,
+  eq,
+  getColumns,
+  isNotNull,
+  ne,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import {
   type DisplayUnitRatios,
   displayUnitRatios,
@@ -16,6 +27,7 @@ import {
   type InventoryTracking,
   InventoryTrackingValues,
   inboundDeliveries,
+  inventoryItemMrps,
   inventoryItems,
   locations,
   type NewGoodsReceiptItem,
@@ -46,6 +58,9 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   poTotalPrice: bigint;
   poCurrencyCode: string;
   poExchangeRate: number;
+  orderedMrp: bigint | null;
+  orderedMrpCurrencyCode: string | null;
+  lotMrps: string[];
   alreadyAcceptedPrimaryQty: number;
   distributedQty: number;
   lotsCount: number;
@@ -197,7 +212,8 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
     await this.db.insert(goodsReceiptItems).values(rows);
   }
 
-  // Selects an item with its units, PO line, earlier posted receipts, distribution progress, earliest expiry and what
+  // Selects an item with its units, PO line and its MRP, earlier posted receipts, distribution progress, earliest expiry,
+  // its lots' MRPs and what
   // turns the item into its display unit
   private selection() {
     const ownLines = eq(goodsReceiptLines.goodsReceiptItemId, goodsReceiptItems.id);
@@ -221,6 +237,10 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       .where(ownLots)
       .orderBy(asc(goodsReceiptLots.expiryDate))
       .limit(1);
+    const lotMrps = this.db
+      .select({ values: sql`array_agg(${goodsReceiptLots.mrp}::text)` })
+      .from(goodsReceiptLots)
+      .where(and(ownLots, isNotNull(goodsReceiptLots.mrp)));
     const earliestExpiryLotNumber = this.db
       .select({ lotNumber: goodsReceiptLots.lotNumber })
       .from(goodsReceiptLots)
@@ -243,6 +263,9 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       poTotalPrice: purchaseOrderItems.totalPrice,
       poCurrencyCode: purchaseOrderItems.currencyCode,
       poExchangeRate: purchaseOrders.exchangeRate,
+      orderedMrp: inventoryItemMrps.amount,
+      orderedMrpCurrencyCode: inventoryItemMrps.currencyCode,
+      lotMrps: sql<string[]>`coalesce((${lotMrps}), '{}')`,
       alreadyAcceptedPrimaryQty: sql<number>`(${acceptedOnOtherPostedReceipts})`.mapWith(Number),
       distributedQty: this.sumLineQuantity(ownLines).mapWith(Number),
       lotsCount: this.db.$count(goodsReceiptLots, ownLots),
@@ -267,6 +290,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
         type: 'inner',
       },
       { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId), type: 'inner' },
+      { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, purchaseOrderItems.mrpId), type: 'left' },
     ];
   }
 

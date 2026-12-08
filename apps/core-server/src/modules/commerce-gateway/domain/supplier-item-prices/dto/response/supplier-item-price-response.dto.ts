@@ -11,6 +11,13 @@ export class SupplierItemPriceResponseDto {
   @ApiProperty({ description: 'Purchasing organization the price belongs to' })
   purchasingOrganizationId: string;
 
+  @ApiPropertyOptional({
+    description: "Site the price is for, overriding the purchasing organization's there; null = every site of it",
+    type: String,
+    nullable: true,
+  })
+  siteId: string | null;
+
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
   unitPrice: CurrencyAmountDto;
 
@@ -20,16 +27,13 @@ export class SupplierItemPriceResponseDto {
   @ApiPropertyOptional({ description: 'Free-goods scheme free qty', nullable: true })
   schemeFreeQty: number | null;
 
-  @ApiProperty({ description: 'Whether the quoted price includes tax' })
-  taxInclusive: boolean;
-
   @ApiProperty({ description: 'Date the price becomes valid (ISO date)' })
   validFrom: string;
 
   @ApiPropertyOptional({ description: 'Date the price expires (ISO date); null = open-ended', nullable: true })
   validTo: string | null;
 
-  @ApiProperty({ description: 'How the price was captured', enum: ['QUOTATION', 'MANUAL'] })
+  @ApiProperty({ description: 'How the price was captured', enum: ['QUOTATION', 'MANUAL', 'PURCHASE_ORDER'] })
   source: string;
 
   @ApiPropertyOptional({

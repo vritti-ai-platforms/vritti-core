@@ -1,14 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
-import { IsBoolean, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
-import { FieldPermission } from '@/rbac/decorators';
+import { IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 export class SupplierQuotationItemFieldsDto {
   @Trim()
   @ApiPropertyOptional({
-    description: "Supplier's code for the item; used when posting creates the supplier item",
+    description:
+      "Supplier's code for the item; used when posting creates the supplier item. Refused while the organization doesn't let the purchasing organization add supplier items; leave it out to keep the line's code",
     nullable: true,
   })
   @IsOptional()
@@ -20,15 +19,23 @@ export class SupplierQuotationItemFieldsDto {
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
 
-  @FieldPermission([LE_INVENTORY_ITEMS.mrp.edit])
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
-    description: "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new",
+    description:
+      "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new. Only while the organization lets the purchasing organization record MRPs; send mrpId instead otherwise",
     nullable: true,
   })
   @IsOptional()
   @IsCurrency()
   mrp?: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    description: "One of the item's MRPs for the line's unit, in the quotation's currency; instead of mrp",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  mrpId?: string | null;
 
   @ApiPropertyOptional({ description: 'Scheme: quantity bought for the free quantity', example: 10, nullable: true })
   @IsOptional()
@@ -41,9 +48,4 @@ export class SupplierQuotationItemFieldsDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
-
-  @ApiPropertyOptional({ description: 'Whether the price includes tax', default: false })
-  @IsOptional()
-  @IsBoolean()
-  taxInclusive?: boolean;
 }

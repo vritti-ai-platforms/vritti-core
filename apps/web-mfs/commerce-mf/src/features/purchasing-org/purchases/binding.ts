@@ -1,6 +1,5 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import type { PurchasesBinding } from '@/components/purchases/bindings';
 import {
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
@@ -58,23 +57,18 @@ import {
   useUpdatePurchaseItem,
 } from '@/hooks/purchasing-org/purchases';
 import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
+import { purchaseOrdersPath } from '@/utils/featurePaths';
 
 // The purchasing organization's purchases: each item is for one of its sites; a quotation it requests is its own draft,
-// priced and posted under the supplier's Quotations
+// priced and posted in Quotations
 export const binding: PurchasesBinding = {
   permissions: PO_PURCHASES,
   spansSites: true,
   SupplierSelector,
   SupplierFilter,
-  quotations: {
-    draftLabel: 'Draft',
-    quotationPath: ({ supplierId, supplierName, quotationId, quotationNumber }) =>
-      `suppliers/${buildSlug(supplierName, supplierId)}/quotations/${
-        quotationNumber ? buildSlug(quotationNumber, quotationId) : quotationId
-      }`,
-  },
+  quotations: { draftLabel: 'Draft' },
   // Invoices are the legal entity's; the purchasing organization reads them from its purchase orders
-  invoicePath: (invoice) => `purchase-orders?invoice=${invoice.id}`,
+  invoicePath: (paths, invoice) => purchaseOrdersPath(paths, `?invoice=${invoice.id}`),
   mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
 
   tableKey: PURCHASES_TABLE_KEY,

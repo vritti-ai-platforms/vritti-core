@@ -41,6 +41,7 @@ import { PeopleGatewayService } from './org-api/people/services/people-gateway.s
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
 import { OrgSuppliersGatewayService } from './org-api/suppliers/services/org-suppliers-gateway.service';
+import { OrgSupplierSettingsGatewayService } from './org-api/suppliers/settings/services/org-supplier-settings-gateway.service';
 import { TaxClassesGatewayService } from './org-api/tax-classes/services/tax-classes-gateway.service';
 import { TaxComponentsGatewayService } from './org-api/tax-components/services/tax-components-gateway.service';
 import { TaxGroupsGatewayService } from './org-api/tax-groups/services/tax-groups-gateway.service';
@@ -108,8 +109,8 @@ const services = [
   StockAdjustmentsGatewayService,
   StockTransfersGatewayService,
   PoSupplierPricesGatewayService,
-  PoSupplierQuotationsGatewayService,
   PoSupplierSiteItemsGatewayService,
+  PoSupplierQuotationsGatewayService,
   SupplierBillingGatewayService,
   SuppliersGatewayService,
   OrgInventoryItemsGatewayService,
@@ -117,6 +118,7 @@ const services = [
   CompaniesGatewayService,
   PaymentTermsGatewayService,
   OrgSuppliersGatewayService,
+  OrgSupplierSettingsGatewayService,
   PurchasingGroupsGatewayService,
   StorageTypesGatewayService,
   PackagingTypesGatewayService,

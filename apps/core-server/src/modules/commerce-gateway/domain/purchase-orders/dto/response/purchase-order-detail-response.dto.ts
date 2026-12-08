@@ -19,6 +19,9 @@ export class PurchaseOrderDetailResponseDto extends PurchaseOrderResponseDto {
   @ApiProperty({ description: "True when the user is one of the supplier's enrollment approvers at the site" })
   canReject: boolean;
 
+  @ApiProperty({ description: "Whether its lines may name a new MRP instead of one of the item's" })
+  canAddItemMrps: boolean;
+
   @ApiPropertyOptional({
     description: 'Name of the user who last asked to send the order',
     type: String,

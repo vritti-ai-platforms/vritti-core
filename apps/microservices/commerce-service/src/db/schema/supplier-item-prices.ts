@@ -1,10 +1,11 @@
-import { sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
-  boolean,
   date,
   decimal,
   index,
+  QueryBuilder,
   timestamp,
   uniqueIndex,
   uuid,
@@ -14,10 +15,11 @@ import {
   organizationIdColumn,
   purchasingOrganizationIdColumn,
   purchasingOrgOwnedPolicies,
+  siteStratum,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { supplierPriceSourceEnum } from './enums';
-import { inventoryItemMrps } from './inventory-item-mrps';
+import { inventoryItemMrps, mrpStratum } from './inventory-item-mrps';
 import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
 
@@ -27,6 +29,7 @@ export const supplierItemPrices = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
+    siteId: uuid('site_id'),
     supplierItemId: uuid('supplier_item_id')
       .notNull()
       // A priced supplier item cannot be deleted: its price history is never dropped with it
@@ -37,7 +40,6 @@ export const supplierItemPrices = commerceSchema.table(
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
-    taxInclusive: boolean('tax_inclusive').notNull().default(false),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     source: supplierPriceSourceEnum('source').notNull().default('MANUAL'),
@@ -53,18 +55,46 @@ export const supplierItemPrices = commerceSchema.table(
     uniqueIndex('uq_supplier_item_prices_from').on(
       table.supplierItemId,
       table.purchasingOrganizationId,
+      siteStratum(table.siteId),
+      mrpStratum(table.mrpId),
       table.validFrom,
     ),
     uniqueIndex('uq_supplier_item_prices_open')
-      .on(table.supplierItemId, table.purchasingOrganizationId)
+      .on(table.supplierItemId, table.purchasingOrganizationId, siteStratum(table.siteId), mrpStratum(table.mrpId))
       .where(sql`${table.validTo} IS NULL`),
     index('idx_supplier_item_prices_item').on(table.supplierItemId, table.validFrom),
     index('idx_supplier_item_prices_purchasing_org').on(table.purchasingOrganizationId),
+    index('idx_supplier_item_prices_site').on(table.siteId),
     index('idx_supplier_item_prices_mrp').on(table.mrpId),
     index('idx_supplier_item_prices_quotation').on(table.quotationId),
-    ...purchasingOrgOwnedPolicies(),
+    ...purchasingOrgOwnedPolicies({ siteRows: true }),
   ],
 );
 
 export type SupplierItemPrice = typeof supplierItemPrices.$inferSelect;
 export type NewSupplierItemPrice = typeof supplierItemPrices.$inferInsert;
+
+type PriceMrpColumns = { supplierItemId: AnyPgColumn; currencyCode: AnyPgColumn; mrpId: AnyPgColumn };
+
+// The MRP current for a price's supplier item, in its unit and the price's currency; NULL when the item has none
+export function currentMrpIdOfPrice(prices: PriceMrpColumns): SQL {
+  return sql`(${new QueryBuilder()
+    .select({ id: inventoryItemMrps.id })
+    .from(inventoryItemMrps)
+    .innerJoin(supplierItems, eq(supplierItems.id, prices.supplierItemId))
+    .where(
+      and(
+        eq(inventoryItemMrps.inventoryItemId, supplierItems.inventoryItemId),
+        eq(inventoryItemMrps.uomId, supplierItems.uomId),
+        eq(inventoryItemMrps.currencyCode, prices.currencyCode),
+        eq(inventoryItemMrps.isCurrent, true),
+      ),
+    )})`;
+}
+
+// How well a price fits the MRP a buyer asks for: 0 that MRP's own price, 1 the price for any MRP, 2 another MRP's. Asking
+// for none takes the item's current MRP
+export function mrpRank(prices: PriceMrpColumns, mrpId?: string | null): SQL<number> {
+  const wanted = mrpId ? sql`${mrpId}::uuid` : currentMrpIdOfPrice(prices);
+  return sql<number>`case when ${prices.mrpId} = ${wanted} then 0 when ${prices.mrpId} is null then 1 else 2 end`;
+}

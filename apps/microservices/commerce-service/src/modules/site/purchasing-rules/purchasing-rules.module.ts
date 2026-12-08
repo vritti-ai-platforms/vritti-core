@@ -1,5 +1,6 @@
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { PurchaseItemsDomainModule } from '@domain/purchase-items/purchase-items.module';
+import { PurchasingOrgSupplierSettingsDomainModule } from '@domain/purchasing-org-supplier-settings/purchasing-org-supplier-settings.module';
 import { SitePurchasingSettingsDomainModule } from '@domain/site-purchasing-settings/site-purchasing-settings.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
@@ -14,6 +15,7 @@ import { SupplierPickerPricesService } from './services/supplier-picker-prices.s
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
     PurchaseItemsDomainModule,
+    PurchasingOrgSupplierSettingsDomainModule,
   ],
   providers: [PurchasingRulesService, SupplierPickerPricesService],
   exports: [PurchasingRulesService, SupplierPickerPricesService],

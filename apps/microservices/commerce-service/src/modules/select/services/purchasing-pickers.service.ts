@@ -1,6 +1,7 @@
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
+import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppliers.repository';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
@@ -18,6 +19,12 @@ import {
   type InventoryItemsSelectQueryDto,
 } from '../dto/request/inventory-items-select-query.dto';
 import {
+  type PricedSupplierItemsSelectQueryDto,
+  type SUPPLIER_ITEM_SELECT_MODES,
+  SupplierItemSelectModeValues,
+  type SupplierItemsSelectQueryDto,
+} from '../dto/request/supplier-items-select-query.dto';
+import {
   type PricedSuppliersSelectQueryDto,
   SUPPLIER_SELECT_MODES,
   SupplierSelectModeValues,
@@ -33,6 +40,7 @@ export class PurchasingPickersService {
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly supplierPickerPricesService: SupplierPickerPricesService,
+    private readonly supplierItemsService: SupplierItemsDomainService,
   ) {}
 
   // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
@@ -60,6 +68,17 @@ export class PurchasingPickersService {
         return this.findPricedSuppliers(query);
       default:
         return this.findPlainSuppliers(query);
+    }
+  }
+
+  // Returns supplier item options in the request's mode: priced lists them with the price in force — one supplier's,
+  // those a purchase order or goods receipt lacks yet; plain lists one supplier's items and units, with no price
+  findSupplierItems(query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case SupplierItemSelectModeValues.PLAIN:
+        return this.findPlainSupplierItems(query);
+      default:
+        return this.findPricedSupplierItems(query);
     }
   }
 
@@ -201,5 +220,17 @@ export class PurchasingPickersService {
         };
       }),
     };
+  }
+
+  // Lists the supplier items with the price in force, narrowed by the picker's inputs
+  private findPricedSupplierItems(query: PricedSupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
+    const { mode, supplierId, purchaseOrderId, excludeOnGoodsReceiptId, ...page } = query;
+    return this.supplierItemsService.findForSelect(page, { supplierId, purchaseOrderId, excludeOnGoodsReceiptId });
+  }
+
+  // Lists one supplier's items and units
+  private findPlainSupplierItems(query: SupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
+    const { mode, supplierId, ...page } = query;
+    return this.supplierItemsService.findForPlainSelect(page, supplierId);
   }
 }

@@ -1,9 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export class GoodsReceiptItemFlagResponseDto {
-  @ApiProperty({ enum: ['OVER_RECEIVED', 'SHORT_EXPIRY', 'REJECTED'] })
-  code: 'OVER_RECEIVED' | 'SHORT_EXPIRY' | 'REJECTED';
+  @ApiProperty({ enum: ['OVER_RECEIVED', 'SHORT_EXPIRY', 'REJECTED', 'MRP_DIFFERS'] })
+  code: 'OVER_RECEIVED' | 'SHORT_EXPIRY' | 'REJECTED' | 'MRP_DIFFERS';
 
   @ApiProperty({ description: 'What the flag found, in words', example: '2 strips rejected on receipt.' })
   detail: string;
@@ -74,6 +74,13 @@ export class GoodsReceiptItemResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price agreed on the PO line, in the PO currency' })
   poUnitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description: "The MRP the PO line ordered the item at, per primary unit like a lot's MRP; null when it named none",
+    type: () => CurrencyAmountDto,
+    nullable: true,
+  })
+  orderedMrp: CurrencyAmountDto | null;
 
   @ApiProperty({ description: 'Number of lots on the item' })
   lotsCount: number;

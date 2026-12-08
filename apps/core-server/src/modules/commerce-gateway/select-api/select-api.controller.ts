@@ -15,7 +15,7 @@ import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/
 import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
-import { SupplierItemsSelectQueryDto } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
 import { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
@@ -276,10 +276,13 @@ export class SelectApiController {
     return this.service.selectPurchases(query);
   }
 
-  // Returns supplier item options for select dropdowns
+  // Returns supplier item options for select dropdowns: priced with the price in force, plain only one supplier's items
   @Get('supplier-items')
   @ApiSupplierItemsSelect()
-  selectSupplierItems(@Query() query: SupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(SUPPLIER_ITEM_SELECT_MODES)
+  selectSupplierItems(
+    @SelectModeQuery(SUPPLIER_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/supplier-items');
     return this.service.selectSupplierItems(query);
   }

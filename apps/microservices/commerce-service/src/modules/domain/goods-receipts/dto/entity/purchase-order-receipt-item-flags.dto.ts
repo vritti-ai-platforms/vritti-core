@@ -10,13 +10,13 @@ export class PurchaseOrderReceiptItemFlagsDto {
   flags: GoodsReceiptItemFlagDto[];
 
   // Shapes a receipt item down to its receipt, its order line and the flags GoodsReceiptItemDto raises on it
-  static from(row: PurchaseOrderReceiptItemRow): PurchaseOrderReceiptItemFlagsDto {
+  static from(row: PurchaseOrderReceiptItemRow, leCurrencyCode: string): PurchaseOrderReceiptItemFlagsDto {
     const dto = new PurchaseOrderReceiptItemFlagsDto();
     dto.goodsReceiptId = row.goodsReceiptId;
     dto.grNumber = row.grNumber;
     dto.receiptStatus = row.receiptStatus;
     dto.purchaseOrderItemId = row.purchaseOrderItemId;
-    dto.flags = GoodsReceiptItemDto.from(row).flags;
+    dto.flags = GoodsReceiptItemDto.from(row, leCurrencyCode).flags;
     return dto;
   }
 }

@@ -12,8 +12,8 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useMemo } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import {
   buildUpdatePurchaseOrderItemSchema,
@@ -21,6 +21,7 @@ import {
   type PurchaseOrderItemData,
   type UpdatePurchaseOrderItemFormData,
 } from '@/schemas/purchase-orders';
+import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
@@ -51,6 +52,8 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
     defaultValues: {
       uomQty: item.uomQty,
       unitPrice: item.sourceUnitPrice ?? item.unitPrice,
+      mrpId: item.mrpId,
+      mrp: item.mrp ?? undefined,
       schemeBuyQty: item.schemeBuyQty ?? undefined,
       schemeFreeQty: item.schemeFreeQty ?? undefined,
       hasScheme: item.hasScheme,
@@ -67,6 +70,25 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
   const unitPrice = form.watch('unitPrice');
   const sourceCurrency = item.sourceUnitPrice?.currency;
   const sourceRate = sourceCurrency ? purchaseOrder.conversionRates[sourceCurrency] : undefined;
+  const priceCurrency = sourceCurrency ?? purchaseOrder.currencyCode;
+  const mrpId = useWatch({ control: form.control, name: 'mrpId' });
+  const mrpChanged = mrpId !== undefined && mrpId !== item.mrpId;
+  const { data: defaults } = binding.useItemDefaults(
+    purchaseOrder.id,
+    mrpChanged ? item.inventoryItemId : undefined,
+    item.uomId,
+    mrpId,
+  );
+
+  // Prices the line again for a newly picked MRP, when the supplier's price for it is in the line's currency
+  useEffect(() => {
+    if (!defaults?.unitPrice || defaults.unitPrice.currency !== priceCurrency) return;
+    form.setValue('unitPrice', defaults.unitPrice);
+    form.setValue('schemeBuyQty', defaults.schemeBuyQty ?? undefined);
+    form.setValue('schemeFreeQty', defaults.schemeFreeQty ?? undefined);
+    form.setValue('hasScheme', defaults.schemeBuyQty != null && defaults.schemeFreeQty != null);
+  }, [defaults, form, priceCurrency]);
+
   const freeQtyPreview = computeFreeQty(
     form.watch('uomQty'),
     form.watch('schemeBuyQty'),
@@ -85,6 +107,15 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         itemId: item.id,
         uomQty: data.uomQty,
         unitPrice: data.unitPrice as CurrencyValue | undefined,
+        ...(purchaseOrder.canAddItemMrps
+          ? data.mrp?.value === item.mrp?.value
+            ? {}
+            : data.mrp
+              ? { mrp: data.mrp as CurrencyValue }
+              : { mrpId: null }
+          : data.mrpId !== item.mrpId
+            ? { mrpId: data.mrpId ?? null }
+            : {}),
         schemeBuyQty: data.schemeBuyQty,
         schemeFreeQty: data.schemeFreeQty,
         hasScheme: data.hasScheme,
@@ -99,6 +130,28 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
       <FormSection title="Item">
         <DetailField label="Inventory Item" type="string" value={item.inventoryItemName} />
         <DetailField label="Unit" type="string" value={item.orderUomSymbol} mono />
+        {purchaseOrder.canAddItemMrps ? (
+          <CurrencyField
+            name="mrp"
+            label="MRP (optional)"
+            placeholder="No MRP"
+            currencyCode={purchaseOrder.currencyCode}
+            disabled={item.receivedQty > 0}
+            disabledTip="Goods were received against this line at its MRP"
+          />
+        ) : (
+          <InventoryItemMrpSelector
+            name="mrpId"
+            label="MRP (optional)"
+            placeholder="No MRP"
+            clearable
+            inventoryItemId={item.inventoryItemId}
+            uomId={item.uomId}
+            currencyCode={purchaseOrder.currencyCode}
+            disabled={item.receivedQty > 0}
+            disabledTip="Goods were received against this line at its MRP"
+          />
+        )}
       </FormSection>
 
       <FormSection title="Quantity & Price">
@@ -106,7 +159,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         <CurrencyField
           name="unitPrice"
           label={sourceCurrency ? `Unit Price (${sourceCurrency})` : 'Unit Price'}
-          currencyCode={sourceCurrency ?? purchaseOrder.currencyCode}
+          currencyCode={priceCurrency}
           placeholder="Enter unit price"
         />
         {sourceCurrency && (

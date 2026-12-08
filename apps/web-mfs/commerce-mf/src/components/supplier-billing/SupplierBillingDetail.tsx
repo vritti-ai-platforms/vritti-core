@@ -1,11 +1,11 @@
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import type React from 'react';
 import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { receiveWithInvoicePath } from '@/components/purchases/documentPaths';
+import { Navigate } from 'react-router-dom';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
 import {
   SUPPLIER_BILLING_DOCUMENT_TYPE_LABELS,
@@ -13,7 +13,7 @@ import {
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
 } from '@/schemas/supplier-billing';
-import { workspaceBase } from '@/utils/workspace';
+import { receiveWithInvoicePath } from '@/utils/featurePaths';
 import type { SupplierBillingBinding } from './bindings';
 import { SupplierBillingDeleteZone } from './SupplierBillingDeleteZone';
 import { SupplierBillingHeaderActions } from './SupplierBillingHeaderActions';
@@ -34,14 +34,16 @@ interface SupplierBillingDetailProps {
 // opens on its Receive with Invoice screen instead
 export const SupplierBillingDetail: React.FC<SupplierBillingDetailProps> = ({ binding, invoice }) => {
   const [activeTab, setActiveTab] = useState('overview');
-  const { pathname } = useLocation();
+  const featurePaths = useFeaturePaths();
   const isPosted = invoice.status === 'POSTED';
   const { data: counts, isLoading: countsLoading } = binding.useSupplierBillingCounts(invoice);
 
   // A Receive with Invoice's draft is entered on its Receive with Invoice screen, never in the invoice editor
-  if (invoice.isReceiveWithInvoice && invoice.status === 'DRAFT') {
-    return <Navigate replace to={receiveWithInvoicePath(workspaceBase(pathname), invoice)} />;
-  }
+  const receiveWithInvoiceDraftPath =
+    invoice.isReceiveWithInvoice && invoice.status === 'DRAFT'
+      ? receiveWithInvoicePath(featurePaths, invoice)
+      : undefined;
+  if (receiveWithInvoiceDraftPath) return <Navigate replace to={receiveWithInvoiceDraftPath} />;
 
   return (
     <div className="flex flex-col gap-6">

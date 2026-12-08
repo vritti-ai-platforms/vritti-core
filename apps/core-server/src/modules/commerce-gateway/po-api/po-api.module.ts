@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PoPurchaseOrdersGatewayModule } from './purchase-orders/po-purchase-orders-gateway.module';
 import { PoPurchasesGatewayModule } from './purchases/po-purchases-gateway.module';
+import { PoQuotationsGatewayModule } from './quotations/po-quotations-gateway.module';
 import { PoSupplierPricingGatewayModule } from './suppliers/po-supplier-pricing-gateway.module';
 import { PoSuppliersGatewayModule } from './suppliers/po-suppliers-gateway.module';
 
@@ -11,6 +12,7 @@ import { PoSuppliersGatewayModule } from './suppliers/po-suppliers-gateway.modul
     PoSupplierPricingGatewayModule,
     PoPurchasesGatewayModule,
     PoPurchaseOrdersGatewayModule,
+    PoQuotationsGatewayModule,
   ],
 })
 export class PoApiModule {}

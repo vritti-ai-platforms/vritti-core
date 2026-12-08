@@ -1,11 +1,12 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useAddSupplierSiteItem } from '@/hooks/purchasing-org/suppliers';
 import { type AddSupplierSiteItemFormData, addSupplierSiteItemSchema } from '@/schemas/suppliers';
 import { SiteSelector } from '@/selectors/site';
@@ -30,6 +31,7 @@ export const AddSupplierSiteItemDialog: React.FC<AddSupplierSiteItemDialogProps>
       isBlocked: false,
     },
   });
+  const validFrom = useWatch({ control: form.control, name: 'validFrom' });
 
   const addMutation = useAddSupplierSiteItem(supplierId, itemId, { onSuccess });
 
@@ -52,7 +54,11 @@ export const AddSupplierSiteItemDialog: React.FC<AddSupplierSiteItemDialogProps>
           <SiteSelector name="siteId" label="Site" placeholder="Select a site of the purchasing organization" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <DatePicker name="validFrom" label="Valid From (optional)" />
-            <DatePicker name="validTo" label="Valid To (optional)" />
+            <DatePicker
+              name="validTo"
+              label="Valid To (optional)"
+              minDate={validFrom ? parseISO(validFrom) : undefined}
+            />
           </div>
           <Switch
             name="isPreferred"

@@ -3,6 +3,7 @@ export {
   PO_SUPPLIER_ITEM_PRICES_TABLE_KEY,
   PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY,
   PO_SUPPLIER_KEY,
+  PO_SUPPLIER_QUOTATIONS_TABLE_KEY,
   PO_SUPPLIER_SITE_ITEMS_TABLE_KEY,
   PO_SUPPLIERS_KEY,
   PO_SUPPLIERS_TABLE_KEY,
@@ -24,6 +25,7 @@ export {
   useSupplierPoEnrollmentsTable,
   useUpdateSupplierPoEnrollment,
 } from './useSupplierPoEnrollments';
+export { useSupplierQuotationsTable } from './useSupplierQuotations';
 export {
   useAddSupplierSiteItem,
   useBulkSetSupplierSiteItemPreferred,

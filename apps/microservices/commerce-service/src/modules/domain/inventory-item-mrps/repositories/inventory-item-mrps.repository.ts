@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -13,6 +13,8 @@ import {
 } from '@/db/schema';
 
 export type InventoryItemMrpWithUom = InventoryItemMrp & { uomSymbol: string };
+
+export type CurrentMrpRow = Pick<InventoryItemMrp, 'id' | 'inventoryItemId' | 'uomId'>;
 
 @Injectable()
 export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typeof inventoryItemMrps> {
@@ -136,6 +138,25 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
         .returning()) as InventoryItemMrp[];
       return row;
     });
+  }
+
+  // Returns the current MRP of each of the items in the currency, in every unit it has one
+  findCurrentOfItems(inventoryItemIds: string[], currencyCode: string): Promise<CurrentMrpRow[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({
+        id: inventoryItemMrps.id,
+        inventoryItemId: inventoryItemMrps.inventoryItemId,
+        uomId: inventoryItemMrps.uomId,
+      })
+      .from(inventoryItemMrps)
+      .where(
+        and(
+          inArray(inventoryItemMrps.inventoryItemId, inventoryItemIds),
+          eq(inventoryItemMrps.currencyCode, currencyCode),
+          eq(inventoryItemMrps.isCurrent, true),
+        ),
+      );
   }
 
   // Counts the MRPs recorded for an (item, uom, currency) triple

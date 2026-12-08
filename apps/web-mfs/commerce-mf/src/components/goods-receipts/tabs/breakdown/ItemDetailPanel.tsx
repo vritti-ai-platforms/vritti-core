@@ -169,6 +169,7 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
           itemId={selection.itemId}
           isDraft={isDraft}
           uomSymbol={item.uomSymbol}
+          orderedMrp={item.orderedMrp}
           onSelectLot={(lotId) => onSelectionChange({ kind: 'lot', itemId: selection.itemId, lotId })}
         />
       )}
