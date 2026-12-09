@@ -12,13 +12,13 @@ import {
 import { type CommandOptions, useSupplierCommand } from './command';
 import { PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY } from './keys';
 
-// Fetches a supplier item's own lead time and minimum order in the purchasing organization; self-gates on the items
-// view permission
-export function useSupplierItemPurchasingData(supplierId: string, itemId: string) {
+// Fetches a supplier item's own lead time and minimum order in the purchasing organization, for every site (null) or one
+// site; self-gates on the items view permission
+export function useSupplierItemPurchasingData(supplierId: string, itemId: string, siteId: string | null) {
   const { available } = usePermission(PO_SUPPLIERS.items.view);
   return useQuery<SupplierItemPurchasingData, AxiosError>({
-    queryKey: PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY(supplierId, itemId),
-    queryFn: () => getSupplierItemPurchasingData(supplierId, itemId),
+    queryKey: PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY(supplierId, itemId, siteId),
+    queryFn: () => getSupplierItemPurchasingData(supplierId, itemId, siteId),
     enabled: !!supplierId && !!itemId && available,
   });
 }
@@ -31,7 +31,7 @@ export function useSetSupplierItemPurchasingData(
 ) {
   return useSupplierCommand(
     (data) => setSupplierItemPurchasingData({ supplierId, itemId, data }),
-    [Tables.supplierItems],
+    [Tables.supplierItems, Tables.supplierSiteItems],
     options,
   );
 }

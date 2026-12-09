@@ -9,6 +9,7 @@ import { CursorCodec, type KeysetOrderBy, KeysetProcessor, type TableState } fro
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, inArray, isNotNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -16,19 +17,19 @@ import {
   categories,
   inventoryItems,
   type NewSupplierItem,
-  type NewSupplierSiteItem,
+  type NewSupplierSourceListEntry,
   parties,
   type Supplier,
   type SupplierItem,
-  type SupplierSiteItem,
+  type SupplierSourceListEntry,
   supplierItems,
-  supplierSiteItems,
+  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
 import { SupplierItemCountsDto } from '../dto/entity/supplier-item-counts.dto';
 import { SupplierItemPurchasingOrgDto } from '../dto/entity/supplier-item-purchasing-org.dto';
-import { SupplierSiteItemDto } from '../dto/entity/supplier-site-item.dto';
+import { SupplierSiteItemDto, SupplierSourceListRowDto } from '../dto/entity/supplier-site-item.dto';
 import type { AddSupplierItemDto } from '../dto/request/add-supplier-item.dto';
 import type { AddSupplierSiteItemDto } from '../dto/request/add-supplier-site-item.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '../dto/request/bulk-set-supplier-item-default-lead-time.dto';
@@ -50,6 +51,13 @@ export interface QuotedItem {
 
 export type SupplierItemLine = { inventoryItemId: string; uomId?: string };
 
+export const SourcingStatusValues = {
+  ON_SOURCE_LIST: 'ON_SOURCE_LIST',
+  BLOCKED: 'BLOCKED',
+  NOT_LISTED: 'NOT_LISTED',
+} as const;
+export type SourcingStatus = (typeof SourcingStatusValues)[keyof typeof SourcingStatusValues];
+
 @Injectable()
 export class SupplierItemsDomainService {
   // Field map for the supplier-rooted "items linked to this supplier" view (joins inventory_items + uom)
@@ -66,14 +74,14 @@ export class SupplierItemsDomainService {
     minOrderQuantity: { column: supplierItems.minOrderQuantity, type: 'number' },
     sites: {
       multiExpression: (values, operator) => {
-        const atSites = sql`EXISTS (SELECT 1 FROM ${supplierSiteItems} WHERE ${supplierSiteItems.supplierItemId} = ${supplierItems.id} AND ${inArray(supplierSiteItems.siteId, values)})`;
+        const atSites = sql`EXISTS (SELECT 1 FROM ${supplierSourceList} WHERE ${supplierSourceList.supplierItemId} = ${supplierItems.id} AND ${inArray(supplierSourceList.siteId, values)})`;
         return operator === FilterOperators.IS_NOT_ANY_OF ? sql`NOT ${atSites}` : atSites;
       },
       type: 'string',
     },
     isPreferred: {
       expression: (value, operator) => {
-        const preferredSomewhere = sql`EXISTS (SELECT 1 FROM ${supplierSiteItems} WHERE ${supplierSiteItems.supplierItemId} = ${supplierItems.id} AND ${supplierSiteItems.isPreferred})`;
+        const preferredSomewhere = sql`EXISTS (SELECT 1 FROM ${supplierSourceList} WHERE ${supplierSourceList.supplierItemId} = ${supplierItems.id} AND ${supplierSourceList.isPreferred})`;
         const wantPreferred = (String(value) === 'true') !== (operator === FilterOperators.NOT_EQUALS);
         return wantPreferred ? preferredSomewhere : sql`NOT ${preferredSomewhere}`;
       },
@@ -88,13 +96,18 @@ export class SupplierItemsDomainService {
     supplierItemCode: { column: supplierItems.supplierItemCode, type: 'string' },
     uomSymbol: { column: uom.symbol, type: 'string' },
     minOrderQuantity: { column: supplierItems.minOrderQuantity, type: 'number' },
-    isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
+    isPreferred: { column: supplierSourceList.isPreferred, type: 'boolean' },
   };
 
-  // Field map for the supplier item's site items table
-  private static readonly SITE_ITEMS_OF_ITEM_FIELD_MAP: FieldMap = {
-    isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
-    isBlocked: { column: supplierSiteItems.isBlocked, type: 'boolean' },
+  // Field map for a supplier's source list table, which its supplierItemId context filter narrows to one item
+  private static readonly SOURCE_LIST_FIELD_MAP: FieldMap = {
+    supplierItemId: { column: supplierSourceList.supplierItemId, type: 'string' },
+    siteId: { column: supplierSourceList.siteId, type: 'string' },
+    inventoryItemName: { column: inventoryItems.name, type: 'string' },
+    isPreferred: { column: supplierSourceList.isPreferred, type: 'boolean' },
+    isBlocked: { column: supplierSourceList.isBlocked, type: 'boolean' },
+    validFrom: { column: supplierSourceList.validFrom, type: 'string' },
+    validTo: { column: supplierSourceList.validTo, type: 'string' },
   };
 
   constructor(
@@ -242,6 +255,7 @@ export class SupplierItemsDomainService {
     await this.repository.assertMinOrderFitsUnit(item.uomId, dto.minOrderQuantity);
     await this.repository.upsertPurchasingOrgData({
       supplierItemId: dto.supplierItemId,
+      siteId: dto.siteId ?? null,
       leadTimeDays: dto.leadTimeDays,
       minOrderQuantity: dto.minOrderQuantity,
     });
@@ -303,18 +317,16 @@ export class SupplierItemsDomainService {
     return { result: result.map((row) => SupplierItemDto.from(row, row.inventoryItemName, row.uomSymbol)), count };
   }
 
-  // Returns the paginated site items of a supplier item
-  async findSiteItemsForTable(
-    supplierItemId: string,
+  // Returns one page of a supplier's source list across its items, narrowed to one item by the table's context
+  async findSourceListForTable(
+    supplierId: string,
     state: TableState,
-  ): Promise<{ result: SupplierSiteItemDto[]; count: number }> {
-    const item = await this.repository.findById(supplierItemId);
-    if (!item) throw new NotFoundException('Supplier item not found.');
-    const { result, count } = await this.repository.findSiteItemsForTable(
-      supplierItemId,
-      SupplierItemsDomainService.tableOptions(state, SupplierItemsDomainService.SITE_ITEMS_OF_ITEM_FIELD_MAP),
+  ): Promise<{ result: SupplierSourceListRowDto[]; count: number }> {
+    const { result, count } = await this.repository.findSourceListForTable(
+      supplierId,
+      SupplierItemsDomainService.tableOptions(state, SupplierItemsDomainService.SOURCE_LIST_FIELD_MAP),
     );
-    return { result: result.map(SupplierSiteItemDto.from), count };
+    return { result: result.map(SupplierSourceListRowDto.fromRow), count };
   }
 
   // Counts a supplier item's sites and prices as far as the request reads them, one per tab of its detail page
@@ -372,7 +384,7 @@ export class SupplierItemsDomainService {
       state.search,
       SupplierItemsDomainService.SUPPLIERS_FOR_ITEM_FIELD_MAP,
     );
-    const where = and(filterWhere, searchWhere, options.onlyAtSite ? isNotNull(supplierSiteItems.id) : undefined);
+    const where = and(filterWhere, searchWhere, options.onlyAtSite ? isNotNull(supplierSourceList.id) : undefined);
     const orderBy = FilterProcessor.buildOrderBy(state.sort, SupplierItemsDomainService.SUPPLIERS_FOR_ITEM_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
 
@@ -401,7 +413,7 @@ export class SupplierItemsDomainService {
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
   }> {
     const orderByEntries: (KeysetOrderBy & { key: string })[] = [
-      { column: supplierSiteItems.isPreferred, direction: 'desc', nulls: 'last', key: 'siteIsPreferred' },
+      { column: supplierSourceList.isPreferred, direction: 'desc', nulls: 'last', key: 'siteIsPreferred' },
       { column: supplierItems.createdAt, direction: 'desc', key: 'createdAt' },
       { column: supplierItems.id, direction: 'asc', key: 'id' },
     ];
@@ -421,7 +433,7 @@ export class SupplierItemsDomainService {
   }
 
   // Returns a supplier item's setup at a site, or undefined when it is not set up there
-  findSiteItem(supplierItemId: string, siteId: string): Promise<SupplierSiteItem | undefined> {
+  findSiteItem(supplierItemId: string, siteId: string): Promise<SupplierSourceListEntry | undefined> {
     return this.repository.findSiteItem(supplierItemId, siteId);
   }
 
@@ -440,10 +452,14 @@ export class SupplierItemsDomainService {
 
   // Returns the supplier item's own lead time and minimum order in the request's purchasing org beside the organization
   // defaults
-  async findPurchasingOrgData(supplierItemId: string): Promise<SupplierItemPurchasingOrgDto> {
+  async findPurchasingOrgData(supplierItemId: string, siteId: string | null): Promise<SupplierItemPurchasingOrgDto> {
     const item = await this.repository.findById(supplierItemId);
     if (!item) throw new NotFoundException('Supplier item not found.');
-    return SupplierItemPurchasingOrgDto.from(item, await this.repository.findPurchasingOrgData(supplierItemId));
+    const [own, everySite] = await Promise.all([
+      this.repository.findPurchasingOrgData(supplierItemId, siteId),
+      siteId ? this.repository.findPurchasingOrgData(supplierItemId, null) : undefined,
+    ]);
+    return SupplierItemPurchasingOrgDto.from(item, siteId, own, everySite);
   }
 
   // Finds the supplier's item for a quoted item and unit — creating it when the supplier does not have it yet — and sets
@@ -478,13 +494,6 @@ export class SupplierItemsDomainService {
     return this.repository.findItemBySupplierInventoryItemAndUom(supplierId, inventoryItemId, uomId);
   }
 
-  // Returns which of the items the legal entity has set up as the supplier's items, in any unit
-  async findSetUpItemIds(supplierId: string, inventoryItemIds: string[]): Promise<Set<string>> {
-    if (inventoryItemIds.length === 0) return new Set();
-    const keys = await this.repository.findSetUpKeys(supplierId, [...new Set(inventoryItemIds)]);
-    return new Set(keys.map((key) => key.inventoryItemId));
-  }
-
   // Returns the unit the supplier sells each item in at the site — its site item's, else its supplier item's — keyed by
   // inventory item; items the supplier has no item for are left out
   async findSiteUnits(supplierId: string, siteId: string, inventoryItemIds: string[]): Promise<Map<string, string>> {
@@ -513,21 +522,21 @@ export class SupplierItemsDomainService {
     return leadTimes;
   }
 
-  // Whether the legal entity has set up every line's item as one of the supplier's items — in the line's unit when it has
-  // one, in any unit otherwise
-  async isEverySetUp(supplierId: string, lines: SupplierItemLine[]): Promise<boolean> {
-    return (await this.findNotSetUp(supplierId, lines)).length === 0;
-  }
-
-  // Rejects lines whose item the legal entity has not set up as one of the supplier's items — in the line's unit when it
-  // has one, in any unit otherwise
-  async assertSetUp(supplierId: string, lines: SupplierItemLine[], field: string): Promise<void> {
-    if (await this.isEverySetUp(supplierId, lines)) return;
-    throw new BadRequestException({
-      label: 'Not Set Up For Supplier',
-      detail:
-        "This site buys only what the legal entity has set up as the supplier's items. Ask the legal entity to add it to the supplier's items in this unit.",
-      errors: [{ field, message: "Not one of the supplier's items" }],
+  // Where each line stands on the site's source list for the supplier, in the line's unit when it has one: on it when an
+  // entry in force is not blocked, blocked when every entry in force is, else not listed
+  async findSourcing(supplierId: string, siteId: string, lines: SupplierItemLine[]): Promise<SourcingStatus[]> {
+    if (lines.length === 0) return [];
+    const entries = await this.repository.findSourceListEntries(
+      supplierId,
+      siteId,
+      _.uniq(lines.map((line) => line.inventoryItemId)),
+    );
+    return lines.map((line) => {
+      const ofLine = entries.filter(
+        (entry) => entry.inventoryItemId === line.inventoryItemId && (!line.uomId || entry.uomId === line.uomId),
+      );
+      if (ofLine.some((entry) => !entry.isBlocked)) return SourcingStatusValues.ON_SOURCE_LIST;
+      return ofLine.length > 0 ? SourcingStatusValues.BLOCKED : SourcingStatusValues.NOT_LISTED;
     });
   }
 
@@ -561,12 +570,12 @@ export class SupplierItemsDomainService {
 
   // Writes site item settings; marking preferred first clears the flag from the item's other suppliers at that site
   private async applySiteItemSettings(
-    supplierSiteItem: SupplierSiteItem,
-    data: Partial<Pick<NewSupplierSiteItem, 'isPreferred' | 'isBlocked' | 'validFrom' | 'validTo'>>,
-  ): Promise<SupplierSiteItem> {
+    supplierSiteItem: SupplierSourceListEntry,
+    data: Partial<Pick<NewSupplierSourceListEntry, 'isPreferred' | 'isBlocked' | 'validFrom' | 'validTo'>>,
+  ): Promise<SupplierSourceListEntry> {
     const update = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value !== undefined),
-    ) as Partial<NewSupplierSiteItem>;
+    ) as Partial<NewSupplierSourceListEntry>;
     if (Object.keys(update).length === 0) return supplierSiteItem;
     if (update.isPreferred) {
       await this.repository.clearPreferredAtSite(
@@ -576,7 +585,7 @@ export class SupplierItemsDomainService {
       );
     }
     await this.repository.updateSiteItem(supplierSiteItem.id, update);
-    return { ...supplierSiteItem, ...update } as SupplierSiteItem;
+    return { ...supplierSiteItem, ...update } as SupplierSourceListEntry;
   }
 
   // A supplier item with any price history cannot be deleted — the history is kept, so only an unpriced item goes
@@ -626,19 +635,6 @@ export class SupplierItemsDomainService {
       limit,
       offset,
     };
-  }
-
-  // The lines whose item is not one of the supplier's items, in the line's unit when it has one
-  private async findNotSetUp(supplierId: string, lines: SupplierItemLine[]): Promise<SupplierItemLine[]> {
-    if (lines.length === 0) return [];
-    const keys = await this.repository.findSetUpKeys(supplierId, [
-      ...new Set(lines.map((line) => line.inventoryItemId)),
-    ]);
-    const items = new Set(keys.map((key) => key.inventoryItemId));
-    const units = new Set(keys.map((key) => `${key.inventoryItemId}:${key.uomId}`));
-    return lines.filter((line) =>
-      line.uomId ? !units.has(`${line.inventoryItemId}:${line.uomId}`) : !items.has(line.inventoryItemId),
-    );
   }
 
   // What every supplier item picker lists by: the item's name, tracking and category, and its unit

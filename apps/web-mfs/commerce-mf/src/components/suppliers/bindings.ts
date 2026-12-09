@@ -15,12 +15,12 @@ import type {
 // overrides, in a site workspace the prices in force at the session site (read-only)
 export interface SupplierItemPricesBinding {
   permissions: SupplierItemPricesPermissions;
-  tableKey: (supplierId: string, itemId: string) => readonly unknown[];
-  tableSlug: (supplierId: string, itemId: string) => string;
+  tableKey: (supplierId: string) => readonly unknown[];
+  tableSlug: (supplierId: string) => string;
   usePricesTable: UsePricesTable;
   usePriceHistoryQuery: UsePriceHistoryQuery;
-  priceHistoryKey: (supplierId: string, itemId: string) => readonly unknown[];
-  priceHistorySlug: (supplierId: string, itemId: string) => string;
+  priceHistoryKey: (supplierId: string, itemId: string | undefined) => readonly unknown[];
+  priceHistorySlug: (supplierId: string) => string;
   // Absent where the workspace only reads prices
   useAddPrice?: UseAddPrice;
   useUpdatePrice?: UseUpdatePrice;

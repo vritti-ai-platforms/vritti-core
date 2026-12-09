@@ -7,7 +7,7 @@ import type {
   SupplierItemCounts,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
-  SupplierSiteItemDataTableResponse,
+  SupplierPriceRow,
   SupplierSiteItemDetail,
   UpdateSupplierItemPricePayload,
   UpdateSupplierSiteItemVars,
@@ -34,10 +34,6 @@ export interface UpdateSitePriceVars {
 type MutationOptions<TData, TVars> = Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>;
 type MutationResult<TData, TVars> = UseMutationResult<TData, AxiosError, TVars>;
 
-export type UseSiteItemsTable = (supplierId: string) => {
-  data: SupplierSiteItemDataTableResponse | undefined;
-  isLoading: boolean;
-};
 export type UseSiteItem = (supplierId: string, itemId: string) => { data: SupplierSiteItemDetail };
 export type UseSiteItemCounts = (
   supplierId: string,
@@ -49,19 +45,20 @@ export type UseUpdateSiteItem = (
   options?: MutationOptions<SuccessResponse, UpdateSupplierSiteItemVars>,
 ) => MutationResult<SuccessResponse, UpdateSupplierSiteItemVars>;
 
-export type UsePricesTable = (
-  supplierId: string,
-  itemId: string,
-) => { data: TableResponse<SupplierItemPriceRow> | undefined; isLoading: boolean; isFetching: boolean };
+export type UsePricesTable = (supplierId: string) => {
+  data: TableResponse<SupplierPriceRow> | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+};
 export type UsePriceHistoryQuery = (
   supplierId: string,
-  itemId: string,
+  itemId: string | undefined,
 ) => ChartQueryOptions<SupplierItemPriceHistory, AxiosError>;
+export type AddPriceVars = { itemId: string; data: AddSupplierItemPricePayload };
 export type UseAddPrice = (
   supplierId: string,
-  itemId: string,
-  options?: MutationOptions<CreateResponse<SupplierItemPriceRow[]>, AddSupplierItemPricePayload>,
-) => MutationResult<CreateResponse<SupplierItemPriceRow[]>, AddSupplierItemPricePayload>;
+  options?: MutationOptions<CreateResponse<SupplierItemPriceRow[]>, AddPriceVars>,
+) => MutationResult<CreateResponse<SupplierItemPriceRow[]>, AddPriceVars>;
 export type UseUpdatePrice = (
   supplierId: string,
   itemId: string,

@@ -19,14 +19,24 @@ import { PriceKeyDetail } from './PriceKeyDetail';
 interface PriceHistoryProps {
   prices: SupplierItemPricesBinding;
   supplierId: string;
-  itemId: string;
+  // The supplier item charted; nothing until one is picked
+  itemId: string | undefined;
   currencyCode: CurrencyCode;
   siteId?: string;
+  // The page's own item picker, first in the context bar
+  itemFilter?: React.ReactNode;
 }
 
 // A supplier item's price history in one currency in the purchasing organization — the price every site pays, or what
 // the site picked in its context bar pays — with its price in force below
-export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, itemId, currencyCode, siteId }) => {
+export const PriceHistory: React.FC<PriceHistoryProps> = ({
+  prices,
+  supplierId,
+  itemId,
+  currencyCode,
+  siteId,
+  itemFilter,
+}) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const today = isoTodayDate(useWorkspaceTimeZone(siteId));
@@ -41,7 +51,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
   const chart = useChart({
     query: historyQuery,
     select,
-    slug: prices.priceHistorySlug(supplierId, itemId),
+    slug: prices.priceHistorySlug(supplierId),
     defaultContext: [
       filter('period').between(defaultRange.from, defaultRange.to),
       filter('currency').equals(currencyCode),
@@ -56,6 +66,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({ prices, supplierId, 
         chart={chart}
         contextBar={
           <ContextBar state={chart.context} className="justify-end">
+            {itemFilter}
             <SiteFilter name="site" label="Site" mode="context" placeholder="Every site" />
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
             <DateRangeFilter name="period" label="Period" mode="context" />

@@ -2,6 +2,7 @@ import type { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto
 import type { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
 import type { SupplierItemPriceHistoryResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
 import type { SupplierItemPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-response.dto';
+import type { SupplierItemPriceRowResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-row-response.dto';
 import type { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
 import { withDefaultPeriod } from '@commerce/supplier-item-prices/price-period';
 import { Injectable, Logger } from '@nestjs/common';
@@ -38,21 +39,16 @@ export class PoSupplierPricesGatewayService {
   }
 
   // A supplier item's prices in the purchasing organization, each named by the site it is for
-  async findPricesTable(
-    supplierItemId: string,
-    userId: string,
-    orgId: string,
-  ): Promise<SupplierItemPriceTableResponseDto> {
-    this.logger.log(`po.suppliers.prices.table — supplierItemId: ${supplierItemId}`);
+  async findPricesTable(supplierId: string, userId: string, orgId: string): Promise<SupplierItemPriceTableResponseDto> {
+    this.logger.log(`po.suppliers.prices.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-po-supplier-item-${supplierItemId}-prices`,
+      `commerce-po-supplier-${supplierId}-prices`,
     );
-    const { result, count } = await this.nats.send<{ result: SupplierItemPriceResponseDto[]; count: number }>(
-      'commerce',
-      'po.suppliers.prices.table',
-      { supplierItemId, ...state },
-    );
+    const { result, count } = await this.nats.send<{
+      result: Omit<SupplierItemPriceRowResponseDto, 'siteName' | 'siteCode'>[];
+      count: number;
+    }>('commerce', 'po.suppliers.prices.table', { supplierId, ...state });
     return { result: await this.ownerNames.withOptionalSiteNames(orgId, result), count, state, activeViewId };
   }
 

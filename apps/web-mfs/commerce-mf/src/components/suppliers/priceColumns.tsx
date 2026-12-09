@@ -3,7 +3,17 @@ import { type ColumnDef, CurrencyCell, DateCell, DateTimeCell, StringCell } from
 import { PRICE_SOURCE_LABELS, type SupplierItemPriceRow } from '@/schemas/suppliers';
 
 // The data columns of a supplier item's price table: the purchasing organization's prices, for every site or one
-export function supplierPriceColumns({ showMrp }: { showMrp: boolean }): ColumnDef<SupplierItemPriceRow>[] {
+export function supplierPriceColumns<TRow extends SupplierItemPriceRow>({
+  showMrp,
+}: {
+  showMrp: boolean;
+}): ColumnDef<TRow>[] {
+  const mrpColumn: ColumnDef<TRow> = {
+    accessorKey: 'mrp',
+    header: 'MRP',
+    enableSorting: false,
+    cell: ({ row }) => <CurrencyCell value={row.original.mrp} />,
+  };
   return [
     {
       accessorKey: 'siteName',
@@ -21,16 +31,7 @@ export function supplierPriceColumns({ showMrp }: { showMrp: boolean }): ColumnD
       header: 'Unit Price',
       cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
     },
-    ...(showMrp
-      ? [
-          {
-            accessorKey: 'mrp',
-            header: 'MRP',
-            enableSorting: false,
-            cell: ({ row }) => <CurrencyCell value={row.original.mrp} />,
-          } satisfies ColumnDef<SupplierItemPriceRow>,
-        ]
-      : []),
+    ...(showMrp ? [mrpColumn] : []),
     {
       accessorKey: 'scheme',
       header: 'Scheme',

@@ -1,1 +1,0 @@
-ALTER TABLE "commerce"."parties" DROP COLUMN "is_active";

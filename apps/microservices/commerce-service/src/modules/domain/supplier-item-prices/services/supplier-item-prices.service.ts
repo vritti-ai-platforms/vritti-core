@@ -16,6 +16,7 @@ import { majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, format, isMatch, parseISO, subDays } from 'date-fns';
 import {
+  inventoryItems,
   type NewSupplierItemPrice,
   parties,
   type SupplierItemPrice,
@@ -26,7 +27,7 @@ import {
   uom,
 } from '@/db/schema';
 import { ItemSupplierPriceComparisonDto } from '../dto/entity/item-supplier-price-comparison.dto';
-import { ItemSupplierPriceDto, SupplierItemPriceDto } from '../dto/entity/supplier-item-price.dto';
+import { ItemSupplierPriceDto, SupplierItemPriceDto, SupplierPriceDto } from '../dto/entity/supplier-item-price.dto';
 import {
   type InventoryItemPriceHistoryDto,
   PriceHistoryLineDto,
@@ -95,6 +96,8 @@ export const MAX_CHARTED_SUPPLIERS = 8;
 export class SupplierItemPricesDomainService {
   // Field map for the supplier item price timeline table
   private static readonly PRICE_FIELD_MAP: FieldMap = {
+    supplierItemId: { column: supplierItemPrices.supplierItemId, type: 'string' },
+    inventoryItemName: { column: inventoryItems.name, type: 'string' },
     unitPrice: { column: supplierItemPrices.unitPrice, type: 'number' },
     validFrom: { column: supplierItemPrices.validFrom, type: 'string' },
     validTo: { column: supplierItemPrices.validTo, type: 'string' },
@@ -288,16 +291,14 @@ export class SupplierItemPricesDomainService {
     return row ? SupplierItemPriceDto.from(row) : null;
   }
 
-  // Returns the paginated price timeline of a supplier item as a site reads it — the site in the table's context: its own
-  // prices and those for all sites (of the named purchasing organization when one is given); without one, every price
-  // RLS shows (a purchasing organization all of its own, a site its own and those for all sites)
+  // Returns the paginated prices of a supplier's items — narrowed to one by the supplierItemId context filter — as a site
+  // reads them when the table's context names one: its own prices and those for all sites (of the named purchasing
+  // organization when one is given); without one, every price RLS shows
   async findPricesForTable(
-    supplierItemId: string,
+    supplierId: string,
     state: TableState,
     purchasingOrgId?: string,
-  ): Promise<{ result: SupplierItemPriceDto[]; count: number }> {
-    await this.requirePriceContext(supplierItemId);
-
+  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
     // The context site is read as "what this site pays", not as an exact match that would hide the purchasing
     // organization's prices
     const contextSite = state.filters.context.find((condition) => condition.field === 'site')?.value;
@@ -313,13 +314,13 @@ export class SupplierItemPricesDomainService {
     const orderBy = FilterProcessor.buildOrderBy(state.sort, SupplierItemPricesDomainService.PRICE_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
 
-    const { result, count } = await this.repository.findPricesForTable(supplierItemId, reading, {
+    const { result, count } = await this.repository.findPricesForTable(supplierId, reading, {
       where,
       orderBy,
       limit,
       offset,
     });
-    return { result: result.map((row) => SupplierItemPriceDto.from(row)), count };
+    return { result: result.map((row) => SupplierPriceDto.fromSupplierRow(row)), count };
   }
 
   // Returns the paginated prices of every supplier for an inventory item at one site: its own and those for all sites

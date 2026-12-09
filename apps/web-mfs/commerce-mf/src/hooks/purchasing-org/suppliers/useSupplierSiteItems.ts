@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
@@ -8,42 +8,38 @@ import type {
   AddSupplierSiteItemPayload,
   BulkSetSupplierSiteItemPreferredPayload,
   SupplierSiteItemRow,
-  SupplierSiteItemsTableResponse,
+  SupplierSourceListTableResponse,
   UpdateSupplierSiteItemVars,
 } from '@/schemas/suppliers';
 import {
   addSupplierSiteItem,
   bulkSetSupplierSiteItemPreferred,
   deleteSupplierSiteItem,
-  getSupplierSiteItemsTable,
+  getSupplierSourceListTable,
   updateSupplierSiteItem,
 } from '@/services/purchasing-org/suppliers.service';
 import { type CommandOptions, useSupplierCommand } from './command';
-import { PO_SUPPLIER_ITEM_KEY, PO_SUPPLIER_SITE_ITEMS_TABLE_KEY } from './keys';
+import { PO_SUPPLIER_SOURCE_LIST_TABLE_KEY } from './keys';
 
-const ITEM_ID_INDEX = PO_SUPPLIER_ITEM_KEY('', '').length - 1;
-
-// Fetches the sites of the purchasing organization a supplier item is set up at; self-gates on the site items view
+// Fetches the supplier's source list across its items, narrowed by the table's context; self-gates on the source list view
 // permission
-export function useSupplierSiteItemsTable(supplierId: string, itemId: string) {
+export function useSupplierSourceListTable(supplierId: string) {
   const { available } = usePermission(PO_SUPPLIERS.siteItems.view);
-  return useQuery<SupplierSiteItemsTableResponse, AxiosError>({
-    queryKey: PO_SUPPLIER_SITE_ITEMS_TABLE_KEY(supplierId, itemId),
-    queryFn: () => getSupplierSiteItemsTable(supplierId, itemId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[ITEM_ID_INDEX] === itemId ? previous : undefined,
-    enabled: !!supplierId && !!itemId && available,
+  return useQuery<SupplierSourceListTableResponse, AxiosError>({
+    queryKey: PO_SUPPLIER_SOURCE_LIST_TABLE_KEY(supplierId),
+    queryFn: () => getSupplierSourceListTable(supplierId),
+    placeholderData: keepPreviousData,
+    enabled: !!supplierId && available,
   });
 }
 
-// Sets a supplier item up at a site of the purchasing organization
+// Puts one of the supplier's items on the source list of a site of the purchasing organization
 export function useAddSupplierSiteItem(
   supplierId: string,
-  itemId: string,
-  options?: CommandOptions<CreateResponse<SupplierSiteItemRow>, AddSupplierSiteItemPayload>,
+  options?: CommandOptions<CreateResponse<SupplierSiteItemRow>, { itemId: string; data: AddSupplierSiteItemPayload }>,
 ) {
   return useSupplierCommand(
-    (data) => addSupplierSiteItem({ supplierId, itemId, data }),
+    ({ itemId, data }) => addSupplierSiteItem({ supplierId, itemId, data }),
     [Tables.supplierSiteItems],
     options,
   );

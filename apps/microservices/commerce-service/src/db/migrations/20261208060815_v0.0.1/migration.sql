@@ -1,2 +1,0 @@
-ALTER TABLE "commerce"."order_packages" ADD COLUMN "shipping_location_id" uuid;--> statement-breakpoint
-ALTER TABLE "commerce"."order_packages" ADD CONSTRAINT "order_packages_shipping_location_id_locations_id_fkey" FOREIGN KEY ("shipping_location_id") REFERENCES "commerce"."locations"("id");

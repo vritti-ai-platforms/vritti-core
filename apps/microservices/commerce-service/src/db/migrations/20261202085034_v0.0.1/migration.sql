@@ -1,1 +1,0 @@
-ALTER TABLE "commerce"."party_bank_accounts" ALTER COLUMN "currency_code" SET NOT NULL;

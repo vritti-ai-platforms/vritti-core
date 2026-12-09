@@ -11,7 +11,7 @@ import {
   parties,
   supplierItemPrices,
   supplierItems,
-  supplierSiteItems,
+  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -65,9 +65,9 @@ end`;
 // A price row of the source list entry's purchasing organization that its site pays: one for all its sites or its own
 function paidBySourceSite(prices: typeof supplierItemPrices): SQL {
   return and(
-    eq(prices.supplierItemId, supplierSiteItems.supplierItemId),
-    eq(prices.purchasingOrganizationId, supplierSiteItems.purchasingOrganizationId),
-    or(isNull(prices.siteId), eq(prices.siteId, supplierSiteItems.siteId)),
+    eq(prices.supplierItemId, supplierSourceList.supplierItemId),
+    eq(prices.purchasingOrganizationId, supplierSourceList.purchasingOrganizationId),
+    or(isNull(prices.siteId), eq(prices.siteId, supplierSourceList.siteId)),
   ) as SQL;
 }
 
@@ -77,9 +77,9 @@ function minorUnits(amount: SQL, name: string) {
 }
 
 @Injectable()
-export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepository<typeof supplierSiteItems> {
+export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepository<typeof supplierSourceList> {
   constructor(database: PrimaryDatabaseService) {
-    super(database, supplierSiteItems);
+    super(database, supplierSourceList);
   }
 
   // A supplier item's standing at its site on the day: the price in force and the one it replaced, as lateral subqueries
@@ -95,8 +95,8 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     const flag = (holds: SQL, value: string | number, operator: FilterOperator) =>
       (String(value) === 'true') !== (operator === 'notEquals') ? holds : sql`not (${holds})`;
     return {
-      site: { column: supplierSiteItems.siteId, type: 'string' },
-      isPreferred: { column: supplierSiteItems.isPreferred, type: 'boolean' },
+      site: { column: supplierSourceList.siteId, type: 'string' },
+      isPreferred: { column: supplierSourceList.isPreferred, type: 'boolean' },
       inForce: {
         expression: (value, operator) => flag(sql`${current.id} is not null`, value, operator),
         type: 'boolean',
@@ -179,7 +179,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .from(earlierPrices)
       .where(
         and(
-          eq(earlierPrices.supplierItemId, supplierSiteItems.supplierItemId),
+          eq(earlierPrices.supplierItemId, supplierSourceList.supplierItemId),
           eq(earlierPrices.purchasingOrganizationId, current.purchasingOrganizationId),
           sql`${earlierPrices.siteId} is not distinct from ${current.siteId}`,
           sql`${earlierPrices.mrpId} is not distinct from ${current.mrpId}`,
@@ -205,12 +205,12 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     const { current, previous } = options.standing;
     return this.findAllAndCount<ItemSupplierPriceComparisonRow>({
       select: {
-        supplierItemId: supplierSiteItems.supplierItemId,
+        supplierItemId: supplierSourceList.supplierItemId,
         supplierId: supplierItems.supplierId,
         supplierName: parties.displayName,
         supplierCode: suppliers.code,
         quotedUomSymbol: quotedUom.symbol,
-        isPreferred: supplierSiteItems.isPreferred,
+        isPreferred: supplierSourceList.isPreferred,
         currencyCode: current.currencyCode,
         currentPrice: current.unitPrice,
         currentFrom: current.validFrom,
@@ -230,16 +230,16 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         )`.mapWith(Number),
       },
       joins: [
-        { table: supplierItems, on: eq(supplierItems.id, supplierSiteItems.supplierItemId), type: 'inner' },
+        { table: supplierItems, on: eq(supplierItems.id, supplierSourceList.supplierItemId), type: 'inner' },
         { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        { table: inventoryItems, on: eq(inventoryItems.id, supplierSiteItems.inventoryItemId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, supplierSourceList.inventoryItemId), type: 'inner' },
         { table: quotedUom, on: eq(quotedUom.id, supplierItems.uomId), type: 'inner' },
         { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId), type: 'inner' },
         {
           table: inventoryItemUomConversions,
           on: and(
-            eq(inventoryItemUomConversions.inventoryItemId, supplierSiteItems.inventoryItemId),
+            eq(inventoryItemUomConversions.inventoryItemId, supplierSourceList.inventoryItemId),
             eq(inventoryItemUomConversions.uomId, supplierItems.uomId),
           ),
         },
@@ -248,7 +248,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, current.mrpId) },
       ],
       where: and(
-        eq(supplierSiteItems.inventoryItemId, options.inventoryItemId),
+        eq(supplierSourceList.inventoryItemId, options.inventoryItemId),
         exists(this.db.select({ one: sql`1` }).from(supplierItemPrices).where(paidBySourceSite(supplierItemPrices))),
         options.where,
       ),

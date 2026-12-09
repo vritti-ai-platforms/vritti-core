@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, exists, getColumns, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, exists, getColumns, inArray, ne, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
+  blockedForEvery,
   hasSupplierItem,
+  onSourceList,
   type PartyIdentifierType,
   type PartyType,
   parties,
@@ -44,6 +46,9 @@ export type SupplierSelectFilters = {
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
+  // With enrolledAtSiteId, the site's source list decides: suppliers it blocks for every picked item drop out, and with
+  // onlySourced only those on it stay
+  onlySourced?: boolean;
 };
 
 export type SupplierWithParty = Supplier & { partyName: string };
@@ -150,7 +155,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }
 
   // activeOnly drops inactive suppliers, inventoryItemId keeps those supplying the item, enrolledAtSiteId those orderable
-  // at the site, and onlySupplying those set up for any of supplyingInventoryItemIds
+  // at the site (its source list dropping those it blocks for every picked item, and keeping only those on it with
+  // onlySourced), and onlySupplying those set up for any of supplyingInventoryItemIds
   private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
@@ -187,6 +193,11 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     }
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);
+    const itemIds = filters.supplyingInventoryItemIds ?? [];
+    if (filters.enrolledAtSiteId && itemIds.length > 0) {
+      conditions.push(not(blockedForEvery(suppliers.id, filters.enrolledAtSiteId, itemIds)));
+      if (filters.onlySourced) conditions.push(onSourceList(suppliers.id, filters.enrolledAtSiteId, itemIds));
+    }
     return conditions;
   }
 

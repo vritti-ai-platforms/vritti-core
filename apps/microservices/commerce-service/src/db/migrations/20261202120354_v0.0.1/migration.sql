@@ -1,1 +1,0 @@
-ALTER TABLE "commerce"."parties" ALTER COLUMN "country_code" SET NOT NULL;

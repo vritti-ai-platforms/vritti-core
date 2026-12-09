@@ -1,4 +1,7 @@
-import type { SupplierItemPriceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
+import type {
+  SupplierItemPriceDto,
+  SupplierPriceDto,
+} from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
 import type { SupplierItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
 import { AddSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import { UpdateSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price.dto';
@@ -35,15 +38,16 @@ export class PoSupplierPricesController {
     return this.service.updatePrice(dto);
   }
 
-  // Returns a supplier item's price timeline in the purchasing organization, or at the site in the table's context
+  // Returns the prices of a supplier's items in the purchasing organization, or at the site in the table's context,
+  // narrowed to one item by its supplierItemId context filter
   @MessagePattern({ cmd: 'po.suppliers.prices.table' })
   table(
-    @Payload() data: { supplierItemId: string } & TableState,
+    @Payload() data: { supplierId: string } & TableState,
     @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<{ result: SupplierItemPriceDto[]; count: number }> {
-    const { supplierItemId, ...state } = data;
-    this.logger.log(`po.suppliers.prices.table — supplierItemId: ${supplierItemId}`);
-    return this.service.findPricesForTable(supplierItemId, state, purchasingOrgWorkspaceOf(headers));
+  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
+    const { supplierId, ...state } = data;
+    this.logger.log(`po.suppliers.prices.table — supplierId: ${supplierId}`);
+    return this.service.findPricesForTable(supplierId, state, purchasingOrgWorkspaceOf(headers));
   }
 
   // Returns a supplier item's price windows in one currency, grouped by site, at the history's context

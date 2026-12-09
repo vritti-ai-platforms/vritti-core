@@ -52612,9 +52612,9 @@
         ]
       }
     },
-    "/commerce-api/po/suppliers/{id}/items/{itemId}/prices/table": {
+    "/commerce-api/po/suppliers/{id}/prices/table": {
       "get": {
-        "description": "Returns one page of the supplier item's prices in the purchasing organization — those for all sites and each site's own, named by its site — by the user's saved table state.",
+        "description": "Returns one page of the prices of the supplier's items in the purchasing organization — those for all sites and each site's own, named by item and site — by the user's saved table state; its supplierItemId context filter narrows them to one item.",
         "operationId": "PoSupplierPricesGatewayController_getPricesTable",
         "parameters": [
           {
@@ -52622,15 +52622,6 @@
             "required": true,
             "in": "path",
             "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier item ID",
             "schema": {
               "type": "string"
             }
@@ -52646,9 +52637,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Supplier item not found."
           }
         },
         "security": [
@@ -52656,7 +52644,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a supplier item's prices",
+        "summary": "List a supplier's prices",
         "tags": [
           "Commerce - Purchasing Org Supplier Prices"
         ]
@@ -53008,7 +52996,7 @@
         ]
       },
       "get": {
-        "description": "Returns the supplier item's own lead time and minimum order in the purchasing organization beside the organization defaults they fall back to.",
+        "description": "Returns the supplier item's own lead time and minimum order in the purchasing organization — for every site, or for the site given — beside what they fall back to.",
         "operationId": "PoSupplierSiteItemsGatewayController_findPurchasingData",
         "parameters": [
           {
@@ -53025,6 +53013,15 @@
             "required": true,
             "in": "path",
             "description": "Supplier item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "One of the purchasing organization's sites; every site when omitted",
             "schema": {
               "type": "string"
             }
@@ -53056,25 +53053,16 @@
         ]
       }
     },
-    "/commerce-api/po/suppliers/{id}/items/{itemId}/site-items/table": {
+    "/commerce-api/po/suppliers/{id}/source-list/table": {
       "get": {
-        "description": "Returns one page of the sites of the purchasing organization the supplier item is set up at, each named, by the user's saved table state.",
-        "operationId": "PoSupplierSiteItemsGatewayController_getSiteItemsTable",
+        "description": "Returns one page of the supplier's source list across its items — each entry named by its site, with the lead time and minimum order in force there — by the user's saved table state; its supplierItemId context filter narrows it to one item.",
+        "operationId": "PoSupplierSiteItemsGatewayController_getSourceListTable",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
             "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Supplier item ID",
             "schema": {
               "type": "string"
             }
@@ -53086,7 +53074,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierSiteItemTableResponseDto"
+                  "$ref": "#/components/schemas/SupplierSourceListTableResponseDto"
                 }
               }
             }
@@ -53097,7 +53085,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a supplier item's sites",
+        "summary": "List a supplier's source list",
         "tags": [
           "Commerce - Purchasing Org Supplier Site Items"
         ]
@@ -88922,6 +88910,22 @@
             "type": "string",
             "description": "ISO timestamp of creation"
           },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item the price is for"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Name of the inventory item the price is for"
+          },
+          "uomId": {
+            "type": "string",
+            "description": "Unit the supplier item is sold in"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Symbol of the unit the supplier item is sold in"
+          },
           "siteName": {
             "type": "string",
             "description": "Name of the site the price is for; null for every site",
@@ -88940,7 +88944,11 @@
           "unitPrice",
           "validFrom",
           "source",
-          "createdAt"
+          "createdAt",
+          "inventoryItemId",
+          "inventoryItemName",
+          "uomId",
+          "uomSymbol"
         ]
       },
       "SupplierItemPriceTableResponseDto": {
@@ -89152,6 +89160,11 @@
       "SetSupplierItemPurchasingOrgDto": {
         "type": "object",
         "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "One of the purchasing organization's sites, whose own values override those for every site; none for every site",
+            "nullable": true
+          },
           "leadTimeDays": {
             "type": "number",
             "description": "The purchasing organization's own lead time in whole days; null follows the organization default",
@@ -89166,7 +89179,7 @@
           }
         }
       },
-      "SupplierSiteItemResponseDto": {
+      "SupplierSourceListRowResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -89222,6 +89235,23 @@
           "createdAt": {
             "type": "string",
             "description": "ISO timestamp of creation"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Name of the inventory item"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Symbol of the unit the supplier item is sold in"
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "Lead time in force at the site: the site's own, else the purchasing organization's for every site, else the default"
+          },
+          "minOrderQuantity": {
+            "type": "number",
+            "description": "Minimum order in force at the site, resolved like the lead time",
+            "nullable": true
           }
         },
         "required": [
@@ -89235,16 +89265,19 @@
           "siteCode",
           "purchasingOrganizationId",
           "isBlocked",
-          "createdAt"
+          "createdAt",
+          "inventoryItemName",
+          "uomSymbol",
+          "leadTimeDays"
         ]
       },
-      "SupplierSiteItemTableResponseDto": {
+      "SupplierSourceListTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierSiteItemResponseDto"
+              "$ref": "#/components/schemas/SupplierSourceListRowResponseDto"
             }
           },
           "count": {
@@ -89272,6 +89305,11 @@
             "type": "string",
             "description": "Supplier item ID"
           },
+          "siteId": {
+            "type": "string",
+            "description": "Site the values are for; null for every site of the purchasing organization",
+            "nullable": true
+          },
           "leadTimeDays": {
             "type": "number",
             "description": "The purchasing organization's own lead time; null follows the default",
@@ -89284,11 +89322,11 @@
           },
           "defaultLeadTimeDays": {
             "type": "number",
-            "description": "The organization's default lead time in whole days"
+            "description": "The lead time that applies when the row sets none: the purchasing organization's for every site at a site, else the organization default"
           },
           "defaultMinOrderQuantity": {
             "type": "number",
-            "description": "The organization's default minimum order",
+            "description": "The minimum order that applies when the row sets none, resolved like the lead time",
             "nullable": true
           }
         },
