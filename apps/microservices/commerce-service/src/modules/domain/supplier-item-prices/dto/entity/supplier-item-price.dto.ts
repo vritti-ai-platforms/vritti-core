@@ -64,3 +64,28 @@ export class ItemSupplierPriceDto extends SupplierItemPriceDto {
     return dto;
   }
 }
+
+export class SupplierPriceDto extends SupplierItemPriceDto {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  uomSymbol: string;
+
+  // A price row of one of the supplier's items, naming the item and its unit
+  static fromSupplierRow(
+    entity: SupplierItemPrice & {
+      mrpAmount?: bigint | null;
+      inventoryItemId: string;
+      inventoryItemName: string;
+      uomId: string;
+      uomSymbol: string;
+    },
+  ): SupplierPriceDto {
+    const dto = Object.assign(new SupplierPriceDto(), SupplierItemPriceDto.from(entity));
+    dto.inventoryItemId = entity.inventoryItemId;
+    dto.inventoryItemName = entity.inventoryItemName;
+    dto.uomId = entity.uomId;
+    dto.uomSymbol = entity.uomSymbol;
+    return dto;
+  }
+}

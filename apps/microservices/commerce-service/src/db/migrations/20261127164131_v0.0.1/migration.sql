@@ -1,2 +1,0 @@
-ALTER TYPE "commerce"."purchase_status" ADD VALUE 'CLOSED' BEFORE 'COMPLETED';--> statement-breakpoint
-ALTER TABLE "commerce"."purchases" ADD CONSTRAINT "purchases_closed_chk" CHECK ("status"::text <> 'CLOSED' or "receiving_closed_at" is not null);

@@ -49,13 +49,12 @@ export function ApiUpdatePoSupplierItemPrice() {
 export function ApiFindPoSupplierItemPricesTable() {
   return applyDecorators(
     ApiOperation({
-      summary: "List a supplier item's prices",
+      summary: "List a supplier's prices",
       description:
-        "Returns one page of the supplier item's prices in the purchasing organization — those for all sites and each site's own, named by its site — by the user's saved table state.",
+        "Returns one page of the prices of the supplier's items in the purchasing organization — those for all sites and each site's own, named by item and site — by the user's saved table state; its supplierItemId context filter narrows them to one item.",
     }),
-    ...SUPPLIER_ITEM_PARAMS,
+    ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiResponse({ status: 200, type: SupplierItemPriceTableResponseDto }),
-    ApiResponse({ status: 404, description: 'Supplier item not found.' }),
   );
 }
 

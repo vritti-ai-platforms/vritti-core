@@ -18,8 +18,10 @@ import {
   useSupplierPoEnrollment,
 } from '@/hooks/purchasing-org/suppliers';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
-import { ItemPricesTab } from './tabs/items/ItemPricesTab';
+import { PriceHistoryTab } from './tabs/prices/PriceHistoryTab';
+import { PricesTab } from './tabs/prices/PricesTab';
 import { SupplierQuotationsTab } from './tabs/quotations/SupplierQuotationsTab';
+import { SourceListTab } from './tabs/source-list/SourceListTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
@@ -97,12 +99,24 @@ export const SupplierDetailPage = () => {
             ),
           },
           {
-            value: 'items',
-            label: 'Items & Prices',
+            value: 'prices',
+            label: 'Prices',
             permission: PO_SUPPLIERS.prices.view,
             content: (
-              <ItemPricesTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
+              <PricesTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
             ),
+          },
+          {
+            value: 'price-history',
+            label: 'Price History',
+            permission: PO_SUPPLIERS.prices.view,
+            content: <PriceHistoryTab supplierId={id} currencyCode={terms.currencyCode} />,
+          },
+          {
+            value: 'source-list',
+            label: 'Source List',
+            permission: PO_SUPPLIERS.siteItems.view,
+            content: <SourceListTab supplierId={id} />,
           },
           {
             value: 'quotations',

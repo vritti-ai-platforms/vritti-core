@@ -1,1 +1,0 @@
-ALTER TABLE "commerce"."party_addresses" ALTER COLUMN "city" SET NOT NULL;

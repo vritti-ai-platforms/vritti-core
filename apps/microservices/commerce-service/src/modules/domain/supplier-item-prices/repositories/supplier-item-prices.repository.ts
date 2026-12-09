@@ -17,6 +17,7 @@ import {
 import {
   type InventoryItemMrp,
   inventoryItemMrps,
+  inventoryItems,
   mrpRank,
   type NewSupplierItemPrice,
   parties,
@@ -25,12 +26,19 @@ import {
   supplierItemPrices,
   supplierItems,
   supplierPoEnrollments,
-  supplierSiteItems,
+  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
 
 export type SupplierItemPriceRow = SupplierItemPrice & { mrpAmount: bigint | null };
+
+export type SupplierPriceRow = SupplierItemPriceRow & {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  uomSymbol: string;
+};
 
 export type ItemSupplierPriceRow = SupplierItemPriceRow & {
   supplierId: string;
@@ -113,20 +121,29 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     super(database, supplierItemPrices);
   }
 
-  // Returns paginated price timeline rows of a supplier item, as the given site reads them when one is given
+  // Returns paginated price rows of a supplier's items with each item's name and unit, as the given site reads them when
+  // one is given
   findPricesForTable(
-    supplierItemId: string,
+    supplierId: string,
     reading: PriceAtSite | undefined,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
-  ): Promise<{ result: SupplierItemPriceRow[]; count: number }> {
-    return this.findAllAndCount<SupplierItemPriceRow>({
-      select: { ...getColumns(supplierItemPrices), mrpAmount: inventoryItemMrps.amount },
-      joins: [{ table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) }],
-      where: and(
-        eq(supplierItemPrices.supplierItemId, supplierItemId),
-        reading ? paidAt(reading) : undefined,
-        options.where,
-      ),
+  ): Promise<{ result: SupplierPriceRow[]; count: number }> {
+    return this.findAllAndCount<SupplierPriceRow>({
+      select: {
+        ...getColumns(supplierItemPrices),
+        mrpAmount: inventoryItemMrps.amount,
+        inventoryItemId: supplierItems.inventoryItemId,
+        inventoryItemName: inventoryItems.name,
+        uomId: supplierItems.uomId,
+        uomSymbol: uom.symbol,
+      },
+      joins: [
+        { table: supplierItems, on: eq(supplierItems.id, supplierItemPrices.supplierItemId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
+        { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+        { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
+      ],
+      where: and(eq(supplierItems.supplierId, supplierId), reading ? paidAt(reading) : undefined, options.where),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
       limit: options.limit,
       offset: options.offset,
@@ -214,13 +231,13 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   // The supplier items set up as preferred for an inventory item at a site
   async findPreferredSupplierItemIdsAtSite(inventoryItemId: string, siteId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ supplierItemId: supplierSiteItems.supplierItemId })
-      .from(supplierSiteItems)
+      .select({ supplierItemId: supplierSourceList.supplierItemId })
+      .from(supplierSourceList)
       .where(
         and(
-          eq(supplierSiteItems.inventoryItemId, inventoryItemId),
-          eq(supplierSiteItems.siteId, siteId),
-          eq(supplierSiteItems.isPreferred, true),
+          eq(supplierSourceList.inventoryItemId, inventoryItemId),
+          eq(supplierSourceList.siteId, siteId),
+          eq(supplierSourceList.isPreferred, true),
         ),
       );
     return rows.map((row) => row.supplierItemId);
@@ -434,9 +451,9 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   // The sites a supplier item is set up at — a price can only be added where the item is carried
   async findCarriedSiteIds(supplierItemId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ siteId: supplierSiteItems.siteId })
-      .from(supplierSiteItems)
-      .where(eq(supplierSiteItems.supplierItemId, supplierItemId));
+      .select({ siteId: supplierSourceList.siteId })
+      .from(supplierSourceList)
+      .where(eq(supplierSourceList.supplierItemId, supplierItemId));
     return rows.map((row) => row.siteId);
   }
 }

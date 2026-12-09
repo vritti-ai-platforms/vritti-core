@@ -1,4 +1,7 @@
-import type { SupplierItemPriceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
+import type {
+  SupplierItemPriceDto,
+  SupplierPriceDto,
+} from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
 import type { SupplierItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
 import type { AddSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price.dto';
@@ -28,13 +31,13 @@ export class PoSupplierPricesService {
     return this.pricesService.updatePrice(dto);
   }
 
-  // Returns a supplier item's price timeline in the purchasing organization
+  // Returns the prices of a supplier's items in the purchasing organization, narrowed to one by the table's context
   findPricesForTable(
-    supplierItemId: string,
+    supplierId: string,
     state: TableState,
     workspace: PurchasingOrgWorkspace,
-  ): Promise<{ result: SupplierItemPriceDto[]; count: number }> {
-    return this.pricesService.findPricesForTable(supplierItemId, state, workspace.purchasingOrgId);
+  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
+    return this.pricesService.findPricesForTable(supplierId, state, workspace.purchasingOrgId);
   }
 
   // Returns a supplier item's price windows in one currency in the purchasing organization, for all sites or at the

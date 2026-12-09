@@ -1,7 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsPositive, Max, Min, ValidateIf } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class SetSupplierItemPurchasingOrgDto {
+  @ApiPropertyOptional({
+    description:
+      "One of the purchasing organization's sites, whose own values override those for every site; none for every site",
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  siteId?: string | null;
+
   @ApiPropertyOptional({
     description: "The purchasing organization's own lead time in whole days; null follows the organization default",
     minimum: 0,

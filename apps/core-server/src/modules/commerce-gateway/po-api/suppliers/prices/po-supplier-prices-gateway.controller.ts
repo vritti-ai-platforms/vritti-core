@@ -70,18 +70,18 @@ export class PoSupplierPricesGatewayController {
     return this.service.updatePrice(priceId, dto);
   }
 
-  // Returns a supplier item's prices in the purchasing organization, each named by the site it is for
-  @Get(':id/items/:itemId/prices/table')
+  // Returns the prices of the supplier's items in the purchasing organization, each named by its item and the site it is
+  // for; the table's supplierItemId context narrows them to one item
+  @Get(':id/prices/table')
   @RequirePermission(PO_SUPPLIERS.prices.view)
   @ApiFindPoSupplierItemPricesTable()
   getPricesTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @UserId() userId: string,
     @OrgId() orgId: string,
   ): Promise<SupplierItemPriceTableResponseDto> {
-    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/items/${itemId}/prices/table`);
-    return this.service.findPricesTable(itemId, userId, orgId);
+    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/prices/table`);
+    return this.service.findPricesTable(supplierId, userId, orgId);
   }
 
   // Returns a supplier item's price windows in one currency, for all sites or at the site in the history's saved context

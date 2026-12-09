@@ -118,6 +118,7 @@ export class PurchasingPickersService {
       enrolledAtSiteId: query.enrolledAtSiteId,
       supplyingInventoryItemIds: picker?.itemIds,
       onlySupplying: picker?.onlySupplying,
+      onlySourced: picker?.onlySourced,
     };
   }
 

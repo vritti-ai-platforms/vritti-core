@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
@@ -19,12 +20,10 @@ import {
 } from '@/schemas/suppliers';
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { SiteSelector } from '@/selectors/site';
+import { type PlainSupplierItemOption, SupplierItemSelector } from '@/selectors/supplier-item';
 
 interface AddPriceDialogProps {
   supplierId: string;
-  itemId: string;
-  inventoryItemId: string;
-  uomId: string;
   // The supplier's default currency and every currency a price may be in
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
@@ -32,11 +31,9 @@ interface AddPriceDialogProps {
   onCancel: () => void;
 }
 
+// Adds a price of the purchasing organization for one of the supplier's items, for every site or one of them
 export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   supplierId,
-  itemId,
-  inventoryItemId,
-  uomId,
   currencyCode,
   currencyCodes,
   onSuccess,
@@ -49,6 +46,9 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     },
   });
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
+  // The supplier item picked, whose item and unit its MRP is for
+  const itemPicker = useContextState<PlainSupplierItemOption>({});
+  const item = itemPicker.selectedOption?.additionals;
 
   // A price is in one of the supplier's currencies; switching drops an MRP printed in the old one
   const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? currencyCode;
@@ -59,7 +59,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     form.resetField('mrpId');
   }, [currency, form]);
 
-  const addMutation = useAddSupplierItemPrice(supplierId, itemId, { onSuccess });
+  const addMutation = useAddSupplierItemPrice(supplierId, { onSuccess });
 
   return (
     <Form
@@ -68,32 +68,46 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
-        siteId: data.siteId,
-        unitPrice: data.unitPrice as AddSupplierItemPricePayload['unitPrice'],
-        mrpId: data.mrpId,
-        schemeBuyQty: data.schemeBuyQty ?? undefined,
-        schemeFreeQty: data.schemeFreeQty ?? undefined,
-        validFrom: data.validFrom,
-        validTo: data.validTo,
-        note: data.note || undefined,
+        itemId: data.supplierItemId,
+        data: {
+          siteId: data.siteId,
+          unitPrice: data.unitPrice as AddSupplierItemPricePayload['unitPrice'],
+          mrpId: data.mrpId,
+          schemeBuyQty: data.schemeBuyQty ?? undefined,
+          schemeFreeQty: data.schemeFreeQty ?? undefined,
+          validFrom: data.validFrom,
+          validTo: data.validTo,
+          note: data.note || undefined,
+        },
       })}
     >
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <FormSection title="Price" contentClassName="flex flex-col gap-4">
+          <SupplierItemSelector
+            name="supplierItemId"
+            label="Item"
+            mode="plain"
+            supplierId={supplierId}
+            context={itemPicker}
+            onOptionSelect={() => form.resetField('mrpId')}
+          />
           <CurrencyField
             name="unitPrice"
             label="Unit Price"
             currencies={currencyCodes}
             defaultCurrencyCode={currencyCode}
           />
-          <InventoryItemMrpSelector
-            name="mrpId"
-            label="MRP (optional)"
-            placeholder="Select MRP"
-            inventoryItemId={inventoryItemId}
-            uomId={uomId}
-            currencyCode={currency}
-          />
+          {item && (
+            <InventoryItemMrpSelector
+              key={`${item.inventoryItemId}:${item.uomId}`}
+              name="mrpId"
+              label="MRP (optional)"
+              placeholder="Select MRP"
+              inventoryItemId={item.inventoryItemId}
+              uomId={item.uomId}
+              currencyCode={currency}
+            />
+          )}
         </FormSection>
 
         <div className="flex flex-col gap-6">

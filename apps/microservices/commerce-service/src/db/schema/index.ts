@@ -72,7 +72,7 @@ export * from './supplier-item-purchasing-orgs';
 export * from './supplier-le-enrollments';
 export * from './supplier-po-enrollments';
 export * from './supplier-quotations';
-export * from './supplier-site-items';
+export * from './supplier-source-list';
 export * from './suppliers';
 export * from './tax-class-groups';
 export * from './tax-classes';

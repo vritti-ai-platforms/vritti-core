@@ -17,10 +17,10 @@ import type {
   SetSupplierItemPurchasingDataPayload,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
-  SupplierItemPricesTableResponse,
   SupplierItemPurchasingData,
+  SupplierPricesTableResponse,
   SupplierSiteItemRow,
-  SupplierSiteItemsTableResponse,
+  SupplierSourceListTableResponse,
   UpdateSupplierItemPricePayload,
   UpdateSupplierSiteItemPayload,
 } from '@/schemas/suppliers';
@@ -77,13 +77,8 @@ export function deleteSupplierPoEnrollment(supplierId: string): Promise<SuccessR
 }
 
 // Fetches a supplier item's price timeline in the purchasing organization, or at the site in the table's context
-export function getSupplierItemPricesTable(
-  supplierId: string,
-  itemId: string,
-): Promise<SupplierItemPricesTableResponse> {
-  return axios
-    .get<SupplierItemPricesTableResponse>(`${BASE}/${supplierId}/items/${itemId}/prices/table`)
-    .then((r) => r.data);
+export function getSupplierPricesTable(supplierId: string): Promise<SupplierPricesTableResponse> {
+  return axios.get<SupplierPricesTableResponse>(`${BASE}/${supplierId}/prices/table`).then((r) => r.data);
 }
 
 // Fetches a supplier item's price windows in one currency, grouped by site, at the history's saved context
@@ -137,9 +132,15 @@ export function deleteSupplierItemPrice({
 }
 
 // A supplier item's own lead time and minimum order in the purchasing organization beside the organization defaults
-export function getSupplierItemPurchasingData(supplierId: string, itemId: string): Promise<SupplierItemPurchasingData> {
+export function getSupplierItemPurchasingData(
+  supplierId: string,
+  itemId: string,
+  siteId: string | null,
+): Promise<SupplierItemPurchasingData> {
   return axios
-    .get<SupplierItemPurchasingData>(`${BASE}/${supplierId}/items/${itemId}/purchasing-data`)
+    .get<SupplierItemPurchasingData>(`${BASE}/${supplierId}/items/${itemId}/purchasing-data`, {
+      params: { siteId: siteId ?? undefined },
+    })
     .then((r) => r.data);
 }
 
@@ -159,10 +160,8 @@ export function setSupplierItemPurchasingData({
 }
 
 // Fetches the sites of the purchasing organization a supplier item is set up at
-export function getSupplierSiteItemsTable(supplierId: string, itemId: string): Promise<SupplierSiteItemsTableResponse> {
-  return axios
-    .get<SupplierSiteItemsTableResponse>(`${BASE}/${supplierId}/items/${itemId}/site-items/table`)
-    .then((r) => r.data);
+export function getSupplierSourceListTable(supplierId: string): Promise<SupplierSourceListTableResponse> {
+  return axios.get<SupplierSourceListTableResponse>(`${BASE}/${supplierId}/source-list/table`).then((r) => r.data);
 }
 
 // Sets a supplier item up at a site of the purchasing organization

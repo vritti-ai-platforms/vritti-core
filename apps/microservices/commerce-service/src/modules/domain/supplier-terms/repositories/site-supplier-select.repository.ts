@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
+  blockedForEvery,
   currentPurchasingOrgId,
   hasSupplierItem,
+  onSourceList,
   parties,
   paymentTermNames,
   readPurchasingOrgIds,
@@ -17,6 +19,10 @@ export type SiteSupplierSelectFilters = {
   activeOnly?: boolean;
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
+  // The site whose source list decides: suppliers it blocks for every picked item drop out, and with onlySourced only
+  // those on it stay
+  sourceListSiteId?: string;
+  onlySourced?: boolean;
 };
 
 // The purchasing org a workspace buys for: a purchasing org's own, else the first a site or LE reads (a site's standard)
@@ -111,7 +117,8 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
   }
 
   // activeOnly keeps the suppliers active in the purchasing org, onlySupplying those set up for any of
-  // supplyingInventoryItemIds
+  // supplyingInventoryItemIds; at a source list's site those it blocks for every item drop out, and onlySourced keeps
+  // only those on it
   private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) {
@@ -119,6 +126,11 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     }
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);
+    const itemIds = filters.supplyingInventoryItemIds ?? [];
+    if (filters.sourceListSiteId && itemIds.length > 0) {
+      conditions.push(not(blockedForEvery(suppliers.id, filters.sourceListSiteId, itemIds)));
+      if (filters.onlySourced) conditions.push(onSourceList(suppliers.id, filters.sourceListSiteId, itemIds));
+    }
     return conditions;
   }
 

@@ -313,7 +313,7 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.uom.id,
     }),
     prices: r.many.supplierItemPrices(),
-    siteItems: r.many.supplierSiteItems(),
+    siteItems: r.many.supplierSourceList(),
     purchasingOrgs: r.many.supplierItemPurchasingOrgs(),
   },
   supplierItemPrices: {
@@ -322,9 +322,9 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.supplierItems.id,
     }),
   },
-  supplierSiteItems: {
+  supplierSourceList: {
     supplierItem: r.one.supplierItems({
-      from: r.supplierSiteItems.supplierItemId,
+      from: r.supplierSourceList.supplierItemId,
       to: r.supplierItems.id,
     }),
   },

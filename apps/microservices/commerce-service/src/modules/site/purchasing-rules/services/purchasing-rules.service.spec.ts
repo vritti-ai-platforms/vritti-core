@@ -16,7 +16,7 @@ function setup(
     supplierItemsRequired?: boolean;
     updateSupplierItemsFromOrders?: boolean;
     flaggedItemIds?: string[];
-    supplyingInventoryItemIds?: string[];
+    sourcing?: Record<string, string>;
     unallocatedItemIds?: string[];
     canAddSupplierItems?: boolean;
     existingSupplierItemIds?: string[];
@@ -27,7 +27,9 @@ function setup(
     updateSupplierItemsFromOrders: options.updateSupplierItemsFromOrders ?? false,
   });
   const findOrCreateItemAtSite = jest.fn().mockResolvedValue('si-1');
-  const assertSetUp = jest.fn();
+  const findSourcing = jest.fn((_supplierId: string, _siteId: string, lines: { inventoryItemId: string }[]) =>
+    Promise.resolve(lines.map((line) => options.sourcing?.[line.inventoryItemId] ?? 'NOT_LISTED')),
+  );
   const recordOrderPrice = jest.fn().mockResolvedValue(true);
   const service = new PurchasingRulesService(
     { findForSite: jest.fn().mockResolvedValue(settings) } as unknown as SitePurchasingSettingsDomainService,
@@ -36,8 +38,7 @@ function setup(
     } as unknown as InventoryItemSitesDomainRepository,
     {
       findOrCreateItemAtSite,
-      assertSetUp,
-      findSetUpItemIds: jest.fn().mockResolvedValue(new Set(options.supplyingInventoryItemIds ?? [])),
+      findSourcing,
       findByItemAndUnit: jest.fn((_supplierId: string, inventoryItemId: string) =>
         Promise.resolve(
           options.existingSupplierItemIds?.includes(inventoryItemId) ? { id: `si-${inventoryItemId}` } : undefined,
@@ -52,7 +53,7 @@ function setup(
       purchaseOrdersAddSupplierItems: jest.fn().mockResolvedValue(options.canAddSupplierItems ?? true),
     } as unknown as PurchasingOrgSupplierSettingsDomainService,
   );
-  return { service, findOrCreateItemAtSite, assertSetUp, recordOrderPrice };
+  return { service, findOrCreateItemAtSite, findSourcing, recordOrderPrice };
 }
 
 const order = {
@@ -99,52 +100,75 @@ describe('PurchasingRulesService.findRequiredItemIds', () => {
 describe('PurchasingRulesService.findSupplierPicker', () => {
   it('narrows nothing without items', async () => {
     const { service } = setup({ supplierItemsRequired: true });
-    expect(await service.findSupplierPicker('site-1', {})).toEqual({ itemIds: [], onlySupplying: false });
+    expect(await service.findSupplierPicker('site-1', {})).toEqual({
+      itemIds: [],
+      onlySupplying: false,
+      onlySourced: false,
+    });
   });
 
-  it('keeps only set-up suppliers when asked, or when every item falls under the rules', async () => {
+  it('keeps set-up suppliers when asked, and only source-listed ones when every item falls under the rules', async () => {
     expect(
       await setup().service.findSupplierPicker('site-1', {
         supplyingInventoryItemIds: ['item-1'],
         onlySupplying: true,
       }),
-    ).toEqual({ itemIds: ['item-1'], onlySupplying: true });
+    ).toEqual({ itemIds: ['item-1'], onlySupplying: true, onlySourced: false });
     expect(
       await setup({ flaggedItemIds: ['item-1'] }).service.findSupplierPicker('site-1', {
         supplyingInventoryItemIds: ['item-1'],
       }),
-    ).toEqual({ itemIds: ['item-1'], onlySupplying: true });
+    ).toEqual({ itemIds: ['item-1'], onlySupplying: false, onlySourced: true });
   });
 
-  it("marks only, when a purchase's items still to allocate are not all under the rules", async () => {
+  it("keeps every supplier when a purchase's items still to allocate are not all under the rules", async () => {
     const { service } = setup({ flaggedItemIds: ['item-1'], unallocatedItemIds: ['item-1', 'item-2'] });
     expect(await service.findSupplierPicker('site-1', { forPurchaseId: 'pur-1' })).toEqual({
       itemIds: ['item-1', 'item-2'],
       onlySupplying: false,
+      onlySourced: false,
     });
   });
 });
 
 describe('PurchasingRulesService.findUnsourcedItemIds', () => {
-  it("returns the required items the legal entity has not set up as the supplier's items", async () => {
-    const { service } = setup({ supplierItemsRequired: true, supplyingInventoryItemIds: ['item-1'] });
-    expect(await service.findUnsourcedItemIds('sup-1', 'site-1', ['item-1', 'item-2'])).toEqual(new Set(['item-2']));
+  const sourcing = { 'item-1': 'ON_SOURCE_LIST', 'item-2': 'NOT_LISTED', 'item-3': 'BLOCKED' };
+
+  it('returns the blocked items, and the items off the source list while the rules require it', async () => {
+    const items = ['item-1', 'item-2', 'item-3'];
+    expect(
+      await setup({ supplierItemsRequired: true, sourcing }).service.findUnsourcedItemIds('sup-1', 'site-1', items),
+    ).toEqual(new Set(['item-2', 'item-3']));
+    expect(await setup({ sourcing }).service.findUnsourcedItemIds('sup-1', 'site-1', items)).toEqual(
+      new Set(['item-3']),
+    );
   });
 });
 
 describe('PurchasingRulesService.assertSourced', () => {
-  it('checks the supplier only for the required items', async () => {
-    const { service, assertSetUp } = setup({ flaggedItemIds: ['item-2'] });
-    await service.assertSourced(
-      'sup-1',
-      'site-1',
-      [
-        { inventoryItemId: 'item-1', uomId: 'uom-strip' },
-        { inventoryItemId: 'item-2', uomId: 'uom-box' },
-      ],
-      'supplierId',
-    );
-    expect(assertSetUp).toHaveBeenCalledWith('sup-1', [{ inventoryItemId: 'item-2', uomId: 'uom-box' }], 'supplierId');
+  const lines = [
+    { inventoryItemId: 'item-1', uomId: 'uom-strip' },
+    { inventoryItemId: 'item-2', uomId: 'uom-box' },
+  ];
+
+  it('lets an item off the source list through while the rules do not require the list for it', async () => {
+    const { service, findSourcing } = setup({ flaggedItemIds: ['item-2'], sourcing: { 'item-2': 'ON_SOURCE_LIST' } });
+    await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).resolves.toBeUndefined();
+    expect(findSourcing).toHaveBeenCalledWith('sup-1', 'site-1', lines);
+  });
+
+  it('refuses an item the rules require the source list for when the supplier is not on it', async () => {
+    const { service } = setup({ flaggedItemIds: ['item-2'] });
+    await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Not On Source List' }),
+    });
+  });
+
+  it('refuses a supplier the source list blocks for an item, whatever the rules', async () => {
+    const { service } = setup({ sourcing: { 'item-1': 'BLOCKED' } });
+    await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Supplier Blocked' }),
+    });
   });
 });
 

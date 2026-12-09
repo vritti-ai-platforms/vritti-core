@@ -5,11 +5,11 @@ export const PO_SUPPLIER_QUOTATIONS_TABLE_KEY = (supplierId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'quotations', 'table'] as const;
 export const PO_SUPPLIER_ITEM_KEY = (supplierId: string, itemId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'items', itemId] as const;
-export const PO_SUPPLIER_ITEM_PRICES_TABLE_KEY = (supplierId: string, itemId: string) =>
-  [...PO_SUPPLIER_ITEM_KEY(supplierId, itemId), 'prices'] as const;
-export const PO_SUPPLIER_ITEM_PRICE_HISTORY_KEY = (supplierId: string, itemId: string) =>
-  [...PO_SUPPLIER_ITEM_KEY(supplierId, itemId), 'price-history'] as const;
-export const PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY = (supplierId: string, itemId: string) =>
-  [...PO_SUPPLIER_ITEM_KEY(supplierId, itemId), 'purchasing-data'] as const;
-export const PO_SUPPLIER_SITE_ITEMS_TABLE_KEY = (supplierId: string, itemId: string) =>
-  [...PO_SUPPLIER_ITEM_KEY(supplierId, itemId), 'site-items'] as const;
+export const PO_SUPPLIER_PRICES_TABLE_KEY = (supplierId: string) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'prices', 'table'] as const;
+export const PO_SUPPLIER_SOURCE_LIST_TABLE_KEY = (supplierId: string) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'source-list', 'table'] as const;
+export const PO_SUPPLIER_ITEM_PRICE_HISTORY_KEY = (supplierId: string, itemId: string | undefined) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'price-history', itemId ?? null] as const;
+export const PO_SUPPLIER_ITEM_PURCHASING_DATA_KEY = (supplierId: string, itemId: string, siteId: string | null) =>
+  [...PO_SUPPLIER_ITEM_KEY(supplierId, itemId), 'purchasing-data', siteId] as const;

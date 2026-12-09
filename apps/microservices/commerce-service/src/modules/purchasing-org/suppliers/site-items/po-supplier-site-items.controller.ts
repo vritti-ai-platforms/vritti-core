@@ -1,5 +1,8 @@
 import { purchasingOrgWorkspaceOf } from '@domain/supplier-item-prices/price-workspace';
-import type { SupplierSiteItemDto } from '@domain/supplier-items/dto/entity/supplier-site-item.dto';
+import type {
+  SupplierSiteItemDto,
+  SupplierSourceListRowDto,
+} from '@domain/supplier-items/dto/entity/supplier-site-item.dto';
 import { AddSupplierSiteItemDto } from '@domain/supplier-items/dto/request/add-supplier-site-item.dto';
 import { BulkSetSupplierSiteItemPreferredDto } from '@domain/supplier-items/dto/request/bulk-set-supplier-site-item-preferred.dto';
 import { UpdateSupplierSiteItemDto } from '@domain/supplier-items/dto/request/update-supplier-site-item.dto';
@@ -44,14 +47,14 @@ export class PoSupplierSiteItemsController {
     return this.service.bulkSetPreferred(dto, purchasingOrgWorkspaceOf(headers));
   }
 
-  // Returns the paginated site items of a supplier item
+  // Returns one page of a supplier's source list across its items, narrowed to one item by the table's context
   @MessagePattern({ cmd: 'po.suppliers.siteItems.table' })
   table(
-    @Payload() data: { supplierItemId: string } & TableState,
-  ): Promise<{ result: SupplierSiteItemDto[]; count: number }> {
-    const { supplierItemId, ...state } = data;
-    this.logger.log(`po.suppliers.siteItems.table — supplierItemId: ${supplierItemId}`);
-    return this.service.findForTable(supplierItemId, state);
+    @Payload() data: { supplierId: string } & TableState,
+  ): Promise<{ result: SupplierSourceListRowDto[]; count: number }> {
+    const { supplierId, ...state } = data;
+    this.logger.log(`po.suppliers.siteItems.table — supplierId: ${supplierId}`);
+    return this.service.findForTable(supplierId, state);
   }
 
   // Removes a supplier item from a site

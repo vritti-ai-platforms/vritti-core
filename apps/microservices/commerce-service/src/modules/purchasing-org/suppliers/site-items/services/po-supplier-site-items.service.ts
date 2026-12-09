@@ -1,5 +1,8 @@
 import { assertSitesOfPurchasingOrg, type PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
-import type { SupplierSiteItemDto } from '@domain/supplier-items/dto/entity/supplier-site-item.dto';
+import type {
+  SupplierSiteItemDto,
+  SupplierSourceListRowDto,
+} from '@domain/supplier-items/dto/entity/supplier-site-item.dto';
 import type { AddSupplierSiteItemDto } from '@domain/supplier-items/dto/request/add-supplier-site-item.dto';
 import type { BulkSetSupplierSiteItemPreferredDto } from '@domain/supplier-items/dto/request/bulk-set-supplier-site-item-preferred.dto';
 import type { UpdateSupplierSiteItemDto } from '@domain/supplier-items/dto/request/update-supplier-site-item.dto';
@@ -36,8 +39,8 @@ export class PoSupplierSiteItemsService {
   }
 
   // Returns the paginated site items of a supplier item at the purchasing organization's sites
-  findForTable(supplierItemId: string, state: TableState): Promise<{ result: SupplierSiteItemDto[]; count: number }> {
-    return this.supplierItems.findSiteItemsForTable(supplierItemId, state);
+  findForTable(supplierId: string, state: TableState): Promise<{ result: SupplierSourceListRowDto[]; count: number }> {
+    return this.supplierItems.findSourceListForTable(supplierId, state);
   }
 
   // Removes a supplier item from a site

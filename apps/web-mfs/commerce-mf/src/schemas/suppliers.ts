@@ -146,7 +146,6 @@ export interface AddInventoryItemSupplierPayload {
 
 export type SuppliersTableResponse = TableResponse<SupplierData>;
 export type SupplierItemsTableResponse = TableResponse<SupplierItemData>;
-export type SupplierSiteItemDataTableResponse = TableResponse<SupplierSiteItemData>;
 
 // What creating a supplier returns
 export interface CreatedSupplier {
@@ -303,8 +302,15 @@ export interface SupplierItemPriceRow {
   createdAt: string;
 }
 
-// A supplier item's price timeline in the purchasing organization
-export type SupplierItemPricesTableResponse = TableResponse<SupplierItemPriceRow>;
+// A price row of one of the supplier's items in the supplier-wide prices table
+export interface SupplierPriceRow extends SupplierItemPriceRow {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  uomSymbol: string;
+}
+
+export type SupplierPricesTableResponse = TableResponse<SupplierPriceRow>;
 
 // A price row of one supplier for an inventory item, with the supplier and the unit the price is per
 export interface ItemSupplierPriceRow extends Omit<SupplierItemPriceRow, 'siteName' | 'siteCode'> {
@@ -379,7 +385,7 @@ const validToAfterValidFrom = {
 };
 
 export const addSupplierItemPriceSchema = z
-  .object(supplierItemPriceFields)
+  .object({ supplierItemId: z.uuid('Item is required'), ...supplierItemPriceFields })
   .refine(validToAfterValidFrom.check, validToAfterValidFrom.params);
 
 export const updateSupplierItemPriceSchema = z.object({
@@ -409,7 +415,15 @@ export interface SupplierSiteItemRow {
   createdAt: string;
 }
 
-export type SupplierSiteItemsTableResponse = TableResponse<SupplierSiteItemRow>;
+// A source list entry of one of the supplier's items, with the lead time and minimum order in force at its site
+export interface SupplierSourceListRow extends SupplierSiteItemRow {
+  inventoryItemName: string;
+  uomSymbol: string;
+  leadTimeDays: number;
+  minOrderQuantity: number | null;
+}
+
+export type SupplierSourceListTableResponse = TableResponse<SupplierSourceListRow>;
 
 const sourceValidityAfterStart = {
   check: (data: { validFrom?: string | null; validTo?: string | null }) =>
@@ -425,7 +439,7 @@ const sourceListFields = {
 };
 
 export const addSupplierSiteItemSchema = z
-  .object({ siteId: z.uuid('Site is required'), ...sourceListFields })
+  .object({ supplierItemId: z.uuid('Item is required'), siteId: z.uuid('Site is required'), ...sourceListFields })
   .refine(sourceValidityAfterStart.check, sourceValidityAfterStart.params);
 
 export const updateSupplierSiteItemSchema = z
@@ -453,6 +467,7 @@ export interface UpdateSupplierSiteItemPayload {
 // A supplier item's own lead time and minimum order in the purchasing org beside the organization defaults
 export interface SupplierItemPurchasingData {
   supplierItemId: string;
+  siteId: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
   defaultLeadTimeDays: number;
@@ -473,6 +488,7 @@ export const supplierItemPurchasingDataSchema = z.object({
 export type SupplierItemPurchasingDataFormData = z.infer<typeof supplierItemPurchasingDataSchema>;
 
 export interface SetSupplierItemPurchasingDataPayload {
+  siteId?: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
 }

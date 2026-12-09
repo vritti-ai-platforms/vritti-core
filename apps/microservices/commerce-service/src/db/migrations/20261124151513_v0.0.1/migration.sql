@@ -1,2 +1,0 @@
-CREATE INDEX "idx_purchase_orders_site_open" ON "commerce"."purchase_orders" ("organization_id","site_id") WHERE "status" not in ('CANCELLED', 'REJECTED', 'DELIVERY_COMPLETED');--> statement-breakpoint
-CREATE INDEX "idx_purchases_site_open" ON "commerce"."purchases" ("organization_id","site_id") WHERE "status" = 'OPEN' and "receiving_closed_at" is null;

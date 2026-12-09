@@ -4,7 +4,8 @@ import { type SetSupplierItemPurchasingOrgDto } from '@commerce/supplier-items/d
 import { type UpdateSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/update-supplier-site-item.dto';
 import { type SupplierItemPurchasingOrgResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-org-response.dto';
 import { type SupplierSiteItemResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-response.dto';
-import { type SupplierSiteItemTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-table-response.dto';
+import { type SupplierSourceListRowResponseDto } from '@commerce/supplier-items/dto/response/supplier-source-list-row-response.dto';
+import { type SupplierSourceListTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-source-list-table-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
@@ -50,25 +51,28 @@ export class PoSupplierSiteItemsGatewayService {
     return this.nats.send('commerce', 'po.suppliers.items.setPurchasingData', { ...dto, supplierItemId });
   }
 
-  // The sites a supplier item is set up at, each named, with server-stored table state
-  async findForTable(supplierItemId: string, userId: string, orgId: string): Promise<SupplierSiteItemTableResponseDto> {
-    this.logger.log(`po.suppliers.siteItems.table — supplierItemId: ${supplierItemId}`);
+  // The supplier's source list across its items, each entry named by its site, with server-stored table state
+  async findSourceListTable(
+    supplierId: string,
+    userId: string,
+    orgId: string,
+  ): Promise<SupplierSourceListTableResponseDto> {
+    this.logger.log(`po.suppliers.siteItems.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
-      `commerce-po-supplier-item-${supplierItemId}-site-items`,
+      `commerce-po-supplier-${supplierId}-source-list`,
     );
-    const { result, count } = await this.nats.send<{ result: SupplierSiteItemResponseDto[]; count: number }>(
-      'commerce',
-      'po.suppliers.siteItems.table',
-      { supplierItemId, ...state },
-    );
+    const { result, count } = await this.nats.send<{
+      result: Omit<SupplierSourceListRowResponseDto, 'siteName' | 'siteCode'>[];
+      count: number;
+    }>('commerce', 'po.suppliers.siteItems.table', { supplierId, ...state });
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
   }
 
   // Returns a supplier item's own lead time and minimum order in the purchasing org beside the organization defaults
-  findPurchasingData(supplierItemId: string): Promise<SupplierItemPurchasingOrgResponseDto> {
+  findPurchasingData(supplierItemId: string, siteId?: string): Promise<SupplierItemPurchasingOrgResponseDto> {
     this.logger.log(`po.suppliers.items.findPurchasingData — supplierItemId: ${supplierItemId}`);
-    return this.nats.send('commerce', 'po.suppliers.items.findPurchasingData', { supplierItemId });
+    return this.nats.send('commerce', 'po.suppliers.items.findPurchasingData', { supplierItemId, siteId });
   }
 
   // Removes a supplier item from a site

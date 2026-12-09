@@ -3,7 +3,7 @@ import { BulkSetPurchasingOrgSupplierSiteItemPreferredDto } from '@commerce/supp
 import { SetSupplierItemPurchasingOrgDto } from '@commerce/supplier-items/dto/request/set-supplier-item-purchasing-org.dto';
 import { UpdateSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/update-supplier-site-item.dto';
 import { SupplierItemPurchasingOrgResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-org-response.dto';
-import { SupplierSiteItemTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-table-response.dto';
+import { SupplierSourceListTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-source-list-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -66,13 +66,12 @@ export function ApiBulkSetPoSupplierSiteItemsPreferred() {
 export function ApiFindPoSupplierSiteItemsTable() {
   return applyDecorators(
     ApiOperation({
-      summary: "List a supplier item's sites",
+      summary: "List a supplier's source list",
       description:
-        "Returns one page of the sites of the purchasing organization the supplier item is set up at, each named, by the user's saved table state.",
+        "Returns one page of the supplier's source list across its items — each entry named by its site, with the lead time and minimum order in force there — by the user's saved table state; its supplierItemId context filter narrows it to one item.",
     }),
     SUPPLIER_PARAM,
-    ITEM_PARAM,
-    ApiResponse({ status: 200, type: SupplierSiteItemTableResponseDto }),
+    ApiResponse({ status: 200, type: SupplierSourceListTableResponseDto }),
   );
 }
 
@@ -111,7 +110,7 @@ export function ApiFindPoSupplierItemPurchasingData() {
     ApiOperation({
       summary: "Get a supplier item's purchasing data",
       description:
-        "Returns the supplier item's own lead time and minimum order in the purchasing organization beside the organization defaults they fall back to.",
+        "Returns the supplier item's own lead time and minimum order in the purchasing organization — for every site, or for the site given — beside what they fall back to.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiParam({ name: 'itemId', description: 'Supplier item ID' }),

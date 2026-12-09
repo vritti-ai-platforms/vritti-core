@@ -1,1 +1,0 @@
-ALTER TYPE "commerce"."supplier_billing_hold_code" ADD VALUE 'MRP_DIFFERS';

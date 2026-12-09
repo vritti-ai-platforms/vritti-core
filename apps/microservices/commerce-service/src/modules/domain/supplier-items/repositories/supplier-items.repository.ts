@@ -31,7 +31,7 @@ import {
   mrpRank,
   type NewSupplierItem,
   type NewSupplierItemPurchasingOrg,
-  type NewSupplierSiteItem,
+  type NewSupplierSourceListEntry,
   parties,
   purchaseOrderItems,
   purchaseOrders,
@@ -39,13 +39,14 @@ import {
   type Supplier,
   type SupplierItem,
   type SupplierItemPurchasingOrg,
-  type SupplierSiteItem,
+  type SupplierSourceListEntry,
+  sourceListInForce,
   supplierItemPrices,
   supplierItemPurchasingOrgs,
   supplierItems,
   supplierPoEnrollmentField,
   supplierPoEnrollments,
-  supplierSiteItems,
+  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -71,33 +72,47 @@ const workspacePurchasingOrgId = () => sql`coalesce(${currentPurchasingOrgId()},
 
 // The purchasing org a joined source list entry buys through, else the workspace's
 const siteItemPurchasingOrgId = () =>
-  sql`coalesce(${supplierSiteItems.purchasingOrganizationId}, ${workspacePurchasingOrgId()})`;
+  sql`coalesce(${supplierSourceList.purchasingOrganizationId}, ${workspacePurchasingOrgId()})`;
 
-// One of the supplier item's own values in a purchasing org, else its organization default
-function inForceSql<T>(column: AnyPgColumn, orgDefault: AnyPgColumn, purchasingOrgId: SQL): SQL<T> {
-  return sql<T>`coalesce((${new QueryBuilder()
+// One of the supplier item's own values in a purchasing org row: the site's own row when a site is given, else the row
+// for every site
+function purchasingOrgValueSql(column: AnyPgColumn, purchasingOrgId: SQL, siteId: SQL | null): SQL {
+  return sql`(${new QueryBuilder()
     .select({ value: column })
     .from(supplierItemPurchasingOrgs)
     .where(
       and(
         eq(supplierItemPurchasingOrgs.supplierItemId, supplierItems.id),
         sql`${supplierItemPurchasingOrgs.purchasingOrganizationId} = ${purchasingOrgId}`,
+        siteId ? sql`${supplierItemPurchasingOrgs.siteId} = ${siteId}` : isNull(supplierItemPurchasingOrgs.siteId),
       ),
-    )}), ${orgDefault})`;
+    )})`;
 }
 
-// The supplier item's lead time and minimum order in a purchasing org: its own there, else the organization's default
-export function itemTermsInForce(purchasingOrgId: SQL) {
+// One of the supplier item's values in a purchasing org, field by field: the site's own, else the one for every site of
+// the purchasing org, else the organization default
+function inForceSql<T>(column: AnyPgColumn, orgDefault: AnyPgColumn, purchasingOrgId: SQL, siteId?: SQL): SQL<T> {
+  const everySite = purchasingOrgValueSql(column, purchasingOrgId, null);
+  return siteId
+    ? sql<T>`coalesce(${purchasingOrgValueSql(column, purchasingOrgId, siteId)}, ${everySite}, ${orgDefault})`
+    : sql<T>`coalesce(${everySite}, ${orgDefault})`;
+}
+
+// The supplier item's lead time and minimum order in a purchasing org, at a site when given: the site's own, else the
+// purchasing org's for every site, else the organization's default
+export function itemTermsInForce(purchasingOrgId: SQL, siteId?: SQL) {
   return {
     leadTimeDays: inForceSql<number>(
       supplierItemPurchasingOrgs.leadTimeDays,
       supplierItems.defaultLeadTimeDays,
       purchasingOrgId,
+      siteId,
     ).mapWith(Number),
     minOrderQuantity: inForceSql<number | null>(
       supplierItemPurchasingOrgs.minOrderQuantity,
       supplierItems.minOrderQuantity,
       purchasingOrgId,
+      siteId,
     ).mapWith((value: unknown) => (value == null ? null : Number(value))),
   };
 }
@@ -134,18 +149,18 @@ function currentPriceSql(purchasingOrgId: SQL, siteId: SQL): SQL<bigint | null> 
   return currentPriceColumnSql('unitPrice', purchasingOrgId, siteId, { map: (value) => BigInt(value as string) });
 }
 
-// A site's source list entry (joined supplier_site_items row), and the lead time, minimum order and price in force today
+// A site's source list entry (joined supplier_source_list row), and the lead time, minimum order and price in force today
 // in the purchasing org it buys through, the site's own price before the one for all sites
 function siteItemTermsSelect() {
   const purchasingOrgId = siteItemPurchasingOrgId();
-  const siteId = sql`${supplierSiteItems.siteId}`;
-  const inForce = itemTermsInForce(purchasingOrgId);
+  const siteId = sql`${supplierSourceList.siteId}`;
+  const inForce = itemTermsInForce(purchasingOrgId, siteId);
   return {
-    supplierSiteItemId: supplierSiteItems.id,
-    siteIsPreferred: supplierSiteItems.isPreferred,
-    siteIsBlocked: supplierSiteItems.isBlocked,
-    siteValidFrom: supplierSiteItems.validFrom,
-    siteValidTo: supplierSiteItems.validTo,
+    supplierSiteItemId: supplierSourceList.id,
+    siteIsPreferred: supplierSourceList.isPreferred,
+    siteIsBlocked: supplierSourceList.isBlocked,
+    siteValidFrom: supplierSourceList.validFrom,
+    siteValidTo: supplierSourceList.validTo,
     inForceLeadTimeDays: inForce.leadTimeDays,
     inForceMinOrderQuantity: inForce.minOrderQuantity,
     currentUnitPrice: currentPriceSql(purchasingOrgId, siteId),
@@ -159,11 +174,11 @@ function siteItemTermsSelect() {
   };
 }
 
-// Joins the supplier item's supplier_site_items row at one site
+// Joins the supplier item's supplier_source_list row at one site
 function siteItemJoin(siteId: string | null | undefined): SQL {
   return and(
-    eq(supplierSiteItems.supplierItemId, supplierItems.id),
-    sql`${supplierSiteItems.siteId} = ${siteParam(siteId)}`,
+    eq(supplierSourceList.supplierItemId, supplierItems.id),
+    sql`${supplierSourceList.siteId} = ${siteParam(siteId)}`,
   ) as SQL;
 }
 
@@ -193,6 +208,15 @@ export type SupplierSiteItemDetailRow = SupplierSiteItemTableRow & {
 
 export type SupplierItemCounts = { siteItemCount: number; priceCount: number };
 
+export type SourceListEntryRow = { inventoryItemId: string; uomId: string; isBlocked: boolean };
+
+export type SourceListTableRow = SupplierSourceListEntry & {
+  inventoryItemName: string;
+  uomSymbol: string;
+  leadTimeDays: number;
+  minOrderQuantity: number | null;
+};
+
 export type InventoryItemSupplierRow = SupplierItem &
   SupplierSiteItemTermsRow & { supplierName: string; supplierCode: string; uomSymbol: string; siteCount: number };
 
@@ -212,13 +236,13 @@ function priceUsageSql() {
 // Number of sites a supplier item is set up at
 function siteItemCountSql(): SQL<number> {
   return sql<number>`(
-    SELECT count(*)::int FROM ${supplierSiteItems} ssi WHERE ssi.supplier_item_id = ${supplierItems.id}
+    SELECT count(*)::int FROM ${supplierSourceList} ssi WHERE ssi.supplier_item_id = ${supplierItems.id}
   )`.mapWith(Number);
 }
 
 function preferredSiteCountSql(): SQL<number> {
   return sql<number>`(
-    SELECT count(*)::int FROM ${supplierSiteItems} ssi
+    SELECT count(*)::int FROM ${supplierSourceList} ssi
     WHERE ssi.supplier_item_id = ${supplierItems.id} AND ssi.is_preferred
   )`.mapWith(Number);
 }
@@ -264,7 +288,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     // there; otherwise every item of its suppliers
     if (siteId !== null) {
       const setUpAtSite = sql`EXISTS (
-        SELECT 1 FROM ${supplierSiteItems} ssi
+        SELECT 1 FROM ${supplierSourceList} ssi
         WHERE ssi.supplier_item_id = ${supplierItems.id}
           AND ssi.site_id = ${siteParam(siteId)}
       )`;
@@ -388,12 +412,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: uom, on: eq(supplierItems.uomId, uom.id), type: 'inner' },
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
-        { table: supplierSiteItems, on: siteItemJoin(siteId) },
+        { table: supplierSourceList, on: siteItemJoin(siteId) },
       ],
       where: options.where ? and(baseWhere, options.where) : baseWhere,
       orderBy: options.orderBy?.length
         ? options.orderBy
-        : [sql`${supplierSiteItems.isPreferred} DESC NULLS LAST`, desc(supplierItems.createdAt)],
+        : [sql`${supplierSourceList.isPreferred} DESC NULLS LAST`, desc(supplierItems.createdAt)],
       limit: options.limit,
       offset: options.offset,
     });
@@ -418,7 +442,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
         { table: uom, on: eq(supplierItems.uomId, uom.id) },
-        { table: supplierSiteItems, on: siteItemJoin(siteId) },
+        { table: supplierSourceList, on: siteItemJoin(siteId) },
       ],
       where: options.where,
       orderBy: options.orderBy,
@@ -565,17 +589,29 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .then((rows) => rows.length > 0);
   }
 
-  // Returns the paginated site items of a supplier item
-  findSiteItemsForTable(
-    supplierItemId: string,
+  // Returns one page of a supplier's source list across its items, each entry with its item and unit and the lead time and
+  // minimum order in force at its site
+  findSourceListForTable(
+    supplierId: string,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
-  ): Promise<{ result: SupplierSiteItem[]; count: number }> {
-    const scope = eq(supplierItems.id, supplierItemId);
-    return this.findAllAndCount<SupplierSiteItem>({
-      select: getColumns(supplierSiteItems),
-      joins: [{ table: supplierSiteItems, on: eq(supplierSiteItems.supplierItemId, supplierItems.id), type: 'inner' }],
+  ): Promise<{ result: SourceListTableRow[]; count: number }> {
+    const scope = eq(supplierItems.supplierId, supplierId);
+    const inForce = itemTermsInForce(siteItemPurchasingOrgId(), sql`${supplierSourceList.siteId}`);
+    return this.findAllAndCount<SourceListTableRow>({
+      select: {
+        ...getColumns(supplierSourceList),
+        inventoryItemName: inventoryItems.name,
+        uomSymbol: uom.symbol,
+        leadTimeDays: inForce.leadTimeDays,
+        minOrderQuantity: inForce.minOrderQuantity,
+      },
+      joins: [
+        { table: supplierSourceList, on: eq(supplierSourceList.supplierItemId, supplierItems.id), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
+        { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+      ],
       where: options.where ? and(scope, options.where) : scope,
-      orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierSiteItems.createdAt)],
+      orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierSourceList.createdAt)],
       limit: options.limit,
       offset: options.offset,
     });
@@ -594,7 +630,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomId: supplierItems.uomId,
       })
       .from(supplierItems)
-      .leftJoin(supplierSiteItems, this.siteItemAt(siteId))
+      .leftJoin(supplierSourceList, this.siteItemAt(siteId))
       .where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.inventoryItemId, inventoryItemIds)))
       .orderBy(supplierItems.inventoryItemId, ...this.siteItemsFirst());
   }
@@ -610,66 +646,81 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .select({
         inventoryItemId: supplierItems.inventoryItemId,
         uomId: supplierItems.uomId,
-        leadTimeDays: itemTermsInForce(siteItemPurchasingOrgId()).leadTimeDays,
+        leadTimeDays: itemTermsInForce(siteItemPurchasingOrgId(), sql`${siteId}::uuid`).leadTimeDays,
       })
       .from(supplierItems)
-      .leftJoin(supplierSiteItems, this.siteItemAt(siteId))
+      .leftJoin(supplierSourceList, this.siteItemAt(siteId))
       .where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.inventoryItemId, inventoryItemIds)))
       .orderBy(...this.siteItemsFirst());
   }
 
-  // Returns the item and unit of each of the supplier's items among the given inventory items
-  findSetUpKeys(supplierId: string, inventoryItemIds: string[]): Promise<{ inventoryItemId: string; uomId: string }[]> {
-    return this.findAllWithSelect<{ inventoryItemId: string; uomId: string }>({
-      select: { inventoryItemId: supplierItems.inventoryItemId, uomId: supplierItems.uomId },
-      where: and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.inventoryItemId, inventoryItemIds)),
-    });
+  // Returns the supplier's source list entries in force at the site for the given items, with their unit and whether
+  // they are blocked
+  findSourceListEntries(supplierId: string, siteId: string, inventoryItemIds: string[]): Promise<SourceListEntryRow[]> {
+    return this.db
+      .select({
+        inventoryItemId: supplierSourceList.inventoryItemId,
+        uomId: supplierItems.uomId,
+        isBlocked: supplierSourceList.isBlocked,
+      })
+      .from(supplierSourceList)
+      .innerJoin(supplierItems, eq(supplierItems.id, supplierSourceList.supplierItemId))
+      .where(
+        and(
+          eq(supplierItems.supplierId, supplierId),
+          eq(supplierSourceList.siteId, siteId),
+          inArray(supplierSourceList.inventoryItemId, inventoryItemIds),
+          sourceListInForce(),
+        ),
+      );
   }
 
   // Returns the sites a supplier item is set up at
   async findCarriedSiteIds(supplierItemId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ siteId: supplierSiteItems.siteId })
-      .from(supplierSiteItems)
-      .where(eq(supplierSiteItems.supplierItemId, supplierItemId));
+      .select({ siteId: supplierSourceList.siteId })
+      .from(supplierSourceList)
+      .where(eq(supplierSourceList.supplierItemId, supplierItemId));
     return rows.map((row) => row.siteId);
   }
 
   // Finds a supplier item's site item at one site
-  async findSiteItem(supplierItemId: string, siteId: string): Promise<SupplierSiteItem | undefined> {
+  async findSiteItem(supplierItemId: string, siteId: string): Promise<SupplierSourceListEntry | undefined> {
     const [row] = await this.db
       .select()
-      .from(supplierSiteItems)
-      .where(and(eq(supplierSiteItems.supplierItemId, supplierItemId), eq(supplierSiteItems.siteId, siteId)))
+      .from(supplierSourceList)
+      .where(and(eq(supplierSourceList.supplierItemId, supplierItemId), eq(supplierSourceList.siteId, siteId)))
       .limit(1);
-    return row as SupplierSiteItem | undefined;
+    return row as SupplierSourceListEntry | undefined;
   }
 
   // Returns the sites a supplier item is set up at
   async findSiteIdsOfItem(supplierItemId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ siteId: supplierSiteItems.siteId })
-      .from(supplierSiteItems)
-      .where(eq(supplierSiteItems.supplierItemId, supplierItemId));
+      .select({ siteId: supplierSourceList.siteId })
+      .from(supplierSourceList)
+      .where(eq(supplierSourceList.supplierItemId, supplierItemId));
     return rows.map((row) => row.siteId);
   }
 
   // Finds the site items of the given supplier items at the given sites
-  async findSiteItemsFor(supplierItemIds: string[], siteIds: string[]): Promise<SupplierSiteItem[]> {
+  async findSiteItemsFor(supplierItemIds: string[], siteIds: string[]): Promise<SupplierSourceListEntry[]> {
     if (supplierItemIds.length === 0 || siteIds.length === 0) return [];
     const rows = await this.db
       .select()
-      .from(supplierSiteItems)
+      .from(supplierSourceList)
       .where(
-        and(inArray(supplierSiteItems.supplierItemId, supplierItemIds), inArray(supplierSiteItems.siteId, siteIds)),
+        and(inArray(supplierSourceList.supplierItemId, supplierItemIds), inArray(supplierSourceList.siteId, siteIds)),
       );
-    return rows as SupplierSiteItem[];
+    return rows as SupplierSourceListEntry[];
   }
 
   // Inserts site items
-  async insertSiteItems(rows: Omit<NewSupplierSiteItem, 'organizationId'>[]): Promise<SupplierSiteItem[]> {
+  async insertSiteItems(
+    rows: Omit<NewSupplierSourceListEntry, 'organizationId'>[],
+  ): Promise<SupplierSourceListEntry[]> {
     if (rows.length === 0) return [];
-    return (await this.db.insert(supplierSiteItems).values(rows).returning()) as SupplierSiteItem[];
+    return (await this.db.insert(supplierSourceList).values(rows).returning()) as SupplierSourceListEntry[];
   }
 
   // How many price rows the supplier items have, and in how many purchasing orgs — any price history blocks deleting them
@@ -686,8 +737,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return { prices: row?.prices ?? 0, purchasingOrgs: row?.purchasingOrgs ?? 0 };
   }
 
-  // Loads the supplier item's own lead time and minimum order in the request's purchasing org, if it sets any
-  async findPurchasingOrgData(supplierItemId: string): Promise<SupplierItemPurchasingOrg | undefined> {
+  // Loads the supplier item's own lead time and minimum order in the request's purchasing org, for one site or (null) for
+  // every site, if it sets any there
+  async findPurchasingOrgData(
+    supplierItemId: string,
+    siteId: string | null,
+  ): Promise<SupplierItemPurchasingOrg | undefined> {
     const [row] = await this.db
       .select()
       .from(supplierItemPurchasingOrgs)
@@ -695,23 +750,26 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         and(
           eq(supplierItemPurchasingOrgs.supplierItemId, supplierItemId),
           eq(supplierItemPurchasingOrgs.purchasingOrganizationId, currentPurchasingOrgId()),
+          siteId ? eq(supplierItemPurchasingOrgs.siteId, siteId) : isNull(supplierItemPurchasingOrgs.siteId),
         ),
       )
       .limit(1);
     return row;
   }
 
-  // Writes the supplier item's own lead time and minimum order in the request's purchasing org
+  // Writes the supplier item's own lead time and minimum order in the request's purchasing org, for one site or every site
   async upsertPurchasingOrgData(
-    data: Pick<NewSupplierItemPurchasingOrg, 'supplierItemId' | 'leadTimeDays' | 'minOrderQuantity'>,
+    data: Pick<NewSupplierItemPurchasingOrg, 'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'>,
   ): Promise<void> {
-    await this.db
-      .insert(supplierItemPurchasingOrgs)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [supplierItemPurchasingOrgs.supplierItemId, supplierItemPurchasingOrgs.purchasingOrganizationId],
-        set: { leadTimeDays: data.leadTimeDays, minOrderQuantity: data.minOrderQuantity },
-      });
+    const existing = await this.findPurchasingOrgData(data.supplierItemId, data.siteId ?? null);
+    if (existing) {
+      await this.db
+        .update(supplierItemPurchasingOrgs)
+        .set({ leadTimeDays: data.leadTimeDays, minOrderQuantity: data.minOrderQuantity })
+        .where(eq(supplierItemPurchasingOrgs.id, existing.id));
+      return;
+    }
+    await this.db.insert(supplierItemPurchasingOrgs).values(data);
   }
 
   // Updates the supplier's items among the given ids; returns the ids updated
@@ -731,49 +789,49 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // Clears the preferred flag of every other supplier for an inventory item at a site
   async clearPreferredAtSite(inventoryItemId: string, siteId: string, exceptSupplierSiteItemId: string): Promise<void> {
     await this.db
-      .update(supplierSiteItems)
+      .update(supplierSourceList)
       .set({ isPreferred: false })
       .where(
         and(
-          eq(supplierSiteItems.inventoryItemId, inventoryItemId),
-          eq(supplierSiteItems.siteId, siteId),
-          eq(supplierSiteItems.isPreferred, true),
-          ne(supplierSiteItems.id, exceptSupplierSiteItemId),
+          eq(supplierSourceList.inventoryItemId, inventoryItemId),
+          eq(supplierSourceList.siteId, siteId),
+          eq(supplierSourceList.isPreferred, true),
+          ne(supplierSourceList.id, exceptSupplierSiteItemId),
         ),
       );
   }
 
   // Finds a site item by id
-  async findSiteItemById(id: string): Promise<SupplierSiteItem | undefined> {
-    const [row] = await this.db.select().from(supplierSiteItems).where(eq(supplierSiteItems.id, id)).limit(1);
-    return row as SupplierSiteItem | undefined;
+  async findSiteItemById(id: string): Promise<SupplierSourceListEntry | undefined> {
+    const [row] = await this.db.select().from(supplierSourceList).where(eq(supplierSourceList.id, id)).limit(1);
+    return row as SupplierSourceListEntry | undefined;
   }
 
   // Updates a site item by id
-  async updateSiteItem(id: string, data: Partial<NewSupplierSiteItem>): Promise<void> {
-    await this.db.update(supplierSiteItems).set(data).where(eq(supplierSiteItems.id, id));
+  async updateSiteItem(id: string, data: Partial<NewSupplierSourceListEntry>): Promise<void> {
+    await this.db.update(supplierSourceList).set(data).where(eq(supplierSourceList.id, id));
   }
 
   // Deletes a site item by id
   async deleteSiteItem(id: string): Promise<void> {
-    await this.db.delete(supplierSiteItems).where(eq(supplierSiteItems.id, id));
+    await this.db.delete(supplierSourceList).where(eq(supplierSourceList.id, id));
   }
 
   // Joins a supplier item to its setup at the site, if any
   private siteItemAt(siteId: string): SQL {
-    return and(eq(supplierSiteItems.supplierItemId, supplierItems.id), eq(supplierSiteItems.siteId, siteId)) as SQL;
+    return and(eq(supplierSourceList.supplierItemId, supplierItems.id), eq(supplierSourceList.siteId, siteId)) as SQL;
   }
 
   // Orders a supplier item's rows by its setup at the site: set up first, preferred first, then the oldest
   private siteItemsFirst(): SQL[] {
-    return [sql`${supplierSiteItems.id} is null`, desc(supplierSiteItems.isPreferred), asc(supplierItems.createdAt)];
+    return [sql`${supplierSourceList.id} is null`, desc(supplierSourceList.isPreferred), asc(supplierItems.createdAt)];
   }
 
   // Counts the rows each of a supplier item's list tabs shows: the sites it is set up at and its prices, both as far as
   // the request can read them
   private counts() {
     return {
-      siteItemCount: this.db.$count(supplierSiteItems, eq(supplierSiteItems.supplierItemId, supplierItems.id)),
+      siteItemCount: this.db.$count(supplierSourceList, eq(supplierSourceList.supplierItemId, supplierItems.id)),
       priceCount: this.db.$count(supplierItemPrices, eq(supplierItemPrices.supplierItemId, supplierItems.id)),
     };
   }

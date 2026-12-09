@@ -1,10 +1,11 @@
 import { AddPurchasingOrgSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/add-purchasing-org-supplier-site-item.dto';
 import { BulkSetPurchasingOrgSupplierSiteItemPreferredDto } from '@commerce/supplier-items/dto/request/bulk-set-purchasing-org-supplier-site-item-preferred.dto';
+import { PurchasingDataQueryDto } from '@commerce/supplier-items/dto/request/purchasing-data-query.dto';
 import { SetSupplierItemPurchasingOrgDto } from '@commerce/supplier-items/dto/request/set-supplier-item-purchasing-org.dto';
 import { UpdateSupplierSiteItemDto } from '@commerce/supplier-items/dto/request/update-supplier-site-item.dto';
 import { type SupplierItemPurchasingOrgResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-org-response.dto';
 import { type SupplierSiteItemResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-response.dto';
-import { type SupplierSiteItemTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-site-item-table-response.dto';
+import { type SupplierSourceListTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-source-list-table-response.dto';
 import {
   Body,
   Controller,
@@ -17,6 +18,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -85,7 +87,8 @@ export class PoSupplierSiteItemsGatewayController {
     return this.service.bulkSetPreferred(supplierId, dto);
   }
 
-  // Sets a supplier item's own lead time and minimum order in the purchasing org; null follows the organization default
+  // Sets a supplier item's own lead time and minimum order in the purchasing org, for every site or one site; null follows
+  // what it falls back to
   @Patch(':id/items/:itemId/purchasing-data')
   @RequirePermission(PO_SUPPLIERS.items.edit)
   @ApiSetPoSupplierItemPurchasingData()
@@ -98,30 +101,32 @@ export class PoSupplierSiteItemsGatewayController {
     return this.service.setPurchasingData(itemId, dto);
   }
 
-  // Returns the sites a supplier item is set up at
-  @Get(':id/items/:itemId/site-items/table')
+  // Returns the supplier's source list across its items, each entry named by its site with the terms in force there; the
+  // table's supplierItemId context narrows it to one item
+  @Get(':id/source-list/table')
   @RequirePermission(PO_SUPPLIERS.siteItems.view)
   @ApiFindPoSupplierSiteItemsTable()
-  getSiteItemsTable(
+  getSourceListTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @UserId() userId: string,
     @OrgId() orgId: string,
-  ): Promise<SupplierSiteItemTableResponseDto> {
-    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/items/${itemId}/site-items/table`);
-    return this.service.findForTable(itemId, userId, orgId);
+  ): Promise<SupplierSourceListTableResponseDto> {
+    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/source-list/table`);
+    return this.service.findSourceListTable(supplierId, userId, orgId);
   }
 
-  // Returns a supplier item's own lead time and minimum order in the purchasing org beside the organization defaults
+  // Returns a supplier item's own lead time and minimum order in the purchasing org, for every site or the given one,
+  // beside what it falls back to
   @Get(':id/items/:itemId/purchasing-data')
   @RequirePermission(PO_SUPPLIERS.items.view)
   @ApiFindPoSupplierItemPurchasingData()
   findPurchasingData(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Query() query: PurchasingDataQueryDto,
   ): Promise<SupplierItemPurchasingOrgResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/items/${itemId}/purchasing-data`);
-    return this.service.findPurchasingData(itemId);
+    return this.service.findPurchasingData(itemId, query.siteId);
   }
 
   // Removes a supplier item from a site
