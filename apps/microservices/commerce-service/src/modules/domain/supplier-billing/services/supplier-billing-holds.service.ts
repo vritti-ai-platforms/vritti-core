@@ -103,16 +103,15 @@ export class SupplierBillingHoldsDomainService {
         holds.push({ supplierBillingLineId: line.supplierBillingLineId, code, detail, blocksPayment });
       const orderLineLines = linesByOrderLine[line.purchaseOrderItemId];
 
-      // Price: beyond the percentage tolerance and the amount tolerance (in the legal entity's currency) both
+      // Price: beyond the percentage tolerance and the amount tolerance (in the legal entity's currency) both; an
+      // estimated PO price is held to the estimated price tolerance instead, and never when the supplier has none
+      const pricePct = line.poIsEstimatedPrice ? invoice.estimatedPriceTolerancePct : invoice.priceTolerancePct;
       const priceDifference = line.unitPrice - line.poUnitPrice;
-      if (priceDifference !== 0n) {
+      if (priceDifference !== 0n && pricePct !== null) {
         const absoluteDifference = priceDifference < 0n ? -priceDifference : priceDifference;
         const exceedsPercent =
           line.poUnitPrice === 0n ||
-          new Decimal(absoluteDifference.toString())
-            .div(line.poUnitPrice.toString())
-            .times(100)
-            .gt(invoice.priceTolerancePct);
+          new Decimal(absoluteDifference.toString()).div(line.poUnitPrice.toString()).times(100).gt(pricePct);
         const lineDifference = BigInt(
           new Decimal(absoluteDifference.toString())
             .times(line.invoicedQty)
@@ -125,7 +124,7 @@ export class SupplierBillingHoldsDomainService {
         if (exceedsPercent && exceedsAmount) {
           onLine(
             SupplierBillingHoldCodeValues.PRICE_DIFFERS,
-            `${line.poNumber} prices it at ${money(line.poUnitPrice, invoice.currencyCode)}, the invoice at ${money(line.unitPrice, invoice.currencyCode)}.`,
+            `${line.poNumber} ${line.poIsEstimatedPrice ? 'estimates it' : 'prices it'} at ${money(line.poUnitPrice, invoice.currencyCode)}, the invoice at ${money(line.unitPrice, invoice.currencyCode)}.`,
           );
         }
       }

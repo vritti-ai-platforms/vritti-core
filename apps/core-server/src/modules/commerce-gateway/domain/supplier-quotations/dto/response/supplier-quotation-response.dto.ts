@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import {
+  type QuotationLineProblemCode,
+  QuotationLineProblemCodeValues,
+} from './quotation-posting-options-response.dto';
 
 export const SUPPLIER_QUOTATION_STATUSES = ['DRAFT', 'POSTED'] as const;
 export type SupplierQuotationStatus = (typeof SUPPLIER_QUOTATION_STATUSES)[number];
@@ -65,6 +69,35 @@ export class SupplierQuotationResponseDto {
   updatedAt: string;
 }
 
+export class QuotationLineProblemSiteResponseDto {
+  @ApiProperty({ description: 'Site ID', format: 'uuid' })
+  siteId: string;
+
+  @ApiProperty({ description: 'Site name', example: 'Main Warehouse' })
+  siteName: string;
+}
+
+export class QuotationLineProblemResponseDto {
+  @ApiProperty({
+    description:
+      'What stops the line: its unit, its supplier item or its MRP stop any posting; a price starting the same day stops posting where that price is',
+    enum: Object.values(QuotationLineProblemCodeValues),
+  })
+  code: QuotationLineProblemCode;
+
+  @ApiProperty({
+    description: 'The problem in a sentence',
+    example: 'A price for every site already starts 10 Dec 2026.',
+  })
+  message: string;
+
+  @ApiProperty({
+    description: 'The sites already priced from the same day; empty for every other problem',
+    type: [QuotationLineProblemSiteResponseDto],
+  })
+  sites: QuotationLineProblemSiteResponseDto[];
+}
+
 export class SupplierQuotationItemResponseDto {
   @ApiProperty({ description: 'Line ID' })
   id: string;
@@ -87,10 +120,14 @@ export class SupplierQuotationItemResponseDto {
   @ApiProperty({ type: CurrencyAmountDto, description: 'Quoted price' })
   unitPrice: CurrencyAmountDto;
 
-  @ApiPropertyOptional({ description: 'MRP ID', type: String, nullable: true })
+  @ApiPropertyOptional({
+    description: "The item's recorded MRP equal to the quoted one; null when it has none yet or the line quotes no MRP",
+    type: String,
+    nullable: true,
+  })
   mrpId: string | null;
 
-  @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'MRP amount', nullable: true })
+  @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Quoted MRP', nullable: true })
   mrp: CurrencyAmountDto | null;
 
   @ApiPropertyOptional({ description: 'Scheme bought quantity', type: Number, nullable: true })
@@ -98,6 +135,20 @@ export class SupplierQuotationItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Scheme free quantity', type: Number, nullable: true })
   schemeFreeQty: number | null;
+
+  @ApiProperty({
+    description: "What stops the line being posted; empty when nothing does or it's posted",
+    type: () => [QuotationLineProblemResponseDto],
+  })
+  problems: QuotationLineProblemResponseDto[];
+}
+
+export class SupplierQuotationPostedSiteResponseDto {
+  @ApiProperty({ description: 'Site ID', format: 'uuid' })
+  siteId: string;
+
+  @ApiProperty({ description: 'Site name', example: 'Main Warehouse' })
+  siteName: string;
 }
 
 export class SupplierQuotationDetailResponseDto extends SupplierQuotationResponseDto {
@@ -123,4 +174,13 @@ export class SupplierQuotationDetailResponseDto extends SupplierQuotationRespons
       "Whether its lines may record new MRPs (an amount) or only pick one of the item's MRPs, as the organization lets the purchasing organization",
   })
   canAddItemMrps: boolean;
+
+  @ApiProperty({ description: 'How many lines have a problem stopping them being posted somewhere' })
+  problemLineCount: number;
+
+  @ApiProperty({
+    description: "Sites the posted quotation's prices are for; empty when they're for every site or it isn't posted",
+    type: [SupplierQuotationPostedSiteResponseDto],
+  })
+  postedSites: SupplierQuotationPostedSiteResponseDto[];
 }

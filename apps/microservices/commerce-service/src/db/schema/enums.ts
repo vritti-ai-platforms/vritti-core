@@ -899,3 +899,17 @@ export const ReplenishmentMethodValues = {
   MANUAL: 'MANUAL',
   REORDER_POINT: 'REORDER_POINT',
 } as const satisfies Record<ReplenishmentMethod, ReplenishmentMethod>;
+
+export const supplierQuotationPostingChangeKindEnum = commerceSchema.enum('supplier_quotation_posting_change_kind', [
+  'SUPPLIER_ITEM_CREATED',
+  'SUPPLIER_ITEM_CODE_SET',
+  'MRP_CREATED',
+  'PRICE_SET',
+]);
+export type SupplierQuotationPostingChangeKind = (typeof supplierQuotationPostingChangeKindEnum.enumValues)[number];
+export const SupplierQuotationPostingChangeKindValues = {
+  SUPPLIER_ITEM_CREATED: 'SUPPLIER_ITEM_CREATED',
+  SUPPLIER_ITEM_CODE_SET: 'SUPPLIER_ITEM_CODE_SET',
+  MRP_CREATED: 'MRP_CREATED',
+  PRICE_SET: 'PRICE_SET',
+} as const satisfies Record<SupplierQuotationPostingChangeKind, SupplierQuotationPostingChangeKind>;

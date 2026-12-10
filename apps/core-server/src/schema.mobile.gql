@@ -258,6 +258,7 @@ type UomDimension {
   code: String!
   name: String!
   description: String
+  isPhysical: Boolean!
   canEdit: Boolean
   canDelete: Boolean
   createdAt: String!
@@ -899,10 +900,8 @@ input CreateUomInput {
 }
 
 input UpdateUomInput {
-  dimensionId: ID
   name: String
   symbol: String
-  baseUnitId: ID
   baseUomQty: Int
   uomQty: Int
   allowDecimal: Boolean
@@ -912,12 +911,14 @@ input CreateUomDimensionInput {
   code: String!
   name: String!
   description: String
+  isPhysical: Boolean
 }
 
 input UpdateUomDimensionInput {
   code: String
   name: String
   description: String
+  isPhysical: Boolean
 }
 
 input CreateCostCategoryInput {

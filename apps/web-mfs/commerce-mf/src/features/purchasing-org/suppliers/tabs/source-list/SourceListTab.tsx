@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, NumberCell, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { Building2, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
+import { Building2, ListChecks, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { SourceValidityCell } from '@/components/suppliers/SourceValidityCell';
+import { useSetItemSiteSupplierItemsRequired } from '@/hooks/purchasing-org/purchases';
 import {
   PO_SUPPLIER_SOURCE_LIST_TABLE_KEY,
   useDeleteSupplierSiteItem,
@@ -148,9 +150,12 @@ interface SourceListRowActionsProps {
   entry: SupplierSourceListRow;
 }
 
-// Edit, purchasing data at the entry's site or every site, and remove on one source list entry
+// Edit, purchasing data at the entry's site or every site, whether the site buys the item only from its source list, and
+// remove on one source list entry
 const SourceListRowActions: React.FC<SourceListRowActionsProps> = ({ supplierId, entry }) => {
   const deleteMutation = useDeleteSupplierSiteItem(supplierId, entry.supplierItemId);
+  const requiredMutation = useSetItemSiteSupplierItemsRequired();
+  const required = entry.supplierItemsRequired === true;
 
   const purchasingData = (siteId: string | null) => (close: () => void) => (
     <PurchasingDataDialog
@@ -206,6 +211,33 @@ const SourceListRowActions: React.FC<SourceListRowActionsProps> = ({ supplierId,
             description: `${entry.inventoryItemName}'s lead time and minimum order at every site.`,
             content: purchasingData(null),
           },
+        },
+        {
+          id: 'source-list-only',
+          icon: ListChecks,
+          label: required ? "Follow the Site's Rule" : 'Buy Only From Source List',
+          permission: PO_PURCHASES.settings.edit,
+          disabled: entry.siteSupplierItemsRequired || entry.supplierItemsRequired === null,
+          disabledTip: entry.siteSupplierItemsRequired
+            ? `${entry.siteName} buys every item only from its source list.`
+            : `${entry.siteName} doesn't carry ${entry.inventoryItemName}.`,
+          confirm: required
+            ? {
+                title: `Let ${entry.siteName} buy ${entry.inventoryItemName} from any supplier?`,
+                description: `${entry.siteName}'s own rule decides whether it buys ${entry.inventoryItemName} only from its source list.`,
+                confirmLabel: "Follow the Site's Rule",
+              }
+            : {
+                title: `Buy ${entry.inventoryItemName} only from the source list?`,
+                description: `${entry.siteName} can then order ${entry.inventoryItemName} only from suppliers on its source list that are in force and not blocked.`,
+                confirmLabel: 'Source List Only',
+              },
+          onClick: () =>
+            requiredMutation.mutate({
+              inventoryItemId: entry.inventoryItemId,
+              siteId: entry.siteId,
+              required: !required,
+            }),
         },
         {
           id: 'remove',

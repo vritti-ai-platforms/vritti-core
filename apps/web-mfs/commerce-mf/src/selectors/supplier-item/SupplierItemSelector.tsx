@@ -51,7 +51,15 @@ export type SupplierItemSelectorProps<TKeys extends string = never, TClearable e
       typeof PLAIN_ADDITIONAL_KEYS,
       TClearable,
       SupplierItemSelectSort
-    > & { mode: typeof SupplierItemPickerModeValues.PLAIN; supplierId: string });
+    > & { mode: typeof SupplierItemPickerModeValues.PLAIN; supplierId: string })
+  | (SelectorProps<
+      SupplierItemSelectFields,
+      TKeys,
+      SupplierItemSelectSource,
+      typeof PLAIN_ADDITIONAL_KEYS,
+      TClearable,
+      SupplierItemSelectSort
+    > & { mode: typeof SupplierItemPickerModeValues.QUOTATION; quotationId: string });
 
 // The query params for the inputs given — one supplier's items, those a purchase order or goods receipt lacks yet
 export function supplierItemParams({ supplierId, purchaseOrderId, excludeOnGoodsReceiptId }: SupplierItemInputs) {
@@ -202,7 +210,7 @@ const PLAIN_DEFAULTS: SelectorDefaults<
 };
 
 // A supplier item picker: priced shows each option's unit, tracking, scheme and the price in force; plain only one
-// supplier's items in their units
+// supplier's items in their units; quotation the quotation's supplier's items in their units it can take another line for
 export function SupplierItemSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SupplierItemSelectorProps<TKeys, TClearable>,
 ) {
@@ -223,6 +231,26 @@ export function SupplierItemSelector<TKeys extends string = never, TClearable ex
         {...rest}
         optionsEndpoint="commerce-api/select-api/supplier-items"
         params={{ mode, supplierId }}
+      />
+    );
+  }
+  if (props.mode === SupplierItemPickerModeValues.QUOTATION) {
+    const { mode, quotationId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        SupplierItemSelectFields,
+        SelectorKeys<TKeys, typeof PLAIN_ADDITIONAL_KEYS>,
+        SupplierItemSelectSource,
+        TClearable,
+        SupplierItemSelectSort
+      >
+        label="Supplier Item"
+        placeholder="Select supplier item"
+        searchable
+        {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/supplier-items"
+        params={{ mode, quotationId }}
       />
     );
   }

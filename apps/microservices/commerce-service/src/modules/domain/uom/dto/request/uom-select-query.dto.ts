@@ -1,41 +1,32 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
   ITEM_UNITS: 'itemUnits',
+  SUPPLIER_UNITS: 'supplierUnits',
+  NEW_SUPPLIER_UNITS: 'newSupplierUnits',
+  QUOTATION: 'quotation',
 } as const;
+
+export const UomKindValues = {
+  BASE: 'base',
+  DERIVED: 'derived',
+} as const;
+
+export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
 
 export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @Equals(UomSelectModeValues.UNITS)
   mode: typeof UomSelectModeValues.UNITS;
 
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  derivedOnly?: boolean;
-
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  baseOnly?: boolean;
-
-  @IsOptional()
   @IsUUID('7')
   dimensionId?: string;
 
   @IsOptional()
-  @IsUUID('7')
-  inventoryItemId?: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  supplierId?: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  soldBySupplierId?: string;
+  @IsIn(Object.values(UomKindValues))
+  kind?: UomKind;
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
@@ -46,7 +37,43 @@ export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
   inventoryItemId: string;
 }
 
+export class SupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(UomSelectModeValues.SUPPLIER_UNITS)
+  mode: typeof UomSelectModeValues.SUPPLIER_UNITS;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export class NewSupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(UomSelectModeValues.NEW_SUPPLIER_UNITS)
+  mode: typeof UomSelectModeValues.NEW_SUPPLIER_UNITS;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export class QuotationUomSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(UomSelectModeValues.QUOTATION)
+  mode: typeof UomSelectModeValues.QUOTATION;
+
+  @IsUUID('7')
+  quotationId: string;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+}
+
 export const UOM_SELECT_MODES = {
   [UomSelectModeValues.UNITS]: UomSelectQueryDto,
   [UomSelectModeValues.ITEM_UNITS]: ItemUnitsUomSelectQueryDto,
+  [UomSelectModeValues.SUPPLIER_UNITS]: SupplierUnitsUomSelectQueryDto,
+  [UomSelectModeValues.NEW_SUPPLIER_UNITS]: NewSupplierUnitsUomSelectQueryDto,
+  [UomSelectModeValues.QUOTATION]: QuotationUomSelectQueryDto,
 } as const;

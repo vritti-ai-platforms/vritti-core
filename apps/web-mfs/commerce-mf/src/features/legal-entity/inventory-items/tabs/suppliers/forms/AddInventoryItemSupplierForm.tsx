@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddInventoryItemSupplier } from '@/hooks/legal-entity/inventory-items';
 import { type AddInventoryItemSupplierFormData, addInventoryItemSupplierSchema } from '@/schemas/suppliers';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { SupplierSelector } from '@/selectors/supplier';
 import { UomSelector } from '@/selectors/uom';
 
@@ -59,16 +60,20 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
               }}
             />
           </div>
-          <UomSelector
-            name="uomId"
-            label="Unit of Measure"
-            placeholder={supplierId ? 'Select unit' : 'Select supplier first'}
-            disabled={!supplierId}
-            inventoryItemId={inventoryItemId}
-            newForSupplierId={supplierId}
-            onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
-            description="The unit the supplier sells and prices it in"
-          />
+          {supplierId ? (
+            <UomSelector
+              key={supplierId}
+              mode={UomPickerModeValues.NEW_SUPPLIER_UNITS}
+              name="uomId"
+              label="Unit of Measure"
+              placeholder="Select unit"
+              inventoryItemId={inventoryItemId}
+              supplierId={supplierId}
+              onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
+            />
+          ) : (
+            <UomSelector name="uomId" label="Unit of Measure" placeholder="Select supplier first" disabled />
+          )}
           <TextField
             name="supplierItemCode"
             label="Supplier Item Code"

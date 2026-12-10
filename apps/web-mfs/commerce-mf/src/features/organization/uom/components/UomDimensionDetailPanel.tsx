@@ -9,7 +9,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Layers, Pencil, Ruler, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useDeleteUomDimension, useUomDimension } from '@/hooks/organization/uom-dimensions';
-import type { UomDimensionData } from '@/schemas/uom-dimensions';
+import type { UomDimensionDetailData } from '@/schemas/uom-dimensions';
 import { EditUomDimensionDialog } from '../forms/EditUomDimensionDialog';
 import { UomDimensionDetailPanelSkeleton } from './UomDimensionDetailPanelSkeleton';
 import { UomTable } from './UomTable';
@@ -42,7 +42,7 @@ export const UomDimensionDetailPanel: React.FC<UomDimensionDetailPanelProps> = (
 };
 
 interface UomDimensionDetailContentProps {
-  dimension: UomDimensionData;
+  dimension: UomDimensionDetailData;
   onDeleted: () => void;
 }
 
@@ -100,13 +100,19 @@ const UomDimensionDetailContent: React.FC<UomDimensionDetailContentProps> = ({ d
       <div className="flex flex-nowrap items-start gap-2 overflow-x-auto">
         <DetailSection wrap>
           <DetailField className="px-4 py-2" label="Description" type="string" value={dimension.description} />
+          <DetailField
+            className="px-4 py-2"
+            label="Physical measure"
+            type="string"
+            value={dimension.isPhysical ? 'Yes — one base unit' : 'No'}
+          />
         </DetailSection>
       </div>
 
       <Typography variant="overline" intent="muted" className="mb-3">
         Units
       </Typography>
-      <UomTable dimensionId={dimension.id} />
+      <UomTable dimension={dimension} />
 
       <Dialog
         handle={editDialog}

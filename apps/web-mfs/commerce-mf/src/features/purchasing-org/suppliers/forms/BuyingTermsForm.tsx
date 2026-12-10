@@ -38,6 +38,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       approverUserIds: [],
       qualityCheckEnabled: false,
       priceTolerancePct: 0,
+      estimatedPriceTolerancePct: null,
       qtyTolerancePct: 0,
       amountTolerance: { currency: workspaceCurrency, value: '0' },
       incotermsPlace: '',

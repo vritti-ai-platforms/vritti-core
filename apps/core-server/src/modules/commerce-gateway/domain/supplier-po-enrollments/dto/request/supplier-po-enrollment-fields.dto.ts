@@ -72,6 +72,19 @@ export class SupplierPoEnrollmentFieldsDto {
   @Max(999.99)
   priceTolerancePct: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price',
+    example: 20,
+    type: Number,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999.99)
+  estimatedPriceTolerancePct?: number | null;
+
   @ApiProperty({ description: 'Percent an invoice quantity may exceed the received quantity before it is held' })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

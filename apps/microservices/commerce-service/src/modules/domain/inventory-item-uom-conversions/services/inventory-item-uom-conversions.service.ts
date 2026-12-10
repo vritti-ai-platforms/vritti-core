@@ -107,6 +107,14 @@ export class InventoryItemUomConversionsDomainService {
     const primaryUnit = await this.repository.findInventoryItemPrimaryUom(existing.inventoryItemId);
     if (!primaryUnit) throw new NotFoundException('Inventory item not found.');
     validateExactSize(dto, existing.uomSymbol, primaryUnit);
+    const sizeChanges = !pairToSize(dto).eq(pairToSize(existing));
+    if (sizeChanges && (await this.repository.isGroupInUse(existing.inventoryItemId, existing.uomGroupId))) {
+      throw new ConflictException({
+        label: 'Conversion In Use',
+        detail: `${existing.uomSymbol} is already used for this item, so its size can't change.`,
+        errors: [{ field: 'uomQty', message: `${existing.uomSymbol} is in use` }],
+      });
+    }
 
     await this.repository.update(id, {
       primaryUomQty: dto.primaryUomQty,
@@ -140,14 +148,14 @@ export class InventoryItemUomConversionsDomainService {
       offset,
     });
 
-    const [usedUomIds, displayUomId] = await Promise.all([
-      this.repository.findUomIdsUsedBySupplierItems(inventoryItemId).then((ids) => new Set(ids)),
-      this.repository.findInventoryItemDisplayUomId(inventoryItemId),
+    const [usedGroups, displayGroup] = await Promise.all([
+      this.repository.findUnitGroupsInUse(inventoryItemId).then((ids) => new Set(ids)),
+      this.repository.findInventoryItemDisplayUnitGroup(inventoryItemId),
     ]);
 
     return {
       result: result.map((row) =>
-        InventoryItemUomConversionDto.from(row, usedUomIds.has(row.uomId), row.uomId === displayUomId),
+        InventoryItemUomConversionDto.from(row, usedGroups.has(row.uomGroupId), row.uomGroupId === displayGroup),
       ),
       count,
     };
@@ -158,18 +166,15 @@ export class InventoryItemUomConversionsDomainService {
     const existing = await this.repository.findByIdWithUom(id);
     if (!existing) throw new NotFoundException('UOM conversion not found.');
 
-    if (await this.repository.isUsedBySupplierItem(existing.inventoryItemId, existing.uomId)) {
-      const unit = existing.uomSymbol ? `${existing.uomName} (${existing.uomSymbol})` : existing.uomName;
-      throw new ConflictException(
-        `Can't delete the ${unit ?? 'unit'} conversion — a supplier item is priced in this unit. Remove or repoint those supplier items first.`,
-      );
+    if (await this.repository.isGroupInUse(existing.inventoryItemId, existing.uomGroupId)) {
+      throw new ConflictException(`${existing.uomSymbol} is already used for this item, so it can't be deleted.`);
     }
 
-    if ((await this.repository.findInventoryItemDisplayUomId(existing.inventoryItemId)) === existing.uomId) {
+    if ((await this.repository.findInventoryItemDisplayUnitGroup(existing.inventoryItemId)) === existing.uomGroupId) {
       throw new ConflictException({
         label: 'Display Unit',
-        detail: "This is the item's display unit. Change the display unit first.",
-        errors: [{ field: 'uomId', message: "The item's display unit" }],
+        detail: `The item is displayed in ${existing.uomSymbol} or a unit that converts through it. Change the display unit first.`,
+        errors: [{ field: 'uomId', message: "Used by the item's display unit" }],
       });
     }
 
@@ -210,4 +215,9 @@ function validateExactSize(pair: ConversionPair, unitSymbol: string, primaryUnit
     detail: `1 ${unitSymbol} must come to ${exactness} of ${primaryUnit.symbol}; ${pair.uomQty} ${unitSymbol} = ${pair.primaryUomQty} ${primaryUnit.symbol} makes it ${size.toDecimalPlaces(6).toString()}.`,
     errors: [{ field: 'uomQty', message: `1 ${unitSymbol} must be ${exactness} of ${primaryUnit.symbol}` }],
   });
+}
+
+// Returns how many primary units one of the unit comes to
+function pairToSize(pair: ConversionPair): Decimal {
+  return new Decimal(pair.primaryUomQty).dividedBy(pair.uomQty);
 }

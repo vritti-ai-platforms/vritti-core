@@ -1,5 +1,6 @@
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
@@ -653,6 +654,17 @@ export function ApiGetItemListTable() {
   );
 }
 
+export function ApiGetItemSourcingTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "List how the purchasing organization's sites source their items",
+      description:
+        "Returns one page of the items the purchasing organization's sites carry, one row per item and site, each with whether the site buys it only from its source list, whether the site buys every item that way, how many entries in force and not blocked its source list holds for it, and the purchasing group buying it — filtered by the saved table state (site, Source List Only, purchasing group, search on item name).",
+    }),
+    ApiResponse({ status: 200, description: 'Item sourcing retrieved.', type: ItemSiteSourcingTableResponseDto }),
+  );
+}
+
 export function ApiReleaseListedItems() {
   return applyDecorators(
     ApiOperation({
@@ -692,9 +704,9 @@ export function ApiOrderListedItems() {
 export function ApiSetItemSupplierItemsRequired() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Require supplier items to buy an inventory item at a site',
+      summary: 'Buy an inventory item at a site only from its source list',
       description:
-        "Ties buying the item at one of the purchasing organization's sites to the supplier's item set up there (SAP's source list " +
+        "Ties buying the item at one of the purchasing organization's sites to the site's source list (SAP's source list " +
         "requirement per material at a plant), or leaves it to the site's own rule.",
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),

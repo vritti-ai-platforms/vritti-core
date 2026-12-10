@@ -16,16 +16,18 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { UOM_TABLE_KEY, useDeleteUom, useUomTable } from '@/hooks/organization/uom';
-import type { UomData } from '@/schemas/uom';
+import { type UomData, UomKindValues } from '@/schemas/uom';
+import type { UomDimensionDetailData } from '@/schemas/uom-dimensions';
 import { UomFilter } from '@/selectors/uom';
 import { AddUomDialog } from '../forms/AddUomDialog';
 import { EditUomDialog } from '../forms/EditUomDialog';
 
 interface UomTableProps {
-  dimensionId: string;
+  dimension: UomDimensionDetailData;
 }
 
-export const UomTable: React.FC<UomTableProps> = ({ dimensionId }) => {
+export const UomTable: React.FC<UomTableProps> = ({ dimension }) => {
+  const dimensionId = dimension.id;
   const queryClient = useQueryClient();
   const uomTableQuery = useUomTable(dimensionId);
   const deleteMutation = useDeleteUom();
@@ -147,7 +149,13 @@ export const UomTable: React.FC<UomTableProps> = ({ dimensionId }) => {
               { label: 'Derived', value: 'derived' },
             ]}
           />,
-          <UomFilter key="baseUnitId" name="baseUnitId" label="Base Unit" baseOnly />,
+          <UomFilter
+            key="baseUnitId"
+            name="baseUnitId"
+            label="Base Unit"
+            dimensionId={dimensionId}
+            kind={UomKindValues.BASE}
+          />,
         ]}
         toolbarActions={{
           actions: (
@@ -178,7 +186,7 @@ export const UomTable: React.FC<UomTableProps> = ({ dimensionId }) => {
         icon={Ruler}
         title="Add UOM"
         description="Add a new unit of measure to this dimension."
-        content={(close) => <AddUomDialog dimensionId={dimensionId} onSuccess={close} onCancel={close} />}
+        content={(close) => <AddUomDialog dimension={dimension} onSuccess={close} onCancel={close} />}
       />
     </>
   );

@@ -16,6 +16,10 @@ const QTY_DP = 3;
 
 type UnitRatio = Pick<UomRow, 'baseUomQty' | 'uomQty'>;
 
+type ItemConversion = { uomId: string } & ConversionPair;
+
+type StockRatio = ConversionPair & { isPack: boolean };
+
 @Injectable()
 export class UomConversionsDomainService {
   constructor(private readonly repository: UomConversionsDomainRepository) {}
@@ -28,8 +32,9 @@ export class UomConversionsDomainService {
   // Expresses a primary-unit quantity in the item's display unit, exactly and as whole display units plus the primary
   // units left over; a negative quantity splits toward zero
   toDisplayUomQuantity(primaryUomQty: number, ratios: DisplayUnitRatios): DisplayUomQuantityDto {
-    const factor = ratios.conversion
-      ? pairToFactor(ratios.conversion)
+    const conversion = ratios.conversion ?? displayRatioThroughConversion(ratios);
+    const factor = conversion
+      ? pairToFactor(conversion)
       : globalPairToInventoryItemFactor(ratios.displayUom, ratios.primaryUom);
     const exact = new Decimal(primaryUomQty).dividedBy(factor);
     const whole = exact.trunc();
@@ -40,8 +45,8 @@ export class UomConversionsDomainService {
       remainderPrimaryUomQty: roundQty(new Decimal(primaryUomQty).minus(whole.times(factor))),
       displayUomSymbol: ratios.displayUom.symbol,
       primaryUomSymbol: ratios.primaryUom.symbol,
-      isPack: ratios.conversion !== null,
-      breakdown: ratios.conversion ? packBreakdown(primaryUomQty, factor, ratios) : [],
+      isPack: conversion !== null,
+      breakdown: conversion ? packBreakdown(primaryUomQty, factor, ratios) : [],
     };
   }
 
@@ -57,72 +62,50 @@ export class UomConversionsDomainService {
     >;
   }
 
-  // Returns each of the item's units with its exact ratio to the primary unit as whole numbers: 1 = 1 for the primary
-  // unit, the item's own conversion where it has one, else the ratio through the units' family base unit
+  // Returns each of the item's units with its ratio to the primary unit, leaving out those the item can't use
   async findUnitRatios(inventoryItemId: string, primaryUomId: string, uomIds: string[]): Promise<UnitRatioDto[]> {
-    const [conversions, uomRows] = await Promise.all([
-      this.repository.findInventoryItemConversions([inventoryItemId]),
-      this.repository.findUoms([...new Set([...uomIds, primaryUomId])]),
-    ]);
-    const conversionByUom = new Map(conversions.map((conversion) => [conversion.uomId, conversion]));
-    const primaryUom = uomRows.get(primaryUomId);
-    if (!primaryUom) throw new NotFoundException(`Inventory item primary UOM ${primaryUomId} not found.`);
-    return uomIds.flatMap((uomId) => {
-      const unit = uomRows.get(uomId);
-      if (!unit) return [];
-      return [
-        {
-          uomId,
-          name: unit.name,
-          symbol: unit.symbol,
-          ...unitRatio(uomId, primaryUomId, conversionByUom, unit, primaryUom),
-          isPack: uomId !== primaryUomId && conversionByUom.has(uomId),
-        },
-      ];
-    });
+    const ratios = await this.findUnitRatiosForItems([{ inventoryItemId, primaryUomId, uomIds }]);
+    return ratios.get(inventoryItemId) ?? [];
   }
 
-  // Returns each item's units with their exact ratios to its primary unit, as findUnitRatios does for one, keyed by item
-  // and read in two queries however many items there are
+  // Returns each item's units with their ratios to its primary unit, keyed by item, in two queries
   async findUnitRatiosForItems(
     items: { inventoryItemId: string; primaryUomId: string; uomIds: string[] }[],
   ): Promise<Map<string, UnitRatioDto[]>> {
     if (items.length === 0) return new Map();
-    const [conversions, uomRows] = await Promise.all([
-      this.repository.findInventoryItemConversions(items.map((item) => item.inventoryItemId)),
-      this.repository.findUoms([...new Set(items.flatMap((item) => [...item.uomIds, item.primaryUomId]))]),
+    const conversions = await this.repository.findInventoryItemConversions(items.map((item) => item.inventoryItemId));
+    const uomRows = await this.repository.findUoms([
+      ...new Set([
+        ...items.flatMap((item) => [...item.uomIds, item.primaryUomId]),
+        ...conversions.map((conversion) => conversion.uomId),
+      ]),
     ]);
-    const conversionsByItem = new Map<string, Map<string, (typeof conversions)[number]>>();
-    for (const conversion of conversions) {
-      const byUom = conversionsByItem.get(conversion.inventoryItemId) ?? new Map();
-      byUom.set(conversion.uomId, conversion);
-      conversionsByItem.set(conversion.inventoryItemId, byUom);
-    }
+    const conversionsByItem = _.groupBy(conversions, (conversion) => conversion.inventoryItemId);
     return new Map(
       items.map(({ inventoryItemId, primaryUomId, uomIds }) => {
-        const primaryUom = uomRows.get(primaryUomId);
-        if (!primaryUom) throw new NotFoundException(`Inventory item primary UOM ${primaryUomId} not found.`);
-        const conversionByUom = conversionsByItem.get(inventoryItemId) ?? new Map();
+        if (!uomRows.has(primaryUomId)) {
+          throw new NotFoundException(`Inventory item primary UOM ${primaryUomId} not found.`);
+        }
+        const itemConversions = conversionsByItem[inventoryItemId] ?? [];
         const units = uomIds.flatMap((uomId) => {
           const unit = uomRows.get(uomId);
-          if (!unit) return [];
-          return [
-            {
-              uomId,
-              name: unit.name,
-              symbol: unit.symbol,
-              ...unitRatio(uomId, primaryUomId, conversionByUom, unit, primaryUom),
-              isPack: uomId !== primaryUomId && conversionByUom.has(uomId),
-            },
-          ];
+          const ratio = stockRatio(uomId, primaryUomId, itemConversions, uomRows);
+          if (!unit || !ratio) return [];
+          return [{ uomId, name: unit.name, symbol: unit.symbol, ...ratio }];
         });
         return [inventoryItemId, units];
       }),
     );
   }
 
-  // Resolves the "primary units per uom unit" factor of many (inventory item, uom) pairs in three reads; a pair with
-  // no per-item or global conversion is left out of the lookup
+  // Returns each of an item's given units with its exact ratio to the item's primary unit
+  async findItemUnitRatios(inventoryItemId: string, uomIds: string[]): Promise<UnitRatioDto[]> {
+    const primaryUomId = await this.repository.findInventoryItemPrimaryUomId(inventoryItemId);
+    if (!primaryUomId) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
+    return this.findUnitRatios(inventoryItemId, primaryUomId, uomIds);
+  }
+
+  // Resolves primary units per unit for many (item, unit) pairs in three reads, leaving out those it can't convert
   async resolveFactors(pairs: { inventoryItemId: string; uomId: string }[]): Promise<UomFactorLookup> {
     const inventoryItemIds = [...new Set(pairs.map((pair) => pair.inventoryItemId))];
     const [primaryUomIds, conversionRows] = await Promise.all([
@@ -130,62 +113,135 @@ export class UomConversionsDomainService {
       this.repository.findInventoryItemConversions(inventoryItemIds),
     ]);
     const uomRows = await this.repository.findUoms([
-      ...new Set([...pairs.map((pair) => pair.uomId), ...primaryUomIds.values()]),
+      ...new Set([
+        ...pairs.map((pair) => pair.uomId),
+        ...primaryUomIds.values(),
+        ...conversionRows.map((row) => row.uomId),
+      ]),
     ]);
-
-    const conversions = new Map<string, Map<string, ConversionPair>>();
-    for (const row of conversionRows) {
-      const byUom = conversions.get(row.inventoryItemId) ?? new Map<string, ConversionPair>();
-      byUom.set(row.uomId, row);
-      conversions.set(row.inventoryItemId, byUom);
-    }
+    const conversionsByItem = _.groupBy(conversionRows, (row) => row.inventoryItemId);
 
     const factors = new Map<string, Decimal>();
     for (const { inventoryItemId, uomId } of pairs) {
-      const factor = factorFromMaps(inventoryItemId, uomId, primaryUomIds, conversions, uomRows);
-      if (factor) factors.set(UomFactorLookup.key(inventoryItemId, uomId), factor);
+      const primaryUomId = primaryUomIds.get(inventoryItemId);
+      if (!primaryUomId) continue;
+      const ratio = stockRatio(uomId, primaryUomId, conversionsByItem[inventoryItemId] ?? [], uomRows);
+      if (ratio) factors.set(UomFactorLookup.key(inventoryItemId, uomId), pairToFactor(ratio));
     }
     return new UomFactorLookup(factors);
   }
 
-  // Resolves the "primary units per uom unit" factor for an (inventory item, uom) pair.
+  // Resolves primary units per unit for one (item, unit) pair, or refuses a unit the item can't convert
   private async resolveFactor(inventoryItemId: string, uomId: string): Promise<Decimal> {
+    const factor = (await this.resolveFactors([{ inventoryItemId, uomId }])).get(inventoryItemId, uomId);
+    if (factor) return factor;
     const inventoryItem = await this.repository.findInventoryItem(inventoryItemId);
     if (!inventoryItem) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
-    const inventoryItemPrimaryUomId = inventoryItem.primaryUomId;
-    if (inventoryItemPrimaryUomId === uomId) return new Decimal(1);
-
-    const conversion = await this.repository.findInventoryItemConversion(inventoryItemId, uomId);
-    if (conversion) return pairToFactor(conversion);
-
-    const [inventoryItemPrimaryUom, targetUom] = await Promise.all([
-      this.repository.findUom(inventoryItemPrimaryUomId),
-      this.repository.findUom(uomId),
-    ]);
-    if (!inventoryItemPrimaryUom) {
-      throw new NotFoundException(`Inventory item primary UOM ${inventoryItemPrimaryUomId} not found.`);
-    }
+    const units = await this.repository.findUoms([uomId, inventoryItem.primaryUomId]);
+    const targetUom = units.get(uomId);
+    const primaryUom = units.get(inventoryItem.primaryUomId);
     if (!targetUom) throw new NotFoundException(`UOM ${uomId} not found.`);
-    assertSharedBase(inventoryItemPrimaryUom, inventoryItemPrimaryUomId, targetUom, uomId, inventoryItem.name);
-    return globalPairToInventoryItemFactor(targetUom, inventoryItemPrimaryUom);
+    if (!primaryUom) throw new NotFoundException(`Inventory item primary UOM ${inventoryItem.primaryUomId} not found.`);
+    throw new BadRequestException(
+      `No UOM conversion from ${formatUom(targetUom)} to ${formatUom(primaryUom)} for "${inventoryItem.name}". Add one to continue.`,
+    );
   }
 }
 
-// A unit's ratio to the item's primary unit as whole numbers: `primaryUomQty` primary units = `uomQty` of the unit
-function unitRatio(
+// Returns a unit's ratio to the item's stock unit, or null when the item can't use the unit
+function stockRatio(
   uomId: string,
-  primaryUomId: string,
-  conversionByUom: Map<string, ConversionPair>,
-  unit: UnitRatio,
-  primaryUom: UnitRatio,
-): ConversionPair {
-  if (uomId === primaryUomId) return { primaryUomQty: 1, uomQty: 1 };
-  const conversion = conversionByUom.get(uomId);
-  if (conversion) return { primaryUomQty: conversion.primaryUomQty, uomQty: conversion.uomQty };
+  stockUomId: string,
+  conversions: ItemConversion[],
+  uomRows: Map<string, UomRow>,
+): StockRatio | null {
+  if (uomId === stockUomId) return { primaryUomQty: 1, uomQty: 1, isPack: false };
+
+  const ownConversion = conversions.find((conversion) => conversion.uomId === uomId);
+  if (ownConversion) {
+    return { primaryUomQty: ownConversion.primaryUomQty, uomQty: ownConversion.uomQty, isPack: true };
+  }
+
+  const unit = uomRows.get(uomId);
+  const stockUnit = uomRows.get(stockUomId);
+  if (!unit || !stockUnit) return null;
+
+  if (unitGroup(unit, uomId) === unitGroup(stockUnit, stockUomId)) {
+    const ratio = ratioWithinGroup(unit, stockUnit);
+    return comesExactly(ratio, stockUnit.allowDecimal) ? { ...ratio, isPack: false } : null;
+  }
+
+  const ratio = ratioThroughGroupConversion(uomId, unit, stockUnit, conversions, uomRows);
+  return ratio ? { ...ratio, isPack: true } : null;
+}
+
+// Returns the unit's ratio to the stock unit through the item's conversion on another unit of its group, if exact
+function ratioThroughGroupConversion(
+  uomId: string,
+  unit: UomRow,
+  stockUnit: UomRow,
+  conversions: ItemConversion[],
+  uomRows: Map<string, UomRow>,
+): ConversionPair | null {
+  const groupConversions = conversions.filter((conversion) => {
+    const convertedUnit = uomRows.get(conversion.uomId);
+    return convertedUnit !== undefined && unitGroup(convertedUnit, conversion.uomId) === unitGroup(unit, uomId);
+  });
+  const baseUnitFirst = _.sortBy(groupConversions, (conversion) => uomRows.get(conversion.uomId)?.baseUnitId !== null);
+  for (const conversion of baseUnitFirst) {
+    const convertedUnit = uomRows.get(conversion.uomId);
+    if (!convertedUnit) continue;
+    const ratio = throughConversion(ratioWithinGroup(unit, convertedUnit), conversion);
+    if (comesExactly(ratio, stockUnit.allowDecimal)) return ratio;
+  }
+  return null;
+}
+
+// Returns the display unit's ratio to the stock unit through the item's conversion on a unit of its group, or null
+function displayRatioThroughConversion(ratios: DisplayUnitRatios): ConversionPair | null {
+  const through = ratios.throughConversion;
+  if (!through) return null;
+  const convertedUnit = { baseUomQty: through.viaBaseUomQty, uomQty: through.viaUomQty };
+  return throughConversion(ratioWithinGroup(ratios.displayUom, convertedUnit), through);
+}
+
+// Returns how many of `to` one `from` comes to, two units of one group, as a ratio in lowest terms
+function ratioWithinGroup(from: UnitRatio, to: UnitRatio): ConversionPair {
+  const toUnits = new Decimal(from.baseUomQty).times(to.uomQty);
+  const fromUnits = new Decimal(from.uomQty).times(to.baseUomQty);
+  return lowestTerms(toUnits, fromUnits);
+}
+
+// Returns a unit's ratio to the stock unit from its ratio to a converted unit and that unit's conversion
+function throughConversion(unitInConvertedUnits: ConversionPair, conversion: ConversionPair): ConversionPair {
+  const stockUnits = new Decimal(unitInConvertedUnits.primaryUomQty).times(conversion.primaryUomQty);
+  const units = new Decimal(unitInConvertedUnits.uomQty).times(conversion.uomQty);
+  return lowestTerms(stockUnits, units);
+}
+
+// Returns a ratio of two whole numbers in lowest terms
+function lowestTerms(primaryUomQty: Decimal, uomQty: Decimal): ConversionPair {
+  const divisor = greatestCommonDivisor(primaryUomQty, uomQty);
   return {
-    primaryUomQty: new Decimal(unit.baseUomQty).times(primaryUom.uomQty).toNumber(),
-    uomQty: new Decimal(unit.uomQty).times(primaryUom.baseUomQty).toNumber(),
+    primaryUomQty: primaryUomQty.dividedBy(divisor).toNumber(),
+    uomQty: uomQty.dividedBy(divisor).toNumber(),
   };
+}
+
+// Returns the greatest common divisor of two whole numbers
+function greatestCommonDivisor(a: Decimal, b: Decimal): Decimal {
+  return b.isZero() ? a : greatestCommonDivisor(b, a.mod(b));
+}
+
+// Returns whether one unit comes to the stock unit to 3 decimals, or whole where the stock unit takes no decimals
+function comesExactly(ratio: ConversionPair, stockAllowsDecimal: boolean): boolean {
+  const size = pairToFactor(ratio);
+  return stockAllowsDecimal ? size.toDecimalPlaces(QTY_DP).eq(size) : size.isInteger();
+}
+
+// Returns a unit's group: the base unit it derives from, or itself when it is a base unit
+function unitGroup(unit: UomRow, uomId: string): string {
+  return unit.baseUnitId ?? uomId;
 }
 
 // Splits a quantity toward zero into whole display packs, then — when the item cascades its units — whole units of each
@@ -233,49 +289,7 @@ function globalPairToInventoryItemFactor(targetUom: UnitRatio, inventoryItemPrim
     .dividedBy(new Decimal(targetUom.uomQty).times(inventoryItemPrimaryUom.baseUomQty));
 }
 
-function effectiveBaseId(uomRow: UomRow, uomId: string): string {
-  return uomRow.baseUnitId ?? uomId;
-}
-
-// A global conversion only exists when both UOMs share an effective base unit.
+// Returns a unit's name with its symbol
 function formatUom(uomRow: UomRow): string {
   return uomRow.symbol ? `${uomRow.name} (${uomRow.symbol})` : uomRow.name;
-}
-
-function assertSharedBase(
-  inventoryItemPrimaryUom: UomRow,
-  inventoryItemPrimaryUomId: string,
-  targetUom: UomRow,
-  targetUomId: string,
-  inventoryItemLabel: string,
-): void {
-  if (effectiveBaseId(inventoryItemPrimaryUom, inventoryItemPrimaryUomId) !== effectiveBaseId(targetUom, targetUomId)) {
-    throw new BadRequestException(
-      `No UOM conversion from ${formatUom(targetUom)} to ${formatUom(inventoryItemPrimaryUom)} for "${inventoryItemLabel}". Add one to continue.`,
-    );
-  }
-}
-
-// Resolves a factor from pre-loaded maps without throwing: primary → 1, per-item conversion, else the global family
-function factorFromMaps(
-  inventoryItemId: string,
-  uomId: string,
-  inventoryItemPrimaryUomIds: Map<string, string>,
-  inventoryItemConversions: Map<string, Map<string, ConversionPair>>,
-  uomRows: Map<string, UomRow>,
-): Decimal | undefined {
-  const inventoryItemPrimaryUomId = inventoryItemPrimaryUomIds.get(inventoryItemId);
-  if (!inventoryItemPrimaryUomId) return undefined;
-  if (inventoryItemPrimaryUomId === uomId) return new Decimal(1);
-
-  const conversion = inventoryItemConversions.get(inventoryItemId)?.get(uomId);
-  if (conversion) return pairToFactor(conversion);
-
-  const inventoryItemPrimaryUom = uomRows.get(inventoryItemPrimaryUomId);
-  const targetUom = uomRows.get(uomId);
-  if (!inventoryItemPrimaryUom || !targetUom) return undefined;
-  if (effectiveBaseId(inventoryItemPrimaryUom, inventoryItemPrimaryUomId) !== effectiveBaseId(targetUom, uomId)) {
-    return undefined;
-  }
-  return globalPairToInventoryItemFactor(targetUom, inventoryItemPrimaryUom);
 }

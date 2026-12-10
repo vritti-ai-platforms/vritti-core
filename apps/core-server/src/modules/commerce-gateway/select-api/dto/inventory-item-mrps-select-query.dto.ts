@@ -6,6 +6,7 @@ import { Equals, IsOptional, IsUUID } from 'class-validator';
 export const InventoryItemMrpSelectModeValues = {
   ITEM: 'item',
   VARIANT: 'variant',
+  QUOTATION: 'quotation',
 } as const;
 
 class InventoryItemMrpsSelectFiltersDto extends SelectOptionsQueryDto {
@@ -47,7 +48,29 @@ export class VariantInventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSel
   catalogId?: string;
 }
 
+export class QuotationInventoryItemMrpsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [InventoryItemMrpSelectModeValues.QUOTATION] })
+  @Equals(InventoryItemMrpSelectModeValues.QUOTATION)
+  mode: typeof InventoryItemMrpSelectModeValues.QUOTATION;
+
+  @ApiProperty({
+    description:
+      "The quotation lines are added to: lists the item's MRPs in the unit and the quotation's currency that it doesn't quote yet",
+  })
+  @IsUUID('7')
+  quotationId: string;
+
+  @ApiProperty({ description: 'The item whose MRPs are listed' })
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @ApiProperty({ description: 'Unit the MRPs are printed for' })
+  @IsUUID('7')
+  uomId: string;
+}
+
 export const INVENTORY_ITEM_MRP_SELECT_MODES = {
   [InventoryItemMrpSelectModeValues.ITEM]: InventoryItemMrpsSelectQueryDto,
   [InventoryItemMrpSelectModeValues.VARIANT]: VariantInventoryItemMrpsSelectQueryDto,
+  [InventoryItemMrpSelectModeValues.QUOTATION]: QuotationInventoryItemMrpsSelectQueryDto,
 } as const;

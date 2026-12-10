@@ -11,7 +11,7 @@ import {
   type SelectQueryResult,
   selectPageOptions,
 } from '@vritti/api-sdk/select';
-import { type InventoryItemMrp, inventoryItemMrps, uom } from '@/db/schema';
+import { type InventoryItemMrp, inventoryItemMrps, supplierQuotationPostingChanges, uom } from '@/db/schema';
 import { InventoryItemMrpDto } from '../dto/entity/inventory-item-mrp.dto';
 import type { AddInventoryItemMrpDto } from '../dto/request/add-inventory-item-mrp.dto';
 import {
@@ -118,6 +118,15 @@ export class InventoryItemMrpsDomainService {
             catalogId: query.catalogId,
           }),
         );
+      case InventoryItemMrpSelectModeValues.QUOTATION:
+        return this.withAmountLabel(
+          query,
+          await this.repository.findForQuotationSelectOptions(selectPageOptions(query), {
+            quotationId: query.quotationId,
+            inventoryItemId: query.inventoryItemId,
+            uomId: query.uomId,
+          }),
+        );
       default:
         return this.withAmountLabel(
           query,
@@ -139,6 +148,27 @@ export class InventoryItemMrpsDomainService {
     amount: bigint,
   ): Promise<InventoryItemMrp> {
     return this.repository.findOrInsert(inventoryItemId, uomId, currencyCode, amount);
+  }
+
+  // Returns the MRP a quotation's posting quotes for an (item, uom, currency), recording it when new, and whether it did,
+  // so the posting can take it back
+  async findOrRecordQuoted(
+    line: MrpLine,
+    currencyCode: string,
+    amount: bigint,
+  ): Promise<{ mrpId: string; recorded: boolean }> {
+    const { mrp, inserted } = await this.repository.findOrInsertNoting(
+      line.inventoryItemId,
+      line.uomId,
+      currencyCode,
+      amount,
+    );
+    return { mrpId: mrp.id, recorded: inserted };
+  }
+
+  // Whether the item has an MRP of this amount in the unit and currency
+  async hasAmount(line: MrpLine, currencyCode: string, amount: bigint): Promise<boolean> {
+    return !!(await this.repository.findByAmount(line.inventoryItemId, line.uomId, currencyCode, amount));
   }
 
   // Returns the current MRP id of each item in its unit in the currency, keyed by mrpLineKey; lines without one are absent
@@ -187,20 +217,26 @@ export class InventoryItemMrpsDomainService {
   delete(id: string): Promise<InventoryItemMrp | undefined> {
     return this.repository.deleteOne(id);
   }
+  // Deletes an MRP a quotation's posting recorded, unless it has become the item's current one or anything but those
+  // postings' records points at it — a price, an order line, a lot or a listing in any workspace; whether it did
+  deleteQuotedIfUnused(mrpId: string): Promise<boolean> {
+    return this.repository.deleteUnreferenced(mrpId, [supplierQuotationPostingChanges]);
+  }
 
   // Adds amountLabel when asked for: the amount in major units of its currency — which decides how many decimals it has,
-  // so it is read here and nowhere else — per its unit, the currency left out when the picker names it
+  // so it is read here and nowhere else — per its unit, the currency left out when the picker names it or quotes in one
   private withAmountLabel(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_MRP_SELECT_MODES>,
     result: InventoryItemMrpSelectResult,
   ): SelectQueryResult {
     if (!requestsAdditional(query, 'amountLabel')) return result;
+    const oneCurrency = query.mode === InventoryItemMrpSelectModeValues.QUOTATION || query.currencyCode !== undefined;
     return {
       ...result,
       options: result.options.map((option) => {
         const { amount = '0', currencyCode = '', uomSymbol = '' } = option.additionals ?? {};
         const price = CurrencyAmountDto.from(BigInt(amount), currencyCode);
-        const shown = query.currencyCode ? price.value : `${price.currency} ${price.value}`;
+        const shown = oneCurrency ? price.value : `${price.currency} ${price.value}`;
         return { ...option, additionals: { ...option.additionals, amountLabel: `${shown} / ${uomSymbol}` } };
       }),
     };

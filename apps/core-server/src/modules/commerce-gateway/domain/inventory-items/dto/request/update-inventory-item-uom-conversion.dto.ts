@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsOptional, IsPositive, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsPositive, Max, Min } from 'class-validator';
+import { MAX_UOM_QTY } from '../../../uom/dto/request/max-uom-qty';
 
 export class UpdateInventoryItemUomConversionDto {
   @ApiProperty({
@@ -8,11 +9,13 @@ export class UpdateInventoryItemUomConversionDto {
   })
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   primaryUomQty: number;
 
   @ApiProperty({ description: 'Count of the alternative UOM in the ratio. 1 Strip = 14 Each → uomQty=1.', example: 1 })
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   uomQty: number;
 
   @ApiPropertyOptional({

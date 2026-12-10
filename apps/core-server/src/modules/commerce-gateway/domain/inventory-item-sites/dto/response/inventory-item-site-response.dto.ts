@@ -32,7 +32,7 @@ export class InventoryItemSiteResponseDto {
   maxStock: number | null;
 
   @ApiProperty({
-    description: "Buying the item here needs the supplier's item set up here, whatever the site's own rule says",
+    description: "Whether the site buys the item only from its source list, whatever the site's own rule says",
   })
   supplierItemsRequired: boolean;
 

@@ -52,6 +52,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
     defaultValues: {
       uomQty: item.uomQty,
       unitPrice: item.sourceUnitPrice ?? item.unitPrice,
+      isEstimatedPrice: item.isEstimatedPrice,
       mrpId: item.mrpId,
       mrp: item.mrp ?? undefined,
       schemeBuyQty: item.schemeBuyQty ?? undefined,
@@ -107,6 +108,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         itemId: item.id,
         uomQty: data.uomQty,
         unitPrice: data.unitPrice as CurrencyValue | undefined,
+        isEstimatedPrice: data.isEstimatedPrice,
         ...(purchaseOrder.canAddItemMrps
           ? data.mrp?.value === item.mrp?.value
             ? {}
@@ -161,6 +163,11 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
           label={sourceCurrency ? `Unit Price (${sourceCurrency})` : 'Unit Price'}
           currencyCode={priceCurrency}
           placeholder="Enter unit price"
+        />
+        <Switch
+          name="isEstimatedPrice"
+          label="Estimated price"
+          description="The supplier's invoice brings the actual price."
         />
         {sourceCurrency && (
           <ConversionPreview

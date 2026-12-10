@@ -158,6 +158,7 @@ export const purchaseOrderItems = commerceSchema.table(
       .default(0),
     primaryUomUnitPrice: bigint('primary_uom_unit_price', { mode: 'bigint' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
     totalPrice: bigint('total_price', { mode: 'bigint' }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // The supplier item's own price when it is in another currency than the PO; unit_price is its conversion

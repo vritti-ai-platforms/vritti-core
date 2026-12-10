@@ -46893,11 +46893,12 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; item when none. Each mode takes the inputs of its own DTO: item → InventoryItemMrpsSelectQueryDto, variant → VariantInventoryItemMrpsSelectQueryDto.",
+            "description": "The picker mode; item when none. Each mode takes the inputs of its own DTO: item → InventoryItemMrpsSelectQueryDto, variant → VariantInventoryItemMrpsSelectQueryDto, quotation → QuotationInventoryItemMrpsSelectQueryDto.",
             "schema": {
               "enum": [
                 "item",
-                "variant"
+                "variant",
+                "quotation"
               ],
               "type": "string"
             }
@@ -47285,12 +47286,13 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → InventoryItemsSelectQueryDto, atSite → AtSiteInventoryItemsSelectQueryDto, forSupplier → ForSupplierInventoryItemsSelectQueryDto.",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → InventoryItemsSelectQueryDto, atSite → AtSiteInventoryItemsSelectQueryDto, forSupplier → ForSupplierInventoryItemsSelectQueryDto, quotation → QuotationInventoryItemsSelectQueryDto.",
             "schema": {
               "enum": [
                 "plain",
                 "atSite",
-                "forSupplier"
+                "forSupplier",
+                "quotation"
               ],
               "type": "string"
             }
@@ -49601,11 +49603,12 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; priced when none. Each mode takes the inputs of its own DTO: priced → PricedSupplierItemsSelectQueryDto, plain → SupplierItemsSelectQueryDto.",
+            "description": "The picker mode; priced when none. Each mode takes the inputs of its own DTO: priced → PricedSupplierItemsSelectQueryDto, plain → SupplierItemsSelectQueryDto, quotation → QuotationSupplierItemsSelectQueryDto.",
             "schema": {
               "enum": [
                 "priced",
-                "plain"
+                "plain",
+                "quotation"
               ],
               "type": "string"
             }
@@ -51846,11 +51849,14 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; units when none. Each mode takes the inputs of its own DTO: units → UomSelectQueryDto, itemUnits → ItemUnitsUomSelectQueryDto.",
+            "description": "The picker mode; units when none. Each mode takes the inputs of its own DTO: units → UomSelectQueryDto, itemUnits → ItemUnitsUomSelectQueryDto, supplierUnits → SupplierUnitsUomSelectQueryDto, newSupplierUnits → NewSupplierUnitsUomSelectQueryDto, quotation → QuotationUomSelectQueryDto.",
             "schema": {
               "enum": [
                 "units",
-                "itemUnits"
+                "itemUnits",
+                "supplierUnits",
+                "newSupplierUnits",
+                "quotation"
               ],
               "type": "string"
             }
@@ -52652,7 +52658,7 @@
     },
     "/commerce-api/po/suppliers/{id}/items/{itemId}/price-history": {
       "get": {
-        "description": "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period — the prices for all sites, or what the context's site pays (its own prices, and those for all sites on the days its own leave uncovered) — with the price in force, the one it replaced and the next scheduled.",
+        "description": "Returns the supplier item's price history in the purchasing organization in the saved context's currency and period: a line per site, by name, with what it pays (its own prices, and those for all sites on the days its own leave uncovered), the price in force, the one it replaced and the next scheduled. Charts the context's sites (at most 8), else every site of the purchasing organization.",
         "operationId": "PoSupplierPricesGatewayController_getPriceHistory",
         "parameters": [
           {
@@ -54359,7 +54365,7 @@
     },
     "/commerce-api/po/purchases/settings/items/{id}/sites/{siteId}/supplier-items-required": {
       "patch": {
-        "description": "Ties buying the item at one of the purchasing organization's sites to the supplier's item set up there (SAP's source list requirement per material at a plant), or leaves it to the site's own rule.",
+        "description": "Ties buying the item at one of the purchasing organization's sites to the site's source list (SAP's source list requirement per material at a plant), or leaves it to the site's own rule.",
         "operationId": "PoPurchasesGatewayController_setItemSupplierItemsRequired",
         "parameters": [
           {
@@ -54407,7 +54413,7 @@
             "bearer": []
           }
         ],
-        "summary": "Require supplier items to buy an inventory item at a site",
+        "summary": "Buy an inventory item at a site only from its source list",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -54660,6 +54666,34 @@
           }
         ],
         "summary": "List purchase items across purchases",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/settings/items/table": {
+      "get": {
+        "description": "Returns one page of the items the purchasing organization's sites carry, one row per item and site, each with whether the site buys it only from its source list, whether the site buys every item that way, how many entries in force and not blocked its source list holds for it, and the purchasing group buying it — filtered by the saved table state (site, Source List Only, purchasing group, search on item name).",
+        "operationId": "PoPurchasesGatewayController_getItemSourcingTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Item sourcing retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemSiteSourcingTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List how the purchasing organization's sites source their items",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -57020,7 +57054,7 @@
     },
     "/commerce-api/po/quotations/{id}/items": {
       "post": {
-        "description": "Adds a line to a draft quotation, recording its MRP among the item's when new.",
+        "description": "Adds a line to a draft quotation with the MRP it quotes, kept on the line; the item's MRPs gain it only when the quotation is posted. While the organization doesn't let the purchasing organization record MRPs, the MRP must be one the item has.",
         "operationId": "PoQuotationsGatewayController_addItem",
         "parameters": [
           {
@@ -57058,7 +57092,7 @@
             "description": "The quotation is posted, or the unit or an amount is not allowed."
           },
           "409": {
-            "description": "The item is already on the quotation in this unit."
+            "description": "The item is already on the quotation in this unit and MRP."
           }
         },
         "security": [
@@ -57126,7 +57160,7 @@
         ]
       },
       "get": {
-        "description": "Returns a quotation of the purchasing organization with its supplier, purchase and lines.",
+        "description": "Returns a quotation of the purchasing organization with its supplier, purchase and lines; while it's unposted, each line lists what stops it being posted.",
         "operationId": "PoQuotationsGatewayController_findById",
         "parameters": [
           {
@@ -57165,7 +57199,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes the quotation, removing its posting first with its prices, which restores the prices they replaced.",
+        "description": "Deletes the quotation, removing its posting first as Remove a quotation's posting does.",
         "operationId": "PoQuotationsGatewayController_delete",
         "parameters": [
           {
@@ -57320,7 +57354,7 @@
     },
     "/commerce-api/po/quotations/{id}/postings": {
       "post": {
-        "description": "Posts the quotation as the purchasing organization's prices for all its sites: every line becomes its price from the quotation's start date, the supplier item created where missing.",
+        "description": "Posts the quotation as the purchasing organization's prices for the chosen sites, or for every site when none is chosen: every line becomes its price there from the quotation's start date, fitted before any later price, which it runs up to. The supplier item is created where missing and given the line's supplier code, and a quoted MRP the item lacks is recorded; each is noted so removing the posting can take it back.",
         "operationId": "PoQuotationsGatewayController_post",
         "parameters": [
           {
@@ -57333,6 +57367,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostSupplierQuotationDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -57345,7 +57389,7 @@
             }
           },
           "400": {
-            "description": "The quotation has no lines, or a price already starts on or after its start date."
+            "description": "The quotation has no lines, a chosen site isn't the purchasing organization's, an item already has a price starting on its start date, or the supplier items or MRPs it needs can't be added by the purchasing organization."
           },
           "409": {
             "description": "The quotation is already posted."
@@ -57362,7 +57406,7 @@
         ]
       },
       "delete": {
-        "description": "Removes the quotation's posting as the purchasing organization's prices, as though it was never posted: its prices go and the ones they replaced return.",
+        "description": "Removes the quotation's posting as though it was never posted: its prices go and the ones they replaced return, supplier codes it set go back to what they were unless changed since, and the supplier items and MRPs it created are deleted unless anything in any workspace uses them by now; the message says how many were kept.",
         "operationId": "PoQuotationsGatewayController_removePosting",
         "parameters": [
           {
@@ -57429,6 +57473,44 @@
         ]
       }
     },
+    "/commerce-api/po/quotations/{id}/posting-changes/table": {
+      "get": {
+        "description": "Returns one page of what the quotation's posting did by the user's saved table state: each price it wrote, at a site or for every site, beside a copy of the price it replaced there; each supplier item it added with its code; each supplier code it changed; and each MRP it recorded. Filterable by kind and site, searchable by item. Empty while the quotation is unposted.",
+        "operationId": "PoQuotationsGatewayController_findPostingChangesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuotationPostingChangeTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List what a quotation's posting did",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
     "/commerce-api/po/quotations/{id}/counts": {
       "get": {
         "description": "One count per list tab of the quotation's page, so each tab can show how many rows it lists.",
@@ -57464,7 +57546,48 @@
             "bearer": []
           }
         ],
-        "summary": "Count a quotation's lines",
+        "summary": "Count a quotation's lines and posting changes",
+        "tags": [
+          "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/commerce-api/po/quotations/{id}/posting-options": {
+      "get": {
+        "description": "Whether the quotation's prices can be posted for every site and for each site of the purchasing organization, with the lines and problems that stop each: a line's unit, supplier item or MRP stop any posting; a price already starting that day stops posting where that price is.",
+        "operationId": "PoQuotationsGatewayController_findPostingOptions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Quotation ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotationPostingOptionsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Quotation not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where a quotation can be posted",
         "tags": [
           "Commerce - Purchasing Org Quotations"
         ]
@@ -69617,7 +69740,7 @@
           },
           "supplierItemsRequired": {
             "type": "boolean",
-            "description": "Buying the item here needs the supplier's item set up here, whatever the site's own rule says"
+            "description": "Whether the site buys the item only from its source list, whatever the site's own rule says"
           },
           "purchasingGroupId": {
             "type": "string",
@@ -75628,6 +75751,10 @@
               }
             ]
           },
+          "isEstimatedPrice": {
+            "type": "boolean",
+            "description": "Whether the unit price is an estimate the invoice replaces"
+          },
           "primaryUomUnitPrice": {
             "description": "Line total spread over the item's primary unit",
             "allOf": [
@@ -75707,6 +75834,7 @@
           "primaryUomSymbol",
           "currencyCode",
           "unitPrice",
+          "isEstimatedPrice",
           "primaryUomUnitPrice",
           "totalPrice",
           "hasScheme",
@@ -79024,6 +79152,10 @@
               }
             ]
           },
+          "isEstimatedPrice": {
+            "type": "boolean",
+            "description": "Whether the unit price is an estimate; the invoice brings the actual price, checked against the estimated price tolerance"
+          },
           "conversionRate": {
             "type": "number",
             "description": "1 unit of unitPrice's currency in the PO currency, when it is not the PO currency and no rate is stored on the PO for it yet; once given it applies to every line in that currency",
@@ -79098,6 +79230,10 @@
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
+          },
+          "isEstimatedPrice": {
+            "type": "boolean",
+            "description": "Whether the unit price is an estimate; the invoice brings the actual price, checked against the estimated price tolerance"
           },
           "conversionRate": {
             "type": "number",
@@ -80788,6 +80924,11 @@
             "type": "number",
             "description": "Percent an invoice price may exceed the ordered price before it is held"
           },
+          "estimatedPriceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price",
+            "nullable": true
+          },
           "qtyTolerancePct": {
             "type": "number",
             "description": "Percent an invoice quantity may exceed the received quantity before it is held"
@@ -80897,6 +81038,7 @@
           "approvalThreshold",
           "qualityCheckEnabled",
           "priceTolerancePct",
+          "estimatedPriceTolerancePct",
           "qtyTolerancePct",
           "amountTolerance",
           "confirmationRequired",
@@ -83315,6 +83457,12 @@
             "description": "Percent an invoice price may exceed the ordered price before it is held",
             "example": 2
           },
+          "estimatedPriceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price",
+            "example": 20,
+            "nullable": true
+          },
           "qtyTolerancePct": {
             "type": "number",
             "description": "Percent an invoice quantity may exceed the received quantity before it is held"
@@ -83609,6 +83757,12 @@
             "type": "number",
             "description": "Percent an invoice price may exceed the ordered price before it is held",
             "example": 2
+          },
+          "estimatedPriceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price",
+            "example": 20,
+            "nullable": true
           },
           "qtyTolerancePct": {
             "type": "number",
@@ -86578,6 +86732,11 @@
           "description": {
             "type": "object",
             "description": "Optional description"
+          },
+          "isPhysical": {
+            "type": "boolean",
+            "description": "Whether the dimension is a physical measure (weight, volume, length): it then has one base unit, every other unit deriving from it, and stays physical",
+            "default": false
           }
         },
         "required": [
@@ -86588,10 +86747,6 @@
       "UpdateUomDto": {
         "type": "object",
         "properties": {
-          "dimensionId": {
-            "type": "string",
-            "description": "Updated dimension UUID"
-          },
           "name": {
             "type": "string",
             "description": "Updated unit name"
@@ -86600,13 +86755,9 @@
             "type": "string",
             "description": "Updated unit symbol"
           },
-          "baseUnitId": {
-            "type": "object",
-            "description": "Updated base unit ID (null = this is a base unit)"
-          },
           "baseUomQty": {
             "type": "number",
-            "description": "Updated count of dimension base UOM units in the ratio"
+            "description": "Updated count of the base unit in a derived unit's ratio; refused once anything uses the unit"
           },
           "uomQty": {
             "type": "number",
@@ -86617,6 +86768,31 @@
             "description": "Whether this unit allows decimal quantities"
           }
         }
+      },
+      "UomToBaseConversionDto": {
+        "type": "object",
+        "properties": {
+          "uomId": {
+            "type": "string",
+            "description": "A base unit of the dimension that is to derive from the picked one",
+            "format": "uuid"
+          },
+          "uomQty": {
+            "type": "number",
+            "description": "How many of this unit equal baseUomQty of the picked base unit",
+            "example": 1000
+          },
+          "baseUomQty": {
+            "type": "number",
+            "description": "How many of the picked base unit equal uomQty of this unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "uomId",
+          "uomQty",
+          "baseUomQty"
+        ]
       },
       "UpdateUomDimensionDto": {
         "type": "object",
@@ -86634,6 +86810,23 @@
           "description": {
             "type": "object",
             "description": "Optional description"
+          },
+          "isPhysical": {
+            "type": "boolean",
+            "description": "Whether the dimension is a physical measure (weight, volume, length): it then has one base unit, every other unit deriving from it, and stays physical",
+            "default": false
+          },
+          "baseUnitId": {
+            "type": "string",
+            "description": "With isPhysical turning on while the dimension has several base units: the one the others are to derive from",
+            "format": "uuid"
+          },
+          "conversions": {
+            "description": "With baseUnitId: the size of every other base unit in the picked one; each then derives from it, the units derived from it following",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UomToBaseConversionDto"
+            }
           }
         }
       },
@@ -86831,6 +87024,106 @@
         "required": [
           "mode",
           "variantId"
+        ]
+      },
+      "QuotationInventoryItemMrpsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quotation"
+            ]
+          },
+          "quotationId": {
+            "type": "string",
+            "description": "The quotation lines are added to: lists the item's MRPs in the unit and the quotation's currency that it doesn't quote yet"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The item whose MRPs are listed"
+          },
+          "uomId": {
+            "type": "string",
+            "description": "Unit the MRPs are printed for"
+          }
+        },
+        "required": [
+          "mode",
+          "quotationId",
+          "inventoryItemId",
+          "uomId"
         ]
       },
       "QuantsSelectQueryDto": {
@@ -87402,6 +87695,96 @@
           "supplierId"
         ]
       },
+      "QuotationInventoryItemsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quotation"
+            ]
+          },
+          "quotationId": {
+            "type": "string",
+            "description": "The quotation lines are added to: lists the items it can take another line for — every item while its purchasing organization may quote new MRPs, else those it doesn't yet quote in every unit they can be bought in — each unit of their primary unit's measure and every pack unit — with no MRP and every MRP they have there"
+          }
+        },
+        "required": [
+          "mode",
+          "quotationId"
+        ]
+      },
       "PricedSupplierItemsSelectQueryDto": {
         "type": "object",
         "properties": {
@@ -87587,6 +87970,96 @@
         "required": [
           "mode",
           "supplierId"
+        ]
+      },
+      "QuotationSupplierItemsSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quotation"
+            ]
+          },
+          "quotationId": {
+            "type": "string",
+            "description": "The quotation lines are added to: lists its supplier's items and units it can take another line for — all while its purchasing organization may quote new MRPs, else those it doesn't yet quote with no MRP and every MRP the item has in that unit"
+          }
+        },
+        "required": [
+          "mode",
+          "quotationId"
         ]
       },
       "SuppliersSelectQueryDto": {
@@ -88475,29 +88948,17 @@
               "units"
             ]
           },
-          "derivedOnly": {
-            "type": "boolean",
-            "description": "When true, only derived units (non-base) are returned"
-          },
-          "baseOnly": {
-            "type": "boolean",
-            "description": "When true, only base units are returned"
-          },
           "dimensionId": {
             "type": "string",
-            "description": "Filter to UOMs sharing the given dimension"
+            "description": "Only this dimension's units"
           },
-          "inventoryItemId": {
+          "kind": {
             "type": "string",
-            "description": "Restrict to UOMs the given inventory item is allowed to transact in (primary UOM + per-item conversions + same-family UOMs)."
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "With inventoryItemId, only the units this supplier has no supplier item for yet"
-          },
-          "soldBySupplierId": {
-            "type": "string",
-            "description": "With inventoryItemId, only the units this supplier sells the item in (its supplier items')"
+            "description": "Only base units or only derived units",
+            "enum": [
+              "base",
+              "derived"
+            ]
           }
         },
         "required": [
@@ -88594,6 +89055,291 @@
           "inventoryItemId"
         ]
       },
+      "SupplierUnitsUomSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "supplierUnits"
+            ]
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The item whose units are listed"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier: lists the units it sells the item in (its supplier items')"
+          }
+        },
+        "required": [
+          "mode",
+          "inventoryItemId",
+          "supplierId"
+        ]
+      },
+      "NewSupplierUnitsUomSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "newSupplierUnits"
+            ]
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The item whose units are listed"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier: lists the units it has no supplier item for the item in yet"
+          }
+        },
+        "required": [
+          "mode",
+          "inventoryItemId",
+          "supplierId"
+        ]
+      },
+      "QuotationUomSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "quotation"
+            ]
+          },
+          "quotationId": {
+            "type": "string",
+            "description": "The quotation lines are added to: lists the item's units it can take another line for — all while its purchasing organization may quote new MRPs, else those it doesn't yet quote the item in with no MRP and every MRP it has there"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The item whose units are listed"
+          }
+        },
+        "required": [
+          "mode",
+          "quotationId",
+          "inventoryItemId"
+        ]
+      },
       "CreateSupplierPoEnrollmentDto": {
         "type": "object",
         "properties": {
@@ -88660,6 +89406,12 @@
             "type": "number",
             "description": "Percent an invoice price may exceed the ordered price before it is held",
             "example": 2
+          },
+          "estimatedPriceTolerancePct": {
+            "type": "number",
+            "description": "Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price",
+            "example": 20,
+            "nullable": true
           },
           "qtyTolerancePct": {
             "type": "number",
@@ -89009,7 +89761,7 @@
           "validFrom"
         ]
       },
-      "PriceTimelineResponseDto": {
+      "SitePriceLineResponseDto": {
         "type": "object",
         "properties": {
           "current": {
@@ -89048,10 +89800,22 @@
             "items": {
               "$ref": "#/components/schemas/PriceWindowResponseDto"
             }
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Site ID",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Site name",
+            "example": "Hyderabad Store"
           }
         },
         "required": [
-          "windows"
+          "windows",
+          "siteId",
+          "siteName"
         ]
       },
       "SupplierItemPriceHistoryResponseDto": {
@@ -89062,17 +89826,17 @@
             "description": "Currency every window is in — the context's; null when none is chosen",
             "nullable": true
           },
-          "timeline": {
-            "description": "The purchasing organization's prices in the period; null when it has none",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PriceTimelineResponseDto"
-              }
-            ]
+          "lines": {
+            "description": "A line per charted site, by name, with what it pays: its own prices and the purchasing organization's for every site on the days its own leave uncovered; the context's sites (at most 8), else every site of the purchasing organization. A site without a price in the period has no line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitePriceLineResponseDto"
+            }
           }
-        }
+        },
+        "required": [
+          "lines"
+        ]
       },
       "AddPurchasingOrgSupplierSiteItemDto": {
         "type": "object",
@@ -89252,6 +90016,15 @@
             "type": "number",
             "description": "Minimum order in force at the site, resolved like the lead time",
             "nullable": true
+          },
+          "supplierItemsRequired": {
+            "type": "boolean",
+            "description": "Whether the site buys the item only from its source list; null when the site does not carry the item",
+            "nullable": true
+          },
+          "siteSupplierItemsRequired": {
+            "type": "boolean",
+            "description": "Whether the site buys every item only from its source list"
           }
         },
         "required": [
@@ -89268,7 +90041,8 @@
           "createdAt",
           "inventoryItemName",
           "uomSymbol",
-          "leadTimeDays"
+          "leadTimeDays",
+          "siteSupplierItemsRequired"
         ]
       },
       "SupplierSourceListTableResponseDto": {
@@ -89951,7 +90725,7 @@
         "properties": {
           "required": {
             "type": "boolean",
-            "description": "Buy the item at the site only from suppliers that have it set up there, whatever the site's own rule says; false leaves it to the site's rule"
+            "description": "Buy the item at the site only from its source list, whatever the site's own rule says; false leaves it to the site's rule"
           }
         },
         "required": [
@@ -90780,6 +91554,119 @@
           },
           "state": {
             "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "ItemSiteSourcingRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Name of the inventory item"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Symbol of the item's primary unit"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Name of the site"
+          },
+          "siteCode": {
+            "type": "string",
+            "description": "Code of the site"
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE, or BLOCKED when the site has stopped buying it",
+            "enum": [
+              "ACTIVE",
+              "BLOCKED"
+            ]
+          },
+          "supplierItemsRequired": {
+            "type": "boolean",
+            "description": "Whether the site buys the item only from its source list"
+          },
+          "siteSupplierItemsRequired": {
+            "type": "boolean",
+            "description": "Whether the site buys every item only from its source list"
+          },
+          "sourceCount": {
+            "type": "number",
+            "description": "Entries on the site's source list for the item that are in force today and not blocked"
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The purchasing group buying the item for the site",
+            "format": "uuid"
+          },
+          "purchasingGroupName": {
+            "type": "string",
+            "description": "The purchasing group's name",
+            "nullable": true,
+            "example": "Pharma desk"
+          },
+          "purchasingGroupCode": {
+            "type": "string",
+            "description": "The purchasing group's code",
+            "nullable": true,
+            "example": "pharma"
+          }
+        },
+        "required": [
+          "id",
+          "inventoryItemId",
+          "inventoryItemName",
+          "uomSymbol",
+          "siteId",
+          "siteName",
+          "siteCode",
+          "status",
+          "supplierItemsRequired",
+          "siteSupplierItemsRequired",
+          "sourceCount",
+          "purchasingGroupId",
+          "purchasingGroupName",
+          "purchasingGroupCode"
+        ]
+      },
+      "ItemSiteSourcingTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemSiteSourcingRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
           },
           "activeViewId": {
             "type": "object",
@@ -93334,7 +94221,7 @@
             ]
           },
           "mrp": {
-            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new. Only while the organization lets the purchasing organization record MRPs; send mrpId instead otherwise",
+            "description": "MRP printed on the pack, in the line's unit and the quotation's currency; posting records it on the item's MRPs when new. While the organization doesn't let the purchasing organization record MRPs, it must be one the item has",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -93342,11 +94229,6 @@
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
-          },
-          "mrpId": {
-            "type": "object",
-            "description": "One of the item's MRPs for the line's unit, in the quotation's currency; instead of mrp",
-            "nullable": true
           },
           "schemeBuyQty": {
             "type": "object",
@@ -93424,7 +94306,7 @@
             ]
           },
           "mrp": {
-            "description": "MRP printed on the pack, in the line's unit; recorded on the item's MRPs when new. Only while the organization lets the purchasing organization record MRPs; send mrpId instead otherwise",
+            "description": "MRP printed on the pack, in the line's unit and the quotation's currency; posting records it on the item's MRPs when new. While the organization doesn't let the purchasing organization record MRPs, it must be one the item has",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -93432,11 +94314,6 @@
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
-          },
-          "mrpId": {
-            "type": "object",
-            "description": "One of the item's MRPs for the line's unit, in the quotation's currency; instead of mrp",
-            "nullable": true
           },
           "schemeBuyQty": {
             "type": "object",
@@ -93453,6 +94330,71 @@
         },
         "required": [
           "unitPrice"
+        ]
+      },
+      "PostSupplierQuotationDto": {
+        "type": "object",
+        "properties": {
+          "siteIds": {
+            "description": "Sites of the purchasing organization the prices are for; left out or empty, they're for every site",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "QuotationLineProblemSiteResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "Site ID",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Site name",
+            "example": "Main Warehouse"
+          }
+        },
+        "required": [
+          "siteId",
+          "siteName"
+        ]
+      },
+      "QuotationLineProblemResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What stops the line: its unit, its supplier item or its MRP stop any posting; a price starting the same day stops posting where that price is",
+            "enum": [
+              "UNIT_NOT_USABLE",
+              "SUPPLIER_ITEM_NOT_ALLOWED",
+              "MRP_NOT_RECORDED",
+              "PRICE_STARTS_SAME_DAY_EVERY_SITE",
+              "PRICE_STARTS_SAME_DAY_AT_SITES"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The problem in a sentence",
+            "example": "A price for every site already starts 10 Dec 2026."
+          },
+          "sites": {
+            "description": "The sites already priced from the same day; empty for every other problem",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotationLineProblemSiteResponseDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "sites"
         ]
       },
       "SupplierQuotationItemResponseDto": {
@@ -93493,11 +94435,11 @@
           },
           "mrpId": {
             "type": "string",
-            "description": "MRP ID",
+            "description": "The item's recorded MRP equal to the quoted one; null when it has none yet or the line quotes no MRP",
             "nullable": true
           },
           "mrp": {
-            "description": "MRP amount",
+            "description": "Quoted MRP",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -93515,6 +94457,13 @@
             "type": "number",
             "description": "Scheme free quantity",
             "nullable": true
+          },
+          "problems": {
+            "description": "What stops the line being posted; empty when nothing does or it's posted",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotationLineProblemResponseDto"
+            }
           }
         },
         "required": [
@@ -93523,7 +94472,27 @@
           "uomId",
           "inventoryItemName",
           "uomSymbol",
-          "unitPrice"
+          "unitPrice",
+          "problems"
+        ]
+      },
+      "SupplierQuotationPostedSiteResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "Site ID",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Site name",
+            "example": "Main Warehouse"
+          }
+        },
+        "required": [
+          "siteId",
+          "siteName"
         ]
       },
       "SupplierQuotationDetailResponseDto": {
@@ -93635,6 +94604,17 @@
           "canAddItemMrps": {
             "type": "boolean",
             "description": "Whether its lines may record new MRPs (an amount) or only pick one of the item's MRPs, as the organization lets the purchasing organization"
+          },
+          "problemLineCount": {
+            "type": "number",
+            "description": "How many lines have a problem stopping them being posted somewhere"
+          },
+          "postedSites": {
+            "description": "Sites the posted quotation's prices are for; empty when they're for every site or it isn't posted",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierQuotationPostedSiteResponseDto"
+            }
           }
         },
         "required": [
@@ -93652,7 +94632,130 @@
           "items",
           "orderCurrencyCodes",
           "canAddSupplierItems",
-          "canAddItemMrps"
+          "canAddItemMrps",
+          "problemLineCount",
+          "postedSites"
+        ]
+      },
+      "SupplierQuotationPostingChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Posting change ID",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What the posting did: wrote a price, added a supplier item, changed its code or recorded an MRP",
+            "enum": [
+              "SUPPLIER_ITEM_CREATED",
+              "SUPPLIER_ITEM_CODE_SET",
+              "MRP_CREATED",
+              "PRICE_SET"
+            ]
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Inventory item name",
+            "example": "Cocoa Powder"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Unit symbol",
+            "example": "pack"
+          },
+          "siteId": {
+            "type": "object",
+            "description": "Site a price was written for; null for a price for every site and for the other kinds",
+            "format": "uuid",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "object",
+            "description": "Site name",
+            "nullable": true,
+            "example": "Hyderabad Store"
+          },
+          "mrp": {
+            "description": "The price's MRP, or the MRP recorded",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "previousSupplierItemCode": {
+            "type": "object",
+            "description": "Supplier code before the posting changed it",
+            "nullable": true
+          },
+          "supplierItemCode": {
+            "type": "object",
+            "description": "Supplier code the posting set or gave the item it added",
+            "nullable": true
+          },
+          "previousPrice": {
+            "description": "Price in force there before, which the posting replaced; null when there was none",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "price": {
+            "description": "Price the posting wrote",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "priceChangePercent": {
+            "type": "object",
+            "description": "How far the price moved from the one it replaced, in percent; null without one in the same currency",
+            "nullable": true,
+            "example": 2.5
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "inventoryItemName",
+          "uomSymbol"
+        ]
+      },
+      "SupplierQuotationPostingChangeTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierQuotationPostingChangeResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "SupplierQuotationCountsResponseDto": {
@@ -93662,10 +94765,135 @@
             "type": "number",
             "description": "The quotation's lines",
             "example": 6
+          },
+          "postingChangeCount": {
+            "type": "number",
+            "description": "Everything the quotation's posting wrote, created or changed",
+            "example": 10
           }
         },
         "required": [
-          "itemCount"
+          "itemCount",
+          "postingChangeCount"
+        ]
+      },
+      "QuotationPostingProblemResponseDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Quotation line ID",
+            "format": "uuid"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "The line's item",
+            "example": "Cocoa Powder"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "The line's unit",
+            "example": "pack"
+          },
+          "code": {
+            "type": "string",
+            "description": "What stops the line: its unit, its supplier item or its MRP stop any posting; a price starting the same day stops posting where that price is",
+            "enum": [
+              "UNIT_NOT_USABLE",
+              "SUPPLIER_ITEM_NOT_ALLOWED",
+              "MRP_NOT_RECORDED",
+              "PRICE_STARTS_SAME_DAY_EVERY_SITE",
+              "PRICE_STARTS_SAME_DAY_AT_SITES"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The problem in a sentence",
+            "example": "A price already starts 10 Dec 2026 at 1 site."
+          }
+        },
+        "required": [
+          "lineId",
+          "inventoryItemName",
+          "uomSymbol",
+          "code",
+          "message"
+        ]
+      },
+      "QuotationPostingTargetResponseDto": {
+        "type": "object",
+        "properties": {
+          "canPost": {
+            "type": "boolean",
+            "description": "Whether the quotation can be posted here"
+          },
+          "problems": {
+            "description": "What stops it, line by line; empty when it can",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotationPostingProblemResponseDto"
+            }
+          }
+        },
+        "required": [
+          "canPost",
+          "problems"
+        ]
+      },
+      "QuotationPostingSiteResponseDto": {
+        "type": "object",
+        "properties": {
+          "canPost": {
+            "type": "boolean",
+            "description": "Whether the quotation can be posted here"
+          },
+          "problems": {
+            "description": "What stops it, line by line; empty when it can",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotationPostingProblemResponseDto"
+            }
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Site ID",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Site name",
+            "example": "Main Warehouse"
+          }
+        },
+        "required": [
+          "canPost",
+          "problems",
+          "siteId",
+          "siteName"
+        ]
+      },
+      "QuotationPostingOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "everySite": {
+            "description": "Posting the prices for every site",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotationPostingTargetResponseDto"
+              }
+            ]
+          },
+          "sites": {
+            "description": "Posting the prices for each of the purchasing organization's sites, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotationPostingSiteResponseDto"
+            }
+          }
+        },
+        "required": [
+          "everySite",
+          "sites"
         ]
       },
       "SmsOtpResponseDto": {

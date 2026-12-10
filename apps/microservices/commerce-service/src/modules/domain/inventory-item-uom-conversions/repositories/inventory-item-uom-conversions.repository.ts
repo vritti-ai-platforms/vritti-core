@@ -5,7 +5,7 @@ import {
   type InventoryItemUomConversion,
   inventoryItems,
   inventoryItemUomConversions,
-  supplierItems,
+  itemUnitRecords,
   uom,
 } from '@/db/schema';
 
@@ -15,6 +15,7 @@ export type PrimaryUnit = { id: string; symbol: string; allowDecimal: boolean };
 export type ConversionWithUom = InventoryItemUomConversion & {
   uomName: string;
   uomSymbol: string;
+  uomGroupId: string;
 };
 
 function buildJoinedSelect() {
@@ -34,6 +35,7 @@ function buildJoinedSelect() {
     updatedAt: inventoryItemUomConversions.updatedAt,
     uomName: uom.name,
     uomSymbol: uom.symbol,
+    uomGroupId: sql<string>`coalesce(${uom.baseUnitId}, ${uom.id})`,
   };
 }
 
@@ -92,33 +94,39 @@ export class InventoryItemUomConversionsDomainRepository extends PrimaryBaseRepo
     return row;
   }
 
-  // Returns the unit an inventory item is displayed in
-  async findInventoryItemDisplayUomId(inventoryItemId: string): Promise<string | undefined> {
+  // Returns the group of the unit an inventory item is displayed in
+  async findInventoryItemDisplayUnitGroup(inventoryItemId: string): Promise<string | undefined> {
     const [row] = await this.db
-      .select({ displayUomId: inventoryItems.displayUomId })
+      .select({ groupId: sql<string>`coalesce(${uom.baseUnitId}, ${uom.id})` })
       .from(inventoryItems)
+      .innerJoin(uom, eq(uom.id, inventoryItems.displayUomId))
       .where(eq(inventoryItems.id, inventoryItemId))
       .limit(1);
-    return row?.displayUomId;
+    return row?.groupId;
   }
 
-  // True when a supplier item is priced in this (inventory item, UOM) pair — deleting the conversion would orphan it,
-  // so the delete is blocked.
-  async isUsedBySupplierItem(inventoryItemId: string, uomId: string): Promise<boolean> {
+  // Returns whether the item has records in a unit of the group: supplier items, quotations, orders, receipts and the like
+  async isGroupInUse(inventoryItemId: string, groupId: string): Promise<boolean> {
+    const records = itemUnitRecords().as('records');
     const [row] = await this.db
       .select({ one: sql<number>`1` })
-      .from(supplierItems)
-      .where(and(eq(supplierItems.inventoryItemId, inventoryItemId), eq(supplierItems.uomId, uomId)))
+      .from(records)
+      .innerJoin(uom, eq(uom.id, records.uomId))
+      .where(
+        and(eq(records.inventoryItemId, inventoryItemId), sql`coalesce(${uom.baseUnitId}, ${uom.id}) = ${groupId}`),
+      )
       .limit(1);
     return !!row;
   }
 
-  // UOM ids referenced by supplier items for this inventory item — drives per-row canDelete.
-  async findUomIdsUsedBySupplierItems(inventoryItemId: string): Promise<string[]> {
+  // Returns the groups of the units the item has records in
+  async findUnitGroupsInUse(inventoryItemId: string): Promise<string[]> {
+    const records = itemUnitRecords().as('records');
     const rows = await this.db
-      .selectDistinct({ uomId: supplierItems.uomId })
-      .from(supplierItems)
-      .where(eq(supplierItems.inventoryItemId, inventoryItemId));
-    return rows.map((r) => r.uomId);
+      .selectDistinct({ groupId: sql<string>`coalesce(${uom.baseUnitId}, ${uom.id})` })
+      .from(records)
+      .innerJoin(uom, eq(uom.id, records.uomId))
+      .where(eq(records.inventoryItemId, inventoryItemId));
+    return rows.map((row) => row.groupId);
   }
 }

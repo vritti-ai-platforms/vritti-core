@@ -16,6 +16,7 @@ import type {
   CreatePurchasePayload,
   DisablePurchaseQuotationsPayload,
   EnablePurchaseQuotationsPayload,
+  ItemSiteSourcingTableResponse,
   OrderListedPurchaseItemsPayload,
   PurchaseActions,
   PurchaseAllocationRef,
@@ -47,6 +48,7 @@ import type {
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
+  SetItemSiteSupplierItemsRequiredVars,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
   UpdatePurchaseSettingsPayload,
@@ -308,6 +310,25 @@ export function getPurchaseSettings(): Promise<PurchaseSettingsRow[]> {
 // Sets the purchasing rules of one of the purchasing organization's sites; an omitted rule is left as it is
 export function updatePurchaseSettings({ siteId, ...data }: UpdatePurchaseSettingsPayload): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/settings/${siteId}`, data).then((r) => r.data);
+}
+
+// Fetches one page of the items the purchasing organization's sites carry with how each site sources them
+export function getItemSourcingTable(): Promise<ItemSiteSourcingTableResponse> {
+  return axios.get<ItemSiteSourcingTableResponse>(`${BASE}/settings/items/table`).then((r) => r.data);
+}
+
+// Ties buying an item at one of the purchasing organization's sites to its source list there, or leaves it to the site's
+// rule
+export function setItemSiteSupplierItemsRequired({
+  inventoryItemId,
+  siteId,
+  required,
+}: SetItemSiteSupplierItemsRequiredVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/settings/items/${inventoryItemId}/sites/${siteId}/supplier-items-required`, {
+      required,
+    })
+    .then((r) => r.data);
 }
 
 // Sets the purchasing group that buys an item for one of the purchasing organization's sites, or clears it

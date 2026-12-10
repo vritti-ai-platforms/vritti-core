@@ -14,6 +14,7 @@ import { SiteDomainService } from '@/modules/domain/site/services/site.service';
 import {
   buildPurchaseOrderEmailHtml,
   buildPurchaseOrderEmailText,
+  ESTIMATED_PRICE_NOTE,
   type PurchaseOrderEmailData,
   type SupplierEmailData,
 } from '../templates/purchase-order.email';
@@ -346,7 +347,7 @@ export class PurchaseOrderDocumentsService {
       const qtyX = MARGIN + colNum + colDesc + colQty - 8 - font.widthOfTextAtSize(qtyText, 9);
       page.drawText(qtyText, { x: qtyX, y: textY, size: 9, font, color: BLACK });
 
-      const unitText = formatAmount(item.unitPrice);
+      const unitText = `${formatAmount(item.unitPrice)}${item.isEstimatedPrice ? ' *' : ''}`;
       const unitX = MARGIN + colNum + colDesc + colQty + colUnitPrice - 8 - font.widthOfTextAtSize(unitText, 9);
       page.drawText(unitText, { x: unitX, y: textY, size: 9, font, color: BLACK });
 
@@ -370,6 +371,10 @@ export class PurchaseOrderDocumentsService {
       thickness: 1,
       color: BORDER,
     });
+
+    if (po.items.some((item) => item.isEstimatedPrice)) {
+      page.drawText(ESTIMATED_PRICE_NOTE, { x: MARGIN, y: currentY - 12, size: 8, font, color: GRAY });
+    }
 
     // --- TOTALS ---
     const totalsX = PAGE_WIDTH - MARGIN - 200;

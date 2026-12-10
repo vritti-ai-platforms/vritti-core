@@ -32,6 +32,7 @@ export interface InventoryItemMrpSelectFields {
 export const InventoryItemMrpPickerModeValues = {
   ITEM: 'item',
   VARIANT: 'variant',
+  QUOTATION: 'quotation',
 } as const;
 
 export const addInventoryItemMrpSchema = z.object({

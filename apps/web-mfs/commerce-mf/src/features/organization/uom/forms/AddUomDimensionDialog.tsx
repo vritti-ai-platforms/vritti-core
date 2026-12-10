@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type React from 'react';
@@ -16,7 +17,7 @@ interface AddUomDimensionDialogProps {
 export const AddUomDimensionDialog: React.FC<AddUomDimensionDialogProps> = ({ onSuccess, onCancel }) => {
   const form = useForm<CreateUomDimensionFormData>({
     resolver: createUomDimensionResolver,
-    defaultValues: { code: '', name: '', description: '' },
+    defaultValues: { code: '', name: '', description: '', isPhysical: false },
   });
 
   const createMutation = useCreateUomDimension({ onSuccess });
@@ -31,11 +32,13 @@ export const AddUomDimensionDialog: React.FC<AddUomDimensionDialogProps> = ({ on
         code: data.code,
         name: data.name,
         description: data.description,
+        isPhysical: data.isPhysical,
       })}
     >
       <TextField name="code" label="Code" placeholder="e.g. weight" />
       <TextField name="name" label="Name" placeholder="e.g. Weight" />
       <TextArea name="description" label="Description" placeholder="Optional description" />
+      <Switch name="isPhysical" label="Physical measure" description="One base unit, e.g. kg for weight" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

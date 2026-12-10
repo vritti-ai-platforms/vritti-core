@@ -323,6 +323,7 @@ export const InventoryItemPickerModeValues = {
   PLAIN: 'plain',
   AT_SITE: 'atSite',
   FOR_SUPPLIER: 'forSupplier',
+  QUOTATION: 'quotation',
 } as const;
 
 // The status context filter both stock tables share: the server widens a shortfall to every worse one, so Below Reorder

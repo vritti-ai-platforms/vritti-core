@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."purchase_order_items" ADD COLUMN "is_estimated_price" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_po_enrollments" ADD COLUMN "estimated_price_tolerance_pct" numeric(5,2);--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_po_enrollments" ADD CONSTRAINT "supplier_po_enrollments_estimated_tolerance_chk" CHECK ("estimated_price_tolerance_pct" IS NULL OR "estimated_price_tolerance_pct" >= 0);

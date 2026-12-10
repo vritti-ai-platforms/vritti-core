@@ -475,6 +475,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_PURCHASE_ORDERS_KEY,
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
+    PO_SUPPLIERS_KEY,
     PICKERS.inventoryItems,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
@@ -767,6 +768,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.sitePurchasingSettings]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
+    PO_SUPPLIERS_KEY,
+    SITE_INVENTORY_ITEMS_KEY,
     PICKERS.inventoryItems,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
@@ -874,6 +877,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.supplierQuotationItems]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
   [Tables.supplierQuotations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
   [Tables.supplierSiteItems]: [
+    PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,
     LE_PURCHASE_ORDERS_KEY,
     ORG_SUPPLIERS_KEY,

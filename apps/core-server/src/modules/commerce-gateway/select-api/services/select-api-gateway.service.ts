@@ -103,14 +103,18 @@ export class SelectApiGatewayService {
   }
 
   // Returns inventory item options for select dropdowns; with a site named, only those it carries, each with its stock
-  // and levels there, only those it does not carry yet, or each one's free stock there
+  // and levels there, only those it does not carry yet, or each one's free stock there; in quotation mode those a
+  // quotation can take another line for
   async selectInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     workspace: SiteWorkspace,
   ): Promise<SelectQueryResult> {
-    if (query.mode !== InventoryItemSelectModeValues.PLAIN) {
+    if (
+      query.mode === InventoryItemSelectModeValues.AT_SITE ||
+      query.mode === InventoryItemSelectModeValues.FOR_SUPPLIER
+    ) {
       await this.assertSiteInWorkspace(query.atSiteId, workspace, 'atSiteId');
-    } else {
+    } else if (query.mode === InventoryItemSelectModeValues.PLAIN) {
       if (query.notAtSiteId) {
         await this.assertSiteInWorkspace(query.notAtSiteId, workspace, 'notAtSiteId');
       }

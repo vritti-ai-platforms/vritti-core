@@ -20,4 +20,14 @@ export class SupplierSourceListRowResponseDto extends SupplierSiteItemResponseDt
     type: Number,
   })
   minOrderQuantity: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether the site buys the item only from its source list; null when the site does not carry the item',
+    nullable: true,
+    type: Boolean,
+  })
+  supplierItemsRequired: boolean | null;
+
+  @ApiProperty({ description: 'Whether the site buys every item only from its source list' })
+  siteSupplierItemsRequired: boolean;
 }

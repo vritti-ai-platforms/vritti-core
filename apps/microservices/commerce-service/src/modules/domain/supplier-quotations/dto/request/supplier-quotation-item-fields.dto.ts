@@ -1,6 +1,6 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class SupplierQuotationItemFieldsDto {
   @Trim()
@@ -12,14 +12,9 @@ export class SupplierQuotationItemFieldsDto {
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
 
-  // MRP printed on the pack in the line's unit; recorded on the item's MRPs when it is new
   @IsOptional()
   @IsCurrency()
   mrp?: CurrencyAmountDto | null;
-
-  @IsOptional()
-  @IsUUID('7')
-  mrpId?: string | null;
 
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })

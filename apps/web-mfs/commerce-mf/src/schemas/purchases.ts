@@ -676,6 +676,31 @@ export interface PurchaseSettingsRow extends PurchaseSettings {
 export type UpdatePurchaseSettingsPayload = Pick<PurchaseSettings, 'siteId'> &
   Partial<Pick<PurchaseSettings, 'supplierItemsRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>>;
 
+export interface ItemSiteSourcingRow {
+  id: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomSymbol: string;
+  siteId: string;
+  siteName: string;
+  siteCode: string;
+  status: SiteItemStatus;
+  supplierItemsRequired: boolean;
+  siteSupplierItemsRequired: boolean;
+  sourceCount: number;
+  purchasingGroupId: string;
+  purchasingGroupName: string | null;
+  purchasingGroupCode: string | null;
+}
+
+export type ItemSiteSourcingTableResponse = TableResponse<ItemSiteSourcingRow>;
+
+export interface SetItemSiteSupplierItemsRequiredVars {
+  inventoryItemId: string;
+  siteId: string;
+  required: boolean;
+}
+
 export const quarantineLocationSchema = z.object({ quarantineLocationId: z.uuid().optional() });
 export type QuarantineLocationFormData = z.infer<typeof quarantineLocationSchema>;
 

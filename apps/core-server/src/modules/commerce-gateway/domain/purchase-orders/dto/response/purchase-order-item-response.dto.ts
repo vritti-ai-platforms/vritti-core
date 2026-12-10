@@ -112,6 +112,9 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price in the PO currency' })
   unitPrice: CurrencyAmountDto;
 
+  @ApiProperty({ description: 'Whether the unit price is an estimate the invoice replaces' })
+  isEstimatedPrice: boolean;
+
   @ApiProperty({ type: CurrencyAmountDto, description: "Line total spread over the item's primary unit" })
   primaryUomUnitPrice: CurrencyAmountDto;
 

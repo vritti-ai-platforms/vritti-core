@@ -33,6 +33,14 @@ export class PriceTimelineResponseDto {
   windows: PriceWindowResponseDto[];
 }
 
+export class SitePriceLineResponseDto extends PriceTimelineResponseDto {
+  @ApiProperty({ description: 'Site ID', format: 'uuid' })
+  siteId: string;
+
+  @ApiProperty({ description: 'Site name', example: 'Hyderabad Store' })
+  siteName: string;
+}
+
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
 export class SupplierItemPriceHistoryResponseDto {
   @ApiPropertyOptional({
@@ -41,10 +49,10 @@ export class SupplierItemPriceHistoryResponseDto {
   })
   currency: string | null;
 
-  @ApiPropertyOptional({
-    type: PriceTimelineResponseDto,
-    description: "The purchasing organization's prices in the period; null when it has none",
-    nullable: true,
+  @ApiProperty({
+    type: [SitePriceLineResponseDto],
+    description:
+      "A line per charted site, by name, with what it pays: its own prices and the purchasing organization's for every site on the days its own leave uncovered; the context's sites (at most 8), else every site of the purchasing organization. A site without a price in the period has no line.",
   })
-  timeline: PriceTimelineResponseDto | null;
+  lines: SitePriceLineResponseDto[];
 }

@@ -1,5 +1,6 @@
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
@@ -111,6 +112,7 @@ import {
   ApiGetItemDocumentsTable,
   ApiGetItemListTable,
   ApiGetItemQuotesTable,
+  ApiGetItemSourcingTable,
   ApiGetItemsTable,
   ApiGetQuotationsTable,
   ApiGetTable,
@@ -441,6 +443,15 @@ export class PoPurchasesGatewayController {
   getItemListTable(@UserId() userId: string, @OrgId() orgId: string): Promise<PurchaseItemListTableResponseDto> {
     this.logger.log('GET /commerce-api/po/purchases/items/table');
     return this.service.findItemListTable(userId, orgId);
+  }
+
+  // Returns one page of the items the purchasing organization's sites carry, each with how its site sources it
+  @Get('settings/items/table')
+  @RequirePermission(PO_PURCHASES.settings.view)
+  @ApiGetItemSourcingTable()
+  getItemSourcingTable(@UserId() userId: string, @OrgId() orgId: string): Promise<ItemSiteSourcingTableResponseDto> {
+    this.logger.log('GET /commerce-api/po/purchases/settings/items/table');
+    return this.service.findItemSourcingTable(userId, orgId);
   }
 
   // Returns one page of a purchase's items with how far each has got

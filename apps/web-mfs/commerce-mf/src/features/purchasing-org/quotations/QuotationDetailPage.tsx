@@ -7,6 +7,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { FileText, Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { QuotationProblemLineCount } from '@/components/quotations/QuotationLineProblemBadges';
 import { QuotationStatusBadge } from '@/components/quotations/QuotationStatusBadge';
 import { useDeleteQuotation, useQuotation, useQuotationCounts } from '@/hooks/purchasing-org/quotations';
 import { EditQuotationForm } from './forms/EditQuotationForm';
@@ -27,7 +28,12 @@ export const QuotationDetailPage = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={quotation.quotationNumber}
-        titleSlot={<QuotationStatusBadge status={quotation.status} />}
+        titleSlot={
+          <div className="flex items-center gap-2">
+            <QuotationStatusBadge status={quotation.status} />
+            <QuotationProblemLineCount count={quotation.problemLineCount} />
+          </div>
+        }
         description={quotation.supplierName}
         actions={
           <Button
@@ -61,6 +67,8 @@ export const QuotationDetailPage = () => {
           {
             value: 'posting',
             label: 'Posting',
+            count: quotation.postedAt ? counts?.postingChangeCount : undefined,
+            countLoading: countsLoading,
             permission: PO_QUOTATIONS.view,
             content: <QuotationPostingTab quotation={quotation} />,
           },

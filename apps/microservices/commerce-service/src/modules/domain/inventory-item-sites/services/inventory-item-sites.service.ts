@@ -1,13 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
-import type { TableFilters } from '@vritti/api-sdk/data-table';
-import { not } from '@vritti/api-sdk/drizzle-orm';
+import type { TableFilters, TableState } from '@vritti/api-sdk/data-table';
+import { and, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type InventoryItemSite,
+  inventoryItemSites,
+  inventoryItems,
   notAtSiteMatches,
   type PurchasingGroup,
   ReplenishmentMethodValues,
@@ -15,6 +17,7 @@ import {
   siteStockStatusMatchesSql,
   stockStatusCondition,
 } from '@/db/schema';
+import { ItemSiteSourcingRowDto } from '../dto/entity/item-site-sourcing-row.dto';
 import type { ItemStockBySiteDto, SiteItemStockDto } from '../dto/entity/item-site-stock.dto';
 import type { BlockSiteItemDto } from '../dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '../dto/request/bulk-block-site-items.dto';
@@ -46,6 +49,13 @@ export class InventoryItemSitesDomainService {
       },
       type: 'string',
     },
+  };
+
+  private static readonly SOURCING_FIELD_MAP: FieldMap = {
+    siteId: { column: inventoryItemSites.siteId, type: 'string' },
+    inventoryItemName: { column: inventoryItems.name, type: 'string' },
+    supplierItemsRequired: { column: inventoryItemSites.supplierItemsRequired, type: 'boolean' },
+    purchasingGroupId: { column: inventoryItemSites.purchasingGroupId, type: 'string' },
   };
 
   constructor(private readonly repository: InventoryItemSitesDomainRepository) {}
@@ -191,18 +201,18 @@ export class InventoryItemSitesDomainService {
     };
   }
 
-  // Makes buying the item at the site need the supplier's item set up there, or lets the site's own rule decide
+  // Makes the site buy the item only from its source list, or lets the site's own rule decide
   async setSupplierItemsRequired(dto: SetSupplierItemsRequiredDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findAtSiteOrThrow(dto.inventoryItemId, dto.siteId);
     await this.repository.update(existing.id, { supplierItemsRequired: dto.required });
     this.logger.log(
-      `Set supplier items ${dto.required ? 'required' : 'optional'} for item ${dto.inventoryItemId} at site ${existing.siteId}`,
+      `Set source list ${dto.required ? 'required' : 'optional'} for item ${dto.inventoryItemId} at site ${existing.siteId}`,
     );
     return {
       success: true,
       message: dto.required
-        ? 'The site buys the item only from suppliers that have it set up there.'
-        : "The site's own rule decides which suppliers it buys the item from.",
+        ? 'The site buys the item only from its source list.'
+        : "The site's own rule decides whether it buys the item only from its source list.",
     };
   }
 
@@ -262,6 +272,23 @@ export class InventoryItemSitesDomainService {
         .filter(Boolean)
         .join(' '),
     };
+  }
+
+  // Returns one page of the items the request's sites carry with how each site sources them; RLS narrows the rows to the
+  // request's sites
+  async findSourcingForTable(state: TableState): Promise<{ result: ItemSiteSourcingRowDto[]; count: number }> {
+    const fieldMap = InventoryItemSitesDomainService.SOURCING_FIELD_MAP;
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.repository.findSourcingForTable({
+      where: and(
+        FilterProcessor.buildWhere(state.filters, fieldMap),
+        FilterProcessor.buildSearch(state.search, fieldMap),
+      ),
+      orderBy: FilterProcessor.buildOrderBy(state.sort, fieldMap),
+      limit,
+      offset,
+    });
+    return { result: result.map(ItemSiteSourcingRowDto.from), count };
   }
 
   // Every site of the legal entity that carries the item, with the stock held there by location, valued in the legal

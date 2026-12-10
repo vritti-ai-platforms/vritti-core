@@ -34,6 +34,19 @@ export type InventoryItemMrpSelectorProps<TKeys extends string = never, TClearab
       TClearable,
       InventoryItemMrpSelectSort
     > & {
+      mode: typeof InventoryItemMrpPickerModeValues.QUOTATION;
+      quotationId: string;
+      inventoryItemId: string;
+      uomId: string;
+    })
+  | (SelectorProps<
+      InventoryItemMrpSelectFields,
+      TKeys,
+      InventoryItemMrpSelectSource,
+      typeof MRP_ADDITIONAL_KEYS,
+      TClearable,
+      InventoryItemMrpSelectSort
+    > & {
       mode: typeof InventoryItemMrpPickerModeValues.VARIANT;
       variantId: string;
       currencyCode?: CurrencyCode;
@@ -56,7 +69,8 @@ export const MRP_DEFAULTS: SelectorDefaults<
 };
 
 // An MRP picker: item mode lists an inventory item's printed MRPs (in one unit when given), variant mode the ones a
-// variant's bill of materials could be listed at, hiding those a catalog already lists it at
+// variant's bill of materials could be listed at, hiding those a catalog already lists it at; quotation mode an item's
+// MRPs in one unit and the quotation's currency that the quotation doesn't quote yet
 export function InventoryItemMrpSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: InventoryItemMrpSelectorProps<TKeys, TClearable>,
 ) {
@@ -81,6 +95,25 @@ export function InventoryItemMrpSelector<TKeys extends string = never, TClearabl
           ...(currencyCode ? { currencyCode } : {}),
           ...(catalogId ? { catalogId } : {}),
         }}
+      />
+    );
+  }
+  if (props.mode === InventoryItemMrpPickerModeValues.QUOTATION) {
+    const { mode, quotationId, inventoryItemId, uomId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        InventoryItemMrpSelectFields,
+        SelectorKeys<TKeys, typeof MRP_ADDITIONAL_KEYS>,
+        InventoryItemMrpSelectSource,
+        TClearable,
+        InventoryItemMrpSelectSort
+      >
+        label="MRPs"
+        placeholder="Any batch"
+        {...selectorProps(MRP_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/inventory-item-mrps"
+        params={{ mode, quotationId, inventoryItemId, uomId }}
       />
     );
   }

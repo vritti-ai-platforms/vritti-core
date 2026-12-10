@@ -6,7 +6,15 @@ export interface PurchaseOrderEmailItem {
   mrp: CurrencyAmountDto | null;
   uomQty: number;
   unitPrice: CurrencyAmountDto | null;
+  isEstimatedPrice: boolean;
   totalPrice: CurrencyAmountDto | null;
+}
+
+export const ESTIMATED_PRICE_NOTE = '* Estimated price — invoice at the actual price.';
+
+// Formats a line's unit price, starred when it is an estimate
+export function formatUnitPrice(item: PurchaseOrderEmailItem): string {
+  return `${formatAmount(item.unitPrice)}${item.isEstimatedPrice ? ' *' : ''}`;
 }
 
 export interface PurchaseOrderEmailData {
@@ -67,7 +75,7 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${index + 1}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${itemName}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right;">${item.uomQty}</td>
-          <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right;">${formatAmount(item.unitPrice)}</td>
+          <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right;">${formatUnitPrice(item)}</td>
           <td style="padding: 8px; border: 1px solid #e5e7eb; text-align: right;">${formatAmount(item.totalPrice)}</td>
         </tr>
       `;
@@ -117,6 +125,7 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
         </thead>
         <tbody>${lineItems}</tbody>
       </table>
+      ${po.items.some((item) => item.isEstimatedPrice) ? `<p style="margin: 0 0 16px; font-size: 12px; color: #6b7280;">${ESTIMATED_PRICE_NOTE}</p>` : ''}
 
       <p style="margin: 0;"><strong>Total Amount:</strong> ${totalAmountDisplay}</p>
     </div>
@@ -130,7 +139,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
   const itemLines = po.items
     .map((item, index) => {
       const itemName = `${item.inventoryItemName ?? item.inventoryItemId}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`;
-      return `${index + 1}. ${itemName} | Qty: ${item.uomQty} | Unit: ${formatAmount(item.unitPrice)} | Total: ${formatAmount(item.totalPrice)}`;
+      return `${index + 1}. ${itemName} | Qty: ${item.uomQty} | Unit: ${formatUnitPrice(item)} | Total: ${formatAmount(item.totalPrice)}`;
     })
     .join('\n');
 
@@ -145,6 +154,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
     '',
     'Line Items:',
     itemLines || '-',
+    ...(po.items.some((item) => item.isEstimatedPrice) ? [ESTIMATED_PRICE_NOTE] : []),
     '',
     `Total Amount: ${totalAmountDisplay}`,
   ].join('\n');

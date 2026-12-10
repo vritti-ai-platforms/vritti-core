@@ -1,5 +1,34 @@
 import { IsCode } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { MAX_UOM_QTY } from '@/db/schema';
+
+export class UomToBaseConversionDto {
+  @IsUUID('7')
+  uomId: string;
+
+  @IsInt()
+  @IsPositive()
+  @Max(MAX_UOM_QTY)
+  uomQty: number;
+
+  @IsInt()
+  @IsPositive()
+  @Max(MAX_UOM_QTY)
+  baseUomQty: number;
+}
 
 export class UpdateUomDimensionDto {
   @IsUUID('7')
@@ -21,4 +50,18 @@ export class UpdateUomDimensionDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isPhysical?: boolean;
+
+  @IsOptional()
+  @IsUUID('7')
+  baseUnitId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => UomToBaseConversionDto)
+  conversions?: UomToBaseConversionDto[];
 }

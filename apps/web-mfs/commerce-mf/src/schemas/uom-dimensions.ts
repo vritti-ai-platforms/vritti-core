@@ -1,4 +1,4 @@
-import { z, zodCodeField, zodResolver } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField, zodNumericField, zodResolver } from '@vritti/quantum-ui/zod';
 import type { Resolver } from 'react-hook-form';
 
 export interface UomDimensionCountData {
@@ -10,32 +10,83 @@ export interface UomDimensionData {
   code: string;
   name: string;
   description: string | null;
+  isPhysical: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-const _createUomDimensionSchema = z.object({
+export interface UomDimensionBaseUnit {
+  id: string;
+  name: string;
+  symbol: string;
+}
+
+export interface UomDimensionDetailData extends UomDimensionData {
+  baseUnits: UomDimensionBaseUnit[];
+}
+
+const dimensionFields = {
   code: zodCodeField({ max: 50 }),
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().optional(),
-});
+  isPhysical: z.boolean(),
+};
 
-const _updateUomDimensionSchema = _createUomDimensionSchema.partial();
+const _createUomDimensionSchema = z.object(dimensionFields);
 
 export const createUomDimensionSchema = _createUomDimensionSchema;
-export const updateUomDimensionSchema = _updateUomDimensionSchema;
 
 export type CreateUomDimensionData = z.infer<typeof _createUomDimensionSchema>;
-export type UpdateUomDimensionData = z.infer<typeof _updateUomDimensionSchema>;
 export type CreateUomDimensionFormData = CreateUomDimensionData;
-export type UpdateUomDimensionFormData = UpdateUomDimensionData;
 
 export const createUomDimensionResolver = zodResolver(
   _createUomDimensionSchema,
 ) as unknown as Resolver<CreateUomDimensionFormData>;
 
-export const updateUomDimensionResolver = zodResolver(
-  _updateUomDimensionSchema,
-) as unknown as Resolver<UpdateUomDimensionFormData>;
+const unitCount = zodNumericField({ positive: true, integer: true }).optional();
+
+// Builds the dimension edit schema, needing a base and sizes when several base units join on marking it physical
+export function buildUpdateUomDimensionSchema(options: { baseUnitIds: string[]; wasPhysical: boolean }) {
+  return z
+    .object({
+      ...dimensionFields,
+      baseUnitId: z.uuid().optional(),
+      conversions: z.record(z.string(), z.object({ uomQty: unitCount, baseUomQty: unitCount })).optional(),
+    })
+    .superRefine((data, ctx) => {
+      if (!data.isPhysical || options.wasPhysical || options.baseUnitIds.length <= 1) return;
+      if (!data.baseUnitId) {
+        ctx.addIssue({ code: 'custom', path: ['baseUnitId'], message: 'Pick the base unit' });
+        return;
+      }
+      for (const uomId of options.baseUnitIds) {
+        if (uomId === data.baseUnitId) continue;
+        const size = data.conversions?.[uomId];
+        if (!size?.uomQty) {
+          ctx.addIssue({ code: 'custom', path: ['conversions', uomId, 'uomQty'], message: 'Required' });
+        }
+        if (!size?.baseUomQty) {
+          ctx.addIssue({ code: 'custom', path: ['conversions', uomId, 'baseUomQty'], message: 'Required' });
+        }
+      }
+    });
+}
+
+export type UpdateUomDimensionFormData = z.infer<ReturnType<typeof buildUpdateUomDimensionSchema>>;
+
+export interface UomToBaseConversion {
+  uomId: string;
+  uomQty: number;
+  baseUomQty: number;
+}
+
+export interface UpdateUomDimensionData {
+  code?: string;
+  name?: string;
+  description?: string;
+  isPhysical?: boolean;
+  baseUnitId?: string;
+  conversions?: UomToBaseConversion[];
+}

@@ -1,6 +1,7 @@
 import { purchasingOrgWorkspaceOf } from '@domain/supplier-item-prices/price-workspace';
 import type { SupplierQuotationDto } from '@domain/supplier-quotations/dto/entity/supplier-quotation.dto';
 import type { SupplierQuotationCountsDto } from '@domain/supplier-quotations/dto/entity/supplier-quotation-counts.dto';
+import type { SupplierQuotationPostingChangeDto } from '@domain/supplier-quotations/dto/entity/supplier-quotation-posting-change.dto';
 import { AddSupplierQuotationItemDto } from '@domain/supplier-quotations/dto/request/add-supplier-quotation-item.dto';
 import { CreateSupplierQuotationDto } from '@domain/supplier-quotations/dto/request/create-supplier-quotation.dto';
 import { PostSupplierQuotationDto } from '@domain/supplier-quotations/dto/request/post-supplier-quotation.dto';
@@ -14,6 +15,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { type NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { PoQuotationDetailDto } from './dto/entity/po-quotation-detail.dto';
+import type { QuotationPostingOptionsDto } from './dto/entity/quotation-posting-options.dto';
 import { PoQuotationsService } from './services/po-quotations.service';
 
 @Controller()
@@ -53,11 +55,16 @@ export class PoQuotationsController {
     return this.service.updateItem(dto);
   }
 
-  // Posts the quotation as the purchasing organization's prices for all its sites
+  // Posts the quotation as the purchasing organization's prices for the chosen sites, or for every site
   @MessagePattern({ cmd: 'po.quotations.post' })
   post(@Payload() dto: PostSupplierQuotationDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
-    this.logger.log(`po.quotations.post — quotationId: ${dto.quotationId}`);
-    return this.service.post(dto.quotationId, headers.userId || null);
+    this.logger.log(`po.quotations.post — quotationId: ${dto.quotationId}, sites: ${dto.siteIds?.length ?? 0}`);
+    return this.service.post(
+      dto.quotationId,
+      headers.userId || null,
+      dto.siteIds ?? [],
+      purchasingOrgWorkspaceOf(headers),
+    );
   }
 
   // Returns a quotation with its lines and the currencies its supplier is ordered from in
@@ -74,11 +81,31 @@ export class PoQuotationsController {
     return this.service.findForTable(state);
   }
 
-  // Counts a quotation's lines, one per tab of its page
+  // Returns one page of what a quotation's posting wrote, created or changed
+  @MessagePattern({ cmd: 'po.quotations.postingChanges.table' })
+  postingChangesTable(
+    @Payload() data: { quotationId: string } & TableState,
+  ): Promise<{ result: SupplierQuotationPostingChangeDto[]; count: number }> {
+    this.logger.log(`po.quotations.postingChanges.table — quotationId: ${data.quotationId}`);
+    const { quotationId, ...state } = data;
+    return this.service.findPostingChangesForTable(quotationId, state);
+  }
+
+  // Counts a quotation's lines and its posting's changes, one per tab of its page
   @MessagePattern({ cmd: 'po.quotations.findCounts' })
   findCounts(@Payload() data: { id: string }): Promise<SupplierQuotationCountsDto> {
     this.logger.log(`po.quotations.findCounts — id: ${data.id}`);
     return this.service.findCounts(data.id);
+  }
+
+  // Returns whether the quotation can be posted to every site and to each site of the purchasing organization
+  @MessagePattern({ cmd: 'po.quotations.findPostingOptions' })
+  findPostingOptions(
+    @Payload() data: { id: string },
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<QuotationPostingOptionsDto> {
+    this.logger.log(`po.quotations.findPostingOptions — id: ${data.id}`);
+    return this.service.findPostingOptions(data.id, purchasingOrgWorkspaceOf(headers));
   }
 
   // Deletes a quotation, removing its posting and prices first

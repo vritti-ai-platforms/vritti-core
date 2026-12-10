@@ -286,6 +286,7 @@ export class SupplierPoEnrollmentsDomainService {
       approvalThreshold: fields.approvalThreshold ? minor(fields.approvalThreshold, 'approvalThreshold') : null,
       qualityCheckEnabled: fields.qualityCheckEnabled,
       priceTolerancePct: fields.priceTolerancePct,
+      estimatedPriceTolerancePct: fields.estimatedPriceTolerancePct ?? null,
       qtyTolerancePct: fields.qtyTolerancePct,
       amountTolerance: minor(fields.amountTolerance, 'amountTolerance'),
       orderRelationshipId: fields.orderRelationshipId ?? null,

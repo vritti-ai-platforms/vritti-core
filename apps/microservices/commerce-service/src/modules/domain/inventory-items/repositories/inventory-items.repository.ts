@@ -1,7 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, exists, getColumns, gt, inArray, notExists, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type AnyPgColumn, alias, QueryBuilder, union } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  and,
+  eq,
+  exists,
+  getColumns,
+  gt,
+  inArray,
+  isNotNull,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
+import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
@@ -24,7 +36,9 @@ import {
   inventoryStockLevels,
   itemOnHandAtSite,
   itemOnOrderAtSite,
+  itemQuotable,
   itemStockAtSite,
+  itemUnits,
   locations,
   needsOrderingSql,
   type PurchasingGroupNames,
@@ -33,6 +47,7 @@ import {
   purchaseOrderItems,
   purchasingGroupNamesSql,
   type ReplenishmentMethod,
+  rowIsReferenced,
   type SiteItemStatus,
   type SiteStockLocation,
   type SiteStockStatusSql,
@@ -54,6 +69,7 @@ import {
   stockTransfers,
   supplierItemPrices,
   supplierItems,
+  supplierSourceList,
   taxClasses,
   uom,
 } from '@/db/schema';
@@ -71,6 +87,7 @@ type TableRow = InventoryItem & InventoryItemNames;
 export type InventoryItemSelectFilters = {
   excludeOnSupplierId?: string;
   notAtSiteId?: string;
+  quotableOnQuotationId?: string;
   // Only the items of one of these types, e.g. the packaging an order goes out in
   types?: InventoryItemType[];
   // The site whose free stock of each item the picker may ask for
@@ -179,32 +196,6 @@ export type SiteStockTableRow = TableRow &
     canDelete: boolean;
   };
 
-// A UOM's family: the base unit it converts to, or itself when it is a base unit
-const uomFamily = (unit: { id: AnyPgColumn; baseUnitId: AnyPgColumn }) => sql`coalesce(${unit.baseUnitId}, ${unit.id})`;
-
-// The UOMs an inventory item can transact in: every UOM in its primary UOM's family, and every per-item conversion; by
-// default those of the item read alongside
-function allowedUomsOfItem(
-  item: { id: AnyPgColumn | string; uomId: AnyPgColumn | string } = {
-    id: inventoryItems.id,
-    uomId: inventoryItems.uomId,
-  },
-) {
-  const primaryUom = alias(uom, 'primary_uom');
-  const familyUom = alias(uom, 'family_uom');
-  return union(
-    new QueryBuilder()
-      .select({ uomId: familyUom.id })
-      .from(familyUom)
-      .innerJoin(primaryUom, eq(uomFamily(familyUom), uomFamily(primaryUom)))
-      .where(eq(primaryUom.id, item.uomId)),
-    new QueryBuilder()
-      .select({ uomId: inventoryItemUomConversions.uomId })
-      .from(inventoryItemUomConversions)
-      .where(eq(inventoryItemUomConversions.inventoryItemId, item.id)),
-  ).as('allowed_uoms');
-}
-
 // The symbol of the unit the inventory item read alongside is displayed in
 const displayUomSymbol = () =>
   sql<string>`(${new QueryBuilder().select({ symbol: uom.symbol }).from(uom).where(eq(uom.id, inventoryItems.displayUomId))})`;
@@ -291,23 +282,23 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
-  // The UOMs an item can transact in: its primary UOM's family and every per-item conversion
+  // Returns the units an item can use
   async findAllowedUomIds(inventoryItemId: string): Promise<string[]> {
-    const allowedUoms = allowedUomsOfItem();
+    const allowedUoms = itemUnits().as('allowed_uoms');
     const rows = await this.db
-      .select({ uomId: allowedUoms.uomId })
+      .selectDistinct({ uomId: allowedUoms.uomId })
       .from(inventoryItems)
       .crossJoinLateral(allowedUoms)
       .where(eq(inventoryItems.id, inventoryItemId));
     return rows.map((row) => row.uomId);
   }
 
-  // The UOMs each of the inventory items can transact in: its primary UOM's family and every per-item conversion
+  // Returns the units each of the items can use
   async findAllowedUomIdsForItems(inventoryItemIds: string[]): Promise<Map<string, string[]>> {
     if (inventoryItemIds.length === 0) return new Map();
-    const allowedUoms = allowedUomsOfItem();
+    const allowedUoms = itemUnits().as('allowed_uoms');
     const rows = await this.db
-      .select({ inventoryItemId: inventoryItems.id, uomId: allowedUoms.uomId })
+      .selectDistinct({ inventoryItemId: inventoryItems.id, uomId: allowedUoms.uomId })
       .from(inventoryItems)
       .crossJoinLateral(allowedUoms)
       .where(inArray(inventoryItems.id, inventoryItemIds));
@@ -316,11 +307,10 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return byItem;
   }
 
-  // The UOMs an inventory item can transact in once its primary UOM is the given one: that UOM's family and every
-  // per-item conversion
+  // Returns the units an item can use once its primary unit is the given one
   async findAllowedUomIdsFor(inventoryItemId: string, primaryUomId: string): Promise<string[]> {
-    const allowedUoms = allowedUomsOfItem({ id: inventoryItemId, uomId: primaryUomId });
-    const rows = await this.db.select({ uomId: allowedUoms.uomId }).from(allowedUoms);
+    const allowedUoms = itemUnits({ id: inventoryItemId, uomId: primaryUomId }).as('allowed_uoms');
+    const rows = await this.db.selectDistinct({ uomId: allowedUoms.uomId }).from(allowedUoms);
     return rows.map((row) => row.uomId);
   }
 
@@ -664,6 +654,34 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return referenced;
   }
 
+  // Returns whether anything holds figures counted in the item's stock unit: stock, documents, prices or site levels
+  async hasStockUnitFigures(id: string): Promise<boolean> {
+    const withoutFigures = [
+      inventoryItemUomConversions,
+      inventoryItemSites,
+      inventoryItemLocations,
+      supplierSourceList,
+    ];
+    const siteLevels = this.db
+      .select({ one: sql`1` })
+      .from(inventoryItemSites)
+      .where(
+        and(
+          eq(inventoryItemSites.inventoryItemId, id),
+          or(
+            isNotNull(inventoryItemSites.safetyStock),
+            isNotNull(inventoryItemSites.reorderPoint),
+            isNotNull(inventoryItemSites.maxStock),
+          ),
+        ),
+      );
+    const [row] = await this.db
+      .select({ held: sql<boolean>`${rowIsReferenced(inventoryItems, id, withoutFigures)} or ${exists(siteLevels)}` })
+      .from(inventoryItems)
+      .where(eq(inventoryItems.id, id));
+    return row?.held ?? false;
+  }
+
   // Counts non-cascading references for a specific inventory item
   async countReferences(id: string): Promise<{
     stockAdjustments: number;
@@ -743,9 +761,10 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // excludeOnSupplierId leaves out the items the supplier has in every unit they allow, notAtSiteId those the site
-  // carries
+  // carries, quotableOnQuotationId keeps those the quotation can take another line for
   private itemConditions(filters: InventoryItemSelectFilters): SQL[] {
     const conditions: SQL[] = [];
+    if (filters.quotableOnQuotationId) conditions.push(itemQuotable(filters.quotableOnQuotationId));
     if (filters.types?.length) conditions.push(inArray(inventoryItems.type, filters.types));
     if (filters.notAtSiteId) {
       const atSite = this.db
@@ -760,7 +779,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       conditions.push(notExists(atSite));
     }
     if (filters.excludeOnSupplierId) {
-      const allowedUoms = allowedUomsOfItem();
+      const allowedUoms = itemUnits().as('allowed_uoms');
       const onSupplier = new QueryBuilder()
         .select({ id: supplierItems.id })
         .from(supplierItems)

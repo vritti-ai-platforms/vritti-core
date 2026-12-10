@@ -4,6 +4,7 @@ import type {
   CreateUomDimensionData,
   UomDimensionCountData,
   UomDimensionData,
+  UomDimensionDetailData,
   UpdateUomDimensionData,
 } from '@/schemas/uom-dimensions';
 
@@ -17,8 +18,8 @@ export function listUomDimensions(search?: string): Promise<UomDimensionData[]> 
     .then((r) => r.data);
 }
 
-export function getUomDimension(id: string): Promise<UomDimensionData> {
-  return axios.get<UomDimensionData>(`commerce-api/org/uom/dimensions/${id}`).then((r) => r.data);
+export function getUomDimension(id: string): Promise<UomDimensionDetailData> {
+  return axios.get<UomDimensionDetailData>(`commerce-api/org/uom/dimensions/${id}`).then((r) => r.data);
 }
 
 export function createUomDimension(data: CreateUomDimensionData): Promise<CreateResponse<UomDimensionData>> {

@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."uom_dimensions" ADD COLUMN "is_physical" boolean DEFAULT false NOT NULL;

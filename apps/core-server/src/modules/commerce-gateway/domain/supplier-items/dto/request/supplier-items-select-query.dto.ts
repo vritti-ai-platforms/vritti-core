@@ -5,6 +5,7 @@ import { Equals, IsOptional, IsUUID } from 'class-validator';
 export const SupplierItemSelectModeValues = {
   PRICED: 'priced',
   PLAIN: 'plain',
+  QUOTATION: 'quotation',
 } as const;
 
 export class PricedSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
@@ -41,7 +42,21 @@ export class SupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
   supplierId: string;
 }
 
+export class QuotationSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierItemSelectModeValues.QUOTATION] })
+  @Equals(SupplierItemSelectModeValues.QUOTATION)
+  mode: typeof SupplierItemSelectModeValues.QUOTATION;
+
+  @ApiProperty({
+    description:
+      "The quotation lines are added to: lists its supplier's items and units it can take another line for — all while its purchasing organization may quote new MRPs, else those it doesn't yet quote with no MRP and every MRP the item has in that unit",
+  })
+  @IsUUID('7')
+  quotationId: string;
+}
+
 export const SUPPLIER_ITEM_SELECT_MODES = {
   [SupplierItemSelectModeValues.PRICED]: PricedSupplierItemsSelectQueryDto,
   [SupplierItemSelectModeValues.PLAIN]: SupplierItemsSelectQueryDto,
+  [SupplierItemSelectModeValues.QUOTATION]: QuotationSupplierItemsSelectQueryDto,
 } as const;

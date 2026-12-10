@@ -16,6 +16,7 @@ import {
   StockAdjustmentTypeValues,
   type UpdateChangeLineFormData,
 } from '@/schemas/stock-adjustments';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { UomSelector } from '@/selectors/uom';
 
 // Edit allows changing quantity + UOM; quant binding cannot change after creation.
@@ -74,6 +75,7 @@ export const EditChangeLineForm = ({
             <UomSelector
               name="uomId"
               label="Unit"
+              mode={UomPickerModeValues.ITEM_UNITS}
               inventoryItemId={inventoryItemId}
               onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
             />

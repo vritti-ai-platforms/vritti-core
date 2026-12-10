@@ -39,6 +39,7 @@ import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purch
 import { SelectController } from './select.controller';
 import { InventoryItemUnitsService } from './services/inventory-item-units.service';
 import { PurchasingPickersService } from './services/purchasing-pickers.service';
+import { UnitPickersService } from './services/unit-pickers.service';
 
 @Module({
   imports: [
@@ -81,6 +82,6 @@ import { PurchasingPickersService } from './services/purchasing-pickers.service'
     TaxJurisdictionsDomainModule,
   ],
   controllers: [SelectController],
-  providers: [PurchasingPickersService, InventoryItemUnitsService],
+  providers: [PurchasingPickersService, InventoryItemUnitsService, UnitPickersService],
 })
 export class SelectModule {}

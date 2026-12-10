@@ -158,6 +158,7 @@ export interface PurchaseOrderItemData {
   primaryUomSymbol: string;
   currencyCode: CurrencyCode;
   unitPrice: CurrencyValue;
+  isEstimatedPrice: boolean;
   primaryUomUnitPrice: CurrencyValue;
   totalPrice: CurrencyValue;
   sourceUnitPrice: CurrencyValue | null;
@@ -308,6 +309,7 @@ export interface AddPurchaseOrderItemPayload {
   mrp?: CurrencyValue;
   uomQty: number;
   unitPrice: CurrencyValue;
+  isEstimatedPrice: boolean;
   conversionRate?: number;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
@@ -320,6 +322,7 @@ export interface UpdatePurchaseOrderItemPayload extends PurchaseOrderItemRef {
   mrpId?: string | null;
   mrp?: CurrencyValue;
   unitPrice?: CurrencyValue;
+  isEstimatedPrice: boolean;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
   hasScheme: boolean;
@@ -429,6 +432,7 @@ export function buildAddPurchaseOrderItemSchema(orderDate: string) {
       mrp: zodCurrencyField({ positive: true }).optional(),
       uomQty: zodNumericField({ required: 'Quantity is required', positive: true }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required.' }),
+      isEstimatedPrice: z.boolean(),
       rateCurrency: zodCurrencyCode().optional(),
       conversionRate: zodNumericField({ positive: true, nonZero: true }).optional(),
       expectedDeliveryDate: z.string().nullish(),
@@ -465,6 +469,7 @@ export function buildUpdatePurchaseOrderItemSchema(options: { orderDate: string;
           : {}),
       }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required.' }),
+      isEstimatedPrice: z.boolean(),
       mrpId: z.uuid().nullish(),
       mrp: zodCurrencyField({ positive: true }).optional(),
       expectedDeliveryDate: expectedDeliveryField,

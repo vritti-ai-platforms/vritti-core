@@ -103,6 +103,18 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       siteId: string;
       supplierId: string;
       stockAtSiteId?: undefined;
+    })
+  | (SelectorProps<
+      InventoryItemUnitFields,
+      TKeys,
+      InventoryItemSelectSource,
+      typeof UNIT_KEYS,
+      TClearable,
+      InventoryItemSelectSort
+    > & {
+      mode: typeof InventoryItemPickerModeValues.QUOTATION;
+      quotationId: string;
+      stockAtSiteId?: undefined;
     });
 
 const PLAIN_DEFAULTS: SelectorDefaults<
@@ -164,7 +176,7 @@ const SUPPLIER_SITE_DEFAULTS: SelectorDefaults<
 // and levels there, narrowed by category and status — starting at the ones that need a purchase each time the picker
 // mounts, and never at no status at all — the ones it has blocked buying coming disabled; forSupplier does the same for
 // a supplier, marking the items it has set up at the site and leaving out those the site buys only from suppliers set up
-// for them
+// for them; quotation lists the items with their primary unit that a quotation can take another line for
 export function InventoryItemSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: InventoryItemSelectorProps<TKeys, TClearable>,
 ) {
@@ -223,6 +235,26 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         {...rest}
         optionsEndpoint="commerce-api/select-api/inventory-items"
         params={{ mode, atSiteId: siteId, ...(notOnPurchaseId ? { notOnPurchaseId } : {}) }}
+      />
+    );
+  }
+  if (props.mode === InventoryItemPickerModeValues.QUOTATION) {
+    const { mode, quotationId, stockAtSiteId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        InventoryItemUnitFields,
+        SelectorKeys<TKeys, typeof UNIT_KEYS>,
+        InventoryItemSelectSource,
+        TClearable,
+        InventoryItemSelectSort
+      >
+        label="Inventory Item"
+        placeholder="Select inventory item"
+        searchable
+        {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/inventory-items"
+        params={{ mode, quotationId }}
       />
     );
   }

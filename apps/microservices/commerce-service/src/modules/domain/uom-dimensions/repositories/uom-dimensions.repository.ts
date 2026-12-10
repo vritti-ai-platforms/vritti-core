@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { eq, ilike, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, ilike, isNull, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { inventoryItems, supplierItems, type UomDimension, uom, uomDimensions } from '@/db/schema';
+
+export type DimensionBaseUnitRow = { id: string; name: string; symbol: string };
 
 @Injectable()
 export class UomDimensionsDomainRepository extends PrimaryBaseRepository<typeof uomDimensions> {
@@ -19,6 +21,15 @@ export class UomDimensionsDomainRepository extends PrimaryBaseRepository<typeof 
       ? or(ilike(uomDimensions.name, `%${search}%`), ilike(uomDimensions.code, `%${search}%`))
       : undefined;
     return this.db.select().from(uomDimensions).where(where).orderBy(uomDimensions.name);
+  }
+
+  // Returns the dimension's base units by name
+  findBaseUnits(dimensionId: string): Promise<DimensionBaseUnitRow[]> {
+    return this.db
+      .select({ id: uom.id, name: uom.name, symbol: uom.symbol })
+      .from(uom)
+      .where(and(eq(uom.dimensionId, dimensionId), isNull(uom.baseUnitId)))
+      .orderBy(uom.name);
   }
 
   // Counts external entities (inventory items, supplier items) that reference any UOM in this dimension.

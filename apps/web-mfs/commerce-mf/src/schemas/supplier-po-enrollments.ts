@@ -58,6 +58,7 @@ export interface SupplierPoEnrollment {
   approvalThreshold: CurrencyValue;
   qualityCheckEnabled: boolean;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
   orderRelationshipId: string | null;
@@ -93,6 +94,7 @@ export interface BuyingTermsPayload {
   approvalThreshold: CurrencyValue | null;
   qualityCheckEnabled: boolean;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
   orderRelationshipId: string | null;
@@ -173,6 +175,7 @@ const buyingTermsFields = {
   approvalThreshold: zodCurrencyField({ optional: true }),
   qualityCheckEnabled: z.boolean(),
   priceTolerancePct: tolerancePctField('Price'),
+  estimatedPriceTolerancePct: zodNumericField({ nullable: true, min: 0, minMessage: 'Cannot be negative' }),
   qtyTolerancePct: tolerancePctField('Quantity'),
   amountTolerance: z
     .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
@@ -245,6 +248,7 @@ export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayl
     approvalThreshold: data.approvalEnabled ? inCurrency(data.approvalThreshold) : null,
     qualityCheckEnabled: data.qualityCheckEnabled,
     priceTolerancePct: data.priceTolerancePct,
+    estimatedPriceTolerancePct: data.estimatedPriceTolerancePct,
     qtyTolerancePct: data.qtyTolerancePct,
     amountTolerance: { currency: data.currencyCode, value: data.amountTolerance.value },
     orderRelationshipId: data.orderRelationshipId ?? null,
@@ -269,6 +273,7 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
     approvalThreshold: new Decimal(terms.approvalThreshold.value).isZero() ? undefined : terms.approvalThreshold,
     qualityCheckEnabled: terms.qualityCheckEnabled,
     priceTolerancePct: terms.priceTolerancePct,
+    estimatedPriceTolerancePct: terms.estimatedPriceTolerancePct,
     qtyTolerancePct: terms.qtyTolerancePct,
     amountTolerance: terms.amountTolerance,
     orderRelationshipId: terms.orderRelationshipId ?? undefined,

@@ -25,6 +25,7 @@ import {
   type SupplierQuotation,
   type SupplierQuotationItem,
   supplierQuotationItems,
+  supplierQuotationPostingChanges,
   supplierQuotations,
   suppliers,
   uom,
@@ -32,13 +33,16 @@ import {
 
 export type SupplierQuotationRow = SupplierQuotation & { supplierName: string; purchaseNumber: string | null };
 
-export type SupplierQuotationCounts = { itemCount: number };
+export type SupplierQuotationCounts = {
+  itemCount: number;
+  postingChangeCount: number;
+};
 
 export type SupplierQuotationItemRow = SupplierQuotationItem & {
   inventoryItemName: string;
   uomSymbol: string;
   currencyCode: string;
-  mrpAmount: bigint | null;
+  matchingMrpId: string | null;
 };
 
 export type PurchaseQuotationRow = {
@@ -397,7 +401,8 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     return this.model.findFirst({ where: { supplierId, quotationNumber } }) as Promise<SupplierQuotation | undefined>;
   }
 
-  // Returns a quotation's lines with the item's name, the unit's symbol, the supplier's currency and the MRP amount
+  // Returns a quotation's lines with the item's name, the unit's symbol, the supplier's currency and the item's recorded
+  // MRP equal to the quoted one, when it has one
   async findItems(quotationId: string): Promise<SupplierQuotationItemRow[]> {
     const rows = await this.db
       .select({
@@ -405,13 +410,21 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
         currencyCode: supplierQuotations.currencyCode,
-        mrpAmount: inventoryItemMrps.amount,
+        matchingMrpId: inventoryItemMrps.id,
       })
       .from(supplierQuotationItems)
       .innerJoin(supplierQuotations, eq(supplierQuotations.id, supplierQuotationItems.quotationId))
       .innerJoin(inventoryItems, eq(inventoryItems.id, supplierQuotationItems.inventoryItemId))
       .innerJoin(uom, eq(uom.id, supplierQuotationItems.uomId))
-      .leftJoin(inventoryItemMrps, eq(inventoryItemMrps.id, supplierQuotationItems.mrpId))
+      .leftJoin(
+        inventoryItemMrps,
+        and(
+          eq(inventoryItemMrps.inventoryItemId, supplierQuotationItems.inventoryItemId),
+          eq(inventoryItemMrps.uomId, supplierQuotationItems.uomId),
+          eq(inventoryItemMrps.currencyCode, supplierQuotations.currencyCode),
+          eq(inventoryItemMrps.amount, supplierQuotationItems.mrp),
+        ),
+      )
       .where(eq(supplierQuotationItems.quotationId, quotationId))
       .orderBy(asc(inventoryItems.name));
     return rows as SupplierQuotationItemRow[];
@@ -430,7 +443,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     quotationId: string,
     inventoryItemId: string,
     uomId: string,
-    mrpId: string | null,
+    mrp: bigint | null,
   ): Promise<SupplierQuotationItem | undefined> {
     const [row] = await this.db
       .select()
@@ -440,7 +453,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
           eq(supplierQuotationItems.quotationId, quotationId),
           eq(supplierQuotationItems.inventoryItemId, inventoryItemId),
           eq(supplierQuotationItems.uomId, uomId),
-          mrpId ? eq(supplierQuotationItems.mrpId, mrpId) : isNull(supplierQuotationItems.mrpId),
+          mrp === null ? isNull(supplierQuotationItems.mrp) : eq(supplierQuotationItems.mrp, mrp),
         ),
       )
       .limit(1);
@@ -472,6 +485,10 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   private counts() {
     return {
       itemCount: this.db.$count(supplierQuotationItems, eq(supplierQuotationItems.quotationId, supplierQuotations.id)),
+      postingChangeCount: this.db.$count(
+        supplierQuotationPostingChanges,
+        eq(supplierQuotationPostingChanges.quotationId, supplierQuotations.id),
+      ),
     };
   }
 }

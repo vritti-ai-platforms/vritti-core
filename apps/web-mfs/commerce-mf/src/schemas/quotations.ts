@@ -48,6 +48,17 @@ export const updateQuotationSchema = z
 
 export type UpdateQuotationFormData = z.infer<typeof updateQuotationSchema>;
 
+// Builds the post form's schema, needing chosen sites while the prices can't be posted for every site
+export function buildPostQuotationSchema(options: { everySiteBlockedBy: string | null }) {
+  return z.object({ siteIds: z.array(z.uuid()).optional() }).superRefine((data, ctx) => {
+    if (options.everySiteBlockedBy && !data.siteIds?.length) {
+      ctx.addIssue({ code: 'custom', path: ['siteIds'], message: options.everySiteBlockedBy });
+    }
+  });
+}
+
+export type PostQuotationFormData = z.infer<ReturnType<typeof buildPostQuotationSchema>>;
+
 const quotationItemFields = {
   supplierItemCode: z.string().max(100, 'Code must be at most 100 characters'),
   mrp: zodCurrencyField({ optional: true, positive: true }).optional(),
@@ -115,6 +126,71 @@ export interface QuotationItemData {
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  problems: QuotationLineProblem[];
+}
+
+export const QuotationLineProblemCodeValues = {
+  UNIT_NOT_USABLE: 'UNIT_NOT_USABLE',
+  SUPPLIER_ITEM_NOT_ALLOWED: 'SUPPLIER_ITEM_NOT_ALLOWED',
+  MRP_NOT_RECORDED: 'MRP_NOT_RECORDED',
+  PRICE_STARTS_SAME_DAY_EVERY_SITE: 'PRICE_STARTS_SAME_DAY_EVERY_SITE',
+  PRICE_STARTS_SAME_DAY_AT_SITES: 'PRICE_STARTS_SAME_DAY_AT_SITES',
+} as const;
+
+export type QuotationLineProblemCode =
+  (typeof QuotationLineProblemCodeValues)[keyof typeof QuotationLineProblemCodeValues];
+
+export const QUOTATION_LINE_PROBLEM_LABELS: Record<QuotationLineProblemCode, string> = {
+  UNIT_NOT_USABLE: 'Unit not usable',
+  SUPPLIER_ITEM_NOT_ALLOWED: 'No supplier item',
+  MRP_NOT_RECORDED: 'MRP not recorded',
+  PRICE_STARTS_SAME_DAY_EVERY_SITE: 'Price starts same day',
+  PRICE_STARTS_SAME_DAY_AT_SITES: 'Price starts same day at sites',
+};
+
+export const QUOTATION_LINE_PROBLEMS_BLOCKING_EVERY_POSTING: QuotationLineProblemCode[] = [
+  QuotationLineProblemCodeValues.UNIT_NOT_USABLE,
+  QuotationLineProblemCodeValues.SUPPLIER_ITEM_NOT_ALLOWED,
+  QuotationLineProblemCodeValues.MRP_NOT_RECORDED,
+];
+
+export interface QuotationLineProblemSite {
+  siteId: string;
+  siteName: string;
+}
+
+export interface QuotationLineProblem {
+  code: QuotationLineProblemCode;
+  message: string;
+  sites: QuotationLineProblemSite[];
+}
+
+export interface QuotationPostingProblem {
+  lineId: string;
+  inventoryItemName: string;
+  uomSymbol: string;
+  code: QuotationLineProblemCode;
+  message: string;
+}
+
+export interface QuotationPostingTarget {
+  canPost: boolean;
+  problems: QuotationPostingProblem[];
+}
+
+export interface QuotationPostingSite extends QuotationPostingTarget {
+  siteId: string;
+  siteName: string;
+}
+
+export interface QuotationPostingOptions {
+  everySite: QuotationPostingTarget;
+  sites: QuotationPostingSite[];
+}
+
+export interface QuotationPostedSite {
+  siteId: string;
+  siteName: string;
 }
 
 export interface QuotationDetail extends QuotationData {
@@ -122,11 +198,49 @@ export interface QuotationDetail extends QuotationData {
   orderCurrencyCodes: CurrencyCode[];
   canAddSupplierItems: boolean;
   canAddItemMrps: boolean;
+  postedSites: QuotationPostedSite[];
+  problemLineCount: number;
 }
 
 export interface QuotationCounts {
   itemCount: number;
+  postingChangeCount: number;
 }
+
+export const QuotationPostingChangeKindValues = {
+  PRICE_SET: 'PRICE_SET',
+  SUPPLIER_ITEM_CREATED: 'SUPPLIER_ITEM_CREATED',
+  SUPPLIER_ITEM_CODE_SET: 'SUPPLIER_ITEM_CODE_SET',
+  MRP_CREATED: 'MRP_CREATED',
+} as const;
+
+export type QuotationPostingChangeKind =
+  (typeof QuotationPostingChangeKindValues)[keyof typeof QuotationPostingChangeKindValues];
+
+export const QUOTATION_POSTING_CHANGE_LABELS: Record<QuotationPostingChangeKind, string> = {
+  PRICE_SET: 'Price',
+  SUPPLIER_ITEM_CREATED: 'Item added',
+  SUPPLIER_ITEM_CODE_SET: 'Code changed',
+  MRP_CREATED: 'MRP recorded',
+};
+
+export type QuotationPostingChange = QuotationPostingChangeFields &
+  ({ siteId: null; siteName: null } | { siteId: string; siteName: string });
+
+interface QuotationPostingChangeFields {
+  id: string;
+  kind: QuotationPostingChangeKind;
+  inventoryItemName: string;
+  uomSymbol: string;
+  mrp: CurrencyValue | null;
+  previousSupplierItemCode: string | null;
+  supplierItemCode: string | null;
+  previousPrice: CurrencyValue | null;
+  price: CurrencyValue | null;
+  priceChangePercent: number | null;
+}
+
+export type QuotationPostingChangesTableResponse = TableResponse<QuotationPostingChange>;
 
 export type QuotationsTableResponse = TableResponse<QuotationData>;
 
@@ -153,7 +267,6 @@ export interface QuotationItemPayload {
   supplierItemCode?: string | null;
   unitPrice: CurrencyValue;
   mrp?: CurrencyValue | null;
-  mrpId?: string | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
 }

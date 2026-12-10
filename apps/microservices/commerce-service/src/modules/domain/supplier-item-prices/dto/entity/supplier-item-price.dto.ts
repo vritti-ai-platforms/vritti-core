@@ -1,6 +1,17 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
 
+export const PriceValidityValues = {
+  IN_FORCE: 'IN_FORCE',
+  SCHEDULED: 'SCHEDULED',
+  ENDED: 'ENDED',
+} as const;
+
+export const PriceAppliesToValues = {
+  EVERY_SITE: 'EVERY_SITE',
+  ONE_SITE: 'ONE_SITE',
+} as const;
+
 export class SupplierItemPriceDto {
   id: string;
   supplierItemId: string;

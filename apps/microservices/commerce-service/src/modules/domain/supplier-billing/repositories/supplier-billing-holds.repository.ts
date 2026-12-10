@@ -31,6 +31,7 @@ export type HoldInvoiceFacts = {
   currencyCode: string;
   exchangeRate: number;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: bigint;
 };
@@ -48,6 +49,7 @@ export type HoldLineFacts = {
   poNumber: string;
   poExchangeRate: number;
   poUnitPrice: bigint;
+  poIsEstimatedPrice: boolean;
   poUomQty: number;
   poPrimaryUomQty: number;
   orderedMrp: bigint | null;
@@ -110,6 +112,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         currencyCode: supplierBilling.currencyCode,
         exchangeRate: supplierBilling.exchangeRate,
         priceTolerancePct: tolerance<number>(supplierPoEnrollments.priceTolerancePct).mapWith(Number),
+        estimatedPriceTolerancePct: supplierPoEnrollments.estimatedPriceTolerancePct,
         qtyTolerancePct: tolerance<number>(supplierPoEnrollments.qtyTolerancePct).mapWith(Number),
         amountTolerance: tolerance<bigint>(supplierPoEnrollments.amountTolerance).mapWith(BigInt),
       })
@@ -153,6 +156,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         poNumber: purchaseOrders.poNumber,
         poExchangeRate: purchaseOrders.exchangeRate,
         poUnitPrice: purchaseOrderItems.unitPrice,
+        poIsEstimatedPrice: purchaseOrderItems.isEstimatedPrice,
         poUomQty: purchaseOrderItems.uomQty,
         poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
         orderedMrp: inventoryItemMrps.amount,

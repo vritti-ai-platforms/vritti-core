@@ -1,4 +1,6 @@
+import { PgDialect } from '@vritti/api-sdk/drizzle-pg-core';
 import 'reflect-metadata';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
@@ -307,21 +309,25 @@ describe('SupplierItemPricesDomainService.findPriceHistory', () => {
     return { service: serviceWith(repository), repository };
   }
 
-  const context = (siteId?: string) => [
+  const context = (siteIds: string[] = []) => [
     { field: 'currency', operator: 'equals' as const, value: 'INR' },
-    ...(siteId ? [{ field: 'site', operator: 'equals' as const, value: siteId }] : []),
+    ...(siteIds.length ? [{ field: 'sites', operator: 'isAnyOf' as const, value: siteIds }] : []),
   ];
+  const at = { purchasingOrgId: 'po-1', siteIds: ['site-1', 'site-2'] };
+  const windowsOf = (history: { lines: { siteId: string; windows: { id: string }[] }[] }, siteId: string) =>
+    history.lines.find((line) => line.siteId === siteId)?.windows.map((window) => window.id);
 
-  it("shows the site's own prices and those for all sites only on the days its own leave uncovered", async () => {
+  it("draws each site's own prices and those for all sites only on the days its own leave uncovered", async () => {
     const { service } = setup([
       row({ id: 'all-1', unitPrice: 1000n, validFrom: '2026-01-01', validTo: '2026-05-31' }),
       row({ id: 'all-2', unitPrice: 1100n, validFrom: '2026-06-01' }),
       row({ id: 'own-1', siteId: 'site-1', unitPrice: 900n, validFrom: '2026-03-01', validTo: '2026-03-31' }),
       row({ id: 'own-2', siteId: 'site-1', unitPrice: 950n, validFrom: '2026-07-01', validTo: '2026-07-15' }),
     ]);
-    const history = await service.findPriceHistory('si-1', context('site-1'));
+    const history = await service.findPriceHistory('si-1', context(['site-1']), at);
+    expect(history.lines.map((line) => line.siteId)).toEqual(['site-1']);
     expect(
-      history.timeline?.windows.map((window) => [window.id, window.validFrom, window.validTo, window.unitPrice.value]),
+      history.lines[0].windows.map((window) => [window.id, window.validFrom, window.validTo, window.unitPrice.value]),
     ).toEqual([
       ['all-1', '2026-01-01', '2026-02-28', '10.00'],
       ['own-1', '2026-03-01', '2026-03-31', '9.00'],
@@ -330,6 +336,31 @@ describe('SupplierItemPricesDomainService.findPriceHistory', () => {
       ['own-2', '2026-07-01', '2026-07-15', '9.50'],
       ['all-2', '2026-07-16', null, '11.00'],
     ]);
+  });
+
+  it('charts every site of the purchasing organization when none is chosen, each by what it pays', async () => {
+    const { service } = setup([
+      row({ id: 'all-1', unitPrice: 1000n, validFrom: '2026-01-01' }),
+      row({ id: 'own-2', siteId: 'site-2', unitPrice: 900n, validFrom: '2026-03-01' }),
+    ]);
+    const history = await service.findPriceHistory('si-1', context(), at);
+    expect(windowsOf(history, 'site-1')).toEqual(['all-1']);
+    expect(windowsOf(history, 'site-2')).toEqual(['all-1', 'own-2']);
+  });
+
+  it('charts at most 8 chosen sites, but every site of the purchasing organization when none is chosen', async () => {
+    const siteIds = Array.from({ length: 10 }, (_, index) => `site-${index}`);
+    const { service } = setup([row({ id: 'all-1', unitPrice: 1000n, validFrom: '2026-01-01' })]);
+    const everySite = await service.findPriceHistory('si-1', context(), { purchasingOrgId: 'po-1', siteIds });
+    expect(everySite.lines).toHaveLength(10);
+    const chosen = await service.findPriceHistory('si-1', context(siteIds), { purchasingOrgId: 'po-1', siteIds });
+    expect(chosen.lines).toHaveLength(8);
+  });
+
+  it('ignores a chosen site outside the purchasing organization', async () => {
+    const { service } = setup([row({ id: 'all-1', unitPrice: 1000n, validFrom: '2026-01-01' })]);
+    const history = await service.findPriceHistory('si-1', context(['site-x']), at);
+    expect(history.lines.map((line) => line.siteId)).toEqual(['site-1', 'site-2']);
   });
 
   it("shows the MRP's own prices and those for any MRP only on the days the MRP's leave uncovered", async () => {
@@ -344,19 +375,72 @@ describe('SupplierItemPricesDomainService.findPriceHistory', () => {
         validTo: '2026-03-31',
       }),
     ]);
-    const history = await service.findPriceHistory('si-1', context());
-    expect(history.timeline?.windows.map((window) => [window.id, window.validFrom, window.validTo])).toEqual([
+    const history = await service.findPriceHistory('si-1', context(['site-1']), at);
+    expect(history.lines[0].windows.map((window) => [window.id, window.validFrom, window.validTo])).toEqual([
       ['any-1', '2026-01-01', '2026-02-28'],
       ['mrp-1', '2026-03-01', '2026-03-31'],
       ['any-1', '2026-04-01', null],
     ]);
   });
 
-  it('reads only the prices for all sites without a site', async () => {
-    const { service, repository } = setup([row({ id: 'all-1', unitPrice: 1000n, validFrom: '2026-01-01' })]);
-    const history = await service.findPriceHistory('si-1', context());
-    expect(history.timeline?.windows.map((window) => window.id)).toEqual(['all-1']);
+  it('draws no line for a site without a price, and none without a currency', async () => {
+    const { service, repository } = setup([
+      row({ id: 'own-1', siteId: 'site-1', unitPrice: 900n, validFrom: '2026-01-01' }),
+    ]);
+    const history = await service.findPriceHistory('si-1', context(), at);
+    expect(history.lines.map((line) => line.siteId)).toEqual(['site-1']);
+    expect(await service.findPriceHistory('si-1', [], at)).toEqual({ currency: null, lines: [] });
     expect(repository.findPriceHistory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SupplierItemPricesDomainService.findPricesForTable filters', () => {
+  const dialect = new PgDialect();
+  const whereOf = async (condition: object) => {
+    const findPricesForTable = jest.fn().mockResolvedValue({ result: [], count: 0 });
+    await serviceWith({ findPricesForTable }).findPricesForTable(
+      'sup-1',
+      {
+        filters: { panel: [condition], context: [] },
+        search: null,
+        sort: [],
+        pagination: { limit: 20, offset: 0 },
+      } as unknown as TableState,
+      'po-1',
+    );
+    return dialect.sqlToQuery(findPricesForTable.mock.calls[0][1].where);
+  };
+
+  it('narrows to the prices in force on a day', async () => {
+    const validOn = await whereOf({ field: 'validOn', operator: 'equals', value: '2026-12-10' });
+    expect(validOn.sql).toContain('"valid_from" <=');
+    expect(validOn.sql).toContain('"valid_to" is null');
+    expect(validOn.params).toEqual(['2026-12-10', '2026-12-10', 'po-1']);
+  });
+
+  it('narrows to the chosen supplier items', async () => {
+    const items = await whereOf({ field: 'supplierItemIds', operator: 'isAnyOf', value: ['si-1', 'si-2'] });
+    expect(items.sql).toContain('"supplier_item_id" in ($1, $2)');
+  });
+
+  it('narrows to what the chosen sites pay: their own prices and those for every site', async () => {
+    const sites = await whereOf({ field: 'sites', operator: 'isAnyOf', value: ['site-1', 'site-2'] });
+    expect(sites.sql).toContain('"site_id" is null)) or (');
+    expect(sites.sql).toContain('"site_id" in ($1, $2)');
+    expect(sites.params).toEqual(expect.arrayContaining(['site-1', 'site-2', 'po-1']));
+  });
+
+  it('narrows by validity against today, by source and by whom the price applies to', async () => {
+    const scheduled = await whereOf({ field: 'validity', operator: 'isAnyOf', value: ['SCHEDULED', 'ENDED'] });
+    expect(scheduled.sql).toContain('"valid_from" >');
+    expect(scheduled.sql).toContain('"valid_to" <');
+    const source = await whereOf({ field: 'source', operator: 'isAnyOf', value: ['QUOTATION'] });
+    expect(source.sql).toContain('"source" in');
+    const everySite = await whereOf({ field: 'appliesTo', operator: 'isAnyOf', value: ['EVERY_SITE'] });
+    expect(everySite.sql).toContain('"site_id" is null');
+    const notOneSite = await whereOf({ field: 'appliesTo', operator: 'isNotAnyOf', value: ['ONE_SITE'] });
+    expect(notOneSite.sql).toContain('not');
+    expect(notOneSite.sql).toContain('"site_id" is not null');
   });
 });
 
@@ -380,5 +464,129 @@ describe('SupplierItemPricesDomainService.updatePrice', () => {
     await expect(
       service.updatePrice({ id: 'price-1', unitPrice: { currency: 'USD', value: 100n } } as never),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Currency Fixed' }) });
+  });
+});
+
+describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
+  const line = {
+    supplierItemId: 'si-cocoa',
+    itemLabel: 'Cocoa Powder (pack)',
+    currencyCode: 'INR',
+    unitPrice: 15800n,
+    mrpId: null,
+    schemeBuyQty: null,
+    schemeFreeQty: null,
+  };
+  const scope = { purchasingOrgId: 'po-1', siteId: 'site-1' };
+
+  function setup(
+    options: {
+      next?: { validFrom: string };
+      startsSameDay?: boolean;
+      covering?: { unitPrice: bigint; currencyCode: string };
+      everySite?: { unitPrice: bigint; currencyCode: string };
+    } = {},
+  ) {
+    const create = jest.fn((data: Record<string, unknown>) => Promise.resolve({ id: 'price-new', ...data }));
+    const closePriceCovering = jest.fn();
+    const repository = {
+      hasPriceStartingOn: jest.fn().mockResolvedValue(options.startsSameDay ?? false),
+      findNextPrice: jest.fn().mockResolvedValue(options.next),
+      findPriceCovering: jest.fn((_id: string, stratum: { siteId: string | null }) =>
+        Promise.resolve(stratum.siteId === null ? options.everySite : options.covering),
+      ),
+      closePriceCovering,
+      create,
+      updatePriceRow: jest.fn(),
+    };
+    return { service: serviceWith(repository), create, closePriceCovering };
+  }
+
+  it('fits a price into the gap before a later price, ending the day before it begins', async () => {
+    const { service, create, closePriceCovering } = setup({ next: { validFrom: '2027-01-01' } });
+    await service.postQuotationPrices('q-1', scope, [line], { validFrom: '2026-12-01', validTo: null, note: null });
+    expect(closePriceCovering).toHaveBeenCalledWith('si-cocoa', { ...scope, mrpId: null }, '2026-12-01');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ validFrom: '2026-12-01', validTo: '2026-12-31' }));
+  });
+
+  it("keeps the quotation's own end when it comes before the later price", async () => {
+    const { service, create } = setup({ next: { validFrom: '2027-01-01' } });
+    await service.postQuotationPrices('q-1', scope, [line], {
+      validFrom: '2026-12-01',
+      validTo: '2026-12-15',
+      note: null,
+    });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ validTo: '2026-12-15' }));
+  });
+
+  it('runs open-ended when no later price follows', async () => {
+    const { service, create } = setup();
+    await service.postQuotationPrices('q-1', scope, [line], { validFrom: '2026-12-01', validTo: null, note: null });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ validTo: null }));
+  });
+
+  it('returns each price written with a copy of the price it replaced there', async () => {
+    const { service } = setup({ covering: { unitPrice: 15000n, currencyCode: 'INR' } });
+    const posted = await service.postQuotationPrices('q-1', scope, [line], {
+      validFrom: '2026-12-01',
+      validTo: null,
+      note: null,
+    });
+    expect(posted).toEqual([
+      {
+        supplierItemId: 'si-cocoa',
+        siteId: 'site-1',
+        mrpId: null,
+        unitPrice: 15800n,
+        currencyCode: 'INR',
+        replaced: { unitPrice: 15000n, currencyCode: 'INR' },
+      },
+    ]);
+  });
+
+  it("compares a site's first own price with the price it paid for every site", async () => {
+    const { service } = setup({ everySite: { unitPrice: 12900n, currencyCode: 'INR' } });
+    const [posted] = await service.postQuotationPrices('q-1', scope, [line], {
+      validFrom: '2026-12-01',
+      validTo: null,
+      note: null,
+    });
+    expect(posted.replaced).toEqual({ unitPrice: 12900n, currencyCode: 'INR' });
+  });
+
+  it("keeps the site's own price as the one replaced over the price for every site", async () => {
+    const { service } = setup({
+      covering: { unitPrice: 15000n, currencyCode: 'INR' },
+      everySite: { unitPrice: 12900n, currencyCode: 'INR' },
+    });
+    const [posted] = await service.postQuotationPrices('q-1', scope, [line], {
+      validFrom: '2026-12-01',
+      validTo: null,
+      note: null,
+    });
+    expect(posted.replaced).toEqual({ unitPrice: 15000n, currencyCode: 'INR' });
+  });
+
+  it('returns no replaced price where none was in force', async () => {
+    const { service } = setup();
+    const [posted] = await service.postQuotationPrices('q-1', scope, [line], {
+      validFrom: '2026-12-01',
+      validTo: null,
+      note: null,
+    });
+    expect(posted.replaced).toBeNull();
+  });
+
+  it('refuses a price starting the same day as one already there, naming the item', async () => {
+    const { service, create } = setup({ startsSameDay: true });
+    await expect(
+      service.postQuotationPrices('q-1', scope, [line], { validFrom: '2026-12-01', validTo: null, note: null }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Price Starts Same Day',
+        detail: 'Cocoa Powder (pack) already has a price starting 2026-12-01.',
+      }),
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 });

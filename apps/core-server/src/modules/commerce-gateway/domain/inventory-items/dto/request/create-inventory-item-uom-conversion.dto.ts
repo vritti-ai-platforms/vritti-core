@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min } from 'class-validator';
+import { MAX_UOM_QTY } from '../../../uom/dto/request/max-uom-qty';
 
 export class CreateInventoryItemUomConversionDto {
   @ApiProperty({ description: 'ID of the alternative UOM' })
@@ -12,6 +13,7 @@ export class CreateInventoryItemUomConversionDto {
   })
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   primaryUomQty: number;
 
   @ApiProperty({
@@ -20,6 +22,7 @@ export class CreateInventoryItemUomConversionDto {
   })
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   uomQty: number;
 
   @ApiPropertyOptional({

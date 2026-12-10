@@ -71,6 +71,14 @@ export class SupplierPoEnrollmentResponseDto {
   @ApiProperty({ description: 'Percent an invoice price may exceed the ordered price before it is held' })
   priceTolerancePct: number;
 
+  @ApiProperty({
+    description:
+      'Percent an invoice price may differ from an estimated ordered price before it is held; null never holds an estimated price',
+    type: Number,
+    nullable: true,
+  })
+  estimatedPriceTolerancePct: number | null;
+
   @ApiProperty({ description: 'Percent an invoice quantity may exceed the received quantity before it is held' })
   qtyTolerancePct: number;
 

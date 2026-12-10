@@ -12,6 +12,7 @@ import {
   addOpeningStockLineSchema,
   type InventoryTracking,
 } from '@/schemas/stock-adjustments';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { LocationSelector } from '@/selectors/location';
 import { UomSelector } from '@/selectors/uom';
 
@@ -75,6 +76,7 @@ export const AddOpeningLineForm = ({
         <UomSelector
           name="uomId"
           label="Unit"
+          mode={UomPickerModeValues.ITEM_UNITS}
           inventoryItemId={inventoryItemId}
           disabled={isItem}
           onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}

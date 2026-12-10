@@ -1,5 +1,5 @@
 import { IsCode } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateUomDimensionDto {
   @IsString()
@@ -16,4 +16,8 @@ export class CreateUomDimensionDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPhysical?: boolean;
 }

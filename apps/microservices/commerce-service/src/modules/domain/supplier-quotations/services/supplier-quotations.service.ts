@@ -21,7 +21,17 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import { majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO } from 'date-fns';
-import { parties, type SupplierQuotation, type SupplierQuotationItem, supplierQuotations } from '@/db/schema';
+import {
+  inventoryItems,
+  type NewSupplierQuotationPostingChange,
+  parties,
+  type SupplierQuotation,
+  type SupplierQuotationItem,
+  type SupplierQuotationPostingChange,
+  supplierQuotationPostingChanges,
+  supplierQuotations,
+  uom,
+} from '@/db/schema';
 import {
   PurchaseItemQuotationLineDto,
   PurchaseQuotationDto,
@@ -35,11 +45,27 @@ import {
   SupplierQuotationValidityValues,
 } from '../dto/entity/supplier-quotation.dto';
 import { SupplierQuotationCountsDto } from '../dto/entity/supplier-quotation-counts.dto';
+import { SupplierQuotationPostingChangeDto } from '../dto/entity/supplier-quotation-posting-change.dto';
 import type { CreatePurchaseQuotationDraftDto } from '../dto/request/create-purchase-quotation-draft.dto';
 import type { CreateSupplierQuotationDto } from '../dto/request/create-supplier-quotation.dto';
 import type { SupplierQuotationItemFieldsDto } from '../dto/request/supplier-quotation-item-fields.dto';
 import type { UpdateSupplierQuotationDto } from '../dto/request/update-supplier-quotation.dto';
+import { SupplierQuotationPostingChangesDomainRepository } from '../repositories/supplier-quotation-posting-changes.repository';
 import { SupplierQuotationsDomainRepository } from '../repositories/supplier-quotations.repository';
+
+export type QuotationPostingChange = Pick<
+  NewSupplierQuotationPostingChange,
+  | 'kind'
+  | 'supplierItemId'
+  | 'mrpId'
+  | 'previousSupplierItemCode'
+  | 'supplierItemCode'
+  | 'siteId'
+  | 'previousUnitPrice'
+  | 'previousCurrencyCode'
+  | 'unitPrice'
+  | 'currencyCode'
+>;
 
 @Injectable()
 export class SupplierQuotationsDomainService {
@@ -92,7 +118,17 @@ export class SupplierQuotationsDomainService {
     validTo: { column: supplierQuotations.validTo, type: 'string' },
   };
 
-  constructor(private readonly repository: SupplierQuotationsDomainRepository) {}
+  private static readonly POSTING_CHANGE_FIELD_MAP: FieldMap = {
+    kind: { column: supplierQuotationPostingChanges.kind, type: 'string' },
+    siteId: { column: supplierQuotationPostingChanges.siteId, type: 'string' },
+    inventoryItemName: { column: inventoryItems.name, type: 'string' },
+    uomSymbol: { column: uom.symbol, type: 'string' },
+  };
+
+  constructor(
+    private readonly repository: SupplierQuotationsDomainRepository,
+    private readonly postingChanges: SupplierQuotationPostingChangesDomainRepository,
+  ) {}
 
   // Records a draft quotation of the request's purchasing organization in a currency the caller has checked it orders
   // from the supplier in
@@ -152,16 +188,17 @@ export class SupplierQuotationsDomainService {
     return { quotationId: quotation.id };
   }
 
-  // Adds a line to a draft quotation; the caller has checked the unit is the item's and resolved the quoted MRP
+  // Adds a line to a draft quotation; the caller has checked the unit is the item's and the quoted MRP, in minor units of
+  // the quotation's currency
   async addItem(
     quotation: SupplierQuotation,
     item: { inventoryItemId: string; uomId: string },
     fields: SupplierQuotationItemFieldsDto,
     currencyCode: string,
-    mrpId: string | null,
+    mrp: bigint | null,
   ): Promise<void> {
     await this.assertDraft(quotation);
-    if (await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrpId)) {
+    if (await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrp)) {
       throw new ConflictException({
         label: 'Item Already Quoted',
         detail: 'This item is already on the quotation in this unit and MRP. Edit its line instead.',
@@ -173,7 +210,7 @@ export class SupplierQuotationsDomainService {
       inventoryItemId: item.inventoryItemId,
       uomId: item.uomId,
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
-      mrpId,
+      mrp,
     });
   }
 
@@ -212,31 +249,28 @@ export class SupplierQuotationsDomainService {
     item: SupplierQuotationItem,
     fields: SupplierQuotationItemFieldsDto,
     currencyCode: string,
-    mrpId: string | null,
+    mrp: bigint | null,
   ): Promise<void> {
     await this.assertDraft(quotation);
-    const sameMrp = await this.repository.findItemByInventoryItem(
-      quotation.id,
-      item.inventoryItemId,
-      item.uomId,
-      mrpId,
-    );
+    const sameMrp = await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrp);
     if (sameMrp && sameMrp.id !== item.id) {
       throw new ConflictException({
         label: 'MRP Already Quoted',
         detail: 'Another line already quotes this item at this MRP. Edit that line instead.',
-        errors: [{ field: fields.mrp !== undefined ? 'mrp' : 'mrpId', message: 'Already on another line' }],
+        errors: [{ field: 'mrp', message: 'Already on another line' }],
       });
     }
     await this.repository.updateItem(item.id, {
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
-      mrpId,
+      mrp,
     });
   }
 
-  // Marks the quotation posted to its purchasing organization by the user
-  post(quotation: SupplierQuotation, postedBy: string | null): Promise<void> {
-    return this.repository.setPosting(quotation.id, postedBy, true);
+  // Marks the quotation posted to its purchasing organization by the user and records what its posting wrote, created or
+  // changed
+  async post(quotation: SupplierQuotation, postedBy: string | null, changes: QuotationPostingChange[]): Promise<void> {
+    await this.repository.setPosting(quotation.id, postedBy, true);
+    await this.postingChanges.insertMany(changes.map((change) => ({ ...change, quotationId: quotation.id })));
   }
 
   // Returns one page of the quotations the request can read, or of one supplier's, newest first unless the table sorts them
@@ -376,6 +410,31 @@ export class SupplierQuotationsDomainService {
     return this.repository.findItems(quotationId);
   }
 
+  // Returns one page of what the quotation's posting wrote, created or changed, filterable by kind and site and
+  // searchable by item
+  async findPostingChangesForTable(
+    quotationId: string,
+    state: TableState,
+  ): Promise<{ result: SupplierQuotationPostingChangeDto[]; count: number }> {
+    const fieldMap = SupplierQuotationsDomainService.POSTING_CHANGE_FIELD_MAP;
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.postingChanges.findForTable(quotationId, {
+      where: and(
+        FilterProcessor.buildWhere(state.filters, fieldMap),
+        FilterProcessor.buildSearch(state.search, { inventoryItemName: fieldMap.inventoryItemName }),
+      ),
+      orderBy: FilterProcessor.buildOrderBy(state.sort, fieldMap),
+      limit,
+      offset,
+    });
+    return { result: result.map(SupplierQuotationPostingChangeDto.from), count };
+  }
+
+  // Returns what the quotation's posting wrote, created or changed, the latest first
+  findPostingChanges(quotationId: string): Promise<SupplierQuotationPostingChange[]> {
+    return this.postingChanges.findByQuotation(quotationId);
+  }
+
   // Deletes a quotation that is posted nowhere
   async delete(id: string): Promise<void> {
     const existing = await this.requireQuotation(id);
@@ -390,9 +449,10 @@ export class SupplierQuotationsDomainService {
     await this.repository.deleteItem(item.id);
   }
 
-  // Marks the quotation no longer posted
-  removePosting(quotation: SupplierQuotation): Promise<void> {
-    return this.repository.setPosting(quotation.id, null, false);
+  // Marks the quotation no longer posted and forgets what its posting created or changed
+  async removePosting(quotation: SupplierQuotation): Promise<void> {
+    await this.repository.setPosting(quotation.id, null, false);
+    await this.postingChanges.deleteByQuotation(quotation.id);
   }
 
   // Lines and validity are fixed once the quotation's prices exist anywhere

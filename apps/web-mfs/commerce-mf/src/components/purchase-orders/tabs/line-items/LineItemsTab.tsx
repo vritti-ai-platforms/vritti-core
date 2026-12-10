@@ -251,12 +251,26 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
             header: 'Unit',
             size: 130,
             cell: ({ row }) => {
-              const { unitPrice, sourceUnitPrice, primaryUomUnitPrice, uomQty, primaryUomQty, primaryUomSymbol } =
-                row.original;
+              const {
+                unitPrice,
+                isEstimatedPrice,
+                sourceUnitPrice,
+                primaryUomUnitPrice,
+                uomQty,
+                primaryUomQty,
+                primaryUomSymbol,
+              } = row.original;
               const isCrossUom = primaryUomQty !== uomQty;
               return (
                 <span className="flex flex-col font-mono">
                   <span>{fmt.currency(unitPrice).primary}</span>
+                  {isEstimatedPrice && (
+                    <Tooltip content="The supplier's invoice brings the actual price.">
+                      <Badge variant="outline" className="w-fit font-sans">
+                        Estimated
+                      </Badge>
+                    </Tooltip>
+                  )}
                   {isCrossUom && (
                     <span className="text-xs text-muted-foreground">
                       {`${fmt.currency(primaryUomUnitPrice).primary} / ${primaryUomSymbol}`}

@@ -1,9 +1,9 @@
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
+import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { UpdatePurchaseSettingsPayload } from '@/schemas/purchases';
 import { updatePurchaseSettings } from '@/services/purchasing-org/purchases.service';
-import { PURCHASE_SETTINGS_KEY } from './keys';
 
 // Sets the purchasing rules of one of the purchasing organization's sites
 export function useUpdatePurchaseSettings(
@@ -14,7 +14,7 @@ export function useUpdatePurchaseSettings(
     ...options,
     mutationFn: updatePurchaseSettings,
     onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: PURCHASE_SETTINGS_KEY });
+      invalidateWrites(queryClient, [Tables.sitePurchasingSettings]);
       options?.onSuccess?.(...args);
     },
   });

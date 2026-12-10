@@ -23,6 +23,7 @@ import {
   type SupplierItem,
   type SupplierSourceListEntry,
   supplierItems,
+  supplierQuotationPostingChanges,
   supplierSourceList,
   suppliers,
   uom,
@@ -50,6 +51,12 @@ export interface QuotedItem {
 }
 
 export type SupplierItemLine = { inventoryItemId: string; uomId?: string };
+
+export type AppliedQuotedItem = {
+  supplierItemId: string;
+  created: boolean;
+  replacedCode: { previous: string | null; replacing: string } | null;
+};
 
 export const SourcingStatusValues = {
   ON_SOURCE_LIST: 'ON_SOURCE_LIST',
@@ -263,6 +270,11 @@ export class SupplierItemsDomainService {
   }
 
   // Marks the selected supplier items preferred (or not) at the selected sites; items not set up at a site are skipped
+  // Puts back the code a quotation's posting replaced on a supplier item, unless it has changed again since
+  restoreQuotedCode(supplierItemId: string, previousCode: string | null, replacingCode: string): Promise<boolean> {
+    return this.repository.restoreCode(supplierItemId, previousCode, replacingCode);
+  }
+
   async bulkSetSiteItemsPreferred(dto: BulkSetSupplierSiteItemPreferredDto): Promise<SuccessResponseDto> {
     await this.requireSupplier(dto.supplierId);
     const siteItems = await this.repository.findSiteItemsFor(dto.supplierItemIds, [...new Set(dto.siteIds)]);
@@ -350,6 +362,11 @@ export class SupplierItemsDomainService {
   // Returns paginated options of one supplier's items and units, with no price
   findForPlainSelect(query: SelectOptionsQueryDto, supplierId: string): Promise<SelectQueryResult> {
     return this.repository.findForPlainSelectOptions(SupplierItemsDomainService.selectConfig(query), supplierId);
+  }
+
+  // Returns paginated options of the quotation's supplier's items and units that the quotation can take another line for
+  findForQuotationSelect(query: SelectOptionsQueryDto, quotationId: string): Promise<SelectQueryResult> {
+    return this.repository.findForQuotationSelectOptions(SupplierItemsDomainService.selectConfig(query), quotationId);
   }
 
   // Returns paginated suppliers carrying an inventory item with a site's terms; no site leaves them empty
@@ -489,6 +506,35 @@ export class SupplierItemsDomainService {
     return item.id;
   }
 
+  // Resolves a quoted item to the supplier's item, creating it when missing and giving an existing one the quoted code; says
+  // what it created or which code it replaced, so a quotation's posting can take it back
+  async applyQuotedItem(line: QuotedItem): Promise<AppliedQuotedItem> {
+    await this.requireSupplier(line.supplierId);
+    const existing = await this.repository.findItemBySupplierInventoryItemAndUom(
+      line.supplierId,
+      line.inventoryItemId,
+      line.uomId,
+    );
+    if (!existing) {
+      const created = await this.repository.createSupplierItem({
+        supplierId: line.supplierId,
+        inventoryItemId: line.inventoryItemId,
+        supplierItemCode: line.supplierItemCode,
+        uomId: line.uomId,
+      });
+      return { supplierItemId: created.id, created: true, replacedCode: null };
+    }
+    if (line.supplierItemCode === null || line.supplierItemCode === existing.supplierItemCode) {
+      return { supplierItemId: existing.id, created: false, replacedCode: null };
+    }
+    await this.repository.updateSupplierItem(existing.id, { supplierItemCode: line.supplierItemCode });
+    return {
+      supplierItemId: existing.id,
+      created: false,
+      replacedCode: { previous: existing.supplierItemCode, replacing: line.supplierItemCode },
+    };
+  }
+
   // Returns the supplier's item for an inventory item in a unit, or undefined when it has none
   findByItemAndUnit(supplierId: string, inventoryItemId: string, uomId: string): Promise<SupplierItem | undefined> {
     return this.repository.findItemBySupplierInventoryItemAndUom(supplierId, inventoryItemId, uomId);
@@ -561,6 +607,12 @@ export class SupplierItemsDomainService {
     if (!existing) throw new NotFoundException('Source list entry not found.');
     await this.repository.deleteSiteItem(id);
     return { success: true, message: "Item removed from the site's source list." };
+  }
+
+  // Deletes a supplier item a quotation's posting created, unless anything but those postings' records still points at it
+  // — a price, purchasing data or a source list entry in any workspace; whether it did
+  deleteQuotedIfUnused(supplierItemId: string): Promise<boolean> {
+    return this.repository.deleteUnreferenced(supplierItemId, [supplierQuotationPostingChanges]);
   }
 
   // Keys a lead time by item and unit

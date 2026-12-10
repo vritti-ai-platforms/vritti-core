@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreatePurchaseQuotationDraftDto } from '../dto/request/create-purchase-quotation-draft.dto';
+import type { SupplierQuotationPostingChangesDomainRepository } from '../repositories/supplier-quotation-posting-changes.repository';
 import type {
   PurchaseQuotationItemRow,
   SupplierQuotationsDomainRepository,
@@ -71,7 +72,12 @@ function setup(takenNumbers: string[] = [], items: PurchaseQuotationItemRow[] = 
     findItemsForPurchaseItems: jest.fn().mockResolvedValue(items),
     findPostedItemsForPurchase: jest.fn().mockResolvedValue([]),
   } as unknown as SupplierQuotationsDomainRepository;
-  return { service: new SupplierQuotationsDomainService(repository), create, insertItems, repository };
+  return {
+    service: new SupplierQuotationsDomainService(repository, {} as SupplierQuotationPostingChangesDomainRepository),
+    create,
+    insertItems,
+    repository,
+  };
 }
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -169,7 +175,10 @@ describe('SupplierQuotationsDomainService quotations of the purchasing organizat
   function tableSetup() {
     const findForTable = jest.fn().mockResolvedValue({ result: [quotationRow], count: 1 });
     const repository = { findForTable } as unknown as SupplierQuotationsDomainRepository;
-    return { service: new SupplierQuotationsDomainService(repository), findForTable };
+    return {
+      service: new SupplierQuotationsDomainService(repository, {} as SupplierQuotationPostingChangesDomainRepository),
+      findForTable,
+    };
   }
 
   it("lists every supplier's quotations newest first, each with its supplier, purchase and status", async () => {
@@ -226,7 +235,10 @@ describe('SupplierQuotationsDomainService quotations of the purchasing organizat
       create,
       findByNumber: jest.fn().mockResolvedValue(undefined),
     } as unknown as SupplierQuotationsDomainRepository;
-    const service = new SupplierQuotationsDomainService(repository);
+    const service = new SupplierQuotationsDomainService(
+      repository,
+      {} as SupplierQuotationPostingChangesDomainRepository,
+    );
     await expect(
       service.create(
         { supplierId: 'sup-1', quotationNumber: 'MED-Q-11', quotationDate: '2026-11-10', validFrom: '2026-11-11' },

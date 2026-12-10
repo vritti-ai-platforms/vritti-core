@@ -1,13 +1,14 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { Select } from '@vritti/quantum-ui/Select';
+import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { useUomTable, useUpdateUom } from '@/hooks/organization/uom';
-import { type UomData, type UomFormData, uomFormResolver } from '@/schemas/uom';
+import { useUpdateUom } from '@/hooks/organization/uom';
+import { type UomData, type UomFormData, UomKindValues, uomFormResolver } from '@/schemas/uom';
+import { UomSelector } from '@/selectors/uom';
 
 interface EditUomDialogProps {
   uom: UomData;
@@ -15,15 +16,21 @@ interface EditUomDialogProps {
   onCancel: () => void;
 }
 
+const kindOptions = [
+  { value: UomKindValues.BASE, label: 'Base unit' },
+  { value: UomKindValues.DERIVED, label: 'Derived unit' },
+];
+
+// Edits a unit's name, symbol, decimals and size; its kind and base stay as created
 export const EditUomDialog: React.FC<EditUomDialogProps> = ({ uom, onSuccess, onCancel }) => {
-  const isBase = uom.baseUnitId === null;
+  const isDerived = uom.baseUnitId !== null;
 
   const form = useForm<UomFormData>({
     resolver: uomFormResolver,
     defaultValues: {
       name: uom.name,
       symbol: uom.symbol,
-      kind: isBase ? 'base' : 'derived',
+      kind: isDerived ? UomKindValues.DERIVED : UomKindValues.BASE,
       baseUnitId: uom.baseUnitId ?? undefined,
       baseUomQty: uom.baseUomQty,
       uomQty: uom.uomQty,
@@ -32,12 +39,6 @@ export const EditUomDialog: React.FC<EditUomDialogProps> = ({ uom, onSuccess, on
   });
 
   const updateMutation = useUpdateUom({ onSuccess });
-
-  const { data: uomsResponse } = useUomTable(uom.dimensionId);
-  const baseOptions =
-    uomsResponse?.result
-      ?.filter((u) => u.baseUnitId === null && u.id !== uom.id)
-      .map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` })) ?? [];
 
   return (
     <Form
@@ -49,18 +50,24 @@ export const EditUomDialog: React.FC<EditUomDialogProps> = ({ uom, onSuccess, on
         data: {
           name: data.name,
           symbol: data.symbol,
-          baseUomQty: isBase ? 1 : (data.baseUomQty ?? 1),
-          uomQty: isBase ? 1 : (data.uomQty ?? 1),
+          ...(isDerived ? { baseUomQty: data.baseUomQty ?? 1, uomQty: data.uomQty ?? 1 } : {}),
           allowDecimal: data.allowDecimal,
         },
       })}
     >
+      <RadioGroup name="kind" label="Kind" options={kindOptions} orientation="horizontal" disabled />
       <TextField name="name" label="Name" placeholder="e.g. Kilogram" />
       <TextField name="symbol" label="Symbol" placeholder="e.g. kg" />
 
-      {!isBase ? (
+      {isDerived ? (
         <>
-          <Select name="baseUnitId" label="Base unit" placeholder="Select base unit" options={baseOptions} disabled />
+          <UomSelector
+            name="baseUnitId"
+            label="Base unit"
+            kind={UomKindValues.BASE}
+            dimensionId={uom.dimensionId}
+            disabled
+          />
           <div className="grid grid-cols-2 gap-3">
             <TextField name="uomQty" label="Count of this unit" type="number" placeholder="e.g. 1" integer positive />
             <TextField
@@ -75,11 +82,7 @@ export const EditUomDialog: React.FC<EditUomDialogProps> = ({ uom, onSuccess, on
         </>
       ) : null}
 
-      <Switch
-        name="allowDecimal"
-        label="Allow Decimal"
-        description="Turning on will allow the input of fractional quantities"
-      />
+      <Switch name="allowDecimal" label="Allow Decimal" description="Quantities can have decimals, e.g. 1.5" />
 
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

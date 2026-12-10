@@ -7,6 +7,7 @@ export const InventoryItemSelectModeValues = {
   PLAIN: 'plain',
   AT_SITE: 'atSite',
   FOR_SUPPLIER: 'forSupplier',
+  QUOTATION: 'quotation',
 } as const;
 
 export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
@@ -68,8 +69,17 @@ export class ForSupplierInventoryItemsSelectQueryDto extends SiteInventoryItemsS
   supplierId: string;
 }
 
+export class QuotationInventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(InventoryItemSelectModeValues.QUOTATION)
+  mode: typeof InventoryItemSelectModeValues.QUOTATION;
+
+  @IsUUID('7')
+  quotationId: string;
+}
+
 export const INVENTORY_ITEM_SELECT_MODES = {
   [InventoryItemSelectModeValues.PLAIN]: InventoryItemsSelectQueryDto,
   [InventoryItemSelectModeValues.AT_SITE]: AtSiteInventoryItemsSelectQueryDto,
   [InventoryItemSelectModeValues.FOR_SUPPLIER]: ForSupplierInventoryItemsSelectQueryDto,
+  [InventoryItemSelectModeValues.QUOTATION]: QuotationInventoryItemsSelectQueryDto,
 } as const;

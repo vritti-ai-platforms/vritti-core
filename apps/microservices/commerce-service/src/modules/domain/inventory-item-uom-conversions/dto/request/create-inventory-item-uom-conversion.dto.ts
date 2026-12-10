@@ -1,4 +1,5 @@
 import { IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min } from 'class-validator';
+import { MAX_UOM_QTY } from '@/db/schema';
 
 const MAX_MEASURE = 999_999_999.999;
 
@@ -11,10 +12,12 @@ export class CreateInventoryItemUomConversionDto {
 
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   primaryUomQty: number;
 
   @IsInt()
   @Min(1)
+  @Max(MAX_UOM_QTY)
   uomQty: number;
 
   @IsOptional()

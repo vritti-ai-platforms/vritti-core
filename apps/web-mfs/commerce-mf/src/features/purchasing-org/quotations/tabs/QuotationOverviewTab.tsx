@@ -3,7 +3,7 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { QuotationStatusBadge } from '@/components/quotations/QuotationStatusBadge';
 import type { QuotationDetail } from '@/schemas/quotations';
 
-// A quotation's header: who quoted it, for which purchase, when, in which currency and for how long
+// A quotation's header: who quoted it, for which purchase, when, in which currency, for how long and where it's posted
 export const QuotationOverviewTab = ({ quotation }: { quotation: QuotationDetail }) => (
   <Card>
     <CardHeader>
@@ -21,6 +21,17 @@ export const QuotationOverviewTab = ({ quotation }: { quotation: QuotationDetail
         <DetailField label="Valid To" type="date" value={quotation.validTo} />
         <DetailField label="Lines" type="number" value={quotation.items.length} />
         <DetailField label="Posted" type="dateTime" value={quotation.postedAt} />
+        <DetailField
+          label="Applies To"
+          type="string"
+          value={
+            quotation.postedAt === null
+              ? null
+              : quotation.postedSites.length > 0
+                ? quotation.postedSites.map((site) => site.siteName).join(', ')
+                : 'All sites'
+          }
+        />
         <div className="col-span-2">
           <DetailField label="Note" type="string" value={quotation.note} />
         </div>

@@ -5,6 +5,7 @@ export const PURCHASES_KEY = ['commerce', 'purchases'] as const;
 export const PURCHASES_TABLE_KEY = [...PURCHASES_KEY, 'table'] as const;
 export const PURCHASE_ITEM_LIST_TABLE_KEY = [...PURCHASES_KEY, 'item-list', 'table'] as const;
 export const PURCHASE_SETTINGS_KEY = [...PURCHASES_KEY, 'settings'] as const;
+export const PURCHASE_ITEM_SOURCING_TABLE_KEY = [...PURCHASE_SETTINGS_KEY, 'items', 'table'] as const;
 export const PURCHASE_KEY = (id: string) => [...PURCHASES_KEY, id] as const;
 export const PURCHASE_COUNTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'counts'] as const;
 export const PURCHASE_PROGRESS_KEY = (id: string) => [...PURCHASE_KEY(id), 'progress'] as const;

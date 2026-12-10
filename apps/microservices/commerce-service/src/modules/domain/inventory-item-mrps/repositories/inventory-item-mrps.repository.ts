@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, inArray, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { PgTable } from '@vritti/api-sdk/drizzle-pg-core';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -8,7 +9,10 @@ import {
   type InventoryItemMrp,
   inventoryItemMrps,
   inventoryItems,
+  itemMrpOnQuotation,
   offeringBom,
+  quotationCurrencyCode,
+  rowIsReferenced,
   uom,
 } from '@/db/schema';
 
@@ -31,6 +35,22 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     if (filters.uomId) conditions.push(eq(inventoryItemMrps.uomId, filters.uomId));
     if (filters.currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, filters.currencyCode));
     return this.findForSelect({ ...this.mrpSelect(page), conditions });
+  }
+
+  // An item's MRP options in one unit and the quotation's currency that the quotation has no line for
+  findForQuotationSelectOptions(
+    page: SelectPageOptions,
+    filters: { quotationId: string; inventoryItemId: string; uomId: string },
+  ) {
+    return this.findForSelect({
+      ...this.mrpSelect(page),
+      conditions: [
+        eq(inventoryItemMrps.inventoryItemId, filters.inventoryItemId),
+        eq(inventoryItemMrps.uomId, filters.uomId),
+        eq(inventoryItemMrps.currencyCode, quotationCurrencyCode(filters.quotationId)),
+        not(itemMrpOnQuotation(filters.quotationId)),
+      ],
+    });
   }
 
   // The MRPs a variant could be listed at: the recorded prices of whatever its bill of materials draws on,
@@ -99,7 +119,17 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     currencyCode: string,
     amount: bigint,
   ): Promise<InventoryItemMrp> {
-    await this.db
+    return (await this.findOrInsertNoting(inventoryItemId, uomId, currencyCode, amount)).mrp;
+  }
+
+  // Records an MRP unless an equal one exists; returns the MRP and whether this call recorded it
+  async findOrInsertNoting(
+    inventoryItemId: string,
+    uomId: string,
+    currencyCode: string,
+    amount: bigint,
+  ): Promise<{ mrp: InventoryItemMrp; inserted: boolean }> {
+    const [inserted] = await this.db
       .insert(inventoryItemMrps)
       .values({ inventoryItemId, uomId, currencyCode, amount })
       .onConflictDoNothing({
@@ -109,7 +139,20 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
           inventoryItemMrps.currencyCode,
           inventoryItemMrps.amount,
         ],
-      });
+      })
+      .returning();
+    if (inserted) return { mrp: inserted as InventoryItemMrp, inserted: true };
+    const existing = await this.findByAmount(inventoryItemId, uomId, currencyCode, amount);
+    return { mrp: existing as InventoryItemMrp, inserted: false };
+  }
+
+  // Returns the item's MRP of this amount in the unit and currency, or undefined when it has none
+  async findByAmount(
+    inventoryItemId: string,
+    uomId: string,
+    currencyCode: string,
+    amount: bigint,
+  ): Promise<InventoryItemMrp | undefined> {
     const [row] = await this.db
       .select()
       .from(inventoryItemMrps)
@@ -122,7 +165,7 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
         ),
       )
       .limit(1);
-    return row as InventoryItemMrp;
+    return row as InventoryItemMrp | undefined;
   }
 
   // Promotes one MRP to current for its (item, uom, currency) triple; returns undefined when no row matches
@@ -232,6 +275,22 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Deletes an MRP row by id; returns the deleted row or undefined when none matched
+  // Deletes an MRP that is not the item's current one and that no other row points at, the ignored tables' aside; whether
+  // it did
+  async deleteUnreferenced(id: string, ignored: PgTable[]): Promise<boolean> {
+    const rows = await this.db
+      .delete(inventoryItemMrps)
+      .where(
+        and(
+          eq(inventoryItemMrps.id, id),
+          eq(inventoryItemMrps.isCurrent, false),
+          not(rowIsReferenced(inventoryItemMrps, inventoryItemMrps.id, ignored)),
+        ),
+      )
+      .returning({ id: inventoryItemMrps.id });
+    return rows.length > 0;
+  }
+
   async deleteOne(id: string): Promise<InventoryItemMrp | undefined> {
     const [row] = (await this.db
       .delete(inventoryItemMrps)
