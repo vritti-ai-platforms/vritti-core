@@ -40,6 +40,8 @@ export class SupplierSourceListRowDto extends SupplierSiteItemDto {
   // In force at the entry's site: the site's own, else the purchasing org's for every site, else the organization default
   leadTimeDays: number;
   minOrderQuantity: number | null;
+  supplierItemsRequired: boolean | null;
+  siteSupplierItemsRequired: boolean;
 
   // A source list entry of one of the supplier's items, naming the item and its unit with the terms in force at its site
   static fromRow(row: SourceListTableRow): SupplierSourceListRowDto {
@@ -48,6 +50,8 @@ export class SupplierSourceListRowDto extends SupplierSiteItemDto {
     dto.uomSymbol = row.uomSymbol;
     dto.leadTimeDays = row.leadTimeDays;
     dto.minOrderQuantity = row.minOrderQuantity;
+    dto.supplierItemsRequired = row.supplierItemsRequired;
+    dto.siteSupplierItemsRequired = row.siteSupplierItemsRequired;
     return dto;
   }
 }

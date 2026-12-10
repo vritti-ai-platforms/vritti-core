@@ -40,6 +40,7 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
       approverUserIds: [],
       qualityCheckEnabled: false,
       priceTolerancePct: 0,
+      estimatedPriceTolerancePct: null,
       qtyTolerancePct: 0,
       amountTolerance: { currency: workspaceCurrency, value: '0' },
       incotermsPlace: '',

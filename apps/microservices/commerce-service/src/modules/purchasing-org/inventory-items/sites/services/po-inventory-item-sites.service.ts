@@ -1,9 +1,11 @@
+import type { ItemSiteSourcingRowDto } from '@domain/inventory-item-sites/dto/entity/item-site-sourcing-row.dto';
 import type { SetItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-item-purchasing-group.dto';
 import type { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-site-item-purchasing-group.dto';
 import type { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { Injectable } from '@nestjs/common';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
@@ -34,6 +36,11 @@ export class PoInventoryItemSitesService {
   async setPurchasingGroupOnAllSites(dto: SetItemPurchasingGroupDto): Promise<SuccessResponseDto> {
     const group = await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
     return this.siteItemsService.setPurchasingGroupOnAllSites(dto.inventoryItemId, group);
+  }
+
+  // Returns one page of the items the purchasing organization's sites carry with how each site sources them
+  findForTable(state: TableState): Promise<{ result: ItemSiteSourcingRowDto[]; count: number }> {
+    return this.siteItemsService.findSourcingForTable(state);
   }
 
   // Rejects a site that is not one of the purchasing organization's

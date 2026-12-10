@@ -5,6 +5,7 @@ import { Equals, IsOptional, IsUUID } from 'class-validator';
 export const InventoryItemMrpSelectModeValues = {
   ITEM: 'item',
   VARIANT: 'variant',
+  QUOTATION: 'quotation',
 } as const;
 
 class InventoryItemMrpsSelectFiltersDto extends SelectOptionsQueryDto {
@@ -25,6 +26,20 @@ export class InventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSelectFilt
   uomId?: string;
 }
 
+export class QuotationInventoryItemMrpsSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(InventoryItemMrpSelectModeValues.QUOTATION)
+  mode: typeof InventoryItemMrpSelectModeValues.QUOTATION;
+
+  @IsUUID('7')
+  quotationId: string;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @IsUUID('7')
+  uomId: string;
+}
+
 export class VariantInventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSelectFiltersDto {
   @Equals(InventoryItemMrpSelectModeValues.VARIANT)
   mode: typeof InventoryItemMrpSelectModeValues.VARIANT;
@@ -40,4 +55,5 @@ export class VariantInventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSel
 export const INVENTORY_ITEM_MRP_SELECT_MODES = {
   [InventoryItemMrpSelectModeValues.ITEM]: InventoryItemMrpsSelectQueryDto,
   [InventoryItemMrpSelectModeValues.VARIANT]: VariantInventoryItemMrpsSelectQueryDto,
+  [InventoryItemMrpSelectModeValues.QUOTATION]: QuotationInventoryItemMrpsSelectQueryDto,
 } as const;

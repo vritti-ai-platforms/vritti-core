@@ -12,6 +12,7 @@ import {
   type CreateInventoryItemUomConversionFormData,
 } from '@/schemas/inventory-item-uom-conversions';
 import { BASE_MEASURE_SYMBOLS, EMPTY_MEASURE_FIGURES, MeasureValues } from '@/schemas/measures';
+import { UomKindValues } from '@/schemas/uom';
 import { UomSelector } from '@/selectors/uom';
 
 interface AddUomConversionFormProps {
@@ -53,7 +54,7 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         name="uomId"
         label="UOM"
         placeholder="Select unit of measure"
-        baseOnly
+        kind={UomKindValues.BASE}
         excludeId={itemUomId}
         onOptionSelect={(option) => setSelectedUomSymbol(option?.additionals.symbol ?? null)}
       />

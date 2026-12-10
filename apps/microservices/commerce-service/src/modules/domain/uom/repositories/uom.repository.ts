@@ -9,32 +9,50 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   notInArray,
   or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import type { SelectPageOptions } from '@vritti/api-sdk/select';
+import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   inexactConversion,
   inventoryItems,
   inventoryItemUomConversions,
+  itemUnitRecords,
+  itemUnits,
+  rowIsReferenced,
+  stockUnitsPerUnit,
   supplierItems,
   type Uom,
+  unitQuotable,
   uom,
   uomDimensions,
 } from '@/db/schema';
+import { type UomKind, UomKindValues } from '../dto/request/uom-select-query.dto';
 
 export type UomWithBase = Uom & { baseUnitSymbol: string | null };
 
-export type UomSelectFilters = {
-  derivedOnly?: boolean;
-  baseOnly?: boolean;
-  dimensionId?: string;
-  inventoryItemId?: string;
-  newForSupplierId?: string;
-  soldBySupplierId?: string;
+export type UnitConversionRow = {
+  inventoryItemName: string;
+  uomId: string;
+  primaryUomId: string;
+  primaryUomQty: number;
+  uomQty: number;
 };
+
+export type WholePrimaryUnitRow = { id: string; itemCount: number };
+
+export type ItemConversionRow = {
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  primaryUomQty: number;
+  uomQty: number;
+};
+
+export type UnitSelectFilters = { dimensionId?: string; kind?: UomKind };
 
 @Injectable()
 export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
@@ -47,81 +65,55 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return this.model.findFirst({ where: { symbol } });
   }
 
-  // Unit options by the picker's filters: base or derived units, a dimension's, or an item's — those a supplier sells it
-  // in, or those a supplier has no item for yet
-  findForSelectOptions(page: SelectPageOptions, filters: UomSelectFilters) {
-    return this.findForSelect({
-      ...this.unitSelect(page),
-      additionals: { allowed: this.unitFields() },
-      orderBy: { default: 'name', allowed: { name: uom.name, symbol: uom.symbol } },
-      conditions: this.unitConditions(filters),
-    });
+  // Returns unit options, narrowed to one dimension's and to base or derived units when asked
+  findForUnitSelectOptions(page: SelectPageOptions, filters: UnitSelectFilters) {
+    return this.findForPlainUnits(page, this.unitConditions(filters));
   }
 
-  // An item's unit options, each with its size against the item's primary unit — 1:1 for the primary unit itself,
-  // which has no conversion row
+  // Returns an item's unit options by their size in its primary unit; each one's size is filled in by the API layer
   findForItemUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string) {
     return this.findForSelect({
       ...this.unitSelect(page),
       additionals: {
         allowed: {
           ...this.unitFields(),
-          primaryUomQty: sql<number>`COALESCE(${inventoryItemUomConversions.primaryUomQty}, 1)`,
-          uomQty: sql<number>`COALESCE(${inventoryItemUomConversions.uomQty}, 1)`,
+          primaryUomQty: computedAdditional<number>(),
+          uomQty: computedAdditional<number>(),
         },
       },
       orderBy: {
         default: 'size',
         allowed: {
-          size: sql`COALESCE(${inventoryItemUomConversions.primaryUomQty}::numeric / ${inventoryItemUomConversions.uomQty}, 1)`,
+          size: stockUnitsPerUnit({ id: inventoryItemId, uomId: this.primaryUnitOf(inventoryItemId) }, uom),
           name: uom.name,
         },
       },
-      joins: [
-        {
-          table: inventoryItemUomConversions,
-          on: and(
-            eq(inventoryItemUomConversions.uomId, uom.id),
-            eq(inventoryItemUomConversions.inventoryItemId, inventoryItemId),
-          ),
-          type: 'left' as const,
-        },
-      ],
       conditions: [this.allowedForItemCondition(inventoryItemId)],
     });
   }
 
-  // The units a supplier sells an item in — its supplier items' units — as a condition on the unit
-  soldBySupplierCondition(supplierId: string, inventoryItemId: string): SQL {
-    return inArray(
-      uom.id,
-      this.db
-        .select({ uomId: supplierItems.uomId })
-        .from(supplierItems)
-        .where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.inventoryItemId, inventoryItemId))),
-    );
+  // Returns the unit options a supplier sells an item in: its supplier items' units
+  findForSupplierUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string, supplierId: string) {
+    return this.findForPlainUnits(page, [
+      this.allowedForItemCondition(inventoryItemId),
+      inArray(uom.id, this.supplierItemUnits(inventoryItemId, supplierId)),
+    ]);
   }
 
-  // Returns a subquery resolving to the UOM IDs an inventory item is allowed to transact in: (a) per-item conversion
-  // overrides in inventory_item_uom_conversions (b) every UOM in the global "family" (sharing COALESCE(base_unit_id,
-  // id) with the item's primary) Used as an inArray filter inside findForSelect.
-  allowedUomIdsForItemSubquery(itemId: string): SQL {
-    return sql`(
-      WITH p AS (
-        SELECT COALESCE(base_unit_id, id) AS family_root
-        FROM ${uom}
-        WHERE id = (SELECT uom_id FROM ${inventoryItems} WHERE id = ${itemId})
-      )
-      SELECT DISTINCT id FROM (
-        SELECT uom_id AS id
-        FROM ${inventoryItemUomConversions}
-        WHERE inventory_item_id = ${itemId}
-        UNION
-        SELECT u.id
-        FROM ${uom} u, p
-        WHERE COALESCE(u.base_unit_id, u.id) = p.family_root
-      ) sub
-    )`;
+  // Returns an item's unit options the supplier has no supplier item in yet
+  findForNewSupplierUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string, supplierId: string) {
+    return this.findForPlainUnits(page, [
+      this.allowedForItemCondition(inventoryItemId),
+      notInArray(uom.id, this.supplierItemUnits(inventoryItemId, supplierId)),
+    ]);
+  }
+
+  // Returns an item's unit options the quotation can take another line for
+  findForQuotationUnitSelectOptions(page: SelectPageOptions, quotationId: string, inventoryItemId: string) {
+    return this.findForPlainUnits(page, [
+      this.allowedForItemCondition(inventoryItemId),
+      unitQuotable(quotationId, inventoryItemId, uom.id),
+    ]);
   }
 
   // Returns paginated UOMs joined with their base unit symbol (self-join via aliased uom table)
@@ -173,6 +165,67 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return this.db.select().from(uom).where(eq(uom.baseUnitId, baseUnitId)).orderBy(uom.name);
   }
 
+  // Returns a dimension's base units
+  findBaseUnitsOfDimension(dimensionId: string): Promise<Uom[]> {
+    return this.db
+      .select()
+      .from(uom)
+      .where(and(eq(uom.dimensionId, dimensionId), isNull(uom.baseUnitId)))
+      .orderBy(uom.name);
+  }
+
+  // Returns the item conversions among the units: items counted in one of them converting to another
+  findConversionsAmong(unitIds: string[]): Promise<UnitConversionRow[]> {
+    return this.db
+      .select({
+        inventoryItemName: inventoryItems.name,
+        uomId: inventoryItemUomConversions.uomId,
+        primaryUomId: inventoryItems.uomId,
+        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
+        uomQty: inventoryItemUomConversions.uomQty,
+      })
+      .from(inventoryItemUomConversions)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
+      .where(and(inArray(inventoryItems.uomId, unitIds), inArray(inventoryItemUomConversions.uomId, unitIds)))
+      .orderBy(inventoryItems.name);
+  }
+
+  // Returns the items' own conversions on the units, by item
+  findItemConversionsOn(unitIds: string[]): Promise<ItemConversionRow[]> {
+    return this.db
+      .select({
+        inventoryItemId: inventoryItemUomConversions.inventoryItemId,
+        inventoryItemName: inventoryItems.name,
+        uomId: inventoryItemUomConversions.uomId,
+        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
+        uomQty: inventoryItemUomConversions.uomQty,
+      })
+      .from(inventoryItemUomConversions)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
+      .where(inArray(inventoryItemUomConversions.uomId, unitIds))
+      .orderBy(inventoryItems.name);
+  }
+
+  // Returns the units among the given ones that take no decimals and count at least one item, with how many
+  async findWholePrimaryUnits(unitIds: string[]): Promise<WholePrimaryUnitRow[]> {
+    const rows = await this.db
+      .select({ id: uom.id, itemCount: sql<number>`count(${inventoryItems.id})` })
+      .from(uom)
+      .innerJoin(inventoryItems, eq(inventoryItems.uomId, uom.id))
+      .where(and(inArray(uom.id, unitIds), eq(uom.allowDecimal, false)))
+      .groupBy(uom.id);
+    return rows.map((row) => ({ id: row.id, itemCount: Number(row.itemCount) }));
+  }
+
+  // Returns whether any row anywhere points at the unit, past row-level security
+  async isReferenced(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ referenced: sql<boolean>`${rowIsReferenced(uom, id)}` })
+      .from(uom)
+      .where(eq(uom.id, id));
+    return row?.referenced ?? false;
+  }
+
   // Counts the items counted in the unit whose conversions would no longer come to it exactly were it to take no
   // decimals: units that hold a fraction of it
   async countItemsWithFractionalConversions(id: string): Promise<number> {
@@ -182,6 +235,21 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
       .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
       .where(and(eq(inventoryItems.uomId, id), inexactConversion(false)));
     return Number(row?.count ?? 0);
+  }
+
+  // Returns the items stocked in the unit with records in another unit worth a fraction of it
+  async findItemsWithFractionalRecords(id: string): Promise<string[]> {
+    const records = itemUnitRecords().as('records');
+    const recordUnit = aliasedTable(uom, 'record_unit');
+    const size = stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, recordUnit);
+    const rows = await this.db
+      .selectDistinct({ name: inventoryItems.name })
+      .from(records)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, records.inventoryItemId))
+      .innerJoin(recordUnit, eq(recordUnit.id, records.uomId))
+      .where(and(eq(inventoryItems.uomId, id), ne(records.uomId, id), sql`mod(${size}, 1) <> 0`))
+      .orderBy(inventoryItems.name);
+    return rows.map((row) => row.name);
   }
 
   // Returns a set of UOM IDs that have at least one reference (cannot be deleted)
@@ -247,39 +315,48 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return { symbol: uom.symbol, allowDecimal: uom.allowDecimal };
   }
 
-  // derivedOnly and baseOnly keep one kind of unit, dimensionId one dimension's, and inventoryItemId the item's units,
-  // narrowed with soldBySupplierId to those the supplier sells it in and with newForSupplierId to those it has no item in
-  private unitConditions(filters: UomSelectFilters): SQL[] {
+  // Lists unit options with the fields and sorts every plain unit picker shares, under the conditions
+  private findForPlainUnits(page: SelectPageOptions, conditions: SQL[]) {
+    return this.findForSelect({
+      ...this.unitSelect(page),
+      additionals: { allowed: this.unitFields() },
+      orderBy: { default: 'name', allowed: { name: uom.name, symbol: uom.symbol } },
+      conditions,
+    });
+  }
+
+  // Builds the conditions for one dimension's units and one kind of unit
+  private unitConditions(filters: UnitSelectFilters): SQL[] {
     const conditions: SQL[] = [];
-    if (filters.derivedOnly) conditions.push(isNotNull(uom.baseUnitId));
-    if (filters.baseOnly) conditions.push(isNull(uom.baseUnitId));
     if (filters.dimensionId) conditions.push(eq(uom.dimensionId, filters.dimensionId));
-    if (!filters.inventoryItemId) return conditions;
-    conditions.push(this.allowedForItemCondition(filters.inventoryItemId));
-    if (filters.soldBySupplierId) {
-      conditions.push(this.soldBySupplierCondition(filters.soldBySupplierId, filters.inventoryItemId));
-    }
-    if (filters.newForSupplierId) {
-      conditions.push(
-        notInArray(
-          uom.id,
-          this.db
-            .select({ uomId: supplierItems.uomId })
-            .from(supplierItems)
-            .where(
-              and(
-                eq(supplierItems.supplierId, filters.newForSupplierId),
-                eq(supplierItems.inventoryItemId, filters.inventoryItemId),
-              ),
-            ),
-        ),
-      );
-    }
+    if (filters.kind === UomKindValues.BASE) conditions.push(isNull(uom.baseUnitId));
+    if (filters.kind === UomKindValues.DERIVED) conditions.push(isNotNull(uom.baseUnitId));
     return conditions;
   }
 
-  // The units an item transacts in, as a condition on the unit
+  // Selects the units a supplier has supplier items for an item in
+  private supplierItemUnits(inventoryItemId: string, supplierId: string) {
+    return this.db
+      .select({ uomId: supplierItems.uomId })
+      .from(supplierItems)
+      .where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.inventoryItemId, inventoryItemId)));
+  }
+
+  // Builds the condition keeping the units an item can use
   private allowedForItemCondition(inventoryItemId: string): SQL {
-    return sql`${uom.id} IN ${this.allowedUomIdsForItemSubquery(inventoryItemId)}`;
+    const units = itemUnits().as('item_units');
+    return inArray(
+      uom.id,
+      this.db
+        .select({ uomId: units.uomId })
+        .from(inventoryItems)
+        .crossJoinLateral(units)
+        .where(eq(inventoryItems.id, inventoryItemId)),
+    );
+  }
+
+  // Selects the primary unit of an item
+  private primaryUnitOf(inventoryItemId: string): SQL {
+    return sql`(${this.db.select({ uomId: inventoryItems.uomId }).from(inventoryItems).where(eq(inventoryItems.id, inventoryItemId))})`;
   }
 }

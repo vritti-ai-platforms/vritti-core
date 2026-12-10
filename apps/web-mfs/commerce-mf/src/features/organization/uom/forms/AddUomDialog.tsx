@@ -1,22 +1,19 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
-import { Select, type SelectOption } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type React from 'react';
-import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useCreateUom, useUomTable } from '@/hooks/organization/uom';
-import { type UomFormData, type UomSelectFields, uomFormResolver } from '@/schemas/uom';
-
-type BaseUnitFields = Pick<UomSelectFields, 'symbol'>;
-
-type BaseUnitOption = SelectOption<BaseUnitFields>;
+import { useCreateUom } from '@/hooks/organization/uom';
+import { type UomFormData, UomKindValues, uomFormResolver } from '@/schemas/uom';
+import type { UomDimensionDetailData } from '@/schemas/uom-dimensions';
+import { type UomOption, UomSelector } from '@/selectors/uom';
 
 interface AddUomDialogProps {
-  dimensionId: string;
+  dimension: UomDimensionDetailData;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -26,14 +23,16 @@ const kindOptions = [
   { value: 'derived', label: 'Derived unit' },
 ];
 
-export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSuccess, onCancel }) => {
+export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimension, onSuccess, onCancel }) => {
+  // A physical dimension's units after the first derive from its one base unit
+  const physicalBase = dimension.isPhysical ? dimension.baseUnits[0] : undefined;
   const form = useForm<UomFormData>({
     resolver: uomFormResolver,
     defaultValues: {
       name: '',
       symbol: '',
-      kind: 'base',
-      baseUnitId: undefined,
+      kind: physicalBase ? 'derived' : 'base',
+      baseUnitId: physicalBase?.id,
       baseUomQty: 1,
       uomQty: 1,
       allowDecimal: false,
@@ -42,21 +41,7 @@ export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSucce
 
   const kind = useWatch({ control: form.control, name: 'kind' });
   const createMutation = useCreateUom({ onSuccess });
-  const [baseUnitSymbol, setBaseUnitSymbol] = useState<string | null>(null);
-
-  const { data: uomsResponse } = useUomTable(dimensionId);
-  const baseUnits = uomsResponse?.result?.filter((u) => u.baseUnitId === null) ?? [];
-  const baseOptions = baseUnits.map(
-    (u): BaseUnitOption => ({
-      value: u.id,
-      label: `${u.name} (${u.symbol})`,
-      additionals: { symbol: u.symbol },
-    }),
-  );
-
-  const handleBaseUnitSelect = (option: BaseUnitOption | null) => {
-    setBaseUnitSymbol(option?.additionals.symbol ?? null);
-  };
+  const basePicker = useContextState<UomOption>({});
 
   return (
     <Form
@@ -67,31 +52,39 @@ export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSucce
       transformSubmit={(data) => ({
         name: data.name,
         symbol: data.symbol,
-        dimensionId,
+        dimensionId: dimension.id,
         baseUnitId: data.kind === 'base' ? null : data.baseUnitId,
         baseUomQty: data.kind === 'base' ? 1 : (data.baseUomQty ?? 1),
         uomQty: data.kind === 'base' ? 1 : (data.uomQty ?? 1),
         allowDecimal: data.allowDecimal,
       })}
     >
-      <RadioGroup name="kind" label="Kind" options={kindOptions} orientation="horizontal" />
+      <RadioGroup
+        name="kind"
+        label="Kind"
+        options={kindOptions}
+        orientation="horizontal"
+        disabled={dimension.isPhysical}
+      />
       <TextField name="name" label="Name" placeholder="e.g. Kilogram" />
       <TextField name="symbol" label="Symbol" placeholder="e.g. kg" />
 
       {kind === 'derived' ? (
         <>
-          <Select<BaseUnitFields>
+          <UomSelector
             name="baseUnitId"
             label="Base unit"
             placeholder="Select base unit"
-            options={baseOptions}
-            onOptionSelect={handleBaseUnitSelect}
+            kind={UomKindValues.BASE}
+            dimensionId={dimension.id}
+            disabled={!!physicalBase}
+            context={basePicker}
           />
           <div className="grid grid-cols-2 gap-3">
             <TextField name="uomQty" label="Count of this unit" type="number" placeholder="e.g. 1" integer positive />
             <TextField
               name="baseUomQty"
-              label={`Count of ${baseUnitSymbol ?? 'base units'}`}
+              label={`Count of ${basePicker.selectedOption?.additionals.symbol ?? 'base units'}`}
               type="number"
               placeholder="e.g. 1000"
               integer
@@ -101,11 +94,7 @@ export const AddUomDialog: React.FC<AddUomDialogProps> = ({ dimensionId, onSucce
         </>
       ) : null}
 
-      <Switch
-        name="allowDecimal"
-        label="Allow Decimal"
-        description="Turning on will allow the input of fractional quantities"
-      />
+      <Switch name="allowDecimal" label="Allow Decimal" description="Quantities can have decimals, e.g. 1.5" />
 
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

@@ -63,7 +63,7 @@ export function ApiFindPoSupplierItemPriceHistory() {
     ApiOperation({
       summary: "Get a supplier item's price history",
       description:
-        "Returns the supplier item's price windows in the purchasing organization in the saved context's currency and period — the prices for all sites, or what the context's site pays (its own prices, and those for all sites on the days its own leave uncovered) — with the price in force, the one it replaced and the next scheduled.",
+        "Returns the supplier item's price history in the purchasing organization in the saved context's currency and period: a line per site, by name, with what it pays (its own prices, and those for all sites on the days its own leave uncovered), the price in force, the one it replaced and the next scheduled. Charts the context's sites (at most 8), else every site of the purchasing organization.",
     }),
     ...SUPPLIER_ITEM_PARAMS,
     ApiResponse({ status: 200, type: SupplierItemPriceHistoryResponseDto }),

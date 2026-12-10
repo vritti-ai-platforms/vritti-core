@@ -1,6 +1,6 @@
 import { Field, InputType, PartialType } from '@nestjs/graphql';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 // Mirror create-/update-uom-dimension.dto.ts so the resolver forwards an input straight to gateway.create/update.
 @InputType()
@@ -25,6 +25,11 @@ export class CreateUomDimensionInput {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @Field(() => Boolean, { nullable: true })
+  @IsOptional()
+  @IsBoolean()
+  isPhysical?: boolean;
 }
 
 // All fields optional for a partial update (PartialType from @nestjs/graphql keeps the @Field metadata).

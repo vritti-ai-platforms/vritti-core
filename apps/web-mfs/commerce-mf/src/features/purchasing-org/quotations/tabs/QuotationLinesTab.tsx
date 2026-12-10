@@ -13,20 +13,21 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { QuotationLineProblems } from '@/components/quotations/QuotationLineProblemBadges';
 import { PO_QUOTATION_KEY, useRemoveQuotationItem } from '@/hooks/purchasing-org/quotations';
 import { type QuotationDetail, type QuotationItemData, QuotationStatusValues } from '@/schemas/quotations';
 import { QuotationItemForm } from '../forms/QuotationItemForm';
 
 const LOCKED_TIP = 'Remove the posting to change lines';
 
-// The quotation's lines: the item, its unit, the quoted price, MRP, scheme and tax treatment; editable while a draft
+// The quotation's lines: the item, its unit, the quoted price, MRP, scheme and what stops it posting; editable while a draft
 export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail }) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const addDialog = useDialog();
   const removeMutation = useRemoveQuotationItem(quotation.id);
   const isLocked = quotation.status !== QuotationStatusValues.DRAFT;
-  const { id: quotationId, supplierId, currencyCode, canAddSupplierItems, canAddItemMrps } = quotation;
+  const { id: quotationId, currencyCode, canAddSupplierItems, canAddItemMrps } = quotation;
 
   const columns = useMemo<ColumnDef<QuotationItemData>[]>(
     () => [
@@ -60,6 +61,11 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
           ),
       },
       {
+        id: 'problems',
+        header: 'Problems',
+        cell: ({ row }) => <QuotationLineProblems problems={row.original.problems} />,
+      },
+      {
         id: 'actions',
         header: '',
         enableHiding: false,
@@ -81,7 +87,6 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
                     <QuotationItemForm
                       quotationId={quotationId}
                       currencyCode={currencyCode}
-                      supplierId={supplierId}
                       canAddSupplierItems={canAddSupplierItems}
                       canAddItemMrps={canAddItemMrps}
                       item={row.original}
@@ -112,7 +117,7 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
         ),
       },
     ],
-    [fmt, isLocked, quotationId, supplierId, currencyCode, canAddSupplierItems, canAddItemMrps, removeMutation.mutate],
+    [fmt, isLocked, quotationId, currencyCode, canAddSupplierItems, canAddItemMrps, removeMutation.mutate],
   );
 
   const quotationLinesTable = useDataTable({
@@ -162,7 +167,6 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
           <QuotationItemForm
             quotationId={quotationId}
             currencyCode={currencyCode}
-            supplierId={supplierId}
             canAddSupplierItems={canAddSupplierItems}
             canAddItemMrps={canAddItemMrps}
             onSuccess={close}

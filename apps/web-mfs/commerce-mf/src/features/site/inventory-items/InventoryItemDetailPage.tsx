@@ -79,8 +79,8 @@ export const InventoryItemDetailPage = () => {
               isLoading={unblockMutation.isPending}
             />
             {siteItem?.supplierItemsRequired && (
-              <Tooltip content="This site buys the item only from suppliers that have it set up here; the legal entity sets this.">
-                <Badge variant="info">Supplier items required</Badge>
+              <Tooltip content="This site buys the item only from suppliers on its source list; the purchasing organization sets this.">
+                <Badge variant="info">Source List Only</Badge>
               </Tooltip>
             )}
           </div>

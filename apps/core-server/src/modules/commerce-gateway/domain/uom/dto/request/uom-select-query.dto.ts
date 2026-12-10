@@ -1,56 +1,36 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
   ITEM_UNITS: 'itemUnits',
+  SUPPLIER_UNITS: 'supplierUnits',
+  NEW_SUPPLIER_UNITS: 'newSupplierUnits',
+  QUOTATION: 'quotation',
 } as const;
+
+export const UomKindValues = {
+  BASE: 'base',
+  DERIVED: 'derived',
+} as const;
+
+export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
 
 export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @ApiProperty({ enum: [UomSelectModeValues.UNITS] })
   @Equals(UomSelectModeValues.UNITS)
   mode: typeof UomSelectModeValues.UNITS;
 
-  @ApiPropertyOptional({ description: 'When true, only derived units (non-base) are returned' })
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  derivedOnly?: boolean;
-
-  @ApiPropertyOptional({ description: 'When true, only base units are returned' })
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  baseOnly?: boolean;
-
-  @ApiPropertyOptional({ description: 'Filter to UOMs sharing the given dimension' })
+  @ApiPropertyOptional({ description: "Only this dimension's units" })
   @IsOptional()
   @IsUUID('7')
   dimensionId?: string;
 
-  @ApiPropertyOptional({
-    description:
-      'Restrict to UOMs the given inventory item is allowed to transact in (primary UOM + per-item conversions + same-family UOMs).',
-  })
+  @ApiPropertyOptional({ description: 'Only base units or only derived units', enum: Object.values(UomKindValues) })
   @IsOptional()
-  @IsUUID('7')
-  inventoryItemId?: string;
-
-  @ApiPropertyOptional({
-    description: 'With inventoryItemId, only the units this supplier has no supplier item for yet',
-  })
-  @IsOptional()
-  @IsUUID('7')
-  supplierId?: string;
-
-  @ApiPropertyOptional({
-    description: "With inventoryItemId, only the units this supplier sells the item in (its supplier items')",
-  })
-  @IsOptional()
-  @IsUUID('7')
-  soldBySupplierId?: string;
+  @IsIn(Object.values(UomKindValues))
+  kind?: UomKind;
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
@@ -66,7 +46,55 @@ export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
   inventoryItemId: string;
 }
 
+export class SupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [UomSelectModeValues.SUPPLIER_UNITS] })
+  @Equals(UomSelectModeValues.SUPPLIER_UNITS)
+  mode: typeof UomSelectModeValues.SUPPLIER_UNITS;
+
+  @ApiProperty({ description: 'The item whose units are listed' })
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @ApiProperty({ description: "The supplier: lists the units it sells the item in (its supplier items')" })
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export class NewSupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [UomSelectModeValues.NEW_SUPPLIER_UNITS] })
+  @Equals(UomSelectModeValues.NEW_SUPPLIER_UNITS)
+  mode: typeof UomSelectModeValues.NEW_SUPPLIER_UNITS;
+
+  @ApiProperty({ description: 'The item whose units are listed' })
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @ApiProperty({ description: 'The supplier: lists the units it has no supplier item for the item in yet' })
+  @IsUUID('7')
+  supplierId: string;
+}
+
+export class QuotationUomSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [UomSelectModeValues.QUOTATION] })
+  @Equals(UomSelectModeValues.QUOTATION)
+  mode: typeof UomSelectModeValues.QUOTATION;
+
+  @ApiProperty({
+    description:
+      "The quotation lines are added to: lists the item's units it can take another line for — all while its purchasing organization may quote new MRPs, else those it doesn't yet quote the item in with no MRP and every MRP it has there",
+  })
+  @IsUUID('7')
+  quotationId: string;
+
+  @ApiProperty({ description: 'The item whose units are listed' })
+  @IsUUID('7')
+  inventoryItemId: string;
+}
+
 export const UOM_SELECT_MODES = {
   [UomSelectModeValues.UNITS]: UomSelectQueryDto,
   [UomSelectModeValues.ITEM_UNITS]: ItemUnitsUomSelectQueryDto,
+  [UomSelectModeValues.SUPPLIER_UNITS]: SupplierUnitsUomSelectQueryDto,
+  [UomSelectModeValues.NEW_SUPPLIER_UNITS]: NewSupplierUnitsUomSelectQueryDto,
+  [UomSelectModeValues.QUOTATION]: QuotationUomSelectQueryDto,
 } as const;

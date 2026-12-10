@@ -43,6 +43,14 @@ export class UpdatePurchaseOrderItemDto {
 
   @ApiPropertyOptional({
     description:
+      'Whether the unit price is an estimate; the invoice brings the actual price, checked against the estimated price tolerance',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isEstimatedPrice?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       "1 unit of the supplier item's currency in the PO currency, when unitPrice is in the item's currency and no rate is stored on the PO for it yet; once given it applies to every line in that currency",
     example: 83.25,
   })

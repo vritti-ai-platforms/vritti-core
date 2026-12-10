@@ -80,6 +80,21 @@ export function sourceListInForce(entries: SourceListValidity = supplierSourceLi
   ) as SQL;
 }
 
+// Counts the entries the site's source list holds for the item that are in force today and not blocked
+export function usableSourceListEntries(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn): SQL<number> {
+  return sql<number>`(${new QueryBuilder()
+    .select({ count: sql`count(*)::int` })
+    .from(supplierSourceList)
+    .where(
+      and(
+        eq(supplierSourceList.inventoryItemId, inventoryItemId),
+        eq(supplierSourceList.siteId, siteId),
+        eq(supplierSourceList.isBlocked, false),
+        sourceListInForce(),
+      ),
+    )})`;
+}
+
 // Whether the supplier is on the site's source list for any of the items: in force there and not blocked
 export function onSourceList(supplierId: AnyPgColumn | string, siteId: string, inventoryItemIds: string[]): SQL {
   return exists(

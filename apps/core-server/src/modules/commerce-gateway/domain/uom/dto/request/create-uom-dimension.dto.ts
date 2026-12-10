@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateUomDimensionDto {
   @Trim({ nullify: false })
@@ -23,4 +23,13 @@ export class CreateUomDimensionDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the dimension is a physical measure (weight, volume, length): it then has one base unit, every other unit deriving from it, and stays physical',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isPhysical?: boolean;
 }

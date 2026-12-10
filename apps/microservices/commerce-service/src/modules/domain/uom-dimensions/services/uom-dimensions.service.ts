@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -32,6 +32,7 @@ export class UomDimensionsDomainService {
       code: data.code,
       name: data.name,
       description: data.description,
+      isPhysical: data.isPhysical ?? false,
     });
     this.logger.log(`Created UOM dimension: ${entity.name} (${entity.code})`);
     return {
@@ -41,22 +42,35 @@ export class UomDimensionsDomainService {
     };
   }
 
-  // Updates a UOM dimension
-  async update(id: string, data: Omit<UpdateUomDimensionDto, 'id'>): Promise<SuccessResponseDto> {
+  // Updates a UOM dimension; a physical one stays physical
+  async update(
+    id: string,
+    data: Omit<UpdateUomDimensionDto, 'id' | 'baseUnitId' | 'conversions'>,
+  ): Promise<SuccessResponseDto> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('UOM dimension not found.');
+    if (existing.isPhysical && data.isPhysical === false) {
+      throw new BadRequestException({
+        label: 'Stays Physical',
+        detail: `${existing.name} is a physical measure and can't be turned back.`,
+        errors: [{ field: 'isPhysical', message: 'Stays physical' }],
+      });
+    }
 
     const updated = await this.repository.update(id, data);
     this.logger.log(`Updated UOM dimension: ${updated.name} (${updated.code})`);
     return { success: true, message: `Dimension "${updated.name}" updated successfully.` };
   }
 
-  // Finds a dimension by ID or throws NotFoundException
+  // Finds a dimension by ID with its base units, or throws NotFoundException
   async findById(id: string): Promise<UomDimensionDto> {
     const entity = await this.repository.findById(id);
     if (!entity) throw new NotFoundException('UOM dimension not found.');
-    const refs = await this.repository.countReferences(id);
-    return UomDimensionDto.from(entity, refs.inventoryItems === 0 && refs.supplierItems === 0);
+    const [refs, baseUnits] = await Promise.all([
+      this.repository.countReferences(id),
+      this.repository.findBaseUnits(id),
+    ]);
+    return UomDimensionDto.from(entity, refs.inventoryItems === 0 && refs.supplierItems === 0, baseUnits);
   }
 
   // Returns total UOM dimension count

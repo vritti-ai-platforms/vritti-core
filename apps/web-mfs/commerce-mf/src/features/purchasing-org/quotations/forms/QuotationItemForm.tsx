@@ -3,12 +3,15 @@ import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { minorToMajor } from '@vritti/quantum-ui/money';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddQuotationItem, useUpdateQuotationItem } from '@/hooks/purchasing-org/quotations';
+import { InventoryItemMrpPickerModeValues } from '@/schemas/inventory-item-mrp';
+import { InventoryItemPickerModeValues } from '@/schemas/inventory-items';
 import {
   buildQuotationItemSchema,
   type QuotationItemData,
@@ -16,14 +19,14 @@ import {
   type QuotationItemPayload,
 } from '@/schemas/quotations';
 import { SupplierItemPickerModeValues } from '@/schemas/suppliers';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
-import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
+import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { type PlainSupplierItemOption, SupplierItemSelector } from '@/selectors/supplier-item';
 import { UomSelector } from '@/selectors/uom';
 
 interface QuotationItemFormProps {
   quotationId: string;
-  supplierId: string;
   currencyCode: CurrencyCode;
   canAddSupplierItems: boolean;
   canAddItemMrps: boolean;
@@ -35,7 +38,6 @@ interface QuotationItemFormProps {
 
 export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
   quotationId,
-  supplierId,
   currencyCode,
   canAddSupplierItems,
   canAddItemMrps,
@@ -65,34 +67,62 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
   const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
   const uomId = useWatch({ control: form.control, name: 'uomId' });
   const [unitLabel, setUnitLabel] = useState<string | undefined>(item?.uomSymbol);
+  // The supplier item picker stands for the line's item and unit, and the MRP picker for its MRP, so their errors show
+  // on them
+  const fieldMapping = {
+    ...(bySupplierItem ? { inventoryItemId: 'supplierItemId', uomId: 'supplierItemId' } : {}),
+    ...(canAddItemMrps ? {} : { mrp: 'mrpId' }),
+  };
 
   const addMutation = useAddQuotationItem(quotationId, { onSuccess });
   const updateMutation = useUpdateQuotationItem(quotationId, { onSuccess });
 
-  // The schema has already rejected an empty price by the time the form submits
+  // The schema has already rejected an empty price by the time the form submits; the MRP goes as its amount
   const toPayload = (data: QuotationItemFormData): QuotationItemPayload => ({
     ...(canAddSupplierItems ? { supplierItemCode: data.supplierItemCode || null } : {}),
     unitPrice: data.unitPrice as QuotationItemPayload['unitPrice'],
-    ...(canAddItemMrps
-      ? { mrp: data.mrp?.value ? (data.mrp as QuotationItemPayload['unitPrice']) : null }
-      : { mrpId: data.mrpId ?? null }),
+    mrp: data.mrp?.value ? (data.mrp as QuotationItemPayload['unitPrice']) : null,
     schemeBuyQty: data.schemeBuyQty ?? null,
     schemeFreeQty: data.schemeFreeQty ?? null,
   });
+
+  // A new item or unit starts without an MRP
+  const clearMrp = () => {
+    form.resetField('mrpId');
+    form.resetField('mrp');
+  };
 
   // A picked supplier item is the line's item and unit
   const handleSupplierItemPick = (option: PlainSupplierItemOption) => {
     form.setValue('inventoryItemId', option.additionals.inventoryItemId);
     form.setValue('uomId', option.additionals.uomId);
     setUnitLabel(option.additionals.symbol);
-    form.resetField('mrpId');
+    clearMrp();
   };
 
   // A newly picked item starts without a unit
   const handleItemPick = () => {
     form.resetField('uomId');
     setUnitLabel(undefined);
+    clearMrp();
   };
+
+  // A picked MRP is the amount the line quotes
+  const handleMrpPick = (option: InventoryItemMrpOption | null) => {
+    if (!option) {
+      form.resetField('mrp');
+      return;
+    }
+    const { amount, currencyCode: mrpCurrency } = option.additionals;
+    form.setValue('mrp', { currency: mrpCurrency, value: minorToMajor(amount, mrpCurrency) });
+  };
+
+  const handleUnitPick = (label: string | undefined) => {
+    setUnitLabel(label);
+    clearMrp();
+  };
+
+  const mrpLabel = unitLabel ? `MRP per ${unitLabel} (optional)` : 'MRP (optional)';
 
   const body = (
     <>
@@ -101,38 +131,50 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
           {bySupplierItem ? (
             <div className="col-span-2">
               <SupplierItemSelector
-                mode={SupplierItemPickerModeValues.PLAIN}
+                mode={SupplierItemPickerModeValues.QUOTATION}
                 name="supplierItemId"
                 label="Item"
                 placeholder="Select one of the supplier's items"
-                supplierId={supplierId}
+                quotationId={quotationId}
                 onOptionSelect={handleSupplierItemPick}
               />
             </div>
           ) : (
             <>
               <div className="col-span-2">
-                <InventoryItemSelector
-                  name="inventoryItemId"
-                  label="Item"
-                  placeholder="Select item"
-                  disabled={!!item}
-                  onOptionSelect={handleItemPick}
-                />
+                {item ? (
+                  <InventoryItemSelector name="inventoryItemId" label="Item" placeholder="Select item" disabled />
+                ) : (
+                  <InventoryItemSelector
+                    mode={InventoryItemPickerModeValues.QUOTATION}
+                    name="inventoryItemId"
+                    label="Item"
+                    placeholder="Select item"
+                    quotationId={quotationId}
+                    onOptionSelect={handleItemPick}
+                  />
+                )}
               </div>
-              <UomSelector
-                key={inventoryItemId}
-                name="uomId"
-                label="Unit"
-                placeholder={inventoryItemId ? 'Select unit' : 'Select an item first'}
-                disabled={!inventoryItemId || !!item}
-                inventoryItemId={inventoryItemId}
-                selectFirst={!item && !!inventoryItemId}
-                onOptionSelect={(option) => {
-                  setUnitLabel(option?.label);
-                  form.resetField('mrpId');
-                }}
-              />
+              {item || !inventoryItemId ? (
+                <UomSelector
+                  name="uomId"
+                  label="Unit"
+                  placeholder={inventoryItemId ? 'Select unit' : 'Select an item first'}
+                  disabled
+                />
+              ) : (
+                <UomSelector
+                  key={inventoryItemId}
+                  mode={UomPickerModeValues.QUOTATION}
+                  name="uomId"
+                  label="Unit"
+                  placeholder="Select unit"
+                  quotationId={quotationId}
+                  inventoryItemId={inventoryItemId}
+                  selectFirst
+                  onOptionSelect={(option) => handleUnitPick(option?.label)}
+                />
+              )}
             </>
           )}
           {canAddSupplierItems && (
@@ -147,22 +189,32 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
             currencyCode={currencyCode}
           />
           {canAddItemMrps ? (
-            <CurrencyField
-              name="mrp"
-              label={unitLabel ? `MRP per ${unitLabel} (optional)` : 'MRP (optional)'}
-              currencyCode={currencyCode}
-            />
-          ) : (
+            <CurrencyField name="mrp" label={mrpLabel} currencyCode={currencyCode} />
+          ) : item || !inventoryItemId || !uomId ? (
             <InventoryItemMrpSelector
               key={`${inventoryItemId}:${uomId}`}
               name="mrpId"
-              label={unitLabel ? `MRP per ${unitLabel} (optional)` : 'MRP (optional)'}
+              label={mrpLabel}
               placeholder={uomId ? 'Select MRP' : bySupplierItem ? 'Select an item first' : 'Select a unit first'}
               disabled={!uomId}
               clearable
               inventoryItemId={inventoryItemId}
               uomId={uomId}
               currencyCode={currencyCode}
+              onOptionSelect={handleMrpPick}
+            />
+          ) : (
+            <InventoryItemMrpSelector
+              key={`${inventoryItemId}:${uomId}`}
+              mode={InventoryItemMrpPickerModeValues.QUOTATION}
+              name="mrpId"
+              label={mrpLabel}
+              placeholder="Select MRP"
+              clearable
+              quotationId={quotationId}
+              inventoryItemId={inventoryItemId}
+              uomId={uomId}
+              onOptionSelect={handleMrpPick}
             />
           )}
         </FormSection>
@@ -188,6 +240,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
+      fieldMapping={fieldMapping}
       transformSubmit={(data) => ({ itemId: item.id, data: toPayload(data) })}
     >
       {body}
@@ -198,6 +251,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
       mutation={addMutation}
       resetOnSuccess
       onCancel={onCancel}
+      fieldMapping={fieldMapping}
       transformSubmit={(data) => ({ inventoryItemId: data.inventoryItemId, uomId: data.uomId, ...toPayload(data) })}
     >
       {body}

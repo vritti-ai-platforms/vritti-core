@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   currentSiteId,
@@ -25,6 +25,7 @@ import {
   siteOnOrder,
   siteOnOrderByItem,
   siteOnOrderJoin,
+  siteRequiresSupplierItems,
   siteStockByItem,
   siteStockLocations,
   siteStockOnHand,
@@ -32,6 +33,7 @@ import {
   siteStockValue,
   stockStatusSql,
   uom,
+  usableSourceListEntries,
 } from '@/db/schema';
 
 export type SiteItemCounts = { requested: number; carried: number; blocked: number };
@@ -82,6 +84,17 @@ export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
   requestedPrimaryQty: number;
   matchesFilter: boolean;
 };
+
+export type ItemSiteSourcingRow = Pick<
+  InventoryItemSite,
+  'id' | 'inventoryItemId' | 'siteId' | 'status' | 'supplierItemsRequired' | 'purchasingGroupId'
+> &
+  PurchasingGroupNames & {
+    inventoryItemName: string;
+    uomSymbol: string;
+    siteSupplierItemsRequired: boolean;
+    sourceCount: number;
+  };
 
 @Injectable()
 export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<typeof inventoryItemSites> {
@@ -226,6 +239,39 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
       .where(eq(inventoryItemSites.inventoryItemId, inventoryItemId));
   }
 
+  // Returns one page of the items the request's sites carry, each with whether the site buys it only from its source list
+  // or buys every item that way, the purchasing group buying it and how many usable entries its source list holds for it
+  findSourcingForTable(options: {
+    where?: SQL;
+    orderBy?: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: ItemSiteSourcingRow[]; count: number }> {
+    return this.findAllAndCount<ItemSiteSourcingRow>({
+      select: {
+        id: inventoryItemSites.id,
+        inventoryItemId: inventoryItemSites.inventoryItemId,
+        siteId: inventoryItemSites.siteId,
+        status: inventoryItemSites.status,
+        supplierItemsRequired: inventoryItemSites.supplierItemsRequired,
+        purchasingGroupId: inventoryItemSites.purchasingGroupId,
+        ...siteItemGroup,
+        inventoryItemName: inventoryItems.name,
+        uomSymbol: uom.symbol,
+        siteSupplierItemsRequired: sql<boolean>`${siteRequiresSupplierItems(inventoryItemSites.siteId)}`,
+        sourceCount: usableSourceListEntries(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId),
+      },
+      joins: [
+        { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemSites.inventoryItemId), type: 'inner' },
+        { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
+      ],
+      where: options.where,
+      orderBy: options.orderBy?.length ? options.orderBy : [asc(inventoryItems.name), asc(inventoryItemSites.siteId)],
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
   // Of the given items, how many the named site, else the request's site, carries and how many of those it has blocked
   // buying, in one query
   async countAtSite(inventoryItemIds: string[], siteId?: string): Promise<SiteItemCounts> {
@@ -319,7 +365,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.id);
   }
 
-  // Returns the given items the site carries with buying them tied to the supplier's item set up there
+  // Returns the given items the site carries that it buys only from its source list
   async findSupplierItemsRequiredIds(inventoryItemIds: string[], siteId: string): Promise<string[]> {
     const rows = await this.findAllWithSelect<{ inventoryItemId: string }>({
       select: { inventoryItemId: inventoryItemSites.inventoryItemId },

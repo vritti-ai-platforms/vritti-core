@@ -120,7 +120,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         enableSorting: false,
         cell: ({ row }) =>
           row.original.supplierItemsRequired ? (
-            <Badge variant="info">Supplier Items Only</Badge>
+            <Badge variant="info">Source List Only</Badge>
           ) : (
             <span className="text-muted-foreground">Site Rule</span>
           ),

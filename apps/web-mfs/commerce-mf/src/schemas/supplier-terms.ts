@@ -13,6 +13,7 @@ export interface SupplierPurchasingTerms {
   quarantineLocationId: string | null;
   quarantineLocationName: string | null;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
   confirmationRequired: boolean;

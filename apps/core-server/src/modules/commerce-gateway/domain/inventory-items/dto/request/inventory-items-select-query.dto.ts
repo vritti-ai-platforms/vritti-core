@@ -7,6 +7,7 @@ export const InventoryItemSelectModeValues = {
   PLAIN: 'plain',
   AT_SITE: 'atSite',
   FOR_SUPPLIER: 'forSupplier',
+  QUOTATION: 'quotation',
 } as const;
 
 export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
@@ -98,8 +99,22 @@ export class ForSupplierInventoryItemsSelectQueryDto extends SiteInventoryItemsS
   supplierId: string;
 }
 
+export class QuotationInventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [InventoryItemSelectModeValues.QUOTATION] })
+  @Equals(InventoryItemSelectModeValues.QUOTATION)
+  mode: typeof InventoryItemSelectModeValues.QUOTATION;
+
+  @ApiProperty({
+    description:
+      "The quotation lines are added to: lists the items it can take another line for — every item while its purchasing organization may quote new MRPs, else those it doesn't yet quote in every unit they can be bought in — each unit of their primary unit's measure and every pack unit — with no MRP and every MRP they have there",
+  })
+  @IsUUID('7')
+  quotationId: string;
+}
+
 export const INVENTORY_ITEM_SELECT_MODES = {
   [InventoryItemSelectModeValues.PLAIN]: InventoryItemsSelectQueryDto,
   [InventoryItemSelectModeValues.AT_SITE]: AtSiteInventoryItemsSelectQueryDto,
   [InventoryItemSelectModeValues.FOR_SUPPLIER]: ForSupplierInventoryItemsSelectQueryDto,
+  [InventoryItemSelectModeValues.QUOTATION]: QuotationInventoryItemsSelectQueryDto,
 } as const;

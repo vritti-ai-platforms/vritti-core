@@ -1,12 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { type ColumnDef, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { DateFilter } from '@vritti/quantum-ui/DateFilter';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
+import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import type { SupplierPriceRow } from '@/schemas/suppliers';
+import {
+  PRICE_APPLIES_TO_LABELS,
+  PRICE_SOURCE_LABELS,
+  PRICE_VALIDITY_LABELS,
+  type SupplierPriceRow,
+} from '@/schemas/suppliers';
+import { SiteFilter } from '@/selectors/site';
 import { SupplierItemFilter } from '@/selectors/supplier-item';
 import { isPriceInForce } from '@/utils/supplierPrice';
 import type { SupplierItemPricesBinding } from './bindings';
@@ -21,9 +29,15 @@ interface PricesTableProps {
   addAction?: React.ReactNode;
 }
 
+const VALIDITY_OPTIONS = Object.entries(PRICE_VALIDITY_LABELS).map(([value, label]) => ({ label, value }));
+const SOURCE_OPTIONS = Object.entries(PRICE_SOURCE_LABELS).map(([value, label]) => ({ label, value }));
+const APPLIES_TO_OPTIONS = Object.entries(PRICE_APPLIES_TO_LABELS).map(([value, label]) => ({ label, value }));
+
 const ITEM_COLUMN: ColumnDef<SupplierPriceRow> = {
   accessorKey: 'inventoryItemName',
   header: 'Item',
+  size: 220,
+  meta: { grow: true, label: 'Item' },
   cell: ({ row }) => (
     <div className="flex flex-col">
       <span className="font-medium">{row.original.inventoryItemName}</span>
@@ -32,8 +46,9 @@ const ITEM_COLUMN: ColumnDef<SupplierPriceRow> = {
   ),
 };
 
-// The prices of the supplier's items in the purchasing organization, newest first; the item filter in its context bar
-// narrows them to one item
+// The prices of the supplier's items in the purchasing organization, newest first; the context bar narrows them to the
+// chosen items, to what the chosen sites pay and to those in force on a day, and the filters by validity, source and whom they
+// apply to
 export const PricesTable: React.FC<PricesTableProps> = ({ prices, supplierId, currencyCodes, addAction }) => {
   const queryClient = useQueryClient();
   const pricesTableQuery = prices.usePricesTable(supplierId);
@@ -81,7 +96,25 @@ export const PricesTable: React.FC<PricesTableProps> = ({ prices, supplierId, cu
       table={pricesTable}
       mode="tab"
       permission={prices.permissions.view}
-      contextBar={<SupplierItemFilter mode="context" label="Item" placeholder="All items" supplierId={supplierId} />}
+      contextBar={
+        <>
+          <SupplierItemFilter
+            name="supplierItemIds"
+            label="Items"
+            placeholder="All items"
+            mode="context"
+            multiple
+            supplierId={supplierId}
+          />
+          <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
+          <DateFilter name="validOn" label="Valid on" mode="context" />
+        </>
+      }
+      filters={[
+        <SelectFilter key="validity" name="validity" label="Validity" multiple options={VALIDITY_OPTIONS} />,
+        <SelectFilter key="source" name="source" label="Source" multiple options={SOURCE_OPTIONS} />,
+        <SelectFilter key="appliesTo" name="appliesTo" label="Applies to" multiple options={APPLIES_TO_OPTIONS} />,
+      ]}
       searchConfig={{ columns: [{ id: 'inventoryItemName', label: 'Item' }], searchAll: true }}
       toolbarActions={addAction ? { actions: addAction } : undefined}
       emptyStateConfig={{
@@ -148,9 +181,8 @@ const PriceRowActions: React.FC<PriceRowActionsProps> = ({ hooks, prices, suppli
           label: 'Delete',
           variant: 'destructive',
           permission: prices.permissions.delete,
-          hidden: isPriceInForce(price, today),
-          disabled: locked,
-          disabledTip: lockedTip,
+          disabled: locked || isPriceInForce(price, today),
+          disabledTip: locked ? lockedTip : 'Already in force — set an end date instead',
           confirm: {
             title: 'Delete scheduled price?',
             description: 'The previous price re-opens when the windows are contiguous.',

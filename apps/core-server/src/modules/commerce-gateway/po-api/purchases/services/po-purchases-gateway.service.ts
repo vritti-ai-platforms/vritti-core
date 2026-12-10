@@ -1,5 +1,7 @@
 import { type PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { type SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { type ItemSiteSourcingRowResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-row-response.dto';
+import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { type BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { type BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { type CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
@@ -79,6 +81,8 @@ type UnnamedComparisonRow = Omit<PurchaseItemComparisonResponseDto, 'item'> & { 
 type UnnamedItemView = Omit<PurchaseItemViewResponseDto, 'siteName' | 'siteCode'>;
 
 type UnnamedItemListRow = Omit<PurchaseItemListRowResponseDto, 'siteName' | 'siteCode'>;
+
+type UnnamedSourcingRow = Omit<ItemSiteSourcingRowResponseDto, 'siteName' | 'siteCode'>;
 
 @Injectable()
 export class PoPurchasesGatewayService {
@@ -299,6 +303,19 @@ export class PoPurchasesGatewayService {
     const { result, count } = await this.nats.send<{ result: UnnamedItemListRow[]; count: number }>(
       'commerce',
       'po.purchases.itemList.table',
+      state,
+    );
+    return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+  }
+
+  // Returns one page of the items the purchasing organization's sites carry, each with how its site sources it and the
+  // site named, with server-stored table state
+  async findItemSourcingTable(userId: string, orgId: string): Promise<ItemSiteSourcingTableResponseDto> {
+    this.logger.log('po.inventoryItems.sites.table');
+    const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-item-sourcing');
+    const { result, count } = await this.nats.send<{ result: UnnamedSourcingRow[]; count: number }>(
+      'commerce',
+      'po.inventoryItems.sites.table',
       state,
     );
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };

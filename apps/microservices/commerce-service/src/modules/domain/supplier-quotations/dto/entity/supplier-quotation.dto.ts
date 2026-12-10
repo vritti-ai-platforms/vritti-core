@@ -79,8 +79,8 @@ export class SupplierQuotationItemDto {
     dto.supplierItemCode = row.supplierItemCode ?? null;
     dto.uomSymbol = row.uomSymbol;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, row.currencyCode);
-    dto.mrpId = row.mrpId ?? null;
-    dto.mrp = row.mrpAmount != null ? CurrencyAmountDto.from(row.mrpAmount, row.currencyCode) : null;
+    dto.mrpId = row.matchingMrpId;
+    dto.mrp = row.mrp !== null ? CurrencyAmountDto.from(row.mrp, row.currencyCode) : null;
     dto.schemeBuyQty = row.schemeBuyQty ?? null;
     dto.schemeFreeQty = row.schemeFreeQty ?? null;
     return dto;

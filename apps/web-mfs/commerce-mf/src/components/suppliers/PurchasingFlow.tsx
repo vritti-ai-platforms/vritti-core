@@ -64,6 +64,15 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
   const tolerances = (
     <>
       <DetailField label="Price Tolerance" type="string" value={percent(purchasing.priceTolerancePct)} />
+      <DetailField
+        label="Estimated Price Tolerance"
+        type="string"
+        value={
+          purchasing.estimatedPriceTolerancePct === null
+            ? 'Not checked'
+            : percent(purchasing.estimatedPriceTolerancePct)
+        }
+      />
       <DetailField label="Quantity Tolerance" type="string" value={percent(purchasing.qtyTolerancePct)} />
       <DetailField label="Amount Tolerance" type="currency" value={purchasing.amountTolerance} />
     </>

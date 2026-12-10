@@ -123,6 +123,13 @@ export function useBuyingTermsSections(form: BuyingTermsForm, current?: Supplier
           description="Receipts wait in each site's quarantine until released"
         />
         <TextField name="priceTolerancePct" label="Price Tolerance (%)" type="number" min={0} />
+        <TextField
+          name="estimatedPriceTolerancePct"
+          label="Estimated Price Tolerance (%)"
+          type="number"
+          min={0}
+          placeholder="Not checked"
+        />
         <TextField name="qtyTolerancePct" label="Quantity Tolerance (%)" type="number" min={0} />
         <CurrencyField name="amountTolerance" label="Amount Tolerance" currencies={[currencyCode]} />
       </FormSection>

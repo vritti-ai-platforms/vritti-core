@@ -5,6 +5,7 @@ export {
   PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
   PURCHASE_ITEM_LIST_TABLE_KEY,
   PURCHASE_ITEM_QUOTES_TABLE_KEY,
+  PURCHASE_ITEM_SOURCING_TABLE_KEY,
   PURCHASE_ITEMS_TABLE_KEY,
   PURCHASE_KEY,
   PURCHASE_QUOTATIONS_TABLE_KEY,
@@ -24,6 +25,7 @@ export { useCreatePurchase } from './useCreatePurchase';
 export { useDeletePurchase } from './useDeletePurchase';
 export { useDisablePurchaseQuotations } from './useDisablePurchaseQuotations';
 export { useEnablePurchaseQuotations } from './useEnablePurchaseQuotations';
+export { useItemSourcingTable } from './useItemSourcingTable';
 export { useOrderListedPurchaseItems } from './useOrderListedPurchaseItems';
 export { usePurchase } from './usePurchase';
 export { usePurchaseActions } from './usePurchaseActions';
@@ -53,6 +55,7 @@ export { useRemovePurchaseAllocation } from './useRemovePurchaseAllocation';
 export { useRemovePurchaseItem } from './useRemovePurchaseItem';
 export { useRequestPurchaseQuotation } from './useRequestPurchaseQuotation';
 export { useSetItemSitePurchasingGroup } from './useSetItemSitePurchasingGroup';
+export { useSetItemSiteSupplierItemsRequired } from './useSetItemSiteSupplierItemsRequired';
 export { useUnreleasePurchaseItems } from './useUnreleasePurchaseItems';
 export { useUpdatePurchaseAllocation } from './useUpdatePurchaseAllocation';
 export { useUpdatePurchaseItem } from './useUpdatePurchaseItem';

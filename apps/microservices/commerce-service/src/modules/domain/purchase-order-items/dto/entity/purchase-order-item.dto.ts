@@ -37,6 +37,7 @@ export class PurchaseOrderItemDto {
   primaryUomSymbol: string;
   currencyCode: string;
   unitPrice: CurrencyAmountDto;
+  isEstimatedPrice: boolean;
   primaryUomUnitPrice: CurrencyAmountDto;
   totalPrice: CurrencyAmountDto;
   sourceUnitPrice: CurrencyAmountDto | null;
@@ -90,6 +91,7 @@ export class PurchaseOrderItemDto {
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.currencyCode = row.currencyCode;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, row.currencyCode);
+    dto.isEstimatedPrice = row.isEstimatedPrice;
     dto.primaryUomUnitPrice = CurrencyAmountDto.from(row.primaryUomUnitPrice, row.currencyCode);
     dto.totalPrice = CurrencyAmountDto.from(row.totalPrice, row.currencyCode);
     dto.sourceUnitPrice =

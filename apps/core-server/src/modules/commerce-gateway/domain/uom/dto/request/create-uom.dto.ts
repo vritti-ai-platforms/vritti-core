@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+} from 'class-validator';
+import { MAX_UOM_QTY } from './max-uom-qty';
 
 export class CreateUomDto {
   @ApiProperty({ description: 'Dimension UUID this UOM belongs to' })
@@ -34,6 +45,7 @@ export class CreateUomDto {
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   baseUomQty?: number;
 
   @ApiPropertyOptional({
@@ -44,6 +56,7 @@ export class CreateUomDto {
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   uomQty?: number;
 
   @ApiProperty({ description: 'Whether this unit allows decimal quantities' })

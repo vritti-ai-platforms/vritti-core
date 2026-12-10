@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."supplier_quotation_items" DROP CONSTRAINT "supplier_quotation_items_mrp_id_inventory_item_mrps_id_fkey";--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_quotation_items" DROP COLUMN "mrp_id";

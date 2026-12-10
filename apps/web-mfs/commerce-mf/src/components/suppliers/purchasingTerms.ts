@@ -13,6 +13,7 @@ export function purchasingTermsOf(terms: SupplierPoEnrollment): SupplierPurchasi
     quarantineLocationId: null,
     quarantineLocationName: null,
     priceTolerancePct: terms.priceTolerancePct,
+    estimatedPriceTolerancePct: terms.estimatedPriceTolerancePct,
     qtyTolerancePct: terms.qtyTolerancePct,
     amountTolerance: terms.amountTolerance,
     confirmationRequired: terms.confirmationRequired,

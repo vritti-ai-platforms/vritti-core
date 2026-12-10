@@ -10,6 +10,7 @@ import {
   type AddInventoryItemStorageTypeFormData,
   addInventoryItemStorageTypeSchema,
 } from '@/schemas/inventory-item-storage-types';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { StorageTypeSelector } from '@/selectors/storage-type';
 import { UomSelector } from '@/selectors/uom';
 
@@ -48,6 +49,7 @@ export const AddItemStorageTypeForm: React.FC<AddItemStorageTypeFormProps> = ({
           name="uomId"
           label="Unit"
           placeholder="Select unit"
+          mode={UomPickerModeValues.ITEM_UNITS}
           inventoryItemId={inventoryItemId}
           selectFirst
         />

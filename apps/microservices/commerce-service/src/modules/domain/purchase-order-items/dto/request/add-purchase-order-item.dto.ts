@@ -30,6 +30,10 @@ export class AddPurchaseOrderItemDto {
   unitPrice: CurrencyAmountDto;
 
   @IsOptional()
+  @IsBoolean()
+  isEstimatedPrice?: boolean;
+
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 6 })
   @IsPositive()
   conversionRate?: number;

@@ -22,6 +22,7 @@ export class SupplierPoEnrollmentDto {
   approvalThreshold: CurrencyAmountDto;
   qualityCheckEnabled: boolean;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyAmountDto;
   orderRelationshipId: string | null;
@@ -63,6 +64,7 @@ export class SupplierPoEnrollmentDto {
     dto.approvalThreshold = CurrencyAmountDto.from(row.approvalThreshold ?? 0n, row.currencyCode);
     dto.qualityCheckEnabled = row.qualityCheckEnabled;
     dto.priceTolerancePct = row.priceTolerancePct;
+    dto.estimatedPriceTolerancePct = row.estimatedPriceTolerancePct;
     dto.qtyTolerancePct = row.qtyTolerancePct;
     dto.amountTolerance = CurrencyAmountDto.from(row.amountTolerance, row.currencyCode);
     dto.orderRelationshipId = row.orderRelationshipId;

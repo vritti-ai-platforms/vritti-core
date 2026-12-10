@@ -50,6 +50,12 @@ export class SupplierPoEnrollmentFieldsDto {
   @Max(999.99)
   priceTolerancePct: number;
 
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999.99)
+  estimatedPriceTolerancePct?: number | null;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(999.99)

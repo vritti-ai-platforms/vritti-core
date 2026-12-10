@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, inArray } from '@vritti/api-sdk/drizzle-orm';
+import { eq, inArray } from '@vritti/api-sdk/drizzle-orm';
 import { inventoryItems, inventoryItemUomConversions, uom } from '@/db/schema';
 
 export interface ConversionPair {
@@ -15,6 +15,7 @@ export interface UomRow {
   uomQty: number;
   dimensionId: string;
   baseUnitId: string | null;
+  allowDecimal: boolean;
 }
 
 @Injectable()
@@ -30,39 +31,6 @@ export class UomConversionsDomainRepository extends PrimaryBaseRepository<typeof
       .where(eq(inventoryItems.id, inventoryItemId))
       .limit(1);
     return row?.uomId ?? null;
-  }
-
-  async findInventoryItemConversion(inventoryItemId: string, uomId: string): Promise<ConversionPair | null> {
-    const [row] = await this.db
-      .select({
-        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
-        uomQty: inventoryItemUomConversions.uomQty,
-      })
-      .from(inventoryItemUomConversions)
-      .where(
-        and(
-          eq(inventoryItemUomConversions.inventoryItemId, inventoryItemId),
-          eq(inventoryItemUomConversions.uomId, uomId),
-        ),
-      )
-      .limit(1);
-    return row ?? null;
-  }
-
-  async findUom(uomId: string): Promise<UomRow | null> {
-    const [row] = await this.db
-      .select({
-        name: uom.name,
-        symbol: uom.symbol,
-        baseUomQty: uom.baseUomQty,
-        uomQty: uom.uomQty,
-        dimensionId: uom.dimensionId,
-        baseUnitId: uom.baseUnitId,
-      })
-      .from(uom)
-      .where(eq(uom.id, uomId))
-      .limit(1);
-    return row ?? null;
   }
 
   // Primary UOM id + name in one read — used by resolveFactor so it doesn't re-query the item just to label an error.
@@ -113,6 +81,7 @@ export class UomConversionsDomainRepository extends PrimaryBaseRepository<typeof
         uomQty: uom.uomQty,
         dimensionId: uom.dimensionId,
         baseUnitId: uom.baseUnitId,
+        allowDecimal: uom.allowDecimal,
       })
       .from(uom)
       .where(inArray(uom.id, uomIds));

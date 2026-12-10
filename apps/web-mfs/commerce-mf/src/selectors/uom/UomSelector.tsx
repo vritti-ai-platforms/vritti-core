@@ -3,6 +3,7 @@ import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from
 import {
   type ItemUnitSelectFields,
   type ItemUnitSelectSort,
+  type UomKind,
   UomPickerModeValues,
   type UomSelectFields,
   type UomSelectSort,
@@ -19,13 +20,20 @@ export type UomOption = SelectedOption<UomSelectFields, typeof ADDITIONAL_KEYS>;
 
 export type ItemUomOption = SelectedOption<ItemUnitSelectFields, typeof ITEM_UNIT_KEYS>;
 
+type UnitProps<TKeys extends string, TClearable extends boolean> = SelectorProps<
+  UomSelectFields,
+  TKeys,
+  UomSelectSource,
+  typeof ADDITIONAL_KEYS,
+  TClearable,
+  UomSelectSort
+>;
+
 export type UomSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
-  | (SelectorProps<UomSelectFields, TKeys, UomSelectSource, typeof ADDITIONAL_KEYS, TClearable, UomSelectSort> & {
+  | (UnitProps<TKeys, TClearable> & {
       mode?: typeof UomPickerModeValues.UNITS;
-      inventoryItemId?: string;
-      soldBySupplierId?: string;
-      newForSupplierId?: string;
-      baseOnly?: boolean;
+      dimensionId?: string;
+      kind?: UomKind;
       excludeId?: string;
     })
   | (SelectorProps<
@@ -37,6 +45,21 @@ export type UomSelectorProps<TKeys extends string = never, TClearable extends bo
       ItemUnitSelectSort
     > & {
       mode: typeof UomPickerModeValues.ITEM_UNITS;
+      inventoryItemId: string;
+    })
+  | (UnitProps<TKeys, TClearable> & {
+      mode: typeof UomPickerModeValues.SUPPLIER_UNITS;
+      inventoryItemId: string;
+      supplierId: string;
+    })
+  | (UnitProps<TKeys, TClearable> & {
+      mode: typeof UomPickerModeValues.NEW_SUPPLIER_UNITS;
+      inventoryItemId: string;
+      supplierId: string;
+    })
+  | (UnitProps<TKeys, TClearable> & {
+      mode: typeof UomPickerModeValues.QUOTATION;
+      quotationId: string;
       inventoryItemId: string;
     });
 
@@ -53,9 +76,7 @@ const ITEM_UNITS_DEFAULTS: SelectorDefaults<
   fieldKeys: { ...FIELD_KEYS, additionalKeys: ITEM_UNIT_KEYS },
 };
 
-// A unit picker grouped by dimension. Units mode lists every unit, or an item's units when given one: those a supplier
-// sells it in, or those a supplier has no item for yet; itemUnits mode lists an item's units with each one's size against
-// the item's primary unit
+// Picks a unit, grouped by dimension, from the mode's list: units, an item's units, or a supplier's or quotation's
 export function UomSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: UomSelectorProps<TKeys, TClearable>,
 ) {
@@ -79,7 +100,35 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       />
     );
   }
-  const { mode, inventoryItemId, soldBySupplierId, newForSupplierId, baseOnly, excludeId, fieldKeys, ...rest } = props;
+  if (props.mode === UomPickerModeValues.SUPPLIER_UNITS || props.mode === UomPickerModeValues.NEW_SUPPLIER_UNITS) {
+    const { mode, inventoryItemId, supplierId, fieldKeys, ...rest } = props;
+    return (
+      <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
+        label="Unit of Measure"
+        placeholder="Select unit"
+        searchable
+        {...selectorProps(UNITS_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/uom"
+        params={{ mode, inventoryItemId, supplierId }}
+      />
+    );
+  }
+  if (props.mode === UomPickerModeValues.QUOTATION) {
+    const { mode, quotationId, inventoryItemId, fieldKeys, ...rest } = props;
+    return (
+      <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
+        label="Unit of Measure"
+        placeholder="Select unit"
+        searchable
+        {...selectorProps(UNITS_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/uom"
+        params={{ mode, quotationId, inventoryItemId }}
+      />
+    );
+  }
+  const { mode, dimensionId, kind, excludeId, fieldKeys, ...rest } = props;
   return (
     <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
       label="Unit of Measure"
@@ -90,14 +139,8 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       optionsEndpoint="commerce-api/select-api/uom"
       params={{
         mode: UomPickerModeValues.UNITS,
-        ...(inventoryItemId
-          ? {
-              inventoryItemId,
-              ...(soldBySupplierId ? { soldBySupplierId } : {}),
-              ...(newForSupplierId ? { supplierId: newForSupplierId } : {}),
-            }
-          : {}),
-        ...(baseOnly ? { baseOnly: true } : {}),
+        ...(dimensionId ? { dimensionId } : {}),
+        ...(kind ? { kind } : {}),
         ...(excludeId ? { excludeIds: excludeId } : {}),
       }}
     />

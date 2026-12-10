@@ -11,11 +11,12 @@ import {
   isNull,
   lte,
   ne,
+  not,
   or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import { type AnyPgColumn, alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
+import { type AnyPgColumn, alias, type PgTable, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   type FindForSelectConfig,
@@ -27,6 +28,7 @@ import {
   currentPurchasingOrgId,
   currentSiteId,
   goodsReceiptItems,
+  inventoryItemSites,
   inventoryItems,
   mrpRank,
   type NewSupplierItem,
@@ -35,11 +37,14 @@ import {
   parties,
   purchaseOrderItems,
   purchaseOrders,
+  quotationSupplierId,
   readPurchasingOrgIds,
+  rowIsReferenced,
   type Supplier,
   type SupplierItem,
   type SupplierItemPurchasingOrg,
   type SupplierSourceListEntry,
+  siteRequiresSupplierItems,
   sourceListInForce,
   supplierItemPrices,
   supplierItemPurchasingOrgs,
@@ -48,6 +53,7 @@ import {
   supplierPoEnrollments,
   supplierSourceList,
   suppliers,
+  unitQuotable,
   uom,
 } from '@/db/schema';
 import type { SupplierSiteItemTermsRow } from '../dto/entity/supplier-site-item-terms.dto';
@@ -215,6 +221,8 @@ export type SourceListTableRow = SupplierSourceListEntry & {
   uomSymbol: string;
   leadTimeDays: number;
   minOrderQuantity: number | null;
+  supplierItemsRequired: boolean | null;
+  siteSupplierItemsRequired: boolean;
 };
 
 export type InventoryItemSupplierRow = SupplierItem &
@@ -353,6 +361,21 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
+  // Returns paginated options of the quotation's supplier's items and units that the quotation can take another line for
+  findForQuotationSelectOptions<const TAllowed extends SelectAdditionalDefinitions = Record<never, never>>(
+    config: FindForSelectConfig<TAllowed>,
+    quotationId: string,
+  ): Promise<SelectQueryResultOf<TAllowed>> {
+    return super.findForSelect({
+      ...config,
+      joins: this.selectJoins(),
+      conditions: [
+        eq(supplierItems.supplierId, quotationSupplierId(quotationId)),
+        unitQuotable(quotationId, supplierItems.inventoryItemId, supplierItems.uomId),
+      ],
+    });
+  }
+
   // Joins a supplier item's inventory item, its category and its unit, which every supplier item picker reads
   private selectJoins(): RepositoryJoin[] {
     return [
@@ -465,6 +488,25 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // Deletes a supplier item link by ID
   async deleteSupplierItem(id: string): Promise<void> {
     await this.db.delete(supplierItems).where(eq(supplierItems.id, id));
+  }
+
+  // Sets a supplier item's code back to the previous one while it still carries the code that replaced it; whether it did
+  async restoreCode(id: string, previousCode: string | null, replacingCode: string): Promise<boolean> {
+    const rows = await this.db
+      .update(supplierItems)
+      .set({ supplierItemCode: previousCode })
+      .where(and(eq(supplierItems.id, id), eq(supplierItems.supplierItemCode, replacingCode)))
+      .returning({ id: supplierItems.id });
+    return rows.length > 0;
+  }
+
+  // Deletes a supplier item that no other row points at, the ignored tables' aside; whether it did
+  async deleteUnreferenced(id: string, ignored: PgTable[]): Promise<boolean> {
+    const rows = await this.db
+      .delete(supplierItems)
+      .where(and(eq(supplierItems.id, id), not(rowIsReferenced(supplierItems, supplierItems.id, ignored))))
+      .returning({ id: supplierItems.id });
+    return rows.length > 0;
   }
 
   // Finds a supplier item by ID with inventory item name and UOM symbol
@@ -589,8 +631,8 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .then((rows) => rows.length > 0);
   }
 
-  // Returns one page of a supplier's source list across its items, each entry with its item and unit and the lead time and
-  // minimum order in force at its site
+  // Returns one page of a supplier's source list across its items, each entry with its item and unit, the lead time and
+  // minimum order in force at its site, and whether the site buys the item, or every item, only from its source list
   findSourceListForTable(
     supplierId: string,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
@@ -604,11 +646,21 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomSymbol: uom.symbol,
         leadTimeDays: inForce.leadTimeDays,
         minOrderQuantity: inForce.minOrderQuantity,
+        supplierItemsRequired: inventoryItemSites.supplierItemsRequired,
+        siteSupplierItemsRequired: sql<boolean>`${siteRequiresSupplierItems(supplierSourceList.siteId)}`,
       },
       joins: [
         { table: supplierSourceList, on: eq(supplierSourceList.supplierItemId, supplierItems.id), type: 'inner' },
         { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+        {
+          table: inventoryItemSites,
+          on: and(
+            eq(inventoryItemSites.inventoryItemId, supplierSourceList.inventoryItemId),
+            eq(inventoryItemSites.siteId, supplierSourceList.siteId),
+          ),
+          type: 'left',
+        },
       ],
       where: options.where ? and(scope, options.where) : scope,
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierSourceList.createdAt)],

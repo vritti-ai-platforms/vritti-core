@@ -1,55 +1,44 @@
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
 import { CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
 import { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
-import { UomDomainService } from '@domain/uom/services/uom.service';
-import type { UomDimensionDto } from '@domain/uom-dimensions/dto/entity/uom-dimension.dto';
-import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgUomService } from './services/org-uom.service';
 
 @Controller()
 export class UomController {
   private readonly logger = new Logger(UomController.name);
 
-  constructor(
-    private readonly uomService: UomDomainService,
-    private readonly uomDimensionsService: UomDimensionsDomainService,
-  ) {}
+  constructor(private readonly orgUomService: OrgUomService) {}
 
   // Creates a new UOM
   @MessagePattern({ cmd: 'org.uom.create' })
   async create(@Payload() dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
     this.logger.log(`uom.create — name: ${dto.name}, symbol: ${dto.symbol}`);
-    // Validate dimension exists; throws NotFoundException when missing
-    await this.assertDimensionExists(dto.dimensionId);
-    return this.uomService.create(dto);
+    return this.orgUomService.create(dto);
   }
 
   // Updates a UOM by ID
   @MessagePattern({ cmd: 'org.uom.update' })
   async update(@Payload() dto: UpdateUomDto): Promise<SuccessResponseDto> {
-    const { id, ...updateData } = dto;
-    this.logger.log(`uom.update — id: ${id}`);
-    if (updateData.dimensionId) {
-      await this.assertDimensionExists(updateData.dimensionId);
-    }
-    return this.uomService.update(id, updateData);
+    this.logger.log(`uom.update — id: ${dto.id}`);
+    return this.orgUomService.update(dto);
   }
 
   // Finds a UOM by ID
   @MessagePattern({ cmd: 'org.uom.findById' })
   async findById(@Payload() data: { id: string }): Promise<UomDto> {
     this.logger.log(`uom.findById — id: ${data.id}`);
-    return this.uomService.findById(data.id);
+    return this.orgUomService.findById(data.id);
   }
 
   // Returns paginated UOMs for the data table (scoped to a dimension)
   @MessagePattern({ cmd: 'org.uom.table' })
   async table(@Payload() state: TableState & { dimensionId: string }): Promise<{ result: UomDto[]; count: number }> {
     this.logger.log(`uom.table — dimensionId: ${state.dimensionId}`);
-    return this.uomService.findForTable(state);
+    return this.orgUomService.findForTable(state);
   }
 
   // Returns a keyset/cursor Relay connection of a dimension's units for the mobile infinite feed
@@ -59,32 +48,27 @@ export class UomController {
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
   }> {
     this.logger.log(`uom.feed — dimensionId: ${data.dimensionId}`);
-    return this.uomService.findForFeed(data);
+    return this.orgUomService.findForFeed(data);
   }
 
   // Returns base units, optionally filtered by search
   @MessagePattern({ cmd: 'org.uom.base' })
   async base(@Payload() data: { search?: string }): Promise<UomDto[]> {
     this.logger.log('uom.base');
-    return this.uomService.findBaseUnits(data.search);
+    return this.orgUomService.findBaseUnits(data.search);
   }
 
   // Returns derived units for a given base unit
   @MessagePattern({ cmd: 'org.uom.derived' })
   async derived(@Payload() data: { baseUnitId: string }): Promise<UomDto[]> {
     this.logger.log(`uom.derived — baseUnitId: ${data.baseUnitId}`);
-    return this.uomService.findDerivedUnits(data.baseUnitId);
+    return this.orgUomService.findDerivedUnits(data.baseUnitId);
   }
 
   // Deletes a UOM by ID
   @MessagePattern({ cmd: 'org.uom.delete' })
   async delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
     this.logger.log(`uom.delete — id: ${data.id}`);
-    return this.uomService.delete(data.id);
-  }
-
-  // Cross-domain validation helper: ensures the referenced dimension exists
-  private async assertDimensionExists(dimensionId: string): Promise<UomDimensionDto> {
-    return this.uomDimensionsService.findById(dimensionId);
+    return this.orgUomService.delete(data.id);
   }
 }

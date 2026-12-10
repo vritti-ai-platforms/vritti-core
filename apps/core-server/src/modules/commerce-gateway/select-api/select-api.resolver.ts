@@ -1,4 +1,5 @@
 import { QuantSelectModeValues } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
+import { UomKindValues, UomSelectModeValues } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { Logger } from '@nestjs/common';
 import { Args, ID, Query, Resolver } from '@nestjs/graphql';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
@@ -161,9 +162,9 @@ export class SelectApiResolver {
     this.logger.log('QUERY uomOptions');
     return this.nats.send<SelectOptions>('commerce', 'select.uom', {
       ...(input ?? {}),
+      mode: UomSelectModeValues.UNITS,
       dimensionId,
-      baseOnly,
-      derivedOnly,
+      kind: baseOnly ? UomKindValues.BASE : derivedOnly ? UomKindValues.DERIVED : undefined,
     });
   }
 

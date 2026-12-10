@@ -6,9 +6,9 @@ import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   inventoryItemMrps,
   inventoryItems,
-  inventoryItemUomConversions,
   mrpRank,
   parties,
+  stockUnitsPerUnit,
   supplierItemPrices,
   supplierItems,
   supplierSourceList,
@@ -42,18 +42,10 @@ export interface ItemSupplierPriceComparisonRow {
 export type ItemSupplierPriceStanding = ReturnType<ItemSupplierPriceComparisonsRepository['standingOn']>;
 
 const quotedUom = alias(uom, 'quoted_uom');
-const primaryUom = alias(uom, 'primary_uom');
 const earlierPrices = alias(supplierItemPrices, 'earlier_prices');
 
-// How many of the item's primary units one quoted unit holds: 1 for the primary unit itself, else the item's own
-// conversion, else the two units' shared base; null when the units cannot convert
-const primaryUnitsPerQuotedUnit = sql`case
-  when ${supplierItems.uomId} = ${inventoryItems.uomId} then 1::numeric
-  when ${inventoryItemUomConversions.id} is not null
-    then ${inventoryItemUomConversions.primaryUomQty}::numeric / ${inventoryItemUomConversions.uomQty}
-  when coalesce(${quotedUom.baseUnitId}, ${quotedUom.id}) = coalesce(${primaryUom.baseUnitId}, ${primaryUom.id})
-    then (${quotedUom.baseUomQty}::numeric * ${primaryUom.uomQty}) / (${quotedUom.uomQty} * ${primaryUom.baseUomQty})
-end`;
+// Builds how many of the item's primary units one quoted unit holds; null when the item can't convert it
+const primaryUnitsPerQuotedUnit = stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, quotedUom);
 
 // What one paid unit costs once a buy + free scheme is counted in: buy ÷ (buy + free); 1 with no scheme
 const schemeShare = sql`case
@@ -235,14 +227,6 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
         { table: inventoryItems, on: eq(inventoryItems.id, supplierSourceList.inventoryItemId), type: 'inner' },
         { table: quotedUom, on: eq(quotedUom.id, supplierItems.uomId), type: 'inner' },
-        { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId), type: 'inner' },
-        {
-          table: inventoryItemUomConversions,
-          on: and(
-            eq(inventoryItemUomConversions.inventoryItemId, supplierSourceList.inventoryItemId),
-            eq(inventoryItemUomConversions.uomId, supplierItems.uomId),
-          ),
-        },
         { table: current, on: undefined, lateral: true },
         { table: previous, on: undefined, lateral: true },
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, current.mrpId) },

@@ -2,13 +2,20 @@ import type { CreateResponse, TableResponse } from '@vritti/quantum-ui/types/api
 import { z, zodNumericField, zodResolver } from '@vritti/quantum-ui/zod';
 import type { Resolver } from 'react-hook-form';
 
+export const UomKindValues = {
+  BASE: 'base',
+  DERIVED: 'derived',
+} as const;
+
+export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
+
 const positiveInt = zodNumericField({ positive: true, integer: true });
 
 const _uomFormSchema = z
   .object({
     name: z.string().min(1, 'Name is required').max(50),
     symbol: z.string().min(1, 'Symbol is required').max(10),
-    kind: z.enum(['base', 'derived']),
+    kind: z.enum([UomKindValues.BASE, UomKindValues.DERIVED]),
     baseUnitId: z.uuid().optional(),
     baseUomQty: positiveInt.optional().catch(undefined),
     uomQty: positiveInt.optional().catch(undefined),
@@ -43,7 +50,7 @@ const _uomFormSchema = z
 export type UomFormData = {
   name: string;
   symbol: string;
-  kind: 'base' | 'derived';
+  kind: UomKind;
   baseUnitId?: string;
   baseUomQty?: number;
   uomQty?: number;
@@ -92,6 +99,9 @@ export interface ItemUnitSelectFields extends UomSelectFields {
 export const UomPickerModeValues = {
   UNITS: 'units',
   ITEM_UNITS: 'itemUnits',
+  SUPPLIER_UNITS: 'supplierUnits',
+  NEW_SUPPLIER_UNITS: 'newSupplierUnits',
+  QUOTATION: 'quotation',
 } as const;
 
 export interface UomData {

@@ -281,6 +281,28 @@ export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
   PURCHASE_ORDER: 'Purchase Order',
 };
 
+export const PriceValidityValues = {
+  IN_FORCE: 'IN_FORCE',
+  SCHEDULED: 'SCHEDULED',
+  ENDED: 'ENDED',
+} as const;
+export type PriceValidity = (typeof PriceValidityValues)[keyof typeof PriceValidityValues];
+export const PRICE_VALIDITY_LABELS: Record<PriceValidity, string> = {
+  IN_FORCE: 'In force',
+  SCHEDULED: 'Scheduled',
+  ENDED: 'Ended',
+};
+
+export const PriceAppliesToValues = {
+  EVERY_SITE: 'EVERY_SITE',
+  ONE_SITE: 'ONE_SITE',
+} as const;
+export type PriceAppliesTo = (typeof PriceAppliesToValues)[keyof typeof PriceAppliesToValues];
+export const PRICE_APPLIES_TO_LABELS: Record<PriceAppliesTo, string> = {
+  EVERY_SITE: 'All sites',
+  ONE_SITE: 'One site',
+};
+
 export interface SupplierItemPriceRow {
   id: string;
   supplierItemId: string;
@@ -362,9 +384,14 @@ export interface ItemSupplierPriceComparisonRow {
 export type ItemSupplierPriceComparisonTableResponse = TableResponse<ItemSupplierPriceComparisonRow>;
 
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
+export interface SitePriceLine extends PriceTimeline {
+  siteId: string;
+  siteName: string;
+}
+
 export interface SupplierItemPriceHistory {
   currency: CurrencyCode | null;
-  timeline: PriceTimeline | null;
+  lines: SitePriceLine[];
 }
 
 const supplierItemPriceFields = {
@@ -421,6 +448,8 @@ export interface SupplierSourceListRow extends SupplierSiteItemRow {
   uomSymbol: string;
   leadTimeDays: number;
   minOrderQuantity: number | null;
+  supplierItemsRequired: boolean | null;
+  siteSupplierItemsRequired: boolean;
 }
 
 export type SupplierSourceListTableResponse = TableResponse<SupplierSourceListRow>;
@@ -586,6 +615,7 @@ export type SupplierItemSelectSort = 'name' | 'sku';
 export const SupplierItemPickerModeValues = {
   PRICED: 'priced',
   PLAIN: 'plain',
+  QUOTATION: 'quotation',
 } as const;
 
 export interface SupplierItemSelectFields {

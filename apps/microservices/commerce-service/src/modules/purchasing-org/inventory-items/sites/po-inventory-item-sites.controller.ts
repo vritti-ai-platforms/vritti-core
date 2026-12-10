@@ -1,8 +1,10 @@
+import type { ItemSiteSourcingRowDto } from '@domain/inventory-item-sites/dto/entity/item-site-sourcing-row.dto';
 import { SetItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-item-purchasing-group.dto';
 import { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-site-item-purchasing-group.dto';
 import { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
@@ -43,5 +45,12 @@ export class PoInventoryItemSitesController {
   setPurchasingGroupOnAllSites(@Payload() dto: SetItemPurchasingGroupDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.inventoryItems.sites.setPurchasingGroupOnAllSites — inventoryItemId: ${dto.inventoryItemId}`);
     return this.service.setPurchasingGroupOnAllSites(dto);
+  }
+
+  // Returns one page of the items the purchasing organization's sites carry with how each site sources them
+  @MessagePattern({ cmd: 'po.inventoryItems.sites.table' })
+  table(@Payload() state: TableState): Promise<{ result: ItemSiteSourcingRowDto[]; count: number }> {
+    this.logger.log('po.inventoryItems.sites.table');
+    return this.service.findForTable(state);
   }
 }

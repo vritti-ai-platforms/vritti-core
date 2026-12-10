@@ -12,9 +12,11 @@ import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import type { SupplierItemPriceHistory } from '@/schemas/suppliers';
 import { SiteFilter } from '@/selectors/site';
-import { defaultPriceRange, NO_PRICES_IN_RANGE, selectPurchasingOrgPriceHistory } from '@/utils/supplierPrice';
+import { defaultPriceRange, NO_PRICES_IN_RANGE, selectSitePriceHistory } from '@/utils/supplierPrice';
 import type { SupplierItemPricesBinding } from './bindings';
 import { PriceKeyDetail } from './PriceKeyDetail';
+
+export const MAX_CHARTED_SITES = 8;
 
 interface PriceHistoryProps {
   prices: SupplierItemPricesBinding;
@@ -27,8 +29,8 @@ interface PriceHistoryProps {
   itemFilter?: React.ReactNode;
 }
 
-// A supplier item's price history in one currency in the purchasing organization — the price every site pays, or what
-// the site picked in its context bar pays — with its price in force below
+// A supplier item's price history in one currency in the purchasing organization: a line per site with what it pays —
+// the sites picked in the context bar (up to 8), else every site — with each one's price in force below
 export const PriceHistory: React.FC<PriceHistoryProps> = ({
   prices,
   supplierId,
@@ -44,8 +46,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({
   const historyQuery = prices.usePriceHistoryQuery(supplierId, itemId);
 
   const select = useCallback(
-    (data: SupplierItemPriceHistory, context: ContextStateInstance) =>
-      selectPurchasingOrgPriceHistory(data, context, today),
+    (data: SupplierItemPriceHistory, context: ContextStateInstance) => selectSitePriceHistory(data, context, today),
     [today],
   );
   const chart = useChart({
@@ -59,6 +60,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({
     onStatePush: () => queryClient.invalidateQueries({ queryKey: prices.priceHistoryKey(supplierId, itemId) }),
   });
   const currency = chart.view?.currency ?? currencyCode;
+  const pickedSiteCount = chart.context.contextValues('sites').length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,7 +69,14 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({
         contextBar={
           <ContextBar state={chart.context} className="justify-end">
             {itemFilter}
-            <SiteFilter name="site" label="Site" mode="context" placeholder="Every site" />
+            <SiteFilter
+              name="sites"
+              label="Sites"
+              placeholder="All sites"
+              mode="context"
+              multiple
+              maxSelected={MAX_CHARTED_SITES}
+            />
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
             <DateRangeFilter name="period" label="Period" mode="context" />
           </ContextBar>
@@ -79,6 +88,10 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({
         dashAlternate
         showLegend={false}
         emptyState={NO_PRICES_IN_RANGE}
+        footnote={
+          pickedSiteCount >= MAX_CHARTED_SITES &&
+          `You can compare up to ${MAX_CHARTED_SITES} sites at a time. Remove one to add another.`
+        }
         valueFormatter={(value) => String(fmt.currency({ currency, value: String(value) }).primary)}
         xAxisFormatter={(value) => String(fmt.date(new Date(Number(value)).toISOString().slice(0, 10)).primary)}
       />

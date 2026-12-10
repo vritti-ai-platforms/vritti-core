@@ -160,11 +160,11 @@ export class InventoryItemsDomainService {
       data.displayUomId ?? (existing.displayUomId === existing.uomId ? uomId : existing.displayUomId);
 
     if (data.uomId && data.uomId !== existing.uomId) {
-      const refs = await this.repository.countReferences(id);
-      if (refs.purchaseOrderItems > 0 || refs.stockAdjustments > 0 || refs.stockTransfers > 0) {
+      if (await this.repository.hasStockUnitFigures(id)) {
         throw new BadRequestException({
-          label: 'UOM Locked',
-          detail: 'Primary UOM cannot be changed after the item has transaction history.',
+          label: 'Stock Unit Locked',
+          detail: `"${existing.name}" already has stock or records in its stock unit.`,
+          errors: [{ field: 'uomId', message: 'Stock unit already in use' }],
         });
       }
       const inexact = await this.repository.findInexactConversionSymbols(id, data.uomId);

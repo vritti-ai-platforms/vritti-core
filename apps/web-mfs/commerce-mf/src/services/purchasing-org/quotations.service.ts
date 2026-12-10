@@ -4,9 +4,12 @@ import type {
   AddQuotationItemVars,
   CreatedQuotation,
   CreateQuotationPayload,
+  PostQuotationFormData,
   QuotationCounts,
   QuotationDetail,
   QuotationItemPayload,
+  QuotationPostingChangesTableResponse,
+  QuotationPostingOptions,
   QuotationsTableResponse,
   UpdateQuotationPayload,
 } from '@/schemas/quotations';
@@ -84,9 +87,27 @@ export function removeQuotationItem({
   return axios.delete<SuccessResponse>(`${BASE}/${quotationId}/items/${itemId}`).then((r) => r.data);
 }
 
-// Posts the quotation as the purchasing organization's prices
-export function postQuotation(quotationId: string): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/${quotationId}/postings`).then((r) => r.data);
+// Posts the quotation as the purchasing organization's prices for the chosen sites, or for every site
+export function postQuotation({
+  quotationId,
+  data,
+}: {
+  quotationId: string;
+  data: PostQuotationFormData;
+}): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${quotationId}/postings`, data).then((r) => r.data);
+}
+
+// Fetches whether a quotation can be posted for every site and for each site, and what stops it
+export function getQuotationPostingOptions(quotationId: string): Promise<QuotationPostingOptions> {
+  return axios.get<QuotationPostingOptions>(`${BASE}/${quotationId}/posting-options`).then((r) => r.data);
+}
+
+// Fetches what a quotation's posting wrote, created or changed for the data table
+export function getQuotationPostingChangesTable(quotationId: string): Promise<QuotationPostingChangesTableResponse> {
+  return axios
+    .get<QuotationPostingChangesTableResponse>(`${BASE}/${quotationId}/posting-changes/table`)
+    .then((r) => r.data);
 }
 
 // Removes the quotation's posting, restoring the prices it replaced

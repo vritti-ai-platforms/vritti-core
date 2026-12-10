@@ -4,6 +4,7 @@ import { Equals, IsOptional, IsUUID } from 'class-validator';
 export const SupplierItemSelectModeValues = {
   PRICED: 'priced',
   PLAIN: 'plain',
+  QUOTATION: 'quotation',
 } as const;
 
 export class PricedSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
@@ -31,7 +32,16 @@ export class SupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
   supplierId: string;
 }
 
+export class QuotationSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierItemSelectModeValues.QUOTATION)
+  mode: typeof SupplierItemSelectModeValues.QUOTATION;
+
+  @IsUUID('7')
+  quotationId: string;
+}
+
 export const SUPPLIER_ITEM_SELECT_MODES = {
   [SupplierItemSelectModeValues.PRICED]: PricedSupplierItemsSelectQueryDto,
   [SupplierItemSelectModeValues.PLAIN]: SupplierItemsSelectQueryDto,
+  [SupplierItemSelectModeValues.QUOTATION]: QuotationSupplierItemsSelectQueryDto,
 } as const;

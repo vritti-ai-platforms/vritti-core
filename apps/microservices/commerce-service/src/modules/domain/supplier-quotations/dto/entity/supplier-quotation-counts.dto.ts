@@ -2,11 +2,10 @@ import type { SupplierQuotationCounts } from '../../repositories/supplier-quotat
 
 export class SupplierQuotationCountsDto {
   itemCount: number;
+  postingChangeCount: number;
 
-  // Shapes how many lines a supplier quotation has
+  // Shapes how many lines a supplier quotation has and how many changes its posting made
   static from(row: SupplierQuotationCounts): SupplierQuotationCountsDto {
-    const dto = new SupplierQuotationCountsDto();
-    dto.itemCount = row.itemCount;
-    return dto;
+    return Object.assign(new SupplierQuotationCountsDto(), row);
   }
 }

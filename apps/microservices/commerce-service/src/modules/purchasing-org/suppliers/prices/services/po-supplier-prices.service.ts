@@ -40,14 +40,16 @@ export class PoSupplierPricesService {
     return this.pricesService.findPricesForTable(supplierId, state, workspace.purchasingOrgId);
   }
 
-  // Returns a supplier item's price windows in one currency in the purchasing organization, for all sites or at the
-  // context's site
+  // Returns a supplier item's price history in one currency in the purchasing organization, a line per charted site
   findPriceHistory(
     supplierItemId: string,
     context: FilterCondition[],
     workspace: PurchasingOrgWorkspace,
   ): Promise<SupplierItemPriceHistoryDto> {
-    return this.pricesService.findPriceHistory(supplierItemId, context, { purchasingOrgId: workspace.purchasingOrgId });
+    return this.pricesService.findPriceHistory(supplierItemId, context, {
+      purchasingOrgId: workspace.purchasingOrgId,
+      siteIds: workspace.siteIds,
+    });
   }
 
   // Deletes a future price row

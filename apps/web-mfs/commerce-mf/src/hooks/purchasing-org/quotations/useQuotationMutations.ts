@@ -6,6 +6,7 @@ import type {
   AddQuotationItemVars,
   CreatedQuotation,
   CreateQuotationPayload,
+  PostQuotationFormData,
   UpdateQuotationItemVars,
   UpdateQuotationPayload,
 } from '@/schemas/quotations';
@@ -100,9 +101,12 @@ export function useRemoveQuotationItem(
 }
 
 // Posts a quotation as the purchasing organization's prices, adding the supplier items it is missing
-export function usePostQuotation(quotationId: string, options?: QuotationCommandOptions<SuccessResponse, void>) {
+export function usePostQuotation(
+  quotationId: string,
+  options?: QuotationCommandOptions<SuccessResponse, PostQuotationFormData>,
+) {
   return useQuotationCommand(
-    () => postQuotation(quotationId),
+    (data: PostQuotationFormData) => postQuotation({ quotationId, data }),
     [Tables.supplierQuotations, Tables.supplierItems, Tables.supplierSiteItems, Tables.supplierItemPrices],
     options,
   );

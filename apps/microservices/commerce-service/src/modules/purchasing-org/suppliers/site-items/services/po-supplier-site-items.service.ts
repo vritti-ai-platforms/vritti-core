@@ -38,7 +38,7 @@ export class PoSupplierSiteItemsService {
     return this.supplierItems.bulkSetSiteItemsPreferred(dto);
   }
 
-  // Returns the paginated site items of a supplier item at the purchasing organization's sites
+  // Returns one page of a supplier's source list across its items, narrowed to one item by the table's context
   findForTable(supplierId: string, state: TableState): Promise<{ result: SupplierSourceListRowDto[]; count: number }> {
     return this.supplierItems.findSourceListForTable(supplierId, state);
   }

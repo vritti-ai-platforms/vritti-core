@@ -1,13 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator';
+import { MAX_UOM_QTY } from './max-uom-qty';
 
 export class UpdateUomDto {
-  @ApiPropertyOptional({ description: 'Updated dimension UUID' })
-  @IsOptional()
-  @IsUUID('7')
-  dimensionId?: string;
-
   @Trim({ nullify: false })
   @ApiPropertyOptional({ description: 'Updated unit name' })
   @IsOptional()
@@ -24,21 +20,20 @@ export class UpdateUomDto {
   @MaxLength(10)
   symbol?: string;
 
-  @ApiPropertyOptional({ description: 'Updated base unit ID (null = this is a base unit)' })
-  @IsOptional()
-  @IsUUID('7')
-  baseUnitId?: string | null;
-
-  @ApiPropertyOptional({ description: 'Updated count of dimension base UOM units in the ratio' })
+  @ApiPropertyOptional({
+    description: "Updated count of the base unit in a derived unit's ratio; refused once anything uses the unit",
+  })
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   baseUomQty?: number;
 
   @ApiPropertyOptional({ description: 'Updated count of this UOM in the ratio' })
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   uomQty?: number;
 
   @ApiPropertyOptional({ description: 'Whether this unit allows decimal quantities' })

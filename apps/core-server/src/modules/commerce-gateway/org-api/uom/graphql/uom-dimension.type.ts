@@ -15,6 +15,9 @@ export class UomDimension {
   @Field(() => String, { nullable: true })
   description: string | null;
 
+  @Field(() => Boolean)
+  isPhysical: boolean;
+
   @Field(() => Boolean, { nullable: true })
   canEdit?: boolean;
 

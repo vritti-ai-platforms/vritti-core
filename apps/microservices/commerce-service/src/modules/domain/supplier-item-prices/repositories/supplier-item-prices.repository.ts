@@ -8,6 +8,7 @@ import {
   getColumns,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lte,
   or,
@@ -115,17 +116,17 @@ function inForceToday(): SQL {
   ) as SQL;
 }
 
+export type PriceStartingOnRow = { supplierItemId: string; siteId: string | null; mrpId: string | null };
+
 @Injectable()
 export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<typeof supplierItemPrices> {
   constructor(database: PrimaryDatabaseService) {
     super(database, supplierItemPrices);
   }
 
-  // Returns paginated price rows of a supplier's items with each item's name and unit, as the given site reads them when
-  // one is given
+  // Returns paginated price rows of a supplier's items with each item's name and unit
   findPricesForTable(
     supplierId: string,
-    reading: PriceAtSite | undefined,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
   ): Promise<{ result: SupplierPriceRow[]; count: number }> {
     return this.findAllAndCount<SupplierPriceRow>({
@@ -143,7 +144,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, supplierItemPrices.mrpId) },
       ],
-      where: and(eq(supplierItems.supplierId, supplierId), reading ? paidAt(reading) : undefined, options.where),
+      where: and(eq(supplierItems.supplierId, supplierId), options.where),
       orderBy: options.orderBy?.length ? options.orderBy : [desc(supplierItemPrices.validFrom)],
       limit: options.limit,
       offset: options.offset,
@@ -315,6 +316,53 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     );
   }
 
+  // Returns true when the stratum has a row starting on the given date
+  async hasPriceStartingOn(supplierItemId: string, stratum: PriceStratum, validFrom: string): Promise<boolean> {
+    return this.priceExists(
+      and(
+        eq(supplierItemPrices.supplierItemId, supplierItemId),
+        inStratum(stratum),
+        sql`${supplierItemPrices.validFrom} = ${validFrom}::date`,
+      ) as SQL,
+    );
+  }
+
+  // Returns the price and currency of the stratum's row in force on the given date
+  async findPriceCovering(
+    supplierItemId: string,
+    stratum: PriceStratum,
+    date: string,
+  ): Promise<{ unitPrice: bigint; currencyCode: string } | undefined> {
+    const [row] = await this.db
+      .select({ unitPrice: supplierItemPrices.unitPrice, currencyCode: supplierItemPrices.currencyCode })
+      .from(supplierItemPrices)
+      .where(
+        and(
+          eq(supplierItemPrices.supplierItemId, supplierItemId),
+          inStratum(stratum),
+          lte(supplierItemPrices.validFrom, date),
+          or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, date)),
+        ),
+      )
+      .limit(1);
+    return row;
+  }
+
+  // Ends the stratum's row in force on the given date the day before it
+  async closePriceCovering(supplierItemId: string, stratum: PriceStratum, newValidFrom: string): Promise<void> {
+    await this.db
+      .update(supplierItemPrices)
+      .set({ validTo: sql`${newValidFrom}::date - 1` })
+      .where(
+        and(
+          eq(supplierItemPrices.supplierItemId, supplierItemId),
+          inStratum(stratum),
+          sql`${supplierItemPrices.validFrom} < ${newValidFrom}::date`,
+          sql`(${supplierItemPrices.validTo} IS NULL OR ${supplierItemPrices.validTo} >= ${newValidFrom}::date)`,
+        ),
+      );
+  }
+
   // Closes the stratum's open-ended row to the day before the new price takes effect
   async closeOpenPrice(supplierItemId: string, stratum: PriceStratum, newValidFrom: string): Promise<void> {
     await this.db
@@ -376,6 +424,38 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   async findPricesByQuotation(quotationId: string): Promise<SupplierItemPrice[]> {
     const rows = await this.db.select().from(supplierItemPrices).where(eq(supplierItemPrices.quotationId, quotationId));
     return rows as SupplierItemPrice[];
+  }
+
+  // Returns the purchasing organization's prices of the supplier items starting on the date, with their site and MRP
+  findPricesStartingOn(
+    purchasingOrgId: string,
+    supplierItemIds: string[],
+    validFrom: string,
+  ): Promise<PriceStartingOnRow[]> {
+    if (supplierItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({
+        supplierItemId: supplierItemPrices.supplierItemId,
+        siteId: supplierItemPrices.siteId,
+        mrpId: supplierItemPrices.mrpId,
+      })
+      .from(supplierItemPrices)
+      .where(
+        and(
+          eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId),
+          inArray(supplierItemPrices.supplierItemId, supplierItemIds),
+          sql`${supplierItemPrices.validFrom} = ${validFrom}::date`,
+        ),
+      );
+  }
+
+  // Returns the sites a quotation's prices are for, none when they are for every site
+  async findQuotationSiteIds(quotationId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ siteId: supplierItemPrices.siteId })
+      .from(supplierItemPrices)
+      .where(and(eq(supplierItemPrices.quotationId, quotationId), isNotNull(supplierItemPrices.siteId)));
+    return rows.flatMap((row) => (row.siteId ? [row.siteId] : []));
   }
 
   // Returns the stratum's earliest row starting after the given date

@@ -17,9 +17,10 @@ import {
   buildAddPurchaseOrderItemSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
-import { UomSelector } from '@/selectors/uom';
+import { type UomOption, UomSelector } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
@@ -51,7 +52,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
   const schema = useMemo(() => buildAddPurchaseOrderItemSchema(purchaseOrder.orderDate), [purchaseOrder.orderDate]);
   const form = useForm<AddPurchaseOrderItemFormData>({
     resolver: zodResolver(schema),
-    defaultValues: { uomQty: 0, hasScheme: false },
+    defaultValues: { uomQty: 0, isEstimatedPrice: false, hasScheme: false },
   });
 
   const [inventoryItemId, uomId, mrpId, hasScheme, unitPrice, uomQty, enteredRate, schemeBuyQty, schemeFreeQty] =
@@ -103,6 +104,13 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     setSupplierUnitsOnly(supplierItemsRequired);
   };
 
+  // Takes the picked unit's decimals and clears the MRP picked for the previous unit
+  const handleUnitPick = (option: UomOption) => {
+    setAllowDecimal(option.additionals.allowDecimal);
+    form.resetField('mrpId');
+    form.resetField('mrp');
+  };
+
   return (
     <Form
       form={form}
@@ -120,6 +128,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           : { mrpId: data.mrpId ?? null }),
         uomQty: data.uomQty,
         unitPrice: data.unitPrice as CurrencyValue,
+        isEstimatedPrice: data.isEstimatedPrice,
         conversionRate: data.rateCurrency ? data.conversionRate : undefined,
         schemeBuyQty: data.schemeBuyQty,
         schemeFreeQty: data.schemeFreeQty,
@@ -144,20 +153,30 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
             )
           }
         />
-        <UomSelector
-          key={inventoryItemId}
-          name="uomId"
-          label="Unit"
-          inventoryItemId={inventoryItemId}
-          selectFirst={!!inventoryItemId}
-          soldBySupplierId={supplierUnitsOnly ? purchaseOrder.supplierId : undefined}
-          disabled={!inventoryItemId}
-          onOptionSelect={(option) => {
-            setAllowDecimal(option?.additionals.allowDecimal === true);
-            form.resetField('mrpId');
-            form.resetField('mrp');
-          }}
-        />
+        {!inventoryItemId ? (
+          <UomSelector name="uomId" label="Unit" disabled />
+        ) : supplierUnitsOnly ? (
+          <UomSelector
+            key={`${inventoryItemId}-supplier`}
+            mode={UomPickerModeValues.SUPPLIER_UNITS}
+            name="uomId"
+            label="Unit"
+            inventoryItemId={inventoryItemId}
+            supplierId={purchaseOrder.supplierId}
+            selectFirst
+            onOptionSelect={handleUnitPick}
+          />
+        ) : (
+          <UomSelector
+            key={inventoryItemId}
+            mode={UomPickerModeValues.ITEM_UNITS}
+            name="uomId"
+            label="Unit"
+            inventoryItemId={inventoryItemId}
+            selectFirst
+            onOptionSelect={handleUnitPick}
+          />
+        )}
         {purchaseOrder.canAddItemMrps ? (
           <CurrencyField
             name="mrp"
@@ -202,6 +221,11 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           label={isForeign ? `Unit Price (${itemCurrency})` : 'Unit Price'}
           currencyCode={itemCurrency}
           placeholder="Enter unit price"
+        />
+        <Switch
+          name="isEstimatedPrice"
+          label="Estimated price"
+          description="The supplier's invoice brings the actual price."
         />
         {isForeign && !storedRate && (
           <TextField

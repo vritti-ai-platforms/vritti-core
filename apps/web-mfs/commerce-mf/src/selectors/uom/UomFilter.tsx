@@ -5,7 +5,16 @@ import {
   type SelectorFilterProps,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import { UomPickerModeValues, type UomSelectFields, type UomSelectSort, type UomSelectSource } from '@/schemas/uom';
+import {
+  type ItemUnitSelectSort,
+  type UomKind,
+  UomPickerModeValues,
+  type UomSelectFields,
+  type UomSelectSort,
+  type UomSelectSource,
+} from '@/schemas/uom';
+
+type UomFilterSort = Extract<UomSelectSort, ItemUnitSelectSort>;
 
 export type UomFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   UomSelectFields,
@@ -13,36 +22,42 @@ export type UomFilterProps<TKeys extends string = never, TClearable extends bool
   UomSelectSource,
   NoAdditionalKeys,
   TClearable,
-  UomSelectSort
-> & {
-  inventoryItemId?: string;
-  baseOnly?: boolean;
-};
+  UomFilterSort
+> &
+  (
+    | { inventoryItemId: string; dimensionId?: never; kind?: never }
+    | { inventoryItemId?: never; dimensionId?: string; kind?: UomKind }
+  );
 
-const DEFAULTS: SelectorDefaults<UomSelectFields, NoAdditionalKeys, UomSelectSource, UomSelectSort> = {
+const DEFAULTS: SelectorDefaults<UomSelectFields, NoAdditionalKeys, UomSelectSource, UomFilterSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
-// A filter by unit of measure; `inventoryItemId` keeps the units one item transacts in, `baseOnly` the base units
+// Filters by unit of measure: one item's units when given the item, else units of a dimension or kind
 export function UomFilter<TKeys extends string = never, TClearable extends boolean = true>({
   inventoryItemId,
-  baseOnly,
+  dimensionId,
+  kind,
   fieldKeys,
   ...props
 }: UomFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<UomSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UomSelectSource, TClearable, UomSelectSort>
+    <SelectFilter<UomSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, UomSelectSource, TClearable, UomFilterSort>
       name="uomId"
       label="Unit of Measure"
       placeholder="Select unit"
       {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
       optionsEndpoint="commerce-api/select-api/uom"
-      params={{
-        mode: UomPickerModeValues.UNITS,
-        ...(inventoryItemId ? { inventoryItemId } : {}),
-        ...(baseOnly ? { baseOnly: true } : {}),
-      }}
+      params={
+        inventoryItemId
+          ? { mode: UomPickerModeValues.ITEM_UNITS, inventoryItemId }
+          : {
+              mode: UomPickerModeValues.UNITS,
+              ...(dimensionId ? { dimensionId } : {}),
+              ...(kind ? { kind } : {}),
+            }
+      }
     />
   );
 }

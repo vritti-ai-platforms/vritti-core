@@ -17,9 +17,11 @@ import {
   type INVENTORY_ITEM_SELECT_MODES,
   InventoryItemSelectModeValues,
   type InventoryItemsSelectQueryDto,
+  type QuotationInventoryItemsSelectQueryDto,
 } from '../dto/request/inventory-items-select-query.dto';
 import {
   type PricedSupplierItemsSelectQueryDto,
+  type QuotationSupplierItemsSelectQueryDto,
   type SUPPLIER_ITEM_SELECT_MODES,
   SupplierItemSelectModeValues,
   type SupplierItemsSelectQueryDto,
@@ -45,7 +47,8 @@ export class PurchasingPickersService {
 
   // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
   // a site when asked for; atSite lists a site's items with their stock there; forSupplier those too, marking the
-  // supplier's items and leaving out the ones the site's rules keep from it
+  // supplier's items and leaving out the ones the site's rules keep from it; quotation lists the items a quotation can take
+  // another line for
   findInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
     leCurrencyCode: CurrencyCode,
@@ -55,6 +58,8 @@ export class PurchasingPickersService {
         return this.findSiteInventoryItems(query, leCurrencyCode);
       case InventoryItemSelectModeValues.FOR_SUPPLIER:
         return this.findSupplierSiteInventoryItems(query, leCurrencyCode);
+      case InventoryItemSelectModeValues.QUOTATION:
+        return this.findQuotationInventoryItems(query);
       default:
         return this.findPlainInventoryItems(query);
     }
@@ -72,11 +77,14 @@ export class PurchasingPickersService {
   }
 
   // Returns supplier item options in the request's mode: priced lists them with the price in force — one supplier's,
-  // those a purchase order or goods receipt lacks yet; plain lists one supplier's items and units, with no price
+  // those a purchase order or goods receipt lacks yet; plain lists one supplier's items and units, with no price;
+  // quotation those of the quotation's supplier it can take another line for
   findSupplierItems(query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>): Promise<SelectQueryResult> {
     switch (query.mode) {
       case SupplierItemSelectModeValues.PLAIN:
         return this.findPlainSupplierItems(query);
+      case SupplierItemSelectModeValues.QUOTATION:
+        return this.findQuotationSupplierItems(query);
       default:
         return this.findPricedSupplierItems(query);
     }
@@ -133,6 +141,11 @@ export class PurchasingPickersService {
     });
     if (!query.stockAtSiteId || !requestsAdditional(query, 'freeStock')) return result;
     return this.withFreeStock(result, query.stockAtSiteId);
+  }
+
+  // Lists the items with their unit that the quotation can take another line for
+  private findQuotationInventoryItems(query: QuotationInventoryItemsSelectQueryDto): Promise<SelectQueryResult> {
+    return this.inventoryItemsService.findForSelect(query, { quotableOnQuotationId: query.quotationId });
   }
 
   // Lists a site's items with their stock there, leaving out those already on a purchase when one is named
@@ -233,5 +246,11 @@ export class PurchasingPickersService {
   private findPlainSupplierItems(query: SupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
     const { mode, supplierId, ...page } = query;
     return this.supplierItemsService.findForPlainSelect(page, supplierId);
+  }
+
+  // Lists the items and units of the quotation's supplier that the quotation can take another line for
+  private findQuotationSupplierItems(query: QuotationSupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
+    const { mode, quotationId, ...page } = query;
+    return this.supplierItemsService.findForQuotationSelect(page, quotationId);
   }
 }

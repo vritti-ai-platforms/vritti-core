@@ -18,6 +18,7 @@ import {
   type UpdateOrgInventoryItemFormData,
   updateOrgInventoryItemSchema,
 } from '@/schemas/inventory-items';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { CategorySelector } from '@/selectors/category';
 import { TaxClassSelector } from '@/selectors/tax-class';
 import { UomSelector } from '@/selectors/uom';
@@ -84,8 +85,8 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
               name="displayUomId"
               label="Display Unit"
               placeholder="Select unit"
+              mode={UomPickerModeValues.ITEM_UNITS}
               inventoryItemId={item.id}
-              description="Unit used to display quantities"
             />
           </div>
           <Switch

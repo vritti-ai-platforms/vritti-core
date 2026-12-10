@@ -100,6 +100,45 @@ Set `defaultValues` by **what the control is**, never by habit. quantum-ui's `<F
 - A required non-UUID string needs its message on the base type too — `z.string({ error: 'Name is required' }).min(1, 'Name is required')` — because `undefined` never reaches `.min(1)`.
 - A dependent selector takes `parentId: string | undefined` and passes no `optionsEndpoint` until the parent exists.
 
+## Units of Measure (UOM)
+
+Two layers (commerce-service):
+
+- **Organization units** — `uom`, grouped by `uom_dimensions`. A unit is a **base** unit or **derived** from a base unit
+  of its dimension: `uom_qty` of it = `base_uom_qty` of its base, one level deep, so a unit's group is
+  `coalesce(base_unit_id, id)`. A **physical** dimension (`is_physical`: weight, volume, length) has exactly one base unit
+  and stays physical. A unit's kind, base and dimension are fixed once created; only its name, symbol, decimals and — while
+  nothing uses it — a derived unit's ratio change. Base units are joined only by marking a dimension physical (pick the
+  base + the others' sizes), refused while items have their own conversion on a joined unit.
+- **Item conversions** — `inventory_item_uom_conversions`: `uom_qty` of a unit = `primary_uom_qty` of the item's **stock
+  unit** (`inventory_items.uom_id`). Only on base units; one side is 1; exact to 3 decimals, whole for a whole-only stock
+  unit.
+
+Every stored quantity is in the item's stock unit (`decimal(12,3)`); a document line keeps its unit plus that quantity.
+
+**Resolving a unit for an item** — the same order everywhere: the stock unit → the item's own conversion → the stock
+unit's group (global ratios) → through the item's conversion on another unit of the unit's group (q = 100 kg × "1 kg = 2
+jar" = 200 jar). Every unit but the stock unit and the item's own conversions must come out exact, or the item isn't
+offered it.
+
+**One definition each — never re-implement:**
+- SQL: `itemUnits()` (the units an item can use) and `stockUnitsPerUnit()` (a unit's size in stock units) in
+  `db/schema/inventory-item-uom-conversions.ts`; `itemUnitRecords()` in `db/schema/item-unit-records.ts` lists every table
+  pairing an item with a unit — add a new such table there.
+- Code: `UomConversionsDomainService` (`resolveFactor(s)`, `findUnitRatios*`). Conversion math is `Decimal` only — no
+  JavaScript arithmetic on quantities or ratios.
+- Database backstop: deferred constraint triggers in `db/objects/03-uom-base-units.sql` (replayed on every deploy).
+
+**Edits that would change what stored figures mean are refused:** an item's stock unit once it has stock, records or
+site levels; a conversion's size (or deleting it) while the item has records in that unit's group; turning Allow Decimal
+off while items stocked in the unit have records in a fraction of it; sizes above `MAX_UOM_QTY` (int4).
+
+**Pickers:** `UomSelector` modes `units` (`dimensionId`, `kind`, `excludeId`), `itemUnits`, `supplierUnits`,
+`newSupplierUnits`, `quotation`. Item-unit sizes are filled in by `select/services/unit-pickers.service.ts`.
+
+**Drizzle pitfall:** in a subquery over a single table, drizzle writes the selected columns without their table name, so
+an outer table's column used there silently reads the inner table. Keep outer columns out of such select fields.
+
 ## Conventions
 
 See `.claude/rules/` for detailed pattern documentation:

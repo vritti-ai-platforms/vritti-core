@@ -35,7 +35,6 @@ import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { TaxJurisdictionsDomainService } from '@domain/tax-jurisdictions/services/tax-jurisdictions.service';
 import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
-import { UomDomainService } from '@domain/uom/services/uom.service';
 import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -68,6 +67,7 @@ import { TaxGroupsSelectQueryDto } from './dto/request/tax-groups-select-query.d
 import { TaxJurisdictionsSelectQueryDto } from './dto/request/tax-jurisdictions-select-query.dto';
 import { InventoryItemUnitsService } from './services/inventory-item-units.service';
 import { PurchasingPickersService } from './services/purchasing-pickers.service';
+import { UnitPickersService } from './services/unit-pickers.service';
 
 @Controller()
 export class SelectController {
@@ -79,7 +79,6 @@ export class SelectController {
     private readonly dimensionTemplatesService: DimensionTemplatesDomainService,
     private readonly offeringsService: OfferingsDomainService,
     private readonly offeringVariantsService: OfferingVariantsDomainService,
-    private readonly uomService: UomDomainService,
     private readonly uomDimensionsService: UomDimensionsDomainService,
     private readonly partiesService: PartiesDomainService,
     private readonly customersService: CustomersDomainService,
@@ -109,6 +108,7 @@ export class SelectController {
     readonly _partyRelationshipsService: PartyRelationshipsDomainService,
     private readonly purchasingPickersService: PurchasingPickersService,
     private readonly inventoryItemUnitsService: InventoryItemUnitsService,
+    private readonly unitPickersService: UnitPickersService,
   ) {}
 
   // Returns paginated category options for the select component
@@ -169,7 +169,7 @@ export class SelectController {
     @SelectModePayload(UOM_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.uom — ${query.mode}`);
-    return this.uomService.findForSelect(query);
+    return this.unitPickersService.findForSelect(query);
   }
 
   // Returns paginated UOM dimension options for the select component
@@ -339,12 +339,12 @@ export class SelectController {
   }
 
   // Returns paginated supplier item options in the request's mode: priced with the price in force, plain only one
-  // supplier's items and units
+  // supplier's items and units, quotation those a quotation can take another line for
   @MessagePattern({ cmd: 'select.supplierItems' })
   supplierItems(
     @SelectModePayload(SUPPLIER_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_ITEM_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
-    this.logger.log(`select.supplierItems — ${query.mode}, supplierId: ${query.supplierId ?? 'all'}`);
+    this.logger.log(`select.supplierItems — ${query.mode}`);
     return this.purchasingPickersService.findSupplierItems(query);
   }
 

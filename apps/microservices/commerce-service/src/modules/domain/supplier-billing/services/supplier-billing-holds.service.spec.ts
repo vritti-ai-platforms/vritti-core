@@ -16,6 +16,7 @@ const invoice = (overrides: Partial<HoldInvoiceFacts> = {}): HoldInvoiceFacts =>
   currencyCode: 'INR',
   exchangeRate: 1,
   priceTolerancePct: 0,
+  estimatedPriceTolerancePct: null,
   qtyTolerancePct: 0,
   amountTolerance: 0n,
   ...overrides,
@@ -34,6 +35,7 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   poNumber: 'PO-1',
   poExchangeRate: 1,
   poUnitPrice: 5000n,
+  poIsEstimatedPrice: false,
   poUomQty: 10,
   poPrimaryUomQty: 100,
   orderedMrp: 5000n,
@@ -86,6 +88,22 @@ describe('SupplierBillingHoldsDomainService.evaluate', () => {
     expect(codes(service.evaluate(invoice({ priceTolerancePct: 5 }), [line({ unitPrice: 5600n })], 'INR'))).toEqual([
       'PRICE_DIFFERS',
     ]);
+  });
+
+  it('holds an estimated price only beyond the estimated price tolerance, and never when the supplier has none', () => {
+    const estimated = line({ unitPrice: 6000n, poIsEstimatedPrice: true });
+    expect(service.evaluate(invoice(), [estimated], 'INR')).toEqual([]);
+    expect(service.evaluate(invoice({ estimatedPriceTolerancePct: 25 }), [estimated], 'INR')).toEqual([]);
+    const held = service.evaluate(
+      invoice({ estimatedPriceTolerancePct: 10, priceTolerancePct: 50 }),
+      [estimated],
+      'INR',
+    );
+    expect(codes(held)).toEqual(['PRICE_DIFFERS']);
+    expect(held[0].detail).toBe('PO-1 estimates it at INR 50.00, the invoice at INR 60.00.');
+    expect(
+      service.evaluate(invoice({ estimatedPriceTolerancePct: 10, amountTolerance: 10000n }), [estimated], 'INR'),
+    ).toEqual([]);
   });
 
   it('holds invoicing more than the due quantity across posted invoices and this one, beyond the quantity tolerance', () => {

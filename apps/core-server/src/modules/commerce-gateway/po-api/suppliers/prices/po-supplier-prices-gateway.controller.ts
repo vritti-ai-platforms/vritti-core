@@ -92,9 +92,10 @@ export class PoSupplierPricesGatewayController {
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @UserId() userId: string,
+    @OrgId() orgId: string,
   ): Promise<SupplierItemPriceHistoryResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/items/${itemId}/price-history`);
-    return this.service.findPriceHistory(itemId, userId);
+    return this.service.findPriceHistory(supplierId, itemId, userId, orgId);
   }
 
   // Deletes a future price row

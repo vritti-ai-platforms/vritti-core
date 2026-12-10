@@ -1,6 +1,9 @@
 import type { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
-import type { SupplierItemPriceHistoryResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
+import type {
+  SitePriceLineResponseDto,
+  SupplierItemPriceHistoryResponseDto,
+} from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
 import type { SupplierItemPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-response.dto';
 import type { SupplierItemPriceRowResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-row-response.dto';
 import type { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
@@ -8,6 +11,7 @@ import { withDefaultPeriod } from '@commerce/supplier-item-prices/price-period';
 import { Injectable, Logger } from '@nestjs/common';
 import { ContextStateService } from '@vritti/api-sdk/context-state';
 import { TableStateService } from '@vritti/api-sdk/data-table';
+import _ from '@vritti/api-sdk/lodash';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
@@ -52,18 +56,23 @@ export class PoSupplierPricesGatewayService {
     return { result: await this.ownerNames.withOptionalSiteNames(orgId, result), count, state, activeViewId };
   }
 
-  // A supplier item's price windows in one currency in the purchasing organization, for all sites or at the site in the
-  // history's saved context
-  async findPriceHistory(supplierItemId: string, userId: string): Promise<SupplierItemPriceHistoryResponseDto> {
+  // A supplier item's price history in one currency in the purchasing organization, a line per charted site by name
+  async findPriceHistory(
+    supplierId: string,
+    supplierItemId: string,
+    userId: string,
+    orgId: string,
+  ): Promise<SupplierItemPriceHistoryResponseDto> {
     this.logger.log(`po.suppliers.prices.priceHistory — supplierItemId: ${supplierItemId}`);
     const context = await this.contextStateService.getContextState(
       userId,
-      `commerce-po-supplier-item-${supplierItemId}-price-history`,
+      `commerce-po-supplier-${supplierId}-price-history`,
     );
-    return this.nats.send<SupplierItemPriceHistoryResponseDto>('commerce', 'po.suppliers.prices.priceHistory', {
-      supplierItemId,
-      context: withDefaultPeriod(context),
-    });
+    const history = await this.nats.send<
+      Omit<SupplierItemPriceHistoryResponseDto, 'lines'> & { lines: Omit<SitePriceLineResponseDto, 'siteName'>[] }
+    >('commerce', 'po.suppliers.prices.priceHistory', { supplierItemId, context: withDefaultPeriod(context) });
+    const lines = await this.ownerNames.withSiteNames(orgId, history.lines);
+    return { ...history, lines: _.sortBy(lines, (line) => line.siteName) };
   }
 
   // Deletes a future price row

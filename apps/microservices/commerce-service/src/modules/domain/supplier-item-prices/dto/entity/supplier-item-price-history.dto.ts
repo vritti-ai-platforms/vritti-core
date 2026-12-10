@@ -79,8 +79,17 @@ export class InventoryItemPriceHistoryDto {
   lines: PriceHistoryLineDto[];
 }
 
+export class SitePriceLineDto extends PriceTimelineDto {
+  siteId: string;
+
+  // Builds a site's line from the windows it pays on (ascending by validFrom) as of a calendar day
+  static forSite(siteId: string, windows: PriceWindowDto[], today: string): SitePriceLineDto {
+    return Object.assign(new SitePriceLineDto(), { siteId }, locatePrices(windows, today));
+  }
+}
+
 // Each window carries its own currency; a supplier can requote an item in another of its currencies
 export class SupplierItemPriceHistoryDto {
   currency: string | null;
-  timeline: PriceTimelineDto | null;
+  lines: SitePriceLineDto[];
 }

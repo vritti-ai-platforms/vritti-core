@@ -8,6 +8,7 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useAddInventoryItemMrp } from '@/hooks/organization/inventory-items';
 import { type AddInventoryItemMrpFormData, addInventoryItemMrpSchema } from '@/schemas/inventory-item-mrp';
+import { UomPickerModeValues } from '@/schemas/uom';
 import { UomSelector } from '@/selectors/uom';
 
 interface AddMrpFormProps {
@@ -30,7 +31,14 @@ export const AddMrpForm: React.FC<AddMrpFormProps> = ({ inventoryItemId, onSucce
 
   return (
     <Form form={form} mutation={addMutation} onCancel={onCancel}>
-      <UomSelector name="uomId" label="Unit" placeholder="Select unit" inventoryItemId={inventoryItemId} selectFirst />
+      <UomSelector
+        name="uomId"
+        label="Unit"
+        placeholder="Select unit"
+        mode={UomPickerModeValues.ITEM_UNITS}
+        inventoryItemId={inventoryItemId}
+        selectFirst
+      />
       <CurrencyField name="amount" label="MRP Amount" defaultCurrencyCode={workspaceCurrency} />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

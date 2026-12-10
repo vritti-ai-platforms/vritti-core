@@ -47,6 +47,7 @@ export const supplierPoEnrollments = commerceSchema.table(
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
     qualityCheckEnabled: boolean('quality_check_enabled').notNull().default(false),
     priceTolerancePct: decimal('price_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
+    estimatedPriceTolerancePct: decimal('estimated_price_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }),
     qtyTolerancePct: decimal('qty_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     // In minor units of the record's currency_code
     amountTolerance: bigint('amount_tolerance', { mode: 'bigint' }).notNull().default(0n),
@@ -92,6 +93,10 @@ export const supplierPoEnrollments = commerceSchema.table(
     check(
       'supplier_po_enrollments_tolerances_chk',
       sql`${table.priceTolerancePct} >= 0 AND ${table.qtyTolerancePct} >= 0 AND ${table.amountTolerance} >= 0`,
+    ),
+    check(
+      'supplier_po_enrollments_estimated_tolerance_chk',
+      sql`${table.estimatedPriceTolerancePct} IS NULL OR ${table.estimatedPriceTolerancePct} >= 0`,
     ),
     ...purchasingOrgOwnedPolicies({ orgWrites: true }),
   ],

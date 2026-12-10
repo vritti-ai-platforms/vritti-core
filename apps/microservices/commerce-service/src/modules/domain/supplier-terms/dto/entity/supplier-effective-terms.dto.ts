@@ -24,6 +24,7 @@ export class SupplierEffectiveTermsDto {
   qualityCheckEnabled: boolean;
   quarantineLocationId: string | null;
   priceTolerancePct: number;
+  estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: bigint;
   orderRelationshipId: string | null;
@@ -62,6 +63,7 @@ export class SupplierEffectiveTermsDto {
     dto.qualityCheckEnabled = purchasingOrg.qualityCheckEnabled;
     dto.quarantineLocationId = context.quarantineLocationId;
     dto.priceTolerancePct = purchasingOrg.priceTolerancePct;
+    dto.estimatedPriceTolerancePct = purchasingOrg.estimatedPriceTolerancePct;
     dto.qtyTolerancePct = purchasingOrg.qtyTolerancePct;
     dto.amountTolerance = purchasingOrg.amountTolerance;
     dto.orderRelationshipId = purchasingOrg.orderRelationshipId;

@@ -1,12 +1,19 @@
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+} from 'class-validator';
+import { MAX_UOM_QTY } from '@/db/schema';
 
 export class UpdateUomDto {
   @IsUUID('7')
   id: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  dimensionId?: string;
 
   @IsOptional()
   @IsString()
@@ -21,17 +28,15 @@ export class UpdateUomDto {
   symbol?: string;
 
   @IsOptional()
-  @IsUUID('7')
-  baseUnitId?: string | null;
-
-  @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   baseUomQty?: number;
 
   @IsOptional()
   @IsInt()
   @IsPositive()
+  @Max(MAX_UOM_QTY)
   uomQty?: number;
 
   @IsOptional()
