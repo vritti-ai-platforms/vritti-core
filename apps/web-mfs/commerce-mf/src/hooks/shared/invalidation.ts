@@ -151,7 +151,7 @@ export const Tables = {
   supplierItems: 'supplierItems',
   supplierQuotationItems: 'supplierQuotationItems',
   supplierQuotations: 'supplierQuotations',
-  supplierSiteItems: 'supplierSiteItems',
+  inventoryItemSourcingRules: 'inventoryItemSourcingRules',
   suppliers: 'suppliers',
   taxClassGroups: 'taxClassGroups',
   taxClasses: 'taxClasses',
@@ -876,7 +876,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.supplierQuotationItems]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
   [Tables.supplierQuotations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
-  [Tables.supplierSiteItems]: [
+  [Tables.inventoryItemSourcingRules]: [
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,
     LE_PURCHASE_ORDERS_KEY,

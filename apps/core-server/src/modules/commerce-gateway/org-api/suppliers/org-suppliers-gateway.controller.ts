@@ -1,5 +1,4 @@
 import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
-import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
 import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
@@ -62,8 +61,6 @@ import {
   ApiDeleteOrgSupplier,
   ApiFindOrgSupplierById,
   ApiFindOrgSupplierCounts,
-  ApiFindOrgSupplierItemById,
-  ApiFindOrgSupplierItemCounts,
   ApiFindOrgSupplierItemsTable,
   ApiFindOrgSupplierLeEnrollmentsTable,
   ApiFindOrgSupplierOrderContacts,
@@ -354,18 +351,6 @@ export class OrgSuppliersGatewayController {
     return this.service.findById(id);
   }
 
-  // Returns a supplier item with its sites and prices
-  @Get(':id/items/:itemId')
-  @RequirePermission(ORG_SUPPLIERS.items.view)
-  @ApiFindOrgSupplierItemById()
-  findItemById(
-    @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Param('itemId', new ParseUUIDPipe()) itemId: string,
-  ): Promise<SupplierItemResponseDto> {
-    this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/items/${itemId}`);
-    return this.service.findItemById(itemId);
-  }
-
   // Returns the organization's suppliers, with server-stored state
   @Get('table')
   @RequirePermission(ORG_SUPPLIERS.view)
@@ -430,18 +415,6 @@ export class OrgSuppliersGatewayController {
   findOrderContacts(@Param('id', new ParseUUIDPipe()) supplierId: string): Promise<CompanyContactResponseDto[]> {
     this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/order-contacts`);
     return this.service.findOrderContacts(supplierId);
-  }
-
-  // Counts a supplier item's sites and prices, one per tab of its detail page
-  @Get(':id/items/:itemId/counts')
-  @RequirePermission(ORG_SUPPLIERS.items.view)
-  @ApiFindOrgSupplierItemCounts()
-  findItemCounts(
-    @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Param('itemId', new ParseUUIDPipe()) itemId: string,
-  ): Promise<SupplierItemCountsResponseDto> {
-    this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/items/${itemId}/counts`);
-    return this.service.findItemCounts(itemId);
   }
 
   // Deletes a supplier nothing references

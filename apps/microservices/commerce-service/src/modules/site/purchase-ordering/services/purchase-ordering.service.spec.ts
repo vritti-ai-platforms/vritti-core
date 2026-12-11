@@ -111,7 +111,7 @@ function setup() {
       qualityCheckEnabled: false,
     }),
   };
-  const supplierItemsService = { findSiteLeadTimes: jest.fn().mockResolvedValue(new Map()) };
+  const supplierItemsService = { findTermsAtSite: jest.fn().mockResolvedValue(new Map()) };
   const mrpsService = { findCurrentIds: jest.fn().mockResolvedValue(new Map([['item-1|uom-strip', 'mrp-50']])) };
   const service = new PurchaseOrderingService(
     database as unknown as PrimaryDatabaseService,
@@ -269,8 +269,8 @@ describe('PurchaseOrderingService.addAllocations', () => {
     });
     const late = allocation({ id: 'alloc-late', scheduledPrimaryQty: 40, neededBy: '2026-12-01' });
     const leadTimed = allocation({ id: 'alloc-lead', inventoryItemId: 'item-2', neededBy: null });
-    supplierItemsService.findSiteLeadTimes.mockResolvedValue(
-      new Map([[SupplierItemsDomainService.leadTimeKey(leadTimed), 3]]),
+    supplierItemsService.findTermsAtSite.mockResolvedValue(
+      new Map([[SupplierItemsDomainService.termsKey(leadTimed), { leadTimeDays: 3, minOrderQuantity: null }]]),
     );
 
     await service.addAllocations([late, leadTimed], site);

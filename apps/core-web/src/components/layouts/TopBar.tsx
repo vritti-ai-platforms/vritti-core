@@ -40,10 +40,10 @@ import { WhatsappAccountSwitcher } from './switchers/WhatsappAccountSwitcher';
 import { UserMenu } from './UserMenu';
 
 const KIND_TILES: Record<WorkspaceKind, string> = {
-  site: 'bg-success/10 text-success',
-  group: 'bg-primary/10 text-primary',
-  purchasingOrg: 'bg-info/10 text-info',
-  le: 'bg-warning/10 text-warning',
+  site: 'bg-success/10 text-success-ink',
+  group: 'bg-primary/10 text-primary-ink',
+  purchasingOrg: 'bg-info/10 text-info-ink',
+  le: 'bg-warning/10 text-warning-ink',
   org: 'bg-foreground/10 text-foreground',
 };
 

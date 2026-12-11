@@ -13,6 +13,7 @@ export {
   PURCHASES_TABLE_KEY,
 } from './keys';
 export { useAddPurchaseAllocation } from './useAddPurchaseAllocation';
+export { useAddPurchaseAllocationsFromPreferred } from './useAddPurchaseAllocationsFromPreferred';
 export { useAddPurchaseAllocationsFromQuotation } from './useAddPurchaseAllocationsFromQuotation';
 export { useAddPurchaseItem } from './useAddPurchaseItem';
 export { useBulkAddPurchaseItems } from './useBulkAddPurchaseItems';
@@ -55,7 +56,7 @@ export { useRemovePurchaseAllocation } from './useRemovePurchaseAllocation';
 export { useRemovePurchaseItem } from './useRemovePurchaseItem';
 export { useRequestPurchaseQuotation } from './useRequestPurchaseQuotation';
 export { useSetItemSitePurchasingGroup } from './useSetItemSitePurchasingGroup';
-export { useSetItemSiteSupplierItemsRequired } from './useSetItemSiteSupplierItemsRequired';
+export { useSetItemSiteSourcingRulesRequired } from './useSetItemSiteSourcingRulesRequired';
 export { useUnreleasePurchaseItems } from './useUnreleasePurchaseItems';
 export { useUpdatePurchaseAllocation } from './useUpdatePurchaseAllocation';
 export { useUpdatePurchaseItem } from './useUpdatePurchaseItem';

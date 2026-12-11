@@ -1,5 +1,5 @@
 import { type PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
-import { type SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { type SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { type ItemSiteSourcingRowResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-row-response.dto';
 import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { type BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
@@ -10,6 +10,7 @@ import { type ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/cha
 import { type ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { type CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { type CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
+import { type CreatePurchaseAllocationsFromPreferredDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-preferred.dto';
 import { type CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { type CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
 import { type DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
@@ -137,6 +138,17 @@ export class PoPurchasesGatewayService {
     return this.nats.send('commerce', 'po.purchases.items.allocations.create', { id, ...dto });
   }
 
+  // Allocates items to their sites' preferred suppliers
+  createAllocationsFromPreferred(
+    id: string,
+    dto: CreatePurchaseAllocationsFromPreferredDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.purchases.items.allocations.createFromPreferred — id: ${id}, items: ${dto.purchaseItemIds.length}`,
+    );
+    return this.nats.send('commerce', 'po.purchases.items.allocations.createFromPreferred', { ...dto, id });
+  }
+
   // Allocates items from posted quotation lines
   createAllocationsFromQuotation(
     id: string,
@@ -226,16 +238,16 @@ export class PoPurchasesGatewayService {
     return this.nats.send('commerce', 'po.purchases.settings.update', { ...dto, siteId });
   }
 
-  // Ties buying an item at one of the purchasing organization's sites to its source list there, or frees it
-  setItemSupplierItemsRequired(
+  // Ties buying an item at one of the purchasing organization's sites to its sourcing rules there, or frees it
+  setItemSourcingRulesRequired(
     inventoryItemId: string,
     siteId: string,
-    dto: SetSupplierItemsRequiredDto,
+    dto: SetSourcingRulesRequiredDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(
-      `po.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`,
+      `po.inventoryItems.sites.setSourcingRulesRequired — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`,
     );
-    return this.nats.send('commerce', 'po.inventoryItems.sites.setSupplierItemsRequired', {
+    return this.nats.send('commerce', 'po.inventoryItems.sites.setSourcingRulesRequired', {
       inventoryItemId,
       siteId,
       ...dto,

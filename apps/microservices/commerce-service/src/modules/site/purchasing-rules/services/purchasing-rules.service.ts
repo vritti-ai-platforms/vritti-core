@@ -44,7 +44,6 @@ export interface SupplierPicker {
   itemIds: string[];
   // Only suppliers set up for any of the items, as the picker asked
   onlySupplying: boolean;
-  // Only suppliers on the site's source list for any of the items, as its rules require for every one of them
   onlySourced: boolean;
 }
 
@@ -65,7 +64,7 @@ export class PurchasingRulesService {
 
   // Records what a sent purchase order bought when the site's Info Update rule is on: each line's supplier item —
   // created with the order's lead time when the supplier has none in that unit, unless the organization doesn't let the
-  // sending purchasing organization add supplier items, which skips that line — set up at the site, and, when the
+  // sending purchasing organization add supplier items, which skips that line — and, when the
   // order is sent from its purchasing organization's workspace (the only one that writes prices), what it paid as that
   // purchasing organization's override price at the site from the order date, for the line's MRP when it is priced in
   // the order's currency. Runs inside the caller's transaction
@@ -84,16 +83,13 @@ export class PurchasingRulesService {
       ) {
         continue;
       }
-      const supplierItemId = await this.supplierItemsService.findOrCreateItemAtSite(
-        {
-          supplierId: order.supplierId,
-          inventoryItemId: line.inventoryItemId,
-          uomId: line.uomId,
-          supplierItemCode: null,
-          defaultLeadTimeDays: PurchasingRulesService.leadTimeOf(order.orderDate, line.expectedDeliveryDate),
-        },
-        order.siteId,
-      );
+      const supplierItemId = await this.supplierItemsService.findOrCreateItem({
+        supplierId: order.supplierId,
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        supplierItemCode: null,
+        defaultLeadTimeDays: PurchasingRulesService.leadTimeOf(order.orderDate, line.expectedDeliveryDate),
+      });
       if (!order.purchasingOrgId) continue;
       const recorded = await this.supplierItemPricesService.recordOrderPrice(
         supplierItemId,
@@ -115,12 +111,10 @@ export class PurchasingRulesService {
 
   // Whether the site buys every item only from suppliers that have it set up there
   async requiresSupplierItems(siteId: string): Promise<boolean> {
-    return (await this.settingsService.findForSite(siteId)).supplierItemsRequired;
+    return (await this.settingsService.findForSite(siteId)).sourcingRulesRequired;
   }
 
-  // Resolves what a supplier picker at the site narrows by: the items it was given, or a purchase's items still to allocate;
-  // only suppliers set up for them when asked, and only those on the site's source list when its rules require that for
-  // every one of them
+  // Resolves what a supplier picker at the site narrows by: its items, and the suppliers its rules allow
   async findSupplierPicker(siteId: string, pick: SupplierPick): Promise<SupplierPicker> {
     const itemIds =
       pick.supplyingInventoryItemIds ??
@@ -140,30 +134,31 @@ export class PurchasingRulesService {
     const uniqueIds = _.uniq(inventoryItemIds);
     if (uniqueIds.length === 0) return new Set();
     const settings = await this.settingsService.findForSite(siteId);
-    if (settings.supplierItemsRequired) return new Set(uniqueIds);
-    return new Set(await this.inventoryItemSitesRepository.findSupplierItemsRequiredIds(uniqueIds, siteId));
+    if (settings.sourcingRulesRequired) return new Set(uniqueIds);
+    return new Set(await this.inventoryItemSitesRepository.findSourcingRulesRequiredIds(uniqueIds, siteId));
   }
 
-  // Of the given items, those the site may not buy from the supplier: blocked on its source list, or not on it while its
-  // rules require the source list for the item
-  async findUnsourcedItemIds(supplierId: string, siteId: string, inventoryItemIds: string[]): Promise<Set<string>> {
-    const itemIds = _.uniq(inventoryItemIds);
-    const lines = itemIds.map((inventoryItemId) => ({ inventoryItemId }));
+  // Returns the items the site may not buy from the supplier on a line's date: blocked, or lacking a rule
+  async findUnsourcedItemIds(supplierId: string, siteId: string, lines: SupplierItemLine[]): Promise<Set<string>> {
     const [required, sourcing] = await Promise.all([
-      this.findRequiredItemIds(siteId, itemIds),
+      this.findRequiredItemIds(
+        siteId,
+        lines.map((line) => line.inventoryItemId),
+      ),
       this.supplierItemsService.findSourcing(supplierId, siteId, lines),
     ]);
     return new Set(
-      itemIds.filter(
-        (id, index) =>
-          sourcing[index] === SourcingStatusValues.BLOCKED ||
-          (required.has(id) && sourcing[index] !== SourcingStatusValues.ON_SOURCE_LIST),
-      ),
+      lines
+        .filter(
+          (line, index) =>
+            sourcing[index] === SourcingStatusValues.BLOCKED ||
+            (required.has(line.inventoryItemId) && sourcing[index] !== SourcingStatusValues.HAS_SOURCING_RULE),
+        )
+        .map((line) => line.inventoryItemId),
     );
   }
 
-  // Rejects buying lines from the supplier at the site when its source list blocks the supplier for a line's item, or
-  // when its rules require the source list for the item and the supplier is not on it — in the line's unit when it has one
+  // Rejects lines the site's sourcing rules block or leave without a required rule on the line's date
   async assertSourced(supplierId: string, siteId: string, lines: SupplierItemLine[], field: string): Promise<void> {
     const [required, sourcing] = await Promise.all([
       this.findRequiredItemIds(
@@ -175,29 +170,27 @@ export class PurchasingRulesService {
     if (sourcing.includes(SourcingStatusValues.BLOCKED)) {
       throw new BadRequestException({
         label: 'Supplier Blocked',
-        detail: "This site's source list blocks the supplier for the item. Pick another supplier.",
+        detail: "This site's sourcing rules block the supplier for the item. Pick another supplier.",
         errors: [{ field, message: 'Blocked at this site' }],
       });
     }
     const unlisted = lines.some(
-      (line, index) => required.has(line.inventoryItemId) && sourcing[index] !== SourcingStatusValues.ON_SOURCE_LIST,
+      (line, index) => required.has(line.inventoryItemId) && sourcing[index] !== SourcingStatusValues.HAS_SOURCING_RULE,
     );
     if (unlisted) {
       throw new BadRequestException({
-        label: 'Not On Source List',
+        label: 'No Sourcing Rule',
         detail:
-          "This site buys the item only from its source list. Add the supplier to the site's source list for it, or pick a supplier on the list.",
-        errors: [{ field, message: "Not on this site's source list" }],
+          'This site needs a sourcing rule for the item. Add one for the supplier, or pick a supplier that has one.',
+        errors: [{ field, message: 'No sourcing rule at this site' }],
       });
     }
   }
 
-  // Days from the order to the expected delivery, within what a supplier item holds
-  private static leadTimeOf(orderDate: string, expectedDeliveryDate: string): number {
-    return _.clamp(
-      differenceInCalendarDays(parseISO(expectedDeliveryDate), parseISO(orderDate)),
-      0,
-      MAX_LEAD_TIME_DAYS,
-    );
+  // Days from the order to the expected delivery, within what a supplier item holds; none when the line is due on the
+  // order date, which is where a line without a known lead time starts
+  private static leadTimeOf(orderDate: string, expectedDeliveryDate: string): number | null {
+    const days = differenceInCalendarDays(parseISO(expectedDeliveryDate), parseISO(orderDate));
+    return days > 0 ? Math.min(days, MAX_LEAD_TIME_DAYS) : null;
   }
 }

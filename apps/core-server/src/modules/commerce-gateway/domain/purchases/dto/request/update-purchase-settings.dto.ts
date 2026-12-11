@@ -3,11 +3,11 @@ import { IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 
 export class UpdatePurchaseSettingsDto {
   @ApiPropertyOptional({
-    description: "Buy an item only from suppliers that have it set up at the site (SAP's source list requirement)",
+    description: "Buy an item only from suppliers that have it set up at the site (SAP's sourcing rules requirement)",
   })
   @IsOptional()
   @IsBoolean()
-  supplierItemsRequired?: boolean;
+  sourcingRulesRequired?: boolean;
 
   @ApiPropertyOptional({
     description: 'A sent purchase order sets up the supplier items it orders at the site, with the price it paid',

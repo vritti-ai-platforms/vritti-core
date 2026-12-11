@@ -13,7 +13,7 @@ beforeAll(() => Logger.overrideLogger(false));
 
 function setup(
   options: {
-    supplierItemsRequired?: boolean;
+    sourcingRulesRequired?: boolean;
     updateSupplierItemsFromOrders?: boolean;
     flaggedItemIds?: string[];
     sourcing?: Record<string, string>;
@@ -23,10 +23,10 @@ function setup(
   } = {},
 ) {
   const settings = Object.assign(SitePurchasingSettingsDto.defaults('site-1'), {
-    supplierItemsRequired: options.supplierItemsRequired ?? false,
+    sourcingRulesRequired: options.sourcingRulesRequired ?? false,
     updateSupplierItemsFromOrders: options.updateSupplierItemsFromOrders ?? false,
   });
-  const findOrCreateItemAtSite = jest.fn().mockResolvedValue('si-1');
+  const findOrCreateItem = jest.fn().mockResolvedValue('si-1');
   const findSourcing = jest.fn((_supplierId: string, _siteId: string, lines: { inventoryItemId: string }[]) =>
     Promise.resolve(lines.map((line) => options.sourcing?.[line.inventoryItemId] ?? 'NOT_LISTED')),
   );
@@ -34,10 +34,10 @@ function setup(
   const service = new PurchasingRulesService(
     { findForSite: jest.fn().mockResolvedValue(settings) } as unknown as SitePurchasingSettingsDomainService,
     {
-      findSupplierItemsRequiredIds: jest.fn().mockResolvedValue(options.flaggedItemIds ?? []),
+      findSourcingRulesRequiredIds: jest.fn().mockResolvedValue(options.flaggedItemIds ?? []),
     } as unknown as InventoryItemSitesDomainRepository,
     {
-      findOrCreateItemAtSite,
+      findOrCreateItem,
       findSourcing,
       findByItemAndUnit: jest.fn((_supplierId: string, inventoryItemId: string) =>
         Promise.resolve(
@@ -53,7 +53,7 @@ function setup(
       purchaseOrdersAddSupplierItems: jest.fn().mockResolvedValue(options.canAddSupplierItems ?? true),
     } as unknown as PurchasingOrgSupplierSettingsDomainService,
   );
-  return { service, findOrCreateItemAtSite, findSourcing, recordOrderPrice };
+  return { service, findOrCreateItem, findSourcing, recordOrderPrice };
 }
 
 const order = {
@@ -85,7 +85,7 @@ describe('PurchasingRulesService.findRequiredItemIds', () => {
   });
 
   it('requires every item while the site rule is on', async () => {
-    const { service } = setup({ supplierItemsRequired: true });
+    const { service } = setup({ sourcingRulesRequired: true });
     expect(await service.findRequiredItemIds('site-1', ['item-1', 'item-2', 'item-1'])).toEqual(
       new Set(['item-1', 'item-2']),
     );
@@ -99,7 +99,7 @@ describe('PurchasingRulesService.findRequiredItemIds', () => {
 
 describe('PurchasingRulesService.findSupplierPicker', () => {
   it('narrows nothing without items', async () => {
-    const { service } = setup({ supplierItemsRequired: true });
+    const { service } = setup({ sourcingRulesRequired: true });
     expect(await service.findSupplierPicker('site-1', {})).toEqual({
       itemIds: [],
       onlySupplying: false,
@@ -107,7 +107,7 @@ describe('PurchasingRulesService.findSupplierPicker', () => {
     });
   });
 
-  it('keeps set-up suppliers when asked, and only source-listed ones when every item falls under the rules', async () => {
+  it('keeps set-up suppliers when asked, and only sourcing-rulesed ones when every item falls under the rules', async () => {
     expect(
       await setup().service.findSupplierPicker('site-1', {
         supplyingInventoryItemIds: ['item-1'],
@@ -132,12 +132,12 @@ describe('PurchasingRulesService.findSupplierPicker', () => {
 });
 
 describe('PurchasingRulesService.findUnsourcedItemIds', () => {
-  const sourcing = { 'item-1': 'ON_SOURCE_LIST', 'item-2': 'NOT_LISTED', 'item-3': 'BLOCKED' };
+  const sourcing = { 'item-1': 'HAS_SOURCING_RULE', 'item-2': 'NOT_LISTED', 'item-3': 'BLOCKED' };
 
-  it('returns the blocked items, and the items off the source list while the rules require it', async () => {
-    const items = ['item-1', 'item-2', 'item-3'];
+  it('returns the blocked items, and the items without a sourcing rule while the rules require it', async () => {
+    const items = ['item-1', 'item-2', 'item-3'].map((inventoryItemId) => ({ inventoryItemId, onDate: '2027-01-15' }));
     expect(
-      await setup({ supplierItemsRequired: true, sourcing }).service.findUnsourcedItemIds('sup-1', 'site-1', items),
+      await setup({ sourcingRulesRequired: true, sourcing }).service.findUnsourcedItemIds('sup-1', 'site-1', items),
     ).toEqual(new Set(['item-2', 'item-3']));
     expect(await setup({ sourcing }).service.findUnsourcedItemIds('sup-1', 'site-1', items)).toEqual(
       new Set(['item-3']),
@@ -151,20 +151,23 @@ describe('PurchasingRulesService.assertSourced', () => {
     { inventoryItemId: 'item-2', uomId: 'uom-box' },
   ];
 
-  it('lets an item off the source list through while the rules do not require the list for it', async () => {
-    const { service, findSourcing } = setup({ flaggedItemIds: ['item-2'], sourcing: { 'item-2': 'ON_SOURCE_LIST' } });
+  it('lets an item without a sourcing rule through while the rules do not require sourcing rules for it', async () => {
+    const { service, findSourcing } = setup({
+      flaggedItemIds: ['item-2'],
+      sourcing: { 'item-2': 'HAS_SOURCING_RULE' },
+    });
     await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).resolves.toBeUndefined();
     expect(findSourcing).toHaveBeenCalledWith('sup-1', 'site-1', lines);
   });
 
-  it('refuses an item the rules require the source list for when the supplier is not on it', async () => {
+  it('refuses an item that requires sourcing rules when the supplier has no sourcing rule for it', async () => {
     const { service } = setup({ flaggedItemIds: ['item-2'] });
     await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'Not On Source List' }),
+      response: expect.objectContaining({ label: 'No Sourcing Rule' }),
     });
   });
 
-  it('refuses a supplier the source list blocks for an item, whatever the rules', async () => {
+  it('refuses a supplier whose sourcing rule is blocked for an item, whatever the rules', async () => {
     const { service } = setup({ sourcing: { 'item-1': 'BLOCKED' } });
     await expect(service.assertSourced('sup-1', 'site-1', lines, 'supplierId')).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Blocked' }),
@@ -174,26 +177,23 @@ describe('PurchasingRulesService.assertSourced', () => {
 
 describe('PurchasingRulesService.recordSentOrder', () => {
   it('records nothing while the site does not update supplier items from its orders', async () => {
-    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup();
+    const { service, findOrCreateItem, recordOrderPrice } = setup();
     await service.recordSentOrder(order, [line()]);
-    expect(findOrCreateItemAtSite).not.toHaveBeenCalled();
+    expect(findOrCreateItem).not.toHaveBeenCalled();
     expect(recordOrderPrice).not.toHaveBeenCalled();
   });
 
   it("sets up each item and unit once with the order's lead time and records what it paid", async () => {
-    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
+    const { service, findOrCreateItem, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
     await service.recordSentOrder(order, [line(), line({ expectedDeliveryDate: '2026-12-01' })]);
-    expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
-    expect(findOrCreateItemAtSite).toHaveBeenCalledWith(
-      {
-        supplierId: 'sup-1',
-        inventoryItemId: 'item-1',
-        uomId: 'uom-strip',
-        supplierItemCode: null,
-        defaultLeadTimeDays: 4,
-      },
-      'site-1',
-    );
+    expect(findOrCreateItem).toHaveBeenCalledTimes(1);
+    expect(findOrCreateItem).toHaveBeenCalledWith({
+      supplierId: 'sup-1',
+      inventoryItemId: 'item-1',
+      uomId: 'uom-strip',
+      supplierItemCode: null,
+      defaultLeadTimeDays: 4,
+    });
     expect(recordOrderPrice).toHaveBeenCalledWith(
       'si-1',
       { purchasingOrgId: 'po-1', siteId: 'site-1' },
@@ -209,6 +209,12 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     );
   });
 
+  it('learns no lead time from a line due on the order date', async () => {
+    const { service, findOrCreateItem } = setup({ updateSupplierItemsFromOrders: true });
+    await service.recordSentOrder(order, [line({ expectedDeliveryDate: order.orderDate })]);
+    expect(findOrCreateItem).toHaveBeenCalledWith(expect.objectContaining({ defaultLeadTimeDays: null }));
+  });
+
   it('records the price in the currency the supplier quoted when the order converted it', async () => {
     const { service, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
     await service.recordSentOrder(order, [line({ sourceUnitPrice: 3400n, sourceCurrencyCode: 'USD' })]);
@@ -220,24 +226,21 @@ describe('PurchasingRulesService.recordSentOrder', () => {
   });
 
   it('sets the items up but records no price for an order sent outside its purchasing organization', async () => {
-    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
+    const { service, findOrCreateItem, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
     await service.recordSentOrder({ ...order, purchasingOrgId: undefined }, [line()]);
-    expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
+    expect(findOrCreateItem).toHaveBeenCalledTimes(1);
     expect(recordOrderPrice).not.toHaveBeenCalled();
   });
 
   it('skips the items the supplier has none for when the organization does not let the purchasing org add them', async () => {
-    const { service, findOrCreateItemAtSite, recordOrderPrice } = setup({
+    const { service, findOrCreateItem, recordOrderPrice } = setup({
       updateSupplierItemsFromOrders: true,
       canAddSupplierItems: false,
       existingSupplierItemIds: ['item-2'],
     });
     await service.recordSentOrder(order, [line(), line({ inventoryItemId: 'item-2' })]);
-    expect(findOrCreateItemAtSite).toHaveBeenCalledTimes(1);
-    expect(findOrCreateItemAtSite).toHaveBeenCalledWith(
-      expect.objectContaining({ inventoryItemId: 'item-2' }),
-      'site-1',
-    );
+    expect(findOrCreateItem).toHaveBeenCalledTimes(1);
+    expect(findOrCreateItem).toHaveBeenCalledWith(expect.objectContaining({ inventoryItemId: 'item-2' }));
     expect(recordOrderPrice).toHaveBeenCalledTimes(1);
   });
 });

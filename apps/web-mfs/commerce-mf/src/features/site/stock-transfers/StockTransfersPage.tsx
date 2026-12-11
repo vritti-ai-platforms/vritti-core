@@ -25,8 +25,8 @@ const statusConfig: Record<
   { label: string; variant: 'secondary' | 'outline' | 'destructive'; className?: string }
 > = {
   REQUESTED: { label: 'Requested', variant: 'outline' },
-  IN_TRANSIT: { label: 'In Transit', variant: 'secondary', className: 'bg-warning/15 text-warning' },
-  RECEIVED: { label: 'Received', variant: 'secondary', className: 'bg-success/15 text-success' },
+  IN_TRANSIT: { label: 'In Transit', variant: 'secondary', className: 'bg-warning/15 text-warning-ink' },
+  RECEIVED: { label: 'Received', variant: 'secondary', className: 'bg-success/15 text-success-ink' },
   CANCELLED: { label: 'Cancelled', variant: 'destructive' },
 };
 

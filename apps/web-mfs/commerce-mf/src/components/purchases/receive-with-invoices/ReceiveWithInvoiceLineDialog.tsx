@@ -154,7 +154,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
         <FormSection title="Batch" description="As printed on the pack; MRP per primary unit">
           <TextField name="lotNumber" label="Batch" placeholder="e.g. B2611A" />
           <DatePicker name="expiryDate" label="Expiry" />
-          <DatePicker name="manufacturingDate" label="Manufactured (optional)" />
+          <DatePicker name="manufacturingDate" label="Manufactured (optional)" clearable />
           <CurrencyField
             name="mrp"
             label={`MRP per ${picked.primaryUomSymbol}`}

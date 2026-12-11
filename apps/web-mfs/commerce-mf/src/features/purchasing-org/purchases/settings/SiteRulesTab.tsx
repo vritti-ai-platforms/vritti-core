@@ -7,8 +7,7 @@ import { usePurchaseSettings, useUpdatePurchaseSettings } from '@/hooks/purchasi
 import type { PurchaseSettingsRow } from '@/schemas/purchases';
 import { QuarantineLocationForm } from '../forms/QuarantineLocationForm';
 
-// The purchasing rules of each site of the purchasing organization: whether it buys only from its source list, whether
-// a sent order records what it ordered, and where receipts wait while quality check holds them
+// Lists each site's purchasing rules: sourcing rules required, order recording and the quarantine location
 export const SiteRulesTab = () => {
   const settingsQuery = usePurchaseSettings();
   const updateMutation = useUpdatePurchaseSettings();
@@ -19,17 +18,17 @@ export const SiteRulesTab = () => {
       { accessorKey: 'siteName', header: 'Site', cell: ({ row }) => row.original.siteName },
       { accessorKey: 'siteCode', header: 'Code', cell: ({ row }) => <StringCell value={row.original.siteCode} mono /> },
       {
-        accessorKey: 'supplierItemsRequired',
-        header: 'Source List Only',
+        accessorKey: 'sourcingRulesRequired',
+        header: 'Sourcing Rules Required',
         cell: ({ row }) => (
           <StatusSwitch
-            checked={row.original.supplierItemsRequired}
+            checked={row.original.sourcingRulesRequired}
             permission={PO_PURCHASES.settings.edit}
             isLoading={pending(row.original.siteId)}
-            onCheckedChange={(supplierItemsRequired) =>
-              updateMutation.mutate({ siteId: row.original.siteId, supplierItemsRequired })
+            onCheckedChange={(sourcingRulesRequired) =>
+              updateMutation.mutate({ siteId: row.original.siteId, sourcingRulesRequired })
             }
-            ariaLabel={`${row.original.siteName} buys only from its source list`}
+            ariaLabel={`${row.original.siteName} requires sourcing rules`}
           />
         ),
       },

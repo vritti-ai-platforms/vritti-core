@@ -19,33 +19,32 @@ import {
   PURCHASE_ITEM_SOURCING_TABLE_KEY,
   useItemSourcingTable,
   useSetItemSitePurchasingGroup,
-  useSetItemSiteSupplierItemsRequired,
+  useSetItemSiteSourcingRulesRequired,
 } from '@/hooks/purchasing-org/purchases';
 import type { ItemSiteSourcingRow } from '@/schemas/purchases';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
 
 const ITEM_RULE_OPTIONS = [
-  { value: 'true', label: 'Source list only' },
+  { value: 'true', label: 'Sourcing rules required' },
   { value: 'false', label: "Follows the site's rule" },
 ];
 
-// The items the purchasing organization's sites carry, one row per item and site: whether the site buys the item only
-// from its source list, how many suppliers there it can buy it from, and the purchasing group buying it
+// Lists the items the purchasing organization's sites carry with whether each needs sourcing rules
 export const ItemRulesTab = () => {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const sourcingQuery = useItemSourcingTable();
-  const requiredMutation = useSetItemSiteSupplierItemsRequired();
+  const requiredMutation = useSetItemSiteSourcingRulesRequired();
 
-  // Asks before tying an item to a source list that holds no usable supplier, since the site could no longer order it
+  // Asks before tying an item to sourcing rules that holds no usable supplier, since the site could no longer order it
   const handleRequiredChange = useCallback(
     async (row: ItemSiteSourcingRow, required: boolean) => {
       if (required && row.sourceCount === 0) {
         const confirmed = await confirm({
-          title: `Buy ${row.inventoryItemName} only from the source list?`,
-          description: `${row.siteName}'s source list has no supplier for ${row.inventoryItemName} that is in force and not blocked, so the site can't order it until one is added.`,
-          confirmLabel: 'Source List Only',
+          title: `Require sourcing rules for ${row.inventoryItemName}?`,
+          description: `${row.siteName} has no sourcing rule for ${row.inventoryItemName} that is in force and not blocked, so the site can't order it until one is added.`,
+          confirmLabel: 'Require Sourcing Rules',
         });
         if (!confirmed) return;
       }
@@ -78,21 +77,21 @@ export const ItemRulesTab = () => {
         ),
       },
       {
-        accessorKey: 'supplierItemsRequired',
-        header: 'Source List Only',
+        accessorKey: 'sourcingRulesRequired',
+        header: 'Sourcing Rules Required',
         cell: ({ row }) => (
           <StatusSwitch
-            checked={row.original.supplierItemsRequired || row.original.siteSupplierItemsRequired}
+            checked={row.original.sourcingRulesRequired || row.original.siteSourcingRulesRequired}
             permission={PO_PURCHASES.settings.edit}
-            disabled={row.original.siteSupplierItemsRequired}
-            disabledTip={`${row.original.siteName} buys every item only from its source list.`}
+            disabled={row.original.siteSourcingRulesRequired}
+            disabledTip={`${row.original.siteName} requires sourcing rules for every item.`}
             isLoading={
               requiredMutation.isPending &&
               requiredMutation.variables?.inventoryItemId === row.original.inventoryItemId &&
               requiredMutation.variables?.siteId === row.original.siteId
             }
             onCheckedChange={(required) => handleRequiredChange(row.original, required)}
-            ariaLabel={`${row.original.siteName} buys ${row.original.inventoryItemName} only from its source list`}
+            ariaLabel={`${row.original.siteName} requires sourcing rules for ${row.original.inventoryItemName}`}
           />
         ),
       },
@@ -102,7 +101,7 @@ export const ItemRulesTab = () => {
         enableSorting: false,
         cell: ({ row }) =>
           row.original.sourceCount === 0 &&
-          (row.original.supplierItemsRequired || row.original.siteSupplierItemsRequired) ? (
+          (row.original.sourcingRulesRequired || row.original.siteSourcingRulesRequired) ? (
             <Badge variant="warning">None — can't order</Badge>
           ) : (
             <NumberCell value={row.original.sourceCount} />
@@ -173,8 +172,8 @@ export const ItemRulesTab = () => {
       contextBar={<SiteFilter key="siteId" name="siteId" label="Site" placeholder="All sites" mode="context" />}
       filters={[
         <SelectFilter
-          key="supplierItemsRequired"
-          name="supplierItemsRequired"
+          key="sourcingRulesRequired"
+          name="sourcingRulesRequired"
           label="Item Rule"
           options={ITEM_RULE_OPTIONS}
         />,

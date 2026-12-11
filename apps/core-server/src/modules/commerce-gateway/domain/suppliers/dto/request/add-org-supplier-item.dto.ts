@@ -25,15 +25,17 @@ export class AddOrgSupplierItemDto {
   @Min(0)
   minOrderQuantity?: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
-      'Whole days from order to delivery, 0 for the same day; every site that does not set its own follows it',
+      'Whole days from order to delivery, 0 for the same day; every site that does not set its own follows it; none when unknown',
     minimum: 0,
     maximum: 365,
-    example: 0,
+    example: 2,
+    nullable: true,
   })
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(365)
-  defaultLeadTimeDays: number;
+  defaultLeadTimeDays?: number | null;
 }

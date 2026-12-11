@@ -5,19 +5,19 @@ import { PoSupplierItemsController } from './items/po-supplier-items.controller'
 import { PoSupplierItemsService } from './items/services/po-supplier-items.service';
 import { PoSupplierPricesController } from './prices/po-supplier-prices.controller';
 import { PoSupplierPricesService } from './prices/services/po-supplier-prices.service';
-import { PoSupplierSiteItemsController } from './site-items/po-supplier-site-items.controller';
-import { PoSupplierSiteItemsService } from './site-items/services/po-supplier-site-items.service';
+import { PoSupplierSourcingRulesController } from './sourcing-rules/po-supplier-sourcing-rules.controller';
+import { PoSupplierSourcingRulesService } from './sourcing-rules/services/po-supplier-sourcing-rules.service';
 
 @Module({
   imports: [SupplierItemPricesDomainModule, SupplierItemsDomainModule],
-  controllers: [PoSupplierItemsController, PoSupplierPricesController, PoSupplierSiteItemsController],
+  controllers: [PoSupplierPricesController, PoSupplierItemsController, PoSupplierSourcingRulesController],
   providers: [
-    // Items
+    // Purchasing data
     PoSupplierItemsService,
     // Prices
     PoSupplierPricesService,
-    // Site items
-    PoSupplierSiteItemsService,
+    // Sourcing rules
+    PoSupplierSourcingRulesService,
   ],
 })
 export class PoSupplierPricingModule {}

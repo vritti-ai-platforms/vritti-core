@@ -9,6 +9,7 @@ import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-ord
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { SitePurchasingSettingsDomainModule } from '@domain/site-purchasing-settings/site-purchasing-settings.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
+import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
 import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
@@ -49,6 +50,7 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     SuppliersDomainModule,
     SupplierTermsDomainModule,
     SupplierItemsDomainModule,
+    SupplierItemPricesDomainModule,
     SupplierQuotationsDomainModule,
     UomConversionsDomainModule,
     SitePurchasingSettingsDomainModule,

@@ -10,7 +10,7 @@ export class InventoryItemSiteDto {
   safetyStock: number | null;
   reorderPoint: number | null;
   maxStock: number | null;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   purchasingGroupId: string;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
@@ -28,7 +28,7 @@ export class InventoryItemSiteDto {
     dto.safetyStock = entity.safetyStock;
     dto.reorderPoint = entity.reorderPoint;
     dto.maxStock = entity.maxStock;
-    dto.supplierItemsRequired = entity.supplierItemsRequired;
+    dto.sourcingRulesRequired = entity.sourcingRulesRequired;
     dto.purchasingGroupId = entity.purchasingGroupId;
     dto.purchasingGroupName = entity.purchasingGroupName ?? null;
     dto.purchasingGroupCode = entity.purchasingGroupCode ?? null;

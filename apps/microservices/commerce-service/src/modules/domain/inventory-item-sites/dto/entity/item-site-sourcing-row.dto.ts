@@ -8,15 +8,14 @@ export class ItemSiteSourcingRowDto {
   uomSymbol: string;
   siteId: string;
   status: SiteItemStatus;
-  supplierItemsRequired: boolean;
-  siteSupplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  siteSourcingRulesRequired: boolean;
   sourceCount: number;
   purchasingGroupId: string;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
 
-  // Shapes how a site sources an item: whether it buys it only from its source list, the purchasing group buying it and
-  // how many usable entries its source list holds for it
+  // Shapes how a site sources an item: whether it needs sourcing rules, its purchasing group and its usable rules
   static from(row: ItemSiteSourcingRow): ItemSiteSourcingRowDto {
     const dto = new ItemSiteSourcingRowDto();
     dto.id = row.id;
@@ -25,8 +24,8 @@ export class ItemSiteSourcingRowDto {
     dto.uomSymbol = row.uomSymbol;
     dto.siteId = row.siteId;
     dto.status = row.status;
-    dto.supplierItemsRequired = row.supplierItemsRequired;
-    dto.siteSupplierItemsRequired = row.siteSupplierItemsRequired;
+    dto.sourcingRulesRequired = row.sourcingRulesRequired;
+    dto.siteSourcingRulesRequired = row.siteSourcingRulesRequired;
     dto.sourceCount = row.sourceCount;
     dto.purchasingGroupId = row.purchasingGroupId;
     dto.purchasingGroupName = row.purchasingGroupName;

@@ -31,7 +31,7 @@ export const Upsell = ({ featureName, unlockPlans, upsell }: UpsellProps) => {
 
         {/* Headline */}
         <div className="flex flex-col items-center gap-2">
-          <Badge variant="outline" className="gap-1 border-warning/30 bg-warning/10 text-warning">
+          <Badge variant="outline" className="gap-1 border-warning/30 bg-warning/10 text-warning-ink">
             <Sparkles className="size-3" />
             Plan upgrade
           </Badge>
@@ -47,7 +47,7 @@ export const Upsell = ({ featureName, unlockPlans, upsell }: UpsellProps) => {
             {groups.map((group) => (
               <Card key={group.plan} className="gap-0 overflow-hidden p-0 transition-shadow hover:shadow-md">
                 <div className="flex items-center gap-3 border-b bg-gradient-to-r from-primary/10 to-transparent px-4 py-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary-ink">
                     <ArrowUpRight className="size-4" />
                   </span>
                   <div className="flex min-w-0 flex-col">
@@ -61,7 +61,7 @@ export const Upsell = ({ featureName, unlockPlans, upsell }: UpsellProps) => {
                   {group.features.map((name) => (
                     <li key={name} className="flex items-center gap-2 text-sm">
                       <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-success/15">
-                        <Check className="size-3 text-success" />
+                        <Check className="size-3 text-success-ink" />
                       </span>
                       {name}
                     </li>

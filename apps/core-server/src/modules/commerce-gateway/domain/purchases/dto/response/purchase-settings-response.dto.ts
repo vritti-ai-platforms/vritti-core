@@ -5,7 +5,7 @@ export class PurchaseSettingsResponseDto {
   siteId: string;
 
   @ApiProperty({ description: 'The site buys an item only from suppliers that have it set up there' })
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
 
   @ApiProperty({
     description: 'A sent purchase order sets up the supplier items it orders at the site, with its price',

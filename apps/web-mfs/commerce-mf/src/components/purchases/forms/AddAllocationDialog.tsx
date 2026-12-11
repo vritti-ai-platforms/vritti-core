@@ -11,7 +11,7 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import { type ItemUnits, NO_ITEM_UNITS } from '@/components/inventory-items/useItemUnits';
@@ -34,7 +34,8 @@ interface AddAllocationDialogProps {
   purchase: PurchaseDetail;
   item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId'> & {
     allocatedPrimaryQty: number;
-    supplierItemsRequired: boolean;
+    sourcingRulesRequired: boolean;
+    preferredSupplierId: string | null;
   };
   onSuccess: () => void;
   onCancel: () => void;
@@ -97,7 +98,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   // form's rules and so are needed before the form is
   const supplierPicker = useContextState<PricedSupplierPickerOption>({
     initialContext: SUPPLIES_ITEM_ONLY,
-    defaultContext: item.supplierItemsRequired ? SUPPLIES_ITEM_ONLY : undefined,
+    defaultContext: item.sourcingRulesRequired ? SUPPLIES_ITEM_ONLY : undefined,
     onChange: (field, condition) => handlePickerFilterChange(field, condition),
   });
   const onlySupplying = supplierPicker.contextValue('onlySupplying') === 'true';
@@ -108,8 +109,8 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   const currencies = selectedSupplier?.currencies ?? NO_CURRENCIES;
 
   // Where the site's rules require supplier items, only the units the supplier sells the item in, waiting for one
-  const awaitingSupplier = item.supplierItemsRequired && !selectedSupplier;
-  const uomIds = item.supplierItemsRequired ? selectedSupplier?.soldUomIds : undefined;
+  const awaitingSupplier = item.sourcingRulesRequired && !selectedSupplier;
+  const uomIds = item.sourcingRulesRequired ? selectedSupplier?.soldUomIds : undefined;
   // The item's units as the quantity field loads them
   const [units, setUnits] = useState<ItemUnits>(NO_ITEM_UNITS);
   const form = useForm<AddPurchaseAllocationFormData>({
@@ -119,7 +120,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         allocationLimit(units, item.primaryQty, item.allocatedPrimaryQty),
       ),
     ),
-    defaultValues: { hasScheme: false },
+    defaultValues: { hasScheme: false, ...(item.preferredSupplierId ? { supplierId: item.preferredSupplierId } : {}) },
   });
   const addMutation = binding.useAddAllocation({ onSuccess });
   const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty] = useWatch({
@@ -175,10 +176,19 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     if (price) {
       form.setValue('uomId', price.uomId, DIRTY);
       fillFromPrice(price);
-    } else if (item.supplierItemsRequired) {
+    } else if (item.sourcingRulesRequired) {
       form.resetField('uomId');
     }
   };
+
+  // Takes the preferred supplier the form starts on as if it were picked, once its option arrives
+  const preferredTaken = useRef(false);
+  useEffect(() => {
+    const option = supplierPicker.selectedOption;
+    if (preferredTaken.current || !option || option.value !== item.preferredSupplierId) return;
+    preferredTaken.current = true;
+    handleSupplierSelect(option);
+  });
 
   // The picker priced the picked supplier again under new filters: its price fills an empty price when it is per the
   // unit ordered in
@@ -250,7 +260,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
                 name="onlySupplying"
                 label="Supplies this item"
                 mode="context"
-                disabled={item.supplierItemsRequired}
+                disabled={item.sourcingRulesRequired}
                 disabledTip="This site buys this item only from suppliers the legal entity set it up for."
               />
               <SelectFilter

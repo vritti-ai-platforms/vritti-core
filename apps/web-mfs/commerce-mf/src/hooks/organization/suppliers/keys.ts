@@ -11,5 +11,3 @@ export const ORG_SUPPLIER_LE_ENROLLMENTS_TABLE_KEY = (supplierId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'le-enrollments', 'table'] as const;
 export const ORG_SUPPLIER_PO_ENROLLMENTS_TABLE_KEY = (supplierId: string) =>
   [...ORG_SUPPLIER_KEY(supplierId), 'po-enrollments', 'table'] as const;
-export const ORG_SUPPLIER_ITEM_KEY = (supplierId: string, itemId: string) =>
-  [...ORG_SUPPLIER_KEY(supplierId), 'items', itemId] as const;

@@ -27,7 +27,7 @@ export const ServiceSetupRequired = ({ featureName, missingServices }: ServiceSe
 
       {/* Headline */}
       <div className="flex flex-col items-center gap-2">
-        <Badge variant="outline" className="gap-1 border-destructive/30 bg-destructive/10 text-destructive">
+        <Badge variant="outline" className="gap-1 border-destructive/30 bg-destructive/10 text-destructive-ink">
           <Wrench className="size-3" />
           Setup required
         </Badge>

@@ -39,6 +39,11 @@ export interface PriceRange {
 }
 
 // What a price chart says inside its frame when no price falls in its window
+export const NO_SUPPLIER_ITEMS: ChartEmptyState = {
+  title: 'No items',
+  description: 'The supplier has no items to chart yet.',
+};
+
 export const NO_PRICES_IN_RANGE: ChartEmptyState = {
   title: 'No prices in this period',
   description: 'Widen the date range, or add a price on the Prices tab.',

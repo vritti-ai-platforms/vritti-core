@@ -1,5 +1,5 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class UpdateSupplierItemDto {
   @IsUUID('7')
@@ -24,10 +24,10 @@ export class UpdateSupplierItemDto {
   @Min(0)
   minOrderQuantity?: number | null;
 
-  // Days from order to delivery; every site of the item that does not set its own follows it
-  @ValidateIf((_, value) => value !== undefined)
+  // Days from order to delivery; every site of the item that does not set its own follows it; null when unknown
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(365)
-  defaultLeadTimeDays?: number;
+  defaultLeadTimeDays?: number | null;
 }

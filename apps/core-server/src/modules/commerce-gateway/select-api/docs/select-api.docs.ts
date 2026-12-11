@@ -633,7 +633,7 @@ export function ApiSiteSuppliersSelect() {
     ApiQuery({
       name: 'pricedItemId',
       description:
-        "Priced mode only, and required there: itemPrice is each supplier's price today for this inventory item in pricedUomId at the session site, the site's own else the legal entity's — null when it has none in that unit",
+        "Priced mode only, and required there: itemPrice is each supplier's price today for this inventory item in pricedUomId at the session site, the site's own else the legal entity's — null when it has none in that unit. The item's preferred supplier at the site, by a sourcing rule in force, comes first and carries isPreferred",
       required: false,
     }),
     ApiQuery({

@@ -2,6 +2,7 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   AddPurchaseAllocationPayload,
+  AddPurchaseAllocationsFromPreferredPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
@@ -48,7 +49,7 @@ import type {
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
-  SetItemSiteSupplierItemsRequiredVars,
+  SetItemSiteSourcingRulesRequiredVars,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
   UpdatePurchaseSettingsPayload,
@@ -255,6 +256,14 @@ export function addPurchaseAllocation({
   return axios.post<CreateResponse<CreatedPurchaseRecord>>(`${BASE}/${id}/allocations`, data).then((r) => r.data);
 }
 
+// Allocates what is still to allocate of items to their sites' preferred suppliers
+export function addPurchaseAllocationsFromPreferred({
+  id,
+  ...data
+}: AddPurchaseAllocationsFromPreferredPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/allocations/preferred`, data).then((r) => r.data);
+}
+
 // Allocates what is still to allocate of items from posted quotation lines, or from every line of a quotation
 export function addPurchaseAllocationsFromQuotation({
   id,
@@ -317,15 +326,14 @@ export function getItemSourcingTable(): Promise<ItemSiteSourcingTableResponse> {
   return axios.get<ItemSiteSourcingTableResponse>(`${BASE}/settings/items/table`).then((r) => r.data);
 }
 
-// Ties buying an item at one of the purchasing organization's sites to its source list there, or leaves it to the site's
-// rule
-export function setItemSiteSupplierItemsRequired({
+// Requires sourcing rules for an item at a site, or leaves it to the site's rule
+export function setItemSiteSourcingRulesRequired({
   inventoryItemId,
   siteId,
   required,
-}: SetItemSiteSupplierItemsRequiredVars): Promise<SuccessResponse> {
+}: SetItemSiteSourcingRulesRequiredVars): Promise<SuccessResponse> {
   return axios
-    .patch<SuccessResponse>(`${BASE}/settings/items/${inventoryItemId}/sites/${siteId}/supplier-items-required`, {
+    .patch<SuccessResponse>(`${BASE}/settings/items/${inventoryItemId}/sites/${siteId}/sourcing-rules-required`, {
       required,
     })
     .then((r) => r.data);

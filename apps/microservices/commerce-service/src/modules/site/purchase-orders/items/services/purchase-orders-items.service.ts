@@ -13,6 +13,7 @@ import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purc
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
+import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
@@ -53,14 +54,19 @@ export class PurchaseOrdersItemsService {
   async addItem(dto: AddPurchaseOrderItemDto): Promise<CreateResponseDto<{ id: string }>> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', po.siteId);
-    await this.purchasingRulesService.assertSourced(po.supplierId, po.siteId, [dto], 'inventoryItemId');
+    await this.purchasingRulesService.assertSourced(
+      po.supplierId,
+      po.siteId,
+      [{ inventoryItemId: dto.inventoryItemId, uomId: dto.uomId, onDate: dto.expectedDeliveryDate }],
+      'inventoryItemId',
+    );
     const supplierItem = await this.supplierItemsService.findByItemAndUnit(
       po.supplierId,
       dto.inventoryItemId,
       dto.uomId,
     );
     const mrpId = await this.lineMrpId(po, dto, dto);
-    const [primaryUomQty, price, leadTimes, supplier] = await Promise.all([
+    const [primaryUomQty, price, terms, supplier] = await Promise.all([
       this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
       supplierItem
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
@@ -69,10 +75,10 @@ export class PurchaseOrdersItemsService {
             po.orderDate,
           )
         : undefined,
-      this.supplierItemsService.findSiteLeadTimes(po.supplierId, po.siteId, [dto]),
+      this.supplierItemsService.findTermsAtSite(po.supplierId, po.siteId, [dto]),
       this.supplierTerms(po),
     ]);
-    const leadTimeDays = leadTimes.get(SupplierItemsDomainService.leadTimeKey(dto)) ?? 0;
+    const leadTimeDays = terms.get(SupplierItemsDomainService.termsKey(dto))?.leadTimeDays ?? 0;
 
     const line = await this.database.runInTransaction(async () => {
       const pricedPo = await this.withConversionRate(po, dto.unitPrice.currency, dto.conversionRate);
@@ -191,7 +197,7 @@ export class PurchaseOrdersItemsService {
           this.lineMrpId(po, { inventoryItemId: query.inventoryItemId, uomId }, { mrpId: query.mrpId }),
         ])
       : [undefined, null];
-    const [price, leadTimes, mrp] = await Promise.all([
+    const [price, terms, mrp] = await Promise.all([
       supplierItem
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
@@ -200,21 +206,22 @@ export class PurchaseOrdersItemsService {
           )
         : undefined,
       uomId
-        ? this.supplierItemsService.findSiteLeadTimes(po.supplierId, po.siteId, [
+        ? this.supplierItemsService.findTermsAtSite(po.supplierId, po.siteId, [
             { inventoryItemId: query.inventoryItemId, uomId },
           ])
-        : new Map<string, number>(),
+        : new Map<string, SupplierItemTerms>(),
       mrpId ? this.mrpsService.findById(mrpId) : undefined,
     ]);
-    const leadTimeDays = uomId
-      ? (leadTimes.get(SupplierItemsDomainService.leadTimeKey({ inventoryItemId: query.inventoryItemId, uomId })) ?? 0)
-      : 0;
+    const lineTerms = uomId
+      ? terms.get(SupplierItemsDomainService.termsKey({ inventoryItemId: query.inventoryItemId, uomId }))
+      : undefined;
+    const leadTimeDays = lineTerms?.leadTimeDays ?? 0;
     return {
       uomId,
       mrpId,
       mrp: mrp ? CurrencyAmountDto.from(mrp.amount, mrp.currencyCode) : null,
       supplierItemCode: supplierItem?.supplierItemCode ?? null,
-      minOrderQuantity: supplierItem?.minOrderQuantity ?? null,
+      minOrderQuantity: lineTerms?.minOrderQuantity ?? null,
       unitPrice: price ? CurrencyAmountDto.from(price.unitPrice, price.currencyCode) : null,
       schemeBuyQty: price?.schemeBuyQty ?? null,
       schemeFreeQty: price?.schemeFreeQty ?? null,

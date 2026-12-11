@@ -25,7 +25,7 @@ import {
   siteOnOrder,
   siteOnOrderByItem,
   siteOnOrderJoin,
-  siteRequiresSupplierItems,
+  siteRequiresSourcingRules,
   siteStockByItem,
   siteStockLocations,
   siteStockOnHand,
@@ -33,7 +33,7 @@ import {
   siteStockValue,
   stockStatusSql,
   uom,
-  usableSourceListEntries,
+  usableSourcingRules,
 } from '@/db/schema';
 
 export type SiteItemCounts = { requested: number; carried: number; blocked: number };
@@ -87,12 +87,12 @@ export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
 
 export type ItemSiteSourcingRow = Pick<
   InventoryItemSite,
-  'id' | 'inventoryItemId' | 'siteId' | 'status' | 'supplierItemsRequired' | 'purchasingGroupId'
+  'id' | 'inventoryItemId' | 'siteId' | 'status' | 'sourcingRulesRequired' | 'purchasingGroupId'
 > &
   PurchasingGroupNames & {
     inventoryItemName: string;
     uomSymbol: string;
-    siteSupplierItemsRequired: boolean;
+    siteSourcingRulesRequired: boolean;
     sourceCount: number;
   };
 
@@ -239,8 +239,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
       .where(eq(inventoryItemSites.inventoryItemId, inventoryItemId));
   }
 
-  // Returns one page of the items the request's sites carry, each with whether the site buys it only from its source list
-  // or buys every item that way, the purchasing group buying it and how many usable entries its source list holds for it
+  // Returns one page of the items the request's sites carry with how each site sources them
   findSourcingForTable(options: {
     where?: SQL;
     orderBy?: SQL[];
@@ -253,13 +252,13 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         inventoryItemId: inventoryItemSites.inventoryItemId,
         siteId: inventoryItemSites.siteId,
         status: inventoryItemSites.status,
-        supplierItemsRequired: inventoryItemSites.supplierItemsRequired,
+        sourcingRulesRequired: inventoryItemSites.sourcingRulesRequired,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...siteItemGroup,
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
-        siteSupplierItemsRequired: sql<boolean>`${siteRequiresSupplierItems(inventoryItemSites.siteId)}`,
-        sourceCount: usableSourceListEntries(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId),
+        siteSourcingRulesRequired: sql<boolean>`${siteRequiresSourcingRules(inventoryItemSites.siteId)}`,
+        sourceCount: usableSourcingRules(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId),
       },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemSites.inventoryItemId), type: 'inner' },
@@ -365,14 +364,14 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.id);
   }
 
-  // Returns the given items the site carries that it buys only from its source list
-  async findSupplierItemsRequiredIds(inventoryItemIds: string[], siteId: string): Promise<string[]> {
+  // Returns the given items the site carries that it buys only through its sourcing rules
+  async findSourcingRulesRequiredIds(inventoryItemIds: string[], siteId: string): Promise<string[]> {
     const rows = await this.findAllWithSelect<{ inventoryItemId: string }>({
       select: { inventoryItemId: inventoryItemSites.inventoryItemId },
       where: and(
         inArray(inventoryItemSites.inventoryItemId, inventoryItemIds),
         eq(inventoryItemSites.siteId, siteId),
-        eq(inventoryItemSites.supplierItemsRequired, true),
+        eq(inventoryItemSites.sourcingRulesRequired, true),
       ),
     });
     return rows.map((row) => row.inventoryItemId);

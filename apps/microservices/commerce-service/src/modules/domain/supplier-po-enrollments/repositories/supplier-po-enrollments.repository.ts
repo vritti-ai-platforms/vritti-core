@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
+import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   currentPurchasingOrgId,
+  inventoryItemSourcingRules,
   type PartyType,
   parties,
   partyCommunications,
@@ -16,6 +18,7 @@ import {
   supplierPoEnrollmentActive,
   supplierPoEnrollmentPurchasingBlocked,
   supplierPoEnrollments,
+  supplierQuotations,
   suppliers,
 } from '@/db/schema';
 
@@ -41,6 +44,13 @@ export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
 export type SupplierPoEnrollmentOfSupplier = SupplierPoEnrollment & { supplierCode: string };
 
 export type SupplierPoEnrollmentReferences = { purchaseOrders: number; prices: number };
+
+export type SupplierPoEnrollmentCounts = {
+  itemCount: number;
+  priceCount: number;
+  sourcingRuleCount: number;
+  quotationCount: number;
+};
 
 @Injectable()
 export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository<typeof supplierPoEnrollments> {
@@ -78,6 +88,18 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
       limit: options.limit,
       offset: options.offset,
     });
+  }
+
+  // Counts what the workspace purchasing org's page of a supplier lists, one per tab, throwing when the supplier is not
+  // enrolled in it
+  async findCountsOrThrow(supplierId: string): Promise<SupplierPoEnrollmentCounts> {
+    const [counts] = await this.db
+      .select(this.counts(supplierId))
+      .from(supplierPoEnrollments)
+      .where(this.ofSupplier(supplierId))
+      .limit(1);
+    if (!counts) throw new NotFoundException('The supplier is not enrolled in this purchasing organization.');
+    return counts;
   }
 
   // Loads the workspace purchasing org's record of a supplier with its names
@@ -164,6 +186,38 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
       .from(suppliers)
       .where(eq(suppliers.id, supplierId));
     return row ?? { purchaseOrders: 0, prices: 0 };
+  }
+
+  // One count per tab of the purchasing org's page of a supplier, each on its table's base condition: the supplier's
+  // items, its prices and quotations in the purchasing org, and its sourcing rules at the purchasing org's sites
+  private counts(supplierId: string) {
+    const purchasingOrgId = currentPurchasingOrgId();
+    const itemsOfSupplier = this.db
+      .select({ id: supplierItems.id })
+      .from(supplierItems)
+      .where(eq(supplierItems.supplierId, supplierId));
+    return {
+      itemCount: this.db.$count(supplierItems, eq(supplierItems.supplierId, supplierId)),
+      priceCount: this.db.$count(
+        supplierItemPrices,
+        and(
+          eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId),
+          inArray(supplierItemPrices.supplierItemId, itemsOfSupplier),
+        ),
+      ),
+      // The sites' sourcing rules naming the supplier; the purchasing org reads those of its own sites
+      sourcingRuleCount: this.db.$count(
+        inventoryItemSourcingRules,
+        eq(inventoryItemSourcingRules.supplierId, supplierId),
+      ),
+      quotationCount: this.db.$count(
+        supplierQuotations,
+        and(
+          eq(supplierQuotations.purchasingOrganizationId, purchasingOrgId),
+          eq(supplierQuotations.supplierId, supplierId),
+        ),
+      ),
+    };
   }
 
   // Matches a supplier's record in the workspace's purchasing org, or in the one named

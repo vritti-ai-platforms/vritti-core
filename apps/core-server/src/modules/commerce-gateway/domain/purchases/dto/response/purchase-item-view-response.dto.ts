@@ -43,9 +43,16 @@ export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
   problems: PurchaseItemProblemResponseDto[];
 
   @ApiProperty({
-    description: "Whether the purchase's site buys it only from what the legal entity set up as its suppliers' items",
+    description: "Whether the item needs a sourcing rule at its site, by the item's or the site's own rule",
   })
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The supplier the item is preferred from at its site on its needed-by date (today when it has none)',
+    type: String,
+    nullable: true,
+  })
+  preferredSupplierId: string | null;
 
   @ApiProperty({
     type: PurchaseItemViewDisplayResponseDto,

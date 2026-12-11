@@ -333,7 +333,7 @@ const BookedShipment = ({ order, shipment, courier, readOnly }: BookedShipmentPr
             <Button
               variant="outline"
               size="sm"
-              className="text-destructive"
+              className="text-destructive-ink"
               permission={SITE_ORDERS.edit}
               disabled={cancelMutation.isPending}
               onClick={cancel}

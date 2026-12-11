@@ -28,7 +28,7 @@ export function useDeleteInventoryItem(
         Tables.inventoryItemStorageTypes,
         Tables.inventoryItemUomConversions,
         Tables.supplierItems,
-        Tables.supplierSiteItems,
+        Tables.inventoryItemSourcingRules,
         Tables.goodsReceiptLines,
         Tables.goodsReceiptLots,
         Tables.stockAdjustmentLines,

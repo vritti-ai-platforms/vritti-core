@@ -47,9 +47,10 @@ import { TaxComponentsGatewayService } from './org-api/tax-components/services/t
 import { TaxGroupsGatewayService } from './org-api/tax-groups/services/tax-groups-gateway.service';
 import { TaxJurisdictionsGatewayService } from './org-api/tax-jurisdictions/services/tax-jurisdictions-gateway.service';
 import { UomGatewayService } from './org-api/uom/services/uom-gateway.service';
+import { PoSupplierItemsGatewayService } from './po-api/suppliers/items/services/po-supplier-items-gateway.service';
 import { PoSupplierPricesGatewayService } from './po-api/suppliers/prices/services/po-supplier-prices-gateway.service';
 import { PoSupplierQuotationsGatewayService } from './po-api/suppliers/quotations/services/po-supplier-quotations-gateway.service';
-import { PoSupplierSiteItemsGatewayService } from './po-api/suppliers/site-items/services/po-supplier-site-items-gateway.service';
+import { PoSupplierSourcingRulesGatewayService } from './po-api/suppliers/sourcing-rules/services/po-supplier-sourcing-rules-gateway.service';
 import { SelectApiGatewayService } from './select-api/services/select-api-gateway.service';
 import { SiteAttributeTemplatesGatewayService } from './site-api/attribute-templates/services/attribute-templates-gateway.service';
 import { CartsGatewayService } from './site-api/carts/services/carts-gateway.service';
@@ -109,7 +110,8 @@ const services = [
   StockAdjustmentsGatewayService,
   StockTransfersGatewayService,
   PoSupplierPricesGatewayService,
-  PoSupplierSiteItemsGatewayService,
+  PoSupplierItemsGatewayService,
+  PoSupplierSourcingRulesGatewayService,
   PoSupplierQuotationsGatewayService,
   SupplierBillingGatewayService,
   SuppliersGatewayService,

@@ -30,7 +30,6 @@ export function useUpdateReceiveWithInvoice(
         Tables.purchaseItemAllocations,
         Tables.purchases,
         Tables.supplierItems,
-        Tables.supplierSiteItems,
         Tables.supplierItemPrices,
       ]);
       options?.onSuccess?.(...args);

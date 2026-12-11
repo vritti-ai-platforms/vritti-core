@@ -1,5 +1,6 @@
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { CreatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocation.dto';
+import type { CreatePurchaseAllocationsFromPreferredDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-preferred.dto';
 import type { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import type { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
@@ -7,6 +8,7 @@ import {
   type AllocationContext,
   type AllocationNeed,
   type AllocationQuantity,
+  type PreferredAllocation,
   PurchaseItemAllocationsDomainService,
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type { PurchaseItemRow } from '@domain/purchase-items/repositories/purchase-items.repository';
@@ -14,6 +16,8 @@ import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositori
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
+import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { PurchaseQuotationItemTermsDto } from '@domain/supplier-quotations/dto/entity/purchase-quotation-item-terms.dto';
 import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -57,6 +61,8 @@ export class PurchasesAllocationsService {
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly itemsService: PurchaseItemsDomainService,
+    private readonly supplierItemsService: SupplierItemsDomainService,
+    private readonly supplierItemPricesService: SupplierItemPricesDomainService,
   ) {}
 
   // Allocates part of an unreleased purchase item to a supplier orderable and supplying it at the item's site, no more
@@ -72,7 +78,7 @@ export class PurchasesAllocationsService {
     await this.purchasingRulesService.assertSourced(
       supplier.id,
       item.siteId,
-      [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId }],
+      [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId, onDate: item.neededBy }],
       'supplierId',
     );
     const need = await this.needOf(item, dto.uomId);
@@ -152,7 +158,11 @@ export class PurchasesAllocationsService {
         await this.purchasingRulesService.assertSourced(
           supplierId,
           siteId,
-          supplierTerms.map((term) => ({ inventoryItemId: term.inventoryItemId, uomId: term.uomId })),
+          supplierTerms.map((term) => ({
+            inventoryItemId: term.inventoryItemId,
+            uomId: term.uomId,
+            onDate: itemsById[term.purchaseItemId].neededBy,
+          })),
           'supplierQuotationItemIds',
         );
       }
@@ -217,6 +227,122 @@ export class PurchasesAllocationsService {
     };
   }
 
+  // Allocates what each picked item still needs to its site's preferred supplier, at the price in force there
+  async createFromPreferred(
+    dto: CreatePurchaseAllocationsFromPreferredDto,
+    sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    this.allocationsRepository.assertEnteredAllowed(purchase);
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
+      purchase.id,
+      _.uniq(dto.purchaseItemIds),
+    );
+    this.itemsService.assertCallersGroup(items);
+    const today = formatISO(new Date(), { representation: 'date' });
+
+    // Pairs each open item its site lets be bought with its preferred rule on its needed-by date
+    const open = items.filter(
+      (item) => item.releasedAt === null && new Decimal(item.primaryQty).gt(item.allocatedPrimaryQty),
+    );
+    const sourced = await Promise.all(
+      Object.entries(_.groupBy(open, 'siteId')).map(async ([siteId, ofSite]) => {
+        const [blockedIds, preferred] = await Promise.all([
+          this.inventoryItemSitesRepository.findBlockedItemIds(_.map(ofSite, 'inventoryItemId'), siteId),
+          this.supplierItemsService.findPreferredAtSite(
+            siteId,
+            ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: item.neededBy })),
+          ),
+        ]);
+        return ofSite
+          .filter((item) => !blockedIds.includes(item.inventoryItemId))
+          .flatMap((item) => {
+            const rule = preferred.get(item.inventoryItemId);
+            return rule ? [{ item, rule }] : [];
+          });
+      }),
+    );
+    const candidates = sourced.flat();
+
+    // Reads what each candidate needs: its supplier's terms at the site, its unit's size and its price
+    const supplierSites = _.uniqBy(candidates, ({ item, rule }) => `${rule.supplierId}|${item.siteId}`);
+    const [allocated, factors, terms, prices] = await Promise.all([
+      this.allocationsRepository.findForItemsAndSuppliers(
+        candidates.map(({ item }) => item.id),
+        candidates.map(({ rule }) => rule.supplierId),
+      ),
+      this.uomConversionsService.resolveFactors(
+        candidates.map(({ rule }) => ({ inventoryItemId: rule.inventoryItemId, uomId: rule.uomId })),
+      ),
+      Promise.all(
+        supplierSites.map(({ item, rule }) =>
+          this.supplierTermsService.findPurchasingSnapshot(rule.supplierId, item.siteId, {
+            purchasingOrganizationId: purchase.purchasingOrganizationId,
+            legalEntityId: this.purchasesRepository.requireSiteOf(sites, item.siteId, 'purchaseItemIds').legalEntityId,
+          }),
+        ),
+      ),
+      Promise.all(
+        candidates.map(({ item, rule }) =>
+          this.supplierItemPricesService.resolvePriceForOrderLine(
+            rule.supplierItemId,
+            { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+            item.neededBy ?? today,
+          ),
+        ),
+      ),
+    ]);
+    const taken = new Set(allocated.map((allocation) => `${allocation.purchaseItemId}:${allocation.supplierId}`));
+    const termsOf = new Map(
+      supplierSites.map(({ item, rule }, index) => [`${rule.supplierId}|${item.siteId}`, terms[index]]),
+    );
+
+    const lines = candidates.flatMap(({ item, rule }, index): PreferredAllocation[] => {
+      const supplierTerms = termsOf.get(`${rule.supplierId}|${item.siteId}`);
+      const factor = factors.get(rule.inventoryItemId, rule.uomId);
+      const price = prices[index];
+      if (taken.has(`${item.id}:${rule.supplierId}`) || !supplierTerms || !factor) return [];
+      if (this.supplierTermsService.purchasableProblemOf(supplierTerms) !== null) return [];
+      if (!price && !allowsUnpriced(supplierTerms.purchaseType)) return [];
+      const scheme = { schemeBuyQty: price?.schemeBuyQty ?? null, schemeFreeQty: price?.schemeFreeQty ?? null };
+      return [
+        {
+          context: {
+            purchase,
+            item,
+            supplierId: rule.supplierId,
+            allowsUnpriced: allowsUnpriced(supplierTerms.purchaseType),
+            supplierCurrencies: supplierTerms.currencyCodes,
+          },
+          uomId: rule.uomId,
+          quantity: this.allocationsService.quotedQuantity(
+            new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty).toNumber(),
+            factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
+            scheme,
+          ),
+          currencyCode: price?.currencyCode ?? supplierTerms.currencyCode,
+          unitPrice: price?.unitPrice ?? null,
+          ...scheme,
+        },
+      ];
+    });
+    if (lines.length === 0) {
+      throw new BadRequestException({
+        label: 'Nothing to Allocate',
+        detail: 'None of these items has a preferred supplier to allocate it to.',
+      });
+    }
+
+    await this.database.runInTransaction(() => this.allocationsService.createFromPreferred(lines));
+    const allocatedItems = pluralize('item', lines.length, true);
+    const skipped = items.length - lines.length;
+    this.logger.log(`purchases.allocations.createFromPreferred — ${purchase.purchaseNumber}, items: ${lines.length}`);
+    return {
+      success: true,
+      message: skipped ? `${allocatedItems} allocated, ${skipped} skipped.` : `${allocatedItems} allocated.`,
+    };
+  }
+
   // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
   // further than the item still needs save rounding up to a whole unit; a new unit must be one the supplier sells the item
   // in where its site's rules require supplier items, and for an item its site has blocked buying only without raising
@@ -232,7 +358,7 @@ export class PurchasesAllocationsService {
       await this.purchasingRulesService.assertSourced(
         supplier.id,
         item.siteId,
-        [{ inventoryItemId: item.inventoryItemId, uomId }],
+        [{ inventoryItemId: item.inventoryItemId, uomId, onDate: item.neededBy }],
         'uomId',
       );
     }

@@ -309,7 +309,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
           <Button
             size="sm"
             variant="outline"
-            className="text-destructive hover:text-destructive"
+            className="text-destructive-ink hover:text-destructive-ink"
             startAdornment={<Trash2 className="size-4" />}
             permission={SITE_ORDERS.packages.delete}
             disabled={!editable || isSealed || !isEmpty || deleteMutation.isPending}

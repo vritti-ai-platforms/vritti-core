@@ -13,12 +13,7 @@ export function useSendPurchaseOrder(
     ...options,
     mutationFn: sendPurchaseOrder,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [
-        Tables.purchaseOrders,
-        Tables.supplierItems,
-        Tables.supplierSiteItems,
-        Tables.supplierItemPrices,
-      ]);
+      invalidateWrites(queryClient, [Tables.purchaseOrders, Tables.supplierItems, Tables.supplierItemPrices]);
       options?.onSuccess?.(...args);
     },
   });

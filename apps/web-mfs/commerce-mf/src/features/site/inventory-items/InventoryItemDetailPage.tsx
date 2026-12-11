@@ -28,6 +28,7 @@ import { PricesTab } from './tabs/PricesTab';
 import { QuantsTab } from './tabs/QuantsTab';
 import { StockLevelsTab } from './tabs/StockLevelsTab';
 import { SuppliersTab } from './tabs/SuppliersTab';
+import { SourcingRulesTab } from './tabs/sourcing-rules/SourcingRulesTab';
 
 export const InventoryItemDetailPage = () => {
   const { id } = useSlugParams('itemSlug');
@@ -78,9 +79,9 @@ export const InventoryItemDetailPage = () => {
               disabledTip="Add the item to this site first."
               isLoading={unblockMutation.isPending}
             />
-            {siteItem?.supplierItemsRequired && (
-              <Tooltip content="This site buys the item only from suppliers on its source list; the purchasing organization sets this.">
-                <Badge variant="info">Source List Only</Badge>
+            {siteItem?.sourcingRulesRequired && (
+              <Tooltip content="This site buys the item only from suppliers its sourcing rules allow; the purchasing organization sets this.">
+                <Badge variant="info">Sourcing Rules Required</Badge>
               </Tooltip>
             )}
           </div>
@@ -134,6 +135,14 @@ export const InventoryItemDetailPage = () => {
             count: counts?.supplierCount,
             countLoading: countsLoading,
             content: <SuppliersTab inventoryItemId={item.id} />,
+          },
+          {
+            value: 'sourcing-rules',
+            label: 'Sourcing Rules',
+            permission: SITE_INVENTORY_ITEMS.sourcingRules.view,
+            count: counts?.sourcingRuleCount,
+            countLoading: countsLoading,
+            content: <SourcingRulesTab inventoryItemId={item.id} inventoryItemName={item.name} />,
           },
           {
             value: 'prices',

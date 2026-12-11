@@ -1,4 +1,5 @@
 import type { SupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment.dto';
+import type { SupplierPoEnrollmentCountsDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment-counts.dto';
 import { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import { SetSupplierPoEnrollmentActiveDto } from '@domain/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
 import { SetSupplierPoEnrollmentBlockedDto } from '@domain/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
@@ -55,6 +56,13 @@ export class PoSuppliersController {
   table(@Payload() state: TableState): Promise<{ result: SupplierPoEnrollmentDto[]; count: number }> {
     this.logger.log('po.suppliers.table');
     return this.service.findForTable(state);
+  }
+
+  // Counts a supplier's items, prices, sourcing rules and quotations in the caller's purchasing org, one per tab
+  @MessagePattern({ cmd: 'po.suppliers.findCounts' })
+  findCounts(@Payload() data: { supplierId: string }): Promise<SupplierPoEnrollmentCountsDto> {
+    this.logger.log(`po.suppliers.findCounts — supplierId: ${data.supplierId}`);
+    return this.service.findCounts(data.supplierId);
   }
 
   // Removes a supplier from the caller's purchasing org

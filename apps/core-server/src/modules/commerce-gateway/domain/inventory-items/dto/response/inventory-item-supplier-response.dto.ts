@@ -14,11 +14,13 @@ export class InventoryItemSupplierResponseDto {
   @ApiProperty({ description: 'Number of sites the supplier item is set up at' }) siteCount: number;
   @ApiProperty({ nullable: true }) minOrderQuantity: number | null;
   @ApiProperty({
-    description: "Lead time in whole days in force in the site's purchasing org",
+    description: "Lead time in whole days in force in the site's purchasing org; null when unknown",
     minimum: 0,
     maximum: 365,
+    type: Number,
+    nullable: true,
   })
-  leadTimeDays: number;
+  leadTimeDays: number | null;
   @ApiProperty() isPreferred: boolean;
   @ApiProperty({ description: 'Whether buying the item from this supplier at the site is blocked' }) isBlocked: boolean;
   @ApiProperty({ nullable: true, type: String }) validFrom: string | null;

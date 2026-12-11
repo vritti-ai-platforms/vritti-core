@@ -1,5 +1,5 @@
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
-import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
@@ -9,6 +9,7 @@ import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-p
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
+import { CreatePurchaseAllocationsFromPreferredDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-preferred.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
@@ -309,6 +310,21 @@ export function ApiCreateAllocationsFromQuotation() {
     ApiResponse({ status: 201, description: 'Allocations created.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or quotation line not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is not open, or an item is released.' }),
+  );
+}
+
+export function ApiCreateAllocationsFromPreferred() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Allocate to preferred suppliers',
+      description:
+        "Allocates what each item still needs to its site's preferred supplier on the item's needed-by date (today when it has none), in the preferred rule's unit at the price in force there. Items that are released, fully allocated, blocked at their site, without a preferred supplier, already allocated to it, or unpriced where the supplier's invoice does not price them are skipped.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: CreatePurchaseAllocationsFromPreferredDto }),
+    ApiResponse({ status: 201, description: 'Allocations created.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchase requires quotations, or no item could be allocated.' }),
+    ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
   );
 }
 
@@ -659,7 +675,7 @@ export function ApiGetItemSourcingTable() {
     ApiOperation({
       summary: "List how the purchasing organization's sites source their items",
       description:
-        "Returns one page of the items the purchasing organization's sites carry, one row per item and site, each with whether the site buys it only from its source list, whether the site buys every item that way, how many entries in force and not blocked its source list holds for it, and the purchasing group buying it — filtered by the saved table state (site, Source List Only, purchasing group, search on item name).",
+        "Returns one page of the items the purchasing organization's sites carry, one row per item and site, each with whether the site buys it only through its sourcing rules, whether the site buys every item that way, how many entries in force and not blocked its sourcing rules hold for it, and the purchasing group buying it — filtered by the saved table state (site, Sourcing Rules Required, purchasing group, search on item name).",
     }),
     ApiResponse({ status: 200, description: 'Item sourcing retrieved.', type: ItemSiteSourcingTableResponseDto }),
   );
@@ -701,17 +717,17 @@ export function ApiOrderListedItems() {
   );
 }
 
-export function ApiSetItemSupplierItemsRequired() {
+export function ApiSetItemSourcingRulesRequired() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Buy an inventory item at a site only from its source list',
+      summary: 'Buy an inventory item at a site only through its sourcing rules',
       description:
-        "Ties buying the item at one of the purchasing organization's sites to the site's source list (SAP's source list " +
+        "Ties buying the item at one of the purchasing organization's sites to the site's sourcing rules (SAP's sourcing rules " +
         "requirement per material at a plant), or leaves it to the site's own rule.",
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiParam({ name: 'siteId', description: "One of the purchasing organization's sites" }),
-    ApiBody({ type: SetSupplierItemsRequiredDto }),
+    ApiBody({ type: SetSourcingRulesRequiredDto }),
     ApiResponse({ status: 200, description: 'Rule set.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
   );
@@ -753,7 +769,7 @@ export function ApiUpdateSettings() {
     ApiOperation({
       summary: "Set a site's purchasing rules",
       description:
-        "Sets the purchasing rules of one of the purchasing organization's sites: whether it buys only from its source list, whether a sent purchase order records the supplier items it orders, and the quarantine location receipts wait in when quality check is on. An omitted rule is left as it is.",
+        "Sets the purchasing rules of one of the purchasing organization's sites: whether it buys only through its sourcing rules, whether a sent purchase order records the supplier items it orders, and the quarantine location receipts wait in when quality check is on. An omitted rule is left as it is.",
     }),
     ApiParam({ name: 'siteId', description: "One of the purchasing organization's sites" }),
     ApiBody({ type: UpdatePurchaseSettingsDto }),

@@ -23,7 +23,6 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
     resolver: zodResolver(addSupplierItemSchema),
     defaultValues: {
       supplierItemCode: '',
-      defaultLeadTimeDays: 0,
     },
   });
 
@@ -95,7 +94,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
             integer
             min={0}
             max={365}
-            placeholder="e.g. 5"
+            placeholder="Optional, e.g. 5"
             description="0 is the same day as the order; every site follows it unless the site sets its own"
           />
         </FormSection>

@@ -12,7 +12,12 @@ import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import type { SupplierItemPriceHistory } from '@/schemas/suppliers';
 import { SiteFilter } from '@/selectors/site';
-import { defaultPriceRange, NO_PRICES_IN_RANGE, selectSitePriceHistory } from '@/utils/supplierPrice';
+import {
+  defaultPriceRange,
+  NO_PRICES_IN_RANGE,
+  NO_SUPPLIER_ITEMS,
+  selectSitePriceHistory,
+} from '@/utils/supplierPrice';
 import type { SupplierItemPricesBinding } from './bindings';
 import { PriceKeyDetail } from './PriceKeyDetail';
 
@@ -87,7 +92,7 @@ export const PriceHistory: React.FC<PriceHistoryProps> = ({
         dot
         dashAlternate
         showLegend={false}
-        emptyState={NO_PRICES_IN_RANGE}
+        emptyState={itemId ? NO_PRICES_IN_RANGE : NO_SUPPLIER_ITEMS}
         footnote={
           pickedSiteCount >= MAX_CHARTED_SITES &&
           `You can compare up to ${MAX_CHARTED_SITES} sites at a time. Remove one to add another.`

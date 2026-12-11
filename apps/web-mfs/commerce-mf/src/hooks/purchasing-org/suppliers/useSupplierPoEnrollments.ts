@@ -10,6 +10,7 @@ import type {
   SetSupplierPoEnrollmentActiveVars,
   SetSupplierPoEnrollmentBlockedVars,
   SupplierPoEnrollment,
+  SupplierPoEnrollmentCounts,
   SupplierPoEnrollmentsTableResponse,
   UpdateSupplierPoEnrollmentVars,
 } from '@/schemas/supplier-po-enrollments';
@@ -17,13 +18,14 @@ import {
   createSupplierPoEnrollment,
   deleteSupplierPoEnrollment,
   getSupplierPoEnrollment,
+  getSupplierPoEnrollmentCounts,
   getSupplierPoEnrollmentsTable,
   setSupplierPoEnrollmentActive,
   setSupplierPoEnrollmentBlocked,
   updateSupplierPoEnrollment,
 } from '@/services/purchasing-org/suppliers.service';
 import { type CommandOptions, useSupplierCommand } from './command';
-import { PO_SUPPLIER_KEY, PO_SUPPLIERS_TABLE_KEY } from './keys';
+import { PO_SUPPLIER_COUNTS_KEY, PO_SUPPLIER_KEY, PO_SUPPLIERS_TABLE_KEY } from './keys';
 
 // Fetches the suppliers enrolled in the purchasing organization; self-gates on the view permission
 export function useSupplierPoEnrollmentsTable(
@@ -44,6 +46,15 @@ export function useSupplierPoEnrollment(supplierId: string) {
   return useSuspenseQuery<SupplierPoEnrollment, AxiosError>({
     queryKey: PO_SUPPLIER_KEY(supplierId),
     queryFn: () => getSupplierPoEnrollment(supplierId),
+  });
+}
+
+// Fetches how many items, prices, sourcing rules and quotations a supplier has in the purchasing organization, one per
+// tab; under the supplier's key, so whatever refreshes the supplier refreshes them
+export function useSupplierPoEnrollmentCounts(supplierId: string) {
+  return useQuery<SupplierPoEnrollmentCounts, AxiosError>({
+    queryKey: PO_SUPPLIER_COUNTS_KEY(supplierId),
+    queryFn: () => getSupplierPoEnrollmentCounts(supplierId),
   });
 }
 

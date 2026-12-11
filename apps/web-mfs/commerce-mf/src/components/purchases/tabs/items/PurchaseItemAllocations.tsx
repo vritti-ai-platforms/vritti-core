@@ -19,7 +19,7 @@ interface PurchaseItemAllocationsProps {
     | 'primaryUomSymbol'
     | 'primaryQty'
     | 'allocatedPrimaryQty'
-    | 'supplierItemsRequired'
+    | 'sourcingRulesRequired'
   >;
   allocations: PurchaseSourcingAllocation[];
   readOnly: boolean;

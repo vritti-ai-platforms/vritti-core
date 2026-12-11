@@ -8,6 +8,7 @@ export class SiteInventoryItemCountsDto {
   priceCount: number;
   movementCount: number;
   quantCount: number;
+  sourcingRuleCount: number;
 
   // Shapes how many rows each tab of a site's inventory item detail page lists
   static from(row: SiteInventoryItemCounts): SiteInventoryItemCountsDto {
@@ -19,6 +20,7 @@ export class SiteInventoryItemCountsDto {
     dto.priceCount = row.priceCount;
     dto.movementCount = row.movementCount;
     dto.quantCount = row.quantCount;
+    dto.sourcingRuleCount = row.sourcingRuleCount;
     return dto;
   }
 }

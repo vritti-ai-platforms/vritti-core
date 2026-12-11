@@ -32,6 +32,12 @@ import type {
   InventoryItemSupplierResponseDto,
   InventoryItemSupplierTableResponseDto,
 } from '@commerce/inventory-items/dto/response/inventory-item-supplier-response.dto';
+import type { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
+import type { DeleteSourcingRulesDto } from '@commerce/supplier-items/dto/request/delete-sourcing-rules.dto';
+import type { UpdateSourcingRulesDto } from '@commerce/supplier-items/dto/request/update-sourcing-rules.dto';
+import type { ItemSourcingRuleTableRowResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rule-table-row-response.dto';
+import type { ItemSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rules-table-response.dto';
+import type { SourcingRulesAddPreviewResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rules-add-preview-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { type SearchState, type SortCondition } from '@vritti/api-sdk/conditions';
 import { type TableFilters, TableStateService } from '@vritti/api-sdk/data-table';
@@ -77,6 +83,11 @@ export class SiteInventoryItemsGatewayService {
     this.logger.log(`inventoryItems.addLocation — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.addLocation', { inventoryItemId, ...dto });
   }
+  // Adds the item's sourcing rules at the current site for the given suppliers
+  createSourcingRules(inventoryItemId: string, dto: AddSourcingRulesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.sourcingRules.create — inventoryItemId: ${inventoryItemId}`);
+    return this.nats.send('commerce', 'site.inventoryItems.sourcingRules.create', { inventoryItemId, ...dto });
+  }
 
   // Creates a per-item UOM conversion override
   async createUomConversion(
@@ -103,6 +114,11 @@ export class SiteInventoryItemsGatewayService {
   async updateItemLocation(id: string, dto: UpdateInventoryItemLocationDto): Promise<SuccessResponseDto> {
     this.logger.log(`inventoryItems.updateLocation — id: ${id}`);
     return this.nats.send('commerce', 'site.inventoryItems.updateLocation', { id, ...dto });
+  }
+  // Changes the rule or validity of the item's sourcing rules at the current site
+  updateSourcingRules(inventoryItemId: string, dto: UpdateSourcingRulesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.sourcingRules.update — rules: ${dto.ids.length}`);
+    return this.nats.send('commerce', 'site.inventoryItems.sourcingRules.update', { inventoryItemId, ...dto });
   }
 
   // Updates a per-item UOM conversion override
@@ -248,6 +264,20 @@ export class SiteInventoryItemsGatewayService {
 
     return { result, count, state, activeViewId };
   }
+  // Returns the item's sourcing rules at the current site, each naming its supplier, with server-stored table state
+  async findSourcingRulesTable(inventoryItemId: string, userId: string): Promise<ItemSourcingRulesTableResponseDto> {
+    this.logger.log(`site.inventoryItems.sourcingRules.table — inventoryItemId: ${inventoryItemId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      `commerce-site-inventory-item-${inventoryItemId}-sourcing-rules`,
+    );
+    const { result, count } = await this.nats.send<{ result: ItemSourcingRuleTableRowResponseDto[]; count: number }>(
+      'commerce',
+      'site.inventoryItems.sourcingRules.table',
+      { inventoryItemId, ...state },
+    );
+    return { result, count, state, activeViewId };
+  }
 
   // Returns paginated UOM conversion overrides for an inventory item
   async findUomConversionsForTable(inventoryItemId: string, userId: string) {
@@ -290,6 +320,14 @@ export class SiteInventoryItemsGatewayService {
   findSiteItem(inventoryItemId: string): Promise<InventoryItemSiteResponseDto | null> {
     this.logger.log(`site.inventoryItems.setup.find — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.find', { inventoryItemId });
+  }
+  // What adding the item's sourcing rules at the current site would do, without adding them
+  findSourcingRulesAddPreview(
+    inventoryItemId: string,
+    dto: AddSourcingRulesDto,
+  ): Promise<SourcingRulesAddPreviewResponseDto> {
+    this.logger.log(`site.inventoryItems.sourcingRules.addPreview — inventoryItemId: ${inventoryItemId}`);
+    return this.nats.send('commerce', 'site.inventoryItems.sourcingRules.addPreview', { inventoryItemId, ...dto });
   }
 
   // Keyset Relay connection of an item's supplier links for the mobile infinite feed (mirrors findStockLevelsForFeed).
@@ -416,6 +454,11 @@ export class SiteInventoryItemsGatewayService {
   async deleteItemLocation(id: string): Promise<SuccessResponseDto> {
     this.logger.log(`inventoryItems.removeLocation — id: ${id}`);
     return this.nats.send('commerce', 'site.inventoryItems.removeLocation', { id });
+  }
+  // Removes the item's sourcing rules at the current site
+  deleteSourcingRules(inventoryItemId: string, dto: DeleteSourcingRulesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.sourcingRules.delete — rules: ${dto.ids.length}`);
+    return this.nats.send('commerce', 'site.inventoryItems.sourcingRules.delete', { inventoryItemId, ...dto });
   }
 
   // Deletes a per-item UOM conversion override

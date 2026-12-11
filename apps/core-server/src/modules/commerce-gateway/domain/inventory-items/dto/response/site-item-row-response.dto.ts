@@ -52,7 +52,7 @@ export class SiteItemRowResponseDto {
   maxStock: number | null;
 
   @ApiProperty({ description: "Buying the item here needs the supplier's item set up here; false when not carried" })
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
 
   @ApiProperty({ description: "On-hand quantity at the site, in the item's primary unit; 0 when none" })
   onHand: number;
@@ -109,7 +109,7 @@ export class ItemSiteStockResponseDto {
   @ApiProperty({ type: Number, nullable: true }) safetyStock: number | null;
   @ApiProperty({ type: Number, nullable: true }) maxStock: number | null;
   @ApiProperty({ description: "Buying the item here needs the supplier's item set up here" })
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   @ApiProperty() onHand: number;
   @ApiProperty({ type: () => CurrencyAmountDto }) stockValue: CurrencyAmountDto;
   @ApiProperty({ enum: STOCK_STATUSES }) stockStatus: StockStatus;

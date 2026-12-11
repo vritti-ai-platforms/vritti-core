@@ -14,16 +14,16 @@ export function gatewayName(code: string): string {
 
 export const ORDER_PAYMENT_STATUS: Record<
   OrderPaymentStatus,
-  { label: string; variant: 'secondary' | 'outline' | 'destructive'; className?: string }
+  { label: string; variant: 'secondary' | 'outline' | 'destructive' | 'warning' | 'success' }
 > = {
   CREATED: { label: 'Opened', variant: 'outline' },
   REQUIRES_ACTION: { label: 'Waiting for payer', variant: 'outline' },
-  PROCESSING: { label: 'Processing', variant: 'secondary', className: 'bg-warning/15 text-warning' },
-  SUCCEEDED: { label: 'Received', variant: 'secondary', className: 'bg-success/15 text-success' },
+  PROCESSING: { label: 'Processing', variant: 'warning' },
+  SUCCEEDED: { label: 'Received', variant: 'success' },
   FAILED: { label: 'Failed', variant: 'destructive' },
   CANCELED: { label: 'Cancelled', variant: 'outline' },
   EXPIRED: { label: 'Expired', variant: 'outline' },
-  REFUND_PENDING: { label: 'Refund pending', variant: 'secondary', className: 'bg-warning/15 text-warning' },
+  REFUND_PENDING: { label: 'Refund pending', variant: 'warning' },
   REFUNDED: { label: 'Refunded', variant: 'secondary' },
   REFUND_FAILED: { label: 'Refund failed', variant: 'destructive' },
 };

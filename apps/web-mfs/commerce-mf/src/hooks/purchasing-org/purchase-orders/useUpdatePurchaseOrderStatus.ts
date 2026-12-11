@@ -17,7 +17,6 @@ export function useUpdatePurchaseOrderStatus(
       invalidateWrites(queryClient, [
         Tables.purchaseOrders,
         Tables.supplierItems,
-        Tables.supplierSiteItems,
         Tables.supplierItemPrices,
         Tables.purchases,
       ]);

@@ -248,7 +248,7 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
         </FormSection>
         <FormSection title="Delivery Note">
           <TextField name="supplierDeliveryNoteNumber" label="Delivery Note No. (optional)" />
-          <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date (optional)" />
+          <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date (optional)" clearable />
         </FormSection>
         {foreignCurrencies.length > 0 && (
           <FormSection title="Exchange Rates" description="One per currency the lines are priced in">

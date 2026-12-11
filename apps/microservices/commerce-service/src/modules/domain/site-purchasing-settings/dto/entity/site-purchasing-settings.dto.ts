@@ -3,7 +3,7 @@ import type { SitePurchasingSettingsRow } from '../../repositories/site-purchasi
 
 export class SitePurchasingSettingsDto {
   siteId: string;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   updateSupplierItemsFromOrders: boolean;
   quarantineLocationId: string | null;
   quarantineLocationName: string | null;
@@ -12,7 +12,7 @@ export class SitePurchasingSettingsDto {
   static from(entity: SitePurchasingSettings | SitePurchasingSettingsRow): SitePurchasingSettingsDto {
     const dto = new SitePurchasingSettingsDto();
     dto.siteId = entity.siteId;
-    dto.supplierItemsRequired = entity.supplierItemsRequired;
+    dto.sourcingRulesRequired = entity.sourcingRulesRequired;
     dto.updateSupplierItemsFromOrders = entity.updateSupplierItemsFromOrders;
     dto.quarantineLocationId = entity.quarantineLocationId ?? null;
     dto.quarantineLocationName = 'quarantineLocationName' in entity ? entity.quarantineLocationName : null;
@@ -23,7 +23,7 @@ export class SitePurchasingSettingsDto {
   static defaults(siteId: string): SitePurchasingSettingsDto {
     const dto = new SitePurchasingSettingsDto();
     dto.siteId = siteId;
-    dto.supplierItemsRequired = false;
+    dto.sourcingRulesRequired = false;
     dto.updateSupplierItemsFromOrders = false;
     dto.quarantineLocationId = null;
     dto.quarantineLocationName = null;

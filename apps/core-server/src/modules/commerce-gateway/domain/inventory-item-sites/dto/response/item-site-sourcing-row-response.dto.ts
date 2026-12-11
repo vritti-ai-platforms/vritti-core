@@ -13,14 +13,14 @@ export class ItemSiteSourcingRowResponseDto {
   @ApiProperty({ description: 'ACTIVE, or BLOCKED when the site has stopped buying it', enum: SITE_ITEM_STATUSES })
   status: SiteItemStatus;
 
-  @ApiProperty({ description: 'Whether the site buys the item only from its source list' })
-  supplierItemsRequired: boolean;
+  @ApiProperty({ description: 'Whether the site buys the item only through its sourcing rules' })
+  sourcingRulesRequired: boolean;
 
-  @ApiProperty({ description: 'Whether the site buys every item only from its source list' })
-  siteSupplierItemsRequired: boolean;
+  @ApiProperty({ description: 'Whether the site buys every item only through its sourcing rules' })
+  siteSourcingRulesRequired: boolean;
 
   @ApiProperty({
-    description: "Entries on the site's source list for the item that are in force today and not blocked",
+    description: "Entries in the site's sourcing rules for the item that are in force today and not blocked",
   })
   sourceCount: number;
 

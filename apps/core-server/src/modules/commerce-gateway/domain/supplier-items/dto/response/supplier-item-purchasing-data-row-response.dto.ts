@@ -1,0 +1,87 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const PurchasingDataScopeValues = {
+  SITE: 'SITE',
+  PURCHASING_ORG: 'PURCHASING_ORG',
+  ORG: 'ORG',
+} as const;
+export type PurchasingDataScope = (typeof PurchasingDataScopeValues)[keyof typeof PurchasingDataScopeValues];
+
+export class SupplierItemPurchasingDataRowResponseDto {
+  @ApiProperty({ description: 'Supplier item ID' })
+  supplierItemId: string;
+
+  @ApiProperty({ description: 'Inventory item ID' })
+  inventoryItemId: string;
+
+  @ApiProperty({ description: 'Name of the inventory item' })
+  inventoryItemName: string;
+
+  @ApiProperty({ description: 'Symbol of the unit the supplier item is sold in' })
+  uomSymbol: string;
+
+  @ApiPropertyOptional({ description: "The supplier's code for the item", type: String, nullable: true })
+  supplierItemCode: string | null;
+
+  @ApiProperty({ description: 'The site the values are in force at' })
+  siteId: string;
+
+  @ApiPropertyOptional({
+    description: 'Lead time in whole days in force at the site; null when unknown',
+    type: Number,
+    nullable: true,
+  })
+  leadTimeDays: number | null;
+
+  @ApiProperty({ description: 'Scope the lead time comes from', enum: Object.values(PurchasingDataScopeValues) })
+  leadTimeScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the site, purchasing org or organization the lead time comes from' })
+  leadTimeScopeName: string;
+
+  @ApiPropertyOptional({ description: 'Minimum order in force at the site', type: Number, nullable: true })
+  minOrderQuantity: number | null;
+
+  @ApiProperty({ description: 'Scope the minimum order comes from', enum: Object.values(PurchasingDataScopeValues) })
+  minOrderScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the site, purchasing org or organization the minimum order comes from' })
+  minOrderScopeName: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Lead time the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
+    type: Number,
+    nullable: true,
+  })
+  fallbackLeadTimeDays: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      "Minimum order the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
+    type: Number,
+    nullable: true,
+  })
+  fallbackMinOrderQuantity: number | null;
+
+  @ApiProperty({
+    description: 'Scope the fallback lead time comes from',
+    enum: Object.values(PurchasingDataScopeValues),
+  })
+  fallbackLeadTimeScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the purchasing org or organization the fallback lead time comes from' })
+  fallbackLeadTimeScopeName: string;
+
+  @ApiProperty({
+    description: 'Scope the fallback minimum order comes from',
+    enum: Object.values(PurchasingDataScopeValues),
+  })
+  fallbackMinOrderScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the purchasing org or organization the fallback minimum order comes from' })
+  fallbackMinOrderScopeName: string;
+
+  @ApiProperty({ description: "Whether the site holds any value of the item's own" })
+  hasOwnValues: boolean;
+}

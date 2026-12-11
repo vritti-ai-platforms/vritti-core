@@ -28,7 +28,8 @@ export class PurchaseItemViewDto extends PurchaseItemDto {
   primaryUomAllowDecimal: boolean;
   problems: PurchaseItemProblemDto[];
   // Whether the site's rules buy it only from what the legal entity set up as its suppliers' items
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   display: PurchaseItemViewDisplayDto;
 
   // Shapes a purchase item for its own page: the item with its category, tax class and what stops it being bought, its
@@ -39,7 +40,8 @@ export class PurchaseItemViewDto extends PurchaseItemDto {
     dto.taxClassName = row.taxClassName;
     dto.primaryUomAllowDecimal = row.primaryUomAllowDecimal;
     dto.problems = purchaseItemProblemsOf(row);
-    dto.supplierItemsRequired = row.supplierItemsRequired;
+    dto.sourcingRulesRequired = row.sourcingRulesRequired;
+    dto.preferredSupplierId = row.preferredSupplierId;
     dto.display = display;
     return dto;
   }

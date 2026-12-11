@@ -48,7 +48,7 @@ export function useAddSupplierItem(
 export function useUpdateSupplierItem(supplierId: string, options?: Options<SuccessResponse, UpdateSupplierItemVars>) {
   return useSupplierItemCommand(
     ({ itemId, data }) => updateSupplierItem({ supplierId, itemId, data }),
-    [Tables.supplierItems, Tables.supplierSiteItems],
+    [Tables.supplierItems, Tables.inventoryItemSourcingRules],
     options,
   );
 }
@@ -72,7 +72,7 @@ export function useBulkSetSupplierItemDefaultLeadTime(
 ) {
   return useSupplierItemCommand(
     (data) => bulkSetSupplierItemDefaultLeadTime({ supplierId, data }),
-    [Tables.supplierItems, Tables.supplierSiteItems],
+    [Tables.supplierItems, Tables.inventoryItemSourcingRules],
     options,
   );
 }
@@ -81,7 +81,7 @@ export function useBulkSetSupplierItemDefaultLeadTime(
 export function useUnlinkSupplierItem(supplierId: string, options?: Options<SuccessResponse, string>) {
   return useSupplierItemCommand(
     (itemId) => unlinkSupplierItem({ supplierId, itemId }),
-    [Tables.supplierItems, Tables.supplierSiteItems],
+    [Tables.supplierItems, Tables.inventoryItemSourcingRules],
     options,
   );
 }

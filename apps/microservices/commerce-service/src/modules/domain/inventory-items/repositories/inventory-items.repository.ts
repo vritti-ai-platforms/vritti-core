@@ -31,6 +31,7 @@ import {
   inventoryItemMrps,
   inventoryItemQuants,
   inventoryItemSites,
+  inventoryItemSourcingRules,
   inventoryItems,
   inventoryItemUomConversions,
   inventoryStockLevels,
@@ -69,7 +70,6 @@ import {
   stockTransfers,
   supplierItemPrices,
   supplierItems,
-  supplierSourceList,
   taxClasses,
   uom,
 } from '@/db/schema';
@@ -174,6 +174,7 @@ export type SiteInventoryItemCounts = {
   priceCount: number;
   movementCount: number;
   quantCount: number;
+  sourcingRuleCount: number;
 };
 
 export type SiteStockTableRow = TableRow &
@@ -270,14 +271,14 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         allowed: {
           ...this.siteFields(),
           suppliedBySupplier: sql<boolean>`${supplied}`,
-          supplierItemsRequired: filters.siteRequires
+          sourcingRulesRequired: filters.siteRequires
             ? sql<boolean>`true`
-            : sql<boolean>`${inventoryItemSites.supplierItemsRequired}`,
+            : sql<boolean>`${inventoryItemSites.sourcingRulesRequired}`,
         },
       },
       conditions: [
         ...this.siteConditions(filters),
-        filters.siteRequires ? supplied : (or(eq(inventoryItemSites.supplierItemsRequired, false), supplied) as SQL),
+        filters.siteRequires ? supplied : (or(eq(inventoryItemSites.sourcingRulesRequired, false), supplied) as SQL),
       ],
     });
   }
@@ -480,6 +481,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         eq(inventoryItemLocations.inventoryItemId, inventoryItems.id),
       ),
       supplierCount: this.db.$count(supplierItems, eq(supplierItems.inventoryItemId, inventoryItems.id)),
+      // The site's own rules for the item: a site reads only its own
+      sourcingRuleCount: this.db.$count(
+        inventoryItemSourcingRules,
+        eq(inventoryItemSourcingRules.inventoryItemId, inventoryItems.id),
+      ),
       priceCount: this.db.$count(
         supplierItemPrices,
         inArray(
@@ -660,7 +666,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       inventoryItemUomConversions,
       inventoryItemSites,
       inventoryItemLocations,
-      supplierSourceList,
+      inventoryItemSourcingRules,
     ];
     const siteLevels = this.db
       .select({ one: sql`1` })

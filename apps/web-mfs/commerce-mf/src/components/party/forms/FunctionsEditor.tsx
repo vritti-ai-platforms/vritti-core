@@ -64,7 +64,9 @@ export const FunctionsEditor = forwardRef<HTMLDivElement, FunctionsEditorProps>(
                     onClick={() => togglePrimary(option.value)}
                     className={cn(
                       'flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors',
-                      isPrimary ? 'text-warning' : 'text-muted-foreground/50 hover:bg-warning/10 hover:text-warning',
+                      isPrimary
+                        ? 'text-warning-ink'
+                        : 'text-muted-foreground/50 hover:bg-warning/10 hover:text-warning-ink',
                     )}
                   >
                     <Star className={cn('size-3.5', isPrimary && 'fill-current')} />

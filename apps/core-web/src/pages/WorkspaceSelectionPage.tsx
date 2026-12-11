@@ -39,31 +39,31 @@ interface ScopeAccent {
 const SCOPE_ACCENTS: Record<Scope, ScopeAccent> = {
   site: {
     rail: 'bg-success',
-    tile: 'bg-success/10 text-success',
-    kind: 'bg-success/10 text-success border-success/25',
+    tile: 'bg-success/10 text-success-ink',
+    kind: 'bg-success/10 text-success-ink border-success/25',
     hover: 'hover:border-success/40 hover:shadow-success/15',
-    text: 'text-success',
+    text: 'text-success-ink',
   },
   group: {
     rail: 'bg-primary',
-    tile: 'bg-primary/10 text-primary',
-    kind: 'bg-primary/10 text-primary border-primary/25',
+    tile: 'bg-primary/10 text-primary-ink',
+    kind: 'bg-primary/10 text-primary-ink border-primary/25',
     hover: 'hover:border-primary/40 hover:shadow-primary/15',
-    text: 'text-primary',
+    text: 'text-primary-ink',
   },
   purchasingOrg: {
     rail: 'bg-info',
-    tile: 'bg-info/10 text-info',
-    kind: 'bg-info/10 text-info border-info/25',
+    tile: 'bg-info/10 text-info-ink',
+    kind: 'bg-info/10 text-info-ink border-info/25',
     hover: 'hover:border-info/40 hover:shadow-info/15',
-    text: 'text-info',
+    text: 'text-info-ink',
   },
   le: {
     rail: 'bg-warning',
-    tile: 'bg-warning/10 text-warning',
-    kind: 'bg-warning/10 text-warning border-warning/25',
+    tile: 'bg-warning/10 text-warning-ink',
+    kind: 'bg-warning/10 text-warning-ink border-warning/25',
     hover: 'hover:border-warning/40 hover:shadow-warning/15',
-    text: 'text-warning',
+    text: 'text-warning-ink',
   },
   org: {
     rail: 'bg-foreground',
@@ -217,7 +217,7 @@ const CardTitle = ({ name, code }: { name: string; code?: string | null }) => (
 );
 
 const RoleChip = ({ roleName }: { roleName: string }) => (
-  <Chip className="border-primary/25 bg-primary/10 font-semibold text-primary">{roleName}</Chip>
+  <Chip className="border-primary/25 bg-primary/10 font-semibold text-primary-ink">{roleName}</Chip>
 );
 
 export const WorkspaceSelectionPage = () => {
@@ -346,7 +346,7 @@ export const WorkspaceSelectionPage = () => {
   if (isLoadingSites) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="size-6 text-primary" />
+        <Spinner className="size-6 text-primary-ink" />
       </div>
     );
   }
@@ -354,7 +354,7 @@ export const WorkspaceSelectionPage = () => {
   if (autoContinueSite) {
     return (
       <div className="workspace-canvas -mt-6 flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center py-24 text-center">
-        <Spinner className="mb-4 size-8 text-primary" />
+        <Spinner className="mb-4 size-8 text-primary-ink" />
         <h1 className="font-plex-serif text-lg font-semibold">Opening {autoContinueSite.name}…</h1>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">One workspace — no selection needed.</p>
       </div>
@@ -430,7 +430,7 @@ export const WorkspaceSelectionPage = () => {
             onClick={() => openSite(lastSite)}
             className="ws-reveal group mx-auto mb-8 flex w-full max-w-xl cursor-pointer items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/15"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
               <Store className="size-4.5" />
             </span>
             <span className="min-w-0 flex-1">

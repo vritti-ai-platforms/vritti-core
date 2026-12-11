@@ -19,7 +19,7 @@ export const TemplatePreview = ({ header, body, footer, buttons = [], className 
     {buttons.length > 0 && (
       <div className="mt-2 flex flex-col divide-y border-t">
         {buttons.map((label) => (
-          <span key={label} className="py-1.5 text-center font-medium text-primary text-sm">
+          <span key={label} className="py-1.5 text-center font-medium text-primary-ink text-sm">
             {label}
           </span>
         ))}

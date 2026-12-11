@@ -7,6 +7,7 @@ import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validat
 export const SupplierSelectModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',
+  ITEM: 'item',
 } as const;
 
 class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
@@ -95,7 +96,26 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   pricedUomId: string;
 }
 
+export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.ITEM] })
+  @Equals(SupplierSelectModeValues.ITEM)
+  mode: typeof SupplierSelectModeValues.ITEM;
+
+  @ApiProperty({
+    description: 'The suppliers that sell this inventory item: those with a supplier item for it, in any unit',
+  })
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @ApiPropertyOptional({ description: 'Only active suppliers' })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  activeOnly?: boolean;
+}
+
 export const SUPPLIER_SELECT_MODES = {
   [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
   [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
 } as const;

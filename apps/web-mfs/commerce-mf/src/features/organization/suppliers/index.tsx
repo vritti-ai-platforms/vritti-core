@@ -7,8 +7,6 @@ import { SupplierDetailPage } from './SupplierDetailPage';
 import { SupplierDetailPageSkeleton } from './SupplierDetailPageSkeleton';
 import { SupplierSettingsPage } from './SupplierSettingsPage';
 import { SuppliersPage } from './SuppliersPage';
-import { SupplierItemDetailPage } from './tabs/items/SupplierItemDetailPage';
-import { SupplierItemDetailPageSkeleton } from './tabs/items/SupplierItemDetailPageSkeleton';
 
 const routes: RouteObject[] = [
   { index: true, element: <SuppliersPage /> },
@@ -32,15 +30,6 @@ const routes: RouteObject[] = [
     element: (
       <Suspense fallback={<SupplierDetailPageSkeleton />}>
         <SupplierDetailPage />
-      </Suspense>
-    ),
-  },
-  { path: ':supplierSlug/items/:itemSlug', element: <Navigate to="overview" replace /> },
-  {
-    path: ':supplierSlug/items/:itemSlug/:tab',
-    element: (
-      <Suspense fallback={<SupplierItemDetailPageSkeleton />}>
-        <SupplierItemDetailPage />
       </Suspense>
     ),
   },

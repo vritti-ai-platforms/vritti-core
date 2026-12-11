@@ -337,7 +337,7 @@ export class PurchasesItemsReleaseService {
                 (allocation) =>
                   allocation.supplierId === supplierSite.supplierId && allocation.siteId === supplierSite.siteId,
               )
-              .map((allocation) => allocation.inventoryItemId),
+              .map((allocation) => ({ inventoryItemId: allocation.inventoryItemId, onDate: allocation.neededBy })),
           ),
         ),
       ),
@@ -411,7 +411,16 @@ export class PurchasesItemsReleaseService {
         siteId,
       );
       for (const [supplierId, ofSupplier] of Object.entries(_.groupBy(ofSite, 'supplierId'))) {
-        await this.purchasingRulesService.assertSourced(supplierId, siteId, ofSupplier, 'itemIds');
+        await this.purchasingRulesService.assertSourced(
+          supplierId,
+          siteId,
+          ofSupplier.map((allocation) => ({
+            inventoryItemId: allocation.inventoryItemId,
+            uomId: allocation.uomId,
+            onDate: allocation.neededBy,
+          })),
+          'itemIds',
+        );
       }
     }
   }

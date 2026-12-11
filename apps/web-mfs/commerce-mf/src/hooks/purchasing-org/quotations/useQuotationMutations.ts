@@ -107,7 +107,7 @@ export function usePostQuotation(
 ) {
   return useQuotationCommand(
     (data: PostQuotationFormData) => postQuotation({ quotationId, data }),
-    [Tables.supplierQuotations, Tables.supplierItems, Tables.supplierSiteItems, Tables.supplierItemPrices],
+    [Tables.supplierQuotations, Tables.supplierItems, Tables.inventoryItemSourcingRules, Tables.supplierItemPrices],
     options,
   );
 }

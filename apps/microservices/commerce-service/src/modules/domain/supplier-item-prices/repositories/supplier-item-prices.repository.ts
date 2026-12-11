@@ -18,16 +18,17 @@ import {
 import {
   type InventoryItemMrp,
   inventoryItemMrps,
+  inventoryItemSourcingRules,
   inventoryItems,
   mrpRank,
   type NewSupplierItemPrice,
   parties,
+  preferredInForce,
   readPurchasingOrgIds,
   type SupplierItemPrice,
   supplierItemPrices,
   supplierItems,
   supplierPoEnrollments,
-  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -229,16 +230,24 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     return rows as ItemPriceAtSiteRow[];
   }
 
-  // The supplier items set up as preferred for an inventory item at a site
+  // The supplier items of the supplier preferred for an inventory item at a site by a sourcing rule in force today, in
+  // every unit it sells the item in
   async findPreferredSupplierItemIdsAtSite(inventoryItemId: string, siteId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ supplierItemId: supplierSourceList.supplierItemId })
-      .from(supplierSourceList)
+      .select({ supplierItemId: supplierItems.id })
+      .from(inventoryItemSourcingRules)
+      .innerJoin(
+        supplierItems,
+        and(
+          eq(supplierItems.supplierId, inventoryItemSourcingRules.supplierId),
+          eq(supplierItems.inventoryItemId, inventoryItemSourcingRules.inventoryItemId),
+        ),
+      )
       .where(
         and(
-          eq(supplierSourceList.inventoryItemId, inventoryItemId),
-          eq(supplierSourceList.siteId, siteId),
-          eq(supplierSourceList.isPreferred, true),
+          eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
+          eq(inventoryItemSourcingRules.siteId, siteId),
+          preferredInForce(),
         ),
       );
     return rows.map((row) => row.supplierItemId);
@@ -528,12 +537,20 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     return row as InventoryItemMrp | undefined;
   }
 
-  // The sites a supplier item is set up at — a price can only be added where the item is carried
+  // The sites with a sourcing rule for a supplier item's supplier and item — a price can only be added where the item
+  // is carried
   async findCarriedSiteIds(supplierItemId: string): Promise<string[]> {
     const rows = await this.db
-      .select({ siteId: supplierSourceList.siteId })
-      .from(supplierSourceList)
-      .where(eq(supplierSourceList.supplierItemId, supplierItemId));
+      .select({ siteId: inventoryItemSourcingRules.siteId })
+      .from(inventoryItemSourcingRules)
+      .innerJoin(
+        supplierItems,
+        and(
+          eq(supplierItems.supplierId, inventoryItemSourcingRules.supplierId),
+          eq(supplierItems.inventoryItemId, inventoryItemSourcingRules.inventoryItemId),
+        ),
+      )
+      .where(eq(supplierItems.id, supplierItemId));
     return rows.map((row) => row.siteId);
   }
 }

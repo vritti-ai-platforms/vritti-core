@@ -52,7 +52,7 @@ export const CourierEstimatePrice = ({ estimate, estimates }: CourierEstimatePri
     );
   }
   if (estimate?.status === 'NOT_SERVICEABLE') {
-    return <span className="text-destructive text-sm">Not serviceable to {estimates?.deliveryPincode}</span>;
+    return <span className="text-destructive-ink text-sm">Not serviceable to {estimates?.deliveryPincode}</span>;
   }
   if (estimates && !estimates.deliveryPincode) {
     return <span className="text-muted-foreground text-sm">Add the shipment pincode to see an estimate</span>;

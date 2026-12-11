@@ -15,16 +15,19 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
-import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { Boxes, ClipboardList, Clock, Eye, Plus, Truck } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ORG_SUPPLIER_ITEMS_TABLE_KEY, useSupplierItemsTable } from '@/hooks/organization/suppliers';
-import type { SupplierItemData } from '@/schemas/suppliers';
+import { Boxes, ClipboardList, Clock, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  ORG_SUPPLIER_ITEMS_TABLE_KEY,
+  useSupplierItemsTable,
+  useUnlinkSupplierItem,
+} from '@/hooks/organization/suppliers';
+import type { SupplierItemTableRow } from '@/schemas/suppliers';
 import { AddSupplierItemDialog } from './forms/AddSupplierItemDialog';
 import { SetSupplierItemDefaultLeadTimeDialog } from './forms/SetSupplierItemDefaultLeadTimeDialog';
 import { SetSupplierItemMinOrderDialog } from './forms/SetSupplierItemMinOrderDialog';
+import { UpdateSupplierItemDialog } from './forms/UpdateSupplierItemDialog';
 
 interface ItemsTabProps {
   supplierId: string;
@@ -32,19 +35,15 @@ interface ItemsTabProps {
 
 export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const { tab } = useParams();
-  // Climbs out of the tab segment before a child path
-  const fromTab = useCallback((target: string) => (tab ? `../${target}` : target), [tab]);
   const addItemDialog = useDialog();
   const setMinOrderDialog = useDialog();
   const setDefaultLeadTimeDialog = useDialog();
   const [targetIds, setTargetIds] = useState<string[]>([]);
   const supplierItemsTableQuery = useSupplierItemsTable(supplierId);
 
-  const linkedItemColumns = useMemo<ColumnDef<SupplierItemData>[]>(
+  const linkedItemColumns = useMemo<ColumnDef<SupplierItemTableRow>[]>(
     () => [
-      getSelectionColumn<SupplierItemData>(),
+      getSelectionColumn<SupplierItemTableRow>(),
       {
         accessorKey: 'inventoryItemName',
         header: 'Inventory Item',
@@ -63,7 +62,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
       {
         accessorKey: 'defaultLeadTimeDays',
         header: 'Default Lead Time',
-        cell: ({ row }) => `${row.original.defaultLeadTimeDays} d`,
+        cell: ({ row }) => (row.original.defaultLeadTimeDays != null ? `${row.original.defaultLeadTimeDays} d` : '—'),
       },
       {
         accessorKey: 'minOrderQuantity',
@@ -95,27 +94,12 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
       {
         id: 'actions',
         header: '',
-        cell: ({ row }) => (
-          <RowActions
-            actions={[
-              {
-                id: 'view',
-                icon: Eye,
-                label: 'View',
-                permission: ORG_SUPPLIERS.items.view,
-                onClick: () =>
-                  navigate(fromTab(`items/${buildSlug(row.original.inventoryItemName, row.original.id)}/overview`), {
-                    relative: 'path',
-                  }),
-              },
-            ]}
-          />
-        ),
+        cell: ({ row }) => <ItemRowActions supplierId={supplierId} item={row.original} />,
         enableSorting: false,
         enableHiding: false,
       },
     ],
-    [fromTab, navigate],
+    [supplierId],
   );
 
   const supplierItemsTable = useDataTable({
@@ -249,5 +233,56 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         )}
       />
     </>
+  );
+};
+
+interface ItemRowActionsProps {
+  supplierId: string;
+  item: SupplierItemTableRow;
+}
+
+// Edit the supplier item, its unit fixed once it is priced, or delete it while it has never been priced
+const ItemRowActions = ({ supplierId, item }: ItemRowActionsProps) => {
+  const deleteMutation = useUnlinkSupplierItem(supplierId);
+  return (
+    <RowActions
+      actions={[
+        {
+          id: 'edit',
+          icon: Pencil,
+          label: 'Edit',
+          permission: ORG_SUPPLIERS.items.edit,
+          dialog: {
+            title: 'Edit Supplier Item',
+            description: "Update the supplier's code, unit, minimum order and lead time for this item.",
+            content: (close) => (
+              <UpdateSupplierItemDialog
+                supplierId={supplierId}
+                item={item}
+                unitLocked={item.priceCount > 0}
+                onSuccess={close}
+                onCancel={close}
+              />
+            ),
+          },
+        },
+        {
+          id: 'delete',
+          icon: Trash2,
+          label: 'Delete',
+          variant: 'destructive',
+          permission: ORG_SUPPLIERS.items.delete,
+          disabled: !item.canDelete,
+          disabledTip: `This item has ${pluralize('price', item.priceCount, true)} across ${pluralize('purchasing organization', item.pricedPurchasingOrgCount, true)}; price history is kept, so only an item that was never priced can be deleted.`,
+          confirm: {
+            title: `Delete "${item.inventoryItemName}" (${item.uomSymbol}) from this supplier?`,
+            description: 'Its setup at every site is deleted too. The inventory item itself is kept.',
+            confirmLabel: 'Delete',
+            variant: 'destructive',
+          },
+          onClick: () => deleteMutation.mutate(item.id),
+        },
+      ]}
+    />
   );
 };

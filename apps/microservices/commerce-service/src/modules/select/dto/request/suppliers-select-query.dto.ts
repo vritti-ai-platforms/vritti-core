@@ -5,6 +5,7 @@ import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator'
 export const SupplierSelectModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',
+  ITEM: 'item',
 } as const;
 
 class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
@@ -56,7 +57,22 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   pricedUomId: string;
 }
 
+// The suppliers that sell an inventory item: those with a supplier item for it, in any unit
+export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.ITEM)
+  mode: typeof SupplierSelectModeValues.ITEM;
+
+  @IsUUID('7')
+  inventoryItemId: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  activeOnly?: boolean;
+}
+
 export const SUPPLIER_SELECT_MODES = {
   [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
   [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
 } as const;

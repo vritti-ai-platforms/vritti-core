@@ -1,10 +1,9 @@
-import type { SupplierItemCountsDto } from '@domain/supplier-items/dto/entity/supplier-item-counts.dto';
 import { AddSupplierItemDto } from '@domain/supplier-items/dto/request/add-supplier-item.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@domain/supplier-items/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@domain/supplier-items/dto/request/bulk-set-supplier-item-min-order.dto';
 import { UpdateSupplierItemDto } from '@domain/supplier-items/dto/request/update-supplier-item.dto';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
-import type { SupplierItemDetailDto, SupplierItemDto } from '@domain/suppliers/dto/entity/supplier.dto';
+import type { SupplierItemDto, SupplierItemTableRowDto } from '@domain/suppliers/dto/entity/supplier.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -50,28 +49,14 @@ export class OrgSupplierItemsController {
     return this.domainService.bulkSetDefaultLeadTime(dto);
   }
 
-  // Returns a supplier item with its sites and prices
-  @MessagePattern({ cmd: 'org.suppliers.items.findById' })
-  findItemById(@Payload() data: { supplierItemId: string }): Promise<SupplierItemDetailDto> {
-    this.logger.log(`org.suppliers.items.findById — id: ${data.supplierItemId}`);
-    return this.domainService.findItemDetail(data.supplierItemId);
-  }
-
   // Returns a supplier's items for the table
   @MessagePattern({ cmd: 'org.suppliers.items.table' })
   itemsTable(
     @Payload() data: { supplierId: string } & TableState,
-  ): Promise<{ result: SupplierItemDto[]; count: number }> {
+  ): Promise<{ result: SupplierItemTableRowDto[]; count: number }> {
     this.logger.log('org.suppliers.items.table');
     const { supplierId, ...state } = data;
     return this.domainService.findForTable(supplierId, state);
-  }
-
-  // Counts a supplier item's sites and prices, one per tab of its detail page
-  @MessagePattern({ cmd: 'org.suppliers.items.findCounts' })
-  findItemCounts(@Payload() data: { supplierItemId: string }): Promise<SupplierItemCountsDto> {
-    this.logger.log(`org.suppliers.items.findCounts — id: ${data.supplierItemId}`);
-    return this.domainService.findCounts(data.supplierItemId);
   }
 
   // Removes an item from a supplier

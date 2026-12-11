@@ -6,7 +6,7 @@ import { LocationRoleValues, locations, type SitePurchasingSettings, sitePurchas
 export type SitePurchasingSettingsRow = SitePurchasingSettings & { quarantineLocationName: string | null };
 
 export type SitePurchasingSettingsValues = Partial<
-  Pick<SitePurchasingSettings, 'supplierItemsRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>
+  Pick<SitePurchasingSettings, 'sourcingRulesRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>
 >;
 
 @Injectable()

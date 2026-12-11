@@ -19,6 +19,7 @@ import {
   suppliers,
 } from '@/db/schema';
 import { SupplierPoEnrollmentDto } from '../dto/entity/supplier-po-enrollment.dto';
+import { SupplierPoEnrollmentCountsDto } from '../dto/entity/supplier-po-enrollment-counts.dto';
 import type { CreateSupplierPoEnrollmentDto } from '../dto/request/create-supplier-po-enrollment.dto';
 import type { SupplierPoEnrollmentFieldsDto } from '../dto/request/supplier-po-enrollment-fields.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '../dto/request/update-supplier-po-enrollment.dto';
@@ -215,6 +216,12 @@ export class SupplierPoEnrollmentsDomainService {
   // Returns every record of a supplier the workspace reads, one per purchasing org
   async findAllForSupplier(supplierId: string): Promise<SupplierPoEnrollmentDto[]> {
     return (await this.repository.findAllForSupplier(supplierId)).map(SupplierPoEnrollmentDto.from);
+  }
+
+  // Counts a supplier's items, and its prices, sourcing rules and quotations in the workspace's purchasing org, one per
+  // tab of its page
+  async findCounts(supplierId: string): Promise<SupplierPoEnrollmentCountsDto> {
+    return SupplierPoEnrollmentCountsDto.from(await this.repository.findCountsOrThrow(supplierId));
   }
 
   // Removes the supplier from the workspace's purchasing org while no purchase order or price of it names the supplier

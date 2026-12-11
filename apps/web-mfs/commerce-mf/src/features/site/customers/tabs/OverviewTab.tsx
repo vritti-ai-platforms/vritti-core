@@ -24,7 +24,7 @@ export const OverviewTab = ({ customer }: OverviewTabProps) => {
             value={
               <Badge
                 variant={customer.isActive ? 'secondary' : 'outline'}
-                className={customer.isActive ? 'bg-success/15 text-success' : undefined}
+                className={customer.isActive ? 'bg-success/15 text-success-ink' : undefined}
               >
                 {customer.isActive ? 'Active' : 'Inactive'}
               </Badge>

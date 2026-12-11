@@ -4,14 +4,15 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, exists, gte, isNull, lt, lte, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  buyingPurchasingOrgId,
   inventoryItemMrps,
+  inventoryItemSourcingRules,
   inventoryItems,
   mrpRank,
   parties,
   stockUnitsPerUnit,
   supplierItemPrices,
   supplierItems,
-  supplierSourceList,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -54,12 +55,13 @@ const schemeShare = sql`case
   else 1::numeric
 end`;
 
-// A price row of the source list entry's purchasing organization that its site pays: one for all its sites or its own
+// A price row of the joined supplier item that the sourcing rule's site pays in the purchasing organization it buys
+// through: one for all its sites or its own
 function paidBySourceSite(prices: typeof supplierItemPrices): SQL {
   return and(
-    eq(prices.supplierItemId, supplierSourceList.supplierItemId),
-    eq(prices.purchasingOrganizationId, supplierSourceList.purchasingOrganizationId),
-    or(isNull(prices.siteId), eq(prices.siteId, supplierSourceList.siteId)),
+    eq(prices.supplierItemId, supplierItems.id),
+    eq(prices.purchasingOrganizationId, buyingPurchasingOrgId()),
+    or(isNull(prices.siteId), eq(prices.siteId, inventoryItemSourcingRules.siteId)),
   ) as SQL;
 }
 
@@ -69,9 +71,9 @@ function minorUnits(amount: SQL, name: string) {
 }
 
 @Injectable()
-export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepository<typeof supplierSourceList> {
+export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepository<typeof inventoryItemSourcingRules> {
   constructor(database: PrimaryDatabaseService) {
-    super(database, supplierSourceList);
+    super(database, inventoryItemSourcingRules);
   }
 
   // A supplier item's standing at its site on the day: the price in force and the one it replaced, as lateral subqueries
@@ -87,8 +89,8 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     const flag = (holds: SQL, value: string | number, operator: FilterOperator) =>
       (String(value) === 'true') !== (operator === 'notEquals') ? holds : sql`not (${holds})`;
     return {
-      site: { column: supplierSourceList.siteId, type: 'string' },
-      isPreferred: { column: supplierSourceList.isPreferred, type: 'boolean' },
+      site: { column: inventoryItemSourcingRules.siteId, type: 'string' },
+      isPreferred: { column: inventoryItemSourcingRules.isPreferred, type: 'boolean' },
       inForce: {
         expression: (value, operator) => flag(sql`${current.id} is not null`, value, operator),
         type: 'boolean',
@@ -107,8 +109,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     };
   }
 
-  // Builds the lateral subquery of each source list entry's price in force on the day — its site's own in its purchasing
-  // organization, else the one for all sites — with every per-unit and after-scheme figure that filters and sorts read
+  // Builds the lateral subquery of each sourcing rule's price in force on the day, with its per-unit figures
   currentPriceOn(asOf: string) {
     return this.db
       .select({
@@ -171,7 +172,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .from(earlierPrices)
       .where(
         and(
-          eq(earlierPrices.supplierItemId, supplierSourceList.supplierItemId),
+          eq(earlierPrices.supplierItemId, supplierItems.id),
           eq(earlierPrices.purchasingOrganizationId, current.purchasingOrganizationId),
           sql`${earlierPrices.siteId} is not distinct from ${current.siteId}`,
           sql`${earlierPrices.mrpId} is not distinct from ${current.mrpId}`,
@@ -197,12 +198,12 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     const { current, previous } = options.standing;
     return this.findAllAndCount<ItemSupplierPriceComparisonRow>({
       select: {
-        supplierItemId: supplierSourceList.supplierItemId,
-        supplierId: supplierItems.supplierId,
+        supplierItemId: supplierItems.id,
+        supplierId: inventoryItemSourcingRules.supplierId,
         supplierName: parties.displayName,
         supplierCode: suppliers.code,
         quotedUomSymbol: quotedUom.symbol,
-        isPreferred: supplierSourceList.isPreferred,
+        isPreferred: inventoryItemSourcingRules.isPreferred,
         currencyCode: current.currencyCode,
         currentPrice: current.unitPrice,
         currentFrom: current.validFrom,
@@ -222,17 +223,25 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         )`.mapWith(Number),
       },
       joins: [
-        { table: supplierItems, on: eq(supplierItems.id, supplierSourceList.supplierItemId), type: 'inner' },
-        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
+        {
+          // Each unit the rule's supplier sells the item in
+          table: supplierItems,
+          on: and(
+            eq(supplierItems.supplierId, inventoryItemSourcingRules.supplierId),
+            eq(supplierItems.inventoryItemId, inventoryItemSourcingRules.inventoryItemId),
+          ),
+          type: 'inner',
+        },
+        { table: suppliers, on: eq(suppliers.id, inventoryItemSourcingRules.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-        { table: inventoryItems, on: eq(inventoryItems.id, supplierSourceList.inventoryItemId), type: 'inner' },
+        { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemSourcingRules.inventoryItemId), type: 'inner' },
         { table: quotedUom, on: eq(quotedUom.id, supplierItems.uomId), type: 'inner' },
         { table: current, on: undefined, lateral: true },
         { table: previous, on: undefined, lateral: true },
         { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, current.mrpId) },
       ],
       where: and(
-        eq(supplierSourceList.inventoryItemId, options.inventoryItemId),
+        eq(inventoryItemSourcingRules.inventoryItemId, options.inventoryItemId),
         exists(this.db.select({ one: sql`1` }).from(supplierItemPrices).where(paidBySourceSite(supplierItemPrices))),
         options.where,
       ),

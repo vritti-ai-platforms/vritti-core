@@ -353,7 +353,7 @@ export class SelectController {
   suppliers(
     @SelectModePayload(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
-    this.logger.log(`select.suppliers — ${query.mode}, enrolledAtSiteId: ${query.enrolledAtSiteId ?? '-'}`);
+    this.logger.log(`select.suppliers — ${query.mode}`);
     return this.purchasingPickersService.findSuppliers(query);
   }
 

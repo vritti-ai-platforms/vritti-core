@@ -48,7 +48,16 @@ export class PurchaseOrdersApprovalService {
     const scope = this.termsScopeOf(po);
     await this.supplierTermsService.assertPurchasable(po.supplierId, po.siteId, scope);
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId, scope);
-    await this.purchasingRulesService.assertSourced(po.supplierId, po.siteId, lines, 'status');
+    await this.purchasingRulesService.assertSourced(
+      po.supplierId,
+      po.siteId,
+      lines.map((line) => ({
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        onDate: line.expectedDeliveryDate,
+      })),
+      'status',
+    );
     const status = await this.database.runInTransaction(async () => {
       const reached = await this.purchaseOrdersService.requestSend(
         po,

@@ -14,6 +14,6 @@ export interface Supplier {
   uomId: string;
   uomSymbol: string;
   minOrderQuantity: number | null;
-  leadTimeDays: number;
+  leadTimeDays: number | null;
   isPreferred: boolean;
 }

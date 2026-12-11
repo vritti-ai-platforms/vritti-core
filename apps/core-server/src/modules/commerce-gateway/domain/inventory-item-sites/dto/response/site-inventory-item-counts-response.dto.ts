@@ -21,4 +21,7 @@ export class SiteInventoryItemCountsResponseDto {
 
   @ApiProperty({ description: 'Quants of the item at the site', example: 6 })
   quantCount: number;
+
+  @ApiProperty({ description: "The site's sourcing rules for the item", example: 3 })
+  sourcingRuleCount: number;
 }

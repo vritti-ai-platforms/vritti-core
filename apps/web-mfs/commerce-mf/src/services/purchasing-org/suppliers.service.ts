@@ -1,28 +1,27 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { QuotationsTableResponse } from '@/schemas/quotations';
+import type { SupplierSourcingRulesTableResponse } from '@/schemas/sourcing-rules';
 import type {
   CreatedSupplierPoEnrollment,
   CreateSupplierPoEnrollmentPayload,
   SetSupplierPoEnrollmentActiveVars,
   SetSupplierPoEnrollmentBlockedVars,
   SupplierPoEnrollment,
+  SupplierPoEnrollmentCounts,
   SupplierPoEnrollmentsTableResponse,
   UpdateSupplierPoEnrollmentVars,
 } from '@/schemas/supplier-po-enrollments';
 import type {
   AddSupplierItemPricePayload,
-  AddSupplierSiteItemPayload,
-  BulkSetSupplierSiteItemPreferredPayload,
+  BulkSetSupplierItemPurchasingDataPayload,
+  DeleteSupplierItemPurchasingDataPayload,
   SetSupplierItemPurchasingDataPayload,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
-  SupplierItemPurchasingData,
+  SupplierItemPurchasingDataTableResponse,
   SupplierPricesTableResponse,
-  SupplierSiteItemRow,
-  SupplierSourceListTableResponse,
   UpdateSupplierItemPricePayload,
-  UpdateSupplierSiteItemPayload,
 } from '@/schemas/suppliers';
 
 const BASE = 'commerce-api/po/suppliers';
@@ -35,6 +34,11 @@ export function getSupplierPoEnrollmentsTable(): Promise<SupplierPoEnrollmentsTa
 // Fetches a supplier's buying terms in the session purchasing organization
 export function getSupplierPoEnrollment(supplierId: string): Promise<SupplierPoEnrollment> {
   return axios.get<SupplierPoEnrollment>(`${BASE}/${supplierId}`).then((r) => r.data);
+}
+
+// Fetches how many items, prices, sourcing rules and quotations a supplier has in the purchasing organization, one per tab
+export function getSupplierPoEnrollmentCounts(supplierId: string): Promise<SupplierPoEnrollmentCounts> {
+  return axios.get<SupplierPoEnrollmentCounts>(`${BASE}/${supplierId}/counts`).then((r) => r.data);
 }
 
 // Enrolls a supplier of the organization to the session purchasing organization with its buying terms
@@ -131,21 +135,35 @@ export function deleteSupplierItemPrice({
   return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}/prices/${priceId}`).then((r) => r.data);
 }
 
-// A supplier item's own lead time and minimum order in the purchasing organization beside the organization defaults
-export function getSupplierItemPurchasingData(
-  supplierId: string,
-  itemId: string,
-  siteId: string | null,
-): Promise<SupplierItemPurchasingData> {
-  return axios
-    .get<SupplierItemPurchasingData>(`${BASE}/${supplierId}/items/${itemId}/purchasing-data`, {
-      params: { siteId: siteId ?? undefined },
-    })
-    .then((r) => r.data);
+// Fetches the supplier's items with their purchasing data at the level the table's site context names
+export function getSupplierItemsTable(supplierId: string): Promise<SupplierItemPurchasingDataTableResponse> {
+  return axios.get<SupplierItemPurchasingDataTableResponse>(`${BASE}/${supplierId}/items/table`).then((r) => r.data);
 }
 
-// Sets a supplier item's own lead time and minimum order in the purchasing organization; null follows the default
-export function setSupplierItemPurchasingData({
+// Sets the supplier's items' own lead time or minimum order, for every site or one site
+export function bulkSetSupplierItems({
+  supplierId,
+  data,
+}: {
+  supplierId: string;
+  data: BulkSetSupplierItemPurchasingDataPayload;
+}): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${supplierId}/items`, data).then((r) => r.data);
+}
+
+// Removes the supplier's items' purchasing data records, each at one site or every site, so their values fall back
+export function deleteSupplierItems({
+  supplierId,
+  data,
+}: {
+  supplierId: string;
+  data: DeleteSupplierItemPurchasingDataPayload;
+}): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/items`, { data }).then((r) => r.data);
+}
+
+// Sets a supplier item's own lead time and minimum order, for every site or one site
+export function setSupplierItem({
   supplierId,
   itemId,
   data,
@@ -154,71 +172,13 @@ export function setSupplierItemPurchasingData({
   itemId: string;
   data: SetSupplierItemPurchasingDataPayload;
 }): Promise<SuccessResponse> {
+  return axios.put<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}`, data).then((r) => r.data);
+}
+
+// Fetches the supplier's sourcing rules at the site the table's context names
+export function getSupplierSourcingRulesTable(supplierId: string): Promise<SupplierSourcingRulesTableResponse> {
   return axios
-    .patch<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}/purchasing-data`, data)
-    .then((r) => r.data);
-}
-
-// Fetches the sites of the purchasing organization a supplier item is set up at
-export function getSupplierSourceListTable(supplierId: string): Promise<SupplierSourceListTableResponse> {
-  return axios.get<SupplierSourceListTableResponse>(`${BASE}/${supplierId}/source-list/table`).then((r) => r.data);
-}
-
-// Sets a supplier item up at a site of the purchasing organization
-export function addSupplierSiteItem({
-  supplierId,
-  itemId,
-  data,
-}: {
-  supplierId: string;
-  itemId: string;
-  data: AddSupplierSiteItemPayload;
-}): Promise<CreateResponse<SupplierSiteItemRow>> {
-  return axios
-    .post<CreateResponse<SupplierSiteItemRow>>(`${BASE}/${supplierId}/items/${itemId}/site-items`, data)
-    .then((r) => r.data);
-}
-
-// Updates a supplier item's preference and lead time at one site
-export function updateSupplierSiteItem({
-  supplierId,
-  itemId,
-  supplierSiteItemId,
-  data,
-}: {
-  supplierId: string;
-  itemId: string;
-  supplierSiteItemId: string;
-  data: UpdateSupplierSiteItemPayload;
-}): Promise<SuccessResponse> {
-  return axios
-    .patch<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}/site-items/${supplierSiteItemId}`, data)
-    .then((r) => r.data);
-}
-
-// Marks supplier items preferred (or not) at the chosen sites in a single request
-export function bulkSetSupplierSiteItemPreferred({
-  supplierId,
-  data,
-}: {
-  supplierId: string;
-  data: BulkSetSupplierSiteItemPreferredPayload;
-}): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`${BASE}/${supplierId}/site-items/preferred`, data).then((r) => r.data);
-}
-
-// Removes a supplier item from a site
-export function deleteSupplierSiteItem({
-  supplierId,
-  itemId,
-  supplierSiteItemId,
-}: {
-  supplierId: string;
-  itemId: string;
-  supplierSiteItemId: string;
-}): Promise<SuccessResponse> {
-  return axios
-    .delete<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}/site-items/${supplierSiteItemId}`)
+    .get<SupplierSourcingRulesTableResponse>(`${BASE}/${supplierId}/sourcing-rules/table`)
     .then((r) => r.data);
 }
 

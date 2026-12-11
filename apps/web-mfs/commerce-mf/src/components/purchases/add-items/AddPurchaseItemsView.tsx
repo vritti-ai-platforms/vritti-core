@@ -226,10 +226,10 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         }}
         emptyStateConfig={{
           icon: PackageSearch,
-          title: siteId ? 'Nothing to add' : 'Pick a site',
+          title: siteId ? 'Nothing to add' : 'No sites',
           description: siteId
             ? 'Every item this site carries at these stock levels is already on the purchase for it.'
-            : "The items and stock levels listed are the site's.",
+            : 'Add a site to this purchasing organization to buy items for it.',
         }}
       />
     </div>

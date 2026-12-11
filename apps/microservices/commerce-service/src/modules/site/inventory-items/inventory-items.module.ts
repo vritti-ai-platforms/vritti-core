@@ -22,6 +22,8 @@ import { InventoryItemsQuantsController } from './quants/inventory-items-quants.
 import { InventoryItemsQuantsService } from './quants/services/inventory-items-quants.service';
 import { InventoryItemsRootController } from './root/inventory-items-root.controller';
 import { SiteInventoryItemsService } from './root/services/inventory-items-root.service';
+import { InventoryItemsSourcingRulesController } from './sourcing-rules/inventory-items-sourcing-rules.controller';
+import { InventoryItemsSourcingRulesService } from './sourcing-rules/services/inventory-items-sourcing-rules.service';
 import { InventoryItemsStocksController } from './stocks/inventory-items-stocks.controller';
 import { InventoryItemsStocksService } from './stocks/services/inventory-items-stocks.service';
 import { InventoryItemsSupplierItemsController } from './supplier-items/inventory-items-supplier-items.controller';
@@ -50,6 +52,7 @@ import { InventoryItemsSupplierItemsController } from './supplier-items/inventor
     InventoryItemsLotsController,
     InventoryItemsQuantsController,
     InventoryItemsPricesController,
+    InventoryItemsSourcingRulesController,
   ],
   providers: [
     SiteInventoryItemsService,
@@ -58,6 +61,7 @@ import { InventoryItemsSupplierItemsController } from './supplier-items/inventor
     InventoryItemsQuantsService,
     InventoryItemsLotsService,
     InventoryItemsPricesService,
+    InventoryItemsSourcingRulesService,
   ],
 })
 export class SiteInventoryItemsModule {}

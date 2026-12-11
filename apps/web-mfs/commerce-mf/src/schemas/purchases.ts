@@ -341,7 +341,8 @@ export interface PurchaseItemTableRow {
   quotingSupplierCount: number;
   suppliers: PurchaseItemSupplierProgress[];
   problems: PurchaseItemProblem[];
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   neededBy: string | null;
   notes: string | null;
   releasedAt: string | null;
@@ -576,7 +577,8 @@ export interface PurchaseItemView extends PurchaseItem {
   taxClassName: string;
   primaryUomAllowDecimal: boolean;
   problems: PurchaseItemProblem[];
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   display: Record<'primaryQty' | 'allocatedPrimaryQty', DisplayQuantity | null>;
 }
 
@@ -662,7 +664,7 @@ export interface PurchaseItemSiteStock extends SiteStockData {
 
 export interface PurchaseSettings {
   siteId: string;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   updateSupplierItemsFromOrders: boolean;
   quarantineLocationId: string | null;
   quarantineLocationName: string | null;
@@ -674,7 +676,7 @@ export interface PurchaseSettingsRow extends PurchaseSettings {
 }
 
 export type UpdatePurchaseSettingsPayload = Pick<PurchaseSettings, 'siteId'> &
-  Partial<Pick<PurchaseSettings, 'supplierItemsRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>>;
+  Partial<Pick<PurchaseSettings, 'sourcingRulesRequired' | 'updateSupplierItemsFromOrders' | 'quarantineLocationId'>>;
 
 export interface ItemSiteSourcingRow {
   id: string;
@@ -685,8 +687,8 @@ export interface ItemSiteSourcingRow {
   siteName: string;
   siteCode: string;
   status: SiteItemStatus;
-  supplierItemsRequired: boolean;
-  siteSupplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  siteSourcingRulesRequired: boolean;
   sourceCount: number;
   purchasingGroupId: string;
   purchasingGroupName: string | null;
@@ -695,7 +697,7 @@ export interface ItemSiteSourcingRow {
 
 export type ItemSiteSourcingTableResponse = TableResponse<ItemSiteSourcingRow>;
 
-export interface SetItemSiteSupplierItemsRequiredVars {
+export interface SetItemSiteSourcingRulesRequiredVars {
   inventoryItemId: string;
   siteId: string;
   required: boolean;
@@ -812,6 +814,11 @@ export interface AddPurchaseAllocationPayload {
   unitPrice?: CurrencyValue;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
+}
+
+export interface AddPurchaseAllocationsFromPreferredPayload {
+  id: string;
+  purchaseItemIds: string[];
 }
 
 export interface AddPurchaseAllocationsFromQuotationPayload {

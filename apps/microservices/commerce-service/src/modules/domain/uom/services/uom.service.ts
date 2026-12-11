@@ -234,7 +234,12 @@ export class UomDomainService {
       case UomSelectModeValues.SUPPLIER_UNITS:
         return this.uomRepository.findForSupplierUnitSelectOptions(page, query.inventoryItemId, query.supplierId);
       case UomSelectModeValues.NEW_SUPPLIER_UNITS:
-        return this.uomRepository.findForNewSupplierUnitSelectOptions(page, query.inventoryItemId, query.supplierId);
+        return this.uomRepository.findForNewSupplierUnitSelectOptions(
+          page,
+          query.inventoryItemId,
+          query.supplierId,
+          query.supplierItemId,
+        );
       case UomSelectModeValues.QUOTATION:
         return this.uomRepository.findForQuotationUnitSelectOptions(page, query.quotationId, query.inventoryItemId);
       default:

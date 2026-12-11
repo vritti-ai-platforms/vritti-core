@@ -23,7 +23,7 @@ export const StatStrip = ({ items }: StatStripProps) => (
         <span
           className={cn(
             'text-lg font-semibold tabular-nums',
-            item.emphasis === 'destructive' ? 'text-destructive' : 'text-foreground',
+            item.emphasis === 'destructive' ? 'text-destructive-ink' : 'text-foreground',
           )}
         >
           {item.value}

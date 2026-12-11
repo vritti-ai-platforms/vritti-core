@@ -22,27 +22,19 @@ export class SupplierItemResponseDto {
   @ApiPropertyOptional({ description: "The least the supplier sells per order, in the item's unit", nullable: true })
   minOrderQuantity: number | null;
 
-  @ApiProperty({
-    description: 'Default whole days from order to delivery, which every purchasing org follows unless it sets its own',
+  @ApiPropertyOptional({
+    description:
+      'Default whole days from order to delivery, which every purchasing org follows unless it sets its own; null when unknown',
     minimum: 0,
     maximum: 365,
+    type: Number,
+    nullable: true,
   })
-  defaultLeadTimeDays: number;
+  defaultLeadTimeDays: number | null;
 
   @ApiProperty({ description: 'Number of sites that carry this item' })
   siteCount: number;
 
   @ApiProperty({ description: 'Number of sites where this supplier is preferred for the item' })
   preferredSiteCount: number;
-
-  @ApiPropertyOptional({ description: 'Price rows of the item at all sites (item detail only)' })
-  priceCount?: number;
-
-  @ApiPropertyOptional({ description: 'Purchasing organizations the item has prices in (item detail only)' })
-  pricedPurchasingOrgCount?: number;
-
-  @ApiPropertyOptional({
-    description: 'False once the item has any price — price history is never deleted (item detail only)',
-  })
-  canDelete?: boolean;
 }

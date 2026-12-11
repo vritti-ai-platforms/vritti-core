@@ -25,7 +25,7 @@ export const inventoryItemSites = commerceSchema.table(
     safetyStock: decimal('safety_stock', { precision: 12, scale: 3, mode: 'number' }),
     reorderPoint: decimal('reorder_point', { precision: 12, scale: 3, mode: 'number' }),
     maxStock: decimal('max_stock', { precision: 12, scale: 3, mode: 'number' }),
-    supplierItemsRequired: boolean('supplier_items_required').notNull().default(false),
+    sourcingRulesRequired: boolean('sourcing_rules_required').notNull().default(false),
     // The buyer desk that buys the item for the site
     purchasingGroupId: uuid('purchasing_group_id')
       .notNull()

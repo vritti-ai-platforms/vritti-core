@@ -61,10 +61,12 @@ export const PO_SUPPLIERS = {
   delete: 'purchasing-org.suppliers.delete',
   // Stops buying from the supplier in this purchasing organization
   purchasingBlock: 'purchasing-org.suppliers.purchasing-block',
-  // The supplier's items as bought in this purchasing organization: its own lead time and minimum order
+  // The supplier's items as bought in this purchasing organization: their lead time and minimum order, for every site or
+  // one site
   items: {
     view: 'purchasing-org.suppliers.items.view',
     edit: 'purchasing-org.suppliers.items.edit',
+    delete: 'purchasing-org.suppliers.items.delete',
   },
   prices: {
     view: 'purchasing-org.suppliers.prices.view',
@@ -72,12 +74,10 @@ export const PO_SUPPLIERS = {
     edit: 'purchasing-org.suppliers.prices.edit',
     delete: 'purchasing-org.suppliers.prices.delete',
   },
-  // The source list: which supplier items each site of the purchasing organization buys from, preferred or blocked
-  siteItems: {
-    view: 'purchasing-org.suppliers.site-items.view',
-    add: 'purchasing-org.suppliers.site-items.add',
-    edit: 'purchasing-org.suppliers.site-items.edit',
-    delete: 'purchasing-org.suppliers.site-items.delete',
+  // The sourcing rules: which supplier items each site of the purchasing organization buys from, preferred or blocked
+  // The sites' sourcing rules naming the supplier, read-only here: each site maintains its own
+  sourcingRules: {
+    view: 'purchasing-org.suppliers.sourcing-rules.view',
   },
   // The supplier's quotations to the purchasing organization; they are written in the Quotations feature
   quotations: {

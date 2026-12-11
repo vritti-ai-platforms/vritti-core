@@ -32,9 +32,7 @@ import type {
   SetSupplierPurchasingBlockedVars,
   SupplierCounts,
   SupplierDetail,
-  SupplierItemCounts,
   SupplierItemData,
-  SupplierItemDetail,
   SupplierItemsTableResponse,
   SuppliersTableResponse,
   UpdatePurchasingOrgSupplierSettingsVars,
@@ -286,16 +284,6 @@ export function unlinkSupplierItem({
   itemId: string;
 }): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}`).then((r) => r.data);
-}
-
-// Fetches one of a supplier's items for its page
-export function getSupplierItem(supplierId: string, itemId: string): Promise<SupplierItemDetail> {
-  return axios.get<SupplierItemDetail>(`${BASE}/${supplierId}/items/${itemId}`).then((r) => r.data);
-}
-
-// Fetches how many sites and prices a supplier item has, one per tab
-export function getSupplierItemCounts(supplierId: string, itemId: string): Promise<SupplierItemCounts> {
-  return axios.get<SupplierItemCounts>(`${BASE}/${supplierId}/items/${itemId}/counts`).then((r) => r.data);
 }
 
 // Fetches what the organization lets each of its purchasing orgs do with its supplier records

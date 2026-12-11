@@ -302,7 +302,7 @@ export class SelectApiGatewayService {
 
   // Returns supplier options, narrowed to the suppliers enrolled at one of the legal entity's sites when one is named
   selectSuppliers(query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
-    this.logger.log(`select.suppliers — ${query.mode}, enrolledAtSiteId: ${query.enrolledAtSiteId ?? '-'}`);
+    this.logger.log(`select.suppliers — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.suppliers', query);
   }
 

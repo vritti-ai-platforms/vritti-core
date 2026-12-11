@@ -78,4 +78,11 @@ export const SITE_INVENTORY_ITEMS = {
     edit: 'site.inventory-items.locations.edit',
     delete: 'site.inventory-items.locations.delete',
   },
+  // Which suppliers the site may, should or must not buy the item from
+  sourcingRules: {
+    view: 'site.inventory-items.sourcing-rules.view',
+    add: 'site.inventory-items.sourcing-rules.add',
+    edit: 'site.inventory-items.sourcing-rules.edit',
+    delete: 'site.inventory-items.sourcing-rules.delete',
+  },
 } as const;

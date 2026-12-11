@@ -32,7 +32,7 @@ const BY_FILENAME: Record<string, FileIcon> = {
   '.gitattributes': { Icon: GitBranch, className: MUTED },
   '.gitignore': { Icon: GitBranch, className: MUTED },
   '.gitmodules': { Icon: GitBranch, className: MUTED },
-  dockerfile: { Icon: Package, className: 'text-primary' },
+  dockerfile: { Icon: Package, className: 'text-primary-ink' },
   license: { Icon: ScrollText, className: MUTED },
   'package-lock.json': { Icon: FileLock, className: MUTED },
   'pnpm-lock.yaml': { Icon: FileLock, className: MUTED },
@@ -40,37 +40,37 @@ const BY_FILENAME: Record<string, FileIcon> = {
 };
 
 const BY_EXTENSION: Record<string, FileIcon> = {
-  bash: { Icon: FileTerminal, className: 'text-success' },
+  bash: { Icon: FileTerminal, className: 'text-success-ink' },
   css: { Icon: Palette, className: 'text-accent-foreground' },
-  gif: { Icon: FileImage, className: 'text-success' },
+  gif: { Icon: FileImage, className: 'text-success-ink' },
   gz: { Icon: FileArchive, className: MUTED },
-  ico: { Icon: FileImage, className: 'text-success' },
-  jpeg: { Icon: FileImage, className: 'text-success' },
-  jpg: { Icon: FileImage, className: 'text-success' },
-  js: { Icon: FileCode, className: 'text-warning' },
-  json: { Icon: FileJson, className: 'text-warning' },
-  jsonc: { Icon: FileJson, className: 'text-warning' },
-  jsx: { Icon: FileCode, className: 'text-warning' },
+  ico: { Icon: FileImage, className: 'text-success-ink' },
+  jpeg: { Icon: FileImage, className: 'text-success-ink' },
+  jpg: { Icon: FileImage, className: 'text-success-ink' },
+  js: { Icon: FileCode, className: 'text-warning-ink' },
+  json: { Icon: FileJson, className: 'text-warning-ink' },
+  jsonc: { Icon: FileJson, className: 'text-warning-ink' },
+  jsx: { Icon: FileCode, className: 'text-warning-ink' },
   markdown: { Icon: FileText, className: MUTED },
   md: { Icon: FileText, className: MUTED },
-  mjs: { Icon: FileCode, className: 'text-warning' },
-  png: { Icon: FileImage, className: 'text-success' },
+  mjs: { Icon: FileCode, className: 'text-warning-ink' },
+  png: { Icon: FileImage, className: 'text-success-ink' },
   scss: { Icon: Palette, className: 'text-accent-foreground' },
-  sh: { Icon: FileTerminal, className: 'text-success' },
+  sh: { Icon: FileTerminal, className: 'text-success-ink' },
   sql: { Icon: Database, className: 'text-accent-foreground' },
-  svg: { Icon: FileImage, className: 'text-success' },
+  svg: { Icon: FileImage, className: 'text-success-ink' },
   toml: { Icon: FileCog, className: MUTED },
-  ts: { Icon: FileCode, className: 'text-primary' },
-  tsx: { Icon: FileCode, className: 'text-primary' },
-  webp: { Icon: FileImage, className: 'text-success' },
+  ts: { Icon: FileCode, className: 'text-primary-ink' },
+  tsx: { Icon: FileCode, className: 'text-primary-ink' },
+  webp: { Icon: FileImage, className: 'text-success-ink' },
   xml: { Icon: FileCode, className: MUTED },
   yaml: { Icon: FileCog, className: MUTED },
   yml: { Icon: FileCog, className: MUTED },
   zip: { Icon: FileArchive, className: MUTED },
-  zsh: { Icon: FileTerminal, className: 'text-success' },
+  zsh: { Icon: FileTerminal, className: 'text-success-ink' },
 };
 
-const DIRECTORY: FileIcon = { Icon: Folder, className: 'text-primary' };
+const DIRECTORY: FileIcon = { Icon: Folder, className: 'text-primary-ink' };
 const FALLBACK: FileIcon = { Icon: File, className: MUTED };
 
 // Picks an icon for a listing entry. Resolution order matters: the entry type wins over any name, and
@@ -78,7 +78,7 @@ const FALLBACK: FileIcon = { Icon: File, className: MUTED };
 export function resolveFileIcon(name: string, entryType: RepositoryEntryType): FileIcon {
   if (entryType === 'dir') return DIRECTORY;
   if (entryType === 'symlink') return { Icon: FileSymlink, className: MUTED };
-  if (entryType === 'submodule') return { Icon: Package, className: 'text-primary' };
+  if (entryType === 'submodule') return { Icon: Package, className: 'text-primary-ink' };
 
   const lower = name.toLowerCase();
   const byName = BY_FILENAME[lower];

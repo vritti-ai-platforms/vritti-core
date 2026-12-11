@@ -72,7 +72,7 @@ export const AcceptInvitePage: React.FC = () => {
       <div className="space-y-6">
         <div className="flex justify-center">
           <div className="flex items-center justify-center w-16 h-16 rounded-full bg-success/15">
-            <CheckCircle2 className="h-8 w-8 text-success" />
+            <CheckCircle2 className="h-8 w-8 text-success-ink" />
           </div>
         </div>
         <div className="text-center space-y-1">

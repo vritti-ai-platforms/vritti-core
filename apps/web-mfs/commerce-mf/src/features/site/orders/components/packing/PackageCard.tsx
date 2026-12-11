@@ -123,7 +123,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({ pkg, active, isTarget,
         </Typography>
       </div>
       {isTarget && (
-        <div className="mt-1.5 flex items-center gap-1 text-primary">
+        <div className="mt-1.5 flex items-center gap-1 text-primary-ink">
           <ScanBarcode className="size-3" />
           <Typography variant="caption" intent="primary" className="font-medium">
             Scanning into this package

@@ -32,9 +32,9 @@ export class InventoryItemSiteResponseDto {
   maxStock: number | null;
 
   @ApiProperty({
-    description: "Whether the site buys the item only from its source list, whatever the site's own rule says",
+    description: "Whether the site buys the item only through its sourcing rules, whatever the site's own rule says",
   })
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
 
   @ApiProperty({ description: 'The purchasing group buying the item for the site', format: 'uuid' })
   purchasingGroupId: string;

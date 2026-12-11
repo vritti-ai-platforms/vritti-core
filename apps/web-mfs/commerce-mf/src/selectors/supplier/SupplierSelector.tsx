@@ -40,6 +40,19 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
     > &
       LeSupplierInputs & { mode?: typeof SupplierPickerModeValues.PLAIN })
   | (SelectorProps<
+      LeSupplierSelectFields,
+      TKeys,
+      SupplierSelectSource,
+      typeof ADDITIONAL_KEYS,
+      TClearable,
+      SupplierSelectSort
+    > & {
+      mode: typeof SupplierPickerModeValues.ITEM;
+      // The suppliers that sell this item, in any unit
+      inventoryItemId: string;
+      activeOnly?: boolean;
+    })
+  | (SelectorProps<
       PricedLeSupplierSelectFields,
       TKeys,
       SupplierSelectSource,
@@ -116,7 +129,7 @@ function pricedDefaults(
 }
 
 // A legal entity's supplier picker; form pickers offer only active suppliers. In priced mode each option shows what the
-// supplier charges for the item in the picker's unit at the site
+// supplier charges for the item in the picker's unit at the site; in item mode it offers the suppliers that sell an item
 export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SupplierSelectorProps<TKeys, TClearable>,
 ) {
@@ -154,6 +167,26 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       />
     );
   }
+  if (props.mode === SupplierPickerModeValues.ITEM) {
+    const { mode, inventoryItemId, activeOnly = true, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        LeSupplierSelectFields,
+        SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+        SupplierSelectSource,
+        TClearable,
+        SupplierSelectSort
+      >
+        label="Supplier"
+        placeholder="Select supplier"
+        searchable
+        {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/suppliers"
+        params={{ mode, inventoryItemId, ...(activeOnly ? { activeOnly: true } : {}) }}
+      />
+    );
+  }
   const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
   return (
     <Select<
@@ -169,7 +202,10 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
       optionsEndpoint="commerce-api/select-api/suppliers"
-      params={{ mode: SupplierPickerModeValues.PLAIN, ...leParams({ activeOnly, forPurchaseId, siteId }) }}
+      params={{
+        mode: SupplierPickerModeValues.PLAIN,
+        ...leParams({ activeOnly, forPurchaseId, siteId }),
+      }}
     />
   );
 }

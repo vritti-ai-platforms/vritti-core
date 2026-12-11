@@ -55,7 +55,7 @@ export const RuleSharePie = ({ rules, totalPercent }: RuleSharePieProps) => {
         hideLegend
       />
       <div className="flex flex-col text-sm">
-        <span className={cn('font-semibold', remaining === 0 ? 'text-success' : 'text-warning')}>
+        <span className={cn('font-semibold', remaining === 0 ? 'text-success-ink' : 'text-warning-ink')}>
           {totalPercent}% allocated
         </span>
         {remaining > 0 && <span className="text-muted-foreground text-xs">{remaining}% left</span>}

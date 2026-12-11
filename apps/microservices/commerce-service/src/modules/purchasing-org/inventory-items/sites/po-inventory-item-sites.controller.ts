@@ -1,7 +1,7 @@
 import type { ItemSiteSourcingRowDto } from '@domain/inventory-item-sites/dto/entity/item-site-sourcing-row.dto';
 import { SetItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-item-purchasing-group.dto';
 import { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-site-item-purchasing-group.dto';
-import { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { SetSourcingRulesRequiredDto } from '@domain/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -16,16 +16,16 @@ export class PoInventoryItemSitesController {
 
   constructor(private readonly service: PoInventoryItemSitesService) {}
 
-  // Ties buying the item at one of the purchasing organization's sites to its source list there, or frees it
-  @MessagePattern({ cmd: 'po.inventoryItems.sites.setSupplierItemsRequired' })
-  setSupplierItemsRequired(
-    @Payload() dto: SetSupplierItemsRequiredDto,
+  // Ties buying the item at one of the purchasing organization's sites to its sourcing rules there, or frees it
+  @MessagePattern({ cmd: 'po.inventoryItems.sites.setSourcingRulesRequired' })
+  setSourcingRulesRequired(
+    @Payload() dto: SetSourcingRulesRequiredDto,
     @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<SuccessResponseDto> {
     this.logger.log(
-      `po.inventoryItems.sites.setSupplierItemsRequired — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`,
+      `po.inventoryItems.sites.setSourcingRulesRequired — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`,
     );
-    return this.service.setSupplierItemsRequired(dto, sites);
+    return this.service.setSourcingRulesRequired(dto, sites);
   }
 
   // Sets the purchasing group that buys the item for one of the purchasing organization's sites, or clears it

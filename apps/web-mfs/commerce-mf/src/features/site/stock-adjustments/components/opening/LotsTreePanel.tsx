@@ -59,7 +59,7 @@ const TreeRow = (fmt: Formatters) =>
         <Badge
           variant="secondary"
           className={`ml-auto text-xs rounded-full px-1.5 py-0.5 leading-none ${
-            balanced ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'
+            balanced ? 'bg-success/15 text-success-ink' : 'bg-warning/15 text-warning-ink'
           }`}
         >
           {badgeText}

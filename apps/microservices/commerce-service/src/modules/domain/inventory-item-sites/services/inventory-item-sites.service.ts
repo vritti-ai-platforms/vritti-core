@@ -24,7 +24,7 @@ import type { BulkBlockSiteItemsDto } from '../dto/request/bulk-block-site-items
 import type { BulkSiteItemsDto } from '../dto/request/bulk-site-items.dto';
 import type { CreateSiteItemDto } from '../dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '../dto/request/replenishment.dto';
-import type { SetSupplierItemsRequiredDto } from '../dto/request/set-supplier-items-required.dto';
+import type { SetSourcingRulesRequiredDto } from '../dto/request/set-sourcing-rules-required.dto';
 import type { SiteItemRefDto } from '../dto/request/site-item-ref.dto';
 import {
   InventoryItemSitesDomainRepository,
@@ -54,7 +54,7 @@ export class InventoryItemSitesDomainService {
   private static readonly SOURCING_FIELD_MAP: FieldMap = {
     siteId: { column: inventoryItemSites.siteId, type: 'string' },
     inventoryItemName: { column: inventoryItems.name, type: 'string' },
-    supplierItemsRequired: { column: inventoryItemSites.supplierItemsRequired, type: 'boolean' },
+    sourcingRulesRequired: { column: inventoryItemSites.sourcingRulesRequired, type: 'boolean' },
     purchasingGroupId: { column: inventoryItemSites.purchasingGroupId, type: 'string' },
   };
 
@@ -201,18 +201,18 @@ export class InventoryItemSitesDomainService {
     };
   }
 
-  // Makes the site buy the item only from its source list, or lets the site's own rule decide
-  async setSupplierItemsRequired(dto: SetSupplierItemsRequiredDto): Promise<SuccessResponseDto> {
+  // Makes the site buy the item only through its sourcing rules, or lets the site's own rule decide
+  async setSourcingRulesRequired(dto: SetSourcingRulesRequiredDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findAtSiteOrThrow(dto.inventoryItemId, dto.siteId);
-    await this.repository.update(existing.id, { supplierItemsRequired: dto.required });
+    await this.repository.update(existing.id, { sourcingRulesRequired: dto.required });
     this.logger.log(
-      `Set source list ${dto.required ? 'required' : 'optional'} for item ${dto.inventoryItemId} at site ${existing.siteId}`,
+      `Set sourcing rules ${dto.required ? 'required' : 'optional'} for item ${dto.inventoryItemId} at site ${existing.siteId}`,
     );
     return {
       success: true,
       message: dto.required
-        ? 'The site buys the item only from its source list.'
-        : "The site's own rule decides whether it buys the item only from its source list.",
+        ? 'The site now requires sourcing rules for the item.'
+        : "The site's own rule now decides whether the item needs sourcing rules.",
     };
   }
 

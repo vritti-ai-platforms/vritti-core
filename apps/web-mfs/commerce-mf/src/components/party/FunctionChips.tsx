@@ -15,7 +15,7 @@ export const FunctionChips: React.FC<FunctionChipsProps> = ({ functions, labels 
     <div className="flex flex-wrap items-center justify-center gap-1">
       {functions.map((item) => (
         <Badge key={item.function} variant={'secondary'}>
-          {item.isPrimary && <Star className="size-3 fill-current text-warning" />}
+          {item.isPrimary && <Star className="size-3 fill-current text-warning-ink" />}
           {labels[item.function] ?? item.function}
         </Badge>
       ))}

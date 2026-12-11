@@ -132,7 +132,7 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
           key={action}
           size="sm"
           variant={TONE_VARIANTS[config.tone]}
-          className={config.tone === 'destructive' ? 'text-destructive' : undefined}
+          className={config.tone === 'destructive' ? 'text-destructive-ink' : undefined}
           permission={SITE_ORDERS.edit}
           disabled={isInactive || isPending || (action === stockAction && (pickListQuery.isLoading || isUnverified))}
           onClick={() => run(action, config, labelOf(action, config))}
