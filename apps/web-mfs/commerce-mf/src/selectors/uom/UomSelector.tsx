@@ -56,6 +56,8 @@ export type UomSelectorProps<TKeys extends string = never, TClearable extends bo
       mode: typeof UomPickerModeValues.NEW_SUPPLIER_UNITS;
       inventoryItemId: string;
       supplierId: string;
+      // The supplier item being edited, whose own unit stays listed
+      supplierItemId?: string;
     })
   | (UnitProps<TKeys, TClearable> & {
       mode: typeof UomPickerModeValues.QUOTATION;
@@ -100,7 +102,21 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       />
     );
   }
-  if (props.mode === UomPickerModeValues.SUPPLIER_UNITS || props.mode === UomPickerModeValues.NEW_SUPPLIER_UNITS) {
+  if (props.mode === UomPickerModeValues.NEW_SUPPLIER_UNITS) {
+    const { mode, inventoryItemId, supplierId, supplierItemId, fieldKeys, ...rest } = props;
+    return (
+      <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
+        label="Unit of Measure"
+        placeholder="Select unit"
+        searchable
+        {...selectorProps(UNITS_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/uom"
+        params={{ mode, inventoryItemId, supplierId, ...(supplierItemId && { supplierItemId }) }}
+      />
+    );
+  }
+  if (props.mode === UomPickerModeValues.SUPPLIER_UNITS) {
     const { mode, inventoryItemId, supplierId, fieldKeys, ...rest } = props;
     return (
       <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>

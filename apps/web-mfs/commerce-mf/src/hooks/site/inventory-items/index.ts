@@ -8,6 +8,7 @@ export {
   INVENTORY_ITEM_PRICES_TABLE_KEY,
   INVENTORY_ITEM_QUANTS_KEY,
   INVENTORY_ITEM_SETUP_KEY,
+  INVENTORY_ITEM_SOURCING_RULES_KEY,
   INVENTORY_ITEM_STOCKS_KEY,
   INVENTORY_ITEM_SUPPLIERS_TABLE_KEY,
   INVENTORY_ITEMS_STOCK_TABLE_KEY,
@@ -29,6 +30,13 @@ export {
   useInventoryItemPriceHistoryQuery,
   useInventoryItemPricesTable,
 } from './useInventoryItemPrices';
+export {
+  useAddSourcingRules,
+  useDeleteSourcingRules,
+  useSourcingRulesAddPreview,
+  useSourcingRulesTable,
+  useUpdateSourcingRules,
+} from './useInventoryItemSourcingRules';
 export { useInventoryItemStocks } from './useInventoryItemStocks';
 export { useInventoryItemSuppliersTable } from './useInventoryItemSuppliers';
 export { useInventoryItemsStockTable } from './useInventoryItemsStockTable';

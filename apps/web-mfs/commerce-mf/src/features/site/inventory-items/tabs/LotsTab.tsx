@@ -54,7 +54,7 @@ export const LotsTab: React.FC<LotsTabProps> = ({ inventoryItemId }) => {
         cell: ({ row }) => {
           const status = getLotStatus(row.original.expiryDate);
           const colorClass =
-            status === 'EXPIRED' ? 'text-destructive' : status === 'EXPIRING_SOON' ? 'text-warning' : '';
+            status === 'EXPIRED' ? 'text-destructive-ink' : status === 'EXPIRING_SOON' ? 'text-warning-ink' : '';
           return <DateCell value={row.original.expiryDate} className={`font-mono ${colorClass}`} />;
         },
         enableSorting: true,

@@ -20,7 +20,7 @@ export const CategoryRow: React.FC<TreeRenderItemParams> = ({ item, isOpen }) =>
   const isGroup = node.categoryRole ? node.categoryRole === CategoryRoleValues.GROUP : hasChildren;
 
   const Icon = isGroup ? (isOpen ? FolderOpen : Folder) : Tag;
-  const iconClass = isGroup && isOpen ? 'text-warning' : 'text-muted-foreground';
+  const iconClass = isGroup && isOpen ? 'text-warning-ink' : 'text-muted-foreground';
 
   return (
     <div className="flex items-center gap-1.5 flex-1 min-w-0">

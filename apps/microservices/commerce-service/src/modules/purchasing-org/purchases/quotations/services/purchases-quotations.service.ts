@@ -76,10 +76,18 @@ export class PurchasesQuotationsService {
     );
     const sourcing = await Promise.all(
       orderableSiteIds.map(async (siteId) => {
-        const itemIds = items.filter((item) => item.siteId === siteId).map((item) => item.inventoryItemId);
+        const ofSite = items.filter((item) => item.siteId === siteId);
         const [units, unsourced] = await Promise.all([
-          this.supplierItemsService.findSiteUnits(supplier.id, siteId, itemIds),
-          this.purchasingRulesService.findUnsourcedItemIds(supplier.id, siteId, itemIds),
+          this.supplierItemsService.findSiteUnits(
+            supplier.id,
+            siteId,
+            ofSite.map((item) => item.inventoryItemId),
+          ),
+          this.purchasingRulesService.findUnsourcedItemIds(
+            supplier.id,
+            siteId,
+            ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: item.neededBy })),
+          ),
         ]);
         return { siteId, units, unsourced };
       }),

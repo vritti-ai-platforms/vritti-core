@@ -23,6 +23,7 @@ import {
   PurchaseStatusValues,
   type PurchaseType,
   parties,
+  preferredSupplierIdAt,
   purchaseItemAllocations,
   purchaseItemDocuments,
   purchaseItemProgress,
@@ -37,7 +38,7 @@ import {
   siteOnOrder,
   siteOnOrderByItem,
   siteOnOrderJoin,
-  siteRequiresSupplierItems,
+  siteRequiresSourcingRules,
   stillRequestedQty,
   stockStatusSql,
   supplierQuotationItems,
@@ -73,7 +74,8 @@ export type PurchaseItemTableRow = PurchaseItem & {
   quotingSupplierCount: number;
   suppliers: PurchaseItemSupplierProgress[];
   purchasingBlockedReason: string | null;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   displayUnitRatios: DisplayUnitRatios;
   isCallersGroup: boolean;
 };
@@ -83,7 +85,8 @@ export type PurchaseItemViewRow = PurchaseItemRow & {
   taxClassName: string;
   primaryUomAllowDecimal: boolean;
   purchasingBlockedReason: string | null;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
 
@@ -330,7 +333,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         purchasingBlockedReason: sql<
           string | null
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
-        supplierItemsRequired: this.supplierItemsRequired(),
+        sourcingRulesRequired: this.sourcingRulesRequired(),
+        preferredSupplierId: this.preferredSupplierId(),
         displayUnitRatios: displayUnitRatios(),
         isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
       },
@@ -477,7 +481,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         purchasingBlockedReason: sql<
           string | null
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
-        supplierItemsRequired: this.supplierItemsRequired(),
+        sourcingRulesRequired: this.sourcingRulesRequired(),
+        preferredSupplierId: this.preferredSupplierId(),
         displayUnitRatios: displayUnitRatios(),
       },
       joins: [
@@ -646,9 +651,18 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     };
   }
 
+  // The supplier the item is preferred from at its site on its needed-by date, today when it has none
+  private preferredSupplierId(): SQL<string | null> {
+    return preferredSupplierIdAt(
+      purchaseItems.inventoryItemId,
+      purchaseItems.siteId,
+      sql`coalesce(${purchaseItems.neededBy}, CURRENT_DATE)`,
+    );
+  }
+
   // Whether the item's site's rules tie buying it to the supplier's items: the site's own rule, or its flag on the item
   // (the site item is joined)
-  private supplierItemsRequired(): SQL<boolean> {
-    return sql<boolean>`(coalesce(${inventoryItemSites.supplierItemsRequired}, false) or ${siteRequiresSupplierItems(purchaseItems.siteId)})`;
+  private sourcingRulesRequired(): SQL<boolean> {
+    return sql<boolean>`(coalesce(${inventoryItemSites.sourcingRulesRequired}, false) or ${siteRequiresSourcingRules(purchaseItems.siteId)})`;
   }
 }

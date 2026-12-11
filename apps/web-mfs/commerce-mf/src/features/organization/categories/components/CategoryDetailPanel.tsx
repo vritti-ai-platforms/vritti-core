@@ -147,7 +147,7 @@ const CategoryDetailContent: React.FC<CategoryDetailContentProps> = ({ category,
           <>
             <Badge
               variant={category.isActive ? 'secondary' : 'outline'}
-              className={category.isActive ? 'bg-success/15 text-success' : ''}
+              className={category.isActive ? 'bg-success/15 text-success-ink' : ''}
             >
               {category.isActive ? 'Active' : 'Inactive'}
             </Badge>

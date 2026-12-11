@@ -199,7 +199,7 @@ const LotDetailContent = ({
               cell: ({ row }) => (
                 <span
                   className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs ${
-                    row.original.isBalanced ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'
+                    row.original.isBalanced ? 'bg-success/15 text-success-ink' : 'bg-warning/15 text-warning-ink'
                   }`}
                 >
                   {row.original.lineItemsCount}/{row.original.uomQty}

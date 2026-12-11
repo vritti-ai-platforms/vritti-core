@@ -44,7 +44,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({ partyId }) => {
         header: 'Status',
         cell: ({ row }) =>
           row.original.isAvailable ? (
-            <Badge variant="secondary" className="bg-success/15 text-success">
+            <Badge variant="secondary" className="bg-success/15 text-success-ink">
               Available
             </Badge>
           ) : (

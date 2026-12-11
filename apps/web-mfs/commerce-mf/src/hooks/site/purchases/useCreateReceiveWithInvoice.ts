@@ -32,7 +32,6 @@ export function useCreateReceiveWithInvoice(
         Tables.purchaseOrderItems,
         Tables.purchaseItemAllocations,
         Tables.supplierItems,
-        Tables.supplierSiteItems,
         Tables.supplierItemPrices,
       ]);
       options?.onSuccess?.(...args);

@@ -1,5 +1,4 @@
 import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
-import type { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import type { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import type { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
 import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
@@ -22,6 +21,7 @@ import type { CreatedSupplierResponseDto } from '@commerce/suppliers/dto/respons
 import type { SupplierCountsResponseDto } from '@commerce/suppliers/dto/response/supplier-counts-response.dto';
 import type { SupplierItemResponseDto } from '@commerce/suppliers/dto/response/supplier-item-response.dto';
 import type { SupplierItemTableResponseDto } from '@commerce/suppliers/dto/response/supplier-item-table-response.dto';
+import type { SupplierItemTableRowResponseDto } from '@commerce/suppliers/dto/response/supplier-item-table-row-response.dto';
 import type { SupplierResponseDto } from '@commerce/suppliers/dto/response/supplier-response.dto';
 import type { SupplierTableResponseDto } from '@commerce/suppliers/dto/response/supplier-table-response.dto';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
@@ -277,12 +277,6 @@ export class OrgSuppliersGatewayService {
     return this.nats.send('commerce', 'org.suppliers.findById', { id });
   }
 
-  // Returns a supplier item with its sites and prices
-  findItemById(supplierItemId: string): Promise<SupplierItemResponseDto> {
-    this.logger.log(`org.suppliers.items.findById — id: ${supplierItemId}`);
-    return this.nats.send('commerce', 'org.suppliers.items.findById', { supplierItemId });
-  }
-
   // Returns the organization's suppliers with the caller's stored table state
   async findForTable(userId: string): Promise<SupplierTableResponseDto> {
     this.logger.log('org.suppliers.table');
@@ -336,7 +330,7 @@ export class OrgSuppliersGatewayService {
       userId,
       `commerce-org-supplier-${supplierId}-items`,
     );
-    const { result, count } = await this.nats.send<{ result: SupplierItemResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: SupplierItemTableRowResponseDto[]; count: number }>(
       'commerce',
       'org.suppliers.items.table',
       { supplierId, ...state },
@@ -379,12 +373,6 @@ export class OrgSuppliersGatewayService {
   findOrderContacts(supplierId: string): Promise<CompanyContactResponseDto[]> {
     this.logger.log(`org.suppliers.orderContacts.list — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'org.suppliers.orderContacts.list', { supplierId });
-  }
-
-  // Counts a supplier item's sites and prices
-  findItemCounts(supplierItemId: string): Promise<SupplierItemCountsResponseDto> {
-    this.logger.log(`org.suppliers.items.findCounts — id: ${supplierItemId}`);
-    return this.nats.send('commerce', 'org.suppliers.items.findCounts', { supplierItemId });
   }
 
   // Deletes a supplier nothing references

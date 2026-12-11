@@ -1,6 +1,5 @@
 export {
   ORG_SUPPLIER_COUNTS_KEY,
-  ORG_SUPPLIER_ITEM_KEY,
   ORG_SUPPLIER_ITEMS_TABLE_KEY,
   ORG_SUPPLIER_KEY,
   ORG_SUPPLIER_LE_ENROLLMENTS_TABLE_KEY,
@@ -10,13 +9,7 @@ export {
   ORG_SUPPLIERS_KEY,
   ORG_SUPPLIERS_TABLE_KEY,
 } from './keys';
-export {
-  useSupplier,
-  useSupplierCounts,
-  useSupplierItem,
-  useSupplierItemCounts,
-  useSupplierOrderContacts,
-} from './useSupplier';
+export { useSupplier, useSupplierCounts, useSupplierOrderContacts } from './useSupplier';
 export {
   useAddSupplierItem,
   useBulkSetSupplierItemDefaultLeadTime,

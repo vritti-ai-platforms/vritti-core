@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 
 export class UpdateSupplierItemDto {
   @Trim()
@@ -22,14 +22,15 @@ export class UpdateSupplierItemDto {
 
   @ApiPropertyOptional({
     description:
-      'Whole days from order to delivery, 0 for the same day; every site that does not set its own follows it',
+      'Whole days from order to delivery, 0 for the same day; every site that does not set its own follows it; null when unknown',
     minimum: 0,
     maximum: 365,
-    example: 0,
+    example: 2,
+    nullable: true,
   })
-  @ValidateIf((_, value) => value !== undefined)
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(365)
-  defaultLeadTimeDays?: number;
+  defaultLeadTimeDays?: number | null;
 }

@@ -1,4 +1,5 @@
 import type { SupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment.dto';
+import type { SupplierPoEnrollmentCountsDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment-counts.dto';
 import type { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import type { SupplierPoEnrollmentFieldsDto } from '@domain/supplier-po-enrollments/dto/request/supplier-po-enrollment-fields.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
@@ -45,6 +46,11 @@ export class PoSuppliersService {
   // Returns the suppliers enrolled in the purchasing org
   findForTable(state: TableState): Promise<{ result: SupplierPoEnrollmentDto[]; count: number }> {
     return this.supplierPoEnrollmentsService.findForTable(state);
+  }
+
+  // Counts a supplier's items, prices, sourcing rules and quotations in the purchasing org, one per tab of its page
+  findCounts(supplierId: string): Promise<SupplierPoEnrollmentCountsDto> {
+    return this.supplierPoEnrollmentsService.findCounts(supplierId);
   }
 
   // Removes the supplier from the purchasing org

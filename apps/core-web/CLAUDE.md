@@ -36,11 +36,19 @@ Available semantic colors:
 <div style={{ backgroundColor: 'rgba(22, 163, 74, 0.15)' }} />
 <div className="text-green-600" />  // Tailwind palette colors may not match theme
 
-// CORRECT - Design system tokens
-<div className="text-success" />
-<div className="bg-success/15 text-success" />
-<CheckCircle className="text-success" />
+// CORRECT - Design system tokens: fills take the token, text and icons take its ink tone
+<div className="text-success-ink" />
+<div className="bg-success/15 text-success-ink" />
+<CheckCircle className="text-success-ink" />
+
+// WRONG - the fill colour as text fails contrast
+<div className="bg-warning/15 text-warning" />
 ```
+
+Text and icons in a status or brand colour take its **ink** tone — `text-success-ink`, `text-warning-ink`,
+`text-info-ink`, `text-destructive-ink`, `text-primary-ink`. The plain token (`success`, `warning`, `primary`, …) is the
+**fill**: as text it fails contrast (amber on its own tint is under 2:1), while each ink tone keeps WCAG AA on every
+surface and tint in both themes. Text on a solid fill takes the `-foreground` token.
 
 For opacity variants, use Tailwind's opacity modifier:
 ```typescript
@@ -471,14 +479,14 @@ export const MyIcon: React.FC<{ className?: string }> = ({ className }) => (
 
 ```typescript
 // Success state
-<div className="bg-success/15 text-success rounded-lg p-4">
-  <CheckCircle className="h-5 w-5 text-success" />
+<div className="bg-success/15 text-success-ink rounded-lg p-4">
+  <CheckCircle className="h-5 w-5 text-success-ink" />
   <span>Operation successful</span>
 </div>
 
 // Error state
-<div className="bg-destructive/15 text-destructive rounded-lg p-4">
-  <AlertCircle className="h-5 w-5 text-destructive" />
+<div className="bg-destructive/15 text-destructive-ink rounded-lg p-4">
+  <AlertCircle className="h-5 w-5 text-destructive-ink" />
   <span>An error occurred</span>
 </div>
 ```

@@ -123,7 +123,7 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
               <p className="text-muted-foreground text-xs">
                 {pick ? line.name : line.code}
                 {line.allocatedQuantity < line.quantity && (
-                  <span className="ml-1.5 font-medium text-destructive">
+                  <span className="ml-1.5 font-medium text-destructive-ink">
                     {line.allocatedQuantity} of {line.quantity} in stock
                   </span>
                 )}

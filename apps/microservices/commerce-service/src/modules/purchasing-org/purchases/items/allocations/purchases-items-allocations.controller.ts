@@ -1,4 +1,5 @@
 import { CreatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocation.dto';
+import { CreatePurchaseAllocationsFromPreferredDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-preferred.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -38,6 +39,18 @@ export class PurchasesItemsAllocationsController {
       `po.purchases.items.allocations.createFromQuotation — id: ${dto.id}, quotation: ${dto.supplierQuotationId ?? 'lines'}`,
     );
     return this.service.createFromQuotation(dto, sites);
+  }
+
+  // Allocates purchase items to their sites' preferred suppliers
+  @MessagePattern({ cmd: 'po.purchases.items.allocations.createFromPreferred' })
+  createFromPreferred(
+    @Payload() dto: CreatePurchaseAllocationsFromPreferredDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.purchases.items.allocations.createFromPreferred — id: ${dto.id}, items: ${dto.purchaseItemIds.length}`,
+    );
+    return this.service.createFromPreferred(dto, sites);
   }
 
   // Changes an allocation

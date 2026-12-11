@@ -34,8 +34,9 @@
 /**
  * Workspace selection page — serif display face, dotted canvas, staggered reveal
  */
+/* The serif display face — IBM Plex Serif, self-hosted by quantum-ui behind --font-serif */
 .font-plex-serif {
-  font-family: "IBM Plex Serif", var(--font-serif), serif;
+  font-family: var(--font-serif);
 }
 
 .workspace-canvas {

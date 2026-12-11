@@ -5,6 +5,7 @@ import type {
   PurchaseSupplierSelector,
   ReceivingPermissions,
   UseAddPurchaseAllocation,
+  UseAddPurchaseAllocationsFromPreferred,
   UseAddPurchaseAllocationsFromQuotation,
   UseAddPurchaseItem,
   UseBulkAddPurchaseItems,
@@ -160,6 +161,7 @@ export interface PurchasesBinding {
   useRequestQuotation: UseRequestPurchaseQuotation;
 
   useAddAllocation: UseAddPurchaseAllocation;
+  useAddAllocationsFromPreferred: UseAddPurchaseAllocationsFromPreferred;
   useAddAllocationsFromQuotation: UseAddPurchaseAllocationsFromQuotation;
   useUpdateAllocation: UseUpdatePurchaseAllocation;
   useRemoveAllocation: UseRemovePurchaseAllocation;

@@ -55,7 +55,7 @@ export function useAddSupplierItemPrice(
 ) {
   return useSupplierCommand(
     ({ itemId, data }) => addSupplierItemPrice({ supplierId, itemId, data }),
-    [Tables.supplierItemPrices, Tables.supplierSiteItems],
+    [Tables.supplierItemPrices, Tables.inventoryItemSourcingRules],
     options,
   );
 }

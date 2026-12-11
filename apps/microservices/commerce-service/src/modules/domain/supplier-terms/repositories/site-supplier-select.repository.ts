@@ -4,12 +4,12 @@ import { and, eq, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   blockedForEvery,
-  currentPurchasingOrgId,
+  buyingPurchasingOrgId,
+  hasSourcingRule,
   hasSupplierItem,
-  onSourceList,
+  isPreferredSupplierAt,
   parties,
   paymentTermNames,
-  readPurchasingOrgIds,
   supplierPoEnrollments,
   supplierSoldUoms,
   suppliers,
@@ -19,14 +19,9 @@ export type SiteSupplierSelectFilters = {
   activeOnly?: boolean;
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
-  // The site whose source list decides: suppliers it blocks for every picked item drop out, and with onlySourced only
-  // those on it stay
-  sourceListSiteId?: string;
+  sourcingRuleSiteId?: string;
   onlySourced?: boolean;
 };
-
-// The purchasing org a workspace buys for: a purchasing org's own, else the first a site or LE reads (a site's standard)
-const workspacePurchasingOrgId = () => sql`coalesce(${currentPurchasingOrgId()}, (${readPurchasingOrgIds()})[1])`;
 
 @Injectable()
 export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof suppliers> {
@@ -43,17 +38,28 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     });
   }
 
-  // Supplier options for an item: the plain fields plus the units each supplier sells the item in, and its price today
-  // once the service computes it
+  // Returns supplier options for an item: the preferred supplier first, with the units it sells
   findForPricedSiteSelectOptions(
     page: SelectPageOptions,
     filters: SiteSupplierSelectFilters & { pricedItemId: string },
   ) {
+    const isPreferred = filters.sourcingRuleSiteId
+      ? sql<boolean>`${isPreferredSupplierAt(suppliers.id, filters.sourcingRuleSiteId, filters.pricedItemId)}`
+      : sql<boolean>`false`;
     return this.findForSelect({
       ...this.siteSupplierSelect(page, filters),
+      orderBy: {
+        default: 'preferredFirst',
+        allowed: {
+          preferredFirst: [{ by: isPreferred, direction: 'desc' as const }, parties.displayName],
+          displayName: parties.displayName,
+          code: suppliers.code,
+        },
+      },
       additionals: {
         allowed: {
           ...this.siteSupplierFields(filters),
+          isPreferred,
           soldUomIds: {
             value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
             join: {
@@ -86,7 +92,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
           table: supplierPoEnrollments,
           on: and(
             eq(supplierPoEnrollments.supplierId, suppliers.id),
-            eq(supplierPoEnrollments.purchasingOrganizationId, workspacePurchasingOrgId()),
+            eq(supplierPoEnrollments.purchasingOrganizationId, buyingPurchasingOrgId()),
           ) as SQL,
           type: 'inner' as const,
         },
@@ -116,9 +122,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     };
   }
 
-  // activeOnly keeps the suppliers active in the purchasing org, onlySupplying those set up for any of
-  // supplyingInventoryItemIds; at a source list's site those it blocks for every item drop out, and onlySourced keeps
-  // only those on it
+  // Builds the picker's conditions: active only, supplying the items, and what the site's rules allow
   private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) {
@@ -127,9 +131,9 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);
     const itemIds = filters.supplyingInventoryItemIds ?? [];
-    if (filters.sourceListSiteId && itemIds.length > 0) {
-      conditions.push(not(blockedForEvery(suppliers.id, filters.sourceListSiteId, itemIds)));
-      if (filters.onlySourced) conditions.push(onSourceList(suppliers.id, filters.sourceListSiteId, itemIds));
+    if (filters.sourcingRuleSiteId && itemIds.length > 0) {
+      conditions.push(not(blockedForEvery(suppliers.id, filters.sourcingRuleSiteId, itemIds)));
+      if (filters.onlySourced) conditions.push(hasSourcingRule(suppliers.id, filters.sourcingRuleSiteId, itemIds));
     }
     return conditions;
   }

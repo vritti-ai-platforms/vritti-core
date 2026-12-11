@@ -3,6 +3,7 @@ import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollme
 import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
 import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import {
@@ -30,6 +31,7 @@ import {
   ApiDeletePoSupplier,
   ApiFindForTablePoSuppliers,
   ApiFindPoSupplierById,
+  ApiFindPoSupplierCounts,
   ApiSetPoSupplierActive,
   ApiSetPoSupplierPurchasingBlocked,
   ApiUpdatePoSupplier,
@@ -114,6 +116,15 @@ export class PoSuppliersGatewayController {
   findForTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierPoEnrollmentTableResponseDto> {
     this.logger.log('GET /commerce-api/po/suppliers/table');
     return this.service.findForTable(userId, orgId);
+  }
+
+  // Counts a supplier's items, and its prices, sourcing rules and quotations in the purchasing organization, one per tab
+  @Get(':id/counts')
+  @RequirePermission(PO_SUPPLIERS.view)
+  @ApiFindPoSupplierCounts()
+  findCounts(@Param('id', new ParseUUIDPipe()) supplierId: string): Promise<SupplierPoEnrollmentCountsResponseDto> {
+    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/counts`);
+    return this.service.findCounts(supplierId);
   }
 
   // Removes a supplier from the purchasing organization

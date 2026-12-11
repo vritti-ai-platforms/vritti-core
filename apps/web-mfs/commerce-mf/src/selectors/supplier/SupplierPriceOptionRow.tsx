@@ -1,13 +1,12 @@
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { cn } from '@vritti/quantum-ui/cn';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { SelectedOption, SelectOption, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
-import { Check } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import type React from 'react';
 import type { SupplierSelectFields } from '@/schemas/suppliers';
 
-// In priced mode: whether each supplier supplies the picker's item, its price today in the picker's unit, and the units
-// it sells the item in
-export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,itemPrice,soldUomIds';
+export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,isPreferred,itemPrice,soldUomIds';
 
 // A supplier picker's keys in priced mode: its own and the priced ones
 export type PricedSupplierKeys<TKeys extends string> = `${TKeys},${typeof PRICED_SUPPLIER_ADDITIONAL_KEYS}`;
@@ -28,15 +27,13 @@ export function pricedSupplierParams(pricedItemId: string, pricedUomId: string |
 }
 
 type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps<
-  SelectOption<Pick<SupplierSelectFields, 'suppliesItem' | 'itemPrice'>>
+  SelectOption<Pick<SupplierSelectFields, 'suppliesItem' | 'isPreferred' | 'itemPrice'>>
 > & {
   description: string;
   uomSymbol: string;
 };
 
-// A supplier picked for an item: its name over the picker's usual description, and on the right what it charges today
-// for the item per the picker's unit, whose level that price is and the free-goods scheme it carries — or that it has no
-// price in that unit, or does not supply the item at all
+// Renders a supplier option for an item: its name, a preferred mark, and its price today or why it has none
 export function SupplierPriceOptionRow({
   option,
   selected,
@@ -72,7 +69,15 @@ export function SupplierPriceOptionRow({
       onKeyDown={handleKeyDown}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{option.label || '—'}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate">{option.label || '—'}</span>
+          {option.additionals.isPreferred && (
+            <Badge variant="success" className="shrink-0">
+              <Star className="size-3" />
+              Preferred
+            </Badge>
+          )}
+        </span>
         {description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>}
       </span>
       <span className="shrink-0 text-right">

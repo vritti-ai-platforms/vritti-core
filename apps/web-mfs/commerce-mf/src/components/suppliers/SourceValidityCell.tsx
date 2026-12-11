@@ -6,7 +6,7 @@ interface SourceValidityCellProps {
   validTo: string | null;
 }
 
-// When a source list entry is valid: always, from a day, until a day, or between two
+// When a sourcing rule is valid: always, from a day, until a day, or between two
 export const SourceValidityCell: React.FC<SourceValidityCellProps> = ({ validFrom, validTo }) => {
   const fmt = useFormatters();
   if (!validFrom && !validTo) return <span className="text-muted-foreground">Always</span>;

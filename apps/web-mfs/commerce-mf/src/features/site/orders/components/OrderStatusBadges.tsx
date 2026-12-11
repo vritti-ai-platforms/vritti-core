@@ -20,32 +20,14 @@ export const OrderStatusBadges = ({ order, show = ['status', 'delivery', 'paymen
     <div className="flex flex-wrap items-center gap-1.5">
       {show.includes('status') && (
         <>
-          <Badge variant={status.variant} className={status.className}>
-            {status.label}
-          </Badge>
-          {order.onHold && (
-            <Badge variant="secondary" className="bg-warning/15 text-warning">
-              On hold
-            </Badge>
-          )}
+          <Badge variant={status.variant}>{status.label}</Badge>
+          {order.onHold && <Badge variant="warning">On hold</Badge>}
           {/* Paid after it was cancelled: staff check with the shopper before preparing it */}
-          {order.needsReview && (
-            <Badge variant="secondary" className="bg-warning/15 text-warning">
-              Review
-            </Badge>
-          )}
+          {order.needsReview && <Badge variant="warning">Review</Badge>}
         </>
       )}
-      {show.includes('delivery') && delivery && (
-        <Badge variant={delivery.variant} className={delivery.className}>
-          {delivery.label}
-        </Badge>
-      )}
-      {show.includes('payment') && (
-        <Badge variant={payment.variant} className={payment.className}>
-          {payment.label}
-        </Badge>
-      )}
+      {show.includes('delivery') && delivery && <Badge variant={delivery.variant}>{delivery.label}</Badge>}
+      {show.includes('payment') && <Badge variant={payment.variant}>{payment.label}</Badge>}
     </div>
   );
 };

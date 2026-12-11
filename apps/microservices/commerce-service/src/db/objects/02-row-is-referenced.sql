@@ -1,6 +1,6 @@
 -- Whether any row of another table points at a row, through every single-column foreign key onto its table.
 --
--- Runs as its owner, past row-level security: a purchasing org reads only its own prices, source lists and purchasing
+-- Runs as its owner, past row-level security: a purchasing org reads only its own prices, sourcing rules and purchasing
 -- data, yet the organization's supplier items and MRPs they point at are shared, so a check made under its policies would
 -- miss what other workspaces hold. Only whether a reference exists comes back, never the rows. `ignored` names tables
 -- whose references don't count, such as the records that point at a row in order to remove it later.

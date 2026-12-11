@@ -26,7 +26,7 @@ export const ResetPasswordStep: React.FC<ResetPasswordStepProps> = ({ mutation }
     <div className="space-y-6">
       <div className="flex justify-center">
         <div className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/15">
-          <KeyRound className="h-8 w-8 text-primary" />
+          <KeyRound className="h-8 w-8 text-primary-ink" />
         </div>
       </div>
 

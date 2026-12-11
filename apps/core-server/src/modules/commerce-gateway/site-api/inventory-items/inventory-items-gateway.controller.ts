@@ -17,6 +17,11 @@ import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-site
 import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-stock-response.dto';
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import type { SiteStockTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
+import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
+import { DeleteSourcingRulesDto } from '@commerce/supplier-items/dto/request/delete-sourcing-rules.dto';
+import { UpdateSourcingRulesDto } from '@commerce/supplier-items/dto/request/update-sourcing-rules.dto';
+import type { ItemSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rules-table-response.dto';
+import type { SourcingRulesAddPreviewResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rules-add-preview-response.dto';
 import {
   Body,
   Controller,
@@ -43,10 +48,15 @@ import {
   ApiBulkRemoveFromSite,
   ApiBulkSetPurchasingGroup,
   ApiBulkUnblock,
+  ApiCreateSourcingRules,
+  ApiDeleteSourcingRules,
   ApiFindInventoryItemCounts,
+  ApiFindSourcingRulesTable,
   ApiGetLedgerTable,
   ApiGetLotsTable,
   ApiGetQuantsTable,
+  ApiPreviewSourcingRules,
+  ApiUpdateSourcingRules,
 } from './docs/inventory-items-gateway.docs';
 import { SiteInventoryItemsGatewayService } from './services/inventory-items-gateway.service';
 
@@ -94,6 +104,17 @@ export class SiteInventoryItemsGatewayController {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/locations`);
     return this.service.createItemLocation(id, dto);
   }
+  // Adds the item's sourcing rules at the current site for the given suppliers
+  @Post(':id/sourcing-rules')
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.add)
+  @ApiCreateSourcingRules()
+  createSourcingRules(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AddSourcingRulesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules`);
+    return this.service.createSourcingRules(id, dto);
+  }
 
   // Changes how the current site replenishes an inventory item
   @Patch(':id/setup')
@@ -116,6 +137,17 @@ export class SiteInventoryItemsGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/locations/${locationConfigId}`);
     return this.service.updateItemLocation(locationConfigId, dto);
+  }
+  // Changes the rule or validity of the item's sourcing rules at the current site
+  @Patch(':id/sourcing-rules')
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
+  @ApiUpdateSourcingRules()
+  updateSourcingRules(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateSourcingRulesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/sourcing-rules — ${dto.ids.length} selected`);
+    return this.service.updateSourcingRules(id, dto);
   }
 
   // Stops the current site buying an inventory item, with why
@@ -229,6 +261,17 @@ export class SiteInventoryItemsGatewayController {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/locations/table`);
     return this.service.findItemLocationsForTable(id, userId);
   }
+  // Returns the item's sourcing rules at the current site, each naming its supplier
+  @Get(':id/sourcing-rules/table')
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.view)
+  @ApiFindSourcingRulesTable()
+  findSourcingRulesTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+  ): Promise<ItemSourcingRulesTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/inventory-items/${id}/sourcing-rules/table`);
+    return this.service.findSourcingRulesTable(id, userId);
+  }
 
   // Counts the rows each tab of the item's detail page lists at the current site
   @Get(':id/counts')
@@ -253,6 +296,18 @@ export class SiteInventoryItemsGatewayController {
   getStocks(@Param('id') id: string): Promise<InventoryItemStockResponseDto[]> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/stocks`);
     return this.service.findStocks(id);
+  }
+  // What adding the item's sourcing rules at the current site would do, without adding them
+  @Post(':id/sourcing-rules/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.add)
+  @ApiPreviewSourcingRules()
+  findSourcingRulesAddPreview(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AddSourcingRulesDto,
+  ): Promise<SourcingRulesAddPreviewResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules/preview`);
+    return this.service.findSourcingRulesAddPreview(id, dto);
   }
 
   // Removes an inventory item from the current site; refused while the site holds it or has it on an open purchase or
@@ -282,5 +337,17 @@ export class SiteInventoryItemsGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/locations/${locationConfigId}`);
     return this.service.deleteItemLocation(locationConfigId);
+  }
+
+  // Removes the item's sourcing rules at the current site
+  @Delete(':id/sourcing-rules')
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.delete)
+  @ApiDeleteSourcingRules()
+  deleteSourcingRules(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: DeleteSourcingRulesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/sourcing-rules — ${dto.ids.length} selected`);
+    return this.service.deleteSourcingRules(id, dto);
   }
 }

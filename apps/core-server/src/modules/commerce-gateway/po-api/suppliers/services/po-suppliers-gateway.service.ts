@@ -1,6 +1,7 @@
 import type { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import type { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { UserDomainService } from '@domain/user/services/user.service';
@@ -79,6 +80,12 @@ export class PoSuppliersGatewayService {
       state,
       activeViewId,
     };
+  }
+
+  // Counts a supplier's items, and its prices, sourcing rules and quotations in the purchasing organization
+  findCounts(supplierId: string): Promise<SupplierPoEnrollmentCountsResponseDto> {
+    this.logger.log(`po.suppliers.findCounts — supplierId: ${supplierId}`);
+    return this.nats.send('commerce', 'po.suppliers.findCounts', { supplierId });
   }
 
   // Removes a supplier from the purchasing organization

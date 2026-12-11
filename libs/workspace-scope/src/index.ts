@@ -22,6 +22,7 @@ export {
   workspaceScopePolicies,
 } from './policies';
 export {
+  buyingPurchasingOrgId,
   currentLegalEntityId,
   currentPurchasingOrgId,
   currentSiteId,

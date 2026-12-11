@@ -71,6 +71,11 @@ export class PurchasingPickersService {
     switch (query.mode) {
       case SupplierSelectModeValues.PRICED:
         return this.findPricedSuppliers(query);
+      case SupplierSelectModeValues.ITEM:
+        return this.suppliersService.findForSelect(query, {
+          inventoryItemId: query.inventoryItemId,
+          activeOnly: query.activeOnly,
+        });
       default:
         return this.findPlainSuppliers(query);
     }

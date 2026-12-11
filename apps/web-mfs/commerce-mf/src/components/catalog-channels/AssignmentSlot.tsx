@@ -41,8 +41,8 @@ export const AssignmentSlot: React.FC<AssignmentSlotProps> = ({
       <div className="flex items-center gap-4 border-destructive border-l-[3px] bg-destructive/5 px-6 py-4">
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">{label}</div>
-          <div className="mt-1 font-semibold text-destructive text-lg">No catalog added</div>
-          <div className="mt-0.5 text-destructive text-sm">
+          <div className="mt-1 font-semibold text-destructive-ink text-lg">No catalog added</div>
+          <div className="mt-0.5 text-destructive-ink text-sm">
             Nothing is set at this level or any above it, so this channel has nothing to offer
           </div>
         </div>

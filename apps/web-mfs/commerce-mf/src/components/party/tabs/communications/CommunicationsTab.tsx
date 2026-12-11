@@ -68,7 +68,7 @@ export const CommunicationsTab: React.FC<CommunicationsTabProps> = ({ partyId, b
         header: 'Primary',
         cell: ({ row }) =>
           row.original.isPrimary ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-warning/12 px-2 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/25">
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning/12 px-2 py-0.5 text-xs font-medium text-warning-ink ring-1 ring-inset ring-warning/25">
               <Star className="size-3 fill-current" />
               Primary
             </span>

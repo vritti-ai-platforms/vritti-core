@@ -1,5 +1,4 @@
 import { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
-import { SupplierItemCountsResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-counts-response.dto';
 import { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
 import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
@@ -296,16 +295,6 @@ export function ApiFindOrgSupplierById() {
   );
 }
 
-export function ApiFindOrgSupplierItemById() {
-  return applyDecorators(
-    ApiOperation({ summary: 'Get a supplier item with its sites and prices' }),
-    supplierParam,
-    itemParam,
-    ApiResponse({ status: 200, type: SupplierItemResponseDto }),
-    ApiResponse({ status: 404, description: 'Supplier item not found.' }),
-  );
-}
-
 export function ApiFindOrgSuppliersTable() {
   return applyDecorators(
     ApiOperation({ summary: "List the organization's suppliers", description: 'Server-stored table state.' }),
@@ -384,16 +373,6 @@ export function ApiFindOrgSupplierCounts() {
     supplierParam,
     ApiResponse({ status: 200, type: SupplierCountsResponseDto }),
     notFound,
-  );
-}
-
-export function ApiFindOrgSupplierItemCounts() {
-  return applyDecorators(
-    ApiOperation({ summary: "Count a supplier item's sites and prices", description: 'One count per list tab.' }),
-    supplierParam,
-    itemParam,
-    ApiResponse({ status: 200, type: SupplierItemCountsResponseDto }),
-    ApiResponse({ status: 404, description: 'Supplier item not found.' }),
   );
 }
 

@@ -46,7 +46,8 @@ export class PurchaseItemTableRowDto {
   suppliers: PurchaseItemSupplierProgress[];
   problems: PurchaseItemProblemDto[];
   // Whether the site's rules buy it only from what the legal entity set up as its suppliers' items
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
+  preferredSupplierId: string | null;
   neededBy: string | null;
   notes: string | null;
   releasedAt: string | null;
@@ -73,7 +74,8 @@ export class PurchaseItemTableRowDto {
     dto.quotingSupplierCount = row.quotingSupplierCount;
     dto.suppliers = row.suppliers;
     dto.problems = purchaseItemProblemsOf(row);
-    dto.supplierItemsRequired = row.supplierItemsRequired;
+    dto.sourcingRulesRequired = row.sourcingRulesRequired;
+    dto.preferredSupplierId = row.preferredSupplierId;
     dto.neededBy = row.neededBy;
     dto.notes = row.notes;
     dto.releasedAt = row.releasedAt?.toISOString() ?? null;

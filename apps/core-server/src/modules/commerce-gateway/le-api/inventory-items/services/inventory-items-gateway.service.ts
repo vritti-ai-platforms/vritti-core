@@ -169,7 +169,7 @@ export class LeInventoryItemsGatewayService {
         reorderPoint: stock?.reorderPoint ?? null,
         safetyStock: stock?.safetyStock ?? null,
         maxStock: stock?.maxStock ?? null,
-        supplierItemsRequired: stock?.supplierItemsRequired ?? false,
+        sourcingRulesRequired: stock?.sourcingRulesRequired ?? false,
         onHand: stock?.onHand ?? 0,
         stockValue: stock?.stockValue ?? CurrencyAmountDto.from(0n, leCurrencyCode),
         stockStatus: stock?.stockStatus ?? null,

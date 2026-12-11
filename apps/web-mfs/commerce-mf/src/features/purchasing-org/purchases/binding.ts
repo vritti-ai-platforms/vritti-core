@@ -12,6 +12,7 @@ import {
   PURCHASE_QUOTATIONS_TABLE_KEY,
   PURCHASES_TABLE_KEY,
   useAddPurchaseAllocation,
+  useAddPurchaseAllocationsFromPreferred,
   useAddPurchaseAllocationsFromQuotation,
   useAddPurchaseItem,
   useBulkAddPurchaseItems,
@@ -127,6 +128,7 @@ export const binding: PurchasesBinding = {
   useRequestQuotation: useRequestPurchaseQuotation,
 
   useAddAllocation: useAddPurchaseAllocation,
+  useAddAllocationsFromPreferred: useAddPurchaseAllocationsFromPreferred,
   useAddAllocationsFromQuotation: useAddPurchaseAllocationsFromQuotation,
   useUpdateAllocation: useUpdatePurchaseAllocation,
   useRemoveAllocation: useRemovePurchaseAllocation,

@@ -65,7 +65,7 @@ export const supplierItems = commerceSchema.table(
     // The least the supplier sells of the item per order, in the supplier item's unit
     minOrderQuantity: decimal('min_order_quantity', { precision: 12, scale: 3, mode: 'number' }),
     // Days from order to delivery; every site of the item follows it unless the site overrides it
-    defaultLeadTimeDays: integer('default_lead_time_days').notNull().default(0),
+    defaultLeadTimeDays: integer('default_lead_time_days'),
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uom.id, { onDelete: 'restrict' }),

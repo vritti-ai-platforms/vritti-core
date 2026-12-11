@@ -62,7 +62,7 @@ export const Sidebar = () => {
   if (isLoadingPermissions) {
     return (
       <div className="w-56 flex items-center justify-center border-r border-border">
-        <Spinner className="size-5 text-primary" />
+        <Spinner className="size-5 text-primary-ink" />
       </div>
     );
   }

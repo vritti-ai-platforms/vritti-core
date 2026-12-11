@@ -37,7 +37,7 @@ export const PackageTiles: React.FC<PackageTilesProps> = ({ packages, target, di
             isSealed ? (
               <Lock className="size-3.5" />
             ) : isOn ? (
-              <ScanBarcode className="size-3.5 text-primary" />
+              <ScanBarcode className="size-3.5 text-primary-ink" />
             ) : (
               <Package className="size-3.5" />
             )

@@ -38,7 +38,7 @@ export const SocialProfilesTab: React.FC<SocialProfilesTabProps> = ({ partyId, b
             href={row.original.url}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-sm text-primary-ink hover:underline"
           >
             <span className="max-w-[24rem] truncate">{row.original.url}</span>
             <ExternalLink className="size-3 shrink-0" />

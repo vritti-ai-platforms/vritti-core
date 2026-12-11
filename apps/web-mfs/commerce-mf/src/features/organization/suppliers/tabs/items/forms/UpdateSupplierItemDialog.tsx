@@ -7,14 +7,18 @@ import type React from 'react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useUpdateSupplierItem } from '@/hooks/organization/suppliers';
-import { type SupplierItemData, type UpdateSupplierItemFormData, updateSupplierItemSchema } from '@/schemas/suppliers';
+import {
+  type SupplierItemTableRow,
+  type UpdateSupplierItemFormData,
+  updateSupplierItemSchema,
+} from '@/schemas/suppliers';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { UomSelector } from '@/selectors/uom';
 
 interface UpdateSupplierItemDialogProps {
   supplierId: string;
-  item: SupplierItemData;
+  item: SupplierItemTableRow;
   // The item's prices are per its unit, so the unit is fixed once it is priced
   unitLocked?: boolean;
   onSuccess: () => void;
@@ -34,7 +38,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
       supplierItemCode: item.supplierItemCode ?? '',
       uomId: item.uomId,
       minOrderQuantity: item.minOrderQuantity ?? undefined,
-      defaultLeadTimeDays: item.defaultLeadTimeDays,
+      defaultLeadTimeDays: item.defaultLeadTimeDays ?? undefined,
     },
   });
 
@@ -53,7 +57,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
           supplierItemCode: data.supplierItemCode ? data.supplierItemCode : null,
           uomId: data.uomId,
           minOrderQuantity: data.minOrderQuantity ?? null,
-          defaultLeadTimeDays: data.defaultLeadTimeDays,
+          defaultLeadTimeDays: data.defaultLeadTimeDays ?? null,
         },
       })}
     >
@@ -65,6 +69,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         mode={UomPickerModeValues.NEW_SUPPLIER_UNITS}
         inventoryItemId={item.inventoryItemId}
         supplierId={supplierId}
+        supplierItemId={item.id}
         disabled={unitLocked}
         onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
       />
@@ -80,7 +85,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
       />
       <TextField
         name="defaultLeadTimeDays"
-        label="Default Lead Time (days)"
+        label="Default Lead Time (days, optional)"
         type="number"
         integer
         min={0}

@@ -75,7 +75,7 @@ export const RunViewPage = () => {
               variant="ghost"
               size="icon"
               aria-label={`Delete run #${run.runNumber}`}
-              className="text-destructive hover:text-destructive"
+              className="text-destructive-ink hover:text-destructive-ink"
               permission={ORG_REPOSITORIES.actions.runs.delete}
               disabled={deleteMutation.isPending}
               onClick={handleDelete}

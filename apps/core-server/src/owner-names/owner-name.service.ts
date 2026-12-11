@@ -133,6 +133,25 @@ export class OwnerNameService {
     return names;
   }
 
+  // Names the organization; one that no longer exists is an error
+  async requireOrganizationName(orgId: string): Promise<string> {
+    const names = await this.namesFor('org', [orgId], async () => {
+      const organization = await this.organizationRepository.findById(orgId);
+      return organization ? [organization] : [];
+    });
+    const name = names.get(orgId);
+    if (name === undefined) throw new NotFoundException(`Organization ${orgId} was not found.`);
+    return name;
+  }
+
+  // Names one purchasing organization; one that no longer exists is an error
+  async requirePurchasingOrgName(orgId: string, purchasingOrgId: string): Promise<string> {
+    const names = await this.requirePurchasingOrgNames(orgId, [purchasingOrgId]);
+    const name = names.get(purchasingOrgId);
+    if (name === undefined) throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
+    return name;
+  }
+
   // Names every site of a row by its id fields (e.g. a transfer's from and to sites); a site that no longer exists is an
   // error
   async requireSiteNames(orgId: string, siteIds: string[]): Promise<Map<string, string>> {

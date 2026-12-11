@@ -22,6 +22,7 @@ import {
   type PurchaseOrderEnrollmentSnapshot,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
+import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -168,13 +169,12 @@ export class PurchaseOrderingService {
         group.key.siteId,
         { purchasingOrganizationId: group.purchasingOrganizationId, legalEntityId: site.legalEntityId },
       );
-      const leadTimes = await this.supplierItemsService.findSiteLeadTimes(
+      const terms = await this.supplierItemsService.findTermsAtSite(
         group.key.supplierId,
         group.key.siteId,
         group.allocations.map(({ allocation }) => allocation),
       );
-      const join = () =>
-        this.database.runInTransaction(() => this.joinDraft(group, { ...enrollment, leadTimes }, site));
+      const join = () => this.database.runInTransaction(() => this.joinDraft(group, { ...enrollment, terms }, site));
       joined.push(
         await join().catch((error: unknown) => {
           if (!this.purchaseOrdersRepository.isOpenDraftConflict(error)) throw error;
@@ -524,7 +524,7 @@ export class PurchaseOrderingService {
   // the draft in the site's legal entity and the purchases' purchasing organization when there is none, and returns it
   private async joinDraft(
     group: DraftGroup,
-    enrollment: PurchaseOrderEnrollmentSnapshot & { paymentTermId: string; leadTimes: Map<string, number> },
+    enrollment: PurchaseOrderEnrollmentSnapshot & { paymentTermId: string; terms: Map<string, SupplierItemTerms> },
     site: OrderingSite,
   ): Promise<DraftOrderRef> {
     await this.purchaseOrdersRepository.lockOpenDraft(group.key);
@@ -568,7 +568,7 @@ export class PurchaseOrderingService {
               allocation.neededBy ??
                 this.dateAfter(
                   po.orderDate,
-                  enrollment.leadTimes.get(SupplierItemsDomainService.leadTimeKey(allocation)) ?? 0,
+                  enrollment.terms.get(SupplierItemsDomainService.termsKey(allocation))?.leadTimeDays ?? 0,
                 ),
               po.orderDate,
             ),

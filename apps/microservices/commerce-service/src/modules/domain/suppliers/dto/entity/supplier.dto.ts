@@ -1,7 +1,7 @@
 import {
-  SupplierSiteItemTermsDto,
-  type SupplierSiteItemTermsRow,
-} from '@domain/supplier-items/dto/entity/supplier-site-item-terms.dto';
+  SupplierSourcingRuleTermsDto,
+  type SupplierSourcingRuleTermsRow,
+} from '@domain/supplier-items/dto/entity/supplier-sourcing-rule-terms.dto';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { PartyIdentifierType, PartyType, SupplierItem } from '@/db/schema';
 import type { SupplierDetailRow, SupplierWithParty } from '../../repositories/suppliers.repository';
@@ -16,7 +16,7 @@ export class SupplierItemDto {
   // The least the supplier sells per order, in the item's unit
   minOrderQuantity: number | null;
   // Days from order to delivery, which every site follows unless it sets its own
-  defaultLeadTimeDays: number;
+  defaultLeadTimeDays: number | null;
   siteCount: number;
   // Sites where this supplier is the preferred one for the item
   preferredSiteCount: number;
@@ -41,36 +41,24 @@ export class SupplierItemDto {
   }
 }
 
-export class SupplierItemDetailDto extends SupplierItemDto {
-  supplierId: string;
-  supplierCode: string;
-  // The supplier's default currency, which new prices start in, and every currency a price may be in
-  supplierCurrencyCode: string;
-  supplierCurrencyCodes: string[];
-  // Price history: an item with any can neither be deleted nor change its unit
+// A supplier item in the organization's table: an item with any price can neither be deleted nor change its unit
+export class SupplierItemTableRowDto extends SupplierItemDto {
   priceCount: number;
   pricedPurchasingOrgCount: number;
   canDelete: boolean;
 
-  static fromDetail(
+  static from(
     entity: SupplierItem & {
-      supplierCode: string | null;
-      siteCount?: number | null;
-      preferredSiteCount?: number | null;
-      supplierCurrencyCode: string;
-      supplierCurrencyCodes: string[];
+      inventoryItemName: string;
+      uomSymbol: string;
+      siteCount: number;
+      preferredSiteCount: number;
       priceCount: number;
       pricedPurchasingOrgCount: number;
     },
-    itemName: string | null,
-    uomSymbol: string,
-  ): SupplierItemDetailDto {
-    const dto = new SupplierItemDetailDto();
-    Object.assign(dto, SupplierItemDto.from(entity, itemName, uomSymbol));
-    dto.supplierId = entity.supplierId;
-    dto.supplierCode = entity.supplierCode ?? '';
-    dto.supplierCurrencyCode = entity.supplierCurrencyCode;
-    dto.supplierCurrencyCodes = entity.supplierCurrencyCodes;
+  ): SupplierItemTableRowDto {
+    const dto = new SupplierItemTableRowDto();
+    Object.assign(dto, SupplierItemDto.from(entity, entity.inventoryItemName, entity.uomSymbol));
     dto.priceCount = entity.priceCount;
     dto.pricedPurchasingOrgCount = entity.pricedPurchasingOrgCount;
     dto.canDelete = entity.priceCount === 0;
@@ -89,12 +77,12 @@ export class InventoryItemSupplierDto {
   uomSymbol: string;
   // Sites the supplier item is set up at
   siteCount: number;
-  supplierSiteItemId: string | null;
+  supplierSourcingRuleId: string | null;
   isPreferred: boolean;
   isBlocked: boolean;
   validFrom: string | null;
   validTo: string | null;
-  leadTimeDays: number;
+  leadTimeDays: number | null;
   minOrderQuantity: number | null;
   unitPrice: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
@@ -102,7 +90,7 @@ export class InventoryItemSupplierDto {
   hasScheme: boolean;
 
   static from(
-    entity: SupplierItem & SupplierSiteItemTermsRow & { siteCount: number },
+    entity: SupplierItem & SupplierSourcingRuleTermsRow & { siteCount: number },
     supplierName: string | null,
     supplierCode: string | null,
     uomSymbol: string,
@@ -116,7 +104,7 @@ export class InventoryItemSupplierDto {
     dto.uomId = entity.uomId;
     dto.uomSymbol = uomSymbol;
     dto.siteCount = entity.siteCount;
-    return SupplierSiteItemTermsDto.assign(dto, entity);
+    return SupplierSourcingRuleTermsDto.assign(dto, entity);
   }
 }
 

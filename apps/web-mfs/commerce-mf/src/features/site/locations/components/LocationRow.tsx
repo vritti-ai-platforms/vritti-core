@@ -22,7 +22,7 @@ export const LocationRow: React.FC<TreeRenderItemParams> = ({ item, isOpen }) =>
 
   // Prefer the explicit role icon; fall back to MapPin for backends that don't send the role yet.
   const Icon = node.locationRole ? LOCATION_ROLE_ICON[node.locationRole] : MapPin;
-  const iconClass = isZone && isOpen ? 'text-warning' : 'text-muted-foreground';
+  const iconClass = isZone && isOpen ? 'text-warning-ink' : 'text-muted-foreground';
 
   return (
     <div className="flex items-center gap-1.5 flex-1 min-w-0">

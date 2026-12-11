@@ -6,6 +6,8 @@ import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allo
 import type { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
+import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import type { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
@@ -35,6 +37,14 @@ function setup(
     otherPrimaryQty?: string;
     hasLegalEntityRecord?: boolean;
     otherDesk?: boolean;
+    preferredSupplierId?: string | null;
+    price?: {
+      unitPrice: bigint;
+      currencyCode: string;
+      schemeBuyQty: number | null;
+      schemeFreeQty: number | null;
+    } | null;
+    allocatedToPreferred?: boolean;
   } = {},
 ) {
   const allocationsRepository = {
@@ -58,10 +68,53 @@ function setup(
       supplierQuotationItemId: null,
     }),
     create: jest.fn().mockResolvedValue({ id: 'alloc-1' }),
+    createMany: jest.fn().mockResolvedValue([]),
+    findForItemsAndSuppliers: jest
+      .fn()
+      .mockResolvedValue(options.allocatedToPreferred ? [{ purchaseItemId: 'pi-1', supplierId: 'sup-pref' }] : []),
     update: jest.fn(),
     delete: jest.fn(),
   };
   const assertSourced = jest.fn();
+  const item = {
+    id: 'pi-1',
+    siteId: 'site-3',
+    inventoryItemId: 'item-1',
+    inventoryItemName: 'Paracetamol',
+    primaryUomId: 'uom-tab',
+    primaryUomSymbol: 'tab',
+    primaryQty: 95,
+    allocatedPrimaryQty: '0',
+    neededBy: '2027-02-01',
+    releasedAt: options.releasedAt ?? null,
+    isCallersGroup: !options.otherDesk,
+  };
+  const findPreferredAtSite = jest.fn().mockResolvedValue(
+    new Map(
+      options.preferredSupplierId === null
+        ? []
+        : [
+            [
+              'item-1',
+              {
+                inventoryItemId: 'item-1',
+                supplierId: options.preferredSupplierId ?? 'sup-pref',
+                supplierItemId: 'si-1',
+                uomId: 'uom-strip',
+                validFrom: null,
+                validTo: null,
+              },
+            ],
+          ],
+    ),
+  );
+  const resolvePriceForOrderLine = jest
+    .fn()
+    .mockResolvedValue(
+      options.price === undefined
+        ? { unitPrice: 250n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null }
+        : options.price,
+    );
   const findPurchasingSnapshot = jest.fn().mockResolvedValue({
     enrollmentId: null,
     isActive: true,
@@ -85,17 +138,10 @@ function setup(
       requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
     } as unknown as PurchasesDomainRepository,
     {
-      findOnPurchaseOrThrow: jest.fn().mockResolvedValue({
-        id: 'pi-1',
-        siteId: 'site-3',
-        inventoryItemId: 'item-1',
-        inventoryItemName: 'Paracetamol',
-        primaryUomId: 'uom-tab',
-        primaryUomSymbol: 'tab',
-        primaryQty: 95,
-        releasedAt: options.releasedAt ?? null,
-        isCallersGroup: !options.otherDesk,
-      }),
+      findOnPurchaseOrThrow: jest.fn().mockResolvedValue(item),
+      findManyOnPurchaseOrThrow: jest
+        .fn()
+        .mockResolvedValue([item, { ...item, id: 'pi-2', inventoryItemId: 'item-2' }]),
     } as unknown as PurchaseItemsDomainRepository,
     new PurchaseItemAllocationsDomainService(allocationsRepositoryWithGuards),
     allocationsRepositoryWithGuards,
@@ -105,6 +151,7 @@ function setup(
     {
       findPurchasingSnapshot,
       requireActiveSnapshot: SupplierTermsDomainService.prototype.requireActiveSnapshot,
+      purchasableProblemOf: SupplierTermsDomainService.prototype.purchasableProblemOf,
     } as unknown as SupplierTermsDomainService,
     { assertSourced } as unknown as PurchasingRulesService,
     {} as SupplierQuotationsDomainService,
@@ -114,10 +161,20 @@ function setup(
     } as unknown as UomConversionsDomainService,
     Object.assign(Object.create(InventoryItemSitesDomainRepository.prototype), {
       countAtSite: jest.fn().mockResolvedValue({ requested: 1, carried: 1, blocked: options.itemBlocked ? 1 : 0 }),
+      findBlockedItemIds: jest.fn().mockResolvedValue(options.itemBlocked ? ['item-1'] : []),
     }) as InventoryItemSitesDomainRepository,
     { assertCallersGroup: PurchaseItemsDomainService.prototype.assertCallersGroup } as PurchaseItemsDomainService,
+    { findPreferredAtSite } as unknown as SupplierItemsDomainService,
+    { resolvePriceForOrderLine } as unknown as SupplierItemPricesDomainService,
   );
-  return { service, allocationsRepository, findPurchasingSnapshot, assertSourced };
+  return {
+    service,
+    allocationsRepository,
+    findPurchasingSnapshot,
+    assertSourced,
+    findPreferredAtSite,
+    resolvePriceForOrderLine,
+  };
 }
 
 const sites = [{ siteId: 'site-3', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat' }];
@@ -232,7 +289,7 @@ describe('PurchasesAllocationsService.update', () => {
     expect(assertSourced).toHaveBeenCalledWith(
       'sup-1',
       'site-3',
-      [{ inventoryItemId: 'item-1', uomId: 'uom-box' }],
+      [{ inventoryItemId: 'item-1', uomId: 'uom-box', onDate: '2027-02-01' }],
       'uomId',
     );
     expect(allocationsRepository.update).toHaveBeenCalled();
@@ -251,5 +308,59 @@ describe('PurchasesAllocationsService.update', () => {
     const { service, assertSourced } = setup();
     await service.update({ id: 'pur-1', allocationId: 'alloc-1', primaryQty: 10 }, sites);
     expect(assertSourced).not.toHaveBeenCalled();
+  });
+});
+
+describe('PurchasesAllocationsService.createFromPreferred', () => {
+  const fromPreferred = { id: 'pur-1', purchaseItemIds: ['pi-1', 'pi-2'] };
+
+  it('allocates what each item still needs to its preferred supplier on its needed-by date, at the price there', async () => {
+    const { service, allocationsRepository, findPreferredAtSite, resolvePriceForOrderLine } = setup();
+    const result = await service.createFromPreferred(fromPreferred, sites);
+    expect(findPreferredAtSite).toHaveBeenCalledWith('site-3', [
+      { inventoryItemId: 'item-1', onDate: '2027-02-01' },
+      { inventoryItemId: 'item-2', onDate: '2027-02-01' },
+    ]);
+    expect(resolvePriceForOrderLine).toHaveBeenCalledWith(
+      'si-1',
+      { siteId: 'site-3', purchasingOrgId: 'po-org-1' },
+      '2027-02-01',
+    );
+    expect(allocationsRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        purchaseItemId: 'pi-1',
+        supplierId: 'sup-pref',
+        uomId: 'uom-strip',
+        uomQty: 10,
+        primaryUomQty: 100,
+        unitPrice: 250n,
+      }),
+    ]);
+    expect(result.message).toBe('1 item allocated, 1 skipped.');
+  });
+
+  it('skips an item already allocated to its preferred supplier, refusing when nothing is left', async () => {
+    const { service, allocationsRepository } = setup({ allocatedToPreferred: true });
+    await expect(service.createFromPreferred(fromPreferred, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Nothing to Allocate' }),
+    });
+    expect(allocationsRepository.createMany).not.toHaveBeenCalled();
+  });
+
+  it('skips an item without a price unless the supplier invoice prices it', async () => {
+    await expect(setup({ price: null }).service.createFromPreferred(fromPreferred, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Nothing to Allocate' }),
+    });
+    const direct = setup({ price: null, purchaseType: 'DIRECT_PURCHASE' });
+    await direct.service.createFromPreferred(fromPreferred, sites);
+    expect(direct.allocationsRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }),
+    ]);
+  });
+
+  it('skips an item its site has blocked buying', async () => {
+    await expect(setup({ itemBlocked: true }).service.createFromPreferred(fromPreferred, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Nothing to Allocate' }),
+    });
   });
 });

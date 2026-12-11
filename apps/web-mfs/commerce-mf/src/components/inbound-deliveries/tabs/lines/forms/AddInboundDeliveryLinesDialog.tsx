@@ -127,7 +127,7 @@ export const AddInboundDeliveryLinesDialog: React.FC<AddInboundDeliveryLinesDial
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="text-destructive hover:text-destructive"
+                className="text-destructive-ink hover:text-destructive-ink"
                 aria-label="Remove line"
                 onClick={() => lineFields.remove(index)}
               >

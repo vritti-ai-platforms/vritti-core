@@ -6,6 +6,11 @@ import { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-si
 import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-lot-table-response.dto';
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
 import { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
+import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
+import { DeleteSourcingRulesDto } from '@commerce/supplier-items/dto/request/delete-sourcing-rules.dto';
+import { UpdateSourcingRulesDto } from '@commerce/supplier-items/dto/request/update-sourcing-rules.dto';
+import { ItemSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rules-table-response.dto';
+import { SourcingRulesAddPreviewResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rules-add-preview-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -111,7 +116,7 @@ export function ApiFindInventoryItemCounts() {
     ApiOperation({
       summary: "Count the rows of an inventory item's tabs",
       description:
-        "One count per listing tab of the item's detail page at the site: its stock by location, lots, location setups, suppliers, price rows, movements and quants, each with no table filters applied.",
+        "One count per listing tab of the item's detail page at the site: its stock by location, lots, location setups, suppliers, sourcing rules, price rows, movements and quants, each with no table filters applied.",
     }),
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiResponse({ status: 200, type: SiteInventoryItemCountsResponseDto }),
@@ -134,5 +139,74 @@ export function ApiBulkSetPurchasingGroup() {
       description: 'No items or more than 500, or the purchasing group is inactive or does not exist.',
     }),
     ApiResponse({ status: 409, description: 'The site carries none of the selected items.' }),
+  );
+}
+
+const ITEM_PARAM = ApiParam({ name: 'id', description: 'Inventory item ID' });
+
+export function ApiCreateSourcingRules() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Add the item's sourcing rules at the site",
+      description:
+        "Adds a rule at the current site for each supplier that has none for the item — preferred, allowed or blocked, with an optional validity. Each supplier must sell the item and be enrolled in the site's purchasing organization; a preferred rule takes over the item's preferred rule at the site.",
+    }),
+    ITEM_PARAM,
+    ApiBody({ type: AddSourcingRulesDto }),
+    ApiResponse({ status: 201, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'More than one supplier preferred, a supplier not available, or a validity that ends before it starts.',
+    }),
+  );
+}
+
+export function ApiUpdateSourcingRules() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Change the item's sourcing rules at the site",
+      description:
+        'Sets the rule or validity of the given rules; a field left out is kept. Preferring one takes over the preferred rule at the site.',
+    }),
+    ITEM_PARAM,
+    ApiBody({ type: UpdateSourcingRulesDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: "A rule is not the item's at the site." }),
+  );
+}
+
+export function ApiFindSourcingRulesTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "List the item's sourcing rules at the site",
+      description:
+        "Returns one page of the item's sourcing rules at the current site, each with its supplier, the units the supplier sells the item in, its rule and its validity today, by the user's saved table state.",
+    }),
+    ITEM_PARAM,
+    ApiResponse({ status: 200, type: ItemSourcingRulesTableResponseDto }),
+  );
+}
+
+export function ApiPreviewSourcingRules() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Preview adding the item's sourcing rules at the site",
+      description:
+        'How many rules the add would create, how many suppliers already have one, and which supplier a preferred rule would take over from.',
+    }),
+    ITEM_PARAM,
+    ApiBody({ type: AddSourcingRulesDto }),
+    ApiResponse({ status: 200, type: SourcingRulesAddPreviewResponseDto }),
+  );
+}
+
+export function ApiDeleteSourcingRules() {
+  return applyDecorators(
+    ApiOperation({ summary: "Remove the item's sourcing rules at the site" }),
+    ITEM_PARAM,
+    ApiBody({ type: DeleteSourcingRulesDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: "A rule is not the item's at the site." }),
   );
 }

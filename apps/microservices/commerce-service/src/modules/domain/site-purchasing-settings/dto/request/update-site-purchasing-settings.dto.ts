@@ -7,7 +7,7 @@ export class UpdateSitePurchasingSettingsDto {
   // Buying an item from a supplier needs the supplier's item set up at the site
   @IsOptional()
   @IsBoolean()
-  supplierItemsRequired?: boolean;
+  sourcingRulesRequired?: boolean;
 
   // A sent purchase order sets up the supplier items it orders at the site, with the price it paid
   @IsOptional()

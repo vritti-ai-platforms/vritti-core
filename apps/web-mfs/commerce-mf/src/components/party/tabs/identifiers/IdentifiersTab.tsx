@@ -39,7 +39,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
         header: 'Primary',
         cell: ({ row }) =>
           row.original.isPrimary ? (
-            <Badge variant="secondary" className="bg-success/15 text-success">
+            <Badge variant="secondary" className="bg-success/15 text-success-ink">
               Primary
             </Badge>
           ) : (

@@ -23,9 +23,6 @@ export const SetSupplierItemDefaultLeadTimeDialog: React.FC<SetSupplierItemDefau
 }) => {
   const form = useForm<SetSupplierItemDefaultLeadTimeFormData>({
     resolver: zodResolver(setSupplierItemDefaultLeadTimeSchema),
-    defaultValues: {
-      defaultLeadTimeDays: 0,
-    },
   });
 
   const mutation = useBulkSetSupplierItemDefaultLeadTime(supplierId, { onSuccess });
@@ -35,7 +32,7 @@ export const SetSupplierItemDefaultLeadTimeDialog: React.FC<SetSupplierItemDefau
       form={form}
       mutation={mutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ supplierItemIds, defaultLeadTimeDays: data.defaultLeadTimeDays })}
+      transformSubmit={(data) => ({ supplierItemIds, defaultLeadTimeDays: data.defaultLeadTimeDays ?? null })}
     >
       <TextField
         name="defaultLeadTimeDays"
@@ -45,7 +42,7 @@ export const SetSupplierItemDefaultLeadTimeDialog: React.FC<SetSupplierItemDefau
         min={0}
         max={365}
         placeholder="e.g. 5"
-        description="0 is the same day as the order; applied to every site of these items that does not set its own"
+        description="0 is the same day as the order; applied to every site of these items that does not set its own. Leave blank to clear it."
       />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

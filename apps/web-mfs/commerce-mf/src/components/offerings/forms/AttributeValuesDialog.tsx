@@ -108,7 +108,7 @@ export const AttributeValuesDialog: React.FC<AttributeValuesDialogProps> = ({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="text-destructive-ink hover:bg-destructive/10 hover:text-destructive-ink"
                       onClick={() => valueFields.remove(index)}
                       disabled={inUse || valueFields.fields.length <= 1}
                       disabledTip={inUse ? 'Used by a variant' : undefined}

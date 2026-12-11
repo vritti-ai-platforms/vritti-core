@@ -63,7 +63,7 @@ export const DynamicFeatureRoutes = () => {
   if (isLoadingPermissions) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Spinner className="size-6 text-primary" />
+        <Spinner className="size-6 text-primary-ink" />
       </div>
     );
   }

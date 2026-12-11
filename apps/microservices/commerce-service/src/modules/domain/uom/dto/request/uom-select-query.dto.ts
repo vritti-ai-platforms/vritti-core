@@ -57,6 +57,11 @@ export class NewSupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
 
   @IsUUID('7')
   supplierId: string;
+
+  // The supplier item being edited, whose own unit stays listed
+  @IsOptional()
+  @IsUUID('7')
+  supplierItemId?: string;
 }
 
 export class QuotationUomSelectQueryDto extends SelectOptionsQueryDto {

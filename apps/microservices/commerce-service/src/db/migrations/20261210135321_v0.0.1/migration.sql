@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."supplier_sourcing_rules" ADD CONSTRAINT "supplier_sourcing_rules_state_chk" CHECK (NOT ("is_preferred" AND "is_blocked"));

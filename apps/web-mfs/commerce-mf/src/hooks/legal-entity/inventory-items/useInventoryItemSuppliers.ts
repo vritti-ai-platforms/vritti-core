@@ -18,7 +18,7 @@ export function useAddInventoryItemSupplier(
     ...options,
     mutationFn: (data) => addLeInventoryItemSupplier(inventoryItemId, data),
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.supplierItems, Tables.supplierSiteItems]);
+      invalidateWrites(queryClient, [Tables.supplierItems, Tables.inventoryItemSourcingRules]);
       options?.onSuccess?.(...args);
     },
   });

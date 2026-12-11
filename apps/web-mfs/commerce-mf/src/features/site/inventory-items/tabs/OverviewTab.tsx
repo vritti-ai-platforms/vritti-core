@@ -80,7 +80,7 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
               type="string"
               mono
               value={
-                <span className="text-success">
+                <span className="text-success-ink">
                   {totalAvailable} <span className="text-sm font-normal">{item.uomSymbol}</span>
                 </span>
               }

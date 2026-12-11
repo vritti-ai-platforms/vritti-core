@@ -107,7 +107,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
               disabledTip="Add a new price for another MRP"
             />
           </div>
-          <DatePicker name="validTo" label="Valid To (optional)" minDate={parseISO(price.validFrom)} />
+          <DatePicker name="validTo" label="Valid To (optional)" minDate={parseISO(price.validFrom)} clearable />
         </div>
       </FormSection>
       <FormSection title="Free Goods Scheme" contentClassName="block">

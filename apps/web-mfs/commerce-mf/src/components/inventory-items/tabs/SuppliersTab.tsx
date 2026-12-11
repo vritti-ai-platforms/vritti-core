@@ -49,7 +49,7 @@ const SITE_TERM_COLUMNS: ColumnDef<InventoryItemSupplierData>[] = [
   {
     accessorKey: 'leadTimeDays',
     header: 'Lead Time',
-    cell: ({ row }) => `${row.original.leadTimeDays} d`,
+    cell: ({ row }) => (row.original.leadTimeDays != null ? `${row.original.leadTimeDays} d` : '—'),
   },
   {
     accessorKey: 'isPreferred',

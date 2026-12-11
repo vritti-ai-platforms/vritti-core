@@ -67,6 +67,16 @@ export interface QuotedAllocationTerms {
   schemeFreeQty: number | null;
 }
 
+export interface PreferredAllocation {
+  context: AllocationContext;
+  uomId: string;
+  quantity: AllocationQuantity;
+  currencyCode: string;
+  unitPrice: bigint | null;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+}
+
 export interface PurchaseSupplierSourcedTotal {
   sourcedTotal: CurrencyAmountDto;
   hasUnpricedAllocations: boolean;
@@ -150,6 +160,33 @@ export class PurchaseItemAllocationsDomainService {
       }),
     );
     this.logger.log(`Allocated ${lines.length} quotation lines on ${lines[0]?.context.purchase.purchaseNumber}`);
+  }
+
+  // Allocates purchase items to their preferred suppliers in one insert, each priced unless its invoice prices it
+  async createFromPreferred(lines: PreferredAllocation[]): Promise<void> {
+    for (const line of lines) {
+      this.assertEditable(line.context);
+      this.assertTradesIn(line.context, line.currencyCode);
+      this.assertPriced(line.context, line.unitPrice);
+    }
+    await this.repository.createMany(
+      lines.map(({ context, uomId, quantity, currencyCode, unitPrice, schemeBuyQty, schemeFreeQty }) => {
+        const scheme = this.schemeOf(schemeBuyQty, schemeFreeQty);
+        return {
+          purchaseItemId: context.item.id,
+          supplierId: context.supplierId,
+          uomId,
+          ...quantity,
+          currencyCode,
+          unitPrice,
+          ...scheme,
+          freePrimaryQty: this.freePrimaryQty(quantity, scheme),
+        };
+      }),
+    );
+    this.logger.log(
+      `Allocated ${lines.length} items to preferred suppliers on ${lines[0]?.context.purchase.purchaseNumber}`,
+    );
   }
 
   // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no

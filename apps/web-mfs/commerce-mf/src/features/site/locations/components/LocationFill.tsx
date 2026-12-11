@@ -20,8 +20,8 @@ const BAR_VARIANT: Record<LocationFillStatus, 'default' | 'warning' | 'destructi
 
 const TEXT_CLASS: Record<LocationFillStatus, string> = {
   [LocationFillStatusValues.OK]: 'text-muted-foreground',
-  [LocationFillStatusValues.NEARLY_FULL]: 'text-warning',
-  [LocationFillStatusValues.OVER_CAPACITY]: 'text-destructive',
+  [LocationFillStatusValues.NEARLY_FULL]: 'text-warning-ink',
+  [LocationFillStatusValues.OVER_CAPACITY]: 'text-destructive-ink',
 };
 
 interface LocationFillBarProps {
@@ -98,7 +98,7 @@ export const LocationFillDetails: React.FC<LocationFillDetailsProps> = ({ fill }
         </span>
       </div>
       {fill.unconfiguredItemCount > 0 && (
-        <span className="text-xs text-warning">
+        <span className="text-xs text-warning-ink">
           {pluralize('item', fill.unconfiguredItemCount, true)} without storage figures for this type — not counted
         </span>
       )}

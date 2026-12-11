@@ -119,8 +119,8 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         header: 'Sourcing',
         enableSorting: false,
         cell: ({ row }) =>
-          row.original.supplierItemsRequired ? (
-            <Badge variant="info">Source List Only</Badge>
+          row.original.sourcingRulesRequired ? (
+            <Badge variant="info">Sourcing Rules Required</Badge>
           ) : (
             <span className="text-muted-foreground">Site Rule</span>
           ),

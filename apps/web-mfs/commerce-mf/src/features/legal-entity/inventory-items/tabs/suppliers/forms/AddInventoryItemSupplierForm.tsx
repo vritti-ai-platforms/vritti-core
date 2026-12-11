@@ -28,7 +28,6 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
     resolver: zodResolver(addInventoryItemSupplierSchema),
     defaultValues: {
       supplierItemCode: '',
-      defaultLeadTimeDays: 0,
     },
   });
 
@@ -99,7 +98,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
             integer
             min={0}
             max={365}
-            placeholder="e.g. 5"
+            placeholder="Optional, e.g. 5"
             description="0 is the same day as the order; every purchasing org follows it unless it sets its own"
           />
         </FormSection>

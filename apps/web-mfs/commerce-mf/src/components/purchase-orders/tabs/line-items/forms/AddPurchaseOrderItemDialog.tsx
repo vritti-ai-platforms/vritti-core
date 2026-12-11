@@ -96,12 +96,12 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 
   // A new item starts from the supplier's unit for it, its primary unit's decimals until a unit is picked, and only the
   // supplier's units where the site's rules require supplier items
-  const handleItemSelect = (allowDecimal: boolean, supplierItemsRequired: boolean) => {
+  const handleItemSelect = (allowDecimal: boolean, sourcingRulesRequired: boolean) => {
     form.resetField('uomId');
     form.resetField('mrpId');
     form.resetField('mrp');
     setAllowDecimal(allowDecimal);
-    setSupplierUnitsOnly(supplierItemsRequired);
+    setSupplierUnitsOnly(sourcingRulesRequired);
   };
 
   // Takes the picked unit's decimals and clears the MRP picked for the previous unit
@@ -149,7 +149,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           onOptionSelect={(option) =>
             handleItemSelect(
               option?.additionals.allowDecimal === true,
-              option?.additionals.supplierItemsRequired === true,
+              option?.additionals.sourcingRulesRequired === true,
             )
           }
         />

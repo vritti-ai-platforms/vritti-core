@@ -75,7 +75,7 @@ export const TemplatePreviewDialog = ({ accountId, template, onClose }: Template
         buttons={template.buttons}
       />
       {template.rejectedReason && (
-        <Typography variant="body2" className="text-destructive">
+        <Typography variant="body2" className="text-destructive-ink">
           Rejected: {template.rejectedReason.toLowerCase().replace(/_/g, ' ')}
         </Typography>
       )}

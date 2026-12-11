@@ -95,7 +95,7 @@ export const QuantDetailPage = () => {
                     type="string"
                     mono
                     value={
-                      <span className="text-success">{fmt.quantity(quant.display.availableQuantity).primary}</span>
+                      <span className="text-success-ink">{fmt.quantity(quant.display.availableQuantity).primary}</span>
                     }
                   />
                   <DetailField

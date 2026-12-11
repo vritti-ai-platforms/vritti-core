@@ -69,9 +69,7 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
           return (
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant={status.variant} className={status.className}>
-                  {status.label}
-                </Badge>
+                <Badge variant={status.variant}>{status.label}</Badge>
                 {payment.usedForOrder && <Badge variant="outline">Used for order</Badge>}
                 {!payment.usedForOrder && payment.status === 'SUCCEEDED' && (
                   <Badge variant="outline">Not used — refunding automatically</Badge>
@@ -83,7 +81,7 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
                 </p>
               )}
               {payment.status === 'REFUND_FAILED' && payment.refundFailureMessage && (
-                <p className="mt-1 text-destructive text-xs">{payment.refundFailureMessage}</p>
+                <p className="mt-1 text-destructive-ink text-xs">{payment.refundFailureMessage}</p>
               )}
             </div>
           );

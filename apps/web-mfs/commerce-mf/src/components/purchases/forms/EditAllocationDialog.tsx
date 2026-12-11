@@ -30,7 +30,7 @@ interface EditAllocationDialogProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
   item: Pick<PurchaseItem, 'inventoryItemId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
-    supplierItemsRequired: boolean;
+    sourcingRulesRequired: boolean;
   };
   allocation: PurchaseAllocation;
   onSuccess: () => void;
@@ -55,8 +55,8 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   // Where the site's rules require supplier items, only the units the supplier sells the item in, and the one the
   // allocation is in though it no longer sells it so
   const uomIds = useMemo(
-    () => (item.supplierItemsRequired ? [...allocation.soldUomIds, allocation.uomId] : undefined),
-    [item.supplierItemsRequired, allocation.soldUomIds, allocation.uomId],
+    () => (item.sourcingRulesRequired ? [...allocation.soldUomIds, allocation.uomId] : undefined),
+    [item.sourcingRulesRequired, allocation.soldUomIds, allocation.uomId],
   );
   // The item's units as the quantity field loads them
   const [units, setUnits] = useState<ItemUnits>(NO_ITEM_UNITS);

@@ -43,7 +43,7 @@ export interface InventoryItemSiteData {
   safetyStock: number | null;
   reorderPoint: number | null;
   maxStock: number | null;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;
@@ -61,7 +61,7 @@ export interface SiteItemRowData {
   reorderPoint: number | null;
   safetyStock: number | null;
   maxStock: number | null;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
   onHand: number;
   stockValue: CurrencyValue;
   stockStatus: StockStatus | null;

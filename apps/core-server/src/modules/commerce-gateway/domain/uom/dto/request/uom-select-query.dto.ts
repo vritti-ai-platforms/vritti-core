@@ -72,6 +72,11 @@ export class NewSupplierUnitsUomSelectQueryDto extends SelectOptionsQueryDto {
   @ApiProperty({ description: 'The supplier: lists the units it has no supplier item for the item in yet' })
   @IsUUID('7')
   supplierId: string;
+
+  @ApiPropertyOptional({ description: 'The supplier item being edited, whose own unit stays listed' })
+  @IsOptional()
+  @IsUUID('7')
+  supplierItemId?: string;
 }
 
 export class QuotationUomSelectQueryDto extends SelectOptionsQueryDto {

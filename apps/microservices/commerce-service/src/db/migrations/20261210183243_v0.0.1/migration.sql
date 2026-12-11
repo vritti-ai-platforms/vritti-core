@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."supplier_items" ALTER COLUMN "default_lead_time_days" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_items" ALTER COLUMN "default_lead_time_days" DROP NOT NULL;

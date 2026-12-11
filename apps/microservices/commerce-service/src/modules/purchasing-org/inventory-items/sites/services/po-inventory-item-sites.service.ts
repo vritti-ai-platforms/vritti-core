@@ -1,7 +1,7 @@
 import type { ItemSiteSourcingRowDto } from '@domain/inventory-item-sites/dto/entity/item-site-sourcing-row.dto';
 import type { SetItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-item-purchasing-group.dto';
 import type { SetSiteItemPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/set-site-item-purchasing-group.dto';
-import type { SetSupplierItemsRequiredDto } from '@domain/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import type { SetSourcingRulesRequiredDto } from '@domain/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { Injectable } from '@nestjs/common';
@@ -17,10 +17,10 @@ export class PoInventoryItemSitesService {
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
   ) {}
 
-  // Ties buying the item at one of the purchasing organization's sites to its source list there, or frees it
-  setSupplierItemsRequired(dto: SetSupplierItemsRequiredDto, sites: NatsSiteContext[]): Promise<SuccessResponseDto> {
+  // Ties buying the item at one of the purchasing organization's sites to its sourcing rules there, or frees it
+  setSourcingRulesRequired(dto: SetSourcingRulesRequiredDto, sites: NatsSiteContext[]): Promise<SuccessResponseDto> {
     PoInventoryItemSitesService.assertOwnSite(dto.siteId, sites);
-    return this.siteItemsService.setSupplierItemsRequired(dto);
+    return this.siteItemsService.setSourcingRulesRequired(dto);
   }
 
   // Sets the purchasing group that buys the item for one of the purchasing organization's sites

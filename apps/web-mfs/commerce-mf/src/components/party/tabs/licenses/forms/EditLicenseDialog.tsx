@@ -68,7 +68,7 @@ export const EditLicenseDialog: React.FC<EditLicenseDialogProps> = ({
           <Select name="licenseType" label="Type" placeholder="Select type" options={LICENSE_TYPE_OPTIONS} />
           <TextField name="licenseNumber" label="License Number" placeholder="e.g. DL-20B-123456" />
           <TextField name="region" label="Region" placeholder="e.g. Karnataka" />
-          <DatePicker name="validTo" label="Valid To (optional)" />
+          <DatePicker name="validTo" label="Valid To (optional)" clearable />
           <TextArea name="notes" label="Notes" placeholder="Optional notes" className="col-span-2" />
         </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">

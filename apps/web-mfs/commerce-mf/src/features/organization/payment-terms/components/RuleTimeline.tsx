@@ -54,7 +54,7 @@ export const RuleTimeline = ({ rules, baseline, highlightedId, onHighlight }: Ru
         <div
           key={rule.id}
           style={{ width: position(rule.discountDays ?? 0) }}
-          className="absolute top-10 left-0 flex h-4 items-center justify-end overflow-hidden whitespace-nowrap rounded-t-md border border-success/45 border-b-0 bg-success/15 px-1.5 font-semibold text-xs text-success"
+          className="absolute top-10 left-0 flex h-4 items-center justify-end overflow-hidden whitespace-nowrap rounded-t-md border border-success/45 border-b-0 bg-success/15 px-1.5 font-semibold text-xs text-success-ink"
         >
           {rule.discountPercent}% off · ≤ {rule.discountDays}d
         </div>

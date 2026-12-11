@@ -67,7 +67,7 @@ export class SiteSupplierSelectService {
       activeOnly: query.activeOnly,
       supplyingInventoryItemIds: picker.itemIds,
       onlySupplying: picker.onlySupplying,
-      sourceListSiteId: siteId,
+      sourcingRuleSiteId: siteId,
       onlySourced: picker.onlySourced,
     };
   }

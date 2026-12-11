@@ -159,6 +159,8 @@ export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId,
     resetOnOpen: ['asOf'],
   });
 
+  const siteId = inventoryItemPricesTable.contextValue('site');
+
   return (
     <DataTable
       table={inventoryItemPricesTable}
@@ -179,11 +181,16 @@ export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId,
         <SelectFilter key="isPreferred" name="isPreferred" label="Preferred" options={YES_NO} />,
         <SelectFilter key="hasScheme" name="hasScheme" label="Scheme" options={YES_NO} />,
       ]}
-      emptyStateConfig={{
-        icon: Scale,
-        title: 'No supplier prices',
-        description: 'No supplier has priced this item at the selected site. Pick another site in the Site filter.',
-      }}
+      emptyStateConfig={
+        siteId
+          ? {
+              icon: Scale,
+              title: 'No supplier prices',
+              description:
+                'No supplier has priced this item at the selected site. Pick another site in the Site filter.',
+            }
+          : { icon: Scale, title: 'No sites', description: 'This legal entity has no sites to price the item at.' }
+      }
     />
   );
 };

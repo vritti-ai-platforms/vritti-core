@@ -121,6 +121,7 @@ export interface SiteInventoryItemCounts {
   priceCount: number;
   movementCount: number;
   quantCount: number;
+  sourcingRuleCount: number;
 }
 
 // What creating an inventory item returns
@@ -316,7 +317,7 @@ export interface SiteInventoryItemFields extends InventoryItemUnitFields {
 
 export interface SupplierSiteInventoryItemFields extends SiteInventoryItemFields {
   suppliedBySupplier: boolean;
-  supplierItemsRequired: boolean;
+  sourcingRulesRequired: boolean;
 }
 
 export const InventoryItemPickerModeValues = {

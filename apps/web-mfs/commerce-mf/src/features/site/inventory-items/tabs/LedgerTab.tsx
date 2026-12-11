@@ -56,7 +56,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ inventoryItemId, uomSymbol
         cell: ({ row }) => {
           const q = row.original.quantity;
           return (
-            <span className={`font-mono ${q > 0 ? 'text-success' : q < 0 ? 'text-destructive' : ''}`}>
+            <span className={`font-mono ${q > 0 ? 'text-success-ink' : q < 0 ? 'text-destructive-ink' : ''}`}>
               {q > 0 ? '+' : ''}
               {fmt.quantity(row.original.display.quantity).primary}
             </span>

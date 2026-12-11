@@ -1,5 +1,5 @@
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
-import { SetSupplierItemsRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-supplier-items-required.dto';
+import { SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
@@ -10,6 +10,7 @@ import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-p
 import { ClosePurchaseDto } from '@commerce/purchases/dto/request/close-purchase.dto';
 import { CreatePurchaseDto } from '@commerce/purchases/dto/request/create-purchase.dto';
 import { CreatePurchaseAllocationDto } from '@commerce/purchases/dto/request/create-purchase-allocation.dto';
+import { CreatePurchaseAllocationsFromPreferredDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-preferred.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@commerce/purchases/dto/request/create-purchase-allocations-from-quotation.dto';
 import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-purchase-item.dto';
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
@@ -86,6 +87,7 @@ import {
   ApiClose,
   ApiCreate,
   ApiCreateAllocation,
+  ApiCreateAllocationsFromPreferred,
   ApiCreateAllocationsFromQuotation,
   ApiCreateItem,
   ApiDelete,
@@ -122,7 +124,7 @@ import {
   ApiRequestQuotation,
   ApiSetItemPurchasingGroup,
   ApiSetItemPurchasingGroupOnAllSites,
-  ApiSetItemSupplierItemsRequired,
+  ApiSetItemSourcingRulesRequired,
   ApiUnreleaseItems,
   ApiUpdateAllocation,
   ApiUpdateItem,
@@ -212,6 +214,21 @@ export class PoPurchasesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/allocations/from-quotation`);
     return this.service.createAllocationsFromQuotation(id, dto);
+  }
+
+  // Allocates items to their sites' preferred suppliers
+  @Post(':id/allocations/preferred')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateAllocationsFromPreferred()
+  createAllocationsFromPreferred(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CreatePurchaseAllocationsFromPreferredDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `POST /commerce-api/po/purchases/${id}/allocations/preferred — ${dto.purchaseItemIds.length} selected`,
+    );
+    return this.service.createAllocationsFromPreferred(id, dto);
   }
 
   // Changes an item of a purchase
@@ -368,16 +385,16 @@ export class PoPurchasesGatewayController {
     return this.service.updateSettings(siteId, dto);
   }
 
-  // Ties buying an item at one of the purchasing organization's sites to its source list there, or frees it
-  @Patch('settings/items/:id/sites/:siteId/supplier-items-required')
+  // Ties buying an item at one of the purchasing organization's sites to its sourcing rules there, or frees it
+  @Patch('settings/items/:id/sites/:siteId/sourcing-rules-required')
   @RequirePermission(PO_PURCHASES.settings.edit)
-  @ApiSetItemSupplierItemsRequired()
-  setItemSupplierItemsRequired(
+  @ApiSetItemSourcingRulesRequired()
+  setItemSourcingRulesRequired(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
-    @Body() dto: SetSupplierItemsRequiredDto,
+    @Body() dto: SetSourcingRulesRequiredDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/po/purchases/settings/items/${id}/sites/${siteId}/supplier-items-required`);
-    return this.service.setItemSupplierItemsRequired(id, siteId, dto);
+    this.logger.log(`PATCH /commerce-api/po/purchases/settings/items/${id}/sites/${siteId}/sourcing-rules-required`);
+    return this.service.setItemSourcingRulesRequired(id, siteId, dto);
   }
 
   // Sets the purchasing group that buys an item for one of the purchasing organization's sites

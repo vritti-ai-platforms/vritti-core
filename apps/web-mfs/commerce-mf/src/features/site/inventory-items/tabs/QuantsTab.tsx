@@ -93,7 +93,7 @@ export const QuantsTab: React.FC<QuantsTabProps> = ({ inventoryItemId }) => {
           if (!expiryDate) return <span className="text-muted-foreground">—</span>;
           const status = getQuantStatus(expiryDate);
           const colorClass =
-            status === 'EXPIRED' ? 'text-destructive' : status === 'EXPIRING_SOON' ? 'text-warning' : '';
+            status === 'EXPIRED' ? 'text-destructive-ink' : status === 'EXPIRING_SOON' ? 'text-warning-ink' : '';
           return <DateCell value={expiryDate} className={`font-mono ${colorClass}`} />;
         },
       },

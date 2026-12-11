@@ -100,11 +100,17 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     ]);
   }
 
-  // Returns an item's unit options the supplier has no supplier item in yet
-  findForNewSupplierUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string, supplierId: string) {
+  // Returns an item's unit options the supplier has no supplier item in yet, keeping the unit of the supplier item being
+  // edited
+  findForNewSupplierUnitSelectOptions(
+    page: SelectPageOptions,
+    inventoryItemId: string,
+    supplierId: string,
+    supplierItemId?: string,
+  ) {
     return this.findForPlainUnits(page, [
       this.allowedForItemCondition(inventoryItemId),
-      notInArray(uom.id, this.supplierItemUnits(inventoryItemId, supplierId)),
+      notInArray(uom.id, this.supplierItemUnits(inventoryItemId, supplierId, supplierItemId)),
     ]);
   }
 
@@ -334,12 +340,18 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return conditions;
   }
 
-  // Selects the units a supplier has supplier items for an item in
-  private supplierItemUnits(inventoryItemId: string, supplierId: string) {
+  // Selects the units a supplier has supplier items for an item in, but for the one supplier item given
+  private supplierItemUnits(inventoryItemId: string, supplierId: string, exceptSupplierItemId?: string) {
     return this.db
       .select({ uomId: supplierItems.uomId })
       .from(supplierItems)
-      .where(and(eq(supplierItems.supplierId, supplierId), eq(supplierItems.inventoryItemId, inventoryItemId)));
+      .where(
+        and(
+          eq(supplierItems.supplierId, supplierId),
+          eq(supplierItems.inventoryItemId, inventoryItemId),
+          exceptSupplierItemId ? ne(supplierItems.id, exceptSupplierItemId) : undefined,
+        ),
+      );
   }
 
   // Builds the condition keeping the units an item can use

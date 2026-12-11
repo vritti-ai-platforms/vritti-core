@@ -35,6 +35,14 @@ export const INCOTERM_OPTIONS: { value: Incoterm; label: string }[] = [
   { value: IncotermValues.CIF, label: 'CIF — Cost, Insurance and Freight' },
 ];
 
+// How many rows each tab of a supplier's page in the purchasing organization lists
+export interface SupplierPoEnrollmentCounts {
+  itemCount: number;
+  priceCount: number;
+  sourcingRuleCount: number;
+  quotationCount: number;
+}
+
 export interface SupplierPoEnrollment {
   id: string;
   supplierId: string;

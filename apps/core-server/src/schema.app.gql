@@ -372,7 +372,7 @@ type InventoryItemSupplier {
   uomId: ID!
   uomSymbol: String!
   minOrderQuantity: Float
-  leadTimeDays: Int!
+  leadTimeDays: Int
   isPreferred: Boolean!
 }
 

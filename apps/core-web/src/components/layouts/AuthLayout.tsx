@@ -22,7 +22,7 @@ export const AuthLayout: React.FC = () => {
         <Card className="w-full max-w-md border-border shadow-lg">
           <CardContent className="flex flex-col items-center py-16 text-center">
             <div className="flex items-center justify-center size-16 rounded-full bg-destructive/15 mb-4">
-              <Building2 className="size-8 text-destructive" />
+              <Building2 className="size-8 text-destructive-ink" />
             </div>
             <h1 className="text-lg font-semibold">Organization Not Found</h1>
             <p className="text-sm text-muted-foreground mt-2">
@@ -49,7 +49,7 @@ export const AuthLayout: React.FC = () => {
                 <img src={orgLogo} alt={org.name} className="h-20 w-auto object-contain mb-2" />
               ) : (
                 <div className="flex items-center justify-center size-16 rounded-2xl bg-primary/10 mb-2">
-                  <Building2 className="size-8 text-primary" />
+                  <Building2 className="size-8 text-primary-ink" />
                 </div>
               )}
               <h1 className="text-lg font-semibold">{org.name}</h1>

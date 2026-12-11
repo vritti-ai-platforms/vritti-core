@@ -16,7 +16,7 @@ export const sitePurchasingSettings = commerceSchema.table(
     organizationId: organizationIdColumn(),
     ...siteDocumentColumns(),
     purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
-    supplierItemsRequired: boolean('supplier_items_required').notNull().default(false),
+    sourcingRulesRequired: boolean('sourcing_rules_required').notNull().default(false),
     updateSupplierItemsFromOrders: boolean('update_supplier_items_from_orders').notNull().default(false),
     quarantineLocationId: uuid('quarantine_location_id').references(() => locations.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -35,11 +35,11 @@ export type SitePurchasingSettings = typeof sitePurchasingSettings.$inferSelect;
 export type NewSitePurchasingSettings = typeof sitePurchasingSettings.$inferInsert;
 
 // Whether the site buys every item only from what its purchasing organization set up as its suppliers' items
-export function siteRequiresSupplierItems(siteId: AnyPgColumn | string): SQL {
+export function siteRequiresSourcingRules(siteId: AnyPgColumn | string): SQL {
   return exists(
     new QueryBuilder()
       .select({ one: sql`1` })
       .from(sitePurchasingSettings)
-      .where(and(eq(sitePurchasingSettings.siteId, siteId), eq(sitePurchasingSettings.supplierItemsRequired, true))),
+      .where(and(eq(sitePurchasingSettings.siteId, siteId), eq(sitePurchasingSettings.sourcingRulesRequired, true))),
   );
 }

@@ -3,6 +3,7 @@ import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollme
 import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
 import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
+import { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
@@ -86,6 +87,19 @@ export function ApiFindForTablePoSuppliers() {
         "Returns a page of the purchasing organization's suppliers with their terms, using the user's saved table state.",
     }),
     ApiResponse({ status: 200, type: SupplierPoEnrollmentTableResponseDto }),
+  );
+}
+
+export function ApiFindPoSupplierCounts() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Count a supplier's rows in the purchasing organization, one per tab",
+      description:
+        'How many items the supplier has, and its prices, sourcing rules and quotations in the purchasing organization.',
+    }),
+    supplierParam,
+    ApiResponse({ status: 200, type: SupplierPoEnrollmentCountsResponseDto }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
   );
 }
 

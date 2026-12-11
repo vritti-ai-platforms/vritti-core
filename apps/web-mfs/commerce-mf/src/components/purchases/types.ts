@@ -10,6 +10,7 @@ import type {
 } from '@/schemas/direct-receipts';
 import type {
   AddPurchaseAllocationPayload,
+  AddPurchaseAllocationsFromPreferredPayload,
   AddPurchaseAllocationsFromQuotationPayload,
   AddPurchaseItemPayload,
   BulkAddPurchaseItemsPayload,
@@ -165,6 +166,10 @@ export type UseRequestPurchaseQuotation = Mutation<
 >;
 
 export type UseAddPurchaseAllocation = Mutation<CreateResponse<CreatedPurchaseRecord>, AddPurchaseAllocationPayload>;
+export type UseAddPurchaseAllocationsFromPreferred = Mutation<
+  SuccessResponse,
+  AddPurchaseAllocationsFromPreferredPayload
+>;
 export type UseAddPurchaseAllocationsFromQuotation = Mutation<
   SuccessResponse,
   AddPurchaseAllocationsFromQuotationPayload

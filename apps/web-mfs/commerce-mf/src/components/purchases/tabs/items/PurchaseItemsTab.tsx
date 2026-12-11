@@ -19,7 +19,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { Eye, ListPlus, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
+import { Eye, ListPlus, Pencil, Plus, Send, Star, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -77,6 +77,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const removeMutation = binding.useRemoveItem();
   const bulkRemoveMutation = binding.useBulkRemoveItems();
   const unreleaseMutation = binding.useUnreleaseItems();
+  const preferredMutation = binding.useAddAllocationsFromPreferred();
   const confirm = useConfirm();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const availableActions = actions.availableActions;
@@ -353,6 +354,12 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
             ? (otherGroupTip ??
               ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated'))
             : releaseBlocker;
+          const preferredTip = !canAllocate
+            ? closedTip
+            : purchase.quotationsRequired
+              ? 'This purchase allocates from quotations.'
+              : (otherGroupTip ??
+                ineligibleTip(selection.rows, (item) => item.releasedAt === null, 'are released already'));
           const unreleaseTip = isOpen
             ? (otherGroupTip ?? ineligibleTip(selection.rows, (item) => item.releasedAt !== null, 'are not released'))
             : closedTip;
@@ -407,6 +414,23 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 }}
               >
                 Unrelease
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={permissions.edit}
+                startAdornment={<Star className="size-4" />}
+                isLoading={preferredMutation.isPending}
+                disabled={preferredTip !== undefined}
+                disabledTip={preferredTip}
+                onClick={() =>
+                  preferredMutation.mutate(
+                    { id: purchase.id, purchaseItemIds: selection.ids },
+                    { onSuccess: () => selection.clear() },
+                  )
+                }
+              >
+                Allocate to Preferred
               </Button>
               <Button
                 size="sm"

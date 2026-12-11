@@ -106,7 +106,7 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
             {BigInt(order.discountAmount) > 0n && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Discount</span>
-                <span className="font-mono text-success">
+                <span className="font-mono text-success-ink">
                   -<OrderAmount minor={order.discountAmount} currencyCode={order.currencyCode} />
                 </span>
               </div>

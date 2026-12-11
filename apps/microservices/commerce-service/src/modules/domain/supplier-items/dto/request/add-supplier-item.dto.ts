@@ -24,9 +24,10 @@ export class AddSupplierItemDto {
   @Min(0)
   minOrderQuantity?: number;
 
-  // Days from order to delivery; every purchasing org without its own follows it
+  // Days from order to delivery; every purchasing org without its own follows it; none when unknown
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(365)
-  defaultLeadTimeDays: number;
+  defaultLeadTimeDays?: number | null;
 }

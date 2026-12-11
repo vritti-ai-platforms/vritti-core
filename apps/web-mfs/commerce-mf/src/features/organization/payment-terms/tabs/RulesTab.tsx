@@ -205,7 +205,7 @@ const InvoicePreviewCard = ({ paymentTerm }: RulesTabProps) => {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {errorMessage && <p className="text-destructive text-sm">{errorMessage}</p>}
+        {errorMessage && <p className="text-destructive-ink text-sm">{errorMessage}</p>}
         {!schedule ? (
           !error && (
             <div className="flex flex-col gap-2">
@@ -241,7 +241,9 @@ const InvoicePreviewCard = ({ paymentTerm }: RulesTabProps) => {
                       <>
                         Pay {money(instalment.discount.payable).primary} by{' '}
                         <span className="font-medium">{date(instalment.discount.payBy)}</span>
-                        <div className="text-success text-xs">Saves {money(instalment.discount.amount).primary}</div>
+                        <div className="text-success-ink text-xs">
+                          Saves {money(instalment.discount.amount).primary}
+                        </div>
                       </>
                     ) : (
                       <span className="text-muted-foreground">—</span>
@@ -266,7 +268,7 @@ const InvoicePreviewCard = ({ paymentTerm }: RulesTabProps) => {
                 <td className="px-3 py-2.5">Total</td>
                 <td />
                 <td className="px-3 py-2.5 text-right tabular-nums">{money(schedule.allocated).primary}</td>
-                <td className="px-3 py-2.5 text-success">
+                <td className="px-3 py-2.5 text-success-ink">
                   {Number(schedule.maxSavings.value) > 0 &&
                     `Up to ${money(schedule.maxSavings).primary} saved paying early`}
                 </td>

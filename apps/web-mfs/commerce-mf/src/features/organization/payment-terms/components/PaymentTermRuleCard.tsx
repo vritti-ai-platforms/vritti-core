@@ -108,7 +108,7 @@ export const PaymentTermRuleCard = ({
         {rule.percent}%<span className="ml-1 font-normal text-muted-foreground text-sm">of invoice</span>
       </p>
       {rule.discountPercent != null ? (
-        <p className="flex items-center gap-1.5 font-medium text-sm text-success">
+        <p className="flex items-center gap-1.5 font-medium text-sm text-success-ink">
           <Tag className="size-4" />
           {rule.discountPercent}% off if paid within {rule.discountDays} days
         </p>

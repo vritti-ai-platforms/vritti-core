@@ -88,7 +88,7 @@ export const PosTerminalsTab = () => {
         cell: ({ row }) => (
           <Badge
             variant={row.original.isActive ? 'secondary' : 'outline'}
-            className={row.original.isActive ? 'bg-success/15 text-success' : ''}
+            className={row.original.isActive ? 'bg-success/15 text-success-ink' : ''}
           >
             {row.original.isActive ? 'Active' : 'Inactive'}
           </Badge>

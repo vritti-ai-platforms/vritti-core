@@ -16,17 +16,20 @@ import {
   useSetSupplierPoEnrollmentActive,
   useSetSupplierPoEnrollmentBlocked,
   useSupplierPoEnrollment,
+  useSupplierPoEnrollmentCounts,
 } from '@/hooks/purchasing-org/suppliers';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
+import { ItemsTab } from './tabs/items/ItemsTab';
 import { PriceHistoryTab } from './tabs/prices/PriceHistoryTab';
 import { PricesTab } from './tabs/prices/PricesTab';
 import { SupplierQuotationsTab } from './tabs/quotations/SupplierQuotationsTab';
-import { SourceListTab } from './tabs/source-list/SourceListTab';
+import { SourcingRulesTab } from './tabs/sourcing-rules/SourcingRulesTab';
 
 export const SupplierDetailPage = () => {
   const { id } = useSlugParams('supplierSlug');
   const navigate = useNavigate();
   const { data: terms } = useSupplierPoEnrollment(id);
+  const { data: counts, isLoading: countsLoading } = useSupplierPoEnrollmentCounts(id);
   const editDialog = useDialog();
   const setActiveMutation = useSetSupplierPoEnrollmentActive();
   const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
@@ -99,9 +102,19 @@ export const SupplierDetailPage = () => {
             ),
           },
           {
+            value: 'items',
+            label: 'Items',
+            permission: PO_SUPPLIERS.items.view,
+            count: counts?.itemCount,
+            countLoading: countsLoading,
+            content: <ItemsTab supplierId={id} />,
+          },
+          {
             value: 'prices',
             label: 'Prices',
             permission: PO_SUPPLIERS.prices.view,
+            count: counts?.priceCount,
+            countLoading: countsLoading,
             content: (
               <PricesTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
             ),
@@ -113,15 +126,19 @@ export const SupplierDetailPage = () => {
             content: <PriceHistoryTab supplierId={id} currencyCode={terms.currencyCode} />,
           },
           {
-            value: 'source-list',
-            label: 'Source List',
-            permission: PO_SUPPLIERS.siteItems.view,
-            content: <SourceListTab supplierId={id} />,
+            value: 'sourcing-rules',
+            label: 'Sourcing Rules',
+            permission: PO_SUPPLIERS.sourcingRules.view,
+            count: counts?.sourcingRuleCount,
+            countLoading: countsLoading,
+            content: <SourcingRulesTab supplierId={id} />,
           },
           {
             value: 'quotations',
             label: 'Quotations',
             permission: PO_SUPPLIERS.quotations.view,
+            count: counts?.quotationCount,
+            countLoading: countsLoading,
             content: <SupplierQuotationsTab supplierId={id} />,
           },
         ]}

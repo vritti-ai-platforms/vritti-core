@@ -31,7 +31,7 @@ const FREE_STOCK_KEYS = `${UNIT_KEYS},freeStock` as const;
 const SITE_KEYS =
   `${UNIT_KEYS},onHand,siteItemStatus,blockedReason,replenishment,safetyStock,reorderPoint,maxStock,stockStatus,stockValueMinor,stockValue,locations,onPoPrimaryQty,requestedPrimaryQty,displayUnitRatios,display` as const;
 
-const SUPPLIER_SITE_KEYS = `${SITE_KEYS},suppliedBySupplier,supplierItemsRequired` as const;
+const SUPPLIER_SITE_KEYS = `${SITE_KEYS},suppliedBySupplier,sourcingRulesRequired` as const;
 
 const FIELD_KEYS = { valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' } as const;
 

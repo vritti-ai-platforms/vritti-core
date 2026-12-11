@@ -38,7 +38,7 @@ export const OrderItems = ({ order, actions }: OrderItemsProps) => {
         header: 'In Stock',
         cell: ({ row }) =>
           row.original.allocatedQuantity < row.original.quantity ? (
-            <span className="font-medium text-destructive">
+            <span className="font-medium text-destructive-ink">
               {row.original.allocatedQuantity} of {row.original.quantity}
             </span>
           ) : (
