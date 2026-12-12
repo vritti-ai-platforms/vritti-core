@@ -41,6 +41,29 @@ export interface LogisticsProviderTransport {
     mode: ProviderAccountMode,
     parcel: ProviderEstimateInput,
   ): Promise<ProviderEstimate>;
+  // Reads where each parcel stands from the provider's tracking API
+  trackShipment(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderTracking[]>;
+  // Fetches the printable label of each parcel
+  fetchLabels(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderLabel[]>;
+}
+
+export interface ProviderTracking {
+  awbNumber: string;
+  updates: ProviderShipmentUpdate[];
+  expectedDeliveryAt: Date | null;
+}
+
+export interface ProviderLabel {
+  awbNumber: string;
+  url: string;
 }
 
 // The parcel a provider is asked to price
@@ -87,6 +110,22 @@ export interface ProviderBookingInput {
   pickupTime: string | null;
   // A contact email for the pickup place, for a provider that needs one to register it
   pickupEmail: string | null;
+  packages: ProviderBookingPackage[];
+}
+
+export interface ProviderBookingPackage {
+  packageId: string;
+  sequence: number;
+  weightGrams: number;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  chargedWeightGrams: number;
+}
+
+export interface ProviderBookedPackage {
+  packageId: string;
+  awbNumber: string;
 }
 
 // What a provider answers for a parcel it accepted
@@ -101,6 +140,7 @@ export interface ProviderBooking {
   // What staff should know about the booking beyond its number, such as the pickup the provider agreed to; null when
   // there is nothing to add
   remarks: string | null;
+  packages: ProviderBookedPackage[];
 }
 
 // One status a provider reported for a shipment, in a shape every provider's webhook and tracking read is turned into
@@ -117,6 +157,7 @@ export interface ProviderShipmentUpdate {
   location: string | null;
   // When it happened at the provider; null when the update does not say, and the time it reached us stands in
   occurredAt: Date | null;
+  coversShipment: boolean;
   // The part of the delivery this update was read from
   raw: unknown;
 }

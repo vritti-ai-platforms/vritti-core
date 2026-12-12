@@ -95,8 +95,8 @@ export function packageTypeName(pkg: OrderPackage): string {
 
 // A package's size as "30 × 25 × 20 cm"; null until all three are known
 export function packageSizeText(fmt: Formatters, pkg: OrderPackage): string | null {
-  if (pkg.length === null || pkg.width === null || pkg.height === null) return null;
-  return `${fmt.number(pkg.length).primary} × ${fmt.number(pkg.width).primary} × ${fmt.number(pkg.height).primary} cm`;
+  const size = sizeText(fmt, pkg.length, pkg.width, pkg.height);
+  return size === null ? null : `${size} cm`;
 }
 
 // A weight in grams read in kg
@@ -104,9 +104,22 @@ export function kgText(fmt: Formatters, grams: number): string {
   return `${fmt.number(new Decimal(grams).div(1000).toNumber()).primary} kg`;
 }
 
+// A size in cm as "30 × 25 × 20"; null until all three are known
+export function sizeText(fmt: Formatters, length: number | null, width: number | null, height: number | null) {
+  if (length === null || width === null || height === null) return null;
+  return `${fmt.number(length).primary} × ${fmt.number(width).primary} × ${fmt.number(height).primary}`;
+}
+
 // An amount of stock with its unit, e.g. "1.5 m"
 export function amountText(fmt: Formatters, quantity: number, uomSymbol: string | null): string {
   return `${fmt.number(quantity).primary}${uomSymbol ? ` ${uomSymbol}` : ''}`;
+}
+
+// A package's items on one line, e.g. "Mixer Grinder × 1 pcs, Kichidi Mix × 2 pcs"
+export function packageItemsSummary(fmt: Formatters, pkg: OrderPackage): string {
+  return packageItemLines(pkg)
+    .map((line) => `${line.name} × ${amountText(fmt, line.quantity, line.uomSymbol)}`)
+    .join(', ');
 }
 
 // A package's packaging material on one line, e.g. "1 pcs × Carton S, 1.5 m × Bubble wrap"

@@ -1,13 +1,12 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
-import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { useConfirm, useDataDialog, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Lock, LockOpen, Package, PackageMinus, PackagePlus, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
+import { Lock, LockOpen, Package, PackageMinus, PackagePlus, Plus, ScanBarcode, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
@@ -23,15 +22,14 @@ import {
   type OrderPickList,
   orderPackingProgress,
 } from '@/schemas/orders';
-import { AddPackageMaterialDialog } from '../../forms/AddPackageMaterialDialog';
-import { type RestockAction, RestockMaterialDialog } from '../../forms/RestockMaterialDialog';
+import { AddPackageMaterialDialog } from '../../forms/packing/AddPackageMaterialDialog';
+import { type RestockAction, RestockMaterialDialog } from '../../forms/packing/RestockMaterialDialog';
+import { SealPackageDialog } from '../../forms/packing/SealPackageDialog';
+import { amountText, packageTypeName } from '../order-packing';
+import { MaterialQuantityStepper } from './MaterialQuantityStepper';
 
 // Material used less of, which asks where what is taken out goes
 type LoweredMaterial = Extract<RestockAction, { kind: 'lower' }>;
-
-import { SealPackageDialog } from '../../forms/SealPackageDialog';
-import { amountText, kgText, packageSizeText, packageTypeName, packageUnits } from '../order-packing';
-import { MaterialQuantityStepper } from './MaterialQuantityStepper';
 
 interface PackageDetailProps {
   orderId: string;
@@ -75,7 +73,6 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
     : 'Packing is complete; the package can no longer change';
   const progress = orderPackingProgress(pickList.lines);
   const notPacked = Decimal.max(0, new Decimal(progress.total).minus(progress.packed)).toNumber();
-  const kg = (grams: number | null) => (grams === null ? null : kgText(fmt, grams));
 
   // The order line each packed pick belongs to, so a bundle's components read against what was ordered
   const lineNames = useMemo(
@@ -139,8 +136,9 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
             actions={[
               {
                 id: 'take-out',
-                icon: X,
+                icon: Trash2,
                 label: 'Take Out',
+                variant: 'destructive',
                 permission: SITE_ORDERS.packages.delete,
                 disabled: locked || unpackMutation.isPending,
                 disabledTip: locked ? lockedTip : undefined,
@@ -181,6 +179,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
       {
         accessorKey: 'quantity',
         header: 'Quantity',
+        size: 360,
         cell: ({ row }) => {
           const material = row.original;
           return (
@@ -277,129 +276,108 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        {isSealed ? (
-          <Lock className="size-4 text-muted-foreground" />
-        ) : (
-          <Package className="size-4 text-muted-foreground" />
-        )}
-        <Typography variant="h5">Package {pkg.sequence}</Typography>
-        <StringCell value={pkg.label} mono className="text-xs text-muted-foreground" />
-        <Badge variant={isSealed ? 'success' : 'info'}>{isSealed ? 'Sealed' : 'Open'}</Badge>
-        <Badge variant="outline">{packageTypeName(pkg)}</Badge>
-        {!isSealed && isTarget && <Badge variant="secondary">Scanning into this package</Badge>}
-        {pkg.shippingLocationName && (
-          <Typography variant="caption" intent="muted">
-            Waiting in {pkg.shippingLocationName}
-          </Typography>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {!isSealed && !isTarget && onScanInto && (
-            <Button
-              size="sm"
-              variant="outline"
-              startAdornment={<ScanBarcode className="size-4" />}
-              permission={SITE_ORDERS.edit}
-              disabled={!editable}
-              disabledTip={editable ? undefined : lockedTip}
-              onClick={onScanInto}
-            >
-              Scan Into This Package
-            </Button>
-          )}
+    <div className="relative flex h-full min-h-0 flex-col gap-6">
+      <div className="absolute top-0 right-0 z-10 flex items-center gap-2">
+        {!isSealed && !isTarget && onScanInto && (
           <Button
             size="sm"
             variant="outline"
-            className="text-destructive-ink hover:text-destructive-ink"
-            startAdornment={<Trash2 className="size-4" />}
-            permission={SITE_ORDERS.packages.delete}
-            disabled={!editable || isSealed || !isEmpty || deleteMutation.isPending}
-            disabledTip={
-              !editable
-                ? lockedTip
-                : isSealed
-                  ? 'Reopen the package to delete it'
-                  : !isEmpty
-                    ? 'Take every item out to delete the package'
-                    : undefined
-            }
-            onClick={handleDelete}
+            startAdornment={<ScanBarcode className="size-4" />}
+            permission={SITE_ORDERS.edit}
+            disabled={!editable}
+            disabledTip={editable ? undefined : lockedTip}
+            onClick={onScanInto}
           >
-            Delete Package
+            Scan Into This Package
           </Button>
-          {isSealed ? (
-            <Button
-              size="sm"
-              variant="outline"
-              startAdornment={<LockOpen className="size-4" />}
-              permission={SITE_ORDERS.packages.edit}
-              disabled={!editable || reopenMutation.isPending}
-              disabledTip={editable ? undefined : lockedTip}
-              onClick={() => reopenMutation.mutate({ id: orderId, packageId: pkg.id })}
-            >
-              Reopen Package {pkg.sequence}
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              startAdornment={<Lock className="size-4" />}
-              permission={SITE_ORDERS.packages.edit}
-              disabled={!editable || isEmpty}
-              disabledTip={editable ? 'Put something in the package first' : lockedTip}
-              onClick={sealDialog.open}
-            >
-              Seal Package {pkg.sequence}
-            </Button>
-          )}
-        </div>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          className="text-destructive-ink hover:text-destructive-ink"
+          startAdornment={<Trash2 className="size-4" />}
+          permission={SITE_ORDERS.packages.delete}
+          disabled={!editable || isSealed || !isEmpty || deleteMutation.isPending}
+          disabledTip={
+            !editable
+              ? lockedTip
+              : isSealed
+                ? 'Reopen the package to delete it'
+                : !isEmpty
+                  ? 'Take every item out to delete the package'
+                  : undefined
+          }
+          onClick={handleDelete}
+        >
+          Delete Package
+        </Button>
+        {isSealed ? (
+          <Button
+            size="sm"
+            variant="outline"
+            startAdornment={<LockOpen className="size-4" />}
+            permission={SITE_ORDERS.packages.edit}
+            disabled={!editable || reopenMutation.isPending}
+            disabledTip={editable ? undefined : lockedTip}
+            onClick={() => reopenMutation.mutate({ id: orderId, packageId: pkg.id })}
+          >
+            Reopen Package {pkg.sequence}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            startAdornment={<Lock className="size-4" />}
+            permission={SITE_ORDERS.packages.edit}
+            disabled={!editable || isEmpty}
+            disabledTip={editable ? 'Put something in the package first' : lockedTip}
+            onClick={sealDialog.open}
+          >
+            Seal Package {pkg.sequence}
+          </Button>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <DetailField label="Size" type="string" value={packageSizeText(fmt, pkg)} />
-        <DetailField label="Weight" type="string" value={kg(pkg.weightGrams)} />
-        <DetailField label="Volumetric Weight" type="string" value={kg(pkg.volumetricWeightGrams)} />
-        <DetailField label="Charged Weight" type="string" value={kg(pkg.chargedWeightGrams)} />
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <Typography variant="overline" intent="muted">
-            Items
-          </Typography>
-          <Typography variant="caption" intent="muted" className="tabular-nums">
-            {fmt.number(packageUnits(pkg)).primary} packed
-          </Typography>
-        </div>
-        <DataTable
-          table={itemsTable}
-          mode="compact"
-          permission={SITE_ORDERS.packages.view}
-          emptyStateConfig={{
-            icon: ScanBarcode,
-            title: `Nothing in Package ${pkg.sequence} yet`,
-            description: 'Scan items into it from Not packed; they show here.',
-          }}
-        />
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <Typography variant="overline" intent="muted">
-          Packaging Material
-        </Typography>
-        <DataTable
-          table={materialsTable}
-          mode="compact"
-          permission={SITE_ORDERS.packages.view}
-          toolbarActions={{ actions: addMaterialButton }}
-          emptyStateConfig={{
-            icon: Package,
-            title: 'No packaging material',
-            description: 'The item ships as it is. Add the material the package uses, such as a box or bubble wrap.',
-            action: addMaterialButton,
-          }}
-        />
-      </div>
+      <Tabs
+        tabs={[
+          {
+            value: 'items',
+            label: 'Items',
+            count: pkg.items.length,
+            content: (
+              <DataTable
+                table={itemsTable}
+                mode="fill"
+                permission={SITE_ORDERS.packages.view}
+                emptyStateConfig={{
+                  icon: ScanBarcode,
+                  title: `Nothing in Package ${pkg.sequence} yet`,
+                  description: 'Scan items into it from Not packed; they show here.',
+                }}
+              />
+            ),
+          },
+          {
+            value: 'materials',
+            label: 'Packaging Material',
+            count: pkg.materials.length,
+            content: (
+              <DataTable
+                table={materialsTable}
+                mode="fill"
+                permission={SITE_ORDERS.packages.view}
+                toolbarActions={{ actions: addMaterialButton }}
+                emptyStateConfig={{
+                  icon: Package,
+                  title: 'No packaging material',
+                  description:
+                    'The item ships as it is. Add the material the package uses, such as a box or bubble wrap.',
+                  action: addMaterialButton,
+                }}
+              />
+            ),
+          },
+        ]}
+      />
 
       <Dialog
         handle={sealDialog}
@@ -418,7 +396,8 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
         handle={addMaterialDialog}
         icon={PackagePlus}
         title="Add Material"
-        description={`Packaging material for Package ${pkg.sequence}, taken out of stock now.`}
+        description={`Tick the packaging items Package ${pkg.sequence} uses and enter how much of each. They leave stock now.`}
+        className="max-w-3xl"
         content={(close) => <AddPackageMaterialDialog orderId={orderId} pkg={pkg} onSuccess={close} onCancel={close} />}
       />
       <Dialog

@@ -108,6 +108,12 @@ export interface PackagingTypeSelectFields {
   materials: PackagingTypeSelectMaterial[];
 }
 
+export interface PackagingTypeCardOption {
+  value: string;
+  label: string;
+  additionals: PackagingTypeSelectFields;
+}
+
 export interface CreatedPackagingType {
   id: string;
   code: string;

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, desc, eq, ne } from '@vritti/api-sdk/drizzle-orm';
-import { type NewShipment, type Shipment, ShipmentStatusValues, shipments } from '@/db/schema';
+import { type NewShipment, type Shipment, ShipmentStatusValues, shipmentPackages, shipments } from '@/db/schema';
 
 @Injectable()
 export class ShipmentsDomainRepository extends PrimaryBaseRepository<typeof shipments> {
@@ -13,6 +13,21 @@ export class ShipmentsDomainRepository extends PrimaryBaseRepository<typeof ship
   // account, and RLS scopes it to the organization
   async findByAccountAndAwb(accountId: string, awbNumber: string): Promise<Shipment | undefined> {
     return this.model.findFirst({ where: { accountId, awbNumber } });
+  }
+
+  // Finds the account's shipment that carries a package under this tracking number, with that package's sequence
+  async findByAccountAndPackageAwb(
+    accountId: string,
+    awbNumber: string,
+  ): Promise<{ shipment: Shipment; sequence: number } | undefined> {
+    const [row] = await this.db
+      .select({ shipment: shipments, sequence: shipmentPackages.sequence })
+      .from(shipmentPackages)
+      .innerJoin(shipments, eq(shipments.id, shipmentPackages.shipmentId))
+      .where(and(eq(shipmentPackages.awbNumber, awbNumber), eq(shipments.accountId, accountId)))
+      .orderBy(desc(shipments.createdAt))
+      .limit(1);
+    return row;
   }
 
   // Inserts the shipment unless the organization already holds one under the same idempotency key. One statement, so

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
-import { alias } from '@vritti/api-sdk/drizzle-pg-core';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   inventoryItemLots,
@@ -20,6 +20,7 @@ import {
   orderItemQuantAllocations,
   orderItems,
   orderNumberSeq,
+  orderPackageItems,
   orders,
   uom,
   type VariantFacet,
@@ -54,6 +55,60 @@ export interface PickAllocationRow {
 export type OrderCounts = {
   itemCount: number;
 };
+
+// One pick of an order that still has units to pack, as the Not packed table lists it
+export interface NotPackedRow {
+  allocationId: string;
+  orderItemId: string;
+  lineName: string;
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  uomSymbol: string | null;
+  locationName: string | null;
+  locationPath: string | null;
+  zoneName: string | null;
+  lotNumber: string | null;
+  serialId: string | null;
+  serialNumber: string | null;
+  quantity: number;
+  packedQuantity: number;
+  leftQuantity: number;
+}
+
+// The deepest zone on the path of the location joined beside it, itself when it is one
+const zone = alias(locations, 'zone');
+const zoneCandidate = alias(locations, 'zone_candidate');
+const nearestZoneId = new QueryBuilder()
+  .select({ id: zoneCandidate.id })
+  .from(zoneCandidate)
+  .where(
+    and(
+      eq(zoneCandidate.siteId, locations.siteId),
+      eq(zoneCandidate.locationRole, LocationRoleValues.ZONE),
+      sql`${zoneCandidate.path} @> ${locations.path}`,
+    ),
+  )
+  .orderBy(sql`commerce.nlevel(${zoneCandidate.path}) desc`)
+  .limit(1);
+
+// How much of the allocation joined beside it sits in packages, and how much of it is still to pack
+const allocationPacked = sql`coalesce((${new QueryBuilder()
+  .select({ packed: sql`sum(${orderPackageItems.quantity})` })
+  .from(orderPackageItems)
+  .where(eq(orderPackageItems.allocationId, orderItemQuantAllocations.id))}), 0)`;
+const allocationLeft = sql`(${orderItemQuantAllocations.quantity} - ${allocationPacked})`;
+const notPackedPackedQuantity = sql<number>`${allocationPacked}`.mapWith(Number).as('packed_quantity');
+export const notPackedLeftQuantity = sql<number>`${allocationLeft}`.mapWith(Number).as('left_quantity');
+
+// The order a packer walks the store in: zone by zone, bin by bin, then as the stock was set aside
+export const notPackedWalkingOrder: SQL[] = [
+  sql`${zone.sortOrder} asc nulls last`,
+  asc(zone.name),
+  asc(locations.sortOrder),
+  asc(orderItemQuantAllocations.createdAt),
+  asc(orderItemQuantAllocations.id),
+];
 
 @Injectable()
 export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders> {
@@ -192,21 +247,6 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
 
   // The order's allocations with the item, location, zone and lot of each, in the order they were set aside
   async findPickAllocations(orderId: string): Promise<PickAllocationRow[]> {
-    // The deepest zone on the location's path, itself when it is one
-    const zone = alias(locations, 'zone');
-    const candidate = alias(locations, 'zone_candidate');
-    const nearestZoneId = this.db
-      .select({ id: candidate.id })
-      .from(candidate)
-      .where(
-        and(
-          eq(candidate.siteId, locations.siteId),
-          eq(candidate.locationRole, LocationRoleValues.ZONE),
-          sql`${candidate.path} @> ${locations.path}`,
-        ),
-      )
-      .orderBy(sql`commerce.nlevel(${candidate.path}) desc`)
-      .limit(1);
     return this.db
       .select({
         id: orderItemQuantAllocations.id,
@@ -242,6 +282,64 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
       .leftJoin(inventoryItemSerials, eq(orderItemQuantAllocations.serialId, inventoryItemSerials.id))
       .where(eq(orderItemQuantAllocations.orderId, orderId))
       .orderBy(asc(orderItemQuantAllocations.createdAt), asc(orderItemQuantAllocations.id));
+  }
+
+  // Returns a page of the order's picks that still have units to pack — set aside for a line, not packed to go, not
+  // issued, holding more than its packages took — filtered and ordered by already-built clauses; none when the order
+  // is out of reach
+  findNotPacked(
+    orderId: string,
+    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+  ): Promise<{ result: NotPackedRow[]; count: number }> {
+    return this.findAllAndCount<NotPackedRow>({
+      select: {
+        allocationId: orderItemQuantAllocations.id,
+        orderItemId: orderItemQuantAllocations.orderItemId,
+        lineName: orderItems.name,
+        inventoryItemId: orderItemQuantAllocations.inventoryItemId,
+        name: inventoryItems.name,
+        sku: inventoryItems.sku,
+        uomSymbol: uom.symbol,
+        locationName: locations.name,
+        locationPath: locations.pathBreadcrumb,
+        zoneName: zone.name,
+        lotNumber: inventoryItemLots.lotNumber,
+        serialId: orderItemQuantAllocations.serialId,
+        serialNumber: inventoryItemSerials.serialNumber,
+        quantity: orderItemQuantAllocations.quantity,
+        packedQuantity: notPackedPackedQuantity,
+        leftQuantity: notPackedLeftQuantity,
+      },
+      joins: [
+        { table: orderItemQuantAllocations, on: eq(orderItemQuantAllocations.orderId, orders.id), type: 'inner' },
+        { table: orderItems, on: eq(orderItemQuantAllocations.orderItemId, orderItems.id), type: 'inner' },
+        { table: inventoryItems, on: eq(orderItemQuantAllocations.inventoryItemId, inventoryItems.id), type: 'inner' },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },
+        {
+          table: inventoryItemQuants,
+          on: eq(orderItemQuantAllocations.quantId, inventoryItemQuants.id),
+          type: 'inner',
+        },
+        { table: locations, on: eq(inventoryItemQuants.locationId, locations.id), type: 'left' },
+        { table: zone, on: eq(zone.id, sql`(${nearestZoneId})`), type: 'left' },
+        { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id), type: 'left' },
+        {
+          table: inventoryItemSerials,
+          on: eq(orderItemQuantAllocations.serialId, inventoryItemSerials.id),
+          type: 'left',
+        },
+      ],
+      where: and(
+        eq(orders.id, orderId),
+        isNull(orderItemQuantAllocations.packedAt),
+        isNull(orderItemQuantAllocations.issuedAt),
+        gt(allocationLeft, 0),
+        options.where,
+      ),
+      orderBy: options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
   }
 
   // Generates a sequential order number (RLS scopes the count to current site)

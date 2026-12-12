@@ -73,7 +73,7 @@ export class LogisticsProviderAccountInternalController {
     return this.accountService.create(orgId, dto);
   }
 
-  // Changes an account's label, mode, credentials or webhook secret
+  // Changes an account's label, mode, credentials, webhook secret or package pricing settings
   @Patch(':id')
   @ApiUpdateLogisticsProviderAccountInternal()
   update(

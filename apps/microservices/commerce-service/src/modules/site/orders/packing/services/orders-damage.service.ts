@@ -15,10 +15,18 @@ import { StockAdjustmentsService } from '../../../stock-adjustments/root/service
 // Stock an order gave up because it is damaged, with what staff noted about it
 export type DamagedStock = ReleasedStock & { note?: string };
 
-// Writes off stock an order gave up as damaged. The stock is already free again when it gets here, so it leaves the
-// shelf the way any damaged stock does: through a published Damage stock adjustment, one for each stock item, which
-// records the quantity, the lot and location it sat in and what it cost. A serial-numbered unit is then marked
-// damaged rather than consumed, so the unit itself says what became of it
+export type DamageKind = 'pick' | 'packaging';
+
+const DAMAGE_REASONS: Record<DamageKind, string> = {
+  pick: 'damaged while packing',
+  packaging: 'packaging wasted while packing',
+};
+
+// Writes off stock an order gave up as damaged: a pick found damaged, or package material that was wasted. The stock
+// is already free again when it gets here, so it leaves the shelf the way any damaged stock does: through a published
+// Damage stock adjustment, one for each stock item, which records the quantity, the lot and location it sat in and
+// what it cost. A serial-numbered unit is then marked damaged rather than consumed, so the unit itself says what
+// became of it
 @Injectable()
 export class OrdersDamageService {
   private readonly logger = new Logger(OrdersDamageService.name);
@@ -35,7 +43,12 @@ export class OrdersDamageService {
   ) {}
 
   // Runs in the caller's transaction, so a write-off that fails takes the order's change back with it
-  async writeOff(orderId: string, stock: DamagedStock[], leCurrencyCode: string): Promise<void> {
+  async writeOff(
+    orderId: string,
+    stock: DamagedStock[],
+    leCurrencyCode: string,
+    kind: DamageKind = 'pick',
+  ): Promise<void> {
     if (stock.length === 0) return;
     return this.database.runInTransaction(async () => {
       const order = await this.ordersRepository.findById(orderId);
@@ -47,7 +60,7 @@ export class OrdersDamageService {
         const created = await this.adjustmentsService.create({
           inventoryItemId,
           type: StockAdjustmentTypeValues.DAMAGE,
-          reason: [`Order ${order.orderNumber} — damaged while packing`, ...notes].join('. '),
+          reason: [`Order ${order.orderNumber} — ${DAMAGE_REASONS[kind]}`, ...notes].join('. '),
         });
         const adjustment = await this.adjustmentsRepository.findByIdWithItem(created.data.id);
         if (!adjustment) throw new NotFoundException('Stock adjustment not found.');
@@ -76,7 +89,7 @@ export class OrdersDamageService {
         // Publishing marks the units consumed, as it does for any stock leaving; these left because they are damaged
         await this.quantsRepository.setSerialStatus(serialIds, SerialStatusValues.DAMAGED);
         this.logger.log(
-          `Order ${order.orderNumber} — ${ofItem.length} damaged pick(s) written off as adjustment ${adjustment.code}`,
+          `Order ${order.orderNumber} — ${ofItem.length} ${kind} row(s) written off as adjustment ${adjustment.code}`,
         );
       }
     });

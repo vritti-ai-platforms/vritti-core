@@ -1,7 +1,6 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import Decimal from '@vritti/quantum-ui/decimal';
 import { useBarcodeScanner, useDialog } from '@vritti/quantum-ui/hooks';
 import { useHotkeys } from '@vritti/quantum-ui/hotkeys';
 import { PermissionGate } from '@vritti/quantum-ui/PermissionGate';
@@ -9,18 +8,12 @@ import { ScanBarcodeButton } from '@vritti/quantum-ui/ScanBarcodeButton';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import type { AxiosError } from 'axios';
-import { Lock, PackagePlus, ScanBarcode } from 'lucide-react';
+import { PackagePlus, Plus, ScanBarcode } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
 import { useVerifyOrderPick } from '@/hooks/site/orders';
-import {
-  type OrderPackage,
-  type OrderPickList,
-  orderPackingProgress,
-  type VerifyOrderPickPayload,
-} from '@/schemas/orders';
-import { NewPackageDialog } from '../../forms/NewPackageDialog';
-import { SealPackageDialog } from '../../forms/SealPackageDialog';
+import type { OrderPackage, OrderPickList, VerifyOrderPickPayload } from '@/schemas/orders';
+import { NewPackageDialog } from '../../forms/packing/NewPackageDialog';
 import { packageByLabel } from '../order-packing';
 import { PackageTiles } from './PackageTiles';
 
@@ -28,8 +21,9 @@ interface ScanStationProps {
   orderId: string;
   pickList: OrderPickList;
   target: OrderPackage | null;
-  hasLeft: boolean;
   editable: boolean;
+  // The step's main action, shown at the right of the row: Complete Packing
+  actions?: React.ReactNode;
   onTarget: (packageId: string) => void;
 }
 
@@ -48,19 +42,15 @@ function errorDetail(error: AxiosError): string | null {
     : null;
 }
 
-// Where packing happens: the package tiles that choose where scans go, Seal and New Package, and the scan box. A scanned
-// package label switches the target here; any other code is packed into the target, one line unit's worth
-export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, target, hasLeft, editable, onTarget }) => {
+// Where packing happens: the package tiles that choose where scans go with New Package after them, the step's action,
+// and the scan box. A scanned package label switches the target here; any other code is packed into the target
+export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, target, editable, actions, onTarget }) => {
   const packages = pickList.packages;
   const newPackageDialog = useDialog();
-  const sealDialog = useDialog();
   const verifyMutation = useVerifyOrderPick();
   const [code, setCode] = useState('');
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
   const canScan = editable && target !== null;
-  const hasItems = !!target && target.items.length > 0;
-  const progress = orderPackingProgress(pickList.lines);
-  const notPacked = Decimal.max(0, new Decimal(progress.total).minus(progress.packed)).toNumber();
 
   const choose = (pkg: OrderPackage) => {
     onTarget(pkg.id);
@@ -117,33 +107,19 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
     { enabled: editable },
   );
 
-  const sealButton = (
-    <Button
-      key="seal"
-      size="sm"
-      variant={hasLeft ? 'outline' : 'default'}
-      startAdornment={<Lock className="size-3.5" />}
-      permission={SITE_ORDERS.packages.edit}
-      disabled={!editable || !hasItems}
-      disabledTip={
-        target ? `Package ${target.sequence} is empty. Scan something into it first.` : 'No open package to seal'
-      }
-      onClick={sealDialog.open}
-    >
-      Seal{target ? ` Package ${target.sequence}` : ''}
-    </Button>
-  );
+  // New Package sits after the last tile; it is the filled button while the order has no package to scan into
   const newButton = (
     <Button
-      key="new"
-      size="sm"
-      variant={hasLeft ? 'default' : 'outline'}
-      startAdornment={<PackagePlus className="size-3.5" />}
+      size="icon-sm"
+      variant={packages.length === 0 ? 'default' : 'outline'}
+      className="shrink-0"
+      aria-label="New Package"
+      title="New Package"
       permission={SITE_ORDERS.packages.add}
       disabled={!editable}
       onClick={newPackageDialog.open}
     >
-      New Package
+      <Plus className="size-4" />
     </Button>
   );
 
@@ -162,18 +138,20 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
               </Typography>
             )}
           >
-            {packages.length === 0 ? (
-              <Typography variant="caption" intent="muted" className="min-w-0 flex-1">
-                No packages yet
-              </Typography>
-            ) : (
-              <PackageTiles packages={packages} target={target} disabled={!editable} onChoose={choose} />
-            )}
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {packages.length === 0 ? (
+                <Typography variant="caption" intent="muted">
+                  No packages yet
+                </Typography>
+              ) : (
+                <div className="flex min-w-0">
+                  <PackageTiles packages={packages} target={target} disabled={!editable} onChoose={choose} />
+                </div>
+              )}
+              {newButton}
+            </div>
           </PermissionGate>
-          {/* The main action sits rightmost: New Package while stock is left, Seal once everything is packed */}
-          <div className="flex shrink-0 items-center gap-2">
-            {hasLeft ? [sealButton, newButton] : [newButton, sealButton]}
-          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         <div className="flex items-center gap-2">
           <TextField
@@ -216,32 +194,11 @@ export const ScanStation: React.FC<ScanStationProps> = ({ orderId, pickList, tar
             orderId={orderId}
             onSuccess={(created) => {
               onTarget(created.id);
-              setFeedback({ ok: true, text: `${created.label} created. Scans now go into it.` });
               close();
             }}
             onCancel={close}
           />
         )}
-      />
-      <Dialog
-        handle={sealDialog}
-        icon={Lock}
-        title={target ? `Seal Package ${target.sequence}` : 'Seal Package'}
-        description="Weigh the packed package and enter its weight. Its size starts from its packaging type."
-        content={(close) =>
-          target ? (
-            <SealPackageDialog
-              orderId={orderId}
-              pkg={target}
-              notPacked={notPacked}
-              onSuccess={() => {
-                setFeedback({ ok: true, text: `Package ${target.sequence} sealed.` });
-                close();
-              }}
-              onCancel={close}
-            />
-          ) : null
-        }
       />
     </div>
   );

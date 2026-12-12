@@ -10,13 +10,13 @@ import { useOrder } from '@/hooks/site/orders';
 import { OrderAttentionAlerts } from './components/OrderAttentionAlerts';
 import { OrderDangerZone } from './components/OrderDangerZone';
 import { OrderHoldActions } from './components/OrderHoldActions';
+import { OrderOverview } from './components/OrderOverview';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
 import { OrderStepBadge } from './components/OrderStepBadge';
-import { OrderStepBar } from './components/OrderStepBar';
+import { orderStepperProps } from './components/OrderStepBar';
 import { orderStatusStep } from './components/order-flow';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
-import { OrderOverview } from './views/OrderOverview';
-import { OrderStepView } from './views/OrderStepView';
+import { OrderStepView } from './steps/OrderStepView';
 
 // `…/orders/<number~id>` — an order's header, its statuses as steps and the view of the status looked at: the one it
 // is on by default; one behind it opens read-only
@@ -69,15 +69,11 @@ export const OrderDetailPage = () => {
             <OrderHoldActions order={order} />
           </div>
         }
+        stepper={orderStepperProps(order, viewed, (status) => setSelection({ step: current, viewed: status }))}
+        defaultStepperMode="collapsed"
       />
 
       <OrderAttentionAlerts order={order} />
-
-      <OrderStepBar
-        order={order}
-        viewed={viewed}
-        onView={(status) => setSelection({ step: current, viewed: status })}
-      />
 
       <OrderStepView order={order} viewed={viewed} />
 

@@ -5,6 +5,10 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { and, desc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  inventoryItemLots,
+  inventoryItemSerials,
+  inventoryItems,
+  locations,
   type NewOrder,
   type Order,
   OrderPaymentStatusValues,
@@ -16,11 +20,13 @@ import {
   OrderStatusValues,
   type OrderType,
   OrderTypeValues,
+  orderItems,
   orders,
   variantLabel,
 } from '@/db/schema';
 import { OrderDetailDto, OrderDto, OrderItemDto } from '../dto/entity/order.dto';
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
+import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { CreateOrderDto, CreateOrderItemDto } from '../dto/request/create-order.dto';
 import type { PaidOrderInput } from '../dto/request/paid-order-input.dto';
 import { isOpenToStaff } from '../order-flow';
@@ -35,7 +41,11 @@ import {
   SHIPMENT_REQUIRES_ORDER,
   SHIPMENT_STATUS_TRANSITIONS,
 } from '../order-transitions';
-import { OrdersDomainRepository } from '../repositories/orders.repository';
+import {
+  notPackedLeftQuantity,
+  notPackedWalkingOrder,
+  OrdersDomainRepository,
+} from '../repositories/orders.repository';
 
 @Injectable()
 export class OrdersDomainService {
@@ -48,6 +58,18 @@ export class OrdersDomainService {
     paymentStatus: { column: orders.paymentStatus, type: 'string' },
     channel: { column: orders.channel, type: 'string' },
     type: { column: orders.type, type: 'string' },
+  };
+  private static readonly NOT_PACKED_SEARCH_FIELD_MAP: FieldMap = {
+    name: { column: inventoryItems.name, type: 'string' },
+    sku: { column: inventoryItems.sku, type: 'string' },
+    lineName: { column: orderItems.name, type: 'string' },
+    lotNumber: { column: inventoryItemLots.lotNumber, type: 'string' },
+    serialNumber: { column: inventoryItemSerials.serialNumber, type: 'string' },
+  };
+  private static readonly NOT_PACKED_SORT_FIELD_MAP: FieldMap = {
+    name: { column: inventoryItems.name, type: 'string' },
+    locationName: { column: locations.name, type: 'string' },
+    leftQuantity: { column: notPackedLeftQuantity, type: 'number' },
   };
 
   constructor(private readonly repository: OrdersDomainRepository) {}
@@ -376,6 +398,23 @@ export class OrdersDomainService {
     });
 
     return { result: rows.map(OrderDto.from), count };
+  }
+
+  // Returns one page of the order's picks that still have units to pack, in the order a packer walks the store unless
+  // sorted otherwise
+  async findNotPackedForTable(
+    orderId: string,
+    state: TableState,
+  ): Promise<{ result: OrderNotPackedRowDto[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, OrdersDomainService.NOT_PACKED_SORT_FIELD_MAP);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.repository.findNotPacked(orderId, {
+      where: FilterProcessor.buildSearch(state.search, OrdersDomainService.NOT_PACKED_SEARCH_FIELD_MAP),
+      orderBy: [...orderBy, ...notPackedWalkingOrder],
+      limit,
+      offset,
+    });
+    return { result: result.map((row) => OrderNotPackedRowDto.from(row)), count };
   }
 
   // Counts an order's items, for its Items tab

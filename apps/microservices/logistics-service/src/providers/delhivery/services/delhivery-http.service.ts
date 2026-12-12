@@ -49,6 +49,17 @@ export class DelhiveryHttpService {
     }
   }
 
+  // Issues a GET that also carries the token in its query, which only the error mapper sees and it blanks it out
+  async getWithTokenQuery<T>(auth: DelhiveryAuth, path: string, params: Record<string, unknown>): Promise<T> {
+    try {
+      const config = this.requestConfig(auth, { params: { ...params, token: auth.apiToken } });
+      const response = await this.client.get<T>(path, config);
+      return response.data;
+    } catch (error) {
+      rethrowDelhiveryError(error, { detail: UNREACHABLE_DETAIL, secret: auth.apiToken });
+    }
+  }
+
   // Issues a POST with a JSON body against the account's host
   async post<T>(
     auth: DelhiveryAuth,

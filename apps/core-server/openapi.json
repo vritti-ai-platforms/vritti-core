@@ -10064,7 +10064,7 @@
         ]
       },
       "post": {
-        "description": "Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label.",
+        "description": "Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label. The package pricing settings (pricingBasis, volumetricDivisor, multiPackageEnabled) take their defaults when left out.",
         "operationId": "LogisticsProviderAccountInternalController_create",
         "parameters": [
           {
@@ -10201,7 +10201,7 @@
     },
     "/logistics-provider-accounts/internal/{id}": {
       "patch": {
-        "description": "Changes the label, mode, credentials or webhook secret; the provider is fixed. New credentials or a new mode are checked with the provider first.",
+        "description": "Changes the label, mode, credentials, webhook secret or package pricing settings (pricingBasis, volumetricDivisor, multiPackageEnabled); the provider is fixed. New credentials or a new mode are checked with the provider first.",
         "operationId": "LogisticsProviderAccountInternalController_update",
         "parameters": [
           {
@@ -28635,6 +28635,72 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/bulk": {
+      "post": {
+        "description": "Takes each picked packaging item out of stock into an open package in one go, adding to the material already there (at most 50, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<index>.quantity` or `items.<index>.inventoryItemId`.",
+        "operationId": "OrdersGatewayController_addPackageMaterials",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOrderPackageMaterialsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Materials added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, more than 50, an item sent twice or a malformed quantity; or the order is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole."
+          },
+          "404": {
+            "description": "Order or package not found."
+          },
+          "409": {
+            "description": "Not enough free stock of one or more items; nothing was added."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add many packaging materials to a package",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/status": {
       "post": {
         "operationId": "OrdersGatewayController_updateStatus",
@@ -29461,16 +29527,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "weightGrams",
-            "required": false,
-            "in": "query",
-            "description": "The parcel weight to price, in grams. Half a kilo when left out",
-            "schema": {
-              "example": 800,
-              "type": "number"
-            }
           }
         ],
         "responses": {
@@ -29558,6 +29614,97 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/candidates/table": {
+      "get": {
+        "description": "Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the order’s site and how much of it the package already holds — searched and sorted by the saved table state.",
+        "operationId": "OrdersGatewayController_getPackageMaterialCandidatesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidates retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageMaterialCandidateTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the packaging materials to add to a package",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/not-packed/table": {
+      "get": {
+        "description": "Returns one page of the order’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.",
+        "operationId": "OrdersGatewayController_getNotPackedTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Picks retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderNotPackedTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the picks of an order still to pack",
         "tags": [
           "Commerce - Orders"
         ]
@@ -29655,6 +29802,165 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/tracking": {
+      "get": {
+        "description": "Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and the stored updates are returned instead.",
+        "operationId": "OrdersGatewayController_getShipmentTracking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "required": true,
+            "in": "path",
+            "description": "Shipment ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracking retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderShipmentTrackingResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found, or the shipment is not one of its own."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Track a shipment of an order at its courier",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/labels": {
+      "get": {
+        "description": "Returns a link to the printable label of each package, by sequence, read from the courier.",
+        "operationId": "OrdersGatewayController_getShipmentLabels",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "required": true,
+            "in": "path",
+            "description": "Shipment ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Labels retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderShipmentLabelsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The courier has no labels for the shipment (`Labels Unavailable`)."
+          },
+          "404": {
+            "description": "Order not found, or the shipment is not one of its own."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the labels of a shipment of an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/labels/{sequence}/file": {
+      "get": {
+        "description": "Returns the package's printable label as a PDF, read from the courier.",
+        "operationId": "OrdersGatewayController_getShipmentLabelFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "required": true,
+            "in": "path",
+            "description": "Shipment ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequence",
+            "required": true,
+            "in": "path",
+            "description": "The package's number within the shipment",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Label file retrieved."
+          },
+          "400": {
+            "description": "The courier has no label for the package (`Labels Unavailable`)."
+          },
+          "404": {
+            "description": "Order not found, or the shipment is not one of its own."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the label file of one package of a shipment",
         "tags": [
           "Commerce - Orders"
         ]
@@ -67079,6 +67385,25 @@
             "description": "The catalog provider's logo for dark backgrounds",
             "nullable": true
           },
+          "pricingBasis": {
+            "type": "string",
+            "description": "How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight",
+            "enum": [
+              "PER_PACKAGE",
+              "TOTAL_WEIGHT"
+            ],
+            "example": "PER_PACKAGE"
+          },
+          "volumetricDivisor": {
+            "type": "number",
+            "description": "Length × width × height in cm, divided by this, gives the volumetric weight in kg",
+            "example": 5000
+          },
+          "multiPackageEnabled": {
+            "type": "boolean",
+            "description": "Whether the courier has enabled multi-package shipments on this account",
+            "example": false
+          },
           "verifiedAt": {
             "type": "object",
             "description": "When the stored credentials last passed the provider check",
@@ -67131,6 +67456,9 @@
           "label",
           "mode",
           "hasWebhookSecret",
+          "pricingBasis",
+          "volumetricDivisor",
+          "multiPackageEnabled",
           "webhookCode",
           "status",
           "assignmentCount",
@@ -67201,6 +67529,25 @@
           "logoDarkUrl": {
             "type": "object",
             "description": "The catalog provider's logo for dark backgrounds, set by Vritti Cloud"
+          },
+          "pricingBasis": {
+            "type": "string",
+            "description": "How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight. PER_PACKAGE when left out",
+            "enum": [
+              "PER_PACKAGE",
+              "TOTAL_WEIGHT"
+            ],
+            "example": "PER_PACKAGE"
+          },
+          "volumetricDivisor": {
+            "type": "number",
+            "description": "Length × width × height in cm, divided by this, gives the volumetric weight in kg. 5000 when left out",
+            "example": 5000
+          },
+          "multiPackageEnabled": {
+            "type": "boolean",
+            "description": "Whether the courier has enabled multi-package shipments on this account. Off when left out",
+            "example": false
           }
         },
         "required": [
@@ -67246,6 +67593,25 @@
           "logoDarkUrl": {
             "type": "object",
             "description": "The catalog provider's logo for dark backgrounds, set by Vritti Cloud"
+          },
+          "pricingBasis": {
+            "type": "string",
+            "description": "How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight. PER_PACKAGE when left out",
+            "enum": [
+              "PER_PACKAGE",
+              "TOTAL_WEIGHT"
+            ],
+            "example": "PER_PACKAGE"
+          },
+          "volumetricDivisor": {
+            "type": "number",
+            "description": "Length × width × height in cm, divided by this, gives the volumetric weight in kg. 5000 when left out",
+            "example": 5000
+          },
+          "multiPackageEnabled": {
+            "type": "boolean",
+            "description": "Whether the courier has enabled multi-package shipments on this account. Off when left out",
+            "example": false
           }
         }
       },
@@ -75363,6 +75729,42 @@
           "id"
         ]
       },
+      "AddOrderPackageMaterialItemDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The packaging material to put in the package: an inventory item of type Packaging",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it, in the item’s stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "AddOrderPackageMaterialsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Each picked material with its quantity; every item at most once",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddOrderPackageMaterialItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "DamagedOrderPickDto": {
         "type": "object",
         "properties": {
@@ -75648,23 +76050,6 @@
             "type": "string",
             "description": "The courier account to book with, one of those enabled for the site"
           },
-          "weightGrams": {
-            "type": "number",
-            "description": "Parcel weight in grams",
-            "example": 800
-          },
-          "lengthCm": {
-            "type": "number",
-            "description": "Parcel length in cm"
-          },
-          "widthCm": {
-            "type": "number",
-            "description": "Parcel width in cm"
-          },
-          "heightCm": {
-            "type": "number",
-            "description": "Parcel height in cm"
-          },
           "deliveryAddress": {
             "description": "The delivery address to ship to, for an order whose own address lacks a city, state or pincode",
             "allOf": [
@@ -75689,8 +76074,216 @@
           }
         },
         "required": [
-          "accountId",
-          "weightGrams"
+          "accountId"
+        ]
+      },
+      "PackageMaterialCandidateRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item ID of the packaging material",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Bubble Wrap"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "example": "PKG-BW-01"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "nullable": true,
+            "description": "Symbol of the item’s stock unit",
+            "example": "m"
+          },
+          "allowDecimal": {
+            "type": "boolean",
+            "description": "Whether the item’s stock unit takes a fractional quantity"
+          },
+          "freeStock": {
+            "type": "number",
+            "description": "Stock of the item free at the order’s site, outside shipping locations",
+            "example": 120
+          },
+          "inPackage": {
+            "type": "number",
+            "description": "How much of the item the package already holds; 0 when none",
+            "example": 0
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "name",
+          "sku",
+          "uomSymbol",
+          "allowDecimal",
+          "freeStock",
+          "inPackage"
+        ]
+      },
+      "PackageMaterialCandidateTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackageMaterialCandidateRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "OrderNotPackedRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "allocationId": {
+            "type": "string",
+            "description": "Allocation ID of the pick",
+            "format": "uuid"
+          },
+          "orderItemId": {
+            "type": "string",
+            "description": "Order line the pick belongs to",
+            "format": "uuid"
+          },
+          "lineName": {
+            "type": "string",
+            "description": "Name of the order line",
+            "example": "Whey Protein 1 kg"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item ID of the stock picked",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the stock item",
+            "example": "Whey Protein 1 kg — Chocolate"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "example": "WP-1KG-CH"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "nullable": true,
+            "description": "Symbol of the item’s stock unit",
+            "example": "pc"
+          },
+          "locationName": {
+            "type": "string",
+            "description": "Name of the location the stock is picked from",
+            "example": "Bin A-01"
+          },
+          "locationPath": {
+            "type": "string",
+            "nullable": true,
+            "description": "Full path of the location",
+            "example": "Main Store / Rack A / Bin A-01"
+          },
+          "zoneName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Zone the location is in",
+            "example": "Main Store"
+          },
+          "lotNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "LOT-2026-11"
+          },
+          "serialId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Serial ID of a serial-tracked pick",
+            "format": "uuid"
+          },
+          "serialNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "SN-000123"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity of the pick",
+            "example": 3
+          },
+          "packedQuantity": {
+            "type": "number",
+            "description": "How much of the pick is already in packages; 0 when none",
+            "example": 2
+          },
+          "leftQuantity": {
+            "type": "number",
+            "description": "How much of the pick is still to pack",
+            "example": 1
+          }
+        },
+        "required": [
+          "allocationId",
+          "orderItemId",
+          "lineName",
+          "inventoryItemId",
+          "name",
+          "sku",
+          "uomSymbol",
+          "locationName",
+          "locationPath",
+          "zoneName",
+          "lotNumber",
+          "serialId",
+          "serialNumber",
+          "quantity",
+          "packedQuantity",
+          "leftQuantity"
+        ]
+      },
+      "OrderNotPackedTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderNotPackedRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "OrderCountsResponseDto": {
@@ -75710,6 +76303,182 @@
         "required": [
           "itemCount",
           "paymentCount"
+        ]
+      },
+      "ShipmentEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Where the parcel stood, in our words",
+            "example": "IN_TRANSIT"
+          },
+          "providerStatus": {
+            "type": "string",
+            "description": "The courier's own status code",
+            "example": "picked"
+          },
+          "providerStatusText": {
+            "type": "object",
+            "description": "The courier's wording",
+            "nullable": true
+          },
+          "remarks": {
+            "type": "object",
+            "nullable": true
+          },
+          "location": {
+            "type": "object",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "ISO timestamp of when it happened at the courier"
+          },
+          "packageSequence": {
+            "type": "number",
+            "description": "The number of the package the update is about; null for a shipment without packages recorded",
+            "nullable": true,
+            "example": 1
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "providerStatus",
+          "occurredAt"
+        ]
+      },
+      "OrderShipmentTrackingPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "description": "The order package it carries; null for a shipment without packages recorded",
+            "nullable": true
+          },
+          "sequence": {
+            "type": "number",
+            "description": "The package’s number within the order, from 1",
+            "example": 1
+          },
+          "awbNumber": {
+            "type": "string",
+            "description": "The package’s own tracking number",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "Where this package stands: PICKUP_PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNING, RETURNED, CANCELLED or LOST",
+            "example": "IN_TRANSIT"
+          },
+          "events": {
+            "description": "What the courier reported about this package, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentEventResponseDto"
+            }
+          }
+        },
+        "required": [
+          "sequence",
+          "status",
+          "events"
+        ]
+      },
+      "OrderShipmentTrackingResponseDto": {
+        "type": "object",
+        "properties": {
+          "shipmentId": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean",
+            "description": "True when the courier answered just now; false when it could not be reached and the stored updates are shown"
+          },
+          "checkedAt": {
+            "type": "string",
+            "description": "ISO timestamp of this check"
+          },
+          "status": {
+            "type": "string",
+            "description": "Where the shipment stands after this check: PICKUP_PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNING, RETURNED, CANCELLED or LOST",
+            "example": "IN_TRANSIT"
+          },
+          "expectedDeliveryAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickedUpAt": {
+            "type": "string",
+            "description": "ISO timestamp of the first package pickup",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "description": "ISO timestamp of when the last package was delivered",
+            "nullable": true
+          },
+          "packages": {
+            "description": "One per package, by sequence; a single entry for a shipment without packages recorded",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderShipmentTrackingPackageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "shipmentId",
+          "live",
+          "checkedAt",
+          "status",
+          "packages"
+        ]
+      },
+      "OrderShipmentLabelResponseDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "description": "The order package it carries; null for a shipment without packages recorded",
+            "nullable": true
+          },
+          "sequence": {
+            "type": "number",
+            "description": "The package’s number within the order, from 1",
+            "example": 1
+          },
+          "awbNumber": {
+            "type": "string",
+            "description": "The tracking number the label is for"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the printable label is read from"
+          }
+        },
+        "required": [
+          "sequence",
+          "awbNumber",
+          "url"
+        ]
+      },
+      "OrderShipmentLabelsResponseDto": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "description": "One per package, by sequence",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderShipmentLabelResponseDto"
+            }
+          }
+        },
+        "required": [
+          "labels"
         ]
       },
       "CreatePosTerminalDto": {

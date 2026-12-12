@@ -1,5 +1,7 @@
+import type { PackageMaterialCandidateRowDto } from '@domain/inventory-items/dto/entity/package-material-candidate-row.dto';
 import { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
 import { AddOrderPackageMaterialDto } from '@domain/order-packages/dto/request/add-order-package-material.dto';
+import { AddOrderPackageMaterialsDto } from '@domain/order-packages/dto/request/add-order-package-materials.dto';
 import { CreateOrderPackageDto } from '@domain/order-packages/dto/request/create-order-package.dto';
 import { DeleteOrderPackageDto } from '@domain/order-packages/dto/request/delete-order-package.dto';
 import { MoveOrderPackageDto } from '@domain/order-packages/dto/request/move-order-package.dto';
@@ -8,14 +10,17 @@ import { ReopenOrderPackageDto } from '@domain/order-packages/dto/request/reopen
 import { SealOrderPackageDto } from '@domain/order-packages/dto/request/seal-order-package.dto';
 import { UnpackOrderPackageItemDto } from '@domain/order-packages/dto/request/unpack-order-package-item.dto';
 import { UpdateOrderPackageMaterialDto } from '@domain/order-packages/dto/request/update-order-package-material.dto';
+import type { OrderNotPackedRowDto } from '@domain/orders/dto/entity/order-not-packed-row.dto';
 import type { OrderPickListDto } from '@domain/orders/dto/entity/order-pick-list.dto';
 import { AddOrderPackagingDto } from '@domain/orders/dto/request/add-order-packaging.dto';
 import { ChangeOrderAllocationDto } from '@domain/orders/dto/request/change-order-allocation.dto';
 import { RemoveOrderPackagingDto } from '@domain/orders/dto/request/remove-order-packaging.dto';
 import { UnverifyOrderAllocationDto } from '@domain/orders/dto/request/unverify-order-allocation.dto';
 import { VerifyOrderAllocationDto } from '@domain/orders/dto/request/verify-order-allocation.dto';
+import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { OrdersPackagesService } from './services/orders-packages.service';
@@ -28,6 +33,7 @@ export class OrdersPackingController {
 
   constructor(
     private readonly service: OrdersPackingService,
+    private readonly ordersService: OrdersDomainService,
     private readonly allocationsService: OrderAllocationsDomainService,
     private readonly stockService: OrdersStockService,
     private readonly packagesService: OrdersPackagesService,
@@ -92,13 +98,23 @@ export class OrdersPackingController {
     return this.packagesService.addPackageMaterial(dto);
   }
 
+  // Puts many packaging materials into a package at once, all of them or none
+  @MessagePattern({ cmd: 'site.orders.addPackageMaterials' })
+  async addPackageMaterials(@Payload() dto: AddOrderPackageMaterialsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.addPackageMaterials — id: ${dto.id}, package: ${dto.packageId}, ${dto.items.length} items`);
+    return this.packagesService.addPackageMaterials(dto);
+  }
+
   // Changes how much of one material a package takes
   @MessagePattern({ cmd: 'site.orders.updatePackageMaterial' })
-  async updatePackageMaterial(@Payload() dto: UpdateOrderPackageMaterialDto): Promise<SuccessResponseDto> {
+  async updatePackageMaterial(
+    @Payload() dto: UpdateOrderPackageMaterialDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(
       `orders.updatePackageMaterial — id: ${dto.id}, package: ${dto.packageId}, material: ${dto.materialId}`,
     );
-    return this.packagesService.updatePackageMaterial(dto);
+    return this.packagesService.updatePackageMaterial(dto, currencyCode);
   }
 
   // Seals a package with its weight and size
@@ -122,6 +138,26 @@ export class OrdersPackingController {
     return this.packagesService.movePackage(dto);
   }
 
+  // Returns one page of the order's picks that still have units to pack
+  @MessagePattern({ cmd: 'site.orders.notPackedTable' })
+  notPackedTable(
+    @Payload() data: { id: string } & TableState,
+  ): Promise<{ result: OrderNotPackedRowDto[]; count: number }> {
+    const { id, ...state } = data;
+    this.logger.log(`orders.notPackedTable — id: ${id}`);
+    return this.ordersService.findNotPackedForTable(id, state);
+  }
+
+  // Returns one page of the packaging material a package can take, to add from
+  @MessagePattern({ cmd: 'site.orders.packageMaterialCandidatesTable' })
+  packageMaterialCandidatesTable(
+    @Payload() data: { id: string; packageId: string } & TableState,
+  ): Promise<{ result: PackageMaterialCandidateRowDto[]; count: number }> {
+    const { id, packageId, ...state } = data;
+    this.logger.log(`orders.packageMaterialCandidatesTable — id: ${id}, package: ${packageId}`);
+    return this.packagesService.findPackageMaterialCandidatesTable(id, packageId, state);
+  }
+
   // Gives up packaging material held for the order, and answers with the pick list as it now reads
   @MessagePattern({ cmd: 'site.orders.removePackaging' })
   async removePackaging(@Payload() dto: RemoveOrderPackagingDto): Promise<OrderPickListDto> {
@@ -132,18 +168,24 @@ export class OrdersPackingController {
 
   // Removes an empty package
   @MessagePattern({ cmd: 'site.orders.deletePackage' })
-  async deletePackage(@Payload() dto: DeleteOrderPackageDto): Promise<SuccessResponseDto> {
+  async deletePackage(
+    @Payload() dto: DeleteOrderPackageDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`orders.deletePackage — id: ${dto.id}, package: ${dto.packageId}`);
-    return this.packagesService.deletePackage(dto);
+    return this.packagesService.deletePackage(dto, currencyCode);
   }
 
   // Takes one material out of a package
   @MessagePattern({ cmd: 'site.orders.removePackageMaterial' })
-  async removePackageMaterial(@Payload() dto: RemoveOrderPackageMaterialDto): Promise<SuccessResponseDto> {
+  async removePackageMaterial(
+    @Payload() dto: RemoveOrderPackageMaterialDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(
       `orders.removePackageMaterial — id: ${dto.id}, package: ${dto.packageId}, material: ${dto.materialId}`,
     );
-    return this.packagesService.removePackageMaterial(dto);
+    return this.packagesService.removePackageMaterial(dto, currencyCode);
   }
 
   // Takes order stock back out of a package

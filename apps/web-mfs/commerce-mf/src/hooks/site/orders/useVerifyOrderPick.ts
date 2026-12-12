@@ -1,9 +1,9 @@
 import type { UseMutationOptions } from '@tanstack/react-query';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AxiosError } from 'axios';
+import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { OrderPickList, VerifyOrderPickPayload } from '@/schemas/orders';
 import { verifyOrderPick } from '@/services/site/orders.service';
-import { ORDER_PICK_LIST_KEY } from './keys';
 
 type Variables = { id: string } & VerifyOrderPickPayload;
 
@@ -16,8 +16,7 @@ export function useVerifyOrderPick(
     ...options,
     mutationFn: verifyOrderPick,
     onSuccess: (...args) => {
-      const [, variables] = args;
-      queryClient.invalidateQueries({ queryKey: ORDER_PICK_LIST_KEY(variables.id) });
+      invalidateWrites(queryClient, [Tables.orderPackageItems, Tables.orderItemQuantAllocations]);
       options?.onSuccess?.(...args);
     },
   });

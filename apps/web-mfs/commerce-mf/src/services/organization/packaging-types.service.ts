@@ -5,6 +5,7 @@ import type {
   CreatedPackagingType,
   CreatedPackagingTypeItem,
   CreatePackagingTypePayload,
+  PackagingTypeCardOption,
   PackagingTypeData,
   PackagingTypesTableResponse,
   UpdatePackagingTypeItemFormData,
@@ -12,6 +13,15 @@ import type {
 } from '@/schemas/packaging-types';
 
 const BASE = 'commerce-api/org/packaging-types';
+
+// Fetches the active packaging types with their size and packaging materials, for pickers drawn as cards
+export function getPackagingTypeCardOptions(): Promise<PackagingTypeCardOption[]> {
+  return axios
+    .get<{ options: PackagingTypeCardOption[] }>('commerce-api/select-api/packaging-types', {
+      params: { valueKey: 'id', labelKey: 'name', additionalKeys: 'length,width,height,materials', limit: 100 },
+    })
+    .then((r) => r.data.options);
+}
 
 // Fetches the current page of packaging types from the saved table state
 export function getPackagingTypesTable(): Promise<PackagingTypesTableResponse> {

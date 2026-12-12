@@ -36,6 +36,7 @@ export interface PickItemRow {
   inventoryItemId: string;
   type: InventoryItemType;
   uomSymbol: string | null;
+  allowDecimal: boolean | null;
   pickStrategy: InventoryPickStrategy;
   tracking: InventoryTracking;
   // Grams per stock unit
@@ -532,6 +533,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: inventoryItems.id,
         type: inventoryItems.type,
         uomSymbol: uom.symbol,
+        allowDecimal: uom.allowDecimal,
         pickStrategy: inventoryItems.pickStrategy,
         tracking: inventoryItems.tracking,
         weight: inventoryItems.weight,

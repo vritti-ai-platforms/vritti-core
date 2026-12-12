@@ -1,4 +1,5 @@
 import type { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
+import type { AddOrderPackageMaterialsDto } from '@commerce/orders/dto/request/add-order-package-materials.dto';
 import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
 import type { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import type { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
@@ -14,6 +15,7 @@ import type { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/veri
 import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
 import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import type { OrderNotPackedTableResponseDto } from '@commerce/orders/dto/response/order-not-packed-table-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
   OrderPaymentResponseDto,
@@ -21,6 +23,7 @@ import type {
 import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto, OrderResponseDto } from '@commerce/orders/dto/response/order-response.dto';
 import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
+import type { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
 import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-config/services/payment-gateway-config.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
@@ -66,6 +69,16 @@ export class OrdersGatewayService {
   ): Promise<CreateResponseDto<CreatedOrderPackageMaterialResponseDto>> {
     this.logger.log(`site.orders.addPackageMaterial — id: ${id}, package: ${packageId}, item: ${dto.inventoryItemId}`);
     return this.nats.send('commerce', 'site.orders.addPackageMaterial', { id, packageId, ...dto });
+  }
+
+  // Puts several packaging materials into a package of the order in one go
+  async addPackageMaterials(
+    id: string,
+    packageId: string,
+    dto: AddOrderPackageMaterialsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.addPackageMaterials — id: ${id}, package: ${packageId}, ${dto.items.length} items`);
+    return this.nats.send('commerce', 'site.orders.addPackageMaterials', { id, packageId, ...dto });
   }
 
   // Updates order status
@@ -241,6 +254,38 @@ export class OrdersGatewayService {
       state,
     );
 
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the packaging materials that can go into a package of the order
+  async findPackageMaterialCandidatesTable(
+    id: string,
+    packageId: string,
+    userId: string,
+  ): Promise<PackageMaterialCandidateTableResponseDto> {
+    this.logger.log(`site.orders.packageMaterialCandidatesTable — id: ${id}, package: ${packageId}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-site-order-package-material-candidates',
+    );
+    const { result, count } = await this.nats.send<
+      Omit<PackageMaterialCandidateTableResponseDto, 'state' | 'activeViewId'>
+    >('commerce', 'site.orders.packageMaterialCandidatesTable', { id, packageId, ...state });
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the order's picks that still have units to pack
+  async findNotPackedTable(id: string, userId: string): Promise<OrderNotPackedTableResponseDto> {
+    this.logger.log(`site.orders.notPackedTable — id: ${id}`);
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-site-order-not-packed',
+    );
+    const { result, count } = await this.nats.send<Omit<OrderNotPackedTableResponseDto, 'state' | 'activeViewId'>>(
+      'commerce',
+      'site.orders.notPackedTable',
+      { id, ...state },
+    );
     return { result, count, state, activeViewId };
   }
 

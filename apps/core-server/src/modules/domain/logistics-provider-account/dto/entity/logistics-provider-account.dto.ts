@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { type LogisticsAccountMode, LogisticsAccountModeValues } from '@/db/schema';
+import {
+  type LogisticsAccountMode,
+  LogisticsAccountModeValues,
+  type LogisticsPricingBasis,
+  LogisticsPricingBasisValues,
+} from '@/db/schema';
 import {
   type LogisticsProviderAccountStatus,
   LogisticsProviderAccountStatusValues,
@@ -32,6 +37,26 @@ export class LogisticsProviderAccountDto {
 
   @ApiPropertyOptional({ description: "The catalog provider's logo for dark backgrounds", nullable: true })
   logoDarkUrl: string | null;
+
+  @ApiProperty({
+    description:
+      'How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight',
+    enum: Object.values(LogisticsPricingBasisValues),
+    example: 'PER_PACKAGE',
+  })
+  pricingBasis: LogisticsPricingBasis;
+
+  @ApiProperty({
+    description: 'Length × width × height in cm, divided by this, gives the volumetric weight in kg',
+    example: 5000,
+  })
+  volumetricDivisor: number;
+
+  @ApiProperty({
+    description: 'Whether the courier has enabled multi-package shipments on this account',
+    example: false,
+  })
+  multiPackageEnabled: boolean;
 
   @ApiPropertyOptional({
     description: 'When the stored credentials last passed the provider check',
@@ -90,6 +115,9 @@ export class LogisticsProviderAccountDto {
     dto.lastWebhookAt = row.lastWebhookAt?.toISOString() ?? null;
     dto.logoLightUrl = row.logoLightUrl ?? null;
     dto.logoDarkUrl = row.logoDarkUrl ?? null;
+    dto.pricingBasis = row.pricingBasis;
+    dto.volumetricDivisor = row.volumetricDivisor;
+    dto.multiPackageEnabled = row.multiPackageEnabled;
     dto.status = logisticsProviderAccountStatus(row);
     dto.assignmentCount = row.assignmentCount;
     dto.createdAt = row.createdAt.toISOString();

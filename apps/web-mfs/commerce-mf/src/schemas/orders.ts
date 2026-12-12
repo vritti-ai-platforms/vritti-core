@@ -525,6 +525,46 @@ export interface AddOrderPackageMaterialPayload {
 
 export interface AddOrderPackageMaterialVars extends OrderPackageVars, AddOrderPackageMaterialPayload {}
 
+export interface PackageMaterialCandidateRow {
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  uomSymbol: string | null;
+  allowDecimal: boolean;
+  freeStock: number;
+  inPackage: number;
+}
+
+export type PackageMaterialCandidatesTableResponse = TableResponse<PackageMaterialCandidateRow>;
+
+export interface OrderNotPackedRow {
+  allocationId: string;
+  orderItemId: string;
+  lineName: string;
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  uomSymbol: string | null;
+  locationName: string;
+  locationPath: string | null;
+  zoneName: string | null;
+  lotNumber: string | null;
+  serialId: string | null;
+  serialNumber: string | null;
+  // In the item's stock unit
+  quantity: number;
+  packedQuantity: number;
+  leftQuantity: number;
+}
+
+export type OrderNotPackedTableResponse = TableResponse<OrderNotPackedRow>;
+
+export interface AddOrderPackageMaterialsPayload {
+  items: AddOrderPackageMaterialPayload[];
+}
+
+export interface AddOrderPackageMaterialsVars extends OrderPackageVars, AddOrderPackageMaterialsPayload {}
+
 export interface OrderPackageMaterialVars extends OrderPackageVars {
   materialId: string;
 }
@@ -578,7 +618,7 @@ export interface CreatedOrderPackageMaterial {
 
 // The picks of the order still on the shelf, and how many of them whoever packs has checked
 export function orderPickProgress(lines: OrderPickLine[]): { total: number; verified: number } {
-  const held = lines.flatMap((line) => line.picks).filter((pick) => !pick.packedAt && !pick.issuedAt);
+  const held = lines.flatMap((line) => line.picks);
   return { total: held.length, verified: held.filter((pick) => pick.verifiedAt).length };
 }
 
@@ -598,7 +638,7 @@ export function unpackedOrderPicks(lines: OrderPickLine[]): { line: OrderPickLin
 
 // How much of the order's held stock is packed into packages, against all of it
 export function orderPackingProgress(lines: OrderPickLine[]): { total: number; packed: number } {
-  const held = lines.flatMap((line) => line.picks).filter((pick) => !pick.packedAt && !pick.issuedAt);
+  const held = lines.flatMap((line) => line.picks);
   return {
     total: held.reduce((sum, pick) => sum.plus(pick.quantity), new Decimal(0)).toNumber(),
     packed: held.reduce((sum, pick) => sum.plus(pick.packedQuantity), new Decimal(0)).toNumber(),
@@ -809,6 +849,13 @@ export interface ShipmentAddress {
   country: string;
 }
 
+// A courier's address on one line, as the courier holds it
+export function formatShipmentAddress(address: ShipmentAddress): string {
+  return [address.name, address.line1, address.line2, address.city, address.state, address.pincode]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export interface ShipmentEvent {
   id: string;
   status: ShipmentStatus;
@@ -817,6 +864,21 @@ export interface ShipmentEvent {
   remarks: string | null;
   location: string | null;
   occurredAt: string;
+  packageSequence: number | null;
+}
+
+export interface ShipmentPackage {
+  id: string;
+  packageId: string;
+  sequence: number;
+  awbNumber: string | null;
+  weightGrams: number;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  chargedWeightGrams: number;
+  status: ShipmentStatus;
+  statusAt: string | null;
 }
 
 export interface OrderShipment {
@@ -826,6 +888,7 @@ export interface OrderShipment {
   mode: 'TEST' | 'LIVE';
   status: ShipmentStatus;
   awbNumber: string | null;
+  clientOrderId: string | null;
   paymentMode: 'PREPAID' | 'COD';
   // Minor units
   codAmount: string;
@@ -837,11 +900,16 @@ export interface OrderShipment {
   // What the courier said when the parcel was booked, e.g. about its pickup request
   remarks: string | null;
   expectedDeliveryAt: string | null;
+  charge: CurrencyValue | null;
+  chargeTax: CurrencyValue | null;
   bookedAt: string | null;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
   cancelledAt: string | null;
   createdAt: string;
   // Oldest first
   events: ShipmentEvent[];
+  packages: ShipmentPackage[];
 }
 
 export interface OrderCourierOption {
@@ -864,7 +932,16 @@ export interface OrderShipping {
   shipments: OrderShipment[];
 }
 
-// One courier's price for carrying the order: a price, or why there is none
+export type CourierPricingBasis = 'PER_PACKAGE' | 'TOTAL_WEIGHT';
+
+export interface OrderCourierEstimateLine {
+  packageId: string | null;
+  sequence: number | null;
+  chargedWeightGrams: number;
+  amount: number | null;
+}
+
+// One courier's price for carrying the order's packages: a price, or why there is none
 export interface OrderCourierEstimate {
   accountId: string;
   status: 'ESTIMATED' | 'NOT_SERVICEABLE' | 'UNAVAILABLE';
@@ -872,18 +949,72 @@ export interface OrderCourierEstimate {
   amount: number | null;
   taxAmount: number | null;
   currencyCode: CurrencyCode;
+  pricingBasis: CourierPricingBasis;
+  volumetricDivisor: number;
+  packageCount: number;
+  chargedWeightGrams: number;
+  bookingKind: 'SINGLE' | 'MULTI_PACKAGE';
+  bookable: boolean;
+  notBookableReason: string | null;
+  lines: OrderCourierEstimateLine[];
+}
+
+export interface OrderEstimatePackage {
+  id: string;
+  sequence: number;
+  weightGrams: number;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
 }
 
 export interface OrderShippingEstimates {
-  // The weight the couriers priced, in grams
-  weightGrams: number;
-  // True when no weight was given and half a kilo was priced
-  isDefaultWeight: boolean;
   // The site's pincode and the order's shipment pincode; null while one is missing, and then nothing is priced
   pickupPincode: string | null;
   deliveryPincode: string | null;
   paymentMode: 'COD' | 'PREPAID';
+  packages: OrderEstimatePackage[];
+  unsealedCount: number;
   estimates: OrderCourierEstimate[];
+}
+
+export interface OrderShipmentTrackingPackage {
+  packageId: string | null;
+  sequence: number;
+  awbNumber: string | null;
+  status: ShipmentStatus;
+  events: ShipmentEvent[];
+}
+
+export interface OrderShipmentTracking {
+  shipmentId: string;
+  live: boolean;
+  checkedAt: string;
+  status: ShipmentStatus;
+  expectedDeliveryAt: string | null;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
+  packages: OrderShipmentTrackingPackage[];
+}
+
+export interface OrderShipmentLabel {
+  packageId: string | null;
+  sequence: number;
+  awbNumber: string;
+  url: string;
+}
+
+export interface OrderShipmentRef {
+  id: string;
+  shipmentId: string;
+}
+
+export interface OrderShipmentLabelFileRef extends OrderShipmentRef {
+  sequence: number;
+}
+
+export interface OrderShipmentLabels {
+  labels: OrderShipmentLabel[];
 }
 
 // A shipment that was called off leaves the order free to book again
@@ -891,13 +1022,28 @@ export function isLiveShipment(shipment: OrderShipment): boolean {
   return shipment.status !== 'CANCELLED';
 }
 
-const shipmentWeightKg = z.number({ message: 'Weight is required' }).positive('Weight must be more than 0').max(100);
+const PICKUP_REQUEST_PROVIDERS = ['delhivery'];
 
-// What Shadowfax is booked with: the parcel's weight, and the address when the order lacks a part of it
-export const shadowfaxShipmentSchema = z
+// True when the courier must be told when to collect
+export function needsPickupRequest(providerCode: string): boolean {
+  return PICKUP_REQUEST_PROVIDERS.includes(providerCode);
+}
+
+// True when the order's address lacks a part every courier needs, so the booking asks for it
+export function needsDeliveryAddress(order: Pick<OrderDetail, 'shipmentAddress' | 'customerPhone'>): boolean {
+  const address = order.shipmentAddress;
+  return (
+    !address?.line1 || !address.city || !address.state || !address.pincode || !(address.phone || order.customerPhone)
+  );
+}
+
+// What a courier is booked with beyond the packages: when it should collect and an email, for a courier that collects
+// only when asked, and the address when the order lacks a part of it
+export const createShipmentSchema = z
   .object({
-    weightKg: shipmentWeightKg,
-    // Asked for only when the order's own address lacks a part Shadowfax needs
+    askPickup: z.boolean(),
+    pickupAt: z.string().nullable(),
+    pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
     askAddress: z.boolean(),
     deliveryAddress: z.object({
       line1: z.string().trim(),
@@ -908,6 +1054,11 @@ export const shadowfaxShipmentSchema = z
     }),
   })
   .superRefine((data, ctx) => {
+    if (data.askPickup) {
+      if (!data.pickupAt || Number.isNaN(Date.parse(data.pickupAt))) {
+        ctx.addIssue({ code: 'custom', path: ['pickupAt'], message: 'Pickup date and time are required' });
+      }
+    }
     if (!data.askAddress) return;
     const required = [
       ['line1', 'Address is required'],
@@ -923,28 +1074,10 @@ export const shadowfaxShipmentSchema = z
     }
   });
 
-export type ShadowfaxShipmentFormData = z.infer<typeof shadowfaxShipmentSchema>;
-
-// What Delhivery is booked with: the parcel's weight and size, when it should collect, and an email the first time
-// the site ships with it
-export const delhiveryShipmentSchema = z.object({
-  weightKg: shipmentWeightKg,
-  lengthCm: zOptionalNonNegativeNumber,
-  widthCm: zOptionalNonNegativeNumber,
-  heightCm: zOptionalNonNegativeNumber,
-  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pickup date is required'),
-  pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pickup time is required'),
-  pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
-});
-
-export type DelhiveryShipmentFormData = z.infer<typeof delhiveryShipmentSchema>;
+export type CreateShipmentFormData = z.infer<typeof createShipmentSchema>;
 
 export interface CreateOrderShipmentPayload {
   accountId: string;
-  weightGrams: number;
-  lengthCm?: number;
-  widthCm?: number;
-  heightCm?: number;
   deliveryAddress?: OrderAddress;
   // For a courier that must be asked to collect: the day and the time, on India's clock
   pickupDate?: string;
@@ -953,32 +1086,20 @@ export interface CreateOrderShipmentPayload {
   pickupEmail?: string;
 }
 
-// The Shadowfax form as the API takes it: the weight in grams, the address only when it was asked for
-export function toShadowfaxShipmentPayload(
-  accountId: string,
-  data: ShadowfaxShipmentFormData,
-): CreateOrderShipmentPayload {
-  return {
-    accountId,
-    weightGrams: Math.round(data.weightKg * 1000),
-    ...(data.askAddress ? { deliveryAddress: { ...data.deliveryAddress, country: 'IN' } } : {}),
-  };
+const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+// Reads a moment as the day and time on India's clock, which the couriers take a pickup in
+function indiaClock(instant: string): { pickupDate: string; pickupTime: string } {
+  const shifted = new Date(Date.parse(instant) + INDIA_OFFSET_MS).toISOString();
+  return { pickupDate: shifted.slice(0, 10), pickupTime: shifted.slice(11, 16) };
 }
 
-// The Delhivery form as the API takes it: the weight in grams, sizes and the email only when given
-export function toDelhiveryShipmentPayload(
-  accountId: string,
-  data: DelhiveryShipmentFormData,
-): CreateOrderShipmentPayload {
-  const size = (value: number | undefined) => (value ? Math.round(value) : undefined);
+// The booking form as the API takes it: the address and the pickup request only when they were asked for
+export function toCreateShipmentPayload(accountId: string, data: CreateShipmentFormData): CreateOrderShipmentPayload {
   return {
     accountId,
-    weightGrams: Math.round(data.weightKg * 1000),
-    ...(size(data.lengthCm) ? { lengthCm: size(data.lengthCm) } : {}),
-    ...(size(data.widthCm) ? { widthCm: size(data.widthCm) } : {}),
-    ...(size(data.heightCm) ? { heightCm: size(data.heightCm) } : {}),
-    pickupDate: data.pickupDate,
-    pickupTime: data.pickupTime,
-    ...(data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
+    ...(data.askAddress ? { deliveryAddress: { ...data.deliveryAddress, country: 'IN' } } : {}),
+    ...(data.askPickup && data.pickupAt ? indiaClock(data.pickupAt) : {}),
+    ...(data.askPickup && data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
   };
 }

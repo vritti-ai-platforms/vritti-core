@@ -8,7 +8,9 @@ import {
   gt,
   inArray,
   isNotNull,
+  ne,
   notExists,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -24,6 +26,8 @@ import {
   hasSupplierItem,
   type InventoryItem,
   type InventoryItemType,
+  InventoryItemTypeValues,
+  InventoryTrackingValues,
   inexactConversion,
   inventoryItemLedger,
   inventoryItemLocations,
@@ -40,8 +44,11 @@ import {
   itemQuotable,
   itemStockAtSite,
   itemUnits,
+  LocationRoleValues,
   locations,
   needsOrderingSql,
+  orderPackageInventoryItems,
+  orderPackages,
   type PurchasingGroupNames,
   packagingTypeItems,
   purchaseItems,
@@ -127,6 +134,46 @@ export type PurchaseCandidateRow = TableRow &
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
   };
+
+export type PackageMaterialCandidateRow = {
+  inventoryItemId: string;
+  name: string;
+  sku: string | null;
+  uomSymbol: string | null;
+  allowDecimal: boolean | null;
+  freeStock: number;
+  inPackage: number;
+};
+
+// An item's stock free to take at the site of the package joined beside it: what its quants there hold beyond what is
+// reserved, stock waiting in a shipping location left out as findFreeStockAtSite leaves it; 0 where the site holds none
+export const packageMaterialFreeStock = sql<number>`coalesce((${new QueryBuilder()
+  .select({ free: sql`sum(${inventoryItemQuants.quantity} - ${inventoryItemQuants.reservedQuantity})` })
+  .from(inventoryItemQuants)
+  .innerJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
+  .where(
+    and(
+      eq(inventoryItemQuants.siteId, orderPackages.siteId),
+      eq(inventoryItemQuants.inventoryItemId, inventoryItems.id),
+      gt(inventoryItemQuants.quantity, 0),
+      ne(locations.locationRole, LocationRoleValues.SHIPPING),
+    ),
+  )}), 0)`
+  .mapWith(Number)
+  .as('free_stock');
+
+// How much of an item the package joined beside it already holds as material; 0 when it holds none
+const packageMaterialInPackage = sql<number>`coalesce((${new QueryBuilder()
+  .select({ held: sql`sum(${orderPackageInventoryItems.quantity})` })
+  .from(orderPackageInventoryItems)
+  .where(
+    and(
+      eq(orderPackageInventoryItems.orderPackageId, orderPackages.id),
+      eq(orderPackageInventoryItems.inventoryItemId, inventoryItems.id),
+    ),
+  )}), 0)`
+  .mapWith(Number)
+  .as('in_package');
 
 // An item's stock at the site of the site item joined beside it; its on hand is a lateral join, read once per row
 // however often the status, the filter and the columns use it
@@ -611,6 +658,43 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       orderBy: scope.purchasingGroupIds
         ? [sql`${inArray(inventoryItemSites.purchasingGroupId, scope.purchasingGroupIds)} desc`, ...options.orderBy]
         : options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
+  // Returns a page of the material a package of the order can take — the Packaging items not tracked by serial number —
+  // each with its free stock at the package's site and how much of it the package already holds, filtered and ordered
+  // by already-built clauses; none when the package is not the order's
+  findPackageMaterialCandidates(
+    orderId: string,
+    packageId: string,
+    options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
+  ): Promise<{ result: PackageMaterialCandidateRow[]; count: number }> {
+    return this.findAllAndCount<PackageMaterialCandidateRow>({
+      select: {
+        inventoryItemId: inventoryItems.id,
+        name: inventoryItems.name,
+        sku: inventoryItems.sku,
+        uomSymbol: uom.symbol,
+        allowDecimal: uom.allowDecimal,
+        freeStock: packageMaterialFreeStock,
+        inPackage: packageMaterialInPackage,
+      },
+      joins: [
+        {
+          table: orderPackages,
+          on: and(eq(orderPackages.id, packageId), eq(orderPackages.orderId, orderId)),
+          type: 'inner',
+        },
+        { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },
+      ],
+      where: and(
+        eq(inventoryItems.type, InventoryItemTypeValues.PACKAGING),
+        notInArray(inventoryItems.tracking, [InventoryTrackingValues.SERIAL, InventoryTrackingValues.LOT_SERIAL]),
+        options.where,
+      ),
+      orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
     });

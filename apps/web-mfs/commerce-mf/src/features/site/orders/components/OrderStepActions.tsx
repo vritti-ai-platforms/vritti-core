@@ -13,7 +13,7 @@ import {
   unpackedOrderPicks,
   unverifiedOrderPicks,
 } from '@/schemas/orders';
-import { CompleteOrderPackingDialog } from '../forms/CompleteOrderPackingDialog';
+import { CompleteOrderPackingDialog } from '../forms/packing/CompleteOrderPackingDialog';
 import { ORDER_STEP_ACTIONS, type OrderActionConfig } from './order-flow';
 
 const TONE_ORDER: OrderActionConfig['tone'][] = ['destructive', 'secondary', 'primary'];
