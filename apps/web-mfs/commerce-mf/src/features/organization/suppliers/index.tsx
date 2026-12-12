@@ -2,7 +2,7 @@ import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
 import { Suspense } from 'react';
-import { Navigate, type RouteObject } from 'react-router-dom';
+import { type RouteObject } from 'react-router-dom';
 import { SupplierDetailPage } from './SupplierDetailPage';
 import { SupplierDetailPageSkeleton } from './SupplierDetailPageSkeleton';
 import { SupplierSettingsPage } from './SupplierSettingsPage';
@@ -24,9 +24,8 @@ const routes: RouteObject[] = [
       </PermissionGate>
     ),
   },
-  { path: ':supplierSlug', element: <Navigate to="overview" replace /> },
   {
-    path: ':supplierSlug/:tab',
+    path: ':supplierSlug',
     element: (
       <Suspense fallback={<SupplierDetailPageSkeleton />}>
         <SupplierDetailPage />

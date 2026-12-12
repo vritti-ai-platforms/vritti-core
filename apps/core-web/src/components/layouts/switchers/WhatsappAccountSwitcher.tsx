@@ -20,7 +20,7 @@ export const WhatsappAccountSwitcher = ({ segment, basePath }: WhatsappAccountSw
   const [label, setLabel] = useState(segment);
 
   return (
-    <SwitcherCrumb icon={MessageCircle} label={label} to={`${basePath}/${segment}/overview`}>
+    <SwitcherCrumb icon={MessageCircle} label={label} to={`${basePath}/${segment}`}>
       <WhatsappAccountSelector
         value={segment}
         // The anchor replaces the trigger but not the surrounding Field, so a label would still render above it
@@ -50,7 +50,7 @@ export const WhatsappAccountSwitcher = ({ segment, basePath }: WhatsappAccountSw
             return;
           }
           // The tab resets rather than carrying over: each account has its own numbers and templates
-          navigate(`${basePath}/${option.value}/overview`);
+          navigate(`${basePath}/${option.value}`);
         }}
       />
     </SwitcherCrumb>

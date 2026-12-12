@@ -15,13 +15,13 @@ import { useDialog, useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { ISOCountryFilter } from '@vritti/quantum-ui/selects/iso-country';
+import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Percent, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TAX_GROUPS_TABLE_KEY, useSetTaxGroupActive, useTaxGroupsTable } from '@/hooks/organization/tax-groups';
 import type { TaxGroupData } from '@/schemas/tax-groups';
 import { TaxTreatmentBadge } from './components/TaxTreatmentBadge';
-import { taxGroupPath } from './components/taxGroupPath';
 import { AddTaxGroupDialog } from './forms/AddTaxGroupDialog';
 
 export const TaxGroupsPage = () => {
@@ -85,7 +85,7 @@ export const TaxGroupsPage = () => {
                 id: 'view',
                 icon: Eye,
                 label: 'View',
-                onClick: () => navigate(taxGroupPath(row.original, 'overview')),
+                onClick: () => navigate(buildSlug(row.original.name, row.original.id)),
               },
             ]}
           />
@@ -168,7 +168,7 @@ export const TaxGroupsPage = () => {
             countryCode={country}
             onSuccess={({ data }) => {
               close();
-              navigate(taxGroupPath(data, 'rates'));
+              navigate(buildSlug(data.name, data.id));
             }}
             onCancel={close}
           />

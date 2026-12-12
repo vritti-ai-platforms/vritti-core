@@ -33,7 +33,7 @@ export const SupplierDetailPage = () => {
   const editDialog = useDialog();
   const setActiveMutation = useSetSupplierPoEnrollmentActive();
   const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
-  const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('../..', { relative: 'path' }) });
+  const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('..', { relative: 'path' }) });
 
   return (
     <div className="flex flex-col gap-6">
@@ -82,7 +82,6 @@ export const SupplierDetailPage = () => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

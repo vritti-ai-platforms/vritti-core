@@ -97,7 +97,6 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
       )}
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

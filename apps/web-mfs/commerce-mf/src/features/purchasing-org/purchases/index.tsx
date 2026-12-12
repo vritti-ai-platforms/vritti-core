@@ -38,7 +38,7 @@ const routes: RouteObject[] = [
   },
   {
     // Static `settings` outranks a purchase's `:purchaseSlug`; `:tab?` lets Tabs own the active tab in the URL
-    path: 'settings/:tab?',
+    path: 'settings',
     element: (
       <PermissionGate
         permission={PO_PURCHASES.settings.view}
@@ -57,7 +57,7 @@ const routes: RouteObject[] = [
   },
   {
     // The static `items` segment outranks the purchase's `:tab?`
-    path: ':purchaseSlug/items/:itemSlug/:tab?',
+    path: ':purchaseSlug/items/:itemSlug',
     element: gated(PO_PURCHASES.view, <PurchaseItemPage />, <PurchaseItemDetailSkeleton />),
   },
   {

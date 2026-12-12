@@ -19,7 +19,7 @@ export const InventoryItemsPage = () => {
         icon: Eye,
         label: 'View',
         permission: LE_INVENTORY_ITEMS.view,
-        onClick: () => navigate(`${buildSlug(row.name, row.id)}/overview`),
+        onClick: () => navigate(buildSlug(row.name, row.id)),
       },
     ],
     [navigate],

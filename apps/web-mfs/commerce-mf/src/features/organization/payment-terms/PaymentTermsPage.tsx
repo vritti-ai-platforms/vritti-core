@@ -20,10 +20,6 @@ import {
 import { PaymentTermStatusBadge } from './components/PaymentTermStatusBadge';
 import { AddPaymentTermDialog } from './forms/AddPaymentTermDialog';
 
-function paymentTermPath(term: Pick<PaymentTermData, 'id' | 'name'>, tab: 'overview' | 'rules'): string {
-  return `${buildSlug(term.name, term.id)}/${tab}`;
-}
-
 export const PaymentTermsPage = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -55,7 +51,7 @@ export const PaymentTermsPage = () => {
               id: 'view',
               icon: Eye,
               label: 'View',
-              onClick: () => navigate(paymentTermPath(r, 'overview')),
+              onClick: () => navigate(buildSlug(r.name, r.id)),
             },
           ];
           return <RowActions actions={actions} />;
@@ -134,7 +130,7 @@ export const PaymentTermsPage = () => {
           <AddPaymentTermDialog
             onSuccess={(term) => {
               close();
-              navigate(paymentTermPath(term, 'rules'));
+              navigate(buildSlug(term.name, term.id));
             }}
             onCancel={close}
           />

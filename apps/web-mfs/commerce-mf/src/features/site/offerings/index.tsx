@@ -37,7 +37,7 @@ const routes: RouteObject[] = [
   },
   // Ranks below the static `generate` above — React Router prefers a literal segment over a param
   {
-    path: ':slug/variants/:variantSlug/:tab?',
+    path: ':slug/variants/:variantSlug',
     element: gated(SITE_OFFERINGS.variants.view, <VariantDetailPage />, <VariantDetailSkeleton />),
   },
 ];

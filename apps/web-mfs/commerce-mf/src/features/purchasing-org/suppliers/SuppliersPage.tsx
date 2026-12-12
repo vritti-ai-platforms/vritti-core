@@ -122,7 +122,7 @@ export const SuppliersPage = () => {
                 icon: Eye,
                 label: 'View',
                 permission: PO_SUPPLIERS.view,
-                onClick: () => navigate(`${buildSlug(row.original.partyName, row.original.supplierId)}/overview`),
+                onClick: () => navigate(buildSlug(row.original.partyName, row.original.supplierId)),
               },
             ]}
           />

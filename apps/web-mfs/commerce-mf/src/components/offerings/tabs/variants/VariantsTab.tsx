@@ -102,7 +102,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   );
   // Lands on the overview tab rather than the bare detail URL, which renders no tab at all
   const goToVariant = useCallback(
-    (variant: { code: string; id: string }) => goTo(`variants/${buildSlug(variant.code, variant.id)}/overview`),
+    (variant: { code: string; id: string }) => goTo(`variants/${buildSlug(variant.code, variant.id)}`),
     [goTo],
   );
   const offeringVariantsTableQuery = useOfferingVariantsTable(offering.id);

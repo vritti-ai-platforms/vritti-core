@@ -10,6 +10,7 @@ import { useDialog, useOrgCountryCode, useWorkspaceTimeZone } from '@vritti/quan
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { ISOCountryFilter } from '@vritti/quantum-ui/selects/iso-country';
+import { buildSlug } from '@vritti/quantum-ui/slug';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { Eye, Plus, Tags } from 'lucide-react';
 import { useMemo } from 'react';
@@ -17,7 +18,6 @@ import { useNavigate } from 'react-router-dom';
 import { TAX_CLASSES_TABLE_KEY, useSetTaxClassActive, useTaxClassesTable } from '@/hooks/organization/tax-classes';
 import type { TaxClassRowData } from '@/schemas/tax-classes';
 import { TaxGroupsInForceCell } from './components/TaxGroupsInForceCell';
-import { taxClassPath } from './components/taxClassPath';
 import { AddTaxClassDialog } from './forms/AddTaxClassDialog';
 
 // Every tax class with the tax groups it is taxed by on a day (today by default) in the chosen country
@@ -80,7 +80,7 @@ export const TaxClassesPage = () => {
                   id: 'view',
                   icon: Eye,
                   label: 'View',
-                  onClick: () => navigate(taxClassPath(row.original, 'overview')),
+                  onClick: () => navigate(buildSlug(row.original.name, row.original.id)),
                 },
               ]}
             />
