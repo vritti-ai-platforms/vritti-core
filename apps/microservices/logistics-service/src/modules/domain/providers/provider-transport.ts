@@ -74,10 +74,12 @@ export interface ProviderEstimateInput {
   paymentMode: ShipmentPaymentMode;
 }
 
+export type ProviderUnserviceableEnd = 'PICKUP' | 'DELIVERY';
+
 // What a provider would charge for a parcel. Amounts are in minor units of the currency
 export interface ProviderEstimate {
-  // False when the provider does not deliver to the pincode; the amounts are then empty
   serviceable: boolean;
+  unserviceable: ProviderUnserviceableEnd | null;
   // The charge with its tax; null when the provider gave no price
   amount: number | null;
   // The tax inside the charge; null when the provider does not say

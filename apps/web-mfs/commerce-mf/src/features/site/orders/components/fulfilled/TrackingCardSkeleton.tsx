@@ -14,9 +14,12 @@ export const TrackingCardSkeleton = () => (
           <Skeleton className="h-4 w-56" />
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-8 w-24" />
+      <div className="flex flex-col items-end gap-1.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+        <Skeleton className="h-4 w-64" />
       </div>
     </CardHeader>
     <CardContent className="flex flex-col gap-6">

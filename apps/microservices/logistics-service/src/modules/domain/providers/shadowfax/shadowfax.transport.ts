@@ -24,6 +24,7 @@ const API_TOKEN_FIELD = 'api_token';
 // (customer_delivery, customer_pickup, seller_pickup, seller_delivery, warehouse_pickup, warehouse_return); the tiers
 // such as Regular, Surface or Marketplace come back in the answer and are refused here with 400 "Invalid Request"
 const VERIFY_SERVICE = 'customer_delivery';
+const PICKUP_SERVICE = 'seller_pickup';
 const VERIFY_PINCODE = '560001';
 
 // The dummy shipment a webhook test books: one cheap prepaid parcel between two addresses in a pincode Shadowfax's
@@ -71,6 +72,7 @@ const MPS_CANCEL_RETRY_MS = 10_000;
 const MPS_CANCEL_ATTEMPTS = 12;
 
 const GRAMS_PER_KG = 1000;
+const TEST_WEIGHT_GRAMS = 500;
 const PAISE_PER_RUPEE = 100n;
 
 // What the rate calculator answers: the charge and its GST apart, in rupees
@@ -137,7 +139,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         payment_mode: 'prepaid',
         cod_amount: 0,
         order_service: 'Regular',
-        actual_weight: 500,
+        actual_weight: toKilograms(TEST_WEIGHT_GRAMS),
       },
       customer_details: {
         name: 'Webhook Test',
@@ -174,8 +176,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     return { reference };
   }
 
-  // Books one parcel as a marketplace order: picked up from the seller, delivered to the customer, and returned to the
-  // seller if it cannot be delivered. Shadowfax takes amounts in rupees and the weight in grams
+  // Books one parcel as a marketplace order, sending amounts in rupees and the weight in kilograms
   async bookShipment(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
@@ -191,7 +192,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         payment_mode: shipment.paymentMode === 'COD' ? 'cod' : 'prepaid',
         cod_amount: shipment.paymentMode === 'COD' ? toRupees(shipment.codAmount) : 0,
         order_service: 'Regular',
-        actual_weight: shipment.weightGrams,
+        actual_weight: toKilograms(shipment.weightGrams),
       },
       customer_details: toShadowfaxAddress(shipment.deliveryAddress),
       pickup_details: { pickup_type: 'seller', ...toShadowfaxAddress(shipment.pickupAddress) },
@@ -356,15 +357,14 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     this.logger.log(`Cancelled ${awbNumber} (${mode})`);
   }
 
-  // Prices a parcel with Shadowfax's rate calculator, after a serviceability read says it delivers to the pincode.
-  // The calculator takes the weight in grams and answers the charge and its GST in rupees
+  // Prices a parcel with Shadowfax's rate calculator after checking that both pincodes are served
   async estimateCharge(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     parcel: ProviderEstimateInput,
   ): Promise<ProviderEstimate> {
     const auth = this.auth(credentials, mode);
-    const [served, rate] = await Promise.all([
+    const [served, rate, picksUp] = await Promise.all([
       this.http.get<ShadowfaxServiceabilityRow[]>(auth, '/v1/clients/serviceability/', {
         service: VERIFY_SERVICE,
         pincodes: parcel.deliveryPincode,
@@ -377,15 +377,20 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         weight: parcel.weightGrams,
         payment_mode: parcel.paymentMode === 'COD' ? 'cod' : 'prepaid',
       }),
+      this.picksUpFrom(auth, parcel.pickupPincode),
     ]);
 
     const row = Array.isArray(served) ? served.find((entry) => String(entry.code) === parcel.deliveryPincode) : null;
-    if (!row?.services?.length) return { serviceable: false, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+    const unserviceable = !picksUp ? 'PICKUP' : !row?.services?.length ? 'DELIVERY' : null;
+    if (unserviceable) {
+      return { serviceable: false, unserviceable, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+    }
 
     const charge = toPaise(rate.shipping_rate);
     const tax = toPaise(rate.gst);
     return {
       serviceable: true,
+      unserviceable: null,
       amount: charge === null ? null : charge + (tax ?? 0),
       taxAmount: charge === null ? null : tax,
       currency: RATE_CURRENCY,
@@ -513,6 +518,25 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     this.logger.warn(`Webhook test shipment ${reference} could not be cancelled and stays open on the test system`);
   }
 
+  // Asks whether Shadowfax collects from a seller at the pincode; a read that fails or cannot be read counts as yes
+  private async picksUpFrom(auth: ShadowfaxAuth, pincode: string): Promise<boolean> {
+    try {
+      const served = await this.http.get<ShadowfaxServiceabilityRow[]>(auth, '/v1/clients/serviceability/', {
+        service: PICKUP_SERVICE,
+        pincodes: pincode,
+        count: 1,
+      });
+      if (Array.isArray(served)) {
+        const row = served.find((entry) => String(entry.code) === pincode);
+        return Boolean(row?.services?.length);
+      }
+      this.logger.warn(`Pickup check of ${pincode} could not be read, so the pincode counts as served`);
+    } catch (error) {
+      this.logger.warn(`Pickup check of ${pincode} failed and counts as served :: ${describeFailure(error)}`);
+    }
+    return true;
+  }
+
   // Reads the token out of the credential set core decrypted for this one call
   private auth(credentials: Record<string, string>, mode: ProviderAccountMode): ShadowfaxAuth {
     const apiToken = credentials[API_TOKEN_FIELD];
@@ -602,7 +626,7 @@ function toRupees(minor: bigint): number {
   return Number(minor) / 100;
 }
 
-// Grams as the kilograms the multi-package call takes
+// Converts grams to the kilograms Shadowfax's order calls take
 function toKilograms(grams: number): number {
   return grams / GRAMS_PER_KG;
 }

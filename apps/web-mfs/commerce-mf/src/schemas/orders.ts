@@ -906,6 +906,7 @@ export interface OrderShipment {
   pickedUpAt: string | null;
   deliveredAt: string | null;
   cancelledAt: string | null;
+  lastCourierUpdateAt: string | null;
   createdAt: string;
   // Oldest first
   events: ShipmentEvent[];
@@ -994,6 +995,7 @@ export interface OrderShipmentTracking {
   expectedDeliveryAt: string | null;
   pickedUpAt: string | null;
   deliveredAt: string | null;
+  lastCourierUpdateAt: string | null;
   packages: OrderShipmentTrackingPackage[];
 }
 

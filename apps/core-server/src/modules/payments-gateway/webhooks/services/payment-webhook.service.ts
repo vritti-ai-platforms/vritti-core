@@ -2,20 +2,22 @@ import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-confi
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { NatsClientService } from '@vritti/api-sdk/nats';
+import { JetStreamPublisher } from '@vritti/api-sdk/jetstream';
 import type { FastifyRequest } from 'fastify';
-import { PaymentEventDispatcherService } from '../../events/services/payment-event-dispatcher.service';
-import type { PaymentEventResponseDto } from '../../intents/dto/response/payment-event-response.dto';
 
 export interface PaymentWebhookIngestResult {
   accepted: boolean;
-  duplicate: boolean;
-  eventIds: string[];
 }
 
-interface PaymentsIngestResponse extends PaymentWebhookIngestResult {
-  paymentEvents?: PaymentEventResponseDto[];
+export interface PaymentWebhookReceived {
+  configId: string;
+  gatewayCode: string;
+  rawBody: string;
+  headers: Record<string, string>;
 }
+
+export const PAYMENT_WEBHOOK_ENTITY = 'payment-webhook';
+export const PAYMENT_WEBHOOK_RECEIVED = 'received';
 
 @Injectable()
 export class PaymentWebhookService {
@@ -24,12 +26,10 @@ export class PaymentWebhookService {
   constructor(
     private readonly db: PrimaryDatabaseService,
     private readonly configService: PaymentGatewayConfigDomainService,
-    private readonly nats: NatsClientService,
-    private readonly dispatcher: PaymentEventDispatcherService,
+    private readonly publisher: JetStreamPublisher,
   ) {}
 
-  // Resolves the config the URL names under its organization, stamps that organization on the request, and forwards the
-  // signed body
+  // Resolves the config the URL names under its organization and puts the signed body on the event stream
   async ingest(
     request: FastifyRequest,
     orgId: string,
@@ -37,7 +37,7 @@ export class PaymentWebhookService {
     configId: string,
   ): Promise<PaymentWebhookIngestResult> {
     const rawBody = request.rawBody as string | undefined;
-    // The body is what the provider signed over and the secret is what checks it — neither is ever logged
+    // Logs the size alone, since the body is what the provider signed over
     this.logger.log(
       `[payment-webhook] POST received — org=${orgId} gateway=${gatewayCode} config=${configId} bytes=${rawBody?.length ?? 0}`,
     );
@@ -50,40 +50,15 @@ export class PaymentWebhookService {
       throw new NotFoundException('Payment gateway config not found.');
     }
 
-    // The NATS context resolver reads request.auth, and a public webhook has none.
-    request.auth = { kind: 'cloud', organizationId: orgId };
-
-    this.logger.log(`[payment-webhook] → payments.webhooks.ingest for org ${orgId}`);
-    // Not caught: when payments-service could not record the event it answers 503, and that has to reach the provider
-    // as a non-2xx so it redelivers
-    const { paymentEvents, ...result } = await this.nats.send<PaymentsIngestResponse>(
-      'payments',
-      'payments.webhooks.ingest',
-      {
-        organizationId: orgId,
-        configId,
-        gatewayCode,
-        webhookSecret: target.webhookSecret,
-        rawBody,
-        headers: flattenHeaders(request.headers),
-      },
-    );
-
-    // payments-service answers only once the signature matched, so this webhook proves the URL and secret registered
-    // at the gateway. Never fails the delivery: a missed stamp is caught by the next webhook
-    await this.db
-      .runWithRlsContext({ orgId }, () => this.configService.markWebhookReceived(configId))
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `[payment-webhook] could not stamp config ${configId}: ${error instanceof Error ? error.message : String(error)}`,
-        ),
-      );
-
-    // Settles orders and queues app webhooks for what the provider just reported.
-    if (paymentEvents && paymentEvents.length > 0) {
-      await this.dispatcher.dispatch(orgId, paymentEvents);
-    }
-    return result;
+    // Leaves a failed publish uncaught, so the provider gets a non-2xx and delivers again
+    await this.publisher.publish<PaymentWebhookReceived>({
+      orgId,
+      entity: PAYMENT_WEBHOOK_ENTITY,
+      action: PAYMENT_WEBHOOK_RECEIVED,
+      data: { configId, gatewayCode, rawBody, headers: flattenHeaders(request.headers) },
+    });
+    this.logger.log(`[payment-webhook] queued — org ${orgId} config=${configId}`);
+    return { accepted: true };
   }
 }
 

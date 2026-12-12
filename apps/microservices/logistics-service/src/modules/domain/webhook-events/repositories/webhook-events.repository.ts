@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, inArray } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, inArray, max } from '@vritti/api-sdk/drizzle-orm';
 import { type NewWebhookEvent, type WebhookEvent, WebhookEventStatusValues, webhookEvents } from '@/db/schema';
 
 @Injectable()
@@ -39,6 +39,22 @@ export class WebhookEventsDomainRepository extends PrimaryBaseRepository<typeof 
         and(inArray(webhookEvents.awbNumber, awbNumbers), eq(webhookEvents.status, WebhookEventStatusValues.PROCESSED)),
       )
       .orderBy(asc(webhookEvents.receivedAt))) as WebhookEvent[];
+  }
+
+  // Reads when each account last received an update for each of these tracking numbers, whatever became of it
+  async findLastReceivedByAwbNumbers(
+    awbNumbers: string[],
+  ): Promise<{ accountId: string; awbNumber: string | null; receivedAt: Date | null }[]> {
+    if (awbNumbers.length === 0) return [];
+    return this.db
+      .select({
+        accountId: webhookEvents.accountId,
+        awbNumber: webhookEvents.awbNumber,
+        receivedAt: max(webhookEvents.receivedAt),
+      })
+      .from(webhookEvents)
+      .where(inArray(webhookEvents.awbNumber, awbNumbers))
+      .groupBy(webhookEvents.accountId, webhookEvents.awbNumber);
   }
 
   async markProcessed(id: string): Promise<WebhookEvent> {

@@ -8,10 +8,10 @@ import { type ColumnDef, DataTable, StringCell, useDataTable } from '@vritti/qua
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useConfirm, useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { Clock, ExternalLink } from 'lucide-react';
+import { Clock, ExternalLink, RefreshCw } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useCancelOrderShipment, useOrderPickList } from '@/hooks/site/orders';
+import { useCancelOrderShipment, useOrderPickList, useRefreshOrderShipmentTracking } from '@/hooks/site/orders';
 import {
   formatShipmentAddress,
   type OrderCourierOption,
@@ -21,6 +21,7 @@ import {
   type ShipmentStatus,
 } from '@/schemas/orders';
 import { CourierLogo, courierAccountLabel, courierName } from '../CourierEstimate';
+import { CourierUpdateLine } from '../CourierUpdateLine';
 import { OrderAmount } from '../OrderAmount';
 import { kgText, packageItemsSummary, sizeText } from '../order-packing';
 import { SHIPMENT_STATUS_BADGE, SHIPMENT_STATUS_LABEL } from '../shipment-labels';
@@ -37,16 +38,18 @@ interface ShipmentCardProps {
   readOnly: boolean;
 }
 
-// The order's booked shipment: its courier, tracking number, packages, progress, and cancelling before pickup
+// Shows the order's booked shipment, with its courier, packages and progress, a refresh, and cancelling before pickup
 export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, courier, readOnly }) => {
   const fmt = useFormatters();
   const confirm = useConfirm();
   const pickListQuery = useOrderPickList(order.id);
   const cancelMutation = useCancelOrderShipment();
+  const refreshMutation = useRefreshOrderShipmentTracking();
   const provider = courierName(shipment.providerCode);
   const isCancellable = CANCELLABLE.includes(shipment.status);
   const chargedGrams = shipment.packages.reduce((sum, pkg) => sum + pkg.chargedWeightGrams, 0);
   const isMultiPackage = shipment.packages.length > 1;
+  const isUnreachable = refreshMutation.data?.live === false;
   // Builds one row per package: its own AWB, what was packed into it, and the weight the courier charges it at
   const packed = pickListQuery.data?.packages;
   const packageColumns = useMemo<ColumnDef<ShipmentPackage>[]>(
@@ -127,7 +130,23 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, cou
             </CardDescription>
           </div>
         </div>
-        <Badge variant={SHIPMENT_STATUS_BADGE[shipment.status]}>{SHIPMENT_STATUS_LABEL[shipment.status]}</Badge>
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="flex items-center gap-2">
+            <Badge variant={SHIPMENT_STATUS_BADGE[shipment.status]}>{SHIPMENT_STATUS_LABEL[shipment.status]}</Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={refreshMutation.isPending}
+              onClick={() => refreshMutation.mutate({ id: order.id, shipmentId: shipment.id })}
+            >
+              <RefreshCw className="size-4" /> Refresh
+            </Button>
+          </div>
+          <CourierUpdateLine provider={provider} lastCourierUpdateAt={shipment.lastCourierUpdateAt} />
+          {isUnreachable && (
+            <p className="text-muted-foreground text-sm">Could not reach {provider}. Press Refresh to try again.</p>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {shipment.remarks ? (

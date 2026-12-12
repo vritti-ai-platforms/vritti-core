@@ -29809,7 +29809,7 @@
     },
     "/commerce-api/site/orders/{id}/shipments/{shipmentId}/tracking": {
       "get": {
-        "description": "Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and the stored updates are returned instead.",
+        "description": "Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.",
         "operationId": "OrdersGatewayController_getShipmentTracking",
         "parameters": [
           {
@@ -76376,7 +76376,7 @@
             "example": "IN_TRANSIT"
           },
           "events": {
-            "description": "What the courier reported about this package, oldest first",
+            "description": "What the courier listed for this package just now, oldest first; empty when it was not reached",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShipmentEventResponseDto"
@@ -76397,7 +76397,7 @@
           },
           "live": {
             "type": "boolean",
-            "description": "True when the courier answered just now; false when it could not be reached and the stored updates are shown"
+            "description": "True when the courier answered just now; false when it could not be reached, and no package has events then"
           },
           "checkedAt": {
             "type": "string",
@@ -76420,6 +76420,11 @@
           "deliveredAt": {
             "type": "string",
             "description": "ISO timestamp of when the last package was delivered",
+            "nullable": true
+          },
+          "lastCourierUpdateAt": {
+            "type": "string",
+            "description": "ISO timestamp of the last update the courier sent us about this shipment; null when none came yet",
             "nullable": true
           },
           "packages": {

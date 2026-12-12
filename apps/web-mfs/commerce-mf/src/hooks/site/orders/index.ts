@@ -36,6 +36,7 @@ export { useOrderShippingEstimates } from './useOrderShippingEstimates';
 export { useOrderShippingInStep } from './useOrderShippingInStep';
 export { useOrdersTable } from './useOrdersTable';
 export { usePackageMaterialCandidatesTable } from './usePackageMaterialCandidatesTable';
+export { useRefreshOrderShipmentTracking } from './useRefreshOrderShipmentTracking';
 export { useRefundOrderPayment } from './useRefundOrderPayment';
 export { useReleaseOrderHold } from './useReleaseOrderHold';
 export { useRemoveOrderPackageMaterial } from './useRemoveOrderPackageMaterial';

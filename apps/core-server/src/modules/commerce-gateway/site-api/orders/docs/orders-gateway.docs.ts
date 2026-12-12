@@ -254,7 +254,7 @@ export function ApiGetShipmentTracking() {
     ApiOperation({
       summary: 'Track a shipment of an order at its courier',
       description:
-        'Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and the stored updates are returned instead.',
+        'Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.',
     }),
     ApiParam(ID),
     ApiParam(SHIPMENT_ID),

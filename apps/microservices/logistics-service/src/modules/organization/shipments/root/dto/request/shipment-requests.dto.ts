@@ -1,5 +1,6 @@
 import { ProviderAccountModeValues } from '@domain/providers/provider-transport';
 import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
+import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -131,6 +132,13 @@ export class CreateShipmentDto {
   @IsNotEmpty()
   @MaxLength(100)
   idempotencyKey: string;
+
+  @IsOptional()
+  @IsString()
+  @Trim()
+  @IsNotEmpty()
+  @MaxLength(100)
+  clientOrderId?: string;
 
   // What the provider files the parcel's invoice under: the order number
   @IsString()

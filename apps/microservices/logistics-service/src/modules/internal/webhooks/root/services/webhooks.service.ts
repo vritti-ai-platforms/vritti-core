@@ -55,7 +55,7 @@ export class WebhooksService {
     // one already processed or ignored is not acted on twice
     for (const [index, entry] of recorded.entries()) {
       if (entry.inserted || RETRYABLE.includes(entry.status)) {
-        await this.handle(entry.id, dto.accountId, updates[index]);
+        await this.handle(entry.id, dto.accountId, updates[index], !entry.inserted);
       }
     }
 
@@ -95,9 +95,14 @@ export class WebhooksService {
 
   // Acts on one stored event. A failure is recorded on the event and then thrown, so the stream delivers the
   // message again; the redelivery finds the event FAILED and it is acted on again
-  private async handle(eventId: string, accountId: string, update: ProviderShipmentUpdate): Promise<void> {
+  private async handle(
+    eventId: string,
+    accountId: string,
+    update: ProviderShipmentUpdate,
+    retry: boolean,
+  ): Promise<void> {
     try {
-      const applied = await this.tracking.applyUpdate(accountId, update);
+      const applied = await this.tracking.applyUpdate(accountId, update, { retry });
       if (applied?.ignoredReason) {
         await this.eventsService.markIgnored(eventId, applied.ignoredReason);
         return;

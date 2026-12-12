@@ -39,6 +39,24 @@ export class ShipmentHistoryService {
     return history;
   }
 
+  // Reads when the provider last sent an update about each shipment; a shipment it never wrote about has no entry
+  async lastUpdatesOf(rows: Shipment[], packages: Map<string, ShipmentPackageDto[]>): Promise<Map<string, Date>> {
+    const lastUpdates = new Map<string, Date>();
+    const awbNumbers = rows.flatMap((row) => trackingNumbersOf(row, packages.get(row.id) ?? []));
+    const received = await this.webhookEvents.findLastReceivedByAwbNumbers([...new Set(awbNumbers)]);
+
+    for (const row of rows) {
+      const own = trackingNumbersOf(row, packages.get(row.id) ?? []);
+      for (const entry of received) {
+        if (entry.accountId !== row.accountId || !entry.awbNumber || !entry.receivedAt) continue;
+        if (!own.includes(entry.awbNumber)) continue;
+        const held = lastUpdates.get(row.id);
+        if (!held || held < entry.receivedAt) lastUpdates.set(row.id, entry.receivedAt);
+      }
+    }
+    return lastUpdates;
+  }
+
   // Maps one stored update to a history event of each package it is about; none when it carries no status
   private readEvent(
     shipment: Shipment,

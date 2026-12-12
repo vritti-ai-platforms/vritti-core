@@ -59,6 +59,7 @@ export const shipments = logisticsSchema.table(
     // today. No foreign key: the row lives in the caller's service
     targetId: uuid('target_id'),
     idempotencyKey: varchar('idempotency_key', { length: 100 }).notNull(),
+    clientOrderId: varchar('client_order_id', { length: 100 }),
     status: shipmentStatusEnum('status').notNull().default('PICKUP_PENDING'),
     // When the provider says the parcel reached that status, so an update that arrives late never moves it back
     statusAt: timestamp('status_at', { withTimezone: true }),

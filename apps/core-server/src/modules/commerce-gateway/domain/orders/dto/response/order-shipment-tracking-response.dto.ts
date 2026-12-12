@@ -23,7 +23,7 @@ export class OrderShipmentTrackingPackageResponseDto {
   status: string;
 
   @ApiProperty({
-    description: 'What the courier reported about this package, oldest first',
+    description: 'What the courier listed for this package just now, oldest first; empty when it was not reached',
     type: [ShipmentEventResponseDto],
   })
   events: ShipmentEventResponseDto[];
@@ -35,7 +35,7 @@ export class OrderShipmentTrackingResponseDto {
 
   @ApiProperty({
     description:
-      'True when the courier answered just now; false when it could not be reached and the stored updates are shown',
+      'True when the courier answered just now; false when it could not be reached, and no package has events then',
   })
   live: boolean;
 
@@ -61,6 +61,13 @@ export class OrderShipmentTrackingResponseDto {
     nullable: true,
   })
   deliveredAt: string | null;
+
+  @ApiPropertyOptional({
+    description: 'ISO timestamp of the last update the courier sent us about this shipment; null when none came yet',
+    type: String,
+    nullable: true,
+  })
+  lastCourierUpdateAt: string | null;
 
   @ApiProperty({
     description: 'One per package, by sequence; a single entry for a shipment without packages recorded',
