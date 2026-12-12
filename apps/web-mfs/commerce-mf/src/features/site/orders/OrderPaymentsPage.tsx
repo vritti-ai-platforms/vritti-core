@@ -1,8 +1,8 @@
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { useOrder } from '@/hooks/site/orders';
+import { OrderPayments } from './components/OrderPayments';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
-import { OrderPayments } from './views/OrderPayments';
 
 // `…/orders/<number~id>/payments` — every payment taken for the order, with its refunds
 export const OrderPaymentsPage = () => {

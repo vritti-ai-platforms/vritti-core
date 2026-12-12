@@ -81,7 +81,7 @@ export const MaterialQuantityStepper: React.FC<MaterialQuantityStepperProps> = (
           className="min-w-16 text-center"
         />
       ) : (
-        <div className="w-36">
+        <div className="w-64">
           <TextField
             type="number"
             aria-label={`${material.name} quantity`}

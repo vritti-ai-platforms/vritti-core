@@ -14,6 +14,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   CostSourceTypeValues,
   InventoryItemLedgerReferenceTypeValues,
@@ -75,6 +76,10 @@ export interface PickToPack {
 export interface MaterialStockPlan {
   inventoryItemId: string;
   takes: StockTake[];
+}
+
+export interface PickedMaterialStockPlan extends MaterialStockPlan {
+  quantity: number;
 }
 
 export type MaterialRestock = { to: 'origin' } | { to: 'location'; locationId: string } | { to: 'waste' };
@@ -666,30 +671,26 @@ export class OrderAllocationsDomainService {
   }
 
   // Gives back so much of the stock issued for package material, latest issued first, or all of it when no quantity is
-  // named: into the quant each part left, into a storage location, or nowhere when it was wasted
+  // named: into a storage location, or into the quant each part left. Wasted material goes back into its quant too,
+  // and is answered with, part by part, so the caller can write it off as damage
   async returnMaterialStock(
     orderId: string,
     materialIds: string[],
     restock: MaterialRestock,
     quantity?: Decimal,
-  ): Promise<void> {
+  ): Promise<ReleasedStock[]> {
     const rows = await this.ordersRepository.findMaterialAllocationsForUpdate(materialIds);
     let left = quantity ?? rows.reduce((total, row) => total.plus(row.quantity), new Decimal(0));
     const emptied: string[] = [];
     const returned: { inventoryItemId: string; quantity: number }[] = [];
+    const wasted: ReleasedStock[] = [];
     for (const row of rows) {
       if (left.lessThanOrEqualTo(0)) break;
       const part = Decimal.min(left, row.quantity);
       left = left.minus(part);
-      if (restock.to !== 'waste') {
-        await this.restockMaterial(
-          orderId,
-          row,
-          part.toNumber(),
-          restock.to === 'location' ? restock.locationId : null,
-        );
-        returned.push({ inventoryItemId: row.inventoryItemId, quantity: part.toNumber() });
-      }
+      await this.restockMaterial(orderId, row, part.toNumber(), restock.to === 'location' ? restock.locationId : null);
+      returned.push({ inventoryItemId: row.inventoryItemId, quantity: part.toNumber() });
+      if (restock.to === 'waste') wasted.push({ ...toReleased(row), quantity: part.toNumber() });
       if (part.equals(row.quantity)) emptied.push(row.id);
       else
         await this.ordersRepository.setQuantAllocationQuantity(
@@ -699,6 +700,7 @@ export class OrderAllocationsDomainService {
     }
     await this.ordersRepository.deleteQuantAllocationsByIds(emptied);
     await this.writeLedger(orderId, InventoryItemLedgerTypeValues.ORDER_CANCEL, returned, 1);
+    return wasted;
   }
 
   // Returns the item when it can be packaging material: of type Packaging and not tracked by serial number
@@ -794,6 +796,67 @@ export class OrderAllocationsDomainService {
       }
       return { inventoryItemId: material.inventoryItemId, takes };
     });
+  }
+
+  // Returns the locked stock for every material picked for a package, in the order sent. Refused whole, naming each
+  // item by its place in the list, when any is not packaging or needs whole units, and then when any falls short
+  async planPickedMaterialStock(
+    items: { inventoryItemId: string; quantity: number }[],
+  ): Promise<PickedMaterialStockPlan[]> {
+    const inventoryItemIds = items.map((item) => item.inventoryItemId);
+    const [pickItems, quants] = await Promise.all([
+      this.quantsRepository.findPickItems(inventoryItemIds),
+      // Held for this transaction, so two orders cannot take the same packaging
+      this.quantsRepository.findPickQuants(inventoryItemIds, true),
+    ]);
+    const pickItemById = new Map(pickItems.map((pickItem) => [pickItem.inventoryItemId, pickItem]));
+
+    const invalid: { field: string; message: string }[] = [];
+    const picked = items.flatMap((item, index) => {
+      const pickItem = pickItemById.get(item.inventoryItemId);
+      if (!pickItem) {
+        invalid.push({ field: `items.${index}.inventoryItemId`, message: 'Item not found' });
+        return [];
+      }
+      if (!isPackagingItem(pickItem)) {
+        invalid.push({ field: `items.${index}.inventoryItemId`, message: 'Not a packaging item' });
+        return [];
+      }
+      if (!pickItem.allowDecimal && !Number.isInteger(item.quantity)) {
+        invalid.push({ field: `items.${index}.quantity`, message: 'Whole units only' });
+        return [];
+      }
+      return [{ item, index, pickItem }];
+    });
+    if (invalid.length > 0) {
+      throw new BadRequestException({
+        label: 'Materials Need Attention',
+        detail: `${pluralize('selected material', invalid.length, true)} cannot be added; fix or untick them and add again.`,
+        errors: invalid,
+      });
+    }
+
+    const short: { field: string; message: string }[] = [];
+    const plans = picked.map(({ item, index, pickItem }) => {
+      const { takes, missing } = planPackagingStock(
+        quants.filter((quant) => quant.inventoryItemId === item.inventoryItemId),
+        pickItem,
+        item.quantity,
+      );
+      if (missing.greaterThan(0)) {
+        const free = new Decimal(item.quantity).minus(missing).toNumber();
+        short.push({ field: `items.${index}.quantity`, message: `Only ${free} free` });
+      }
+      return { inventoryItemId: item.inventoryItemId, quantity: item.quantity, takes };
+    });
+    if (short.length > 0) {
+      throw new ConflictException({
+        label: 'Not Enough Stock',
+        detail: `This store has too little free stock for ${pluralize('selected material', short.length, true)}. Lower the quantities or untick them, and add again.`,
+        errors: short,
+      });
+    }
+    return plans;
   }
 
   // Returns the pick a scan or a named pick packs and how much of it: one line unit's worth unless a quantity is named
@@ -972,7 +1035,7 @@ export class OrderAllocationsDomainService {
   }
 }
 
-// Where material taken out of a package goes when someone chose: a storage location, or nowhere when wasted (null)
+// Where material taken out of a package goes when someone chose: a storage location, or written off when wasted (null)
 export function restockTo(locationId: string | null): MaterialRestock {
   return locationId ? { to: 'location', locationId } : { to: 'waste' };
 }

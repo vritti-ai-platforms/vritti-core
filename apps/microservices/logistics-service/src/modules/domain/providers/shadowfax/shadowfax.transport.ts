@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { ShipmentAddress } from '@/db/schema';
 import type { ShadowfaxAuth, ShadowfaxHttpService } from '@/providers/shadowfax/services/shadowfax-http.service';
 import {
@@ -10,10 +10,12 @@ import {
   ProviderCodeValues,
   type ProviderEstimate,
   type ProviderEstimateInput,
+  type ProviderLabel,
   type ProviderShipmentUpdate,
+  type ProviderTracking,
   type WebhookTestResult,
 } from '../provider-transport';
-import { clip, fingerprint, parseJsonObject, readText } from '../webhook-payload';
+import { clip, fingerprint, isRecord, parseJsonObject, readText } from '../webhook-payload';
 import { mapShadowfaxStatus, shadowfaxCodeFromText } from './shadowfax-status';
 
 const API_TOKEN_FIELD = 'api_token';
@@ -45,6 +47,10 @@ const TEST_CANCEL_ATTEMPTS = 12;
 // account manager sets up per client, so which of these arrives, if any, depends on that template
 const CALLBACK_TIME_FIELDS = ['event_timestamp', 'last_updated', 'updated_time', 'timestamp'];
 
+const SCAN_TIME_FIELDS = ['created', ...CALLBACK_TIME_FIELDS];
+
+const LABEL_FILE_TYPE = 'pdf';
+
 // Shadowfax sends times as India's wall clock with no zone ("2026-11-23 17:25:24")
 const ZONELESS_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/;
 
@@ -52,8 +58,20 @@ const ZONELESS_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/;
 interface ShadowfaxOrderResponse {
   message?: string;
   errors?: unknown;
-  data?: { id?: number | string; awb_number?: string; status?: string; promised_delivery_date?: string | null } | null;
+  data?: {
+    id?: number | string;
+    awb_number?: string;
+    status?: string;
+    promised_delivery_date?: string | null;
+    package_details?: { awb_number?: string; package_id?: string }[];
+  } | null;
 }
+
+const MPS_CANCEL_RETRY_MS = 10_000;
+const MPS_CANCEL_ATTEMPTS = 12;
+
+const GRAMS_PER_KG = 1000;
+const PAISE_PER_RUPEE = 100n;
 
 // What the rate calculator answers: the charge and its GST apart, in rupees
 interface ShadowfaxRateResponse {
@@ -163,6 +181,8 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
   ): Promise<ProviderBooking> {
+    if (shipment.packages.length > 1) return this.bookMultiPackage(this.auth(credentials, mode), mode, shipment);
+
     const created = await this.http.post<ShadowfaxOrderResponse>(this.auth(credentials, mode), '/v3/clients/orders/', {
       order_type: 'marketplace',
       order_details: {
@@ -207,7 +227,120 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
       trackingUrl: null,
       expectedDeliveryAt: promised && !Number.isNaN(promised.getTime()) ? promised : null,
       remarks: null,
+      packages: [],
     };
+  }
+
+  // Books several boxes as one prepaid order on the v2 orders call, which takes weights in kilograms
+  private async bookMultiPackage(
+    auth: ShadowfaxAuth,
+    mode: ProviderAccountMode,
+    shipment: ProviderBookingInput,
+  ): Promise<ProviderBooking> {
+    if (shipment.paymentMode === 'COD') {
+      throw new BadRequestException({
+        label: 'Multi-Package COD Unavailable',
+        detail: 'Shadowfax multi-package booking takes prepaid orders only for now.',
+      });
+    }
+
+    const boxes = [...shipment.packages].sort((a, b) => a.sequence - b.sequence);
+    const values = splitEvenly(shipment.declaredValue, boxes.length);
+    const parcels = boxes.map((box, index) => ({
+      packageId: box.packageId,
+      reference: `${shipment.reference}-${box.sequence}`,
+      weightGrams: box.weightGrams,
+      chargedWeightGrams: box.chargedWeightGrams,
+      value: values[index],
+    }));
+
+    const created = await this.http.post<ShadowfaxOrderResponse>(auth, '/v2/clients/orders/', {
+      order_details: {
+        client_order_id: shipment.reference,
+        product_value: toRupees(shipment.declaredValue),
+        payment_mode: 'prepaid',
+        cod_amount: 0,
+        order_service: 'Regular',
+        actual_weight: toKilograms(boxes.reduce((sum, box) => sum + box.weightGrams, 0)),
+        package_count: boxes.length,
+      },
+      customer_details: toShadowfaxAddress(shipment.deliveryAddress),
+      pickup_details: { pickup_type: 'seller', ...toShadowfaxAddress(shipment.pickupAddress) },
+      return_details: { return_type: 'seller', ...toShadowfaxAddress(shipment.returnAddress) },
+      product_details: shipment.items.map((item, index) => ({
+        sku_name: item.name,
+        sku_id: item.sku ?? `ITEM-${index + 1}`,
+        price: toRupees(BigInt(item.price)),
+        category: ITEM_CATEGORY,
+        ...(item.hsnCode ? { hsn_code: item.hsnCode } : {}),
+        invoice_no: shipment.invoiceNumber,
+        additional_details: { quantity: item.quantity },
+      })),
+      package_details: parcels.map((parcel) => ({
+        package_id: parcel.reference,
+        actual_weight: toKilograms(parcel.weightGrams),
+        volumetric_weight: toKilograms(parcel.chargedWeightGrams),
+        product_value: toRupees(parcel.value),
+      })),
+    });
+
+    const awbNumber = created.data?.awb_number;
+    if (created.message !== 'Success' || !awbNumber) {
+      const reason = describeErrors(created.errors);
+      this.logger.warn(`Booking ${shipment.reference} refused :: ${reason ?? created.message ?? 'no reason'}`);
+      throw new BadRequestException({
+        label: 'Booking Refused',
+        detail: reason ? `Shadowfax refused the booking: ${reason}` : 'Shadowfax refused the booking.',
+      });
+    }
+
+    const answered = new Map(
+      (created.data?.package_details ?? []).map((entry) => [entry.package_id, entry.awb_number] as const),
+    );
+    const packages = parcels.flatMap((parcel) => {
+      const boxAwb = answered.get(parcel.reference);
+      return boxAwb ? [{ packageId: parcel.packageId, awbNumber: boxAwb }] : [];
+    });
+    if (packages.length < parcels.length) {
+      this.logger.warn(
+        `Booking ${shipment.reference} (${awbNumber}) answered ${packages.length} of ${parcels.length} package numbers`,
+      );
+      void this.cancelIncompleteBooking(auth, awbNumber);
+      throw new BadRequestException({
+        label: 'Booking Refused',
+        detail: 'Shadowfax did not give a tracking number for every package, so the booking was called off.',
+      });
+    }
+
+    this.logger.log(`Booked ${shipment.reference} as ${awbNumber} with ${packages.length} boxes (${mode})`);
+    const promised = created.data?.promised_delivery_date ? new Date(created.data.promised_delivery_date) : null;
+    return {
+      awbNumber,
+      providerOrderId: created.data?.id !== undefined ? String(created.data.id) : null,
+      providerStatus: created.data?.status ?? 'new',
+      labelUrl: null,
+      trackingUrl: null,
+      expectedDeliveryAt: promised && !Number.isNaN(promised.getTime()) ? promised : null,
+      remarks: null,
+      packages,
+    };
+  }
+
+  // Cancels an order Shadowfax took without numbering every box, retrying while it is still processing it
+  private async cancelIncompleteBooking(auth: ShadowfaxAuth, awbNumber: string): Promise<void> {
+    for (let attempt = 1; attempt <= MPS_CANCEL_ATTEMPTS; attempt++) {
+      try {
+        await this.http.post<unknown>(auth, '/v3/clients/orders/cancel/', {
+          request_id: awbNumber,
+          cancel_remarks: 'Cancelled by the seller',
+        });
+        this.logger.log(`Incomplete booking ${awbNumber} cancelled`);
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, MPS_CANCEL_RETRY_MS));
+      }
+    }
+    this.logger.error(`Incomplete booking ${awbNumber} could not be cancelled and stays booked`);
   }
 
   // Cancels a parcel before pickup; Shadowfax refuses once the rider has it
@@ -259,6 +392,74 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     };
   }
 
+  // Reads each parcel's scans from Shadowfax's tracking API, one call per tracking number
+  async trackShipment(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderTracking[]> {
+    const auth = this.auth(credentials, mode);
+    const failures: unknown[] = [];
+    const answers = await Promise.all(
+      [...new Set(awbNumbers)].map(async (awbNumber) => {
+        try {
+          const body = await this.http.get<unknown>(auth, `/v4/clients/orders/${encodeURIComponent(awbNumber)}/track/`);
+          return readTracking(awbNumber, body);
+        } catch (error) {
+          failures.push(error);
+          this.logger.warn(`Tracking read of ${awbNumber} failed :: ${describeFailure(error)}`);
+          return null;
+        }
+      }),
+    );
+
+    const tracked = answers.filter((answer): answer is ProviderTracking => answer !== null);
+    const outage = failures.find((failure) => !(failure instanceof NotFoundException));
+    if (!tracked.length && outage) throw outage;
+    return tracked;
+  }
+
+  // Asks Shadowfax for a link to each parcel's label, one call per tracking number
+  async fetchLabels(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderLabel[]> {
+    const auth = this.auth(credentials, mode);
+    const failures: unknown[] = [];
+    const answers = await Promise.all(
+      [...new Set(awbNumbers)].map(async (awbNumber) => {
+        try {
+          const body = await this.http.post<unknown>(auth, '/client/generate_label/', {
+            awb_number: awbNumber,
+            file_type: LABEL_FILE_TYPE,
+          });
+          const url = readLabelUrl(body);
+          if (!url) this.logger.warn(`Label of ${awbNumber} was answered without a link`);
+          return url ? { awbNumber, url } : null;
+        } catch (error) {
+          failures.push(error);
+          this.logger.warn(`Label of ${awbNumber} refused :: ${describeFailure(error)}`);
+          return null;
+        }
+      }),
+    );
+
+    const labels = answers.filter((answer): answer is ProviderLabel => answer !== null);
+    if (labels.length) return labels;
+
+    // Shadowfax could not be asked at all (unreachable, throttled, failing), which is not the same as having no label
+    const outage = failures.find(
+      (failure) => !(failure instanceof BadRequestException) && !(failure instanceof NotFoundException),
+    );
+    if (outage) throw outage;
+    throw new BadRequestException({
+      label: 'Labels Unavailable',
+      detail:
+        'Shadowfax gave no label link for this shipment. It issues a label only before the parcel is picked up and not for a cancelled one, so print it from the Shadowfax portal if it is still needed.',
+    });
+  }
+
   // Reads the one status a callback reports: the tracking number, the status code, and the wording, comments and hub
   // beside them, e.g. { awb_number, event: "delivered", status: "Delivered", comments, current_location,
   // event_timestamp }. Shadowfax does not sign a callback and never sends one twice. A callback that carries the time of
@@ -275,7 +476,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
       readText(body, 'event') ?? readText(body, 'status_id') ?? (statusText ? shadowfaxCodeFromText(statusText) : null);
     if (!awbNumber || !providerStatus) return [];
 
-    const occurredAt = readCallbackTime(body);
+    const occurredAt = readTime(body, CALLBACK_TIME_FIELDS);
     const moment = occurredAt ? occurredAt.toISOString() : `${fingerprint(rawBody)}:${Date.now()}`;
     return [
       {
@@ -287,6 +488,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         remarks: readText(body, 'comments') ?? readText(body, 'remarks'),
         location: clip(readText(body, 'current_location'), 200),
         occurredAt,
+        coversShipment: true,
         raw: body,
       },
     ];
@@ -325,11 +527,10 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
   }
 }
 
-// The time of the status a callback reports, from whichever time field its template carries; null when none reads as
-// a time
-function readCallbackTime(body: Record<string, unknown>): Date | null {
-  for (const field of CALLBACK_TIME_FIELDS) {
-    const value = readText(body, field);
+// The time a callback or a scan carries, from the first of the given fields that reads as one; null when none does
+function readTime(source: Record<string, unknown>, fields: string[]): Date | null {
+  for (const field of fields) {
+    const value = readText(source, field);
     if (!value) continue;
     const zoneless = ZONELESS_TIME.exec(value);
     const parsed = new Date(zoneless ? `${zoneless[1]}T${zoneless[2]}+05:30` : value);
@@ -338,9 +539,80 @@ function readCallbackTime(body: Record<string, unknown>): Date | null {
   return null;
 }
 
+// Reads one tracking answer into the parcel's scans, oldest first; null when it carries neither order nor scan
+function readTracking(awbNumber: string, body: unknown): ProviderTracking | null {
+  if (!isRecord(body)) return null;
+  const order = isRecord(body.order_details) ? body.order_details : null;
+  const events = Array.isArray(body.tracking_details) ? body.tracking_details.filter(isRecord) : [];
+  if (!order && !events.length) return null;
+
+  // Each scan names its parcel; where the answer also lists scans of other parcels of the order, only this one's count
+  const own = events.filter((event) => readText(event, 'awb_number') === awbNumber);
+  const updates = (own.length ? own : events).flatMap((event) => readScan(awbNumber, event));
+  // Shadowfax lists scans in the order they happened; they are sorted only when every one carries its time
+  if (updates.every((update) => update.occurredAt)) {
+    updates.sort((a, b) => (a.occurredAt?.getTime() ?? 0) - (b.occurredAt?.getTime() ?? 0));
+  }
+
+  return {
+    awbNumber,
+    updates,
+    expectedDeliveryAt: order ? readTime(order, ['promised_delivery_date']) : null,
+  };
+}
+
+// Reads one scan the way a callback is read, with the same key, so a scan stored from a callback is not stored again
+function readScan(awbNumber: string, event: Record<string, unknown>): ProviderShipmentUpdate[] {
+  const statusText = readText(event, 'status');
+  const providerStatus = readText(event, 'status_id') ?? (statusText ? shadowfaxCodeFromText(statusText) : null);
+  if (!providerStatus) return [];
+
+  const occurredAt = readTime(event, SCAN_TIME_FIELDS);
+  const moment = occurredAt ? occurredAt.toISOString() : fingerprint(JSON.stringify(event));
+  return [
+    {
+      dedupeKey: clip(`${awbNumber}:${providerStatus}:${moment}`, 150) as string,
+      awbNumber: clip(awbNumber, 100) as string,
+      providerStatus: clip(providerStatus, 100) as string,
+      providerStatusText: clip(statusText, 200),
+      status: mapShadowfaxStatus(providerStatus),
+      remarks: readText(event, 'remarks') ?? readText(event, 'comments'),
+      location: clip(readText(event, 'location') ?? readText(event, 'current_location'), 200),
+      occurredAt,
+      coversShipment: false,
+      raw: event,
+    },
+  ];
+}
+
+// Reads the link out of a label answer; null when it carries none, such as a file sent as bytes
+function readLabelUrl(body: unknown): string | null {
+  if (!isRecord(body) || !isRecord(body.data)) return null;
+  const url = readText(body.data, 'label_url');
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}
+
+// A failed call as one line for the log; the problems the HTTP client throws carry no credential
+function describeFailure(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown failure';
+}
+
 // Minor units (paise) as rupees
 function toRupees(minor: bigint): number {
   return Number(minor) / 100;
+}
+
+// Grams as the kilograms the multi-package call takes
+function toKilograms(grams: number): number {
+  return grams / GRAMS_PER_KG;
+}
+
+// Splits an amount of minor units into equal parts of whole rupees, the remainder on the first
+function splitEvenly(amount: bigint, parts: number): bigint[] {
+  const share = (amount / PAISE_PER_RUPEE / BigInt(parts)) * PAISE_PER_RUPEE;
+  const shares = Array.from({ length: parts }, () => share);
+  shares[0] = amount - share * BigInt(parts - 1);
+  return shares;
 }
 
 // Rupees as Shadowfax writes them ("59.00") in minor units; null when the value is no amount

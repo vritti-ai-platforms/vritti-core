@@ -1,36 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEmail, IsInt, IsOptional, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsEmail, IsOptional, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { OrderAddressDto } from './order-address.dto';
 
 export class CreateOrderShipmentDto {
   @ApiProperty({ description: 'The courier account to book with, one of those enabled for the site' })
   @IsUUID()
   accountId: string;
-
-  @ApiProperty({ description: 'Parcel weight in grams', example: 800 })
-  @IsInt()
-  @Min(1)
-  @Max(100_000)
-  weightGrams: number;
-
-  @ApiPropertyOptional({ description: 'Parcel length in cm' })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  lengthCm?: number;
-
-  @ApiPropertyOptional({ description: 'Parcel width in cm' })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  widthCm?: number;
-
-  @ApiPropertyOptional({ description: 'Parcel height in cm' })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  heightCm?: number;
 
   @ApiPropertyOptional({
     description: 'The delivery address to ship to, for an order whose own address lacks a city, state or pincode',

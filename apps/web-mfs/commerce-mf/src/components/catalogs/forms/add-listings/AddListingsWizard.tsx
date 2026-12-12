@@ -1,6 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
-import { StepProgressIndicator } from '@vritti/quantum-ui/StepProgressIndicator';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toStepDefs } from '@/components/wizardSteps';
@@ -36,15 +35,9 @@ export const AddListingsWizard: React.FC = () => {
             Cancel
           </Button>
         }
+        stepper={{ steps: toStepDefs(steps), currentStep: position }}
+        stepperCollapsible={false}
       />
-
-      {/* Floored only from lg up, where the room exists, so the connectors keep their length instead of
-          collapsing; below that it shrinks freely, and the strip alone scrolls if the labels stop fitting */}
-      <div className="overflow-x-auto pt-6">
-        <div className="lg:min-w-3xl">
-          <StepProgressIndicator steps={toStepDefs(steps)} currentStep={position} />
-        </div>
-      </div>
 
       <div className="flex flex-col gap-4 py-6">{renderStep(step)}</div>
     </div>

@@ -1,27 +1,69 @@
 import type { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
 import type { OrderAddressDto } from '@commerce/orders/dto/request/order-address.dto';
+import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto } from '@commerce/orders/dto/response/order-response.dto';
+import type {
+  OrderShipmentLabelsResponseDto,
+  OrderShipmentTrackingResponseDto,
+} from '@commerce/orders/dto/response/order-shipment-tracking-response.dto';
 import type {
   OrderCourierEstimateDto,
   OrderCourierOptionDto,
+  OrderShipmentPackageResponseDto,
   OrderShipmentResponseDto,
   OrderShippingEstimatesResponseDto,
+  OrderShippingPackageDto,
   OrderShippingResponseDto,
   ShipmentAddressResponseDto,
+  ShipmentEventResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
-import { LogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/entity/logistics-provider-account.dto';
-import { LogisticsProviderAccountStatusValues } from '@domain/logistics-provider-account/logistics-provider-account-status';
-import { LogisticsProviderAccountDomainRepository } from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
+import {
+  LogisticsProviderAccountStatusValues,
+  logisticsProviderAccountStatus,
+} from '@domain/logistics-provider-account/logistics-provider-account-status';
+import {
+  type LogisticsProviderAccountDetail,
+  LogisticsProviderAccountDomainRepository,
+} from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
 import { LogisticsProviderAccountDomainService } from '@domain/logistics-provider-account/services/logistics-provider-account.service';
 import { LogisticsProviderAssignmentDomainService } from '@domain/logistics-provider-assignment/services/logistics-provider-assignment.service';
 import type { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
+import { LogisticsPricingBasisValues } from '@/db/schema';
 
-// What logistics-service answers for a shipment; its timestamps arrive as ISO strings
-type LogisticsShipment = OrderShipmentResponseDto & { reference: { type: string; id: string } };
+const LABEL_FETCH_TIMEOUT_MS = 15_000;
+const LABEL_MAX_BYTES = 10 * 1024 * 1024;
+
+type LogisticsShipmentEvent = Omit<ShipmentEventResponseDto, 'packageSequence'> & { packageSequence?: number | null };
+
+type LogisticsShipmentPackage = Omit<OrderShipmentPackageResponseDto, 'status' | 'statusAt'> & {
+  status?: string;
+  statusAt?: string | null;
+};
+
+type LogisticsShipment = Omit<
+  OrderShipmentResponseDto,
+  'packages' | 'events' | 'charge' | 'chargeTax' | 'pickedUpAt' | 'deliveredAt'
+> & {
+  packages?: LogisticsShipmentPackage[];
+  events: LogisticsShipmentEvent[];
+  reference: { type: string; id: string };
+  currency: string;
+  chargeAmount?: string | null;
+  chargeTaxAmount?: string | null;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+};
+
+type LogisticsTracking = Omit<OrderShipmentTrackingResponseDto, 'packages'> & {
+  packages: (Omit<OrderShipmentTrackingResponseDto['packages'][number], 'events'> & {
+    events: LogisticsShipmentEvent[];
+  })[];
+};
 
 // The reference type an order's shipments are filed under at logistics
 const ORDER_REFERENCE_TYPE = 'order';
@@ -36,8 +78,14 @@ const ORDER_READY_FOR_PICKUP = 'READY_FOR_PICKUP';
 // The shipment status of a booking that was called off, which leaves the order free to book again
 const SHIPMENT_CANCELLED = 'CANCELLED';
 
-// The weight couriers are asked to price while nobody has weighed the parcel
-const DEFAULT_ESTIMATE_WEIGHT_GRAMS = 500;
+const DEFAULT_ESTIMATE_CURRENCY = 'INR';
+
+const MULTI_PACKAGE_COD_PROVIDERS = ['delhivery'];
+
+const MULTI_PACKAGE_NOT_ENABLED = 'Multi-package booking is not enabled for this courier yet.';
+const MULTI_PACKAGE_PREPAID_ONLY = 'Multi-package booking with this courier takes prepaid orders only for now.';
+
+const NOT_SERVICEABLE_REASON = "This courier does not deliver to the order's pincode.";
 
 // What a courier answers when asked to price a parcel; amounts in minor units
 interface LogisticsEstimate {
@@ -47,7 +95,20 @@ interface LogisticsEstimate {
   currency: string;
 }
 
+interface OrderPacking {
+  sealed: OrderShippingPackageDto[];
+  unsealedCount: number;
+}
+
+interface EstimateRoute {
+  pickupPincode: string;
+  deliveryPincode: string;
+  paymentMode: string;
+}
+
 const PINCODE = /^\d{6}$/;
+
+const MINOR_UNITS = /^\d+$/;
 
 // The parts of a site's address a courier needs to collect from it
 const PICKUP_FIELDS = ['address', 'city', 'state', 'pincode', 'phone'] as const;
@@ -61,7 +122,7 @@ const DELIVERY_FIELDS = [
   ['phone', 'Phone'],
 ] as const;
 
-// Books an order's parcel with a courier and calls it off. The couriers are the ones the order's site ships with, the
+// Books an order's sealed packages with a courier and calls it off. The couriers are the ones the order's site ships with, the
 // pickup address is the site's own, and the delivery address is the order's
 @Injectable()
 export class OrderShipmentsGatewayService {
@@ -90,33 +151,34 @@ export class OrderShipmentsGatewayService {
     return { couriers, pickupAddress: pickup.address, pickupMissing: pickup.missing, shipments };
   }
 
-  // What each of the site's couriers would charge to carry the order, from the site's pincode to the order's shipment
-  // pincode. Half a kilo is priced until a weight is given. A courier that fails to answer is listed without a price,
-  // so one courier down never hides the others
-  async getShippingEstimates(
-    orderId: string,
-    siteId: string,
-    weightGrams?: number,
-  ): Promise<OrderShippingEstimatesResponseDto> {
-    const [order, site] = await Promise.all([this.findOrder(orderId), this.siteService.findById(siteId)]);
+  // Prices the order's sealed packages with each of the site's couriers; one courier down never hides the others
+  async getShippingEstimates(orderId: string, siteId: string): Promise<OrderShippingEstimatesResponseDto> {
+    const [order, site, packing] = await Promise.all([
+      this.findOrder(orderId),
+      this.siteService.findById(siteId),
+      this.findPacking(orderId),
+    ]);
     const pickupPincode = pincodeOf(site.metadata?.pincode);
     const deliveryPincode = pincodeOf(order.shipmentAddress?.pincode);
     const paymentMode = order.paymentStatus === 'COD' ? 'COD' : 'PREPAID';
-    const weight = weightGrams ?? DEFAULT_ESTIMATE_WEIGHT_GRAMS;
-    const base = { weightGrams: weight, isDefaultWeight: weightGrams === undefined, pickupPincode, deliveryPincode };
-    if (!pickupPincode || !deliveryPincode) return { ...base, paymentMode, estimates: [] };
+    const base = {
+      pickupPincode,
+      deliveryPincode,
+      paymentMode,
+      packages: packing.sealed,
+      unsealedCount: packing.unsealedCount,
+    };
+    if (!pickupPincode || !deliveryPincode || packing.unsealedCount > 0 || packing.sealed.length === 0) {
+      return { ...base, estimates: [] };
+    }
 
-    const couriers = await this.couriersFor(site);
-    const estimates = await Promise.all(
-      couriers.map((courier) =>
-        this.estimateFor(courier, { pickupPincode, deliveryPincode, weightGrams: weight, paymentMode }),
-      ),
-    );
-    return { ...base, paymentMode, estimates };
+    const accounts = await this.courierAccountsFor(site);
+    const route = { pickupPincode, deliveryPincode, paymentMode };
+    const estimates = await Promise.all(accounts.map((account) => this.estimateFor(account, route, packing.sealed)));
+    return { ...base, estimates };
   }
 
-  // Books the order's parcel with one of the site's couriers. The order must be packed and waiting for its courier,
-  // with no other shipment booked. A refusal by the courier is an error carrying its reason, and books nothing
+  // Books the order's sealed packages with one of the site's couriers, as one shipment
   async createShipment(
     orderId: string,
     siteId: string,
@@ -133,8 +195,8 @@ export class OrderShipmentsGatewayService {
       throw new ConflictException({ label: 'Order On Hold', detail: 'Lift the hold before booking a courier.' });
     }
 
-    const courier = (await this.couriersFor(site)).find((option) => option.accountId === dto.accountId);
-    if (!courier) {
+    const account = (await this.courierAccountsFor(site)).find((candidate) => candidate.id === dto.accountId);
+    if (!account) {
       throw new BadRequestException({
         label: 'Courier Not Available',
         detail: 'That courier is not enabled for this site, or its account is not verified. Pick another.',
@@ -150,11 +212,39 @@ export class OrderShipmentsGatewayService {
       });
     }
     const deliveryAddress = deliveryOf(order, dto.deliveryAddress);
-    const account = await this.accountService.requireById(courier.accountId);
-    const previous = await this.listShipments(orderId);
 
-    this.logger.log(`logistics.shipments.create — order ${order.orderNumber} via ${courier.providerCode}`);
+    const packing = await this.findPacking(orderId);
+    if (packing.sealed.length + packing.unsealedCount === 0) {
+      throw new ConflictException({
+        label: 'No Packages',
+        detail: 'Pack the order into a package before booking a courier.',
+      });
+    }
+    if (packing.unsealedCount > 0) {
+      throw new ConflictException({
+        label: 'Packages Not Sealed',
+        detail: 'Seal every package before booking a courier.',
+      });
+    }
     const isCod = order.paymentStatus === 'COD';
+    const refusal = packing.sealed.length > 1 ? multiPackageRefusal(account, isCod) : null;
+    if (refusal) {
+      throw new ConflictException({ label: 'Multi-Package Booking Unavailable', detail: refusal });
+    }
+    // A lone package travels with its own sizes; several travel on their summed weight, sized package by package
+    const parcel = packing.sealed.length === 1 ? packing.sealed[0] : null;
+    const paymentMode = isCod ? 'COD' : 'PREPAID';
+    const route = { pickupPincode: pickup.address.pincode, deliveryPincode: deliveryAddress.pincode, paymentMode };
+    // The courier's price is kept with the booking; an estimate that fails gives none and the booking goes ahead
+    const [previous, estimate] = await Promise.all([
+      this.listShipments(orderId),
+      this.estimateFor(account, route, packing.sealed),
+    ]);
+    const charged = estimate.amount !== null && estimate.currencyCode === order.currencyCode;
+
+    this.logger.log(
+      `logistics.shipments.create — order ${order.orderNumber} via ${account.providerCode}, ${packing.sealed.length} package(s)`,
+    );
     const shipment = await this.nats.send<LogisticsShipment>('logistics', 'logistics.shipments.create', {
       accountId: account.id,
       providerCode: account.providerCode,
@@ -168,14 +258,25 @@ export class OrderShipmentsGatewayService {
       // One key per shipment kept: a double press books once, and a try after a cancel is a booking of its own
       idempotencyKey: `order:${order.id}:${previous.length + 1}`,
       invoiceNumber: order.orderNumber,
-      paymentMode: isCod ? 'COD' : 'PREPAID',
+      paymentMode,
       codAmount: isCod ? order.totalAmount : '0',
       declaredValue: order.totalAmount,
       currency: order.currencyCode,
-      weightGrams: dto.weightGrams,
-      ...(dto.lengthCm ? { lengthCm: dto.lengthCm } : {}),
-      ...(dto.widthCm ? { widthCm: dto.widthCm } : {}),
-      ...(dto.heightCm ? { heightCm: dto.heightCm } : {}),
+      chargeAmount: charged ? minorUnitsOf(estimate.amount) : null,
+      chargeTaxAmount: charged ? minorUnitsOf(estimate.taxAmount) : null,
+      weightGrams: packing.sealed.reduce((sum, sealed) => sum + sealed.weightGrams, 0),
+      ...(parcel?.lengthCm ? { lengthCm: parcel.lengthCm } : {}),
+      ...(parcel?.widthCm ? { widthCm: parcel.widthCm } : {}),
+      ...(parcel?.heightCm ? { heightCm: parcel.heightCm } : {}),
+      packages: packing.sealed.map((sealed) => ({
+        packageId: sealed.id,
+        sequence: sealed.sequence,
+        weightGrams: sealed.weightGrams,
+        lengthCm: sealed.lengthCm,
+        widthCm: sealed.widthCm,
+        heightCm: sealed.heightCm,
+        chargedWeightGrams: chargedWeightOf(sealed, account.volumetricDivisor),
+      })),
       ...(dto.pickupDate ? { pickupDate: dto.pickupDate } : {}),
       ...(dto.pickupTime ? { pickupTime: dto.pickupTime } : {}),
       ...(dto.pickupEmail ? { pickupEmail: dto.pickupEmail } : {}),
@@ -191,8 +292,7 @@ export class OrderShipmentsGatewayService {
 
   // Cancels the order's parcel at its courier, while the courier has not picked it up
   async cancelShipment(orderId: string, shipmentId: string): Promise<OrderShipmentResponseDto> {
-    const shipment = (await this.listShipments(orderId)).find((candidate) => candidate.id === shipmentId);
-    if (!shipment) throw new NotFoundException('Shipment not found for this order.');
+    const shipment = await this.requireShipment(orderId, shipmentId);
     const account = await this.accountService.requireById(shipment.accountId);
 
     this.logger.log(`logistics.shipments.cancel — order ${orderId} shipment ${shipmentId}`);
@@ -202,6 +302,63 @@ export class OrderShipmentsGatewayService {
     });
     await this.followBooking(await this.findOrder(orderId), false);
     return toShipmentResponse(cancelled);
+  }
+
+  // Asks the courier where each package of the order's shipment stands, falling back to the stored updates
+  async getShipmentTracking(orderId: string, shipmentId: string): Promise<OrderShipmentTrackingResponseDto> {
+    const shipment = await this.requireShipment(orderId, shipmentId);
+    const account = await this.accountService.requireById(shipment.accountId);
+
+    this.logger.log(`logistics.shipments.track — order ${orderId} shipment ${shipmentId}`);
+    const tracking = await this.nats.send<LogisticsTracking>('logistics', 'logistics.shipments.track', {
+      shipmentId,
+      credentials: this.accountService.decryptCredentials(account),
+    });
+    return toTrackingResponse(tracking);
+  }
+
+  // Returns the printable label of each package of the order's shipment, from its courier
+  async getShipmentLabels(orderId: string, shipmentId: string): Promise<OrderShipmentLabelsResponseDto> {
+    const shipment = await this.requireShipment(orderId, shipmentId);
+    const account = await this.accountService.requireById(shipment.accountId);
+
+    this.logger.log(`logistics.shipments.labels — order ${orderId} shipment ${shipmentId}`);
+    const answer = await this.nats.send<OrderShipmentLabelsResponseDto>('logistics', 'logistics.shipments.labels', {
+      shipmentId,
+      credentials: this.accountService.decryptCredentials(account),
+    });
+    return {
+      labels: answer.labels.map((label) => ({
+        packageId: label.packageId,
+        sequence: label.sequence,
+        awbNumber: label.awbNumber,
+        url: label.url,
+      })),
+    };
+  }
+
+  // Reads one package's label file from the courier's link, so the browser gets it from us as a PDF
+  async getShipmentLabelFile(
+    orderId: string,
+    shipmentId: string,
+    sequence: number,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const { labels } = await this.getShipmentLabels(orderId, shipmentId);
+    const label = labels.length === 1 ? labels[0] : labels.find((candidate) => candidate.sequence === sequence);
+    const unavailable = new BadRequestException({
+      label: 'Labels Unavailable',
+      detail: `The courier gave no label for package ${sequence}. Try again in a few minutes.`,
+    });
+    if (!label?.url.startsWith('https://')) throw unavailable;
+
+    const response = await fetch(label.url, { signal: AbortSignal.timeout(LABEL_FETCH_TIMEOUT_MS) }).catch(() => null);
+    if (!response?.ok) {
+      this.logger.warn(`Label file of shipment ${shipmentId} package ${sequence} could not be read from the courier`);
+      throw unavailable;
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length === 0 || buffer.length > LABEL_MAX_BYTES) throw unavailable;
+    return { buffer, filename: `label-${label.awbNumber}.pdf` };
   }
 
   // Keeps the order's status in step with its booking: ready for pickup once a courier is booked, back to shipment
@@ -224,57 +381,98 @@ export class OrderShipmentsGatewayService {
 
   // The couriers the site ships with whose account is verified, in the order the site's settings list them
   private async couriersFor(site: SiteDto): Promise<OrderCourierOptionDto[]> {
+    const accounts = await this.courierAccountsFor(site);
+    return accounts.map((account) => ({
+      accountId: account.id,
+      providerCode: account.providerCode,
+      label: account.label,
+      mode: account.mode,
+      logoLightUrl: account.logoLightUrl ?? null,
+      logoDarkUrl: account.logoDarkUrl ?? null,
+    }));
+  }
+
+  // Returns the verified accounts behind the site's couriers, in the order the site's settings list them
+  private async courierAccountsFor(site: SiteDto): Promise<LogisticsProviderAccountDetail[]> {
     const assignments = await this.assignmentService.effectiveForSite(site.id, site.legalEntityId);
     if (assignments.length === 0) return [];
     const accounts = await this.accountRepository.findAllDetails();
     return assignments.flatMap((assignment) => {
-      const row = accounts.find((account) => account.id === assignment.logisticsProviderAccountId);
-      if (!row) return [];
-      const account = LogisticsProviderAccountDto.from(row);
-      if (account.status !== LogisticsProviderAccountStatusValues.ACTIVE) return [];
-      return [
-        {
-          accountId: account.id,
-          providerCode: account.providerCode,
-          label: account.label,
-          mode: account.mode,
-          logoLightUrl: account.logoLightUrl,
-          logoDarkUrl: account.logoDarkUrl,
-        },
-      ];
+      const account = accounts.find((candidate) => candidate.id === assignment.logisticsProviderAccountId);
+      if (!account) return [];
+      return logisticsProviderAccountStatus(account) === LogisticsProviderAccountStatusValues.ACTIVE ? [account] : [];
     });
   }
 
-  // One courier's price for the parcel; without a price when the courier cannot be reached or refuses to say
+  // Prices the order's sealed packages with one courier on the account's pricing basis; no price when it fails
   private async estimateFor(
-    courier: OrderCourierOptionDto,
-    parcel: { pickupPincode: string; deliveryPincode: string; weightGrams: number; paymentMode: string },
+    account: LogisticsProviderAccountDetail,
+    route: EstimateRoute,
+    packages: OrderShippingPackageDto[],
   ): Promise<OrderCourierEstimateDto> {
+    const charged = packages.map((parcel) => ({
+      packageId: parcel.id,
+      sequence: parcel.sequence,
+      chargedWeightGrams: chargedWeightOf(parcel, account.volumetricDivisor),
+    }));
+    const chargedWeightGrams = charged.reduce((sum, parcel) => sum + parcel.chargedWeightGrams, 0);
+    const parcels =
+      account.pricingBasis === LogisticsPricingBasisValues.PER_PACKAGE
+        ? charged
+        : [{ packageId: null, sequence: null, chargedWeightGrams }];
+    const multiPackageReason = packages.length > 1 ? multiPackageRefusal(account, route.paymentMode === 'COD') : null;
+    const base = {
+      accountId: account.id,
+      pricingBasis: account.pricingBasis,
+      volumetricDivisor: account.volumetricDivisor,
+      packageCount: packages.length,
+      chargedWeightGrams,
+      bookingKind: packages.length > 1 ? 'MULTI_PACKAGE' : 'SINGLE',
+    };
+
     try {
-      const account = await this.accountService.requireById(courier.accountId);
-      const estimate = await this.nats.send<LogisticsEstimate>('logistics', 'logistics.providers.estimateCharge', {
-        providerCode: account.providerCode,
-        mode: account.mode,
-        credentials: this.accountService.decryptCredentials(account),
-        ...parcel,
-      });
-      const status = !estimate.serviceable ? 'NOT_SERVICEABLE' : estimate.amount === null ? 'UNAVAILABLE' : 'ESTIMATED';
+      const credentials = this.accountService.decryptCredentials(account);
+      const answers = await Promise.all(
+        parcels.map((parcel) =>
+          this.nats.send<LogisticsEstimate>('logistics', 'logistics.providers.estimateCharge', {
+            providerCode: account.providerCode,
+            mode: account.mode,
+            credentials,
+            ...route,
+            weightGrams: parcel.chargedWeightGrams,
+          }),
+        ),
+      );
+      const status = answers.some((answer) => !answer.serviceable)
+        ? 'NOT_SERVICEABLE'
+        : answers.some((answer) => answer.amount === null)
+          ? 'UNAVAILABLE'
+          : 'ESTIMATED';
+      const estimated = status === 'ESTIMATED';
+      const taxKnown = answers.every((answer) => answer.taxAmount !== null);
+      const notBookableReason = multiPackageReason ?? (status === 'NOT_SERVICEABLE' ? NOT_SERVICEABLE_REASON : null);
       return {
-        accountId: courier.accountId,
+        ...base,
         status,
-        amount: status === 'ESTIMATED' ? estimate.amount : null,
-        taxAmount: status === 'ESTIMATED' ? estimate.taxAmount : null,
-        currencyCode: estimate.currency,
+        amount: estimated ? answers.reduce((sum, answer) => sum + (answer.amount ?? 0), 0) : null,
+        taxAmount: estimated && taxKnown ? answers.reduce((sum, answer) => sum + (answer.taxAmount ?? 0), 0) : null,
+        currencyCode: answers[0]?.currency ?? DEFAULT_ESTIMATE_CURRENCY,
+        bookable: notBookableReason === null,
+        notBookableReason,
+        lines: parcels.map((parcel, index) => ({ ...parcel, amount: freightOf(answers[index]) })),
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown error';
-      this.logger.warn(`logistics.providers.estimateCharge — ${courier.providerCode} gave no estimate :: ${reason}`);
+      this.logger.warn(`logistics.providers.estimateCharge — ${account.providerCode} gave no estimate :: ${reason}`);
       return {
-        accountId: courier.accountId,
+        ...base,
         status: 'UNAVAILABLE',
         amount: null,
         taxAmount: null,
-        currencyCode: 'INR',
+        currencyCode: DEFAULT_ESTIMATE_CURRENCY,
+        bookable: multiPackageReason === null,
+        notBookableReason: multiPackageReason,
+        lines: parcels.map((parcel) => ({ ...parcel, amount: null })),
       };
     }
   }
@@ -287,9 +485,36 @@ export class OrderShipmentsGatewayService {
     return shipments.map(toShipmentResponse);
   }
 
+  // Returns one shipment of the order, refused when the order has no such shipment
+  private async requireShipment(orderId: string, shipmentId: string): Promise<OrderShipmentResponseDto> {
+    const shipment = (await this.listShipments(orderId)).find((candidate) => candidate.id === shipmentId);
+    if (!shipment) throw new NotFoundException('Shipment not found for this order.');
+    return shipment;
+  }
+
   // The order, from commerce
   private findOrder(orderId: string): Promise<OrderDetailResponseDto> {
     return this.nats.send<OrderDetailResponseDto>('commerce', 'site.orders.findById', { id: orderId });
+  }
+
+  // Reads the order's packages from commerce's pick list: the sealed ones by sequence, and how many are still open
+  private async findPacking(orderId: string): Promise<OrderPacking> {
+    const pickList = await this.nats.send<OrderPickListResponseDto>('commerce', 'site.orders.pickList', {
+      id: orderId,
+    });
+    const packages = pickList.packages ?? [];
+    const sealed = packages
+      .filter((parcel) => parcel.sealedAt !== null)
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((parcel) => ({
+        id: parcel.id,
+        sequence: parcel.sequence,
+        weightGrams: parcel.weightGrams ?? 0,
+        lengthCm: wholeCmOf(parcel.length),
+        widthCm: wholeCmOf(parcel.width),
+        heightCm: wholeCmOf(parcel.height),
+      }));
+    return { sealed, unsealedCount: packages.length - sealed.length };
   }
 }
 
@@ -337,6 +562,32 @@ function deliveryOf(order: OrderDetailResponseDto, typed: OrderAddressDto | unde
   return line2 ? { ...rest, line2 } : rest;
 }
 
+// Rounds a size up to whole centimetres, which is what couriers take; null when it is not set
+function wholeCmOf(value: number | null | undefined): number | null {
+  return value == null ? null : Math.ceil(value);
+}
+
+// Returns the greater of a package's weight and its volumetric weight (L × W × H in cm over the divisor, in kg)
+function chargedWeightOf(parcel: OrderShippingPackageDto, divisor: number): number {
+  const { lengthCm, widthCm, heightCm } = parcel;
+  const volumetricGrams =
+    lengthCm && widthCm && heightCm ? Math.ceil(((lengthCm * widthCm * heightCm) / divisor) * 1000) : 0;
+  return Math.max(parcel.weightGrams, volumetricGrams);
+}
+
+// Returns the freight inside a courier's answer, without its tax; null when it gave no price
+function freightOf(answer: LogisticsEstimate): number | null {
+  if (!answer.serviceable || answer.amount === null) return null;
+  return answer.amount - (answer.taxAmount ?? 0);
+}
+
+// Returns why an order of several packages cannot be booked on an account, or null when it can
+function multiPackageRefusal(account: LogisticsProviderAccountDetail, isCod: boolean): string | null {
+  if (!account.multiPackageEnabled) return MULTI_PACKAGE_NOT_ENABLED;
+  if (isCod && !MULTI_PACKAGE_COD_PROVIDERS.includes(account.providerCode)) return MULTI_PACKAGE_PREPAID_ONLY;
+  return null;
+}
+
 // True when the order has a shipment booked or on its way
 function hasLiveShipment(shipments: OrderShipmentResponseDto[]): boolean {
   return shipments.some((shipment) => shipment.status !== SHIPMENT_CANCELLED);
@@ -361,6 +612,7 @@ function toShipmentResponse(shipment: LogisticsShipment): OrderShipmentResponseD
     mode: shipment.mode,
     status: shipment.status,
     awbNumber: shipment.awbNumber,
+    clientOrderId: shipment.clientOrderId ?? null,
     paymentMode: shipment.paymentMode,
     codAmount: shipment.codAmount,
     weightGrams: shipment.weightGrams,
@@ -370,9 +622,64 @@ function toShipmentResponse(shipment: LogisticsShipment): OrderShipmentResponseD
     trackingUrl: shipment.trackingUrl,
     remarks: shipment.remarks,
     expectedDeliveryAt: shipment.expectedDeliveryAt,
+    charge: moneyOf(shipment.chargeAmount, shipment.currency),
+    chargeTax: moneyOf(shipment.chargeTaxAmount, shipment.currency),
     bookedAt: shipment.bookedAt,
+    pickedUpAt: shipment.pickedUpAt ?? null,
+    deliveredAt: shipment.deliveredAt ?? null,
     cancelledAt: shipment.cancelledAt,
     createdAt: shipment.createdAt,
-    events: shipment.events,
+    events: shipment.events.map(toEventResponse),
+    // A package without a status of its own stands where its shipment does
+    packages: (shipment.packages ?? []).map((parcel) => ({
+      ...parcel,
+      status: parcel.status ?? shipment.status,
+      statusAt: parcel.statusAt ?? null,
+    })),
   };
+}
+
+// Returns the part of a courier's tracking answer the order page shows
+function toTrackingResponse(tracking: LogisticsTracking): OrderShipmentTrackingResponseDto {
+  return {
+    shipmentId: tracking.shipmentId,
+    live: tracking.live,
+    checkedAt: tracking.checkedAt,
+    status: tracking.status,
+    expectedDeliveryAt: tracking.expectedDeliveryAt,
+    pickedUpAt: tracking.pickedUpAt,
+    deliveredAt: tracking.deliveredAt,
+    packages: tracking.packages.map((parcel) => ({
+      packageId: parcel.packageId,
+      sequence: parcel.sequence,
+      awbNumber: parcel.awbNumber,
+      status: parcel.status,
+      events: parcel.events.map(toEventResponse),
+    })),
+  };
+}
+
+// Returns one courier update as the order page shows it
+function toEventResponse(event: LogisticsShipmentEvent): ShipmentEventResponseDto {
+  return {
+    id: event.id,
+    status: event.status,
+    providerStatus: event.providerStatus,
+    providerStatusText: event.providerStatusText,
+    remarks: event.remarks,
+    location: event.location,
+    occurredAt: event.occurredAt,
+    packageSequence: event.packageSequence ?? null,
+  };
+}
+
+// Returns an amount as the string of minor units money crosses NATS in, or null when there is none
+function minorUnitsOf(amount: number | null): string | null {
+  return amount === null ? null : String(amount);
+}
+
+// Returns minor units from logistics as money in major units; null when there is no amount or it cannot be read
+function moneyOf(minor: string | null | undefined, currency: string): CurrencyAmountDto | null {
+  if (minor == null || !MINOR_UNITS.test(minor)) return null;
+  return CurrencyAmountDto.from(BigInt(minor), currency);
 }

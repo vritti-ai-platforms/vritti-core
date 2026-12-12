@@ -4,7 +4,6 @@ import { Checkbox } from '@vritti/quantum-ui/Checkbox';
 import { CheckboxGroup } from '@vritti/quantum-ui/CheckboxGroup';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { StepProgressIndicator } from '@vritti/quantum-ui/StepProgressIndicator';
 import { CompactSwitch } from '@vritti/quantum-ui/Switch';
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import type React from 'react';
@@ -111,15 +110,9 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
               Cancel
             </Button>
           }
+          stepper={{ steps: toStepDefs(steps), currentStep: stepNumber(steps, step) }}
+          stepperCollapsible={false}
         />
-      </div>
-
-      {/* Floored only from lg up, where the room exists, so the connectors keep their length instead of
-          collapsing; below that it shrinks freely, and the strip alone scrolls if the labels stop fitting */}
-      <div className="overflow-x-auto px-6 pt-6">
-        <div className="lg:min-w-3xl">
-          <StepProgressIndicator steps={toStepDefs(steps)} currentStep={stepNumber(steps, step)} />
-        </div>
       </div>
 
       <div className="flex flex-col gap-4 px-6 py-6">

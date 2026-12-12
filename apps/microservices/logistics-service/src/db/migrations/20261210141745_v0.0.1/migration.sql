@@ -1,0 +1,1 @@
+CREATE INDEX "idx_shipment_packages_awb" ON "logistics"."shipment_packages" ("awb_number") WHERE awb_number IS NOT NULL;

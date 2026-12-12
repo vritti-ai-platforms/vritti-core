@@ -14,11 +14,7 @@ interface PackageTilesProps {
 // The packages as a scrolling row of tiles to choose where scans go: one radio per package, sealed ones shown but
 // disabled, the first nine with the number key that picks them
 export const PackageTiles: React.FC<PackageTilesProps> = ({ packages, target, disabled, onChoose }) => (
-  <div
-    role="radiogroup"
-    aria-label="Scan into"
-    className="-m-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1"
-  >
+  <div role="radiogroup" aria-label="Scan into" className="-m-1 flex min-w-0 items-center gap-2 overflow-x-auto p-1">
     {packages.map((pkg) => {
       const isSealed = pkg.sealedAt !== null;
       const isOn = target?.id === pkg.id;

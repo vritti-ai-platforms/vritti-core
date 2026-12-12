@@ -25,6 +25,7 @@ export interface DelhiveryErrorContext {
   // The form field the token is entered on, when the call is a credential probe — a rejected token then lands
   // inline on that field rather than as a page-level alert
   credentialField?: string;
+  secret?: string;
 }
 
 const CREDENTIALS_REJECTED_DETAIL =
@@ -35,7 +36,9 @@ const CREDENTIALS_REJECTED_DETAIL =
 // Only the status and Delhivery's message are logged; the request config (which carries the token) is never touched.
 export function rethrowDelhiveryError(error: unknown, context: DelhiveryErrorContext): never {
   if (!isAxiosError(error)) {
-    throw error instanceof Error ? error : new InternalServerErrorException('Logistics provider request failed.');
+    throw error instanceof Error && !context.secret
+      ? error
+      : new InternalServerErrorException('Logistics provider request failed.');
   }
 
   const status = error.response?.status;
@@ -45,7 +48,7 @@ export function rethrowDelhiveryError(error: unknown, context: DelhiveryErrorCon
     throw new ServiceUnavailableException({ label: 'Provider Unreachable', detail: context.detail });
   }
 
-  const reason = readReason(error.response?.data);
+  const reason = withoutSecret(readReason(error.response?.data), context.secret);
   logger.warn(`Delhivery ${status} :: ${reason ?? ''}`.trim());
 
   switch (status) {
@@ -77,6 +80,11 @@ export function rethrowDelhiveryError(error: unknown, context: DelhiveryErrorCon
         detail: 'Delhivery could not process the request. Please try again.',
       });
   }
+}
+
+// Blanks a secret the request carried in its URL out of wording Delhivery sent back
+function withoutSecret(reason: string | undefined, secret: string | undefined): string | undefined {
+  return reason && secret ? reason.split(secret).join('***') : reason;
 }
 
 // Reads Delhivery's own wording out of a JSON body; a plain-text or HTML body carries nothing worth showing

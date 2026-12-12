@@ -1,10 +1,13 @@
 import { ProviderRegistry } from '@domain/providers/provider-registry';
-import { ShipmentDto, type ShipmentEventDto } from '@domain/shipments/dto/entity/shipment.dto';
+import type { ShipmentPackageDto } from '@domain/shipment-packages/dto/entity/shipment-package.dto';
+import { ShipmentPackagesDomainService } from '@domain/shipment-packages/services/shipment-packages.service';
+import { ShipmentDto } from '@domain/shipments/dto/entity/shipment.dto';
 import { ShipmentsDomainRepository } from '@domain/shipments/repositories/shipments.repository';
-import { WebhookEventsDomainRepository } from '@domain/webhook-events/repositories/webhook-events.repository';
 import { Injectable, Logger } from '@nestjs/common';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type Shipment, type ShipmentAddress, ShipmentStatusValues, type WebhookEvent } from '@/db/schema';
+import { type Shipment, type ShipmentAddress, ShipmentStatusValues } from '@/db/schema';
+import { ShipmentHistoryService } from '../../tracking/services/shipment-history.service';
 import type { CancelShipmentDto, CreateShipmentDto, ShipmentAddressDto } from '../dto/request/shipment-requests.dto';
 
 // The provider status code our own cancel is recorded under
@@ -17,9 +20,11 @@ export class ShipmentsRootService {
   private readonly logger = new Logger(ShipmentsRootService.name);
 
   constructor(
+    private readonly database: PrimaryDatabaseService,
     private readonly registry: ProviderRegistry,
     private readonly shipments: ShipmentsDomainRepository,
-    private readonly webhookEvents: WebhookEventsDomainRepository,
+    private readonly packages: ShipmentPackagesDomainService,
+    private readonly history: ShipmentHistoryService,
   ) {}
 
   // Books a parcel. Idempotent per organization and key: a repeat returns the shipment already opened. A record that
@@ -29,7 +34,7 @@ export class ShipmentsRootService {
     const transport = this.registry.resolve(dto.providerCode);
 
     const repeat = await this.shipments.findByIdempotencyKey(dto.idempotencyKey);
-    if (repeat) return this.withEvents(repeat);
+    if (repeat) return this.withDetails(repeat);
 
     if (dto.targetId) {
       const live = await this.shipments.findLiveByTarget(dto.targetId);
@@ -41,32 +46,40 @@ export class ShipmentsRootService {
       }
     }
 
-    const created = await this.shipments.insertIfNew({
-      legalEntityId: dto.legalEntityId ?? null,
-      siteId: dto.siteId ?? null,
-      accountId: dto.accountId,
-      providerCode: dto.providerCode,
-      mode: dto.mode,
-      referenceType: dto.referenceType,
-      referenceId: dto.referenceId,
-      targetId: dto.targetId ?? null,
-      idempotencyKey: dto.idempotencyKey,
-      status: ShipmentStatusValues.PICKUP_PENDING,
-      paymentMode: dto.paymentMode,
-      codAmount: BigInt(dto.codAmount),
-      declaredValue: BigInt(dto.declaredValue),
-      currency: dto.currency,
-      weightGrams: dto.weightGrams,
-      lengthCm: dto.lengthCm ?? null,
-      widthCm: dto.widthCm ?? null,
-      heightCm: dto.heightCm ?? null,
-      pickupAddress: toAddress(dto.pickupAddress),
-      deliveryAddress: toAddress(dto.deliveryAddress),
-      returnAddress: toAddress(dto.returnAddress),
-      items: dto.items.map((item) => ({ ...item })),
+    const packages = [...(dto.packages ?? [])].sort((a, b) => a.sequence - b.sequence);
+    // Only the call that opens the shipment stores its packages, so a repeat never stores them twice
+    const created = await this.database.runInTransaction(async () => {
+      const row = await this.shipments.insertIfNew({
+        legalEntityId: dto.legalEntityId ?? null,
+        siteId: dto.siteId ?? null,
+        accountId: dto.accountId,
+        providerCode: dto.providerCode,
+        mode: dto.mode,
+        referenceType: dto.referenceType,
+        referenceId: dto.referenceId,
+        targetId: dto.targetId ?? null,
+        idempotencyKey: dto.idempotencyKey,
+        status: ShipmentStatusValues.PICKUP_PENDING,
+        paymentMode: dto.paymentMode,
+        codAmount: BigInt(dto.codAmount),
+        declaredValue: BigInt(dto.declaredValue),
+        currency: dto.currency,
+        chargeAmount: toMinorUnits(dto.chargeAmount),
+        chargeTaxAmount: toMinorUnits(dto.chargeTaxAmount),
+        weightGrams: dto.weightGrams,
+        lengthCm: dto.lengthCm ?? null,
+        widthCm: dto.widthCm ?? null,
+        heightCm: dto.heightCm ?? null,
+        pickupAddress: toAddress(dto.pickupAddress),
+        deliveryAddress: toAddress(dto.deliveryAddress),
+        returnAddress: toAddress(dto.returnAddress),
+        items: dto.items.map((item) => ({ ...item })),
+      });
+      if (row) await this.packages.createForShipment(row.id, packages);
+      return row;
     });
     // Another press of the same booking got there first
-    if (!created) return this.withEvents(await this.requireByKey(dto.idempotencyKey));
+    if (!created) return this.withDetails(await this.requireByKey(dto.idempotencyKey));
 
     let booking: Awaited<ReturnType<typeof transport.bookShipment>>;
     try {
@@ -89,34 +102,49 @@ export class ShipmentsRootService {
         pickupDate: dto.pickupDate ?? null,
         pickupTime: dto.pickupTime ?? null,
         pickupEmail: dto.pickupEmail ?? null,
+        packages: packages.map((item) => ({
+          packageId: item.packageId,
+          sequence: item.sequence,
+          weightGrams: item.weightGrams,
+          lengthCm: item.lengthCm ?? null,
+          widthCm: item.widthCm ?? null,
+          heightCm: item.heightCm ?? null,
+          chargedWeightGrams: item.chargedWeightGrams,
+        })),
       });
     } catch (error) {
-      // The row only held the booking's place while the provider was asked
+      // The row only held the booking's place while the provider was asked; its packages go with it
       await this.shipments.delete(created.id);
       this.logger.warn(`Shipment ${created.id} was not booked: ${error instanceof Error ? error.message : error}`);
       throw error;
     }
 
     const bookedAt = new Date();
-    const booked = await this.shipments.update(created.id, {
-      providerStatus: booking.providerStatus,
-      awbNumber: booking.awbNumber,
-      providerOrderId: booking.providerOrderId,
-      labelUrl: booking.labelUrl,
-      trackingUrl: booking.trackingUrl,
-      expectedDeliveryAt: booking.expectedDeliveryAt,
-      remarks: booking.remarks,
-      bookedAt,
+    const booked = await this.database.runInTransaction(async () => {
+      const row = await this.shipments.update(created.id, {
+        providerStatus: booking.providerStatus,
+        awbNumber: booking.awbNumber,
+        providerOrderId: booking.providerOrderId,
+        labelUrl: booking.labelUrl,
+        trackingUrl: booking.trackingUrl,
+        expectedDeliveryAt: booking.expectedDeliveryAt,
+        remarks: booking.remarks,
+        bookedAt,
+      });
+      // A parcel of one package travels under the shipment's own tracking number; several each get their own
+      if (booking.packages.length > 0) await this.packages.assignPackageAwbs(row.id, booking.packages);
+      else if (packages.length === 1) await this.packages.assignShipmentAwb(row.id, booking.awbNumber);
+      return row;
     });
     this.logger.log(`Shipment ${booked.id} booked with ${booked.providerCode} as ${booked.awbNumber}`);
-    return this.withEvents(booked);
+    return this.withDetails(booked);
   }
 
   // Cancels a parcel the provider has not picked up yet, at the provider and then here
   async cancel(dto: CancelShipmentDto): Promise<ShipmentDto> {
     const shipment = await this.shipments.findById(dto.shipmentId);
     if (!shipment) throw new NotFoundException('Shipment not found.');
-    if (shipment.status === ShipmentStatusValues.CANCELLED) return this.withEvents(shipment);
+    if (shipment.status === ShipmentStatusValues.CANCELLED) return this.withDetails(shipment);
     if (shipment.status !== ShipmentStatusValues.PICKUP_PENDING || !shipment.awbNumber) {
       throw new ConflictException({
         label: 'Cannot Cancel',
@@ -136,55 +164,27 @@ export class ShipmentsRootService {
       cancelledAt,
     });
     this.logger.log(`Shipment ${cancelled.id} (${cancelled.awbNumber}) cancelled`);
-    return this.withEvents(cancelled);
+    return this.withDetails(cancelled);
   }
 
-  // Every shipment opened for a record, newest first, each with its history
+  // Every shipment opened for a record, newest first, each with its packages and its history
   async listByTarget(targetId: string): Promise<ShipmentDto[]> {
-    const rows = await this.shipments.findByTarget(targetId);
-    const history = await this.historyOf(rows);
-    return rows.map((row) => ShipmentDto.from(row, history.get(row.id) ?? []));
+    return this.toDtos(await this.shipments.findByTarget(targetId));
   }
 
-  // One shipment with its history
-  private async withEvents(shipment: Shipment): Promise<ShipmentDto> {
-    const history = await this.historyOf([shipment]);
-    return ShipmentDto.from(shipment, history.get(shipment.id) ?? []);
+  // One shipment with its packages and its history
+  private async withDetails(shipment: Shipment): Promise<ShipmentDto> {
+    const [dto] = await this.toDtos([shipment]);
+    return dto;
   }
 
-  // What the provider reported about each shipment, oldest first. Read from the webhook updates that moved the
-  // parcel: each is kept as received, and the provider's own format says what it means
-  private async historyOf(rows: Shipment[]): Promise<Map<string, ShipmentEventDto[]>> {
-    const history = new Map<string, ShipmentEventDto[]>();
-    const awbNumbers = rows.flatMap((row) => (row.awbNumber ? [row.awbNumber] : []));
-    const events = await this.webhookEvents.findProcessedByAwbNumbers(awbNumbers);
-
-    for (const row of rows) {
-      const own = events.filter((event) => event.accountId === row.accountId && event.awbNumber === row.awbNumber);
-      const read = own.flatMap((event) => this.readEvent(row.providerCode, event));
-      history.set(
-        row.id,
-        read.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()),
-      );
-    }
-    return history;
-  }
-
-  // One stored update as the history shows it; none when it says nothing about where the parcel stands
-  private readEvent(providerCode: string, event: WebhookEvent): ShipmentEventDto[] {
-    const [update] = this.registry.resolve(providerCode).parseWebhook(JSON.stringify(event.payload), {});
-    if (!update?.status) return [];
-    return [
-      {
-        id: event.id,
-        status: update.status,
-        providerStatus: update.providerStatus,
-        providerStatusText: update.providerStatusText,
-        remarks: update.remarks,
-        location: update.location,
-        occurredAt: update.occurredAt ?? event.receivedAt,
-      },
-    ];
+  // The shipments as they are answered: one read for all their packages and one for all their history
+  private async toDtos(rows: Shipment[]): Promise<ShipmentDto[]> {
+    const packages = await this.packages.findByShipmentIds(rows.map((row) => row.id));
+    const history = await this.history.historyOf(rows, packages);
+    return rows.map((row) =>
+      ShipmentDto.from(row, history.get(row.id) ?? [], standingOf(row, packages.get(row.id) ?? [])),
+    );
   }
 
   // The shipment under an idempotency key that another call just inserted
@@ -193,6 +193,17 @@ export class ShipmentsRootService {
     if (!row) throw new NotFoundException('Shipment not found.');
     return row;
   }
+}
+
+// Gives a shipment's only package the shipment's own status
+function standingOf(shipment: Shipment, packages: ShipmentPackageDto[]): ShipmentPackageDto[] {
+  if (packages.length !== 1) return packages;
+  return [{ ...packages[0], status: shipment.status, statusAt: shipment.statusAt ?? null }];
+}
+
+// Converts a minor-units string to the stored bigint; null when the caller sent none
+function toMinorUnits(amount: string | null | undefined): bigint | null {
+  return amount === null || amount === undefined ? null : BigInt(amount);
 }
 
 // The address as it is kept on the shipment

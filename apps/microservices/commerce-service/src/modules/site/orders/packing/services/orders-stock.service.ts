@@ -50,7 +50,7 @@ export class OrdersStockService {
   // Moves the order's status. Starting to pack sets aside whatever stock the order still lacks, so the pick list shows
   // all there is. An order nobody ships has no packed step of its own: it is packed and taken out of stock as it is
   // handed over, straight from the shelf. One cancelled before it left the store gives up what it held, its package
-  // material going where each return names. Picks left unverified as packing ends are freed, and those named damaged
+  // material going where each return names, or written off when named wasted. Picks left unverified as packing ends are freed, and those named damaged
   // are written off
   async updateStatus(
     id: string,
@@ -70,7 +70,7 @@ export class OrdersStockService {
         await this.allocationsService.deduct(id);
       }
       const order = await this.ordersService.updateStatus(id, status);
-      if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) await this.release(id, returns);
+      if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) await this.release(id, returns, leCurrencyCode);
       return order;
     });
   }
@@ -100,7 +100,7 @@ export class OrdersStockService {
         await this.pack(id, damagedPicks, leCurrencyCode, packages, areas);
       }
       if (shipmentStatus === OrderShipmentStatusValues.IN_TRANSIT) await this.allocationsService.deduct(id);
-      if (shipmentStatus === OrderShipmentStatusValues.CANCELLED) await this.release(id, returns);
+      if (shipmentStatus === OrderShipmentStatusValues.CANCELLED) await this.release(id, returns, leCurrencyCode);
       return order;
     });
   }
@@ -203,11 +203,16 @@ export class OrdersStockService {
     );
   }
 
-  // Sends each package material where it was planned to go, gives up everything else the order held, then deletes
-  // its packages
-  private async release(id: string, returns: { materialIds: string[]; restock: MaterialRestock }[]): Promise<void> {
+  // Sends each package material where it was planned to go, writing off what was named wasted, gives up everything
+  // else the order held, then deletes its packages
+  private async release(
+    id: string,
+    returns: { materialIds: string[]; restock: MaterialRestock }[],
+    leCurrencyCode: string,
+  ): Promise<void> {
     for (const { materialIds, restock } of returns) {
-      await this.allocationsService.returnMaterialStock(id, materialIds, restock);
+      const wasted = await this.allocationsService.returnMaterialStock(id, materialIds, restock);
+      await this.damageService.writeOff(id, wasted, leCurrencyCode, 'packaging');
     }
     await this.allocationsService.release(id);
     await this.packagesService.deleteAllByOrderId(id);

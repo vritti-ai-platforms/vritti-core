@@ -1,6 +1,7 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
+  AddOrderPackageMaterialsVars,
   AddOrderPackageMaterialVars,
   ChangeOrderPickPayload,
   CreatedOrderPackage,
@@ -15,16 +16,22 @@ import type {
   OrderCounts,
   OrderData,
   OrderDetail,
+  OrderNotPackedTableResponse,
   OrderPackageLocation,
   OrderPackageVars,
   OrderPayment,
   OrderPickList,
   OrderShipment,
+  OrderShipmentLabelFileRef,
+  OrderShipmentLabels,
+  OrderShipmentRef,
   OrderShipmentStatus,
+  OrderShipmentTracking,
   OrderShipping,
   OrderShippingEstimates,
   OrderStatus,
   OrdersTableResponse,
+  PackageMaterialCandidatesTableResponse,
   RemoveOrderPackageMaterialVars,
   RestockParams,
   SealOrderPackageVars,
@@ -246,6 +253,34 @@ export function addOrderPackageMaterial({
     .then((r) => r.data);
 }
 
+// Fetches one page of the order's picks that still have stock to pack, in walking order
+export function getOrderNotPackedTable(id: string): Promise<OrderNotPackedTableResponse> {
+  return axios.get<OrderNotPackedTableResponse>(`commerce-api/site/orders/${id}/not-packed/table`).then((r) => r.data);
+}
+
+// Fetches one page of the packaging items a package can take, each with its free stock at the site
+export function getPackageMaterialCandidatesTable(
+  id: string,
+  packageId: string,
+): Promise<PackageMaterialCandidatesTableResponse> {
+  return axios
+    .get<PackageMaterialCandidatesTableResponse>(
+      `commerce-api/site/orders/${id}/packages/${packageId}/materials/candidates/table`,
+    )
+    .then((r) => r.data);
+}
+
+// Adds several packaging materials to a package in one go, taking them out of stock; all are added or none
+export function addOrderPackageMaterials({
+  id,
+  packageId,
+  ...payload
+}: AddOrderPackageMaterialsVars): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/materials/bulk`, payload)
+    .then((r) => r.data);
+}
+
 // Changes how much of one material a package uses; less puts the difference back at a storage location or wastes it
 export function updateOrderPackageMaterial({
   id,
@@ -321,17 +356,14 @@ export function getOrderShipping(id: string): Promise<OrderShipping> {
     .then((r) => r.data);
 }
 
-// What each of the site's couriers would charge to carry the order at the given weight
-export function getOrderShippingEstimates(id: string, weightGrams?: number): Promise<OrderShippingEstimates> {
+// What each of the site's couriers would charge to carry the order's sealed packages
+export function getOrderShippingEstimates(id: string): Promise<OrderShippingEstimates> {
   return axios
-    .get<OrderShippingEstimates>(`commerce-api/site/orders/${id}/shipping/estimates`, {
-      params: weightGrams ? { weightGrams } : undefined,
-      showSuccessToast: false,
-    })
+    .get<OrderShippingEstimates>(`commerce-api/site/orders/${id}/shipping/estimates`, { showSuccessToast: false })
     .then((r) => r.data);
 }
 
-// Books the order's parcel with a courier; a refusal comes back as a shipment with its reason
+// Books the order's package with a courier at the weight and size it was sealed at; a refusal comes back as a shipment with its reason
 export function createOrderShipment({
   id,
   data,
@@ -347,6 +379,29 @@ export function createOrderShipment({
 // Cancels the order's parcel at its courier before pickup
 export function cancelOrderShipment({ id, shipmentId }: { id: string; shipmentId: string }): Promise<OrderShipment> {
   return axios.post<OrderShipment>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/cancel`).then((r) => r.data);
+}
+
+// Asks the courier where the shipment's packages stand now; its answer can move the order along
+export function getOrderShipmentTracking(id: string, shipmentId: string): Promise<OrderShipmentTracking> {
+  return axios
+    .get<OrderShipmentTracking>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/tracking`)
+    .then((r) => r.data);
+}
+
+// Fetches the printable label of each of the shipment's packages, as links from its courier
+export function getOrderShipmentLabels({ id, shipmentId }: OrderShipmentRef): Promise<OrderShipmentLabels> {
+  return axios
+    .get<OrderShipmentLabels>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/labels`)
+    .then((r) => r.data);
+}
+
+// Fetches one package's label as a PDF file, read from its courier through the server
+export function getOrderShipmentLabelFile({ id, shipmentId, sequence }: OrderShipmentLabelFileRef): Promise<Blob> {
+  return axios
+    .get<Blob>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/labels/${sequence}/file`, {
+      responseType: 'blob',
+    })
+    .then((r) => r.data);
 }
 
 // The restock choice as query params: back to a storage location, or written off as wasted when there is none

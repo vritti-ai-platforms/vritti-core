@@ -11,8 +11,8 @@ type BadgeConfig = { label: string; variant: 'secondary' | 'outline' | 'destruct
 
 export const ORDER_STATUS: Record<OrderStatus, BadgeConfig> = {
   UNFULFILLED: { label: 'Unfulfilled', variant: 'outline' },
-  PACKING_IN_PROGRESS: { label: 'Packing in progress', variant: 'warning' },
-  SHIPMENT_PENDING: { label: 'Shipment pending', variant: 'warning' },
+  PACKING_IN_PROGRESS: { label: 'Packing', variant: 'warning' },
+  SHIPMENT_PENDING: { label: 'Create Shipment', variant: 'warning' },
   READY_FOR_PICKUP: { label: 'Ready for pickup', variant: 'warning' },
   FULFILLED: { label: 'Fulfilled', variant: 'success' },
   PARTIALLY_FULFILLED: { label: 'Partially fulfilled', variant: 'warning' },

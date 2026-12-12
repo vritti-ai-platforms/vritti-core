@@ -73,6 +73,8 @@ export const shipments = logisticsSchema.table(
     codAmount: bigint('cod_amount', { mode: 'bigint' }).notNull().default(sql`0`),
     declaredValue: bigint('declared_value', { mode: 'bigint' }).notNull(),
     currency: char('currency', { length: 3 }).notNull(),
+    chargeAmount: bigint('charge_amount', { mode: 'bigint' }),
+    chargeTaxAmount: bigint('charge_tax_amount', { mode: 'bigint' }),
     weightGrams: integer('weight_grams').notNull(),
     lengthCm: integer('length_cm'),
     widthCm: integer('width_cm'),

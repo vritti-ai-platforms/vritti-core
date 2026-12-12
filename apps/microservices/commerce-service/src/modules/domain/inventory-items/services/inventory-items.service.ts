@@ -38,6 +38,7 @@ import {
 import { InventoryItemDto } from '../dto/entity/inventory-item.dto';
 import { LegalEntityInventoryItemCountsDto } from '../dto/entity/legal-entity-inventory-item-counts.dto';
 import { OrgInventoryItemCountsDto } from '../dto/entity/org-inventory-item-counts.dto';
+import { PackageMaterialCandidateRowDto } from '../dto/entity/package-material-candidate-row.dto';
 import type { SiteStockTableItemDto } from '../dto/entity/scoped-inventory-item.dto';
 import { SiteInventoryItemCountsDto } from '../dto/entity/site-inventory-item-counts.dto';
 import type { CreateInventoryItemDto } from '../dto/request/create-inventory-item.dto';
@@ -48,6 +49,7 @@ import {
   InventoryItemsDomainRepository,
   type PurchaseCandidateRow,
   type PurchaseCandidateScope,
+  packageMaterialFreeStock,
   purchaseCandidateStock,
   type SiteInventoryItemSelectFilters,
   type SiteInventoryItemSelectResult,
@@ -71,6 +73,10 @@ export class InventoryItemsDomainService {
   private static readonly SEARCH_FIELD_MAP: FieldMap = {
     name: { column: inventoryItems.name, type: 'string' },
     sku: { column: inventoryItems.sku, type: 'string' },
+  };
+  private static readonly PACKAGE_MATERIAL_SORT_FIELD_MAP: FieldMap = {
+    ...InventoryItemsDomainService.SEARCH_FIELD_MAP,
+    freeStock: { column: packageMaterialFreeStock, type: 'number' },
   };
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     type: { column: inventoryItems.type, type: 'string' },
@@ -321,6 +327,27 @@ export class InventoryItemsDomainService {
       limit,
       offset,
     });
+  }
+
+  // Returns a page of the packaging material a package of the order can take, each with its free stock at the site and
+  // how much the package already holds, searched and ordered by the table's state, by name unless it says otherwise
+  async findPackageMaterialCandidatesForTable(
+    orderId: string,
+    packageId: string,
+    state: TableState,
+  ): Promise<{ result: PackageMaterialCandidateRowDto[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(
+      state.sort,
+      InventoryItemsDomainService.PACKAGE_MATERIAL_SORT_FIELD_MAP,
+    );
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.repository.findPackageMaterialCandidates(orderId, packageId, {
+      where: FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
+      orderBy: [...(orderBy.length > 0 ? orderBy : [asc(inventoryItems.name)]), asc(inventoryItems.id)],
+      limit,
+      offset,
+    });
+    return { result: result.map((row) => PackageMaterialCandidateRowDto.from(row)), count };
   }
 
   // Returns the UOMs each of the items can transact in, keyed by item

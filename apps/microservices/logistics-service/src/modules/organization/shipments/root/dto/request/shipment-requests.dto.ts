@@ -1,7 +1,9 @@
 import { ProviderAccountModeValues } from '@domain/providers/provider-transport';
+import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsEmail,
   IsIn,
@@ -149,6 +151,14 @@ export class CreateShipmentDto {
   @Length(3, 3)
   currency: string;
 
+  @IsOptional()
+  @Matches(MINOR_UNITS)
+  chargeAmount?: string | null;
+
+  @IsOptional()
+  @Matches(MINOR_UNITS)
+  chargeTaxAmount?: string | null;
+
   @IsInt()
   @Min(1)
   weightGrams: number;
@@ -185,6 +195,14 @@ export class CreateShipmentDto {
   @ValidateNested({ each: true })
   @Type(() => ShipmentItemDto)
   items: ShipmentItemDto[];
+
+  // The packages the parcel is made of, kept with the shipment; a caller that does not pack sends none
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique((item: ShipmentPackageInputDto) => item.packageId)
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentPackageInputDto)
+  packages?: ShipmentPackageInputDto[];
 
   // When the provider is asked to collect, as India's wall clock; only a provider that must be asked reads them
   @IsOptional()

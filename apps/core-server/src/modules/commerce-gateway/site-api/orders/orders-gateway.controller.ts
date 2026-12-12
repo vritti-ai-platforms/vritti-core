@@ -1,4 +1,5 @@
 import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
+import { AddOrderPackageMaterialsDto } from '@commerce/orders/dto/request/add-order-package-materials.dto';
 import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
 import { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
@@ -6,7 +7,6 @@ import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order
 import { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
-import { OrderShippingEstimatesQueryDto } from '@commerce/orders/dto/request/order-shipping-estimates-query.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
@@ -16,6 +16,7 @@ import { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/verify-or
 import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
 import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import type { OrderNotPackedTableResponseDto } from '@commerce/orders/dto/response/order-not-packed-table-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
   OrderPaymentResponseDto,
@@ -23,24 +24,50 @@ import type {
 import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto, OrderResponseDto } from '@commerce/orders/dto/response/order-response.dto';
 import type {
+  OrderShipmentLabelsResponseDto,
+  OrderShipmentTrackingResponseDto,
+} from '@commerce/orders/dto/response/order-shipment-tracking-response.dto';
+import type {
   OrderShipmentResponseDto,
   OrderShippingEstimatesResponseDto,
   OrderShippingResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
 import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post, Query } from '@nestjs/common';
+import type { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
+import type { FastifyReply } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { SiteId } from '@/security/decorators';
 import {
   ApiAddOrderPackageMaterial,
+  ApiAddOrderPackageMaterials,
   ApiCreateOrderPackage,
   ApiDeleteOrderPackage,
   ApiFindOrderCounts,
+  ApiGetOrderNotPackedTable,
+  ApiGetPackageMaterialCandidatesTable,
+  ApiGetShipmentLabelFile,
+  ApiGetShipmentLabels,
+  ApiGetShipmentTracking,
   ApiMoveOrderPackage,
   ApiRemoveOrderPackageMaterial,
   ApiReopenOrderPackage,
@@ -97,6 +124,20 @@ export class OrdersGatewayController {
   ): Promise<CreateResponseDto<CreatedOrderPackageMaterialResponseDto>> {
     this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/materials`);
     return this.ordersGatewayService.addPackageMaterial(id, packageId, dto);
+  }
+
+  // Puts several packaging materials into a package of the order in one go
+  @Post(':id/packages/:packageId/materials/bulk')
+  @RequirePermission(SITE_ORDERS.packages.add)
+  @HttpCode(HttpStatus.OK)
+  @ApiAddOrderPackageMaterials()
+  addPackageMaterials(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @Body() dto: AddOrderPackageMaterialsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/packages/${packageId}/materials/bulk`);
+    return this.ordersGatewayService.addPackageMaterials(id, packageId, dto);
   }
 
   // Updates the status of an order
@@ -255,7 +296,7 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.checkRefund(id, paymentIntentId);
   }
 
-  // Books the order's parcel with one of the site's couriers; a refusal comes back as a shipment with its reason
+  // Books the order's one sealed package with one of the site's couriers
   @Post(':id/shipments')
   @RequirePermission(SITE_ORDERS.edit)
   @HttpCode(HttpStatus.CREATED)
@@ -275,15 +316,11 @@ export class OrdersGatewayController {
     return this.orderShipmentsService.cancelShipment(id, shipmentId);
   }
 
-  // What each of the site's couriers would charge to carry the order at the given weight
+  // What each of the site's couriers would charge to carry the order's sealed packages
   @Get(':id/shipping/estimates')
   @RequirePermission(SITE_ORDERS.view)
-  getShippingEstimates(
-    @Param('id') id: string,
-    @SiteId() siteId: string,
-    @Query() query: OrderShippingEstimatesQueryDto,
-  ): Promise<OrderShippingEstimatesResponseDto> {
-    return this.orderShipmentsService.getShippingEstimates(id, siteId, query.weightGrams);
+  getShippingEstimates(@Param('id') id: string, @SiteId() siteId: string): Promise<OrderShippingEstimatesResponseDto> {
+    return this.orderShipmentsService.getShippingEstimates(id, siteId);
   }
 
   // The site's couriers, its pickup address and the order's shipments, for booking a courier
@@ -307,6 +344,28 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.findForTable(userId);
   }
 
+  // Returns one page of the packaging materials that can go into a package of the order
+  @Get(':id/packages/:packageId/materials/candidates/table')
+  @RequirePermission(SITE_ORDERS.packages.view)
+  @ApiGetPackageMaterialCandidatesTable()
+  getPackageMaterialCandidatesTable(
+    @Param('id') id: string,
+    @Param('packageId') packageId: string,
+    @UserId() userId: string,
+  ): Promise<PackageMaterialCandidateTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/packages/${packageId}/materials/candidates/table`);
+    return this.ordersGatewayService.findPackageMaterialCandidatesTable(id, packageId, userId);
+  }
+
+  // Returns one page of the order's picks that still have units to pack
+  @Get(':id/not-packed/table')
+  @RequirePermission(SITE_ORDERS.view)
+  @ApiGetOrderNotPackedTable()
+  getNotPackedTable(@Param('id') id: string, @UserId() userId: string): Promise<OrderNotPackedTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/not-packed/table`);
+    return this.ordersGatewayService.findNotPackedTable(id, userId);
+  }
+
   // Counts an order's items and payments, one per tab of its detail page
   @Get(':id/counts')
   @RequirePermission(SITE_ORDERS.view)
@@ -327,6 +386,48 @@ export class OrdersGatewayController {
   @RequirePermission(SITE_ORDERS.payments.view)
   listPayments(@Param('id') id: string): Promise<OrderPaymentResponseDto[]> {
     return this.ordersGatewayService.listPayments(id);
+  }
+
+  // Asks the courier where each package of the order's shipment stands
+  @Get(':id/shipments/:shipmentId/tracking')
+  @RequirePermission(SITE_ORDERS.view)
+  @ApiGetShipmentTracking()
+  getShipmentTracking(
+    @Param('id') id: string,
+    @Param('shipmentId') shipmentId: string,
+  ): Promise<OrderShipmentTrackingResponseDto> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/shipments/${shipmentId}/tracking`);
+    return this.orderShipmentsService.getShipmentTracking(id, shipmentId);
+  }
+
+  // Returns the printable label of each package of the order's shipment
+  @Get(':id/shipments/:shipmentId/labels')
+  @RequirePermission(SITE_ORDERS.view)
+  @ApiGetShipmentLabels()
+  getShipmentLabels(
+    @Param('id') id: string,
+    @Param('shipmentId') shipmentId: string,
+  ): Promise<OrderShipmentLabelsResponseDto> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/shipments/${shipmentId}/labels`);
+    return this.orderShipmentsService.getShipmentLabels(id, shipmentId);
+  }
+
+  // Returns one package's label as a PDF, read from the courier
+  @Get(':id/shipments/:shipmentId/labels/:sequence/file')
+  @RequirePermission(SITE_ORDERS.view)
+  @ApiGetShipmentLabelFile()
+  async getShipmentLabelFile(
+    @Param('id') id: string,
+    @Param('shipmentId') shipmentId: string,
+    @Param('sequence', ParseIntPipe) sequence: number,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/shipments/${shipmentId}/labels/${sequence}/file`);
+    const { buffer, filename } = await this.orderShipmentsService.getShipmentLabelFile(id, shipmentId, sequence);
+    void reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `inline; filename="${filename}"`)
+      .send(buffer);
   }
 
   // Deletes an open, empty package of the order, restocking or writing off its material

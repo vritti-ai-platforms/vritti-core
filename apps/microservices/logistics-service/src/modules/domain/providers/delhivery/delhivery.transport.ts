@@ -1,5 +1,5 @@
 import { HttpException, Logger } from '@nestjs/common';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadGatewayException, BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { ShipmentAddress } from '@/db/schema';
 import type { DelhiveryAuth, DelhiveryHttpService } from '@/providers/delhivery/services/delhivery-http.service';
 import {
@@ -7,10 +7,13 @@ import {
   type ProviderAccountMode,
   type ProviderBooking,
   type ProviderBookingInput,
+  type ProviderBookingPackage,
   ProviderCodeValues,
   type ProviderEstimate,
   type ProviderEstimateInput,
+  type ProviderLabel,
   type ProviderShipmentUpdate,
+  type ProviderTracking,
   type WebhookTestResult,
 } from '../provider-transport';
 import { clip, fingerprint, isRecord, parseJsonObject, readText } from '../webhook-payload';
@@ -50,6 +53,20 @@ const TEST_CUSTOMER = {
 // this many tries
 const TEST_CANCEL_RETRY_MS = 10_000;
 const TEST_CANCEL_ATTEMPTS = 6;
+
+const MPS_CANCEL_RETRY_MS = 10_000;
+const MPS_CANCEL_ATTEMPTS = 6;
+
+const BOX_ACCEPTED = 'success';
+
+type DelhiveryCreatedPackage = NonNullable<DelhiveryCreateResponse['packages']>[number];
+
+interface DelhiveryParcel {
+  weightGrams: number;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+}
 
 // Delhivery answers a refused shipment with HTTP 200 and `success: false`, the reason in `rmk` or on the package
 interface DelhiveryCreateResponse {
@@ -96,6 +113,8 @@ interface DelhiveryChargeRow {
 
 // Delhivery prices in rupees
 const RATE_CURRENCY = 'INR';
+
+const TRACK_BATCH_SIZE = 50;
 
 // Delhivery's B2C API (one.delhivery.com/developer-portal), authenticated with the account's static API token
 export class DelhiveryTransport implements LogisticsProviderTransport {
@@ -183,11 +202,12 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   ): Promise<ProviderBooking> {
     const auth = this.auth(credentials, mode);
     const warehouse = warehouseName(shipment);
+    if (shipment.packages.length > 1) return this.bookMultiPackage(auth, mode, shipment, warehouse);
 
-    let created = await this.createOrder(auth, shipment, warehouse);
+    let created = await this.createOrder(auth, shipment, warehouse, []);
     if (!created.success && isUnknownWarehouse(created)) {
       await this.registerWarehouse(auth, shipment, warehouse);
-      created = await this.createOrder(auth, shipment, warehouse);
+      created = await this.createOrder(auth, shipment, warehouse, []);
     }
 
     const booked = created.packages?.[0];
@@ -210,7 +230,117 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       trackingUrl: `${TRACKING_PAGE}${encodeURIComponent(awbNumber)}`,
       expectedDeliveryAt: null,
       remarks: await this.requestPickup(auth, shipment, warehouse),
+      packages: [],
     };
+  }
+
+  // Books several boxes as one multi-package shipment: a waybill per box, the first box as the master
+  private async bookMultiPackage(
+    auth: DelhiveryAuth,
+    mode: ProviderAccountMode,
+    shipment: ProviderBookingInput,
+    warehouse: string,
+  ): Promise<ProviderBooking> {
+    const boxes = [...shipment.packages].sort((a, b) => a.sequence - b.sequence);
+    const waybills = await this.fetchWaybills(auth, boxes.length);
+    const parcels = boxes.map((box, index) => ({ ...box, waybill: waybills[index] }));
+
+    let created = await this.createOrder(auth, shipment, warehouse, parcels);
+    if (!created.success && isUnknownWarehouse(created)) {
+      await this.registerWarehouse(auth, shipment, warehouse);
+      created = await this.createOrder(auth, shipment, warehouse, parcels);
+    }
+
+    const answered = created.packages ?? [];
+    const accepted = new Set(answered.filter(isAccepted).map((entry) => entry.waybill));
+    const master = waybills[0];
+    if (!created.success || waybills.some((waybill) => !accepted.has(waybill))) {
+      const refused = answered.find((entry) => !isAccepted(entry));
+      const reason = (refused ? remarksOf(refused) : '') || refusalOf(created);
+      this.logger.warn(`Booking ${shipment.reference} refused :: ${reason ?? 'no reason'}`);
+      const manifested = waybills.filter((waybill) => accepted.has(waybill));
+      if (manifested.length > 0) {
+        await this.cancelRefusedBoxes(auth, shipment.reference, manifested.includes(master) ? [master] : manifested);
+      }
+      throw new BadRequestException({
+        label: 'Booking Refused',
+        detail: reason ? `Delhivery refused the booking: ${reason}` : 'Delhivery refused the booking.',
+      });
+    }
+
+    this.logger.log(`Booked ${shipment.reference} as ${master} with ${waybills.length} boxes (${mode})`);
+    const booked = answered.find((entry) => entry.waybill === master);
+    return {
+      awbNumber: master,
+      providerOrderId: null,
+      providerStatus: `UD:${booked?.status ?? 'Manifested'}`,
+      labelUrl: null,
+      trackingUrl: `${TRACKING_PAGE}${encodeURIComponent(master)}`,
+      expectedDeliveryAt: null,
+      remarks: await this.requestPickup(auth, shipment, warehouse),
+      packages: parcels.map((parcel) => ({ packageId: parcel.packageId, awbNumber: parcel.waybill })),
+    };
+  }
+
+  // Reserves one waybill per box ahead of the booking, which a multi-package shipment has to name itself
+  private async fetchWaybills(auth: DelhiveryAuth, count: number): Promise<string[]> {
+    const answer = await this.http.getWithTokenQuery<unknown>(auth, '/waybill/api/bulk/json/', { count });
+    const waybills =
+      typeof answer === 'string' || typeof answer === 'number'
+        ? String(answer)
+            .split(',')
+            .map((waybill) => waybill.replace(/["\s]/g, ''))
+            .filter(Boolean)
+        : [];
+    if (waybills.length < count) {
+      this.logger.warn(`Delhivery issued ${waybills.length} of ${count} waybills`);
+      throw new BadGatewayException({
+        label: 'Provider Error',
+        detail: 'Delhivery did not issue tracking numbers for the packages. Please try again.',
+      });
+    }
+    return waybills.slice(0, count);
+  }
+
+  // Cancels the boxes Delhivery took of a booking it refused in part: one try now, the rest detached
+  private async cancelRefusedBoxes(auth: DelhiveryAuth, reference: string, waybills: string[]): Promise<void> {
+    const open = await this.cancelBoxes(auth, waybills);
+    if (open.length === 0) {
+      this.logger.log(`Refused booking ${reference}: ${waybills.join(', ')} cancelled`);
+      return;
+    }
+    void this.retryCancelBoxes(auth, reference, open);
+  }
+
+  // Keeps trying to cancel boxes Delhivery was still creating; a failure is only logged and the boxes stay booked
+  private async retryCancelBoxes(auth: DelhiveryAuth, reference: string, waybills: string[]): Promise<void> {
+    let open = waybills;
+    for (let attempt = 2; attempt <= MPS_CANCEL_ATTEMPTS && open.length > 0; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, MPS_CANCEL_RETRY_MS));
+      open = await this.cancelBoxes(auth, open);
+    }
+    if (open.length === 0) {
+      this.logger.log(`Refused booking ${reference}: ${waybills.join(', ')} cancelled`);
+      return;
+    }
+    this.logger.error(`Refused booking ${reference}: ${open.join(', ')} could not be cancelled and stay booked`);
+  }
+
+  // Asks Delhivery to cancel each waybill once and answers the ones it did not cancel
+  private async cancelBoxes(auth: DelhiveryAuth, waybills: string[]): Promise<string[]> {
+    const open: string[] = [];
+    for (const waybill of waybills) {
+      try {
+        const answer = await this.http.post<DelhiveryCancelResponse>(auth, '/api/p/edit', {
+          waybill,
+          cancellation: 'true',
+        });
+        if (answer.status !== true) open.push(waybill);
+      } catch {
+        open.push(waybill);
+      }
+    }
+    return open;
   }
 
   // Cancels a parcel. Delhivery takes a cancel while the parcel is manifested, in transit or pending
@@ -234,50 +364,64 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     this.logger.log(`Cancelled ${awbNumber} (${mode})`);
   }
 
-  // Sends the parcel's details to Delhivery, which answers with its waybill
+  // Sends the parcel's details to Delhivery, which answers with its waybill; boxes make it one entry per box
   private createOrder(
     auth: DelhiveryAuth,
     shipment: ProviderBookingInput,
     warehouse: string,
+    boxes: (ProviderBookingPackage & { waybill: string })[],
   ): Promise<DelhiveryCreateResponse> {
     const isCod = shipment.paymentMode === 'COD';
     const to = shipment.deliveryAddress;
     const back = shipment.returnAddress;
     const hsnCodes = [...new Set(shipment.items.map((item) => item.hsnCode).filter(Boolean))];
+    const entry = (parcel: DelhiveryParcel, multiPackage: Record<string, string>) => ({
+      name: clean(to.name),
+      add: clean([to.line1, to.line2].filter(Boolean).join(', ')),
+      pin: to.pincode,
+      city: clean(to.city),
+      state: clean(to.state),
+      country: 'India',
+      phone: tenDigits(to.phone),
+      order: shipment.reference,
+      payment_mode: isCod ? 'COD' : 'Prepaid',
+      cod_amount: isCod ? toRupees(shipment.codAmount) : '0',
+      total_amount: toRupees(shipment.declaredValue),
+      products_desc: clip(clean(shipment.items.map((item) => item.name).join(', ')), 200),
+      quantity: String(shipment.items.reduce((sum, item) => sum + item.quantity, 0)),
+      weight: String(parcel.weightGrams),
+      ...(parcel.lengthCm ? { shipment_length: String(parcel.lengthCm) } : {}),
+      ...(parcel.widthCm ? { shipment_width: String(parcel.widthCm) } : {}),
+      ...(parcel.heightCm ? { shipment_height: String(parcel.heightCm) } : {}),
+      ...(hsnCodes.length > 0 ? { hsn_code: hsnCodes.join(',') } : {}),
+      shipping_mode: 'Surface',
+      seller_name: clean(shipment.pickupAddress.name),
+      seller_add: clean(oneLine(shipment.pickupAddress)),
+      seller_inv: shipment.invoiceNumber,
+      return_name: clean(back.name),
+      return_add: clean([back.line1, back.line2].filter(Boolean).join(', ')),
+      return_pin: back.pincode,
+      return_city: clean(back.city),
+      return_state: clean(back.state),
+      return_country: 'India',
+      return_phone: tenDigits(back.phone),
+      ...multiPackage,
+    });
+    // Delhivery takes the full COD on every box and collects it once, on the master
+    const shipments =
+      boxes.length > 0
+        ? boxes.map((box) =>
+            entry(box, {
+              shipment_type: 'MPS',
+              mps_children: String(boxes.length),
+              mps_amount: isCod ? toRupees(shipment.codAmount) : '0',
+              master_id: boxes[0].waybill,
+              waybill: box.waybill,
+            }),
+          )
+        : [entry(shipment, {})];
     return this.http.postForm<DelhiveryCreateResponse>(auth, '/api/cmu/create.json', {
-      shipments: [
-        {
-          name: clean(to.name),
-          add: clean([to.line1, to.line2].filter(Boolean).join(', ')),
-          pin: to.pincode,
-          city: clean(to.city),
-          state: clean(to.state),
-          country: 'India',
-          phone: tenDigits(to.phone),
-          order: shipment.reference,
-          payment_mode: isCod ? 'COD' : 'Prepaid',
-          cod_amount: isCod ? toRupees(shipment.codAmount) : '0',
-          total_amount: toRupees(shipment.declaredValue),
-          products_desc: clip(clean(shipment.items.map((item) => item.name).join(', ')), 200),
-          quantity: String(shipment.items.reduce((sum, item) => sum + item.quantity, 0)),
-          weight: String(shipment.weightGrams),
-          ...(shipment.lengthCm ? { shipment_length: String(shipment.lengthCm) } : {}),
-          ...(shipment.widthCm ? { shipment_width: String(shipment.widthCm) } : {}),
-          ...(shipment.heightCm ? { shipment_height: String(shipment.heightCm) } : {}),
-          ...(hsnCodes.length > 0 ? { hsn_code: hsnCodes.join(',') } : {}),
-          shipping_mode: 'Surface',
-          seller_name: clean(shipment.pickupAddress.name),
-          seller_add: clean(oneLine(shipment.pickupAddress)),
-          seller_inv: shipment.invoiceNumber,
-          return_name: clean(back.name),
-          return_add: clean([back.line1, back.line2].filter(Boolean).join(', ')),
-          return_pin: back.pincode,
-          return_city: clean(back.city),
-          return_state: clean(back.state),
-          return_country: 'India',
-          return_phone: tenDigits(back.phone),
-        },
-      ],
+      shipments,
       pickup_location: { name: warehouse },
     });
   }
@@ -337,7 +481,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
         pickup_date: shipment.pickupDate,
         pickup_time: `${shipment.pickupTime}:00`,
         pickup_location: warehouse,
-        expected_package_count: 1,
+        expected_package_count: Math.max(shipment.packages.length, 1),
       });
       if (answer.pickup_id !== undefined) return `Pickup requested for ${when} (request ${answer.pickup_id}).`;
       const reason = pickupRefusalOf(answer);
@@ -349,7 +493,8 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   }
 
   // Prices a parcel with Delhivery's shipping charge read, after a pincode read says it delivers there the way the
-  // order is paid. The read takes the weight in grams, surface mode, and answers the charge with its tax in rupees
+  // order is paid. The read takes the weight in grams, surface mode, and answers the charge with its tax in rupees.
+  // A total of zero is no price: Delhivery's staging answers 0 for every charge, and a parcel is never carried free
   async estimateCharge(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
@@ -375,7 +520,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
 
     const row = Array.isArray(charges) ? charges[0] : undefined;
     const total = Number(row?.total_amount);
-    if (row?.total_amount === undefined || !Number.isFinite(total) || total < 0) {
+    if (row?.total_amount === undefined || !Number.isFinite(total) || total <= 0) {
       return { serviceable: true, amount: null, taxAmount: null, currency: RATE_CURRENCY };
     }
     const tax = Object.values(row.tax_data ?? {}).reduce<number>((sum, part) => sum + (Number(part) || 0), 0);
@@ -385,6 +530,56 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       taxAmount: row.tax_data ? Math.round(tax * 100) : null,
       currency: RATE_CURRENCY,
     };
+  }
+
+  // Reads every scan of the waybills from Delhivery's tracking API, a batch per call
+  async trackShipment(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderTracking[]> {
+    const auth = this.auth(credentials, mode);
+    const asked = [...new Set(awbNumbers.map((awbNumber) => awbNumber.trim()).filter(Boolean))];
+    const tracked = new Map<string, ProviderTracking>();
+    for (let start = 0; start < asked.length; start += TRACK_BATCH_SIZE) {
+      const batch = asked.slice(start, start + TRACK_BATCH_SIZE);
+      const answer = await this.http.get<unknown>(auth, '/api/v1/packages/json/', { waybill: batch.join(',') });
+      const entries = isRecord(answer) && Array.isArray(answer.ShipmentData) ? answer.ShipmentData : [];
+      for (const entry of entries) {
+        const tracking = isRecord(entry) && isRecord(entry.Shipment) ? trackingOf(entry.Shipment) : null;
+        if (tracking && batch.includes(tracking.awbNumber)) tracked.set(tracking.awbNumber, tracking);
+      }
+    }
+    this.logger.log(`Tracked ${tracked.size} of ${asked.length} waybills (${mode})`);
+    return [...tracked.values()];
+  }
+
+  // Reads each waybill's label link from Delhivery's packing slip API, one call per waybill
+  async fetchLabels(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    awbNumbers: string[],
+  ): Promise<ProviderLabel[]> {
+    const auth = this.auth(credentials, mode);
+    const asked = [...new Set(awbNumbers.map((awbNumber) => awbNumber.trim()).filter(Boolean))];
+    const urls = await Promise.all(asked.map((awbNumber) => this.fetchLabelUrl(auth, awbNumber)));
+    const labels = asked.flatMap((awbNumber, index) => {
+      const url = urls[index];
+      return url ? [{ awbNumber, url }] : [];
+    });
+    const missing = asked.filter((_, index) => !urls[index]);
+    if (missing.length > 0) this.logger.warn(`Delhivery gave no label link for ${missing.join(', ')} (${mode})`);
+    if (labels.length === 0) {
+      throw new BadRequestException({
+        label: 'Labels Unavailable',
+        detail:
+          asked.length > 0
+            ? `Delhivery has no printable label for ${asked.join(', ')} yet. Try again in a few minutes, or print it from the Delhivery panel.`
+            : 'This shipment has no tracking number to print a label for.',
+      });
+    }
+    this.logger.log(`Fetched ${labels.length} of ${asked.length} label links (${mode})`);
+    return labels;
   }
 
   // Reads the one scan a status push reports. Delhivery's standard body is
@@ -416,9 +611,21 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
         remarks: readText(scan, 'Instructions'),
         location: clip(readText(scan, 'StatusLocation'), 200),
         occurredAt,
+        coversShipment: false,
         raw: body,
       },
     ];
+  }
+
+  // Reads the PDF link of one waybill's packing slip; null when Delhivery's answer carries none
+  private async fetchLabelUrl(auth: DelhiveryAuth, awbNumber: string): Promise<string | null> {
+    const answer = await this.http.get<unknown>(auth, '/api/p/packing_slip', { wbns: awbNumber, pdf: 'true' });
+    const packages = isRecord(answer) && Array.isArray(answer.packages) ? answer.packages : [];
+    for (const entry of packages) {
+      const link = isRecord(entry) ? readText(entry, 'pdf_download_link') : null;
+      if (link && isHttpsUrl(link)) return link;
+    }
+    return null;
   }
 
   // Registers the warehouse the dummy shipment ships from. Delhivery refuses a name it already holds, which is every
@@ -479,13 +686,19 @@ function isUnknownWarehouse(created: DelhiveryCreateResponse): boolean {
 
 // Delhivery's own reason for a refused parcel, from the parcel when it names one, else from the answer as a whole
 function refusalOf(created: DelhiveryCreateResponse): string | null {
-  const remarks = created.packages?.[0]?.remarks;
-  const fromPackage = Array.isArray(remarks)
-    ? remarks.filter(Boolean).join('; ')
-    : typeof remarks === 'string'
-      ? remarks
-      : '';
-  return fromPackage || created.rmk || null;
+  const first = created.packages?.[0];
+  return (first ? remarksOf(first) : '') || created.rmk || null;
+}
+
+// What Delhivery remarked on one box of its answer, as one sentence
+function remarksOf(entry: DelhiveryCreatedPackage): string {
+  const remarks = entry.remarks;
+  return Array.isArray(remarks) ? remarks.filter(Boolean).join('; ') : typeof remarks === 'string' ? remarks : '';
+}
+
+// True when Delhivery manifested the box
+function isAccepted(entry: DelhiveryCreatedPackage): boolean {
+  return Boolean(entry.waybill) && entry.status?.toLowerCase() === BOX_ACCEPTED;
 }
 
 // Delhivery's reason for a refused pickup request, whichever field it put it in
@@ -495,6 +708,70 @@ function pickupRefusalOf(answer: DelhiveryPickupResponse): string | null {
     if (isRecord(part) && typeof part.message === 'string') return part.message;
   }
   return null;
+}
+
+// Reads one parcel of a tracking answer into its scans, oldest first, and its expected delivery day
+function trackingOf(shipment: Record<string, unknown>): ProviderTracking | null {
+  const awbNumber = readText(shipment, 'AWB');
+  if (!awbNumber) return null;
+
+  const scans = Array.isArray(shipment.Scans) ? shipment.Scans : [];
+  const updates = scans
+    .map((entry) => (isRecord(entry) && isRecord(entry.ScanDetail) ? scanUpdateOf(awbNumber, entry.ScanDetail) : null))
+    .filter((update): update is ProviderShipmentUpdate => update !== null);
+  if (updates.length === 0 && isRecord(shipment.Status)) {
+    const current = scanUpdateOf(awbNumber, shipment.Status);
+    if (current) updates.push(current);
+  }
+  // Delhivery lists scans oldest first; they are put in order only when every one of them carries its time
+  if (updates.every((update) => update.occurredAt)) {
+    updates.sort((a, b) => (a.occurredAt as Date).getTime() - (b.occurredAt as Date).getTime());
+  }
+
+  const expected = readText(shipment, 'ExpectedDeliveryDate') ?? readText(shipment, 'PromisedDeliveryDate');
+  return {
+    awbNumber: clip(awbNumber, 100) as string,
+    updates,
+    expectedDeliveryAt: expected ? parseDelhiveryDay(expected) : null,
+  };
+}
+
+// Reads one scan into the shape a status push is read into, keyed the same way
+function scanUpdateOf(awbNumber: string, scan: Record<string, unknown>): ProviderShipmentUpdate | null {
+  const statusText = readText(scan, 'Scan') ?? readText(scan, 'Status');
+  const statusType = readText(scan, 'ScanType') ?? readText(scan, 'StatusType');
+  if (!statusText || !statusType) return null;
+
+  const providerStatus = `${statusType}:${statusText}`;
+  const time = readText(scan, 'StatusDateTime') ?? readText(scan, 'ScanDateTime');
+  const occurredAt = time ? parseDelhiveryTime(time) : null;
+  const moment = occurredAt ? occurredAt.toISOString() : fingerprint(JSON.stringify(scan));
+  return {
+    dedupeKey: clip(`${awbNumber}:${providerStatus}:${moment}`, 150) as string,
+    awbNumber: clip(awbNumber, 100) as string,
+    providerStatus: clip(providerStatus, 100) as string,
+    providerStatusText: clip(statusText, 200),
+    status: mapDelhiveryStatus(statusType, statusText),
+    remarks: readText(scan, 'Instructions'),
+    location: clip(readText(scan, 'ScannedLocation') ?? readText(scan, 'StatusLocation'), 200),
+    occurredAt,
+    coversShipment: false,
+    raw: scan,
+  };
+}
+
+// Reads a Delhivery date that may come as a time or as a bare day, a bare day as its start in India
+function parseDelhiveryDay(value: string): Date | null {
+  return parseDelhiveryTime(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+}
+
+// True for a link a browser can open safely
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 // Delhivery's parser drops a body carrying any of & # % ; \\, so they are taken out of free text

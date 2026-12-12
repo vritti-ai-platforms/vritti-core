@@ -1,125 +1,119 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { ArrowLeftRight, CircleCheck, PartyPopper, ScanBarcode } from 'lucide-react';
+import { ArrowLeftRight, PartyPopper, ScanBarcode } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { useVerifyOrderPick } from '@/hooks/site/orders';
+import { ORDER_NOT_PACKED_TABLE_KEY, useOrderNotPackedTable, useVerifyOrderPick } from '@/hooks/site/orders';
 import {
+  type OrderNotPackedRow,
   type OrderPackage,
   type OrderPick,
-  type OrderPickLine,
   type OrderPickList,
+  type OrderPickLocation,
   orderPickLocations,
 } from '@/schemas/orders';
-import { ChangeOrderPickDialog } from '../../forms/ChangeOrderPickDialog';
-import { amountText, type PackingZone, packingZones } from '../order-packing';
+import { ChangeOrderPickDialog } from '../../forms/packing/ChangeOrderPickDialog';
+import { amountText } from '../order-packing';
 
 interface NotPackedTableProps {
   orderId: string;
   pickList: OrderPickList;
   target: OrderPackage | null;
   editable: boolean;
+  // Shown in the table's toolbar, before its own controls
+  toolbarActions?: React.ReactNode;
+  // Shown under the empty message once the order is packed and waiting for its courier
+  emptyAction?: React.ReactNode;
 }
 
-type NotPackedRow =
-  | { kind: 'zone'; id: string; zone: PackingZone }
-  | { kind: 'pick'; id: string; line: OrderPickLine; pick: OrderPick; left: number };
-
-// The table's rows: each zone in walking order as a heading, then its picks with stock left to pack. Empty once
-// everything is packed, so the table shows that instead
-function toRows(zones: PackingZone[]): NotPackedRow[] {
-  if (!zones.some((zone) => zone.picks.some((entry) => entry.left > 0))) return [];
-  return zones.flatMap((zone): NotPackedRow[] => [
-    { kind: 'zone', id: `zone:${zone.key}`, zone },
-    ...zone.picks
-      .filter((entry) => entry.left > 0)
-      .map((entry): NotPackedRow => ({ kind: 'pick', id: entry.pick.allocationId, ...entry })),
-  ]);
+interface ChangeablePick {
+  pick: OrderPick;
+  locations: OrderPickLocation[];
 }
 
-// What is still to pack, grouped by zone in walking order: where to pick it, its lot or serial, how much is left, and
-// Pack (the same as scanning it into the target package) or Change Pick
-export const NotPackedTable: React.FC<NotPackedTableProps> = ({ orderId, pickList, target, editable }) => {
+// What is still to pack, in walking order: where to pick it, its lot or serial, how much is left, and Pack (the same
+// as scanning it into the target package) or Change Pick
+export const NotPackedTable: React.FC<NotPackedTableProps> = ({
+  orderId,
+  pickList,
+  target,
+  editable,
+  toolbarActions,
+  emptyAction,
+}) => {
   const fmt = useFormatters();
+  const queryClient = useQueryClient();
   const verifyMutation = useVerifyOrderPick();
+  const notPackedTableQuery = useOrderNotPackedTable(orderId);
   const allSealed = pickList.packages.length > 0 && pickList.packages.every((pkg) => pkg.sealedAt);
 
-  const columns = useMemo<ColumnDef<NotPackedRow>[]>(
+  // Change Pick needs the pick and the places its item is stored, which only the pick list carries
+  const changeable = useMemo(() => {
+    const byAllocation = new Map<string, ChangeablePick>();
+    for (const line of pickList.lines) {
+      for (const pick of line.picks) {
+        byAllocation.set(pick.allocationId, { pick, locations: orderPickLocations(line, pick) });
+      }
+    }
+    return byAllocation;
+  }, [pickList.lines]);
+
+  const columns = useMemo<ColumnDef<OrderNotPackedRow>[]>(
     () => [
       {
-        id: 'item',
+        accessorKey: 'name',
         header: 'Item',
-        cell: ({ row }) => {
-          const entry = row.original;
-          if (entry.kind === 'zone') {
-            return (
-              <div className="flex items-center gap-2">
-                <Typography variant="body2" className="font-medium">
-                  {entry.zone.name ?? 'No zone'}
-                </Typography>
-                {entry.zone.packed >= entry.zone.total ? (
-                  <Badge variant="success">
-                    <CircleCheck className="size-3" />
-                    All packed
-                  </Badge>
-                ) : (
-                  <Typography variant="caption" intent="muted" className="tabular-nums">
-                    {fmt.number(entry.zone.packed).primary} / {fmt.number(entry.zone.total).primary} packed
-                  </Typography>
-                )}
-              </div>
-            );
-          }
-          return (
-            <div className="pl-4">
-              <Typography variant="body2" className="font-medium">
-                {entry.pick.name}
-              </Typography>
+        enableSorting: true,
+        meta: { grow: true, label: 'Item' },
+        cell: ({ row }) => (
+          <div>
+            <Typography variant="body2" className="font-medium">
+              {row.original.name}
+            </Typography>
+            {row.original.lineName !== row.original.name && (
               <Typography variant="caption" intent="muted">
-                {entry.line.name === entry.pick.name ? entry.line.code : entry.line.name}
+                {row.original.lineName}
               </Typography>
-            </div>
-          );
-        },
+            )}
+          </div>
+        ),
       },
       {
-        id: 'location',
+        accessorKey: 'locationName',
         header: 'Bin',
-        cell: ({ row }) =>
-          row.original.kind === 'pick' ? (
-            <StringCell value={row.original.pick.locationPath ?? row.original.pick.locationName} />
-          ) : null,
+        enableSorting: true,
+        cell: ({ row }) => <StringCell value={row.original.locationPath ?? row.original.locationName} />,
       },
       {
         id: 'tracking',
         header: 'Lot / Serial',
+        enableSorting: false,
         cell: ({ row }) => {
-          if (row.original.kind !== 'pick') return null;
-          const { pick } = row.original;
-          if (pick.serialNumber) return <StringCell value={`SN ${pick.serialNumber}`} mono />;
-          return <StringCell value={pick.lotNumber ? `Lot ${pick.lotNumber}` : null} mono />;
+          const { serialNumber, lotNumber } = row.original;
+          if (serialNumber) return <StringCell value={`SN ${serialNumber}`} mono />;
+          return <StringCell value={lotNumber ? `Lot ${lotNumber}` : null} mono />;
         },
       },
       {
-        id: 'left',
+        accessorKey: 'leftQuantity',
         header: 'Left to Pack',
-        cell: ({ row }) =>
-          row.original.kind === 'pick' ? (
-            <span className="tabular-nums">
-              {amountText(fmt, row.original.left, row.original.pick.uomSymbol)}
-              <span className="text-muted-foreground"> of {fmt.number(row.original.pick.quantity).primary}</span>
-            </span>
-          ) : null,
+        enableSorting: true,
+        cell: ({ row }) => (
+          <span className="tabular-nums">
+            {amountText(fmt, row.original.leftQuantity, row.original.uomSymbol)}
+            <span className="text-muted-foreground"> of {fmt.number(row.original.quantity).primary}</span>
+          </span>
+        ),
       },
       {
         id: 'actions',
         header: '',
         cell: ({ row }) => {
-          if (row.original.kind !== 'pick') return null;
-          const { line, pick } = row.original;
+          const entry = row.original;
+          const change = changeable.get(entry.allocationId);
           return (
             <RowActions
               disabledAll={!editable}
@@ -130,37 +124,40 @@ export const NotPackedTable: React.FC<NotPackedTableProps> = ({ orderId, pickLis
                   label: target ? `Pack into Package ${target.sequence}` : 'Pack',
                   permission: SITE_ORDERS.edit,
                   // A serial-numbered unit is packed by scanning its number, so the right unit goes in
-                  disabled: !target || !!pick.serialId || verifyMutation.isPending,
-                  disabledTip: pick.serialId
+                  disabled: !target || !!entry.serialId || verifyMutation.isPending,
+                  disabledTip: entry.serialId
                     ? 'Scan the serial number'
                     : target
                       ? undefined
                       : 'Choose an open package first',
                   onClick: () =>
                     target &&
-                    verifyMutation.mutate({ id: orderId, allocationId: pick.allocationId, packageId: target.id }),
+                    verifyMutation.mutate({ id: orderId, allocationId: entry.allocationId, packageId: target.id }),
                 },
                 {
                   id: 'change',
                   icon: ArrowLeftRight,
                   label: 'Change Pick',
                   permission: SITE_ORDERS.edit,
-                  disabled: pick.packedQuantity > 0,
-                  disabledTip: 'Take it out of its package first',
+                  // The pick list lags a row only while it refreshes after a change
+                  disabled: entry.packedQuantity > 0 || !change,
+                  disabledTip:
+                    entry.packedQuantity > 0 ? 'Take it out of its package first' : 'Refreshing the pick list',
                   dialog: {
                     title: 'Change Pick',
-                    description: pick.serialId
+                    description: entry.serialId
                       ? 'Pick another unit of this item. The unit set aside now is freed.'
                       : 'Pick this item from another location or lot. The stock set aside now is freed.',
-                    content: (close) => (
-                      <ChangeOrderPickDialog
-                        orderId={orderId}
-                        locations={orderPickLocations(line, pick)}
-                        pick={pick}
-                        onSuccess={close}
-                        onCancel={close}
-                      />
-                    ),
+                    content: (close) =>
+                      change && (
+                        <ChangeOrderPickDialog
+                          orderId={orderId}
+                          locations={change.locations}
+                          pick={change.pick}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ),
                   },
                 },
               ]}
@@ -171,31 +168,46 @@ export const NotPackedTable: React.FC<NotPackedTableProps> = ({ orderId, pickLis
         enableHiding: false,
       },
     ],
-    [fmt, editable, orderId, target, verifyMutation.isPending, verifyMutation.mutate],
+    [fmt, editable, orderId, target, changeable, verifyMutation.isPending, verifyMutation.mutate],
   );
 
-  const rows = useMemo(() => toRows(packingZones(pickList.lines)), [pickList.lines]);
   const notPackedTable = useDataTable({
     columns,
-    query: { data: { result: rows, count: rows.length }, isLoading: false },
+    query: notPackedTableQuery,
     slug: 'commerce-site-order-not-packed',
     label: 'pick',
-    getRowId: (row) => row.id,
+    getRowId: (row) => row.allocationId,
     enableRowSelection: false,
-    enableSorting: false,
+    enableSorting: true,
+    enableMultiSort: false,
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: ORDER_NOT_PACKED_TABLE_KEY(orderId) }),
   });
 
   return (
     <DataTable
       table={notPackedTable}
-      mode="compact"
+      mode="fill"
       permission={SITE_ORDERS.view}
+      toolbarActions={toolbarActions ? { actions: toolbarActions } : undefined}
+      searchConfig={{
+        columns: [
+          { id: 'name', label: 'Item' },
+          { id: 'sku', label: 'SKU' },
+          { id: 'lineName', label: 'Order Line' },
+          { id: 'lotNumber', label: 'Lot' },
+          { id: 'serialNumber', label: 'Serial Number' },
+        ],
+        searchAll: true,
+      }}
       emptyStateConfig={{
         icon: PartyPopper,
         title: 'Everything is packed',
-        description: allSealed
-          ? 'Every package is sealed. Complete Packing to send the order on.'
-          : 'Open each package and seal it to complete packing.',
+        description: emptyAction
+          ? 'The packages wait in their shipping areas for the courier.'
+          : allSealed
+            ? 'Every package is sealed. Complete Packing to send the order on.'
+            : 'Open each package and seal it to complete packing.',
+        action: emptyAction,
       }}
     />
   );

@@ -1,4 +1,5 @@
 import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
+import { AddOrderPackageMaterialsDto } from '@commerce/orders/dto/request/add-order-package-materials.dto';
 import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
@@ -6,14 +7,22 @@ import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/upda
 import { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
 import { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import { OrderNotPackedTableResponseDto } from '@commerce/orders/dto/response/order-not-packed-table-response.dto';
+import {
+  OrderShipmentLabelsResponseDto,
+  OrderShipmentTrackingResponseDto,
+} from '@commerce/orders/dto/response/order-shipment-tracking-response.dto';
+import { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiProduces, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 const ID = { name: 'id', description: 'Order ID' };
 const PACKAGE_ID = { name: 'packageId', description: 'Package ID' };
 const MATERIAL_ID = { name: 'materialId', description: 'Package material ID' };
 const PACKAGE_ITEM_ID = { name: 'packageItemId', description: 'Package item ID' };
+const SHIPMENT_ID = { name: 'shipmentId', description: 'Shipment ID' };
+const SHIPMENT_NOT_FOUND = { status: 404, description: 'Order not found, or the shipment is not one of its own.' };
 const NOT_FOUND = { status: 404, description: 'Order or package not found.' };
 
 export function ApiFindOrderCounts() {
@@ -135,6 +144,54 @@ export function ApiAddOrderPackageMaterial() {
   );
 }
 
+export function ApiAddOrderPackageMaterials() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Add many packaging materials to a package',
+      description:
+        'Takes each picked packaging item out of stock into an open package in one go, adding to the material already there (at most 50, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<index>.quantity` or `items.<index>.inventoryItemId`.',
+    }),
+    ApiParam(ID),
+    ApiParam(PACKAGE_ID),
+    ApiBody({ type: AddOrderPackageMaterialsDto }),
+    ApiResponse({ status: 200, description: 'Materials added.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'No items, more than 50, an item sent twice or a malformed quantity; or the order is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole.',
+    }),
+    ApiResponse(NOT_FOUND),
+    ApiResponse({ status: 409, description: 'Not enough free stock of one or more items; nothing was added.' }),
+  );
+}
+
+export function ApiGetPackageMaterialCandidatesTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the packaging materials to add to a package',
+      description:
+        'Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the order’s site and how much of it the package already holds — searched and sorted by the saved table state.',
+    }),
+    ApiParam(ID),
+    ApiParam(PACKAGE_ID),
+    ApiResponse({ status: 200, description: 'Candidates retrieved.', type: PackageMaterialCandidateTableResponseDto }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiGetOrderNotPackedTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the picks of an order still to pack',
+      description:
+        'Returns one page of the order’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.',
+    }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, description: 'Picks retrieved.', type: OrderNotPackedTableResponseDto }),
+    ApiResponse({ status: 404, description: 'Order not found.' }),
+  );
+}
+
 export function ApiUpdateOrderPackageMaterial() {
   return applyDecorators(
     ApiOperation({
@@ -189,5 +246,49 @@ export function ApiUnpackOrderPackageItem() {
     ApiResponse({ status: 200, description: 'Item taken out of the package.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'The order is not being packed, or the package is sealed.' }),
     ApiResponse({ status: 404, description: 'Order, package or package item not found.' }),
+  );
+}
+
+export function ApiGetShipmentTracking() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Track a shipment of an order at its courier',
+      description:
+        'Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and the stored updates are returned instead.',
+    }),
+    ApiParam(ID),
+    ApiParam(SHIPMENT_ID),
+    ApiResponse({ status: 200, description: 'Tracking retrieved.', type: OrderShipmentTrackingResponseDto }),
+    ApiResponse(SHIPMENT_NOT_FOUND),
+  );
+}
+
+export function ApiGetShipmentLabels() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the labels of a shipment of an order',
+      description: 'Returns a link to the printable label of each package, by sequence, read from the courier.',
+    }),
+    ApiParam(ID),
+    ApiParam(SHIPMENT_ID),
+    ApiResponse({ status: 200, description: 'Labels retrieved.', type: OrderShipmentLabelsResponseDto }),
+    ApiResponse({ status: 400, description: 'The courier has no labels for the shipment (`Labels Unavailable`).' }),
+    ApiResponse(SHIPMENT_NOT_FOUND),
+  );
+}
+
+export function ApiGetShipmentLabelFile() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the label file of one package of a shipment',
+      description: "Returns the package's printable label as a PDF, read from the courier.",
+    }),
+    ApiParam(ID),
+    ApiParam(SHIPMENT_ID),
+    ApiParam({ name: 'sequence', description: "The package's number within the shipment", example: 1 }),
+    ApiProduces('application/pdf'),
+    ApiResponse({ status: 200, description: 'Label file retrieved.' }),
+    ApiResponse({ status: 400, description: 'The courier has no label for the package (`Labels Unavailable`).' }),
+    ApiResponse(SHIPMENT_NOT_FOUND),
   );
 }

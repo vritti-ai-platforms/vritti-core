@@ -1,3 +1,4 @@
+import type { ShipmentPackageDto } from '@domain/shipment-packages/dto/entity/shipment-package.dto';
 import type {
   LogisticsAccountMode,
   Shipment,
@@ -16,9 +17,10 @@ export class ShipmentEventDto {
   remarks: string | null;
   location: string | null;
   occurredAt: Date;
+  packageSequence: number | null;
 }
 
-// A shipment with its history. Money crosses NATS as a string of minor units: JSON has no bigint
+// A shipment with its packages and its history. Money crosses NATS as a string of minor units: JSON has no bigint
 export class ShipmentDto {
   id: string;
   legalEntityId: string | null;
@@ -32,10 +34,13 @@ export class ShipmentDto {
   providerStatus: string | null;
   awbNumber: string | null;
   providerOrderId: string | null;
+  clientOrderId: string;
   paymentMode: ShipmentPaymentMode;
   codAmount: string;
   declaredValue: string;
   currency: string;
+  chargeAmount: string | null;
+  chargeTaxAmount: string | null;
   weightGrams: number;
   lengthCm: number | null;
   widthCm: number | null;
@@ -54,10 +59,12 @@ export class ShipmentDto {
   cancelledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  // By sequence; none for a shipment booked before packages were kept
+  packages: ShipmentPackageDto[];
   // Oldest first
   events: ShipmentEventDto[];
 
-  static from(entity: Shipment, events: ShipmentEventDto[] = []): ShipmentDto {
+  static from(entity: Shipment, events: ShipmentEventDto[] = [], packages: ShipmentPackageDto[] = []): ShipmentDto {
     const dto = new ShipmentDto();
     dto.id = entity.id;
     dto.legalEntityId = entity.legalEntityId ?? null;
@@ -71,10 +78,13 @@ export class ShipmentDto {
     dto.providerStatus = entity.providerStatus ?? null;
     dto.awbNumber = entity.awbNumber ?? null;
     dto.providerOrderId = entity.providerOrderId ?? null;
+    dto.clientOrderId = entity.idempotencyKey;
     dto.paymentMode = entity.paymentMode;
     dto.codAmount = entity.codAmount.toString();
     dto.declaredValue = entity.declaredValue.toString();
     dto.currency = entity.currency;
+    dto.chargeAmount = entity.chargeAmount?.toString() ?? null;
+    dto.chargeTaxAmount = entity.chargeTaxAmount?.toString() ?? null;
     dto.weightGrams = entity.weightGrams;
     dto.lengthCm = entity.lengthCm ?? null;
     dto.widthCm = entity.widthCm ?? null;
@@ -93,6 +103,7 @@ export class ShipmentDto {
     dto.cancelledAt = entity.cancelledAt ?? null;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
+    dto.packages = packages;
     dto.events = events;
     return dto;
   }

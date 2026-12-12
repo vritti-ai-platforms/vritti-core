@@ -78,7 +78,7 @@ export function ApiCreateLogisticsProviderAccountInternal() {
     ApiOperation({
       summary: 'Add a logistics provider account',
       description:
-        'Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label.',
+        'Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label. The package pricing settings (pricingBasis, volumetricDivisor, multiPackageEnabled) take their defaults when left out.',
     }),
     ...ORG_HEADERS,
     ApiBody({ type: CreateLogisticsProviderAccountDto }),
@@ -97,7 +97,7 @@ export function ApiUpdateLogisticsProviderAccountInternal() {
     ApiOperation({
       summary: 'Change a logistics provider account',
       description:
-        'Changes the label, mode, credentials or webhook secret; the provider is fixed. New credentials or a new mode are checked with the provider first.',
+        'Changes the label, mode, credentials, webhook secret or package pricing settings (pricingBasis, volumetricDivisor, multiPackageEnabled); the provider is fixed. New credentials or a new mode are checked with the provider first.',
     }),
     ...ORG_HEADERS,
     ID,

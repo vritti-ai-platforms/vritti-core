@@ -1,7 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsEnum, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import { type LogisticsAccountMode, LogisticsAccountModeValues } from '@/db/schema';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import {
+  type LogisticsAccountMode,
+  LogisticsAccountModeValues,
+  type LogisticsPricingBasis,
+  LogisticsPricingBasisValues,
+} from '@/db/schema';
 
 export class CreateLogisticsProviderAccountDto {
   @ApiProperty({ description: 'Logistics provider code', example: 'shadowfax' })
@@ -63,4 +79,32 @@ export class CreateLogisticsProviderAccountDto {
   @IsString()
   @MaxLength(1000)
   logoDarkUrl?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight. PER_PACKAGE when left out',
+    enum: Object.values(LogisticsPricingBasisValues),
+    example: 'PER_PACKAGE',
+  })
+  @IsOptional()
+  @IsEnum(LogisticsPricingBasisValues)
+  pricingBasis?: LogisticsPricingBasis;
+
+  @ApiPropertyOptional({
+    description:
+      'Length × width × height in cm, divided by this, gives the volumetric weight in kg. 5000 when left out',
+    example: 5000,
+  })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  volumetricDivisor?: number;
+
+  @ApiPropertyOptional({
+    description: 'Whether the courier has enabled multi-package shipments on this account. Off when left out',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  multiPackageEnabled?: boolean;
 }

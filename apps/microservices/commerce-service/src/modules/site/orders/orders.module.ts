@@ -1,4 +1,5 @@
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
+import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
 import { OfferingBomDomainModule } from '@domain/offering-bom/offering-bom.module';
 import { OrderAllocationsDomainModule } from '@domain/order-allocations/order-allocations.module';
 import { OrderPackagesDomainModule } from '@domain/order-packages/order-packages.module';
@@ -21,6 +22,7 @@ import { OrdersRootController } from './root/orders-root.controller';
     OrdersDomainModule,
     OfferingBomDomainModule,
     InventoryItemQuantsDomainModule,
+    InventoryItemsDomainModule,
     OrderAllocationsDomainModule,
     OrderPackagesDomainModule,
     UomConversionsDomainModule,

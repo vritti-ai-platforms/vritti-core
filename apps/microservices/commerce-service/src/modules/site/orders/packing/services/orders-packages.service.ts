@@ -1,3 +1,5 @@
+import type { PackageMaterialCandidateRowDto } from '@domain/inventory-items/dto/entity/package-material-candidate-row.dto';
+import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import {
   type AreaPart,
   OrderAllocationsDomainService,
@@ -5,6 +7,7 @@ import {
 } from '@domain/order-allocations/services/order-allocations.service';
 import { orderPackageLabel } from '@domain/order-packages/dto/entity/order-package.dto';
 import type { AddOrderPackageMaterialDto } from '@domain/order-packages/dto/request/add-order-package-material.dto';
+import type { AddOrderPackageMaterialsDto } from '@domain/order-packages/dto/request/add-order-package-materials.dto';
 import type { CreateOrderPackageDto } from '@domain/order-packages/dto/request/create-order-package.dto';
 import type { DeleteOrderPackageDto } from '@domain/order-packages/dto/request/delete-order-package.dto';
 import type { MoveOrderPackageDto } from '@domain/order-packages/dto/request/move-order-package.dto';
@@ -18,11 +21,14 @@ import type { VerifyOrderAllocationDto } from '@domain/orders/dto/request/verify
 import { CANCELLED_STATUSES } from '@domain/orders/order-transitions';
 import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repository';
 import { Injectable, Logger } from '@nestjs/common';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type Order, OrderShipmentStatusValues, OrderStatusValues } from '@/db/schema';
+import { OrdersDamageService } from './orders-damage.service';
 
 // The order's packages cross the package rows and the stock their material and contents take, so each change is
 // composed here, in one transaction, while the order is locked
@@ -35,6 +41,8 @@ export class OrdersPackagesService {
     private readonly ordersRepository: OrdersDomainRepository,
     private readonly packagesService: OrderPackagesDomainService,
     private readonly allocationsService: OrderAllocationsDomainService,
+    private readonly inventoryItemsService: InventoryItemsDomainService,
+    private readonly damageService: OrdersDamageService,
   ) {}
 
   // Opens the order's next package, from a packaging type with its size and its material taken out of stock, or empty
@@ -76,9 +84,30 @@ export class OrdersPackagesService {
     });
   }
 
+  // Puts every picked packaging item into an open package in one go, taking each out of stock, or none of them when
+  // any cannot be added
+  async addPackageMaterials(dto: AddOrderPackageMaterialsDto): Promise<SuccessResponseDto> {
+    return this.database.runInTransaction(async () => {
+      const order = await this.requirePacking(dto.id, 'Material is added while the order is being packed.');
+      const pkg = await this.packagesService.requireOpen(dto.id, dto.packageId);
+      // Every material is checked before anything is written, so one short item leaves the package as it was
+      const plans = await this.allocationsService.planPickedMaterialStock(dto.items);
+
+      for (const plan of plans) {
+        const material = await this.packagesService.addMaterial(pkg, plan.inventoryItemId, plan.quantity);
+        await this.allocationsService.issueMaterialStock(order.id, material.id, plan.takes);
+      }
+      this.logger.log(`Order ${order.id} — package ${pkg.sequence} +${plans.length} material(s)`);
+      return {
+        success: true,
+        message: `${pluralize('material', plans.length, true)} added to Package ${orderPackageLabel(order.orderNumber, pkg.sequence)}.`,
+      };
+    });
+  }
+
   // Changes how much of one material an open package takes: more is taken out of stock, less goes back to the
-  // storage location named, or nowhere when it was wasted, latest taken first
-  async updatePackageMaterial(dto: UpdateOrderPackageMaterialDto): Promise<SuccessResponseDto> {
+  // storage location named, or is written off as damage when it was wasted, latest taken first
+  async updatePackageMaterial(dto: UpdateOrderPackageMaterialDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     return this.database.runInTransaction(async () => {
       const order = await this.requirePacking(dto.id, 'Material is changed while the order is being packed.');
       const pkg = await this.packagesService.requireOpen(dto.id, dto.packageId);
@@ -101,12 +130,7 @@ export class OrdersPackagesService {
           });
         }
         await this.requireRestockLocation(order, dto.restockLocationId);
-        await this.allocationsService.returnMaterialStock(
-          order.id,
-          [material.id],
-          restockTo(dto.restockLocationId),
-          change.negated(),
-        );
+        await this.returnMaterial(order.id, [material.id], dto.restockLocationId, leCurrencyCode, change.negated());
       }
       await this.packagesService.setMaterialQuantity(material, dto.quantity);
       this.logger.log(`Order ${order.id} — package ${pkg.sequence} material ${material.id} set to ${dto.quantity}`);
@@ -193,32 +217,44 @@ export class OrdersPackagesService {
     return this.packIntoPackage(dto.id, dto.packageId, dto);
   }
 
-  // Removes an empty open package, its material going back to the storage location named, or nowhere when wasted
-  async deletePackage(dto: DeleteOrderPackageDto): Promise<SuccessResponseDto> {
+  // Returns one page of the packaging material a package of the order can take, each with its free stock at the
+  // order's store and how much the package already holds
+  findPackageMaterialCandidatesTable(
+    id: string,
+    packageId: string,
+    state: TableState,
+  ): Promise<{ result: PackageMaterialCandidateRowDto[]; count: number }> {
+    return this.inventoryItemsService.findPackageMaterialCandidatesForTable(id, packageId, state);
+  }
+
+  // Removes an empty open package, its material going back to the storage location named, or written off as damage
+  // when it was wasted
+  async deletePackage(dto: DeleteOrderPackageDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     return this.database.runInTransaction(async () => {
       const order = await this.requirePacking(dto.id, 'Packages are removed while the order is being packed.');
       const pkg = await this.packagesService.requireOpen(dto.id, dto.packageId);
       this.packagesService.requireEmpty(pkg);
       await this.requireRestockLocation(order, dto.restockLocationId);
-      await this.allocationsService.returnMaterialStock(
+      await this.returnMaterial(
         order.id,
         await this.packagesService.findMaterialIds(pkg),
-        restockTo(dto.restockLocationId),
+        dto.restockLocationId,
+        leCurrencyCode,
       );
       await this.packagesService.delete(pkg);
       return { success: true, message: `Package ${orderPackageLabel(order.orderNumber, pkg.sequence)} deleted.` };
     });
   }
 
-  // Takes one material out of an open package, all of it going back to the storage location named, or nowhere when
-  // it was wasted
-  async removePackageMaterial(dto: RemoveOrderPackageMaterialDto): Promise<SuccessResponseDto> {
+  // Takes one material out of an open package, all of it going back to the storage location named, or written off as
+  // damage when it was wasted
+  async removePackageMaterial(dto: RemoveOrderPackageMaterialDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     return this.database.runInTransaction(async () => {
       const order = await this.requirePacking(dto.id, 'Material is removed while the order is being packed.');
       const pkg = await this.packagesService.requireOpen(dto.id, dto.packageId);
       const material = await this.packagesService.requireMaterial(pkg, dto.materialId);
       await this.requireRestockLocation(order, dto.restockLocationId);
-      await this.allocationsService.returnMaterialStock(order.id, [material.id], restockTo(dto.restockLocationId));
+      await this.returnMaterial(order.id, [material.id], dto.restockLocationId, leCurrencyCode);
       await this.packagesService.deleteMaterial(pkg, material);
       return {
         success: true,
@@ -260,6 +296,24 @@ export class OrdersPackagesService {
         `Order ${orderId} — allocation ${pick.allocationId} x${pick.quantity} packed into package ${pkg.sequence}`,
       );
     });
+  }
+
+  // Puts material taken out of a package back on hand where it was named to go. Wasted material goes back into the
+  // quant it left and is written off from there as damaged packaging, so the ledger shows what became of it
+  private async returnMaterial(
+    orderId: string,
+    materialIds: string[],
+    restockLocationId: string | null,
+    leCurrencyCode: string,
+    quantity?: Decimal,
+  ): Promise<void> {
+    const wasted = await this.allocationsService.returnMaterialStock(
+      orderId,
+      materialIds,
+      restockTo(restockLocationId),
+      quantity,
+    );
+    await this.damageService.writeOff(orderId, wasted, leCurrencyCode, 'packaging');
   }
 
   // Throws unless a chosen restock location can take material back at the order's store; null (wasted) passes

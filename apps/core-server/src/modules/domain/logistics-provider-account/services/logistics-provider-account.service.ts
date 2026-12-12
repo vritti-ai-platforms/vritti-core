@@ -89,6 +89,10 @@ export class LogisticsProviderAccountDomainService {
       webhookCode: dto.webhookCode,
       logoLightUrl: dto.logoLightUrl ?? null,
       logoDarkUrl: dto.logoDarkUrl ?? null,
+      // Left out, each takes the column's default
+      ...(dto.pricingBasis != null && { pricingBasis: dto.pricingBasis }),
+      ...(dto.volumetricDivisor != null && { volumetricDivisor: dto.volumetricDivisor }),
+      ...(dto.multiPackageEnabled != null && { multiPackageEnabled: dto.multiPackageEnabled }),
     });
 
     this.logger.log(`Added logistics provider account ${created.id} (${created.providerCode}) for org ${orgId}`);
@@ -131,6 +135,9 @@ export class LogisticsProviderAccountDomainService {
       }),
       ...(dto.logoLightUrl !== undefined && { logoLightUrl: dto.logoLightUrl }),
       ...(dto.logoDarkUrl !== undefined && { logoDarkUrl: dto.logoDarkUrl }),
+      ...(dto.pricingBasis != null && { pricingBasis: dto.pricingBasis }),
+      ...(dto.volumetricDivisor != null && { volumetricDivisor: dto.volumetricDivisor }),
+      ...(dto.multiPackageEnabled != null && { multiPackageEnabled: dto.multiPackageEnabled }),
     };
     await this.accountRepository.update(existing.id, fields);
 

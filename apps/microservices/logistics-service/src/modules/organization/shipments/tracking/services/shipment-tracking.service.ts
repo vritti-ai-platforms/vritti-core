@@ -1,4 +1,6 @@
 import type { ProviderShipmentUpdate } from '@domain/providers/provider-transport';
+import type { ShipmentPackageDto } from '@domain/shipment-packages/dto/entity/shipment-package.dto';
+import { ShipmentPackagesDomainService } from '@domain/shipment-packages/services/shipment-packages.service';
 import { ShipmentsDomainRepository } from '@domain/shipments/repositories/shipments.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -26,7 +28,31 @@ export interface ShipmentStatusChanged {
   occurredAt: string;
 }
 
+interface AppliedUpdate {
+  shipment: Shipment;
+  tellOwner: boolean;
+}
+
+interface PackageStanding {
+  status: ShipmentStatus;
+  statusAt: Date | null;
+}
+
 const SHIPMENT_ENTITY = 'shipment';
+
+const HAPPY_PATH: readonly ShipmentStatus[] = [
+  ShipmentStatusValues.PICKUP_PENDING,
+  ShipmentStatusValues.IN_TRANSIT,
+  ShipmentStatusValues.OUT_FOR_DELIVERY,
+  ShipmentStatusValues.DELIVERED,
+];
+
+const OFF_PATH: readonly ShipmentStatus[] = [
+  ShipmentStatusValues.DELIVERY_FAILED,
+  ShipmentStatusValues.RETURNING,
+  ShipmentStatusValues.RETURNED,
+  ShipmentStatusValues.LOST,
+];
 
 // Kept on a webhook event refused because its shipment was cancelled
 const CANCELLED_REASON = 'The shipment this tracking number belongs to was cancelled, so its updates are not applied.';
@@ -40,54 +66,109 @@ export class ShipmentTrackingService {
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly shipments: ShipmentsDomainRepository,
+    private readonly packages: ShipmentPackagesDomainService,
     private readonly publisher: JetStreamPublisher,
   ) {}
 
-  // Moves the shipment the account booked under that tracking number to the status the update reports. Null when
-  // the account holds no such shipment. An update older than the one the shipment already stands on changes
-  // nothing: the parcel has since moved on. A provider status that says nothing about where the parcel stands
-  // leaves our status as it is and only notes the provider's own. The same update applied twice ends the same
-  // way, and tells the owner again, so a delivery that failed halfway is safe to repeat. A shipment that was cancelled
-  // stays cancelled: its record may already have a new booking, which a late update for the old parcel must never
-  // move, so the update is refused and the owner is not told
+  // Applies a provider update to the package it names, then works the shipment's status out from its packages
   async applyUpdate(accountId: string, update: ProviderShipmentUpdate): Promise<AppliedShipmentUpdate | null> {
-    const found = await this.shipments.findByAccountAndAwb(accountId, update.awbNumber);
+    const found =
+      (await this.shipments.findByAccountAndAwb(accountId, update.awbNumber)) ??
+      (await this.shipments.findByAccountAndPackageAwb(accountId, update.awbNumber))?.shipment;
     if (!found) return null;
 
+    // A cancelled shipment's record may already have a new booking, which a late update must never move
     if (found.status === ShipmentStatusValues.CANCELLED) {
       this.logger.warn(`Shipment ${found.id} is cancelled — ${update.providerStatus} for ${update.awbNumber} refused`);
       return { shipmentId: found.id, status: found.status, moved: false, ignoredReason: CANCELLED_REASON };
     }
 
     const occurredAt = update.occurredAt ?? new Date();
-    const moved = await this.database.runInTransaction(async () => {
+    const applied = await this.database.runInTransaction(async () => {
       const shipment = await this.shipments.lockById(found.id);
       // Cancelled between the read above and the lock
       if (!shipment || shipment.status === ShipmentStatusValues.CANCELLED) return null;
 
-      if (shipment.statusAt && shipment.statusAt > occurredAt) {
-        this.logger.log(
-          `Shipment ${shipment.id} kept ${shipment.status} — ${update.providerStatus} is an older update`,
-        );
-        return null;
-      }
-
-      const status = update.status ?? shipment.status;
-      const row = await this.shipments.update(shipment.id, {
-        status,
-        statusAt: occurredAt,
-        providerStatus: update.providerStatus,
-        ...statusTimes(shipment, status, occurredAt),
-      });
-      this.logger.log(`Shipment ${shipment.id} ${shipment.status} → ${status} (${update.providerStatus})`);
-      return row;
+      const packages = await this.packages.findByShipmentId(shipment.id);
+      if (packages.length > 1) return this.applyToPackage(shipment, packages, update, occurredAt);
+      return this.applyToShipment(shipment, packages[0], update, occurredAt);
     });
-    if (!moved) return { shipmentId: found.id, status: found.status, moved: false, ignoredReason: null };
+    if (!applied) return { shipmentId: found.id, status: found.status, moved: false, ignoredReason: null };
 
     // After the commit, so the owner is never told of a status that was rolled back. A failure here fails the
     // update as a whole, and its redelivery publishes again
-    if (update.status) await this.publishStatus(moved, occurredAt);
-    return { shipmentId: moved.id, status: moved.status, moved: true, ignoredReason: null };
+    if (applied.tellOwner) await this.publishStatus(applied.shipment, occurredAt);
+    return { shipmentId: applied.shipment.id, status: applied.shipment.status, moved: true, ignoredReason: null };
+  }
+
+  // Moves a shipment of one package, or of none, straight to what the update reports
+  private async applyToShipment(
+    shipment: Shipment,
+    only: ShipmentPackageDto | undefined,
+    update: ProviderShipmentUpdate,
+    occurredAt: Date,
+  ): Promise<AppliedUpdate | null> {
+    if (shipment.statusAt && shipment.statusAt > occurredAt) {
+      this.logger.log(`Shipment ${shipment.id} kept ${shipment.status} — ${update.providerStatus} is an older update`);
+      return null;
+    }
+
+    const status = update.status ?? shipment.status;
+    const row = await this.shipments.update(shipment.id, {
+      status,
+      statusAt: occurredAt,
+      providerStatus: update.providerStatus,
+      ...statusTimes(shipment, status, occurredAt),
+    });
+    if (only) await this.packages.setStatus(only.id, status, occurredAt);
+    this.logger.log(`Shipment ${shipment.id} ${shipment.status} → ${status} (${update.providerStatus})`);
+    return { shipment: row, tellOwner: Boolean(update.status) };
+  }
+
+  // Moves the packages an update is about to what it reports, then works the shipment's status out from them all
+  private async applyToPackage(
+    shipment: Shipment,
+    packages: ShipmentPackageDto[],
+    update: ProviderShipmentUpdate,
+    occurredAt: Date,
+  ): Promise<AppliedUpdate | null> {
+    const onShipmentNumber = update.awbNumber === shipment.awbNumber;
+    // The shipment's own tracking number is its first package's
+    const named = packages.find((item) => item.awbNumber === update.awbNumber) ?? packages[0];
+    const reported = update.coversShipment && onShipmentNumber ? packages : [named];
+    const boxes = reported.filter((item) => !item.statusAt || item.statusAt <= occurredAt);
+    if (boxes.length === 0) {
+      this.logger.log(`Shipment ${shipment.id} kept ${shipment.status} — ${update.providerStatus} is an older update`);
+      return null;
+    }
+
+    // The same update applied again: the owner is told again, in case the first telling failed
+    const repeated = boxes.every(
+      (item) => item.status === (update.status ?? item.status) && item.statusAt?.getTime() === occurredAt.getTime(),
+    );
+    for (const item of boxes) await this.packages.setStatus(item.id, update.status ?? item.status, occurredAt);
+
+    const moved = new Set(boxes.map((item) => item.id));
+    const standing = packages.map((item) =>
+      moved.has(item.id)
+        ? { status: update.status ?? item.status, statusAt: occurredAt }
+        : { status: item.status, statusAt: item.statusAt },
+    );
+    // Cancelling stays the shipment's own: the provider cancels every box under the shipment's tracking number
+    const cancelled = update.status === ShipmentStatusValues.CANCELLED && onShipmentNumber;
+    const status = cancelled ? ShipmentStatusValues.CANCELLED : (statusFromPackages(standing) ?? shipment.status);
+    const latest = !shipment.statusAt || shipment.statusAt <= occurredAt;
+
+    const row = await this.shipments.update(shipment.id, {
+      status,
+      ...(latest ? { statusAt: occurredAt, providerStatus: update.providerStatus } : {}),
+      ...packageTimes(shipment, update.status ?? named.status, status, standing, occurredAt),
+    });
+    const sequences = boxes.map((item) => item.sequence).join(', ');
+    this.logger.log(
+      `Shipment ${shipment.id} package ${sequences} → ${update.status ?? 'unchanged'} (${update.providerStatus}); shipment ${shipment.status} → ${status}`,
+    );
+    return { shipment: row, tellOwner: Boolean(update.status) && (status !== shipment.status || repeated) };
   }
 
   // Tells the owner of the shipped record where its parcel now stands
@@ -120,4 +201,36 @@ function statusTimes(
   if (status === ShipmentStatusValues.DELIVERED && !shipment.deliveredAt) return { deliveredAt: at };
   if (status === ShipmentStatusValues.CANCELLED && !shipment.cancelledAt) return { cancelledAt: at };
   return {};
+}
+
+// Works out where a shipment of several packages stands; null when every package was cancelled
+function statusFromPackages(packages: PackageStanding[]): ShipmentStatus | null {
+  const counted = packages.filter((item) => item.status !== ShipmentStatusValues.CANCELLED);
+  if (counted.length === 0) return null;
+
+  const [astray] = counted
+    .filter((item) => OFF_PATH.includes(item.status))
+    .sort((a, b) => (b.statusAt?.getTime() ?? 0) - (a.statusAt?.getTime() ?? 0));
+  if (astray) return astray.status;
+
+  const ranks = counted.map((item) => HAPPY_PATH.indexOf(item.status));
+  const lowest = Math.min(...ranks);
+  return HAPPY_PATH[lowest === 0 && ranks.some((rank) => rank > 0) ? 1 : lowest];
+}
+
+// Sets the pickup time from the first package picked up and the delivery time from the last one delivered
+function packageTimes(
+  shipment: Shipment,
+  boxStatus: ShipmentStatus,
+  status: ShipmentStatus,
+  packages: PackageStanding[],
+  at: Date,
+): Partial<Pick<Shipment, 'pickedUpAt' | 'deliveredAt' | 'cancelledAt'>> {
+  const times: Partial<Pick<Shipment, 'pickedUpAt' | 'deliveredAt' | 'cancelledAt'>> = {};
+  if (HAPPY_PATH.indexOf(boxStatus) > 0 && (!shipment.pickedUpAt || shipment.pickedUpAt > at)) times.pickedUpAt = at;
+  if (status === ShipmentStatusValues.DELIVERED && !shipment.deliveredAt) {
+    times.deliveredAt = new Date(Math.max(...packages.map((item) => item.statusAt?.getTime() ?? at.getTime())));
+  }
+  if (status === ShipmentStatusValues.CANCELLED && !shipment.cancelledAt) times.cancelledAt = at;
+  return times;
 }

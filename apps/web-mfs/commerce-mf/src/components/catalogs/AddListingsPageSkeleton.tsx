@@ -5,17 +5,7 @@ import type React from 'react';
 // Stands in for the first step only — the variant cards do not exist until an offering is chosen
 export const AddListingsPageSkeleton: React.FC = () => (
   <div className="mx-auto flex w-full max-w-6xl flex-col">
-    <PageHeaderSkeleton showDescription showActions />
-
-    <div className="flex items-center gap-3 pt-6">
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="flex flex-1 items-center gap-3">
-          <Skeleton className="size-8 shrink-0 rounded-full" />
-          <Skeleton className="h-4 w-24" />
-          {index < 2 ? <Skeleton className="h-0.5 flex-1" /> : null}
-        </div>
-      ))}
-    </div>
+    <PageHeaderSkeleton showDescription showActions showStepper />
 
     <div className="flex flex-col gap-4 py-6">
       <Skeleton className="h-4 w-20" />
