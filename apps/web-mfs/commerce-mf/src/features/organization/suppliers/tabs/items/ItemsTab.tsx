@@ -55,6 +55,11 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         cell: ({ row }) => <StringCell value={row.original.supplierItemCode} />,
       },
       {
+        accessorKey: 'supplierItemName',
+        header: 'Supplier Item Name',
+        cell: ({ row }) => <StringCell value={row.original.supplierItemName} />,
+      },
+      {
         accessorKey: 'uomSymbol',
         header: 'UOM',
         cell: ({ row }) => row.original.uomSymbol,
@@ -112,6 +117,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
           columns: [
             { id: 'inventoryItemName', label: 'Item name' },
             { id: 'supplierItemCode', label: 'Supplier item code' },
+            { id: 'supplierItemName', label: 'Supplier item name' },
             { id: 'uomSymbol', label: 'UOM' },
           ],
           searchAll: true,

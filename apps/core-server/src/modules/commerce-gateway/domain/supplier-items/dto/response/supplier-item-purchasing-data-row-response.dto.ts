@@ -27,11 +27,23 @@ export class SupplierItemPurchasingDataRowResponseDto {
   @ApiProperty({ description: 'Name of the inventory item' })
   inventoryItemName: string;
 
+  @ApiProperty({ description: 'The unit the supplier item is sold in' })
+  uomId: string;
+
   @ApiProperty({ description: 'Symbol of the unit the supplier item is sold in' })
   uomSymbol: string;
 
+  @ApiProperty({ description: "The item's display unit" })
+  displayUomId: string;
+
+  @ApiProperty({ description: "Symbol of the item's display unit" })
+  displayUomSymbol: string;
+
   @ApiPropertyOptional({ description: "The supplier's code for the item", type: String, nullable: true })
   supplierItemCode: string | null;
+
+  @ApiPropertyOptional({ description: 'What the supplier calls the item', type: String, nullable: true })
+  supplierItemName: string | null;
 
   @ApiProperty({ description: 'The site the values are in force at' })
   siteId: string;
@@ -43,6 +55,14 @@ export class SupplierItemPurchasingDataRowResponseDto {
     nullable: true,
   })
   unitPrice: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      "The price in force per the item's display unit; the same as unitPrice when the supplier sells in that unit, null without a price or a conversion",
+    type: CurrencyAmountDto,
+    nullable: true,
+  })
+  displayUnitPrice: CurrencyAmountDto | null;
 
   @ApiPropertyOptional({
     description: 'Lead time in whole days in force at the site; null when unknown',

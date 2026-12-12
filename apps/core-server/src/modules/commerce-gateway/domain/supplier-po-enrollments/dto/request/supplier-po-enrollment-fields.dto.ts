@@ -98,20 +98,42 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsCurrency()
   amountTolerance: CurrencyAmountDto;
 
-  @ApiPropertyOptional({ description: 'Order contact (company-person relationship) of the supplier', nullable: true })
+  @ApiPropertyOptional({
+    description:
+      "Order contact: the person's party ID, an active contact of the supplier company; the server keeps the contact link",
+    type: String,
+    nullable: true,
+  })
   @IsOptional()
   @IsUUID('7')
-  orderRelationshipId?: string | null;
+  orderPersonId?: string | null;
 
-  @ApiPropertyOptional({ description: "The supplier's ORDERING email communication POs go to", nullable: true })
+  @ApiPropertyOptional({
+    description: 'Email communication POs go to, belonging to the supplier company or to the chosen order contact',
+    type: String,
+    nullable: true,
+  })
   @IsOptional()
   @IsUUID('7')
   orderEmailCommunicationId?: string | null;
 
-  @ApiPropertyOptional({ description: "The supplier's ORDERING phone communication", nullable: true })
+  @ApiPropertyOptional({
+    description: 'Phone communication for orders, belonging to the supplier company or to the chosen order contact',
+    type: String,
+    nullable: true,
+  })
   @IsOptional()
   @IsUUID('7')
   orderPhoneCommunicationId?: string | null;
+
+  @ApiPropertyOptional({
+    description: "Address orders are sent to: one of the supplier company's active addresses",
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  orderAddressId?: string | null;
 
   @ApiPropertyOptional({ description: 'Incoterms rule (three letters)', example: 'FOB', nullable: true })
   @IsOptional()

@@ -41,6 +41,11 @@ export type PurchaseOrderEnrollmentSnapshot = Pick<
   'purchaseType' | 'approvalEnabled' | 'approvalThreshold' | 'approvalCurrencyCode' | 'qualityCheckEnabled'
 >;
 
+export type PurchaseOrderContactSnapshot = Pick<
+  PurchaseOrder,
+  'orderContactName' | 'orderEmail' | 'orderPhone' | 'orderAddress'
+>;
+
 export interface PurchaseOrderCreateContext {
   siteId?: string;
   legalEntityId?: string;
@@ -50,6 +55,7 @@ export interface PurchaseOrderCreateContext {
   leCurrencyCode: string;
   paymentTermId: string;
   enrollment: PurchaseOrderEnrollmentSnapshot;
+  contact: PurchaseOrderContactSnapshot;
 }
 
 export interface PurchaseOrderApprovalAmount {
@@ -68,6 +74,7 @@ export interface PurchaseOrderSupplier {
   currencyCode: string;
   currencyCodes: string[];
   paymentTermId: string;
+  contact: PurchaseOrderContactSnapshot;
 }
 
 export interface PurchaseOrderForPurchase {
@@ -82,6 +89,7 @@ export interface PurchaseOrderForPurchase {
   orderDate: string;
   status: typeof PurchaseOrderStatusValues.DRAFT | typeof PurchaseOrderStatusValues.CONFIRMED;
   enrollment: PurchaseOrderEnrollmentSnapshot;
+  contact: PurchaseOrderContactSnapshot;
 }
 
 export interface PurchaseOrderStatuses {
@@ -154,8 +162,8 @@ export class PurchaseOrdersDomainService {
 
   constructor(private readonly repository: PurchaseOrdersDomainRepository) {}
 
-  // Creates a draft PO at the given site, else the request's, storing an exchange rate only when its currency is not the
-  // legal entity's
+  // Creates a draft PO at the given site, else the request's, with the supplier contact of its terms, storing an exchange
+  // rate only when its currency is not the legal entity's
   async create(
     dto: CreatePurchaseOrderDto,
     context: PurchaseOrderCreateContext,
@@ -180,6 +188,7 @@ export class PurchaseOrdersDomainService {
       taxDate: dto.taxDate,
       notes: dto.notes,
       ...PurchaseOrdersDomainService.enrollmentSnapshot(context.enrollment),
+      ...PurchaseOrdersDomainService.contactSnapshot(context.contact),
     });
 
     this.logger.log(`Created PO ${poNumber} at site ${created.siteId}`);
@@ -190,14 +199,15 @@ export class PurchaseOrdersDomainService {
     };
   }
 
-  // Creates a PO for purchase allocations, a draft to collect them or confirmed for what is received at once, without
-  // lines yet, in the caller's transaction; the rate is resolved first. A PO made in a purchasing org names its site's
+  // Creates a PO for purchase allocations, a draft to collect them or confirmed for what is received at once, with the
+  // supplier contact of its terms and without lines yet, in the caller's transaction; the rate is resolved first. A PO made in a purchasing org names its site's
   // legal entity, which the request does not carry
-  async createForPurchase({ enrollment, ...order }: PurchaseOrderForPurchase): Promise<PurchaseOrder> {
+  async createForPurchase({ enrollment, contact, ...order }: PurchaseOrderForPurchase): Promise<PurchaseOrder> {
     const poNumber = await this.repository.generatePoNumber();
     const created = await this.repository.create({
       ...order,
       ...PurchaseOrdersDomainService.enrollmentSnapshot(enrollment),
+      ...PurchaseOrdersDomainService.contactSnapshot(contact),
       poNumber,
       taxDate: order.orderDate,
       notes: null,
@@ -232,7 +242,8 @@ export class PurchaseOrdersDomainService {
     this.logger.log(`Updated PO ${po.poNumber} tax date to ${taxDate}`);
   }
 
-  // Moves a draft PO to another supplier, switching to its default currency when it does not trade in the PO's
+  // Moves a draft PO to another supplier and its terms' supplier contact, switching to its default currency when it does
+  // not trade in the PO's
   async changeSupplier(
     po: PurchaseOrderRow,
     supplier: PurchaseOrderSupplier,
@@ -246,6 +257,7 @@ export class PurchaseOrdersDomainService {
     await this.repository.update(po.id, {
       supplierId: supplier.id,
       paymentTermId: supplier.paymentTermId,
+      ...PurchaseOrdersDomainService.contactSnapshot(supplier.contact),
       conversionRates: {},
       currencyCode,
       exchangeRate: keepsCurrency
@@ -255,6 +267,22 @@ export class PurchaseOrdersDomainService {
 
     this.logger.log(`Changed PO ${po.poNumber} supplier to ${supplier.id}`);
     return { success: true, message: `Supplier changed to "${supplier.name}" for purchase order "${po.poNumber}".` };
+  }
+
+  // Sets the supplier contact a draft PO is sent to; a part left out keeps its value
+  async setSupplierContact(
+    po: PurchaseOrderRow,
+    contact: Partial<PurchaseOrderContactSnapshot>,
+  ): Promise<SuccessResponseDto> {
+    if (po.status !== PurchaseOrderStatusValues.DRAFT) {
+      throw new BadRequestException({
+        label: 'Cannot Change Supplier Contact',
+        detail: `"${po.poNumber}" is ${po.status}; the supplier contact can only be changed while it is a draft.`,
+      });
+    }
+    await this.repository.update(po.id, contact);
+    this.logger.log(`Set the supplier contact of PO ${po.poNumber}`);
+    return { success: true, message: `Supplier contact updated for purchase order "${po.poNumber}".` };
   }
 
   // Changes the rate into the legal entity's currency of a foreign-currency PO until a receipt of it is posted
@@ -667,6 +695,16 @@ export class PurchaseOrdersDomainService {
       approvalThreshold: enrollment.approvalThreshold,
       approvalCurrencyCode: enrollment.approvalCurrencyCode,
       qualityCheckEnabled: enrollment.qualityCheckEnabled,
+    };
+  }
+
+  // Picks the supplier contact a PO copies from its supplier's terms
+  private static contactSnapshot(contact: PurchaseOrderContactSnapshot): PurchaseOrderContactSnapshot {
+    return {
+      orderContactName: contact.orderContactName,
+      orderEmail: contact.orderEmail,
+      orderPhone: contact.orderPhone,
+      orderAddress: contact.orderAddress,
     };
   }
 

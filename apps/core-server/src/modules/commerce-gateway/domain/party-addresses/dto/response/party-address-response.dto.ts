@@ -32,6 +32,12 @@ export class PartyAddressResponseDto {
   @ApiProperty({ type: [PartyFunctionResponseDto], description: 'Address functions assigned to this address' })
   functions: PartyFunctionResponseDto[];
 
+  @ApiProperty({
+    description:
+      "How many purchasing organizations' supplier terms pick this as their order address; always 0 for a person's address",
+  })
+  orderingPurchasingOrgCount: number;
+
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;
 }

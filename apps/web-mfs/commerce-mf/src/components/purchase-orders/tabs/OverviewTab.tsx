@@ -5,20 +5,24 @@ import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/h
 import type React from 'react';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
+import type { PurchaseOrdersBinding } from '../bindings';
 import {
   PurchaseOrderBillingStatusBadge,
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from '../PurchaseOrderStatusBadge';
+import { SupplierContactCard } from '../SupplierContactCard';
 
 interface OverviewTabProps {
+  binding: PurchaseOrdersBinding;
   purchaseOrder: PurchaseOrderDetail;
   showSite: boolean;
 }
 
 // The order's header: who it is with, how far it is received and invoiced, when, its total and, in another currency than
-// the legal entity's, its rate; who asked to send and approved it, and why it was last rejected while back in draft
-export const OverviewTab: React.FC<OverviewTabProps> = ({ purchaseOrder, showSite }) => {
+// the legal entity's, its rate; who asked to send and approved it, and why it was last rejected while back in draft;
+// and whom and where it goes to at the supplier
+export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder, showSite }) => {
   const { typeOf } = usePurchaseTypes();
   const leCurrencyCode = useWorkspaceCurrency();
   const timeZone = useWorkspaceTimeZone(purchaseOrder.siteId) ?? undefined;
@@ -27,88 +31,91 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ purchaseOrder, showSit
     purchaseOrder.status === PurchaseOrderStatusValues.DRAFT && purchaseOrder.rejectionReason !== null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Details</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {isRejectedDraft && (
-          <Alert
-            variant="destructive"
-            title="Rejected — change it and send it again"
-            description={`“${purchaseOrder.rejectionReason}”`}
-          />
-        )}
-        <div className="grid grid-cols-2 gap-6">
-          <DetailField label="PO Number" type="string" mono value={purchaseOrder.poNumber} />
-          <DetailField label="Supplier" type="string" value={purchaseOrder.supplierName} />
-          {showSite && <DetailField label="Site" type="string" value={purchaseOrder.siteName} />}
-          <DetailField
-            label="Status"
-            type="string"
-            value={<PurchaseOrderStatusBadge status={purchaseOrder.status} />}
-          />
-          <DetailField
-            label="Receipt"
-            type="string"
-            value={<PurchaseOrderReceiptStatusBadge status={purchaseOrder.receiptStatus} />}
-          />
-          <DetailField
-            label="Invoice"
-            type="string"
-            value={<PurchaseOrderBillingStatusBadge status={purchaseOrder.invoiceStatus} />}
-          />
-          <DetailField label="Order Date" type="date" value={purchaseOrder.orderDate} />
-          <DetailField label="Tax Date" type="date" value={purchaseOrder.taxDate} />
-          <DetailField
-            label="Total Amount"
-            type="currency"
-            value={purchaseOrder.totalAmount}
-            exchangeRate={purchaseOrder.exchangeRate}
-          />
-          {isForeignCurrency && (
-            <DetailField
-              label={`1 ${purchaseOrder.currencyCode} in ${leCurrencyCode}`}
-              type="number"
-              value={purchaseOrder.exchangeRate}
-            />
-          )}
-          {Object.entries(purchaseOrder.conversionRates).map(([currencyCode, rate]) => (
-            <DetailField
-              key={currencyCode}
-              label={`1 ${currencyCode} in ${purchaseOrder.currencyCode}`}
-              type="number"
-              value={rate}
-            />
-          ))}
-          <DetailField label="Purchase Type" type="string" value={typeOf(purchaseOrder.purchaseType)?.label} />
-          {purchaseOrder.sendRequestedAt && (
-            <>
-              <DetailField label="Send Requested By" type="string" value={purchaseOrder.sendRequestedByName} />
-              <DetailField
-                label="Send Requested At"
-                type="dateTime"
-                value={purchaseOrder.sendRequestedAt}
-                timeZone={timeZone}
-              />
-            </>
-          )}
-          {purchaseOrder.approvedAt && (
-            <>
-              <DetailField label="Approved By" type="string" value={purchaseOrder.approvedByName} />
-              <DetailField label="Approved At" type="dateTime" value={purchaseOrder.approvedAt} timeZone={timeZone} />
-            </>
-          )}
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Details</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
           {isRejectedDraft && (
-            <>
-              <DetailField label="Rejected By" type="string" value={purchaseOrder.rejectedByName} />
-              <DetailField label="Rejected At" type="dateTime" value={purchaseOrder.rejectedAt} timeZone={timeZone} />
-            </>
+            <Alert
+              variant="destructive"
+              title="Rejected — change it and send it again"
+              description={`“${purchaseOrder.rejectionReason}”`}
+            />
           )}
-          <DetailField label="Created At" type="dateTime" value={purchaseOrder.createdAt} timeZone={timeZone} />
-          <DetailField label="Notes" type="string" value={purchaseOrder.notes} className="col-span-2" />
-        </div>
-      </CardContent>
-    </Card>
+          <div className="grid grid-cols-2 gap-6">
+            <DetailField label="PO Number" type="string" mono value={purchaseOrder.poNumber} />
+            <DetailField label="Supplier" type="string" value={purchaseOrder.supplierName} />
+            {showSite && <DetailField label="Site" type="string" value={purchaseOrder.siteName} />}
+            <DetailField
+              label="Status"
+              type="string"
+              value={<PurchaseOrderStatusBadge status={purchaseOrder.status} />}
+            />
+            <DetailField
+              label="Receipt"
+              type="string"
+              value={<PurchaseOrderReceiptStatusBadge status={purchaseOrder.receiptStatus} />}
+            />
+            <DetailField
+              label="Invoice"
+              type="string"
+              value={<PurchaseOrderBillingStatusBadge status={purchaseOrder.invoiceStatus} />}
+            />
+            <DetailField label="Order Date" type="date" value={purchaseOrder.orderDate} />
+            <DetailField label="Tax Date" type="date" value={purchaseOrder.taxDate} />
+            <DetailField
+              label="Total Amount"
+              type="currency"
+              value={purchaseOrder.totalAmount}
+              exchangeRate={purchaseOrder.exchangeRate}
+            />
+            {isForeignCurrency && (
+              <DetailField
+                label={`1 ${purchaseOrder.currencyCode} in ${leCurrencyCode}`}
+                type="number"
+                value={purchaseOrder.exchangeRate}
+              />
+            )}
+            {Object.entries(purchaseOrder.conversionRates).map(([currencyCode, rate]) => (
+              <DetailField
+                key={currencyCode}
+                label={`1 ${currencyCode} in ${purchaseOrder.currencyCode}`}
+                type="number"
+                value={rate}
+              />
+            ))}
+            <DetailField label="Purchase Type" type="string" value={typeOf(purchaseOrder.purchaseType)?.label} />
+            {purchaseOrder.sendRequestedAt && (
+              <>
+                <DetailField label="Send Requested By" type="string" value={purchaseOrder.sendRequestedByName} />
+                <DetailField
+                  label="Send Requested At"
+                  type="dateTime"
+                  value={purchaseOrder.sendRequestedAt}
+                  timeZone={timeZone}
+                />
+              </>
+            )}
+            {purchaseOrder.approvedAt && (
+              <>
+                <DetailField label="Approved By" type="string" value={purchaseOrder.approvedByName} />
+                <DetailField label="Approved At" type="dateTime" value={purchaseOrder.approvedAt} timeZone={timeZone} />
+              </>
+            )}
+            {isRejectedDraft && (
+              <>
+                <DetailField label="Rejected By" type="string" value={purchaseOrder.rejectedByName} />
+                <DetailField label="Rejected At" type="dateTime" value={purchaseOrder.rejectedAt} timeZone={timeZone} />
+              </>
+            )}
+            <DetailField label="Created At" type="dateTime" value={purchaseOrder.createdAt} timeZone={timeZone} />
+            <DetailField label="Notes" type="string" value={purchaseOrder.notes} className="col-span-2" />
+          </div>
+        </CardContent>
+      </Card>
+      <SupplierContactCard binding={binding} purchaseOrder={purchaseOrder} />
+    </div>
   );
 };

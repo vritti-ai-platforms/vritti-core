@@ -1,7 +1,6 @@
 import type { SupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment.dto';
 import type { SupplierPoEnrollmentCountsDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment-counts.dto';
 import type { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
-import type { SupplierPoEnrollmentFieldsDto } from '@domain/supplier-po-enrollments/dto/request/supplier-po-enrollment-fields.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import { SupplierPoEnrollmentsDomainService } from '@domain/supplier-po-enrollments/services/supplier-po-enrollments.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -16,16 +15,16 @@ export class PoSuppliersService {
     private readonly supplierTermsService: SupplierTermsDomainService,
   ) {}
 
-  // Enrolls a supplier in the purchasing org once its payment term and order contacts check out
+  // Enrolls a supplier in the purchasing org once its payment term and ordering picks check out
   async create(dto: CreateSupplierPoEnrollmentDto): Promise<CreateResponseDto<{ id: string }>> {
-    await this.assertPicksUsable(dto.supplierId, dto);
-    return this.supplierPoEnrollmentsService.create(dto);
+    const ordering = await this.supplierTermsService.resolveEnrollmentPicks(dto.supplierId, dto);
+    return this.supplierPoEnrollmentsService.create(dto, ordering);
   }
 
-  // Replaces a supplier's buying terms once its payment term and order contacts check out
+  // Replaces a supplier's buying terms once its payment term and ordering picks check out
   async update(dto: UpdateSupplierPoEnrollmentDto): Promise<SuccessResponseDto> {
-    await this.assertPicksUsable(dto.supplierId, dto);
-    return this.supplierPoEnrollmentsService.update(dto);
+    const ordering = await this.supplierTermsService.resolveEnrollmentPicks(dto.supplierId, dto);
+    return this.supplierPoEnrollmentsService.update(dto, ordering);
   }
 
   // Blocks or unblocks buying from the supplier in the purchasing org
@@ -56,15 +55,5 @@ export class PoSuppliersService {
   // Removes the supplier from the purchasing org
   delete(supplierId: string): Promise<SuccessResponseDto> {
     return this.supplierPoEnrollmentsService.delete(supplierId);
-  }
-
-  // Rejects a payment term or order contact that is unusable or not the supplier's own
-  private assertPicksUsable(supplierId: string, fields: SupplierPoEnrollmentFieldsDto): Promise<void> {
-    return this.supplierTermsService.assertSupplierPicksUsable(supplierId, {
-      paymentTermId: fields.paymentTermId,
-      orderRelationshipId: fields.orderRelationshipId,
-      orderEmailCommunicationId: fields.orderEmailCommunicationId ?? undefined,
-      orderPhoneCommunicationId: fields.orderPhoneCommunicationId ?? undefined,
-    });
   }
 }

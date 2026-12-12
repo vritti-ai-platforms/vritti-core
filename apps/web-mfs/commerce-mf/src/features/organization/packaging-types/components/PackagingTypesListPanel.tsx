@@ -123,7 +123,7 @@ export const PackagingTypesListPanel: React.FC<PackagingTypesListPanelProps> = (
               />
             </div>
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-              <StringCell value={packagingType.code} mono className="truncate" />
+              <StringCell value={packagingType.code} mono className="line-clamp-1" />
               <span className="shrink-0">{pluralize('item', packagingType.itemCount, true)}</span>
               {!packagingType.isActive && (
                 <Badge variant="outline" className="ml-auto shrink-0">

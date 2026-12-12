@@ -11,7 +11,8 @@ import {
 import type { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import type { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
 import type { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
-import type { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
+import type { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/party-address-select-query.dto';
+import type { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import type { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
 import type { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/request/party-tax-registration-select-query.dto';
 import type { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
@@ -264,10 +265,18 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.partyBankAccounts', query);
   }
 
-  // Returns a party's email or phone options for select dropdowns, optionally only those holding a function
-  selectPartyCommunications(query: PartyCommunicationSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.partyCommunications');
+  // Returns a party's email or phone options, or those an order to a supplier may go to
+  selectPartyCommunications(
+    query: SelectModeQueryOf<typeof PARTY_COMMUNICATION_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.partyCommunications — mode: ${query.mode}, partyId: ${query.partyId}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.partyCommunications', query);
+  }
+
+  // Returns a party's active address options, each labelled with the address on one line
+  selectPartyAddresses(query: PartyAddressSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.partyAddresses — partyId: ${query.partyId}`);
+    return this.nats.send<SelectQueryResult>('commerce', 'select.partyAddresses', query);
   }
 
   // Returns tax-jurisdiction options for select dropdowns, only one country's when `country` is given

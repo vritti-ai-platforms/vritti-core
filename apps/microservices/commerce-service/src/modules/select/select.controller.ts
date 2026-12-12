@@ -19,7 +19,9 @@ import { OfferingsDomainService } from '@domain/offerings/services/offerings.ser
 import { PackagingTypesDomainService } from '@domain/packaging-types/services/packaging-types.service';
 import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
+import { PartyAddressesDomainService } from '@domain/party-addresses/services/party-addresses.service';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
+import { PARTY_COMMUNICATION_SELECT_MODES } from '@domain/party-communications/dto/request/party-communications-select-query.dto';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { PartyRelationshipsDomainService } from '@domain/party-relationships/services/party-relationships.service';
 import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
@@ -53,7 +55,6 @@ import { INVENTORY_ITEM_SELECT_MODES } from './dto/request/inventory-items-selec
 import { LocationsSelectQueryDto } from './dto/request/locations-select-query.dto';
 import { OfferingVariantsSelectQueryDto } from './dto/request/offering-variants-select-query.dto';
 import { OfferingsSelectQueryDto } from './dto/request/offerings-select-query.dto';
-import { PartyCommunicationSelectQueryDto } from './dto/request/party-communication-select-query.dto';
 import { PartySelectQueryDto } from './dto/request/party-select-query.dto';
 import { PartyTaxRegistrationSelectQueryDto } from './dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
@@ -97,6 +98,7 @@ export class SelectController {
     private readonly costCategoriesService: CostCategoriesDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
+    private readonly partyAddressesService: PartyAddressesDomainService,
     private readonly taxClassesService: TaxClassesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly storageTypesService: StorageTypesDomainService,
@@ -213,14 +215,24 @@ export class SelectController {
     return this.partyBankAccountsService.findForSelect(query, partyId);
   }
 
-  // Returns paginated contact-person (relationship) options of a company party for the select component, optionally
-
-  // Returns paginated active email or phone options of a party, optionally only those holding a function
+  // Returns paginated active email or phone options of a party; in ordering mode those of a supplier company and its
+  // chosen contact person, grouped by owner
   @MessagePattern({ cmd: 'select.partyCommunications' })
-  async partyCommunications(@Payload() data: PartyCommunicationSelectQueryDto): Promise<SelectQueryResult> {
-    const { partyId, channel, function: functionCode, ...query } = data;
-    this.logger.log(`select.partyCommunications — partyId: ${partyId}, channel: ${channel}`);
-    return this.partyCommunicationsService.findForSelect(query, partyId, channel, functionCode);
+  partyCommunications(
+    @SelectModePayload(PARTY_COMMUNICATION_SELECT_MODES) query: SelectModeQueryOf<
+      typeof PARTY_COMMUNICATION_SELECT_MODES
+    >,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.partyCommunications — ${query.mode}, partyId: ${query.partyId}, channel: ${query.channel}`);
+    return this.partyCommunicationsService.findForSelect(query);
+  }
+
+  // Returns paginated active address options of a party, each on one line
+  @MessagePattern({ cmd: 'select.partyAddresses' })
+  partyAddresses(@Payload() data: PartySelectQueryDto): Promise<SelectQueryResult> {
+    const { partyId, ...query } = data;
+    this.logger.log(`select.partyAddresses — partyId: ${partyId}`);
+    return this.partyAddressesService.findForSelect(query, partyId);
   }
 
   // Returns paginated customer options for the select component

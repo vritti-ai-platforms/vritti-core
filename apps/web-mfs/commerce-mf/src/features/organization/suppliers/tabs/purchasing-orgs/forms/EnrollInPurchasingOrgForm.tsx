@@ -6,7 +6,7 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
+import { type BuyingTermsParty, useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment } from '@/hooks/organization/suppliers';
 import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
@@ -19,6 +19,7 @@ import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organizat
 
 interface EnrollInPurchasingOrgFormProps {
   supplierId: string;
+  party: BuyingTermsParty;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -26,6 +27,7 @@ interface EnrollInPurchasingOrgFormProps {
 // Enrolls the organization's supplier to one of its purchasing organizations with the buying terms it buys on there
 export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps> = ({
   supplierId,
+  party,
   onSuccess,
   onCancel,
 }) => {
@@ -50,7 +52,7 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
     },
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form);
+  const termsSections = useBuyingTermsSections(form, party);
 
   return (
     <Form

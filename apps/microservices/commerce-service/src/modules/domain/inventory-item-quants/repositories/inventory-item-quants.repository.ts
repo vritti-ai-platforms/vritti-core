@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, ilike, inArray, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   type DisplayUnitRatios,
@@ -323,21 +323,24 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return tracking;
   }
 
-  // Find an existing quant by item + location + lotId. lotId=null matches NULL (tracking='QUANTITY').
-  async findByItemLocationLotCost(
+  // Finds the quant a receipt merges into: same item, location, lot, supplier and unit cost; a null lot or supplier
+  // matches only a quant without one
+  async findByItemLocationLotSupplierCost(
     inventoryItemId: string,
     locationId: string,
     lotId: string | null,
+    supplierId: string | null,
     unitCost: bigint,
   ): Promise<InventoryItemQuant | undefined> {
     const condition = and(
       eq(inventoryItemQuants.inventoryItemId, inventoryItemId),
       eq(inventoryItemQuants.locationId, locationId),
       eq(inventoryItemQuants.unitCost, unitCost),
-      lotId != null ? eq(inventoryItemQuants.lotId, lotId) : sql`${inventoryItemQuants.lotId} IS NULL`,
+      lotId != null ? eq(inventoryItemQuants.lotId, lotId) : isNull(inventoryItemQuants.lotId),
+      supplierId != null ? eq(inventoryItemQuants.supplierId, supplierId) : isNull(inventoryItemQuants.supplierId),
     );
-    const rows = await this.db.select().from(inventoryItemQuants).where(condition).limit(1);
-    return rows[0] as InventoryItemQuant | undefined;
+    const [row] = await this.db.select().from(inventoryItemQuants).where(condition).limit(1);
+    return row;
   }
 
   // Inserts one row per serial number into inventory_item_serials (status='AVAILABLE')

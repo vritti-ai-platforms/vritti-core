@@ -29,6 +29,11 @@ export class CompanyContactResponseDto {
   @ApiProperty({ type: [PartyFunctionResponseDto], description: 'Contact functions assigned to this person' })
   functions: PartyFunctionResponseDto[];
 
+  @ApiProperty({
+    description: "How many purchasing organizations' supplier terms pick this person as their order contact",
+  })
+  orderingPurchasingOrgCount: number;
+
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;
 

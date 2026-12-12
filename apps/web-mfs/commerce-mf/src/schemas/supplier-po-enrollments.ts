@@ -2,6 +2,7 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { type OrderContactPayload, orderContactShape } from './order-contacts';
 import { type PurchaseType, PurchaseTypeValues } from './purchases';
 import type { SupplierPartyType } from './suppliers';
 
@@ -69,13 +70,15 @@ export interface SupplierPoEnrollment {
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
-  orderRelationshipId: string | null;
+  orderPersonId: string | null;
   orderContactLabel: string | null;
   orderContactName: string | null;
   orderEmailCommunicationId: string | null;
   orderEmail: string | null;
   orderPhoneCommunicationId: string | null;
   orderPhone: string | null;
+  orderAddressId: string | null;
+  orderAddress: string | null;
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;
@@ -92,7 +95,7 @@ export interface CreatedSupplierPoEnrollment {
   id: string;
 }
 
-export interface BuyingTermsPayload {
+export interface BuyingTermsPayload extends OrderContactPayload {
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
   paymentTermId: string;
@@ -105,9 +108,6 @@ export interface BuyingTermsPayload {
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: CurrencyValue;
-  orderRelationshipId: string | null;
-  orderEmailCommunicationId: string | null;
-  orderPhoneCommunicationId: string | null;
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;
@@ -189,9 +189,7 @@ const buyingTermsFields = {
     .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
     .refine((amount) => amount.value !== '', 'Amount tolerance is required')
     .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative'),
-  orderRelationshipId: z.uuid().optional(),
-  orderEmailCommunicationId: z.uuid().optional(),
-  orderPhoneCommunicationId: z.uuid().optional(),
+  ...orderContactShape,
   incoterms: z.enum(IncotermValues).optional(),
   incotermsPlace: z.string().max(100, 'Place must be at most 100 characters'),
   minOrderValue: zodCurrencyField({ optional: true }),
@@ -259,9 +257,10 @@ export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayl
     estimatedPriceTolerancePct: data.estimatedPriceTolerancePct,
     qtyTolerancePct: data.qtyTolerancePct,
     amountTolerance: { currency: data.currencyCode, value: data.amountTolerance.value },
-    orderRelationshipId: data.orderRelationshipId ?? null,
+    orderPersonId: data.orderPersonId ?? null,
     orderEmailCommunicationId: data.orderEmailCommunicationId ?? null,
     orderPhoneCommunicationId: data.orderPhoneCommunicationId ?? null,
+    orderAddressId: data.orderAddressId ?? null,
     incoterms: data.incoterms ?? null,
     incotermsPlace: data.incoterms && data.incotermsPlace ? data.incotermsPlace : null,
     minOrderValue: inCurrency(data.minOrderValue),
@@ -284,9 +283,10 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
     estimatedPriceTolerancePct: terms.estimatedPriceTolerancePct,
     qtyTolerancePct: terms.qtyTolerancePct,
     amountTolerance: terms.amountTolerance,
-    orderRelationshipId: terms.orderRelationshipId ?? undefined,
+    orderPersonId: terms.orderPersonId ?? undefined,
     orderEmailCommunicationId: terms.orderEmailCommunicationId ?? undefined,
     orderPhoneCommunicationId: terms.orderPhoneCommunicationId ?? undefined,
+    orderAddressId: terms.orderAddressId ?? undefined,
     incoterms: terms.incoterms ?? undefined,
     incotermsPlace: terms.incotermsPlace ?? '',
     minOrderValue: terms.minOrderValue ?? undefined,

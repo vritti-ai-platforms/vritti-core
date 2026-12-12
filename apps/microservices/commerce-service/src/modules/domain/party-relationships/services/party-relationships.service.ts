@@ -6,7 +6,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type PartyFunctionType, parties, partyRelationships } from '@/db/schema';
+import { parties, partyRelationships } from '@/db/schema';
 import { PartyRelationshipDto } from '../dto/entity/party-relationship.dto';
 import { PersonCompanyDto } from '../dto/entity/person-company.dto';
 import type { AddCompanyContactDto } from '../dto/request/add-company-contact.dto';
@@ -61,18 +61,6 @@ export class PartyRelationshipsDomainService {
 
     this.logger.log(`Added relationship: company ${companyPartyId} -> person ${data.childPartyId}`);
     return { success: true, message: 'Contact added successfully.', data: PartyRelationshipDto.from(entity) };
-  }
-
-  // Gives a person who is one of a company party's active contacts a function, the primary holder when the company has none
-  async addFunction(companyPartyId: string, personPartyId: string, functionCode: PartyFunctionType): Promise<void> {
-    const contact = await this.repository.findActiveContact(companyPartyId, personPartyId);
-    if (!contact) {
-      throw new NotFoundException({
-        label: 'Contact Not Found',
-        detail: "That person is not an active contact of this company. Link them on the company's Contacts tab first.",
-      });
-    }
-    await this.functionsService.addRelationshipFunction(companyPartyId, contact.id, functionCode);
   }
 
   // Updates a company-person relationship and re-syncs its contact functions in one transaction
@@ -136,12 +124,6 @@ export class PartyRelationshipsDomainService {
       offset,
     });
     return { result: result.map((row) => PersonCompanyDto.from(row, row.companyName)), count };
-  }
-
-  // Returns a company party's active contacts holding a function, the primary holder first
-  async findHoldingFunction(companyPartyId: string, functionCode: PartyFunctionType): Promise<PartyRelationshipDto[]> {
-    const rows = await this.repository.findHoldingFunction(companyPartyId, functionCode);
-    return rows.map((row) => PartyRelationshipDto.from(row));
   }
 
   // Removes a company-person relationship

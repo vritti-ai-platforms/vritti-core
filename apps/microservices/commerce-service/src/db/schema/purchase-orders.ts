@@ -71,6 +71,11 @@ export const purchaseOrders = commerceSchema.table(
     orderDate: date('order_date', { mode: 'string' }).notNull(),
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
     notes: text('notes'),
+    // The supplier contact copied from the purchasing org's terms when the PO is created (or set on the draft); kept as sent
+    orderContactName: varchar('order_contact_name', { length: 255 }),
+    orderEmail: varchar('order_email', { length: 255 }),
+    orderPhone: varchar('order_phone', { length: 255 }),
+    orderAddress: varchar('order_address', { length: 500 }),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
@@ -134,6 +139,10 @@ export const purchaseOrderItems = commerceSchema.table(
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uom.id, { onDelete: 'restrict' }),
+    // The supplier item's code and name when the line was ordered, kept as sent; later changes to the supplier item
+    // leave them as they are
+    supplierItemCode: varchar('supplier_item_code', { length: 100 }),
+    supplierItemName: varchar('supplier_item_name', { length: 255 }),
     uomQty: decimal('uom_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),

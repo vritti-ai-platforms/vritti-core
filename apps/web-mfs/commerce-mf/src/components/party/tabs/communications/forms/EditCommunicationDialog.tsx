@@ -9,14 +9,12 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import {
   COMMUNICATION_CHANNEL_OPTIONS,
-  COMMUNICATION_FUNCTION_OPTIONS,
   type CommunicationFormData,
   communicationSchema,
   MESSAGING_APP_OPTIONS,
   type PartyCommunicationRow,
 } from '@/schemas/party-communications';
 import type { CommunicationsBinding } from '../../../bindings';
-import { FunctionsEditor } from '../../../forms/FunctionsEditor';
 import { AppsEditor } from './AppsEditor';
 
 interface EditCommunicationDialogProps {
@@ -44,7 +42,6 @@ export const EditCommunicationDialog: React.FC<EditCommunicationDialogProps> = (
       isPrimary: communication.isPrimary,
       isActive: communication.isActive,
       apps: communication.apps.map((a) => ({ app: a.app, handle: a.handle })),
-      functions: communication.functions.map((fn) => ({ function: fn })),
     },
   });
 
@@ -62,7 +59,6 @@ export const EditCommunicationDialog: React.FC<EditCommunicationDialogProps> = (
           isPrimary: data.isPrimary,
           isActive: data.isActive,
           apps: (isPhone ? data.apps : []).map((a) => ({ app: a.app, handle: a.handle ?? null })),
-          functions: data.functions.map((f) => ({ function: f.function })),
         },
       })}
     >
@@ -86,15 +82,6 @@ export const EditCommunicationDialog: React.FC<EditCommunicationDialogProps> = (
             />
           </FormSection>
         )}
-        <FormSection title="Handles" contentClassName="block">
-          <FunctionsEditor
-            name="functions"
-            label="Communication Functions"
-            description="Ordering values can be picked as a site's order email or phone"
-            options={COMMUNICATION_FUNCTION_OPTIONS}
-            allowPrimary={false}
-          />
-        </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Switch name="isPrimary" label="Primary" description="Default value for its channel" />
           <Switch name="isActive" label="Active" description="Inactive values are hidden from pickers" />

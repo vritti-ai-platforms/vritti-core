@@ -9,6 +9,7 @@ import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/r
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
 import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
@@ -305,6 +306,25 @@ export function ApiSetConversionRate() {
   );
 }
 
+export function ApiSetSupplierContact() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set a draft purchase order's supplier contact",
+      description:
+        "Changes the draft order's supplier contact: the order contact (an active contact person of the supplier company, by party ID), the email and phone (the supplier company's or the order contact's) and the address (one of the supplier company's active addresses). A field left out keeps its current value, null clears it and an ID sets it. The order keeps the text of each as sent.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiBody({ type: SetPurchaseOrderSupplierContactDto }),
+    ApiResponse({ status: 200, description: 'Supplier contact set.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        "The order is not a draft, or a contact, email, phone or address is not one of the supplier's active ones.",
+    }),
+    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
+  );
+}
+
 export function ApiReceive() {
   return applyDecorators(
     ApiOperation({
@@ -359,7 +379,7 @@ export function ApiSendEmail() {
     ApiOperation({
       summary: 'Email a purchase order',
       description:
-        "Emails the order with its PDF to the given address or the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
+        "Emails the order with its PDF to the given address, else the order's own email, else the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiBody({ type: SendPurchaseOrderEmailDto }),

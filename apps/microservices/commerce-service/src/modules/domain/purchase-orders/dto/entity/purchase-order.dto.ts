@@ -16,6 +16,7 @@ export class PurchaseOrderDto {
   purchasingGroupId: string;
   supplierId: string;
   supplierName: string;
+  supplierPartyId: string;
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
@@ -29,6 +30,10 @@ export class PurchaseOrderDto {
   taxDate: string;
   latestExpectedDeliveryDate: string | null;
   notes: string | null;
+  orderContactName: string | null;
+  orderEmail: string | null;
+  orderPhone: string | null;
+  orderAddress: string | null;
   totalAmount: CurrencyAmountDto;
   hasPostedGoodsReceipt: boolean;
   isCallersGroup: boolean;
@@ -54,6 +59,7 @@ export class PurchaseOrderDto {
     dto.purchasingGroupId = row.purchasingGroupId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
+    dto.supplierPartyId = row.supplierPartyId;
     dto.poNumber = row.poNumber;
     dto.status = row.status;
     dto.receiptStatus = row.receiptStatus;
@@ -67,6 +73,10 @@ export class PurchaseOrderDto {
     dto.taxDate = row.taxDate;
     dto.latestExpectedDeliveryDate = row.latestExpectedDeliveryDate;
     dto.notes = row.notes;
+    dto.orderContactName = row.orderContactName;
+    dto.orderEmail = row.orderEmail;
+    dto.orderPhone = row.orderPhone;
+    dto.orderAddress = row.orderAddress;
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
     dto.hasPostedGoodsReceipt = row.hasPostedGoodsReceipt;
     dto.isCallersGroup = row.isCallersGroup;

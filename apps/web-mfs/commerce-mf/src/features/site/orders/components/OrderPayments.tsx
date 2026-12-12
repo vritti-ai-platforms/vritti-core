@@ -77,7 +77,7 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
               </div>
               {payment.refundReference && (
                 <p className="mt-1 text-muted-foreground text-xs">
-                  Refund <StringCell value={payment.refundReference} mono />
+                  Refund <StringCell value={payment.refundReference} mono className="inline" />
                 </p>
               )}
               {payment.status === 'REFUND_FAILED' && payment.refundFailureMessage && (

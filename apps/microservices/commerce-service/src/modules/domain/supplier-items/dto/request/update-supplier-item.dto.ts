@@ -14,6 +14,12 @@ export class UpdateSupplierItemDto {
   @MaxLength(100)
   supplierItemCode?: string | null;
 
+  @Trim()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  supplierItemName?: string | null;
+
   @IsOptional()
   @IsUUID('7')
   uomId?: string;

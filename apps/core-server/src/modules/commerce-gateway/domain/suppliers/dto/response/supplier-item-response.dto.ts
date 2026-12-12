@@ -13,6 +13,9 @@ export class SupplierItemResponseDto {
   @ApiPropertyOptional({ description: 'Supplier-specific item code', nullable: true })
   supplierItemCode: string | null;
 
+  @ApiPropertyOptional({ description: 'What the supplier calls the item', nullable: true })
+  supplierItemName: string | null;
+
   @ApiProperty({ description: 'UOM ID' })
   uomId: string;
 

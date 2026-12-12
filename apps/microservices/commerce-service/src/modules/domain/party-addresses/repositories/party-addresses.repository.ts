@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, desc, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
+import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   type NewPartyAddress,
   type PartyAddress,
   PartyFunctionTypeValues,
   partyAddresses,
+  partyAddressLine,
   partyFunctions,
+  supplierPoEnrollments,
 } from '@/db/schema';
 import type { PartyAddressFunction, PartyAddressWithFunctions } from '../dto/entity/party-address.dto';
 
@@ -16,25 +20,46 @@ const functionsAgg = sql<PartyAddressFunction[]>`COALESCE(
   '[]'::json
 )`;
 
+// How many purchasing orgs' supplier terms order to the address
+const orderingPurchasingOrgCount = sql<number>`(${new QueryBuilder()
+  .select({ count: sql<number>`count(*)::int` })
+  .from(supplierPoEnrollments)
+  .where(eq(supplierPoEnrollments.orderAddressId, partyAddresses.id))})`;
+
 @Injectable()
 export class PartyAddressesDomainRepository extends PrimaryBaseRepository<typeof partyAddresses> {
   constructor(database: PrimaryDatabaseService) {
     super(database, partyAddresses);
   }
 
-  // Returns paginated addresses (with aggregated functions) filtered by an already-built where clause
+  // Returns paginated addresses (with aggregated functions and ordering picks) filtered by an already-built where clause
   findForTable(options: { where?: SQL; orderBy?: SQL[]; limit?: number; offset?: number }): Promise<{
     result: PartyAddressWithFunctions[];
     count: number;
   }> {
     return this.findAllAndCount<PartyAddressWithFunctions>({
-      select: { ...getColumns(partyAddresses), functions: functionsAgg },
+      select: {
+        ...getColumns(partyAddresses),
+        functions: functionsAgg,
+        orderingPurchasingOrgCount,
+      },
       where: options.where,
       orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
       joins: [{ table: partyFunctions, on: eq(partyFunctions.partyAddressId, partyAddresses.id) }],
       groupBy: [partyAddresses.id],
+    });
+  }
+
+  // Returns a party's active addresses as select options, each on one line, oldest first
+  findOptionsForSelect(partyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    return this.findForSelect({
+      ...selectPageOptions(query),
+      value: { default: 'id', allowed: { id: partyAddresses.id } },
+      label: { default: 'address', allowed: { address: partyAddressLine(partyAddresses) } },
+      orderBy: { default: 'created', allowed: { created: partyAddresses.createdAt } },
+      where: { partyId, isActive: true },
     });
   }
 

@@ -19,11 +19,11 @@ interface SendEmailDialogProps {
   onCancel: () => void;
 }
 
-// Emails the order with its PDF, to the supplier's address unless another is given
+// Emails the order with its PDF, to its order email unless another is given, and with neither to the supplier's email
 export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({ binding, purchaseOrder, onSuccess, onCancel }) => {
   const form = useForm<SendPurchaseOrderEmailFormData>({
     resolver: zodResolver(sendPurchaseOrderEmailSchema),
-    defaultValues: { email: '' },
+    defaultValues: { email: purchaseOrder.orderEmail ?? '' },
   });
   const sendEmailMutation = binding.useSendEmail({ onSuccess });
 

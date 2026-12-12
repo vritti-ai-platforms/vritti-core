@@ -38,10 +38,13 @@ import {
   SupplierBillingStatusValues,
   supplierBilling,
   supplierBillingLines,
+  supplierItems,
   uom,
 } from '@/db/schema';
 
 const orderUom = aliasedTable(uom, 'order_uom');
+
+export type SupplierItemCopy = Pick<PurchaseOrderItem, 'supplierItemCode' | 'supplierItemName'>;
 
 export type PurchaseOrderItemRow = PurchaseOrderItem & {
   inventoryItemName: string | null;
@@ -161,6 +164,27 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
       ...options,
       where: and(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId), options.where),
     });
+  }
+
+  // Returns the order's supplier's code and name for an item in a unit, which a new line keeps; nulls when the supplier
+  // has no item in that unit or has not named it
+  async findSupplierItemCopy(
+    purchaseOrderId: string,
+    inventoryItemId: string,
+    uomId: string,
+  ): Promise<SupplierItemCopy> {
+    const [row] = await this.db
+      .select({ supplierItemCode: supplierItems.supplierItemCode, supplierItemName: supplierItems.supplierItemName })
+      .from(supplierItems)
+      .innerJoin(purchaseOrders, eq(purchaseOrders.supplierId, supplierItems.supplierId))
+      .where(
+        and(
+          eq(purchaseOrders.id, purchaseOrderId),
+          eq(supplierItems.inventoryItemId, inventoryItemId),
+          eq(supplierItems.uomId, uomId),
+        ),
+      );
+    return row ?? { supplierItemCode: null, supplierItemName: null };
   }
 
   // Returns the inventory items ordered on a PO

@@ -1,4 +1,3 @@
-import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import type { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import type { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
 import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
@@ -10,7 +9,6 @@ import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import type { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
-import type { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import type { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import type { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
@@ -106,12 +104,6 @@ export class OrgSuppliersGatewayService {
       });
     }
     return this.nats.send('commerce', 'org.suppliers.leEnrollments.create', { ...dto, supplierId });
-  }
-
-  // Gives one of the supplier company's contacts the Ordering function
-  addOrderContact(supplierId: string, dto: AddSupplierOrderContactDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.suppliers.orderContacts.add — supplierId: ${supplierId}, personId: ${dto.personId}`);
-    return this.nats.send('commerce', 'org.suppliers.orderContacts.add', { supplierId, ...dto });
   }
 
   // Updates a supplier's code or notes
@@ -367,12 +359,6 @@ export class OrgSuppliersGatewayService {
   findCounts(id: string): Promise<SupplierCountsResponseDto> {
     this.logger.log(`org.suppliers.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'org.suppliers.findCounts', { id });
-  }
-
-  // Returns the supplier company's contacts who handle ordering
-  findOrderContacts(supplierId: string): Promise<CompanyContactResponseDto[]> {
-    this.logger.log(`org.suppliers.orderContacts.list — supplierId: ${supplierId}`);
-    return this.nats.send('commerce', 'org.suppliers.orderContacts.list', { supplierId });
   }
 
   // Deletes a supplier nothing references

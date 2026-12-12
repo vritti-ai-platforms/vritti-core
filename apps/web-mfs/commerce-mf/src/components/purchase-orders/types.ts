@@ -25,6 +25,7 @@ import type {
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
   UpdatePurchaseOrderStatusPayload,
+  UpdatePurchaseOrderSupplierContactPayload,
   UpdatePurchaseOrderTaxDatePayload,
 } from '@/schemas/purchase-orders';
 
@@ -78,6 +79,10 @@ export type UseUpdatePurchaseOrderItem = Mutation<SuccessResponse, UpdatePurchas
 export type UseRemovePurchaseOrderItem = Mutation<SuccessResponse, PurchaseOrderItemRef>;
 export type UsePurchaseOrderScheduleLineAction = Mutation<SuccessResponse, PurchaseOrderScheduleLineRef>;
 export type UseUpdatePurchaseOrderNotes = Mutation<SuccessResponse, UpdatePurchaseOrderNotesPayload>;
+export type UseUpdatePurchaseOrderSupplierContact = Mutation<
+  SuccessResponse,
+  UpdatePurchaseOrderSupplierContactPayload
+>;
 export type UseChangePurchaseOrderSupplier = Mutation<SuccessResponse, ChangePurchaseOrderSupplierPayload>;
 export type UseChangePurchaseOrderExchangeRate = Mutation<SuccessResponse, ChangePurchaseOrderExchangeRatePayload>;
 export type UseSetPurchaseOrderConversionRate = Mutation<SuccessResponse, SetPurchaseOrderConversionRatePayload>;

@@ -27,7 +27,11 @@ export const EditPoEnrollmentForm: React.FC<EditPoEnrollmentFormProps> = ({ enro
     defaultValues: buyingTermsFormValues(enrollment),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form, enrollment);
+  const termsSections = useBuyingTermsSections(
+    form,
+    { partyId: enrollment.partyId, partyType: enrollment.partyType },
+    enrollment,
+  );
 
   return (
     <Form

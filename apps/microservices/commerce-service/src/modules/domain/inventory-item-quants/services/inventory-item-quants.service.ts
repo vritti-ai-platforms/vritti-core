@@ -39,6 +39,8 @@ export type CreateQuantParams = {
   unitCost: bigint;
   lotId?: string | null;
   lot?: { lotNumber: string; manufacturingDate?: string | null; expiryDate: string };
+  // The supplier the stock came from; stock from different suppliers is kept in separate quants
+  supplierId?: string | null;
   serialNumbers?: string[];
   costCurrency?: string;
   sourceType?: CostSourceType;
@@ -88,6 +90,7 @@ export class InventoryItemQuantsDomainService {
     quantity: number;
     unitCost: bigint;
     lotId?: string | null;
+    supplierId?: string | null;
     serialNumbers?: string[];
     costCurrency?: string;
     sourceType?: CostSourceType;
@@ -99,6 +102,7 @@ export class InventoryItemQuantsDomainService {
   }): Promise<{ quant: InventoryItemQuant }> {
     const tracking = await this.repository.findItemTracking(params.inventoryItemId);
     const provenance = {
+      supplierId: params.supplierId,
       unitCost: params.unitCost,
       costCurrency: params.costCurrency,
       sourceType: params.sourceType,
@@ -163,11 +167,14 @@ export class InventoryItemQuantsDomainService {
 
       const lotId = params.lotId ?? null;
 
-      // Merge only into a quant with the SAME unit cost — a different cost ⇒ separate segment.
-      const existing = await this.repository.findByItemLocationLotCost(
+      const supplierId = params.supplierId ?? null;
+
+      // Merge only into a quant with the SAME supplier and unit cost — either differing ⇒ separate segment.
+      const existing = await this.repository.findByItemLocationLotSupplierCost(
         params.inventoryItemId,
         params.locationId,
         lotId,
+        supplierId,
         params.unitCost,
       );
 
@@ -185,6 +192,7 @@ export class InventoryItemQuantsDomainService {
           inventoryItemId: params.inventoryItemId,
           locationId: params.locationId,
           lotId,
+          supplierId,
           quantity: params.quantity,
           unitCost: params.unitCost,
           costCurrency: params.costCurrency,

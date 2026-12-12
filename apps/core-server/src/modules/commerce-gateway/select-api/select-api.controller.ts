@@ -8,7 +8,8 @@ import { INVENTORY_ITEM_SELECT_MODES } from '@commerce/inventory-items/dto/reque
 import { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import { LocationsSelectQueryDto } from '@commerce/locations/dto/request/locations-select-query.dto';
 import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@commerce/parties/dto/request/parties-select-query.dto';
-import { PartyCommunicationSelectQueryDto } from '@commerce/parties/dto/request/party-communication-select-query.dto';
+import { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/party-address-select-query.dto';
+import { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
 import { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
@@ -52,6 +53,8 @@ import {
   ApiOfferingsSelect,
   ApiOfferingVariantsSelect,
   ApiPackagingTypesSelect,
+  ApiPartyAddressesSelect,
+  ApiPartyCommunicationsSelect,
   ApiPaymentTermsSelect,
   ApiPosTerminalsSelect,
   ApiPurchaseOrderItemsSelect,
@@ -383,11 +386,24 @@ export class SelectApiController {
     return this.service.selectPartyBankAccounts(query);
   }
 
-  // Returns a party's email or phone options for select dropdowns, optionally only those holding a function
+  // Returns a party's email or phone options for select dropdowns, or those an order to a supplier may go to
   @Get('party-communications')
-  selectPartyCommunications(@Query() query: PartyCommunicationSelectQueryDto): Promise<SelectQueryResult> {
+  @ApiPartyCommunicationsSelect()
+  @ApiSelectModes(PARTY_COMMUNICATION_SELECT_MODES)
+  selectPartyCommunications(
+    @SelectModeQuery(PARTY_COMMUNICATION_SELECT_MODES)
+    query: SelectModeQueryOf<typeof PARTY_COMMUNICATION_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/party-communications');
     return this.service.selectPartyCommunications(query);
+  }
+
+  // Returns a party's active address options for select dropdowns, each labelled with the address on one line
+  @Get('party-addresses')
+  @ApiPartyAddressesSelect()
+  selectPartyAddresses(@Query() query: PartyAddressSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/party-addresses');
+    return this.service.selectPartyAddresses(query);
   }
 
   // Returns tax-jurisdiction options for select dropdowns, only one country's when `country` is given

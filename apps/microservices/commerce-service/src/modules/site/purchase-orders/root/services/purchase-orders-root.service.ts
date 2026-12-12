@@ -7,6 +7,7 @@ import type { ChangePurchaseOrderExchangeRateDto } from '@domain/purchase-orders
 import type { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import type { CreatePurchaseOrderDto } from '@domain/purchase-orders/dto/request/create-purchase-order.dto';
 import type { SetPurchaseOrderConversionRateDto } from '@domain/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import type { SetPurchaseOrderSupplierContactDto } from '@domain/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import type { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
@@ -78,6 +79,7 @@ export class PurchaseOrdersService {
       currencyCode,
       paymentTermId: terms.paymentTermId,
       enrollment: terms,
+      contact: terms,
     });
   }
 
@@ -141,10 +143,25 @@ export class PurchaseOrdersService {
         currencyCode: terms.currencyCode,
         currencyCodes: terms.currencyCodes,
         paymentTermId: terms.paymentTermId,
+        contact: terms,
       },
       leCurrencyCode,
       dto.exchangeRate,
     );
+  }
+
+  // Sets a draft PO's supplier contact from its supplier's pool — the contact person, an email, a phone and an address —
+  // storing the text of each; a part left out keeps its value, null clears it
+  async setSupplierContact(dto: SetPurchaseOrderSupplierContactDto): Promise<SuccessResponseDto> {
+    const { id, ...picks } = dto;
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
+    const ordering = await this.supplierTermsService.resolveOrderingPicks(po.supplierId, picks);
+    return this.purchaseOrdersService.setSupplierContact(po, {
+      ...(ordering.person !== undefined ? { orderContactName: ordering.person?.name ?? null } : {}),
+      ...(ordering.email !== undefined ? { orderEmail: ordering.email?.value ?? null } : {}),
+      ...(ordering.phone !== undefined ? { orderPhone: ordering.phone?.value ?? null } : {}),
+      ...(ordering.address !== undefined ? { orderAddress: ordering.address?.address ?? null } : {}),
+    });
   }
 
   // Sets the rate from another of the supplier's currencies into the PO currency and converts its lines in it again

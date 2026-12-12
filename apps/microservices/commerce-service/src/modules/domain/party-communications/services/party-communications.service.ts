@@ -1,46 +1,28 @@
-import type { PartyFunctionAssignmentInput } from '@domain/party-functions/dto/request/party-function-assignment-input.dto';
-import { PartyFunctionsDomainService } from '@domain/party-functions/services/party-functions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   CONTACTABLE_CHANNELS,
   type PartyCommunication,
   type PartyCommunicationChannel,
   PartyCommunicationChannelValues,
-  type PartyFunctionType,
-  PartyFunctionTypeValues,
   partyCommunications,
 } from '@/db/schema';
-import { PartyCommunicationDto, type PartyCommunicationFunction } from '../dto/entity/party-communication.dto';
+import { PartyCommunicationDto } from '../dto/entity/party-communication.dto';
 import type { PartyCommunicationInputDto } from '../dto/request/party-communication-input.dto';
+import {
+  type OrderingPartyCommunicationsSelectQueryDto,
+  type PARTY_COMMUNICATION_SELECT_MODES,
+  PartyCommunicationSelectModeValues,
+} from '../dto/request/party-communications-select-query.dto';
 import type { UpdateCommunicationDto } from '../dto/request/update-communication.dto';
 import { PartyCommunicationsDomainRepository } from '../repositories/party-communications.repository';
-
-// Rejects function assignments a communication cannot hold: only ORDERING, and only on an email or phone
-function assertFunctionsAllowed(channel: PartyCommunicationChannel, functions?: PartyFunctionAssignmentInput[]): void {
-  if (!functions?.length) return;
-  const invalid = functions.find((assignment) => assignment.function !== PartyFunctionTypeValues.ORDERING);
-  if (invalid) {
-    throw new BadRequestException({
-      label: 'Invalid Function',
-      detail: `"${invalid.function}" cannot be assigned to a communication. Only ORDERING is allowed.`,
-      errors: [{ field: 'functions', message: 'Only ordering is allowed' }],
-    });
-  }
-  if (!CONTACTABLE_CHANNELS.includes(channel as (typeof CONTACTABLE_CHANNELS)[number])) {
-    throw new BadRequestException({
-      label: 'Invalid Function',
-      detail: 'Only an email address or phone number can be marked for ordering.',
-      errors: [{ field: 'functions', message: 'Email or phone only' }],
-    });
-  }
-}
 
 @Injectable()
 export class PartyCommunicationsDomainService {
@@ -61,7 +43,6 @@ export class PartyCommunicationsDomainService {
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly repository: PartyCommunicationsDomainRepository,
-    private readonly functionsService: PartyFunctionsDomainService,
   ) {}
 
   // Creates a communication for a party, clearing any existing primary of the same channel when this one is primary
@@ -91,7 +72,6 @@ export class PartyCommunicationsDomainService {
         detail: 'Messaging apps can only be added to a phone number.',
       });
     }
-    assertFunctionsAllowed(data.channel, data.functions);
 
     const entity = await this.database.runInTransaction(async () => {
       const isPrimary = data.isPrimary ?? (await this.claimsEmptyPrimarySlot(partyId, data.channel, isActive));
@@ -106,23 +86,15 @@ export class PartyCommunicationsDomainService {
         isActive,
       });
       if (data.apps) await this.repository.replaceApps(created.id, data.apps);
-      if (data.functions?.length) {
-        await this.functionsService.syncEntityFunctions({
-          partyId,
-          target: { communicationId: created.id },
-          functions: data.functions,
-        });
-      }
       return created;
     });
 
     const apps = (data.apps ?? []).map((a) => ({ app: a.app, handle: a.handle ?? null }));
-    const functions = [...new Set((data.functions ?? []).map((a) => a.function as PartyCommunicationFunction))];
     this.logger.log(`Created ${data.channel} communication for party ${partyId}`);
     return {
       success: true,
       message: 'Communication added successfully.',
-      data: PartyCommunicationDto.from(entity, apps, functions),
+      data: PartyCommunicationDto.from(entity, apps),
     };
   }
 
@@ -157,35 +129,25 @@ export class PartyCommunicationsDomainService {
         detail: 'Messaging apps can only be added to a phone number.',
       });
     }
-    assertFunctionsAllowed(existing.channel, data.functions);
-
-    const { apps, functions, ...rest } = data;
-    const dropsOrdering =
-      functions !== undefined && !functions.some((a) => a.function === PartyFunctionTypeValues.ORDERING);
-    const deactivates = rest.isActive === false && existing.isActive;
-    if ((dropsOrdering || deactivates) && (await this.repository.isUsedBySupplierTerms(id))) {
-      throw new ConflictException({
-        label: 'Communication In Use',
-        detail:
-          "A supplier's purchasing terms order through this value. Pick another order email or phone in those terms first.",
-        errors: [{ field: dropsOrdering ? 'functions' : 'isActive', message: "Used by a supplier's purchasing terms" }],
-      });
+    const { apps, ...rest } = data;
+    if (rest.isActive === false && existing.isActive) {
+      const orderingPurchasingOrgs = await this.repository.countOrderingPurchasingOrgs(id);
+      if (orderingPurchasingOrgs > 0) {
+        throw new ConflictException({
+          label: 'Communication In Use',
+          detail: `${pluralize('purchasing organization', orderingPurchasingOrgs, true)} order through "${existing.value}". Pick another order email or phone in their supplier terms before deactivating it.`,
+          errors: [{ field: 'isActive', message: "Used by a purchasing organization's supplier terms" }],
+        });
+      }
     }
 
-    if (Object.keys(rest).length > 0 || apps !== undefined || functions !== undefined) {
+    if (Object.keys(rest).length > 0 || apps !== undefined) {
       await this.database.runInTransaction(async () => {
         if (rest.isPrimary === true) {
           await this.repository.clearPrimaryForChannel(existing.partyId, existing.channel, id);
         }
         if (Object.keys(rest).length > 0) await this.repository.update(id, rest);
         if (apps !== undefined) await this.repository.replaceApps(id, apps);
-        if (functions !== undefined) {
-          await this.functionsService.syncEntityFunctions({
-            partyId: existing.partyId,
-            target: { communicationId: id },
-            functions,
-          });
-        }
       });
     }
 
@@ -229,7 +191,10 @@ export class PartyCommunicationsDomainService {
       limit,
       offset,
     });
-    return { result: result.map((row) => PartyCommunicationDto.from(row, row.apps, row.functions)), count };
+    return {
+      result: result.map((row) => PartyCommunicationDto.from(row, row.apps, row.orderingPurchasingOrgCount)),
+      count,
+    };
   }
 
   // Resolves the parties reachable at a presented email or phone, oldest party first
@@ -242,14 +207,15 @@ export class PartyCommunicationsDomainService {
     return partyIds;
   }
 
-  // Returns a party's active communications on one channel as select options, optionally only holders of a function
-  findForSelect(
-    query: SelectOptionsQueryDto,
-    partyId: string,
-    channel: PartyCommunicationChannel,
-    functionCode?: PartyFunctionType,
-  ): Promise<SelectQueryResult> {
-    return this.repository.findOptionsForSelect(partyId, channel, query, functionCode);
+  // Returns a party's active emails or phones as select options; in ordering mode those of a supplier company and of
+  // its chosen contact person, grouped by owner with the company first
+  async findForSelect(query: SelectModeQueryOf<typeof PARTY_COMMUNICATION_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case PartyCommunicationSelectModeValues.ORDERING:
+        return this.findOrderingForSelect(query);
+      default:
+        return this.repository.findOptionsForSelect(selectPageOptions(query), query.partyId, query.channel);
+    }
   }
 
   // Returns all communications of a party
@@ -263,19 +229,21 @@ export class PartyCommunicationsDomainService {
     return this.repository.findPrimary(partyId, channel);
   }
 
-  // Deletes a communication by ID
+  // Deletes a communication by ID; a purchasing org's supplier terms ordering through it lose that pick
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Communication not found.');
-    if (await this.repository.isUsedBySupplierTerms(id)) {
-      throw new ConflictException({
-        label: 'Communication In Use',
-        detail: `"${existing.value}" is an order contact in a supplier's purchasing terms. Pick another order email or phone in those terms first.`,
-      });
-    }
     await this.repository.delete(id);
     this.logger.log(`Deleted communication: ${id}`);
     return { success: true, message: 'Communication removed successfully.' };
+  }
+
+  // Returns the active emails or phones of a supplier company and of its chosen contact person, the company's group first
+  private async findOrderingForSelect(query: OrderingPartyCommunicationsSelectQueryDto): Promise<SelectQueryResult> {
+    const ownerIds = query.personId ? [query.partyId, query.personId] : [query.partyId];
+    const names = new Map((await this.repository.findPartyNames(ownerIds)).map((party) => [party.id, party.name]));
+    const owners = ownerIds.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id) as string }));
+    return this.repository.findOrderingOptionsForSelect(selectPageOptions(query), query.channel, owners);
   }
 
   // Whether a row that did not ask to be primary should become one anyway

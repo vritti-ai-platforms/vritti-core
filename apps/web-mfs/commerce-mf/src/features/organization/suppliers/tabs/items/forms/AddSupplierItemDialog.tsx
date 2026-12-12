@@ -23,6 +23,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
     resolver: zodResolver(addSupplierItemSchema),
     defaultValues: {
       supplierItemCode: '',
+      supplierItemName: '',
     },
   });
 
@@ -39,6 +40,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
       transformSubmit={(data) => ({
         inventoryItemId: data.inventoryItemId,
         supplierItemCode: data.supplierItemCode,
+        supplierItemName: data.supplierItemName ? data.supplierItemName : null,
         uomId: data.uomId,
         minOrderQuantity: data.minOrderQuantity,
         defaultLeadTimeDays: data.defaultLeadTimeDays,
@@ -74,6 +76,12 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
             label="Supplier Item Code"
             placeholder="Optional"
             description="The supplier's own code for this item"
+          />
+          <TextField
+            name="supplierItemName"
+            label="Supplier Item Name"
+            placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+            description="Printed on purchase orders instead of the item's name"
           />
         </FormSection>
 

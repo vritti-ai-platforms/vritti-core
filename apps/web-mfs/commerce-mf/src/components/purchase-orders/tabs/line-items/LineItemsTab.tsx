@@ -141,7 +141,14 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
           const lineProblems = problemsByLine.get(row.original.id);
           return (
             <span className="inline-flex items-center gap-1.5">
-              <span>{row.original.inventoryItemName}</span>
+              <span className="flex flex-col">
+                <span>{row.original.inventoryItemName}</span>
+                {(row.original.supplierItemName !== null || row.original.supplierItemCode !== null) && (
+                  <span className="text-xs text-muted-foreground">
+                    {[row.original.supplierItemName, row.original.supplierItemCode].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </span>
               {row.original.cancelledPrimaryQty > 0 && <Badge variant="secondary">Delivery completed</Badge>}
               {row.original.purchasingBlockedReason !== null && (
                 <Tooltip

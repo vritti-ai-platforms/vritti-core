@@ -225,6 +225,9 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     const repository = {
       findMany: jest.fn().mockResolvedValue([existingLine]),
       findById: jest.fn().mockResolvedValue(existingLine),
+      findSupplierItemCopy: jest
+        .fn()
+        .mockResolvedValue({ supplierItemCode: 'SUP-1', supplierItemName: 'Supplier Name' }),
       create,
       update,
     };
@@ -276,7 +279,14 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     expect(create).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ expectedDeliveryDate: '2026-11-04', uomQty: 5, primaryUomQty: 50, totalPrice: 4500n }),
+      expect.objectContaining({
+        expectedDeliveryDate: '2026-11-04',
+        uomQty: 5,
+        primaryUomQty: 50,
+        totalPrice: 4500n,
+        supplierItemCode: 'SUP-1',
+        supplierItemName: 'Supplier Name',
+      }),
     );
     expect(addForAllocations).toHaveBeenCalledTimes(2);
   });

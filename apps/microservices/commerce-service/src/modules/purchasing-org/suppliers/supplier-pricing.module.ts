@@ -1,5 +1,6 @@
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
+import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { PoSupplierItemsController } from './items/po-supplier-items.controller';
 import { PoSupplierItemsService } from './items/services/po-supplier-items.service';
@@ -9,7 +10,7 @@ import { PoSupplierSourcingRulesController } from './sourcing-rules/po-supplier-
 import { PoSupplierSourcingRulesService } from './sourcing-rules/services/po-supplier-sourcing-rules.service';
 
 @Module({
-  imports: [SupplierItemPricesDomainModule, SupplierItemsDomainModule],
+  imports: [SupplierItemPricesDomainModule, SupplierItemsDomainModule, UomConversionsDomainModule],
   controllers: [PoSupplierPricesController, PoSupplierItemsController, PoSupplierSourcingRulesController],
   providers: [
     // Purchasing data

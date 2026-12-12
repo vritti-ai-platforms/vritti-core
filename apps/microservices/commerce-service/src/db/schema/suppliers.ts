@@ -3,12 +3,14 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  codeCheck,
   decimal,
   index,
   integer,
   pgPolicy,
   QueryBuilder,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -41,7 +43,9 @@ export const suppliers = commerceSchema.table(
   },
   (table) => [
     uniqueIndex('uq_suppliers_org_code').on(table.organizationId, table.code),
+    codeCheck('suppliers_code_chk', table.code),
     uniqueIndex('uq_suppliers_org_party').on(table.organizationId, table.partyId),
+    unique('uq_suppliers_id_party').on(table.id, table.partyId),
     index('idx_suppliers_party').on(table.partyId),
     orgIsolationPolicy(),
   ],
@@ -62,6 +66,8 @@ export const supplierItems = commerceSchema.table(
       .notNull()
       .references(() => inventoryItems.id, { onDelete: 'cascade' }),
     supplierItemCode: varchar('supplier_item_code', { length: 100 }),
+    // What the supplier calls the item on its documents; purchase orders print it instead of the item's own name
+    supplierItemName: varchar('supplier_item_name', { length: 255 }),
     // The least the supplier sells of the item per order, in the supplier item's unit
     minOrderQuantity: decimal('min_order_quantity', { precision: 12, scale: 3, mode: 'number' }),
     // Days from order to delivery; every site of the item follows it unless the site overrides it

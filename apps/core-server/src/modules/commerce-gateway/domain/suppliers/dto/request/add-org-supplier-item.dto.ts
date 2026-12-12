@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class AddOrgSupplierItemDto {
   @ApiProperty({ description: 'Inventory item ID to link' })
@@ -13,6 +13,16 @@ export class AddOrgSupplierItemDto {
   @IsOptional()
   @IsString()
   supplierItemCode?: string | null;
+
+  @Trim()
+  @ApiPropertyOptional({
+    description: "What the supplier calls the item; purchase orders print it instead of the item's name",
+    maxLength: 255,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  supplierItemName?: string | null;
 
   @ApiProperty({ description: 'UOM ID for pricing' })
   @IsUUID('7')

@@ -31,6 +31,7 @@ import {
   uom,
 } from '@/db/schema';
 import {
+  type ItemUnitFactor,
   PurchasingDataSetHereValues,
   SupplierItemPurchasingDataRowDto,
 } from '../dto/entity/supplier-item-purchasing-data-row.dto';
@@ -85,6 +86,7 @@ export class SupplierItemsDomainService {
   private static readonly FIELD_MAP: FieldMap = {
     inventoryItemName: { column: inventoryItems.name, type: 'string' },
     supplierItemCode: { column: supplierItems.supplierItemCode, type: 'string' },
+    supplierItemName: { column: supplierItems.supplierItemName, type: 'string' },
     uomSymbol: { column: uom.symbol, type: 'string' },
   };
 
@@ -115,6 +117,7 @@ export class SupplierItemsDomainService {
     supplierName: { column: parties.displayName, type: 'string' },
     supplierCode: { column: suppliers.code, type: 'string' },
     supplierItemCode: { column: supplierItems.supplierItemCode, type: 'string' },
+    supplierItemName: { column: supplierItems.supplierItemName, type: 'string' },
     uomSymbol: { column: uom.symbol, type: 'string' },
     minOrderQuantity: { column: supplierItems.minOrderQuantity, type: 'number' },
   };
@@ -151,6 +154,7 @@ export class SupplierItemsDomainService {
       supplierId,
       inventoryItemId: data.inventoryItemId,
       supplierItemCode: data.supplierItemCode,
+      supplierItemName: data.supplierItemName,
       minOrderQuantity: data.minOrderQuantity,
       defaultLeadTimeDays: data.defaultLeadTimeDays,
       uomId: data.uomId,
@@ -175,6 +179,7 @@ export class SupplierItemsDomainService {
 
     const update: Partial<NewSupplierItem> = {};
     if (data.supplierItemCode !== undefined) update.supplierItemCode = data.supplierItemCode ?? null;
+    if (data.supplierItemName !== undefined) update.supplierItemName = data.supplierItemName ?? null;
     if (data.uomId !== undefined && data.uomId !== existing.uomId) {
       // Its prices are per this unit, so the unit is fixed once the item is priced
       if ((await this.repository.countPrices([supplierItemId])).prices > 0) {
@@ -314,18 +319,26 @@ export class SupplierItemsDomainService {
   }
 
   // Returns one page of supplier items — one supplier's, or every supplier's of an inventory item — with the price, lead
-  // time and minimum order in force in the purchasing org at the site and the scope each term comes from
+  // time and minimum order in force in the purchasing org at the site and the scope each term comes from; the price per
+  // display unit converts through the factors the caller resolves
   async findPurchasingDataForTable(
     of: PurchasingDataOf,
     at: PurchasingDataAt,
     state: TableState,
+    resolveUnitFactors: (pairs: { inventoryItemId: string; uomId: string }[]) => Promise<ItemUnitFactor>,
   ): Promise<{ result: SupplierItemPurchasingDataRowDto[]; count: number }> {
     const { result, count } = await this.repository.findPurchasingDataForTable(
       of,
       at,
       SupplierItemsDomainService.tableOptions(state, SupplierItemsDomainService.purchasingDataFieldMap()),
     );
-    return { result: result.map((row) => SupplierItemPurchasingDataRowDto.fromRow(row)), count };
+    const unitFactor = await resolveUnitFactors(
+      result.flatMap((row) => [
+        { inventoryItemId: row.inventoryItemId, uomId: row.uomId },
+        { inventoryItemId: row.inventoryItemId, uomId: row.displayUomId },
+      ]),
+    );
+    return { result: result.map((row) => SupplierItemPurchasingDataRowDto.fromRow(row, unitFactor)), count };
   }
 
   // Returns paginated supplier item options for select dropdowns and filters, each with the price in force
@@ -665,6 +678,7 @@ export class SupplierItemsDomainService {
       supplierName: { column: parties.displayName, type: 'string' },
       supplierCode: { column: suppliers.code, type: 'string' },
       supplierItemCode: { column: supplierItems.supplierItemCode, type: 'string' },
+      supplierItemName: { column: supplierItems.supplierItemName, type: 'string' },
       setHere: {
         multiExpression: (values, operator) => {
           const own = purchasingDataSetHere();

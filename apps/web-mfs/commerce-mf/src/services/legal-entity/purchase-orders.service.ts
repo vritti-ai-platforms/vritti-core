@@ -24,6 +24,7 @@ import type {
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
   UpdatePurchaseOrderStatusPayload,
+  UpdatePurchaseOrderSupplierContactPayload,
   UpdatePurchaseOrderTaxDatePayload,
 } from '@/schemas/purchase-orders';
 
@@ -161,6 +162,17 @@ export function cancelPurchaseOrderScheduleLine({
 export function updatePurchaseOrderNotes({ id, notes }: UpdatePurchaseOrderNotesPayload): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/notes`, { notes: notes || null })
+    .then((r) => r.data);
+}
+
+// Changes whom and where a draft purchase order goes to: each record given (null clears it) replaces the text the order
+// keeps; those left out stay as they are
+export function updatePurchaseOrderSupplierContact({
+  id,
+  ...data
+}: UpdatePurchaseOrderSupplierContactPayload): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/supplier-contact`, data)
     .then((r) => r.data);
 }
 

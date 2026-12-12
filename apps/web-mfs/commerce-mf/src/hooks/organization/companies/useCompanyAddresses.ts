@@ -73,7 +73,12 @@ export function useRemoveCompanyAddress(
     ...options,
     mutationFn: (addressId) => removeCompanyAddress({ partyId: companyId, addressId }),
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.partyAddresses, Tables.partyFunctions, Tables.checkouts]);
+      invalidateWrites(queryClient, [
+        Tables.partyAddresses,
+        Tables.partyFunctions,
+        Tables.checkouts,
+        Tables.supplierPoEnrollments,
+      ]);
       options?.onSuccess?.(...args);
     },
   });

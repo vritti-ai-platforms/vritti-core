@@ -645,3 +645,35 @@ export function ApiSiteSuppliersSelect() {
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }
+
+export function ApiPartyCommunicationsSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get party communication select options',
+      description:
+        "Returns a party's active email or phone options (value id, label value). The ordering mode lists the ones an order to a supplier may go to: the supplier company's and, with personId, the chosen contact person's, groupable by partyId under each party's name.",
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Party communication select options retrieved successfully.' }),
+    ApiResponse({
+      status: 400,
+      description: 'Unknown mode, a missing partyId or channel, or a field key not allowed.',
+    }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiPartyAddressesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get party address select options',
+      description:
+        "Returns a party's active address options (value id, label address): each address on one line as line 1, line 2, city, region postal code, country code.",
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({ name: 'partyId', description: 'The party whose active addresses to list', required: true }),
+    ApiResponse({ status: 200, description: 'Party address select options retrieved successfully.' }),
+    ApiResponse({ status: 400, description: 'A missing partyId, or a field key not allowed.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}

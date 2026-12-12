@@ -1,11 +1,9 @@
-import type { MessagingApp, PartyCommunication, PartyCommunicationChannel, PartyFunctionTypeValues } from '@/db/schema';
+import type { MessagingApp, PartyCommunication, PartyCommunicationChannel } from '@/db/schema';
 
 export interface PartyCommunicationAppDto {
   app: MessagingApp;
   handle: string | null;
 }
-
-export type PartyCommunicationFunction = typeof PartyFunctionTypeValues.ORDERING;
 
 export class PartyCommunicationDto {
   id: string;
@@ -15,15 +13,16 @@ export class PartyCommunicationDto {
   isPrimary: boolean;
   isActive: boolean;
   apps: PartyCommunicationAppDto[];
-  functions: PartyCommunicationFunction[];
+  orderingPurchasingOrgCount: number;
   createdAt: string;
   updatedAt: string;
 
-  // Maps a PartyCommunication entity (with its optional messaging apps and functions) to a PartyCommunicationDto
+  // Maps a PartyCommunication entity (with its optional messaging apps and how many purchasing orgs order through it)
+  // to a PartyCommunicationDto
   static from(
     entity: PartyCommunication,
     apps: PartyCommunicationAppDto[] = [],
-    functions: PartyCommunicationFunction[] = [],
+    orderingPurchasingOrgCount = 0,
   ): PartyCommunicationDto {
     const dto = new PartyCommunicationDto();
     dto.id = entity.id;
@@ -33,7 +32,7 @@ export class PartyCommunicationDto {
     dto.isPrimary = entity.isPrimary;
     dto.isActive = entity.isActive;
     dto.apps = apps;
-    dto.functions = functions;
+    dto.orderingPurchasingOrgCount = orderingPurchasingOrgCount;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

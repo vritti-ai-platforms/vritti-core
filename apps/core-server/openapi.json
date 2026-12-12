@@ -33893,6 +33893,60 @@
         ]
       }
     },
+    "/commerce-api/le/purchase-orders/{id}/supplier-contact": {
+      "patch": {
+        "description": "Changes the draft order's supplier contact: the order contact (an active contact person of the supplier company, by party ID), the email and phone (the supplier company's or the order contact's) and the address (one of the supplier company's active addresses). A field left out keeps its current value, null clears it and an ID sets it. The order keeps the text of each as sent.",
+        "operationId": "LePurchaseOrdersGatewayController_setSupplierContact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPurchaseOrderSupplierContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Supplier contact set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not a draft, or a contact, email, phone or address is not one of the supplier's active ones."
+          },
+          "404": {
+            "description": "Purchase order not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a draft purchase order's supplier contact",
+        "tags": [
+          "Commerce - Purchase Orders"
+        ]
+      }
+    },
     "/commerce-api/le/purchase-orders/{id}/send": {
       "post": {
         "description": "Sends a draft with priced lines, after checking every line is set up for the supplier where the site's rules require it. When the supplier's enrollment at the site asks for approval (no threshold, another currency than the legal entity's, or a total at or above the threshold) the order waits for approval instead. An approved order is sent as it was approved.",
@@ -34181,7 +34235,7 @@
     },
     "/commerce-api/le/purchase-orders/{id}/send-email": {
       "post": {
-        "description": "Emails the order with its PDF to the given address or the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
+        "description": "Emails the order with its PDF to the given address, else the order's own email, else the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
         "operationId": "LePurchaseOrdersGatewayController_sendEmail",
         "parameters": [
           {
@@ -41186,102 +41240,6 @@
           }
         ],
         "summary": "Enroll a supplier in a legal entity",
-        "tags": [
-          "Commerce - Org Suppliers"
-        ]
-      }
-    },
-    "/commerce-api/org/suppliers/{id}/order-contacts": {
-      "post": {
-        "description": "Gives one of the supplier company's existing contacts the Ordering function. The contact itself is linked on the company; this only adds the function. The first order contact becomes the primary one.",
-        "operationId": "OrgSuppliersGatewayController_addOrderContact",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddSupplierOrderContactDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The supplier was not found, or the person is not an active contact of its company."
-          },
-          "409": {
-            "description": "The contact already handles ordering."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add an order contact to a supplier",
-        "tags": [
-          "Commerce - Org Suppliers"
-        ]
-      },
-      "get": {
-        "description": "The supplier company's active contacts who handle ordering, the primary one first.",
-        "operationId": "OrgSuppliersGatewayController_findOrderContacts",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Supplier ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CompanyContactResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Supplier not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a supplier's order contacts",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -51935,13 +51893,90 @@
     },
     "/commerce-api/select-api/party-communications": {
       "get": {
+        "description": "Returns a party's active email or phone options (value id, label value). The ordering mode lists the ones an order to a supplier may go to: the supplier company's and, with personId, the chosen contact person's, groupable by partyId under each party's name.",
         "operationId": "SelectApiController_selectPartyCommunications",
+        "parameters": [
+          {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartyCommunicationSelectQueryDto, ordering → OrderingPartyCommunicationSelectQueryDto.",
+            "schema": {
+              "enum": [
+                "plain",
+                "ordering"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term to filter by name",
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of results",
+            "schema": {}
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to skip",
+            "schema": {}
+          },
+          {
+            "name": "values",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to fetch specific options",
+            "schema": {}
+          },
+          {
+            "name": "excludeIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to exclude",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Party communication select options retrieved successfully."
+          },
+          "400": {
+            "description": "Unknown mode, a missing partyId or channel, or a field key not allowed."
+          },
+          "401": {
+            "description": "Unauthorized."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get party communication select options",
+        "tags": [
+          "Commerce - Select"
+        ]
+      }
+    },
+    "/commerce-api/select-api/party-addresses": {
+      "get": {
+        "description": "Returns a party's active address options (value id, label address): each address on one line as line 1, line 2, city, region postal code, country code.",
+        "operationId": "SelectApiController_selectPartyAddresses",
         "parameters": [
           {
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Search term to filter by label",
+            "description": "Search term to filter by name",
             "schema": {
               "example": "united",
               "type": "string"
@@ -51983,7 +52018,7 @@
             "name": "values",
             "required": false,
             "in": "query",
-            "description": "Comma-separated values to fetch specific options",
+            "description": "Comma-separated IDs to fetch specific options",
             "schema": {
               "example": "1,2,3",
               "type": "string"
@@ -51993,7 +52028,7 @@
             "name": "excludeIds",
             "required": false,
             "in": "query",
-            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "description": "Comma-separated IDs to exclude",
             "schema": {
               "example": "5,10",
               "type": "string"
@@ -52077,40 +52112,21 @@
             "name": "partyId",
             "required": true,
             "in": "query",
-            "description": "The party whose records to fetch options for",
+            "description": "The party whose active addresses to list",
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "channel",
-            "required": true,
-            "in": "query",
-            "description": "Channel of the communications to list",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "EMAIL",
-                "PHONE"
-              ]
-            }
-          },
-          {
-            "name": "function",
-            "required": false,
-            "in": "query",
-            "description": "Only communications holding this function",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ORDERING"
-              ]
             }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Party address select options retrieved successfully."
+          },
+          "400": {
+            "description": "A missing partyId, or a field key not allowed."
+          },
+          "401": {
+            "description": "Unauthorized."
           }
         },
         "security": [
@@ -52118,6 +52134,7 @@
             "bearer": []
           }
         ],
+        "summary": "Get party address select options",
         "tags": [
           "Commerce - Select"
         ]
@@ -56479,6 +56496,60 @@
         ]
       }
     },
+    "/commerce-api/po/purchase-orders/{id}/supplier-contact": {
+      "patch": {
+        "description": "Changes the draft order's supplier contact: the order contact (an active contact person of the supplier company, by party ID), the email and phone (the supplier company's or the order contact's) and the address (one of the supplier company's active addresses). A field left out keeps its current value, null clears it and an ID sets it. The order keeps the text of each as sent.",
+        "operationId": "PoPurchaseOrdersGatewayController_setSupplierContact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPurchaseOrderSupplierContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Supplier contact set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not a draft, or a contact, email, phone or address is not one of the supplier's active ones."
+          },
+          "404": {
+            "description": "Purchase order not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a draft purchase order's supplier contact",
+        "tags": [
+          "Commerce - Purchasing Org Purchase Orders"
+        ]
+      }
+    },
     "/commerce-api/po/purchase-orders/{id}": {
       "get": {
         "description": "Returns the purchase order header with its purchasing organization and group, whether a goods receipt of it is posted, its approval history with names, its approval threshold in the supplier's purchasing-organization currency, and whether the user may approve or reject it.",
@@ -57461,7 +57532,7 @@
     },
     "/commerce-api/po/purchase-orders/{id}/send-email": {
       "post": {
-        "description": "Emails the order with its PDF to the given address or the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
+        "description": "Emails the order with its PDF to the given address, else the order's own email, else the supplier's. A draft or approved order is sent first; a draft that needs approval is not emailed until it is approved and sent.",
         "operationId": "PoPurchaseOrdersGatewayController_sendEmail",
         "parameters": [
           {
@@ -70588,6 +70659,11 @@
             "type": "object",
             "description": "Supplier-specific item code"
           },
+          "supplierItemName": {
+            "type": "object",
+            "description": "What the supplier calls the item; purchase orders print it instead of the item's name",
+            "maxLength": 255
+          },
           "uomId": {
             "type": "string",
             "description": "UOM ID for pricing"
@@ -70634,6 +70710,11 @@
           "supplierItemCode": {
             "type": "object",
             "description": "Supplier-specific item code",
+            "nullable": true
+          },
+          "supplierItemName": {
+            "type": "object",
+            "description": "What the supplier calls the item",
             "nullable": true
           },
           "uomId": {
@@ -73397,13 +73478,30 @@
             "type": "string",
             "description": "Name of the inventory item"
           },
+          "uomId": {
+            "type": "string",
+            "description": "The unit the supplier item is sold in"
+          },
           "uomSymbol": {
             "type": "string",
             "description": "Symbol of the unit the supplier item is sold in"
           },
+          "displayUomId": {
+            "type": "string",
+            "description": "The item's display unit"
+          },
+          "displayUomSymbol": {
+            "type": "string",
+            "description": "Symbol of the item's display unit"
+          },
           "supplierItemCode": {
             "type": "string",
             "description": "The supplier's code for the item",
+            "nullable": true
+          },
+          "supplierItemName": {
+            "type": "string",
+            "description": "What the supplier calls the item",
             "nullable": true
           },
           "siteId": {
@@ -73412,6 +73510,16 @@
           },
           "unitPrice": {
             "description": "Price in force today in the purchasing organization at the site: the site's own, else the one for all its sites",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "displayUnitPrice": {
+            "description": "The price in force per the item's display unit; the same as unitPrice when the supplier sells in that unit, null without a price or a conversion",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -73504,7 +73612,10 @@
           "supplierCode",
           "inventoryItemId",
           "inventoryItemName",
+          "uomId",
           "uomSymbol",
+          "displayUomId",
+          "displayUomSymbol",
           "siteId",
           "leadTimeScope",
           "leadTimeScopeName",
@@ -76735,6 +76846,30 @@
             "type": "string",
             "description": "Supplier name"
           },
+          "supplierPartyId": {
+            "type": "string",
+            "description": "The supplier's party ID, whose contacts, emails, phones and addresses the supplier contact is picked from"
+          },
+          "orderContactName": {
+            "type": "string",
+            "description": "Name of the supplier's order contact, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderEmail": {
+            "type": "string",
+            "description": "Supplier email the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderPhone": {
+            "type": "string",
+            "description": "Supplier phone for the order, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderAddress": {
+            "type": "string",
+            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
           "poNumber": {
             "type": "string",
             "description": "PO number",
@@ -76941,6 +77076,11 @@
           "isCallersGroup",
           "supplierId",
           "supplierName",
+          "supplierPartyId",
+          "orderContactName",
+          "orderEmail",
+          "orderPhone",
+          "orderAddress",
           "poNumber",
           "status",
           "receiptStatus",
@@ -77001,6 +77141,30 @@
           "supplierName": {
             "type": "string",
             "description": "Supplier name"
+          },
+          "supplierPartyId": {
+            "type": "string",
+            "description": "The supplier's party ID, whose contacts, emails, phones and addresses the supplier contact is picked from"
+          },
+          "orderContactName": {
+            "type": "string",
+            "description": "Name of the supplier's order contact, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderEmail": {
+            "type": "string",
+            "description": "Supplier email the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderPhone": {
+            "type": "string",
+            "description": "Supplier phone for the order, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderAddress": {
+            "type": "string",
+            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
           },
           "poNumber": {
             "type": "string",
@@ -77173,6 +77337,11 @@
           "isCallersGroup",
           "supplierId",
           "supplierName",
+          "supplierPartyId",
+          "orderContactName",
+          "orderEmail",
+          "orderPhone",
+          "orderAddress",
           "poNumber",
           "status",
           "receiptStatus",
@@ -77345,6 +77514,16 @@
           "inventoryItemName": {
             "type": "string",
             "description": "Inventory item name"
+          },
+          "supplierItemCode": {
+            "type": "object",
+            "description": "The supplier's code for the item when it was ordered",
+            "nullable": true
+          },
+          "supplierItemName": {
+            "type": "object",
+            "description": "The supplier's name for the item when it was ordered; the order prints it instead of the item name",
+            "nullable": true
           },
           "expectedDeliveryDate": {
             "type": "string",
@@ -77537,6 +77716,8 @@
           "purchaseOrderId",
           "inventoryItemId",
           "inventoryItemName",
+          "supplierItemCode",
+          "supplierItemName",
           "expectedDeliveryDate",
           "inboundDeliveryNumbers",
           "inboundDeliveryIds",
@@ -81109,6 +81290,31 @@
           "rate"
         ]
       },
+      "SetPurchaseOrderSupplierContactDto": {
+        "type": "object",
+        "properties": {
+          "orderPersonId": {
+            "type": "string",
+            "description": "Order contact: the person's party ID, an active contact of the supplier company; null clears it, left out keeps it",
+            "nullable": true
+          },
+          "orderEmailCommunicationId": {
+            "type": "string",
+            "description": "Email communication the order goes to, of the supplier company or the order contact; null clears it, left out keeps it",
+            "nullable": true
+          },
+          "orderPhoneCommunicationId": {
+            "type": "string",
+            "description": "Phone communication for the order, of the supplier company or the order contact; null clears it, left out keeps it",
+            "nullable": true
+          },
+          "orderAddressId": {
+            "type": "string",
+            "description": "Address the order goes to, one of the supplier company's active addresses; null clears it, left out keeps it",
+            "nullable": true
+          }
+        }
+      },
       "RejectPurchaseOrderDto": {
         "type": "object",
         "properties": {
@@ -81128,7 +81334,7 @@
         "properties": {
           "email": {
             "type": "object",
-            "description": "Override recipient email; defaults to supplier email"
+            "description": "Override recipient email; defaults to the order email, else the supplier's"
           }
         }
       },
@@ -81168,6 +81374,30 @@
           "supplierName": {
             "type": "string",
             "description": "Supplier name"
+          },
+          "supplierPartyId": {
+            "type": "string",
+            "description": "The supplier's party ID, whose contacts, emails, phones and addresses the supplier contact is picked from"
+          },
+          "orderContactName": {
+            "type": "string",
+            "description": "Name of the supplier's order contact, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderEmail": {
+            "type": "string",
+            "description": "Supplier email the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderPhone": {
+            "type": "string",
+            "description": "Supplier phone for the order, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderAddress": {
+            "type": "string",
+            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
           },
           "poNumber": {
             "type": "string",
@@ -81383,6 +81613,11 @@
           "isCallersGroup",
           "supplierId",
           "supplierName",
+          "supplierPartyId",
+          "orderContactName",
+          "orderEmail",
+          "orderPhone",
+          "orderAddress",
           "poNumber",
           "status",
           "receiptStatus",
@@ -81445,6 +81680,30 @@
           "supplierName": {
             "type": "string",
             "description": "Supplier name"
+          },
+          "supplierPartyId": {
+            "type": "string",
+            "description": "The supplier's party ID, whose contacts, emails, phones and addresses the supplier contact is picked from"
+          },
+          "orderContactName": {
+            "type": "string",
+            "description": "Name of the supplier's order contact, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderEmail": {
+            "type": "string",
+            "description": "Supplier email the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderPhone": {
+            "type": "string",
+            "description": "Supplier phone for the order, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
+          },
+          "orderAddress": {
+            "type": "string",
+            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true
           },
           "poNumber": {
             "type": "string",
@@ -81625,6 +81884,11 @@
           "isCallersGroup",
           "supplierId",
           "supplierName",
+          "supplierPartyId",
+          "orderContactName",
+          "orderEmail",
+          "orderPhone",
+          "orderAddress",
           "poNumber",
           "status",
           "receiptStatus",
@@ -82694,9 +82958,9 @@
               }
             ]
           },
-          "orderRelationshipId": {
+          "orderPersonId": {
             "type": "string",
-            "description": "Order contact relationship",
+            "description": "Order contact: the person's party ID, a contact of the supplier company",
             "nullable": true
           },
           "orderContactLabel": {
@@ -82711,23 +82975,34 @@
           },
           "orderEmailCommunicationId": {
             "type": "string",
-            "description": "Ordering email communication",
+            "description": "Email communication POs go to, of the supplier company or the order contact",
             "nullable": true
           },
           "orderEmail": {
             "type": "string",
-            "description": "The ordering email address",
+            "description": "The order email address",
             "nullable": true
           },
           "orderPhoneCommunicationId": {
             "type": "string",
-            "description": "Ordering phone communication",
+            "description": "Phone communication for orders, of the supplier company or the order contact",
             "nullable": true
           },
           "orderPhone": {
             "type": "string",
-            "description": "The ordering phone number",
+            "description": "The order phone number",
             "nullable": true
+          },
+          "orderAddressId": {
+            "type": "string",
+            "description": "Address orders are sent to, one of the supplier company's addresses",
+            "nullable": true
+          },
+          "orderAddress": {
+            "type": "string",
+            "description": "The order address on one line: line 1, line 2, city, region postal code, country code",
+            "nullable": true,
+            "example": "12 MG Road, Indiranagar, Bengaluru, KA 560038, IN"
           },
           "incoterms": {
             "type": "string",
@@ -83348,13 +83623,11 @@
         "properties": {
           "function": {
             "type": "string",
-            "description": "Party function assigned to this contact or address",
+            "description": "Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address",
             "enum": [
               "REGISTERED",
               "BILLING",
               "SHIPPING",
-              "ORDERING",
-              "ORDER",
               "ACCOUNTS",
               "LOGISTICS",
               "ESCALATION"
@@ -83642,13 +83915,6 @@
             "items": {
               "$ref": "#/components/schemas/PartyCommunicationAppDto"
             }
-          },
-          "functions": {
-            "description": "Functions this value handles (ordering only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
           }
         },
         "required": [
@@ -83921,13 +84187,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PartyCommunicationAppDto"
-            }
-          },
-          "functions": {
-            "description": "Full set of functions this value handles (ordering only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
             }
           }
         }
@@ -84474,13 +84733,6 @@
             "items": {
               "$ref": "#/components/schemas/PartyCommunicationAppDto"
             }
-          },
-          "functions": {
-            "description": "Functions this value handles (ordering only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
           }
         },
         "required": [
@@ -84785,13 +85037,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PartyCommunicationAppDto"
-            }
-          },
-          "functions": {
-            "description": "Full set of functions this value handles (ordering only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
             }
           }
         }
@@ -85120,6 +85365,11 @@
             "type": "object",
             "description": "Supplier-specific item code"
           },
+          "supplierItemName": {
+            "type": "object",
+            "description": "What the supplier calls the item; purchase orders print it instead of the item's name",
+            "maxLength": 255
+          },
           "uomId": {
             "type": "string",
             "description": "UOM ID for pricing"
@@ -85228,19 +85478,24 @@
               }
             ]
           },
-          "orderRelationshipId": {
-            "type": "object",
-            "description": "Order contact (company-person relationship) of the supplier",
+          "orderPersonId": {
+            "type": "string",
+            "description": "Order contact: the person's party ID, an active contact of the supplier company; the server keeps the contact link",
             "nullable": true
           },
           "orderEmailCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING email communication POs go to",
+            "type": "string",
+            "description": "Email communication POs go to, belonging to the supplier company or to the chosen order contact",
             "nullable": true
           },
           "orderPhoneCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING phone communication",
+            "type": "string",
+            "description": "Phone communication for orders, belonging to the supplier company or to the chosen order contact",
+            "nullable": true
+          },
+          "orderAddressId": {
+            "type": "string",
+            "description": "Address orders are sent to: one of the supplier company's active addresses",
             "nullable": true
           },
           "incoterms": {
@@ -85392,18 +85647,6 @@
           "legalEntityId"
         ]
       },
-      "AddSupplierOrderContactDto": {
-        "type": "object",
-        "properties": {
-          "personId": {
-            "type": "string",
-            "description": "A person who is one of the supplier company's active contacts (PERSON party ID)"
-          }
-        },
-        "required": [
-          "personId"
-        ]
-      },
       "UpdateSupplierDto": {
         "type": "object",
         "properties": {
@@ -85425,6 +85668,11 @@
           "supplierItemCode": {
             "type": "object",
             "description": "Supplier-specific item code"
+          },
+          "supplierItemName": {
+            "type": "object",
+            "description": "What the supplier calls the item; purchase orders print it instead of the item's name",
+            "maxLength": 255
           },
           "uomId": {
             "type": "string",
@@ -85530,19 +85778,24 @@
               }
             ]
           },
-          "orderRelationshipId": {
-            "type": "object",
-            "description": "Order contact (company-person relationship) of the supplier",
+          "orderPersonId": {
+            "type": "string",
+            "description": "Order contact: the person's party ID, an active contact of the supplier company; the server keeps the contact link",
             "nullable": true
           },
           "orderEmailCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING email communication POs go to",
+            "type": "string",
+            "description": "Email communication POs go to, belonging to the supplier company or to the chosen order contact",
             "nullable": true
           },
           "orderPhoneCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING phone communication",
+            "type": "string",
+            "description": "Phone communication for orders, belonging to the supplier company or to the chosen order contact",
+            "nullable": true
+          },
+          "orderAddressId": {
+            "type": "string",
+            "description": "Address orders are sent to: one of the supplier company's active addresses",
             "nullable": true
           },
           "incoterms": {
@@ -85844,6 +86097,11 @@
           "supplierItemCode": {
             "type": "object",
             "description": "Supplier-specific item code",
+            "nullable": true
+          },
+          "supplierItemName": {
+            "type": "object",
+            "description": "What the supplier calls the item",
             "nullable": true
           },
           "uomId": {
@@ -86160,98 +86418,6 @@
           "personCount",
           "purchasingOrgCount",
           "legalEntityCount"
-        ]
-      },
-      "PartyFunctionResponseDto": {
-        "type": "object",
-        "properties": {
-          "function": {
-            "type": "string",
-            "description": "Party function assigned to this contact or address",
-            "enum": [
-              "REGISTERED",
-              "BILLING",
-              "SHIPPING",
-              "ORDERING",
-              "ORDER",
-              "ACCOUNTS",
-              "LOGISTICS",
-              "ESCALATION"
-            ]
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this record is the primary target for the function"
-          }
-        },
-        "required": [
-          "function",
-          "isPrimary"
-        ]
-      },
-      "CompanyContactResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Party relationship ID"
-          },
-          "parentPartyId": {
-            "type": "string",
-            "description": "The company (parent COMPANY party) ID"
-          },
-          "childPartyId": {
-            "type": "string",
-            "description": "The linked person (child PERSON party) ID"
-          },
-          "childName": {
-            "type": "object",
-            "description": "Display name of the linked person",
-            "nullable": true
-          },
-          "childEmail": {
-            "type": "object",
-            "description": "Primary email of the linked person",
-            "nullable": true
-          },
-          "childPhone": {
-            "type": "object",
-            "description": "Primary phone of the linked person",
-            "nullable": true
-          },
-          "jobTitle": {
-            "type": "object",
-            "description": "Job title of the person at the company",
-            "nullable": true
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the relationship is active"
-          },
-          "functions": {
-            "description": "Contact functions assigned to this person",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionResponseDto"
-            }
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
-          },
-          "updatedAt": {
-            "type": "string",
-            "description": "ISO timestamp of last update"
-          }
-        },
-        "required": [
-          "id",
-          "parentPartyId",
-          "childPartyId",
-          "isActive",
-          "functions",
-          "createdAt",
-          "updatedAt"
         ]
       },
       "CreatedPurchasingGroupResponseDto": {
@@ -90790,6 +90956,210 @@
           "companyId"
         ]
       },
+      "PartyCommunicationSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party whose records to fetch options for"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Channel of the communications to list",
+            "enum": [
+              "EMAIL",
+              "PHONE"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plain"
+            ],
+            "description": "The party's own communications"
+          }
+        },
+        "required": [
+          "partyId",
+          "channel",
+          "mode"
+        ]
+      },
+      "OrderingPartyCommunicationSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party whose records to fetch options for"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Channel of the communications to list",
+            "enum": [
+              "EMAIL",
+              "PHONE"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ordering"
+            ],
+            "description": "Communications an order to a supplier may go to: the supplier company's (partyId) and the chosen contact person's, grouped by party"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The chosen contact person (PERSON party ID) of the supplier company"
+          }
+        },
+        "required": [
+          "partyId",
+          "channel",
+          "mode"
+        ]
+      },
       "UomSelectQueryDto": {
         "type": "object",
         "properties": {
@@ -91351,19 +91721,24 @@
               }
             ]
           },
-          "orderRelationshipId": {
-            "type": "object",
-            "description": "Order contact (company-person relationship) of the supplier",
+          "orderPersonId": {
+            "type": "string",
+            "description": "Order contact: the person's party ID, an active contact of the supplier company; the server keeps the contact link",
             "nullable": true
           },
           "orderEmailCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING email communication POs go to",
+            "type": "string",
+            "description": "Email communication POs go to, belonging to the supplier company or to the chosen order contact",
             "nullable": true
           },
           "orderPhoneCommunicationId": {
-            "type": "object",
-            "description": "The supplier's ORDERING phone communication",
+            "type": "string",
+            "description": "Phone communication for orders, belonging to the supplier company or to the chosen order contact",
+            "nullable": true
+          },
+          "orderAddressId": {
+            "type": "string",
+            "description": "Address orders are sent to: one of the supplier company's active addresses",
             "nullable": true
           },
           "incoterms": {

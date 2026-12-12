@@ -6,6 +6,7 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { type useForm, useWatch } from 'react-hook-form';
+import { orderContactFields } from '@/components/suppliers/orderContactFields';
 import { usePurchaseTypeOptions } from '@/components/suppliers/usePurchaseTypeOptions';
 import {
   type BuyingTermsFormData,
@@ -14,6 +15,7 @@ import {
   INCOTERM_OPTIONS,
   type SupplierPoEnrollment,
 } from '@/schemas/supplier-po-enrollments';
+import type { SupplierPartyType } from '@/schemas/suppliers';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 import { UserSelector } from '@/selectors/user';
 
@@ -23,20 +25,33 @@ export type BuyingTermsForm =
   | ReturnType<typeof useForm<CreateSupplierPoEnrollmentFormData>>
   | ReturnType<typeof useForm<CreateOrgSupplierPoEnrollmentFormData>>;
 
+// The supplier whose people, emails, phones and addresses its orders can go to; unknown until one is picked
+export interface BuyingTermsParty {
+  partyId: string | undefined;
+  partyType?: SupplierPartyType;
+}
+
 // The buying terms' sections, shared by enrolling a supplier — from the purchasing org or the organization — and editing
 // its terms; returned as elements so they sit directly in the form
-export function useBuyingTermsSections(form: BuyingTermsForm, current?: SupplierPoEnrollment) {
+export function useBuyingTermsSections(form: BuyingTermsForm, party: BuyingTermsParty, current?: SupplierPoEnrollment) {
   const terms = form as ReturnType<typeof useForm<BuyingTermsFormData>>;
   const currencyCodes = useWatch({ control: terms.control, name: 'currencyCodes' });
   const currencyCode = useWatch({ control: terms.control, name: 'currencyCode' });
   const approvalEnabled = useWatch({ control: terms.control, name: 'approvalEnabled' });
   const incoterms = useWatch({ control: terms.control, name: 'incoterms' });
+  const orderPersonId = useWatch({ control: terms.control, name: 'orderPersonId' });
   const purchaseTypeOptions = usePurchaseTypeOptions(current?.purchaseType);
   // The default currency follows the order currencies: dropping it falls back to the first one left
   const keepDefaultInList = () => {
     const codes = terms.getValues('currencyCodes');
     if (!codes?.length || codes.includes(terms.getValues('currencyCode'))) return;
     terms.setValue('currencyCode', codes[0], { shouldValidate: true });
+  };
+
+  // The email and phone may be the last person's, so a new person starts them over
+  const clearPersonCommunications = () => {
+    terms.setValue('orderEmailCommunicationId', undefined, { shouldDirty: true });
+    terms.setValue('orderPhoneCommunicationId', undefined, { shouldDirty: true });
   };
 
   return (
@@ -81,6 +96,15 @@ export function useBuyingTermsSections(form: BuyingTermsForm, current?: Supplier
           label="Confirmation Required"
           description="The supplier confirms each order before it is delivered"
         />
+      </FormSection>
+
+      <FormSection title="Order Contact">
+        {orderContactFields({
+          partyId: party.partyId,
+          partyType: party.partyType,
+          personId: orderPersonId,
+          onPersonChange: clearPersonCommunications,
+        })}
       </FormSection>
 
       <FormSection title="Purchase Type" contentClassName="block">

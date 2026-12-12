@@ -17,12 +17,10 @@ import {
   useSupplier,
   useSupplierCounts,
 } from '@/hooks/organization/suppliers';
-import { SupplierPartyTypeValues } from '@/schemas/suppliers';
 import { EditSupplierForm } from './forms/EditSupplierForm';
 import { ItemsTab } from './tabs/items/ItemsTab';
 import { LegalEntitiesTab } from './tabs/legal-entities/LegalEntitiesTab';
 import { OverviewTab } from './tabs/OverviewTab';
-import { OrderContactTab } from './tabs/order-contact/OrderContactTab';
 import { PurchasingOrgsTab } from './tabs/purchasing-orgs/PurchasingOrgsTab';
 
 export const SupplierDetailPage = () => {
@@ -122,22 +120,18 @@ export const SupplierDetailPage = () => {
             permission: ORG_SUPPLIERS.items.view,
             content: <ItemsTab supplierId={supplier.id} />,
           },
-          ...(supplier.partyType === SupplierPartyTypeValues.COMPANY
-            ? [
-                {
-                  value: 'order-contact',
-                  label: 'Order Contact',
-                  content: <OrderContactTab supplier={supplier} />,
-                },
-              ]
-            : []),
           {
             value: 'purchasing-orgs',
             label: 'Purchasing Orgs',
             count: counts?.purchasingOrgCount,
             countLoading: countsLoading,
             permission: ORG_SUPPLIERS.view,
-            content: <PurchasingOrgsTab supplierId={supplier.id} />,
+            content: (
+              <PurchasingOrgsTab
+                supplierId={supplier.id}
+                party={{ partyId: supplier.partyId, partyType: supplier.partyType }}
+              />
+            ),
           },
           {
             value: 'legal-entities',

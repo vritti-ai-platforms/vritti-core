@@ -1,26 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, exists, getColumns, inArray, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, getColumns, inArray, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import type { SelectPageOptions, SelectQueryGroup, SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   CONTACTABLE_CHANNELS,
   type MessagingApp,
   type PartyCommunication,
   type PartyCommunicationChannel,
-  type PartyFunctionType,
   PartyTypeValues,
   parties,
   partyCommunicationApps,
   partyCommunications,
-  partyFunctions,
   supplierPoEnrollments,
 } from '@/db/schema';
-import type { PartyCommunicationAppDto, PartyCommunicationFunction } from '../dto/entity/party-communication.dto';
+import type { PartyCommunicationAppDto } from '../dto/entity/party-communication.dto';
 
 export type PartyCommunicationRow = PartyCommunication & {
   apps: PartyCommunicationAppDto[];
-  functions: PartyCommunicationFunction[];
+  orderingPurchasingOrgCount: number;
 };
 
 // Restricts a read to channels that are an actual way to reach someone
@@ -33,10 +31,18 @@ const appsSubquery = sql<PartyCommunicationAppDto[]>`COALESCE((${new QueryBuilde
   .from(partyCommunicationApps)
   .where(eq(partyCommunicationApps.communicationId, partyCommunications.id))}), '[]'::json)`;
 
-const functionsSubquery = sql<PartyCommunicationFunction[]>`COALESCE((${new QueryBuilder()
-  .select({ functions: sql`json_agg(${partyFunctions.function})` })
-  .from(partyFunctions)
-  .where(eq(partyFunctions.partyCommunicationId, partyCommunications.id))}), '[]'::json)`;
+// The purchasing orgs' supplier terms that order through the communication, as their order email or phone
+function picksCommunication(communicationId: SQL | typeof partyCommunications.id | string): SQL {
+  return or(
+    eq(supplierPoEnrollments.orderEmailCommunicationId, communicationId),
+    eq(supplierPoEnrollments.orderPhoneCommunicationId, communicationId),
+  ) as SQL;
+}
+
+const orderingPurchasingOrgCount = sql<number>`(${new QueryBuilder()
+  .select({ count: sql<number>`count(*)::int` })
+  .from(supplierPoEnrollments)
+  .where(picksCommunication(partyCommunications.id))})`;
 
 @Injectable()
 export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<typeof partyCommunications> {
@@ -44,8 +50,8 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
     super(database, partyCommunications);
   }
 
-  // Returns paginated contactable communications with their messaging apps and functions, filtered by an
-  // already-built where clause
+  // Returns paginated contactable communications with their messaging apps and how many purchasing orgs order through
+  // each, filtered by an already-built where clause
   findForTable(options: {
     where?: SQL;
     orderBy: SQL[];
@@ -54,7 +60,7 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
   }): Promise<{ result: PartyCommunicationRow[]; count: number }> {
     const { where, ...page } = options;
     return this.findAllAndCount<PartyCommunicationRow>({
-      select: { ...getColumns(partyCommunications), apps: appsSubquery, functions: functionsSubquery },
+      select: { ...getColumns(partyCommunications), apps: appsSubquery, orderingPurchasingOrgCount },
       where: and(where, contactableOnly()),
       ...page,
     });
@@ -151,52 +157,56 @@ export class PartyCommunicationsDomainRepository extends PrimaryBaseRepository<t
     await this.db.update(partyCommunications).set({ isPrimary: false }).where(where);
   }
 
-  // Returns a party's active communications on one channel as select options, optionally only holders of a function
+  // Returns a party's active communications on one channel as select options
   findOptionsForSelect(
+    page: SelectPageOptions,
     partyId: string,
     channel: PartyCommunicationChannel,
-    query: SelectOptionsQueryDto,
-    functionCode?: PartyFunctionType,
   ): Promise<SelectQueryResult> {
-    const conditions: SQL[] = [];
-    if (functionCode) {
-      conditions.push(
-        exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(partyFunctions)
-            .where(
-              and(
-                eq(partyFunctions.partyCommunicationId, partyCommunications.id),
-                eq(partyFunctions.function, functionCode),
-              ),
-            ),
-        ),
-      );
-    }
     return this.findForSelect({
-      ...selectPageOptions(query),
+      ...page,
       value: { default: 'id', allowed: { id: partyCommunications.id } },
       label: { default: 'value', allowed: { value: partyCommunications.value } },
       searchKeys: ['value'],
       orderBy: { default: 'value', allowed: { value: partyCommunications.value } },
       where: { partyId, channel, isActive: true },
-      conditions,
     });
   }
 
-  // Returns true when a supplier's purchasing org terms use the communication as their order email or order phone
-  async isUsedBySupplierTerms(id: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ one: sql<number>`1` })
-      .from(supplierPoEnrollments)
-      .where(
-        or(
-          eq(supplierPoEnrollments.orderEmailCommunicationId, id),
-          eq(supplierPoEnrollments.orderPhoneCommunicationId, id),
+  // Returns the active communications on one channel owned by any of the given parties, grouped by owner in the order
+  // the groups are given
+  findOrderingOptionsForSelect(
+    page: SelectPageOptions,
+    channel: PartyCommunicationChannel,
+    owners: SelectQueryGroup[],
+  ): Promise<SelectQueryResult> {
+    return this.findForSelect({
+      ...page,
+      value: { default: 'id', allowed: { id: partyCommunications.id } },
+      label: { default: 'value', allowed: { value: partyCommunications.value } },
+      groupId: { default: null, allowed: { partyId: { value: partyCommunications.partyId, groups: owners } } },
+      searchKeys: ['value'],
+      orderBy: { default: 'value', allowed: { value: partyCommunications.value } },
+      where: { channel, isActive: true },
+      conditions: [
+        inArray(
+          partyCommunications.partyId,
+          owners.map((owner) => String(owner.id)),
         ),
-      )
-      .limit(1);
-    return Boolean(row);
+      ],
+    });
+  }
+
+  // Returns the display names of the given parties
+  findPartyNames(partyIds: string[]): Promise<{ id: string; name: string }[]> {
+    return this.db
+      .select({ id: parties.id, name: parties.displayName })
+      .from(parties)
+      .where(inArray(parties.id, partyIds));
+  }
+
+  // Counts the purchasing orgs whose supplier terms order through the communication as their order email or phone
+  async countOrderingPurchasingOrgs(id: string): Promise<number> {
+    return this.db.$count(supplierPoEnrollments, picksCommunication(id));
   }
 }

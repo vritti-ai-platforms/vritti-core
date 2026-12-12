@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."suppliers" ADD CONSTRAINT "suppliers_code_chk" CHECK ("code" ~ '^[a-z0-9][a-z0-9-]*$');

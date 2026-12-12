@@ -28,9 +28,29 @@ import {
   SupplierPoEnrollmentsDomainRepository,
 } from '../repositories/supplier-po-enrollments.repository';
 
+export type SupplierPoEnrollmentOrdering = Pick<
+  NewSupplierPoEnrollment,
+  | 'supplierPartyId'
+  | 'orderAddressId'
+  | 'orderRelationshipId'
+  | 'orderPersonPartyId'
+  | 'orderEmailCommunicationId'
+  | 'orderEmailPartyId'
+  | 'orderPhoneCommunicationId'
+  | 'orderPhonePartyId'
+>;
+
 type TermValues = Omit<
   NewSupplierPoEnrollment,
-  'id' | 'organizationId' | 'purchasingOrganizationId' | 'supplierId' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'organizationId'
+  | 'purchasingOrganizationId'
+  | 'supplierId'
+  | 'orderEmailChannel'
+  | 'orderPhoneChannel'
+  | 'createdAt'
+  | 'updatedAt'
+  | keyof SupplierPoEnrollmentOrdering
 >;
 
 @Injectable()
@@ -77,10 +97,12 @@ export class SupplierPoEnrollmentsDomainService {
 
   constructor(private readonly repository: SupplierPoEnrollmentsDomainRepository) {}
 
-  // Enrolls a supplier with its buying terms, amounts in the record's currency, to the workspace's purchasing org — or,
-  // from the organization workspace, to the purchasing org it names
+  // Enrolls a supplier with its buying terms, amounts in the record's currency, and the ordering picks the caller checked
+  // against the supplier's pool, to the workspace's purchasing org — or, from the organization workspace, to the
+  // purchasing org it names
   async create(
     dto: CreateSupplierPoEnrollmentDto,
+    ordering: SupplierPoEnrollmentOrdering,
     purchasingOrganizationId?: string,
   ): Promise<CreateResponseDto<{ id: string }>> {
     const { supplierId, purchasingBlocked, isActive, ...fields } = dto;
@@ -101,6 +123,7 @@ export class SupplierPoEnrollmentsDomainService {
       supplierId,
       ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
       ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
+      ...ordering,
       purchasingBlocked: purchasingBlocked ?? false,
       isActive: isActive ?? true,
     });
@@ -114,15 +137,23 @@ export class SupplierPoEnrollmentsDomainService {
     };
   }
 
-  // Replaces a supplier's buying terms in the workspace's purchasing org — or, from the organization workspace, in the one
-  // it names; a purchase type no longer available stays only while it is unchanged
-  async update(dto: UpdateSupplierPoEnrollmentDto, purchasingOrganizationId?: string): Promise<SuccessResponseDto> {
+  // Replaces a supplier's buying terms and ordering picks (checked by the caller) in the workspace's purchasing org — or,
+  // from the organization workspace, in the one it names; a purchase type no longer available stays only while it is
+  // unchanged
+  async update(
+    dto: UpdateSupplierPoEnrollmentDto,
+    ordering: SupplierPoEnrollmentOrdering,
+    purchasingOrganizationId?: string,
+  ): Promise<SuccessResponseDto> {
     const { supplierId, ...fields } = dto;
     const record = await this.findRecordOrThrow(supplierId, purchasingOrganizationId);
     if (fields.purchaseType !== record.purchaseType) {
       SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
     }
-    await this.repository.update(record.id, SupplierPoEnrollmentsDomainService.toTermValues(fields));
+    await this.repository.update(record.id, {
+      ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
+      ...ordering,
+    });
     this.logger.log(`Updated the terms of supplier ${supplierId} in purchasing org ${record.purchasingOrganizationId}`);
     return { success: true, message: `Buying terms of supplier "${record.supplierCode}" updated.` };
   }
@@ -296,9 +327,6 @@ export class SupplierPoEnrollmentsDomainService {
       estimatedPriceTolerancePct: fields.estimatedPriceTolerancePct ?? null,
       qtyTolerancePct: fields.qtyTolerancePct,
       amountTolerance: minor(fields.amountTolerance, 'amountTolerance'),
-      orderRelationshipId: fields.orderRelationshipId ?? null,
-      orderEmailCommunicationId: fields.orderEmailCommunicationId ?? null,
-      orderPhoneCommunicationId: fields.orderPhoneCommunicationId ?? null,
       incoterms: fields.incoterms?.toUpperCase() ?? null,
       incotermsPlace: fields.incotermsPlace ?? null,
       minOrderValue: fields.minOrderValue ? minor(fields.minOrderValue, 'minOrderValue') : null,

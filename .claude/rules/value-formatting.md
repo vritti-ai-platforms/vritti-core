@@ -68,6 +68,10 @@ const columns: ColumnDef<Row>[] = [
 
 `NumberCell` and `CurrencyCell` auto-render in monospace. `StringCell` opt-in via `mono` prop.
 
+`StringCell` wraps long text and stops at two lines with an ellipsis (`line-clamp-2 break-words`, quantum-ui ≥ the
+release after 0.8.4) — don't add your own wrap/clamp classes. One line: `className="line-clamp-1"` (never `truncate`,
+which doesn't replace the clamp). Inside a sentence (`Batch <StringCell … />`): `className="inline"`.
+
 Don't migrate plain text passthrough — `cell: ({ row }) => row.original.name` is fine. Only
 reach for `<StringCell>` when you need `mono` styling.
 

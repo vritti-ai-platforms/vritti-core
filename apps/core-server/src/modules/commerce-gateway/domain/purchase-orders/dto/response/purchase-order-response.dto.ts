@@ -61,6 +61,44 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
 
+  @ApiProperty({
+    description:
+      "The supplier's party ID, whose contacts, emails, phones and addresses the supplier contact is picked from",
+  })
+  supplierPartyId: string;
+
+  @ApiProperty({
+    description:
+      "Name of the supplier's order contact, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+    type: String,
+    nullable: true,
+  })
+  orderContactName: string | null;
+
+  @ApiProperty({
+    description:
+      "Supplier email the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+    type: String,
+    nullable: true,
+  })
+  orderEmail: string | null;
+
+  @ApiProperty({
+    description:
+      "Supplier phone for the order, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+    type: String,
+    nullable: true,
+  })
+  orderPhone: string | null;
+
+  @ApiProperty({
+    description:
+      "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+    type: String,
+    nullable: true,
+  })
+  orderAddress: string | null;
+
   @ApiProperty({ description: 'PO number', example: 'PO-202611-0001' })
   poNumber: string;
 

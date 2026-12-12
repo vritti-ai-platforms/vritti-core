@@ -14,6 +14,15 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
 
+  @ApiProperty({ description: "The supplier's code for the item when it was ordered", nullable: true })
+  supplierItemCode: string | null;
+
+  @ApiProperty({
+    description: "The supplier's name for the item when it was ordered; the order prints it instead of the item name",
+    nullable: true,
+  })
+  supplierItemName: string | null;
+
   @ApiProperty({
     description: "The line's own expected delivery date (YYYY-MM-DD); always editable, deliveries keep their own",
   })

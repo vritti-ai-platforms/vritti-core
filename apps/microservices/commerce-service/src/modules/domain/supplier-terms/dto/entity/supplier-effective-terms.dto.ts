@@ -1,5 +1,8 @@
-import type { PurchaseType, SupplierPoEnrollment } from '@/db/schema';
-import type { SupplierTermsContextRecord } from '../../repositories/supplier-terms.repository';
+import type { PurchaseType } from '@/db/schema';
+import type {
+  SupplierPurchasingOrgTerms,
+  SupplierTermsContextRecord,
+} from '../../repositories/supplier-terms.repository';
 
 export class SupplierEffectiveTermsDto {
   supplierId: string;
@@ -27,9 +30,14 @@ export class SupplierEffectiveTermsDto {
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: bigint;
-  orderRelationshipId: string | null;
+  orderPersonId: string | null;
+  orderContactName: string | null;
   orderEmailCommunicationId: string | null;
+  orderEmail: string | null;
   orderPhoneCommunicationId: string | null;
+  orderPhone: string | null;
+  orderAddressId: string | null;
+  orderAddress: string | null;
   partyTaxRegistrationId: string | null;
   preferredBankAccountId: string | null;
   incoterms: string | null;
@@ -37,9 +45,13 @@ export class SupplierEffectiveTermsDto {
   minOrderValue: bigint | null;
   confirmationRequired: boolean;
 
-  // The supplier's terms in force at a site: its purchasing org record's buying terms, its legal entity record's money
-  // data, and the site's own quarantine location and the supplier's registration it bills from
-  static from(context: SupplierTermsContextRecord, purchasingOrg: SupplierPoEnrollment): SupplierEffectiveTermsDto {
+  // The supplier's terms in force at a site: its purchasing org record's buying terms and whom and where it orders
+  // through, its legal entity record's money data, and the site's own quarantine location and the supplier's
+  // registration it bills from
+  static from(
+    context: SupplierTermsContextRecord,
+    purchasingOrg: SupplierPurchasingOrgTerms,
+  ): SupplierEffectiveTermsDto {
     const dto = new SupplierEffectiveTermsDto();
     dto.supplierId = context.supplierId;
     dto.siteId = context.siteId;
@@ -66,9 +78,14 @@ export class SupplierEffectiveTermsDto {
     dto.estimatedPriceTolerancePct = purchasingOrg.estimatedPriceTolerancePct;
     dto.qtyTolerancePct = purchasingOrg.qtyTolerancePct;
     dto.amountTolerance = purchasingOrg.amountTolerance;
-    dto.orderRelationshipId = purchasingOrg.orderRelationshipId;
+    dto.orderPersonId = purchasingOrg.orderPersonPartyId;
+    dto.orderContactName = purchasingOrg.orderContactName;
     dto.orderEmailCommunicationId = purchasingOrg.orderEmailCommunicationId;
+    dto.orderEmail = purchasingOrg.orderEmail;
     dto.orderPhoneCommunicationId = purchasingOrg.orderPhoneCommunicationId;
+    dto.orderPhone = purchasingOrg.orderPhone;
+    dto.orderAddressId = purchasingOrg.orderAddressId;
+    dto.orderAddress = purchasingOrg.orderAddress;
     dto.partyTaxRegistrationId = context.partyTaxRegistrationId;
     dto.preferredBankAccountId = context.legalEntityBankAccountId;
     dto.incoterms = purchasingOrg.incoterms;

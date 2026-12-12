@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { type FilterCondition, FilterOperators } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import Decimal from '@vritti/api-sdk/decimal';
 import type { SourcingRulesDomainRepository } from '../repositories/sourcing-rules.repository';
 import type { SupplierItemsDomainRepository } from '../repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from './supplier-items.service';
@@ -190,11 +191,48 @@ describe('SupplierItemsDomainService purchasing data', () => {
       { supplierId: 'sup-1' },
       { siteId, purchasingOrgId: 'po-1' },
       tableState([equals('site', siteId)]),
+      () => Promise.resolve(() => undefined),
     );
     expect(repository.findPurchasingDataForTable).toHaveBeenLastCalledWith(
       { supplierId: 'sup-1' },
       { siteId, purchasingOrgId: 'po-1' },
       expect.anything(),
     );
+  });
+
+  it('prices each row per its display unit too, through the units resolved for it', async () => {
+    const { service, repository } = rulesSetup();
+    const row = {
+      inventoryItemId: 'item-1',
+      uomId: 'can',
+      displayUomId: 'ltr',
+      unitPrice: 312500n,
+      currencyCode: 'INR',
+    };
+    repository.findPurchasingDataForTable.mockResolvedValueOnce({
+      result: [row, { ...row, uomId: 'ltr', unitPrice: 62000n }, { ...row, uomId: 'box' }],
+      count: 3,
+    });
+    const litresPer: Record<string, Decimal> = { can: new Decimal(5), ltr: new Decimal(1) };
+    const resolveUnitFactors = jest.fn().mockResolvedValue((_itemId: string, uomId: string) => litresPer[uomId]);
+
+    const { result } = await service.findPurchasingDataForTable(
+      { supplierId: 'sup-1' },
+      { siteId, purchasingOrgId: 'po-1' },
+      tableState([equals('site', siteId)]),
+      resolveUnitFactors,
+    );
+
+    expect(resolveUnitFactors).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        { inventoryItemId: 'item-1', uomId: 'can' },
+        { inventoryItemId: 'item-1', uomId: 'ltr' },
+      ]),
+    );
+    expect(result.map((dto) => dto.displayUnitPrice)).toEqual([
+      { currency: 'INR', value: '625.00' },
+      { currency: 'INR', value: '620.00' },
+      null,
+    ]);
   });
 });

@@ -7,6 +7,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import { PartyFunctionTypeValues, partyAddresses } from '@/db/schema';
 import { assertAddressComplete } from '../address-rules';
 import { PartyAddressDto } from '../dto/entity/party-address.dto';
@@ -19,7 +20,6 @@ const FIRST_ADDRESS_FUNCTIONS: PartyFunctionAssignmentInput[] = [
   { function: PartyFunctionTypeValues.REGISTERED, isPrimary: true },
   { function: PartyFunctionTypeValues.BILLING, isPrimary: true },
   { function: PartyFunctionTypeValues.SHIPPING, isPrimary: true },
-  { function: PartyFunctionTypeValues.ORDERING, isPrimary: true },
 ];
 
 @Injectable()
@@ -138,6 +138,11 @@ export class PartyAddressesDomainService {
       limit: 100,
     });
     return result.map(PartyAddressDto.from);
+  }
+
+  // Returns a party's active addresses as select options, each on one line
+  findForSelect(query: SelectOptionsQueryDto, partyId: string): Promise<SelectQueryResult> {
+    return this.repository.findOptionsForSelect(partyId, query);
   }
 
   // Removes an address by ID

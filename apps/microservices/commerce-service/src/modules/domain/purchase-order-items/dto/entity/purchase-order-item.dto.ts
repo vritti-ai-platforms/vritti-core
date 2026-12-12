@@ -8,6 +8,9 @@ export class PurchaseOrderItemDto {
   purchaseOrderId: string;
   inventoryItemId: string;
   inventoryItemName: string;
+  // The supplier's code and name for the item when it was ordered
+  supplierItemCode: string | null;
+  supplierItemName: string | null;
   expectedDeliveryDate: string;
   inboundDeliveryNumbers: string[];
   inboundDeliveryIds: string[];
@@ -59,6 +62,8 @@ export class PurchaseOrderItemDto {
     dto.purchaseOrderId = row.purchaseOrderId;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName ?? '';
+    dto.supplierItemCode = row.supplierItemCode;
+    dto.supplierItemName = row.supplierItemName;
     dto.expectedDeliveryDate = row.expectedDeliveryDate;
     dto.inboundDeliveryNumbers = row.inboundDeliveryNumbers;
     dto.inboundDeliveryIds = row.inboundDeliveryIds;

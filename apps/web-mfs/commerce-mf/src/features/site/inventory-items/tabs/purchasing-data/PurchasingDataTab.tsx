@@ -1,20 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
-import {
-  type ColumnDef,
-  CurrencyCell,
-  DataTable,
-  RowActions,
-  StringCell,
-  useDataTable,
-} from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Layers2, Pencil, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { ScopeBadge, ScopedValue } from '@/components/purchasing-data/PurchasingDataCells';
+import { ScopeBadge, ScopedValue, UnitPrice } from '@/components/purchasing-data/PurchasingDataCells';
 import {
   INVENTORY_ITEM_PURCHASING_DATA_KEY,
   useDeletePurchasingData,
@@ -64,81 +57,82 @@ export const PurchasingDataTab: React.FC<PurchasingDataTabProps> = ({ inventoryI
         ),
       },
       {
-        accessorKey: 'supplierItemCode',
-        header: 'Item Code',
-        size: 140,
-        cell: ({ row }) => <StringCell value={row.original.supplierItemCode} mono />,
-      },
-      {
-        accessorKey: 'uomSymbol',
-        header: 'Unit',
-        size: 90,
-        enableSorting: false,
-      },
-      {
-        accessorKey: 'unitPrice',
-        header: 'Price',
-        size: 130,
-        enableSorting: false,
-        cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
-      },
-      {
-        id: 'leadTime',
-        header: 'Lead Time',
+        id: 'supplierItem',
+        header: 'Supplier Item',
         columns: [
           {
-            accessorKey: 'leadTimeDays',
-            header: 'Days',
-            size: 110,
-            enableSorting: false,
-            cell: ({ row }) => (
-              <ScopedValue scope={row.original.leadTimeScope} isSet={row.original.leadTimeDays !== null}>
-                {row.original.leadTimeDays !== null && pluralize('day', row.original.leadTimeDays, true)}
-              </ScopedValue>
-            ),
+            accessorKey: 'supplierItemCode',
+            header: 'Code',
+            size: 140,
+            cell: ({ row }) => <StringCell value={row.original.supplierItemCode} mono />,
           },
           {
-            accessorKey: 'leadTimeScope',
-            header: 'Scope',
-            size: 180,
-            enableSorting: false,
+            accessorKey: 'supplierItemName',
+            header: 'Name',
+            size: 160,
             cell: ({ row }) => (
-              <ScopeBadge
-                scope={row.original.leadTimeScope}
-                name={row.original.leadTimeScopeName}
-                isSet={row.original.leadTimeDays !== null}
-              />
+              <StringCell value={row.original.supplierItemName} className="line-clamp-2 break-words" />
             ),
           },
         ],
       },
       {
-        id: 'minOrder',
-        header: 'Min Order',
+        id: 'price',
+        header: 'Price',
         columns: [
           {
-            accessorKey: 'minOrderQuantity',
-            header: 'Quantity',
-            size: 120,
+            accessorKey: 'unitPrice',
+            header: 'Supplier Unit',
+            size: 170,
+            enableSorting: false,
+            cell: ({ row }) => <UnitPrice price={row.original.unitPrice} uomSymbol={row.original.uomSymbol} />,
+          },
+          {
+            accessorKey: 'displayUnitPrice',
+            header: 'Display Unit',
+            size: 170,
             enableSorting: false,
             cell: ({ row }) => (
-              <ScopedValue scope={row.original.minOrderScope} isSet={row.original.minOrderQuantity !== null}>
-                {row.original.minOrderQuantity !== null &&
-                  `${fmt.number(row.original.minOrderQuantity).primary} ${row.original.uomSymbol}`}
-              </ScopedValue>
+              <UnitPrice price={row.original.displayUnitPrice} uomSymbol={row.original.displayUomSymbol} />
+            ),
+          },
+        ],
+      },
+      {
+        id: 'orderingTerms',
+        header: 'Ordering Terms',
+        columns: [
+          {
+            accessorKey: 'leadTimeDays',
+            header: 'Lead Time',
+            size: 140,
+            enableSorting: false,
+            cell: ({ row }) => (
+              <div className="flex flex-col items-center gap-1">
+                <ScopedValue scope={row.original.leadTimeScope} isSet={row.original.leadTimeDays !== null}>
+                  {row.original.leadTimeDays !== null && pluralize('day', row.original.leadTimeDays, true)}
+                </ScopedValue>
+                {row.original.leadTimeDays !== null && (
+                  <ScopeBadge scope={row.original.leadTimeScope} name={row.original.leadTimeScopeName} isSet />
+                )}
+              </div>
             ),
           },
           {
-            accessorKey: 'minOrderScope',
-            header: 'Scope',
-            size: 180,
+            accessorKey: 'minOrderQuantity',
+            header: 'Min Order',
+            size: 140,
             enableSorting: false,
             cell: ({ row }) => (
-              <ScopeBadge
-                scope={row.original.minOrderScope}
-                name={row.original.minOrderScopeName}
-                isSet={row.original.minOrderQuantity !== null}
-              />
+              <div className="flex flex-col items-center gap-1">
+                <ScopedValue scope={row.original.minOrderScope} isSet={row.original.minOrderQuantity !== null}>
+                  {row.original.minOrderQuantity !== null &&
+                    `${fmt.number(row.original.minOrderQuantity).primary} ${row.original.uomSymbol}`}
+                </ScopedValue>
+                {row.original.minOrderQuantity !== null && (
+                  <ScopeBadge scope={row.original.minOrderScope} name={row.original.minOrderScopeName} isSet />
+                )}
+              </div>
             ),
           },
         ],
@@ -190,6 +184,7 @@ export const PurchasingDataTab: React.FC<PurchasingDataTabProps> = ({ inventoryI
           { id: 'supplierName', label: 'Supplier' },
           { id: 'supplierCode', label: 'Supplier code' },
           { id: 'supplierItemCode', label: 'Item code' },
+          { id: 'supplierItemName', label: 'Item name' },
         ],
         searchAll: true,
       }}

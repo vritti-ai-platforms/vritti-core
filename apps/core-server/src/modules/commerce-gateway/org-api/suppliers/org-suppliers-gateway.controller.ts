@@ -1,4 +1,3 @@
-import type { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
 import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
@@ -13,7 +12,6 @@ import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
-import { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
@@ -51,7 +49,6 @@ import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
   ApiAddOrgSupplierItem,
-  ApiAddOrgSupplierOrderContact,
   ApiBulkSetOrgSupplierActive,
   ApiBulkSetOrgSupplierItemDefaultLeadTime,
   ApiBulkSetOrgSupplierItemMinOrder,
@@ -63,7 +60,6 @@ import {
   ApiFindOrgSupplierCounts,
   ApiFindOrgSupplierItemsTable,
   ApiFindOrgSupplierLeEnrollmentsTable,
-  ApiFindOrgSupplierOrderContacts,
   ApiFindOrgSupplierPoEnrollmentsTable,
   ApiFindOrgSuppliersTable,
   ApiSetOrgSupplierActive,
@@ -141,19 +137,6 @@ export class OrgSuppliersGatewayController {
   ): Promise<CreateResponseDto<CreatedSupplierLeEnrollmentResponseDto>> {
     this.logger.log(`POST /commerce-api/org/suppliers/${supplierId}/le-enrollments`);
     return this.service.createLegalEntity(supplierId, dto, orgId);
-  }
-
-  // Gives one of the supplier company's contacts the Ordering function
-  @Post(':id/order-contacts')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_SUPPLIERS.edit)
-  @ApiAddOrgSupplierOrderContact()
-  addOrderContact(
-    @Param('id', new ParseUUIDPipe()) supplierId: string,
-    @Body() dto: AddSupplierOrderContactDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/org/suppliers/${supplierId}/order-contacts`);
-    return this.service.addOrderContact(supplierId, dto);
   }
 
   // Updates a supplier's code or notes
@@ -406,15 +389,6 @@ export class OrgSuppliersGatewayController {
   findCounts(@Param('id', new ParseUUIDPipe()) id: string): Promise<SupplierCountsResponseDto> {
     this.logger.log(`GET /commerce-api/org/suppliers/${id}/counts`);
     return this.service.findCounts(id);
-  }
-
-  // Returns the supplier company's contacts who handle ordering
-  @Get(':id/order-contacts')
-  @RequirePermission(ORG_SUPPLIERS.view)
-  @ApiFindOrgSupplierOrderContacts()
-  findOrderContacts(@Param('id', new ParseUUIDPipe()) supplierId: string): Promise<CompanyContactResponseDto[]> {
-    this.logger.log(`GET /commerce-api/org/suppliers/${supplierId}/order-contacts`);
-    return this.service.findOrderContacts(supplierId);
   }
 
   // Deletes a supplier nothing references

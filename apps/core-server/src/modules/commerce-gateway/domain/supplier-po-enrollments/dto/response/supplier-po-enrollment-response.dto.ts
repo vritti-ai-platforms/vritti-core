@@ -88,8 +88,12 @@ export class SupplierPoEnrollmentResponseDto {
   })
   amountTolerance: CurrencyAmountDto;
 
-  @ApiPropertyOptional({ description: 'Order contact relationship', type: String, nullable: true })
-  orderRelationshipId: string | null;
+  @ApiPropertyOptional({
+    description: "Order contact: the person's party ID, a contact of the supplier company",
+    type: String,
+    nullable: true,
+  })
+  orderPersonId: string | null;
 
   @ApiPropertyOptional({ description: 'Job title of the order contact', type: String, nullable: true })
   orderContactLabel: string | null;
@@ -97,17 +101,40 @@ export class SupplierPoEnrollmentResponseDto {
   @ApiPropertyOptional({ description: 'Name of the order contact', type: String, nullable: true })
   orderContactName: string | null;
 
-  @ApiPropertyOptional({ description: 'Ordering email communication', type: String, nullable: true })
+  @ApiPropertyOptional({
+    description: 'Email communication POs go to, of the supplier company or the order contact',
+    type: String,
+    nullable: true,
+  })
   orderEmailCommunicationId: string | null;
 
-  @ApiPropertyOptional({ description: 'The ordering email address', type: String, nullable: true })
+  @ApiPropertyOptional({ description: 'The order email address', type: String, nullable: true })
   orderEmail: string | null;
 
-  @ApiPropertyOptional({ description: 'Ordering phone communication', type: String, nullable: true })
+  @ApiPropertyOptional({
+    description: 'Phone communication for orders, of the supplier company or the order contact',
+    type: String,
+    nullable: true,
+  })
   orderPhoneCommunicationId: string | null;
 
-  @ApiPropertyOptional({ description: 'The ordering phone number', type: String, nullable: true })
+  @ApiPropertyOptional({ description: 'The order phone number', type: String, nullable: true })
   orderPhone: string | null;
+
+  @ApiPropertyOptional({
+    description: "Address orders are sent to, one of the supplier company's addresses",
+    type: String,
+    nullable: true,
+  })
+  orderAddressId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'The order address on one line: line 1, line 2, city, region postal code, country code',
+    type: String,
+    nullable: true,
+    example: '12 MG Road, Indiranagar, Bengaluru, KA 560038, IN',
+  })
+  orderAddress: string | null;
 
   @ApiPropertyOptional({ description: 'Incoterms rule', type: String, nullable: true })
   incoterms: string | null;

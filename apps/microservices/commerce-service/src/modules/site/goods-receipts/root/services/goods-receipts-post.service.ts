@@ -238,6 +238,7 @@ export class GoodsReceiptsPostService {
         ? { lotNumber: lot.lotNumber, manufacturingDate: lot.manufacturingDate, expiryDate: lot.expiryDate }
         : undefined,
       serialNumbers: isSerialTracked ? serials.map((serial) => serial.serialNumber) : undefined,
+      supplierId: receipt.supplierId,
       costCurrency: leCurrencyCode,
       sourceType: CostSourceTypeValues.GOODS_RECEIPT,
       sourceId: receipt.id,

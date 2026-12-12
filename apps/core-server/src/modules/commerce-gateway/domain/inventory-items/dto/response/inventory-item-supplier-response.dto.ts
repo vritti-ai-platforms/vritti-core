@@ -8,6 +8,7 @@ export class InventoryItemSupplierResponseDto {
   @ApiProperty({ nullable: true }) supplierName: string | null;
   @ApiProperty({ nullable: true }) supplierCode: string | null;
   @ApiProperty({ nullable: true }) supplierItemCode: string | null;
+  @ApiProperty({ nullable: true }) supplierItemName: string | null;
   @ApiProperty({ type: CurrencyAmountDto, nullable: true }) unitPrice: CurrencyAmountDto | null;
   @ApiProperty() uomId: string;
   @ApiProperty() uomSymbol: string;

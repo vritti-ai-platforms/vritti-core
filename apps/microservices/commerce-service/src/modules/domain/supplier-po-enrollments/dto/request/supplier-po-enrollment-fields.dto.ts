@@ -66,7 +66,7 @@ export class SupplierPoEnrollmentFieldsDto {
 
   @IsOptional()
   @IsUUID('7')
-  orderRelationshipId?: string | null;
+  orderPersonId?: string | null;
 
   @IsOptional()
   @IsUUID('7')
@@ -75,6 +75,10 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsOptional()
   @IsUUID('7')
   orderPhoneCommunicationId?: string | null;
+
+  @IsOptional()
+  @IsUUID('7')
+  orderAddressId?: string | null;
 
   @IsOptional()
   @IsString()
