@@ -46,7 +46,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(purchase.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(purchase.id, { onSuccess: () => navigate('..') })}
         isLoading={deleteMutation.isPending}
         disabled={deleteBlocker !== null}
         warning={deleteBlocker ?? undefined}

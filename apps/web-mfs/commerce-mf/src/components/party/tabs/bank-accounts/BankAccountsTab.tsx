@@ -120,14 +120,14 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
         ),
       },
     ],
-    [setActiveMutation, partyId, binding, deleteMutation.mutate],
+    [setActiveMutation, partyId, binding, deleteMutation.mutateAsync],
   );
 
   const bankAccountsTable = useDataTable({
@@ -149,6 +149,7 @@ export const BankAccountsTab: React.FC<BankAccountsTabProps> = ({ partyId, bindi
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

@@ -1,10 +1,9 @@
-import type {
-  SupplierItemPriceDto,
-  SupplierPriceDto,
-} from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
+import type { PriceTimelineRowDto } from '@domain/supplier-item-prices/dto/entity/price-timeline.dto';
+import type { SupplierItemPriceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
 import type { SupplierItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
 import type { AddSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/add-supplier-item-price.dto';
-import type { UpdateSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price.dto';
+import type { DeleteSupplierItemPriceWithRightsDto } from '@domain/supplier-item-prices/dto/request/delete-supplier-item-price-with-rights.dto';
+import type { UpdateSupplierItemPriceWithRightsDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price-with-rights.dto';
 import { assertSitesOfPurchasingOrg, type PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { Injectable } from '@nestjs/common';
@@ -26,18 +25,28 @@ export class PoSupplierPricesService {
     return this.pricesService.addPrice(dto, { purchasingOrgId: workspace.purchasingOrgId, siteId });
   }
 
-  // Updates a price row's amount, scheme, or end date
-  updatePrice(dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
-    return this.pricesService.updatePrice(dto);
+  // Updates a price row's amount, scheme, or end date; one in force beyond its end date only when the caller may
+  updatePrice(dto: UpdateSupplierItemPriceWithRightsDto): Promise<SuccessResponseDto> {
+    const { inForce, ...price } = dto;
+    return this.pricesService.updatePrice(price, { inForce });
   }
 
-  // Returns the prices of a supplier's items in the purchasing organization, narrowed to one by the table's context
+  // Returns one page of the supplier's price lines at the site the table's context names — one of the purchasing
+  // org's sites — each with the price it pays there over time; none until such a site is picked
   findPricesForTable(
     supplierId: string,
     state: TableState,
     workspace: PurchasingOrgWorkspace,
-  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
-    return this.pricesService.findPricesForTable(supplierId, state, workspace.purchasingOrgId);
+  ): Promise<{ result: PriceTimelineRowDto[]; count: number }> {
+    const siteId = state.filters.context.find((condition) => condition.field === 'site')?.value;
+    if (typeof siteId !== 'string' || !workspace.siteIds.includes(siteId)) {
+      return Promise.resolve({ result: [], count: 0 });
+    }
+    return this.pricesService.findPriceTimelineForTable(
+      { supplierId },
+      { siteId, purchasingOrgId: workspace.purchasingOrgId },
+      state,
+    );
   }
 
   // Returns a supplier item's price history in one currency in the purchasing organization, a line per charted site
@@ -52,8 +61,8 @@ export class PoSupplierPricesService {
     });
   }
 
-  // Deletes a future price row
-  deletePrice(id: string): Promise<SuccessResponseDto> {
-    return this.pricesService.deletePrice(id);
+  // Deletes a scheduled price row, or one in force when the caller may
+  deletePrice(dto: DeleteSupplierItemPriceWithRightsDto): Promise<SuccessResponseDto> {
+    return this.pricesService.deletePrice(dto.id, { inForce: dto.inForce });
   }
 }

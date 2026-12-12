@@ -60,11 +60,14 @@ export class PurchasesDirectReceiptsService {
     site: DirectReceiptSite,
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     const terms = this.supplierTermsService.requireActiveSnapshot(
-      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId),
+      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId, {
+        purchasingOrganizationId: dto.purchasingOrganizationId,
+      }),
     );
     const allocations = await this.allocationsService.findForOrdering({
       supplierId: dto.supplierId,
       siteId: site.siteId,
+      purchasingOrganizationId: dto.purchasingOrganizationId,
       allocationIds: dto.lines.map((line) => line.allocationId),
       released: true,
       purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
@@ -129,6 +132,7 @@ export class PurchasesDirectReceiptsService {
     const allocations = await this.allocationsService.findForOrdering({
       supplierId: query.supplierId,
       siteId,
+      purchasingOrganizationId: query.purchasingOrganizationId,
       released: true,
       purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
     });

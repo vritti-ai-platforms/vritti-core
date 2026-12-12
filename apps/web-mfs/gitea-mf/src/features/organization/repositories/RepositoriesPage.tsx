@@ -109,6 +109,7 @@ export const RepositoriesPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={createDialog.open}

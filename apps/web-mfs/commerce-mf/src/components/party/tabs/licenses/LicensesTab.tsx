@@ -121,14 +121,14 @@ export const LicensesTab: React.FC<LicensesTabProps> = ({ partyId, binding }) =>
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
         ),
       },
     ],
-    [partyId, binding, deleteMutation.mutate],
+    [partyId, binding, deleteMutation.mutateAsync],
   );
 
   const licensesTable = useDataTable({
@@ -150,6 +150,7 @@ export const LicensesTab: React.FC<LicensesTabProps> = ({ partyId, binding }) =>
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

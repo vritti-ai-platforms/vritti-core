@@ -1,5 +1,3 @@
-import type { AddSourcingRulesPayload } from '@/schemas/sourcing-rules';
-
 export const INVENTORY_ITEMS_KEY = ['commerce', 'inventory-items'] as const;
 export const INVENTORY_ITEMS_STOCK_TABLE_KEY = ['commerce', 'inventory-items', 'stock-table'] as const;
 export const INVENTORY_ITEM_KEY = (inventoryItemId: string) =>
@@ -16,12 +14,12 @@ export const INVENTORY_ITEM_LOCATIONS_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'locations'] as const;
 export const INVENTORY_ITEM_SOURCING_RULES_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'sourcing-rules'] as const;
-export const INVENTORY_ITEM_SOURCING_RULES_PREVIEW_KEY = (inventoryItemId: string, data: AddSourcingRulesPayload) =>
-  [...INVENTORY_ITEM_SOURCING_RULES_KEY(inventoryItemId), 'preview', data] as const;
+export const INVENTORY_ITEM_SOURCING_RULES_PREVIEW_KEY = (inventoryItemId: string, kind: string, data: unknown) =>
+  [...INVENTORY_ITEM_SOURCING_RULES_KEY(inventoryItemId), 'preview', kind, data] as const;
 export const INVENTORY_ITEM_STOCKS_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'stocks'] as const;
-export const INVENTORY_ITEM_SUPPLIERS_TABLE_KEY = (inventoryItemId: string) =>
-  ['commerce', 'inventory-items', inventoryItemId, 'suppliers'] as const;
+export const INVENTORY_ITEM_PURCHASING_DATA_KEY = (inventoryItemId: string) =>
+  ['commerce', 'inventory-items', inventoryItemId, 'purchasing-data'] as const;
 export const INVENTORY_ITEM_LEDGER_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'ledger'] as const;
 export const INVENTORY_ITEM_PRICES_TABLE_KEY = (inventoryItemId: string) =>

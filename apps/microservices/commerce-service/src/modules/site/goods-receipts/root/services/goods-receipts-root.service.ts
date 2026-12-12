@@ -10,6 +10,7 @@ import { PurchasesDomainRepository } from '@domain/purchases/repositories/purcha
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InboundDeliverySourceValues } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
@@ -37,8 +38,12 @@ export class GoodsReceiptsService {
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     const delivery = await this.deliveriesService.findDetailOrThrow(dto.inboundDeliveryId);
     this.deliveriesService.assertReceivable(delivery);
-    await this.supplierTermsService.assertPurchasable(delivery.supplierId, delivery.siteId);
     const lines = await this.deliveryLinesService.findReceivableOrThrow(delivery);
+    for (const purchasingOrganizationId of _.uniq(_.compact(_.map(lines, 'purchasingOrganizationId')))) {
+      await this.supplierTermsService.assertPurchasable(delivery.supplierId, delivery.siteId, {
+        purchasingOrganizationId,
+      });
+    }
 
     this.logger.log(`goodsReceipts.createFromDelivery — ${delivery.deliveryNumber}, lines: ${lines.length}`);
     return this.database.runInTransaction(() =>

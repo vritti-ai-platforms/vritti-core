@@ -96,7 +96,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
                         confirmLabel: 'Remove',
                         variant: 'destructive',
                       },
-                      onClick: () => removeLineMutation.mutate(row.original.id),
+                      onClick: () => removeLineMutation.mutateAsync(row.original.id),
                     },
                   ]}
                 />
@@ -107,7 +107,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
           ]
         : []),
     ],
-    [adjustment.id, isDraft, adjustment.inventoryItemId, removeLineMutation.mutate],
+    [adjustment.id, isDraft, adjustment.inventoryItemId, removeLineMutation.mutateAsync],
   );
 
   const stockAdjustmentLinesTable = useDataTable({
@@ -130,7 +130,12 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
           isDraft
             ? {
                 actions: (
-                  <Button size="sm" startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+                  <Button
+                    shortcut="n"
+                    size="sm"
+                    startAdornment={<Plus className="size-4" />}
+                    onClick={addLineDialog.open}
+                  >
                     Add Line
                   </Button>
                 ),

@@ -8,12 +8,13 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import {
   type CreateInboundDeliveryFormData,
   createInboundDeliverySchema,
   type InboundDeliveryData,
 } from '@/schemas/inbound-deliveries';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { InboundDeliveryMutationsBinding } from '../bindings';
 
 interface CreateInboundDeliveryDialogProps {
@@ -40,6 +41,7 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
       notes: '',
     },
   });
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const createMutation = mutations.useCreate({ onSuccess: (response) => onSuccess(response.data) });
 
   return (
@@ -48,6 +50,7 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
       mutation={createMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({
+        purchasingOrganizationId: data.purchasingOrganizationId,
         supplierId: data.supplierId,
         expectedDeliveryDate: data.expectedDeliveryDate,
         carrier: data.carrier.trim() || null,
@@ -57,7 +60,16 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
         notes: data.notes.trim() || null,
       })}
     >
-      <SupplierSelector name="supplierId" />
+      <PurchasingOrganizationSelector
+        name="purchasingOrganizationId"
+        selectFirst
+        onOptionSelect={() => form.resetField('supplierId')}
+      />
+      <SupplierSelector
+        key={purchasingOrganizationId}
+        name="supplierId"
+        purchasingOrganizationId={purchasingOrganizationId}
+      />
       <DatePicker name="expectedDeliveryDate" label="Expected Delivery Date" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField name="carrier" label="Carrier" placeholder="Optional carrier" />

@@ -30,7 +30,12 @@ const context: SupplierBillingCreateContext = {
   partyTaxRegistrationId: 'gstin-1',
 };
 
-const createDto = { supplierId: 'sup-1', documentNumber: 'INV-1', documentDate: '2026-11-01' };
+const createDto = {
+  supplierId: 'sup-1',
+  purchasingOrganizationId: 'po-1',
+  documentNumber: 'INV-1',
+  documentDate: '2026-11-01',
+};
 
 function serviceWith(repository: Record<string, jest.Mock>) {
   return new SupplierBillingDomainService(

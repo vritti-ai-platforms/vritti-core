@@ -50,13 +50,13 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
   const deleteLock = purchaseLockTip(receipt.purchases);
 
   // Confirms and posts the receipt into stock
-  const handlePost = async () => {
-    const confirmed = await confirm({
+  const handlePost = () => {
+    void confirm({
       title: `Post ${receipt.grNumber}?`,
       description: `The goods land in stock at their locations and the received quantities of ${receipt.poNumbers.join(', ')} move; what came in on a self-invoiced order is drafted into our self-invoice. The receipt can no longer be edited.`,
       confirmLabel: 'Post',
+      onConfirm: () => postMutation.mutateAsync(),
     });
-    if (confirmed) postMutation.mutate();
   };
 
   return (
@@ -195,7 +195,7 @@ export const GoodsReceiptDetail: React.FC<GoodsReceiptDetailProps> = ({ binding 
             confirmLabel: 'Delete',
             variant: 'destructive',
           }}
-          onClick={() => deleteMutation.mutate(receipt.id, { onSuccess: () => navigate('..') })}
+          onClick={() => deleteMutation.mutateAsync(receipt.id, { onSuccess: () => navigate('..') })}
           isLoading={deleteMutation.isPending}
           disabled={!!deleteLock}
           warning={deleteLock}

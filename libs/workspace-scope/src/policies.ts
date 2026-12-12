@@ -22,6 +22,7 @@ import {
   servedByPurchasingOrgSql,
   siteDocumentWithLegalEntityRowsWriteSql,
   siteDocumentWriteSqlFor,
+  siteWritesOwnPurchasingOrgRowsSql,
 } from './write-conditions';
 
 // Lets a connection see only its organization's rows — the one permissive policy every other policy narrows
@@ -94,9 +95,15 @@ export const legalEntityOwnedPolicies = (options: { orgWrites?: boolean } = {}) 
 
 // Guards a table a purchasing organization owns: the purchasing org writes, every other workspace reads. With
 // orgWritesOnly the organization writes its purchasing orgs' rows and each purchasing org only reads its own — the
-// rules the organization sets for it
+// rules the organization sets for it. With siteWrites (on siteRows) a site also writes its own override rows of the
+// purchasing orgs serving it
 export const purchasingOrgOwnedPolicies = (
-  options: PurchasingOrgRowOptions & { servedUpdates?: boolean; orgWrites?: boolean; orgWritesOnly?: boolean } = {},
+  options: PurchasingOrgRowOptions & {
+    servedUpdates?: boolean;
+    orgWrites?: boolean;
+    orgWritesOnly?: boolean;
+    siteWrites?: boolean;
+  } = {},
 ) => {
   const read = purchasingOrgReadCondition(options)();
   if (options.orgWritesOnly) {
@@ -109,20 +116,15 @@ export const purchasingOrgOwnedPolicies = (
       pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: orgWrite }),
     ];
   }
-  const write = sql.raw(orFalse(purchasingOrgWriteSql(options)()));
+  const ownWrite = options.siteWrites
+    ? anyOf(purchasingOrgWriteSql(options)(), siteWritesOwnPurchasingOrgRowsSql())
+    : purchasingOrgWriteSql(options)();
+  const write = sql.raw(orFalse(ownWrite));
   const orgWrite = options.orgWrites ? [orgWritesForPurchasingOrgSql()] : [];
-  const insert = options.orgWrites ? sql.raw(orFalse(anyOf(purchasingOrgWriteSql(options)(), ...orgWrite))) : write;
+  const insert = options.orgWrites ? sql.raw(orFalse(anyOf(ownWrite, ...orgWrite))) : write;
   const update =
     options.servedUpdates || options.orgWrites
-      ? sql.raw(
-          orFalse(
-            anyOf(
-              purchasingOrgWriteSql(options)(),
-              ...(options.servedUpdates ? [servedByPurchasingOrgSql()] : []),
-              ...orgWrite,
-            ),
-          ),
-        )
+      ? sql.raw(orFalse(anyOf(ownWrite, ...(options.servedUpdates ? [servedByPurchasingOrgSql()] : []), ...orgWrite)))
       : write;
 
   return [

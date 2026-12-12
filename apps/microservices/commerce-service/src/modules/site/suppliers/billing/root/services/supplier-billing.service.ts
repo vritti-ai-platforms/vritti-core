@@ -61,6 +61,9 @@ export class SupplierBillingService {
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
       dto.supplierId,
       site.siteId ?? undefined,
+      {
+        purchasingOrganizationId: dto.purchasingOrganizationId,
+      },
     );
     const legalEntityRecord = terms.legalEntityId
       ? await this.supplierLeEnrollmentsService.findForSupplierAndLegalEntity(dto.supplierId, terms.legalEntityId)

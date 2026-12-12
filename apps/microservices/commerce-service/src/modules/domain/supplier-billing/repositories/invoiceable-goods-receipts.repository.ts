@@ -57,6 +57,7 @@ export type InvoiceableGoodsReceiptRow = {
   poStatus: PurchaseOrderStatus;
   poPurchaseType: PurchaseType;
   poSupplierId: string;
+  poPurchasingOrganizationId: string | null;
   poSiteId: string;
   poCurrencyCode: string;
   poExchangeRate: number;
@@ -196,6 +197,7 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
       poStatus: purchaseOrders.status,
       poPurchaseType: purchaseOrders.purchaseType,
       poSupplierId: purchaseOrders.supplierId,
+      poPurchasingOrganizationId: purchaseOrders.purchasingOrganizationId,
       poSiteId: purchaseOrders.siteId,
       poCurrencyCode: purchaseOrders.currencyCode,
       poExchangeRate: purchaseOrders.exchangeRate,

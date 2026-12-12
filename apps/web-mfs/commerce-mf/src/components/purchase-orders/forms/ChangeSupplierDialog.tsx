@@ -60,7 +60,11 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
         exchangeRate: data.rateCurrency ? data.exchangeRate : undefined,
       })}
     >
-      <SupplierSelector name="supplierId" onOptionSelect={handleSupplierSelect} />
+      <SupplierSelector
+        name="supplierId"
+        purchasingOrganizationId={purchaseOrder.purchasingOrganizationId ?? undefined}
+        onOptionSelect={handleSupplierSelect}
+      />
       {rateCurrency && (
         <TextField
           name="exchangeRate"

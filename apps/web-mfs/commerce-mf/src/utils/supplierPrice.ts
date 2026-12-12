@@ -16,6 +16,13 @@ export function isPriceInForce(price: Pick<SupplierItemPriceRow, 'validFrom'>, t
   return price.validFrom <= today;
 }
 
+// A price's free goods scheme as words, or null when it has none
+export function schemeLabel(price: { schemeBuyQty: number | null; schemeFreeQty: number | null }): string | null {
+  return price.schemeBuyQty != null && price.schemeFreeQty != null
+    ? `Buy ${price.schemeBuyQty} get ${price.schemeFreeQty} free`
+    : null;
+}
+
 export interface PricePoint {
   at: number;
   unitPrice: number | null;

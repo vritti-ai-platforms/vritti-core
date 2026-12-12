@@ -91,14 +91,14 @@ export const QuotationPostingTab = ({ quotation }: { quotation: QuotationDetail 
       queryClient.invalidateQueries({ queryKey: PO_QUOTATION_POSTING_CHANGES_TABLE_KEY(quotation.id) }),
   });
 
-  const handleRemove = async () => {
-    const confirmed = await confirm({
+  const handleRemove = () => {
+    void confirm({
       title: 'Remove the posting?',
       description: 'Its prices are removed, even ones already in use, and the previous prices apply again.',
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeMutation.mutateAsync(),
     });
-    if (confirmed) removeMutation.mutate();
   };
 
   const postButton = (

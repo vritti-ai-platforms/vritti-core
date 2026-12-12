@@ -3,11 +3,11 @@ import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-ite
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { useDialog } from '@vritti/quantum-ui/hooks';
 import { CompactSwitch } from '@vritti/quantum-ui/Switch';
 import { MapPin, Package, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   INVENTORY_ITEM_LOCATIONS_KEY,
   useDeleteInventoryItemLocation,
@@ -23,25 +23,10 @@ interface LocationsTabProps {
 
 export const LocationsTab: React.FC<LocationsTabProps> = ({ inventoryItemId }) => {
   const queryClient = useQueryClient();
-  const confirm = useConfirm();
   const addDialog = useDialog();
   const inventoryItemLocationsTableQuery = useInventoryItemLocationsTable(inventoryItemId);
   const updateMutation = useUpdateInventoryItemLocation(inventoryItemId);
   const deleteMutation = useDeleteInventoryItemLocation(inventoryItemId);
-
-  const handleDelete = useCallback(
-    async (row: InventoryItemLocationData) => {
-      const locationName = row.locationName ?? 'this location';
-      const confirmed = await confirm({
-        title: `Remove ${locationName}?`,
-        description: `${locationName} will no longer be a fixed location for this item. Stock already there stays.`,
-        confirmLabel: 'Remove',
-        variant: 'destructive',
-      });
-      if (confirmed) deleteMutation.mutate(row.id);
-    },
-    [confirm, deleteMutation],
-  );
 
   const columns = useMemo<ColumnDef<InventoryItemLocationData>[]>(
     () => [
@@ -86,7 +71,11 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({ inventoryItemId }) =
                 label: 'Remove',
                 variant: 'destructive',
                 permission: SITE_INVENTORY_ITEMS.locations.delete,
-                onClick: () => handleDelete(row.original),
+                confirm: {
+                  title: `Remove ${row.original.locationName ?? 'this location'}?`,
+                  description: `${row.original.locationName ?? 'This location'} will no longer be a fixed location for this item. Stock already there stays.`,
+                },
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -95,7 +84,7 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({ inventoryItemId }) =
         enableHiding: false,
       },
     ],
-    [handleDelete, updateMutation],
+    [deleteMutation.mutateAsync, updateMutation],
   );
 
   const inventoryItemLocationsTable = useDataTable({
@@ -117,6 +106,7 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({ inventoryItemId }) =
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

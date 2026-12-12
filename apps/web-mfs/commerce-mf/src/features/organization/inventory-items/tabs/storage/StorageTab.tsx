@@ -138,7 +138,7 @@ const AllowedStorageTypesSection: React.FC<AllowedStorageTypesSectionProps> = ({
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -147,7 +147,7 @@ const AllowedStorageTypesSection: React.FC<AllowedStorageTypesSectionProps> = ({
         enableHiding: false,
       },
     ],
-    [fmt, item.id, item.name, deleteMutation.mutate],
+    [fmt, item.id, item.name, deleteMutation.mutateAsync],
   );
 
   const storageTypesTable = useDataTable({
@@ -170,6 +170,7 @@ const AllowedStorageTypesSection: React.FC<AllowedStorageTypesSectionProps> = ({
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

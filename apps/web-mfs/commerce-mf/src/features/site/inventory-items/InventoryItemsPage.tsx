@@ -11,14 +11,14 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useDialog, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Ban, CircleCheck, Eye, Package, PackagePlus, Pencil, Trash2, UsersRound } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import {
@@ -40,8 +40,6 @@ import { BulkBlockSiteItemsForm } from './forms/BulkBlockSiteItemsForm';
 import { BulkSetPurchasingGroupForm } from './forms/BulkSetPurchasingGroupForm';
 import { EditReplenishmentForm } from './forms/EditReplenishmentForm';
 
-// A bulk dialog's items before it first opens; each opens with the items ticked then
-const NO_IDS: string[] = [];
 const IN_USE_TIP =
   'Still in use at this site: it holds stock of it, or it is on an open purchase, a purchase order with quantity still to come, a draft stock adjustment or goods receipt, or a transfer on its way in.';
 
@@ -53,18 +51,14 @@ export const InventoryItemsPage = () => {
   const inventoryItemsStockTableQuery = useInventoryItemsStockTable();
   const addDialog = useDialog();
   const workspaceCurrency = useWorkspaceCurrency();
-  const bulkAddDialog = useDialog();
-  const [addIds, setAddIds] = useState<string[]>([]);
+  // each bulk dialog opens for the items ticked then
+  const bulkAddDialog = useDataDialog<string[]>();
   const bulkUnblockMutation = useBulkUnblockSiteItems();
   const removeMutation = useRemoveFromSite();
   const bulkRemoveMutation = useBulkRemoveFromSite();
   const confirm = useConfirm();
-  const blockDialog = useDialog();
-  const [blockIds, setBlockIds] = useState<string[]>(NO_IDS);
-  const groupDialog = useDialog();
-  const [groupSelection, setGroupSelection] = useState<{ inventoryItemIds: string[]; purchasingGroupId?: string }>({
-    inventoryItemIds: NO_IDS,
-  });
+  const blockDialog = useDataDialog<string[]>();
+  const groupDialog = useDataDialog<{ inventoryItemIds: string[]; purchasingGroupId?: string }>();
 
   const openItem = useCallback((item: SiteStockTableItemData) => navigate(buildSlug(item.name, item.id)), [navigate]);
 
@@ -164,7 +158,7 @@ export const InventoryItemsPage = () => {
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate(row.original.id),
+                onClick: () => removeMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -173,7 +167,7 @@ export const InventoryItemsPage = () => {
         enableHiding: false,
       },
     ],
-    [openItem, removeMutation.mutate],
+    [openItem, removeMutation.mutateAsync],
   );
 
   const inventoryItemsTable = useDataTable({
@@ -214,10 +208,7 @@ export const InventoryItemsPage = () => {
                 startAdornment={<PackagePlus className="size-4" />}
                 disabled={carried}
                 disabledTip="Some selected items are already at this site; select only items it does not carry."
-                onClick={() => {
-                  setAddIds(ids);
-                  bulkAddDialog.open();
-                }}
+                onClick={() => bulkAddDialog.open(ids)}
               >
                 Add to Site
               </Button>
@@ -230,11 +221,10 @@ export const InventoryItemsPage = () => {
                 disabledTip="Some selected items are not at this site; select only items it carries."
                 onClick={() => {
                   const [sharedGroupId] = groupIds;
-                  setGroupSelection({
+                  groupDialog.open({
                     inventoryItemIds: ids,
                     purchasingGroupId: groupIds.size === 1 ? (sharedGroupId ?? undefined) : undefined,
                   });
-                  groupDialog.open();
                 }}
               >
                 Change Purchasing Group
@@ -246,10 +236,7 @@ export const InventoryItemsPage = () => {
                 startAdornment={<Ban className="size-4" />}
                 disabled={!allBuyable}
                 disabledTip="Some selected items are not at this site or already blocked; select only items it can buy."
-                onClick={() => {
-                  setBlockIds(ids);
-                  blockDialog.open();
-                }}
+                onClick={() => blockDialog.open(ids)}
               >
                 Block Purchasing
               </Button>
@@ -273,14 +260,14 @@ export const InventoryItemsPage = () => {
                 isLoading={bulkRemoveMutation.isPending}
                 disabled={!allRemovable}
                 disabledTip="Some selected items are not at this site or still in use here; select only items it can remove."
-                onClick={async () => {
-                  const ok = await confirm({
+                onClick={() => {
+                  void confirm({
                     title: `Remove ${pluralize('item', ids.length, true)} from this site?`,
                     description: 'This site can no longer buy, receive or stock them until they are added again.',
                     confirmLabel: 'Remove',
                     variant: 'destructive',
+                    onConfirm: () => bulkRemoveMutation.mutateAsync(ids, resetSelection),
                   });
-                  if (ok) bulkRemoveMutation.mutate(ids, resetSelection);
                 }}
               >
                 Remove from Site
@@ -324,6 +311,7 @@ export const InventoryItemsPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<PackagePlus className="size-4" />}
               onClick={addDialog.open}
@@ -353,10 +341,12 @@ export const InventoryItemsPage = () => {
         handle={bulkAddDialog}
         icon={PackagePlus}
         title="Add to Site"
-        description={`Add ${pluralize('selected item', addIds.length, true)} to this site. Each is restocked manually until you set its stock levels.`}
-        content={(close) => (
+        description={(ids) =>
+          `Add ${pluralize('selected item', ids.length, true)} to this site. Each is restocked manually until you set its stock levels.`
+        }
+        render={(close, ids) => (
           <BulkAddToSiteForm
-            inventoryItemIds={addIds}
+            inventoryItemIds={ids}
             onSuccess={() => {
               close();
               table.resetRowSelection();
@@ -370,11 +360,13 @@ export const InventoryItemsPage = () => {
         handle={groupDialog}
         icon={UsersRound}
         title="Change Purchasing Group"
-        description={`The buying desk responsible for ${pluralize('selected item', groupSelection.inventoryItemIds.length, true)} at this site.`}
-        content={(close) => (
+        description={(selection) =>
+          `The buying desk responsible for ${pluralize('selected item', selection.inventoryItemIds.length, true)} at this site.`
+        }
+        render={(close, selection) => (
           <BulkSetPurchasingGroupForm
-            inventoryItemIds={groupSelection.inventoryItemIds}
-            purchasingGroupId={groupSelection.purchasingGroupId}
+            inventoryItemIds={selection.inventoryItemIds}
+            purchasingGroupId={selection.purchasingGroupId}
             onSuccess={() => {
               close();
               table.resetRowSelection();
@@ -389,10 +381,12 @@ export const InventoryItemsPage = () => {
         icon={Ban}
         iconVariant="destructive"
         title="Block Purchasing"
-        description={`Stop this site buying ${pluralize('selected item', blockIds.length, true)}. Stock on hand and goods already ordered still move.`}
-        content={(close) => (
+        description={(ids) =>
+          `Stop this site buying ${pluralize('selected item', ids.length, true)}. Stock on hand and goods already ordered still move.`
+        }
+        render={(close, ids) => (
           <BulkBlockSiteItemsForm
-            inventoryItemIds={blockIds}
+            inventoryItemIds={ids}
             onSuccess={() => {
               close();
               table.resetRowSelection();

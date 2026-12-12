@@ -29,14 +29,14 @@ export const CurrenciesTab: React.FC<CurrenciesTabProps> = ({ binding, catalog }
   // This tab only renders on `…/<catalog>/currencies`, so the currency hangs straight off the URL
   const openCurrency = (currencyCode: CurrencyCode) => navigate(currencyCode, { relative: 'path' });
 
-  const handleRemove = async (currencyCode: CurrencyCode) => {
-    const ok = await confirm({
+  const handleRemove = (currencyCode: CurrencyCode) => {
+    void confirm({
       title: `Remove ${currencyCode}?`,
       description: 'This catalog stops offering that currency. Nothing already priced in it is touched.',
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeMutation.mutateAsync({ catalogId, currencyCode }),
     });
-    if (ok) removeMutation.mutate({ catalogId, currencyCode });
   };
 
   const addButton = (

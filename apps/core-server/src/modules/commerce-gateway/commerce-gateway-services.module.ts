@@ -9,6 +9,7 @@ import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organizat
 import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
+import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
@@ -40,6 +41,7 @@ import { PaymentTermsGatewayService } from './org-api/payment-terms/services/pay
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
+import { StructureReferencesGatewayService } from './org-api/structure-references/services/structure-references-gateway.service';
 import { OrgSuppliersGatewayService } from './org-api/suppliers/services/org-suppliers-gateway.service';
 import { OrgSupplierSettingsGatewayService } from './org-api/suppliers/settings/services/org-supplier-settings-gateway.service';
 import { TaxClassesGatewayService } from './org-api/tax-classes/services/tax-classes-gateway.service';
@@ -122,6 +124,7 @@ const services = [
   OrgSuppliersGatewayService,
   OrgSupplierSettingsGatewayService,
   PurchasingGroupsGatewayService,
+  StructureReferencesGatewayService,
   StorageTypesGatewayService,
   PackagingTypesGatewayService,
   TaxClassesGatewayService,
@@ -153,7 +156,7 @@ const services = [
     LogisticsProviderAssignmentDomainModule,
     LogisticsProviderAccountDomainModule,
   ],
-  providers: services,
+  providers: [...services, ScopedNatsClientService],
   exports: services,
 })
 export class CommerceGatewayServicesModule {}

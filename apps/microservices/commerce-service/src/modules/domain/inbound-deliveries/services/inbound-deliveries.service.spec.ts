@@ -53,7 +53,12 @@ describe('InboundDeliveriesDomainService validations', () => {
 
   it('refuses a delivery note dated after the expected day or already on another delivery', async () => {
     const service = serviceWith({ findDeliveryNumberByNote: jest.fn().mockResolvedValue('IBD-7') });
-    const dto = { supplierId: 'sup-1', expectedDeliveryDate: '2026-11-10', supplierDeliveryNoteNumber: 'DN-1' };
+    const dto = {
+      supplierId: 'sup-1',
+      purchasingOrganizationId: 'po-1',
+      expectedDeliveryDate: '2026-11-10',
+      supplierDeliveryNoteNumber: 'DN-1',
+    };
     await expect(service.create({ ...dto, supplierDeliveryNoteDate: '2026-11-11' })).rejects.toMatchObject(
       rejection('Delivery Note Date Too Late', 'supplierDeliveryNoteDate'),
     );

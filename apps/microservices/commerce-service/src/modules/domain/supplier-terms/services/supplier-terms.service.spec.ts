@@ -68,10 +68,12 @@ function setup(
 
 beforeAll(() => Logger.overrideLogger(false));
 
+const SCOPE = { purchasingOrganizationId: 'po-1' };
+
 describe('SupplierTermsDomainService effective terms', () => {
   it("takes the buying terms from the purchasing org record and the money data from the legal entity's", async () => {
     const { service } = setup();
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(terms).toMatchObject({
       supplierPoEnrollmentId: 'spo-1',
       purchasingOrganizationId: 'po-1',
@@ -94,10 +96,10 @@ describe('SupplierTermsDomainService effective terms', () => {
     expect(service.purchasableProblemOf(terms)).toBeNull();
   });
 
-  it("resolves the workspace's purchasing org and legal entity unless the caller names them", async () => {
+  it('reads the purchasing org named, and the workspace legal entity unless the caller names one', async () => {
     const { service, findPurchasingOrgTerms, findTermsContext } = setup();
-    await service.findPurchasingSnapshot('sup-1', 'site-1');
-    expect(findPurchasingOrgTerms).toHaveBeenCalledWith('sup-1', null);
+    await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
+    expect(findPurchasingOrgTerms).toHaveBeenCalledWith('sup-1', 'po-1');
     expect(findTermsContext).toHaveBeenCalledWith('sup-1', 'site-1', null);
     await service.findPurchasingSnapshot('sup-1', 'site-1', {
       purchasingOrganizationId: 'po-2',
@@ -109,13 +111,13 @@ describe('SupplierTermsDomainService effective terms', () => {
 
   it('is not orderable when the supplier is not enrolled in the purchasing org', async () => {
     const { service } = setup({ purchasingOrg: null });
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(terms).toBeUndefined();
     expect(service.purchasableProblemOf(terms)).toBe('Not enrolled in the purchasing organization');
-    await expect(service.assertPurchasable('sup-1', 'site-1')).rejects.toMatchObject({
+    await expect(service.assertPurchasable('sup-1', 'site-1', SCOPE)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Not Orderable' }),
     });
-    await expect(service.findBySupplierAndSiteOrThrow('sup-1', 'site-1')).rejects.toThrow();
+    await expect(service.findBySupplierAndSiteOrThrow('sup-1', 'site-1', SCOPE)).rejects.toThrow();
   });
 
   it.each([
@@ -123,7 +125,7 @@ describe('SupplierTermsDomainService effective terms', () => {
     ['at the purchasing org', { purchasingOrg: { purchasingBlocked: true } }],
   ])('is not orderable when blocked %s', async (_where, options) => {
     const { service } = setup(options);
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(terms?.purchasingBlocked).toBe(true);
     expect(service.purchasableProblemOf(terms)).toBe('Supplier blocked from purchasing');
     expect(() => service.requireActiveSnapshot(terms)).toThrow();
@@ -131,23 +133,23 @@ describe('SupplierTermsDomainService effective terms', () => {
 
   it('is not orderable when inactive in the purchasing org', async () => {
     const { service } = setup({ purchasingOrg: { isActive: false } });
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(service.purchasableProblemOf(terms)).toBe('Supplier inactive');
   });
 
   it("is not orderable without an active record at the site's legal entity", async () => {
     const { service } = setup({ context: { legalEntityRecordActive: null } });
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(terms).toMatchObject({ hasLegalEntityRecord: false, legalEntityId: 'le-1' });
     expect(service.purchasableProblemOf(terms)).toBe("Not enrolled in the site's legal entity");
-    await expect(service.assertPurchasable('sup-1', 'site-1')).rejects.toMatchObject({
+    await expect(service.assertPurchasable('sup-1', 'site-1', SCOPE)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Supplier Not In Legal Entity' }),
     });
   });
 
   it('skips the legal entity check when the site legal entity is unknown', async () => {
     const { service } = setup({ context: { legalEntityId: null, legalEntityRecordActive: null } });
-    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1');
+    const terms = await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
     expect(service.purchasableProblemOf(terms)).toBeNull();
   });
 

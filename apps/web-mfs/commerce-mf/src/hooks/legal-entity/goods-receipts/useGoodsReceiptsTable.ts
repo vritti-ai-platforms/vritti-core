@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { LE_GOODS_RECEIPTS } from '@vritti/commerce-permissions/goods-receipts';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ export function useGoodsReceiptsTable(
   return useQuery<GoodsReceiptsTableResponse, AxiosError>({
     queryKey: GOODS_RECEIPTS_TABLE_KEY,
     queryFn: getGoodsReceiptsTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

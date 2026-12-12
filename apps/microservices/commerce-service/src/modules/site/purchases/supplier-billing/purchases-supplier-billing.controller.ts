@@ -1,4 +1,5 @@
 import { CreatePurchaseSupplierBillingDto } from '@domain/purchases/dto/request/create-purchase-supplier-billing.dto';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
@@ -21,6 +22,7 @@ export class PurchasesSupplierBillingController {
     this.logger.log(
       `site.purchases.supplierBilling.create — supplier: ${dto.supplierId}, invoice: ${dto.documentNumber}`,
     );
+    assertServingPurchasingOrg(headers, dto.purchasingOrganizationId);
     return this.service.create(dto, { leCurrencyCode: headers.leCurrencyCode });
   }
 }

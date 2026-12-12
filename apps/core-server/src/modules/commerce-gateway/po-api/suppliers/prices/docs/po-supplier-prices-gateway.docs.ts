@@ -1,7 +1,7 @@
 import { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
+import { PriceTimelineTableResponseDto } from '@commerce/supplier-item-prices/dto/response/price-timeline-response.dto';
 import { SupplierItemPriceHistoryResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
-import { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -54,7 +54,7 @@ export function ApiFindPoSupplierItemPricesTable() {
         "Returns one page of the prices of the supplier's items in the purchasing organization — those for all sites and each site's own, named by item and site — by the user's saved table state; its supplierItemId context filter narrows them to one item.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
-    ApiResponse({ status: 200, type: SupplierItemPriceTableResponseDto }),
+    ApiResponse({ status: 200, type: PriceTimelineTableResponseDto }),
   );
 }
 

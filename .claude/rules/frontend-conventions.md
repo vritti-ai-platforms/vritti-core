@@ -265,6 +265,10 @@ const { prefill } = useDialogLink(createDialog, NEW_QUOTATION_LINK, { keys: ['su
   runs only once the user accepts. `confirm: true` uses defaults (RowAction: "`<label>`?" with the action's label and
   variant on the confirm button; DangerZone: the card's title, description and button text, destructive); an object
   (`ConfirmOptions`: `title`, `description`, `confirmLabel`, `variant`, …) overrides any of them
+- **Return the mutation's promise** (`mutateAsync`) from that `onClick`: the confirm stays open with its button loading
+  until the request settles, closing on success and staying open (to retry or cancel) on failure. `mutate` returns
+  nothing, so the confirm closes at once and nothing shows the request running. With `useConfirm()` pass the same
+  work as `onConfirm: () => mutation.mutateAsync(…)`
 - Anywhere else (a plain `Button`, a menu item, a form action) use `useConfirm()` from `@vritti/quantum-ui/hooks`
 
 ```tsx
@@ -284,7 +288,7 @@ description: 'Are you sure you want to delete this item? This action cannot be u
     title: `Delete ${row.name}?`,
     description: `${row.name} and all its associated data will be permanently removed. This action cannot be undone.`,
   },
-  onClick: () => deleteMutation.mutate(row.id),
+  onClick: () => deleteMutation.mutateAsync(row.id),
 }
 
 // CORRECT — a danger zone (its title, description and button text make the confirm)
@@ -293,7 +297,7 @@ description: 'Are you sure you want to delete this item? This action cannot be u
   description={`${supplier.name} and its items will be permanently removed.`}
   buttonText="Delete"
   confirm
-  onClick={() => deleteMutation.mutate(supplier.id)}
+  onClick={() => deleteMutation.mutateAsync(supplier.id)}
 />
 
 // CORRECT — any other button
@@ -301,18 +305,50 @@ import { useConfirm } from '@vritti/quantum-ui/hooks';
 
 const confirm = useConfirm();
 
-async function handleDelete(id: string, name: string) {
-  const confirmed = await confirm({
+function handleDelete(id: string, name: string) {
+  void confirm({
     title: `Delete ${name}?`,
     description: `${name} and all its associated data will be permanently removed. This action cannot be undone.`,
     confirmLabel: 'Delete',
     variant: 'destructive',
+    onConfirm: () => deleteMutation.mutateAsync(id),
   });
-  if (confirmed) deleteMutation.mutate(id);
 }
 ```
 
 Pass the resource name (and relevant context) into `handleDelete` so the description is specific, not generic.
+
+## Confirmed actions hand their request to the confirm
+Every confirmed action — a delete, a status step, publish, post, cancel, a bulk removal — gives the confirm its request
+as a promise, so the confirm button loads until the request settles: the dialog closes on success and stays open (to
+retry or cancel) on failure, and can't be dismissed while it runs.
+
+- `RowActions` item / `DangerZone` with `confirm`: `onClick` **returns** `mutation.mutateAsync(…)`
+- `useConfirm()`: pass the work as `onConfirm` and don't await the answer — `void confirm({ …, onConfirm })`
+- Several requests, or work after the request (clear a selection, select another node): an `async` `onConfirm` that
+  awaits them, e.g. `onConfirm: async () => { await Promise.all(rows.map(…mutateAsync)); table.resetRowSelection(); }`
+- A request's own follow-up stays on it: `mutateAsync(id, { onSuccess: () => navigate('..') })`
+- A change that asks only sometimes calls `mutate` directly when it doesn't ask, and passes `mutateAsync` as
+  `onConfirm` when it does
+
+**Forbidden:**
+- `onClick: () => mutation.mutate(…)` on an action with `confirm` (the confirm closes at once; nothing shows the request)
+- `const ok = await confirm({…}); if (ok) mutation.mutate(…)` — and every variant (`if (!confirmed) return;` then
+  `mutate`, `.then((accepted) => …mutate…)`)
+- A hand-written `async handleDelete` with `useConfirm()` for a row action or danger zone — use their `confirm` prop
+
+```tsx
+// WRONG
+const handlePublish = async () => {
+  const ok = await confirm({ title: `Publish "${term.name}"?` });
+  if (ok) publishMutation.mutate(term.id);
+};
+
+// CORRECT
+const handlePublish = () => {
+  void confirm({ title: `Publish "${term.name}"?`, onConfirm: () => publishMutation.mutateAsync(term.id) });
+};
+```
 
 ## Tab counts — `count` / `countLoading` from a dedicated counts API
 Every detail-page tab that lists rows shows how many it holds. quantum-ui's `TabItem` takes `count` (drawn as a pill

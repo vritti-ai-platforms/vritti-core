@@ -51,16 +51,14 @@ const UomDimensionDetailContent: React.FC<UomDimensionDetailContentProps> = ({ d
   const editDialog = useDialog();
   const deleteMutation = useDeleteUomDimension();
 
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete "${dimension.name}"?`,
       description: 'This dimension will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(dimension.id, { onSuccess: onDeleted }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(dimension.id, { onSuccess: onDeleted });
-    }
   };
 
   return (

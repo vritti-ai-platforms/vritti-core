@@ -96,7 +96,7 @@ export const CatalogDetailPage: React.FC<CatalogDetailPageProps> = ({ binding })
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(catalog.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(catalog.id, { onSuccess: () => navigate('..') })}
         disabled={!catalog.canEdit || catalog.listingCount > 0}
         warning={
           catalog.canEdit

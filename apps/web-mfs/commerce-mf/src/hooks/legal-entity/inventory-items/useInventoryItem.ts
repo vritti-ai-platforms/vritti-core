@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -24,8 +24,6 @@ import {
   LE_INVENTORY_ITEM_SUPPLIERS_TABLE_KEY,
 } from './keys';
 
-const ITEM_ID_INDEX = LE_INVENTORY_ITEM_KEY('').length - 1;
-
 export function useInventoryItem(id: string) {
   return useSuspenseQuery<InventoryItemData, AxiosError>({
     queryKey: LE_INVENTORY_ITEM_KEY(id),
@@ -50,8 +48,6 @@ export function useInventoryItemMrpTable(inventoryItemId: string) {
   return useQuery<InventoryItemMrpTableResponse, AxiosError>({
     queryKey: LE_INVENTORY_ITEM_MRP_KEY(inventoryItemId),
     queryFn: () => getLeInventoryItemMrpTable(inventoryItemId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[ITEM_ID_INDEX] === inventoryItemId ? previous : undefined,
     enabled: available && !!inventoryItemId,
   });
 }
@@ -63,7 +59,6 @@ export function useInventoryItemPriceHistoryQuery(inventoryItemId: string) {
   return queryOptions<InventoryItemPriceHistory, AxiosError>({
     queryKey: LE_INVENTORY_ITEM_PRICE_HISTORY_KEY(inventoryItemId),
     queryFn: () => getLeInventoryItemPriceHistory(inventoryItemId),
-    placeholderData: keepPreviousData,
     enabled: available && !!inventoryItemId,
   });
 }
@@ -75,8 +70,6 @@ export function useInventoryItemPricesTable(inventoryItemId: string) {
   return useQuery<ItemSupplierPriceComparisonTableResponse, AxiosError>({
     queryKey: LE_INVENTORY_ITEM_PRICES_TABLE_KEY(inventoryItemId),
     queryFn: () => getLeInventoryItemPricesTable(inventoryItemId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[ITEM_ID_INDEX] === inventoryItemId ? previous : undefined,
     enabled: available && !!inventoryItemId,
   });
 }

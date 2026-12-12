@@ -76,6 +76,7 @@ export interface ReceiveWithInvoiceLinePayload {
 
 export interface ReceiveWithInvoicePayload {
   siteId?: string;
+  purchasingOrganizationId: string;
   supplierId: string;
   documentNumber: string;
   documentDate: string;
@@ -213,6 +214,7 @@ export type ReceiveWithInvoiceLineFormData = z.output<ReturnType<typeof buildRec
 export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
   return z
     .object({
+      purchasingOrganizationId: z.uuid('Purchasing org is required'),
       supplierId: z.uuid('Supplier is required'),
       documentNumber: z
         .string({ error: 'Invoice number is required' })

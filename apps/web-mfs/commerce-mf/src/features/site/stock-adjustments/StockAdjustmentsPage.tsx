@@ -134,7 +134,7 @@ export const StockAdjustmentsPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <Button size="sm" onClick={addDialog.open}>
+            <Button shortcut="n" size="sm" onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               Add Adjustment
             </Button>

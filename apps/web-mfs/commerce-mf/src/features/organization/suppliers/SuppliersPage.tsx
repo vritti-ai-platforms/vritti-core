@@ -219,7 +219,7 @@ export const SuppliersPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <Button size="sm" permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
+            <Button shortcut="n" size="sm" permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               Add Supplier
             </Button>

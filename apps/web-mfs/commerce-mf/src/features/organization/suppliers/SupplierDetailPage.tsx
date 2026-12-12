@@ -37,17 +37,15 @@ export const SupplierDetailPage = () => {
   const setPurchasingBlockedMutation = useSetSupplierPurchasingBlocked();
   const setPostingBlockedMutation = useSetSupplierPostingBlocked();
 
-  const handleDelete = useCallback(async () => {
-    const confirmed = await confirm({
+  const handleDelete = useCallback(() => {
+    void confirm({
       title: `Delete "${supplier.partyName}"?`,
       description:
         'This supplier and what it sells will be permanently removed. A supplier enrolled in a purchasing organization or legal entity cannot be deleted.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(supplier.id, { onSuccess: () => navigate('..') }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(supplier.id, { onSuccess: () => navigate('..') });
-    }
   }, [supplier, confirm, deleteMutation, navigate]);
 
   return (

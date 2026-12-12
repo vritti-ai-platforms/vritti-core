@@ -7,6 +7,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -31,10 +32,20 @@ interface EditPriceDialogProps {
   uomId: string;
   // Every currency the supplier trades in; the price starts in its own
   currencyCodes: CurrencyCode[];
-  price: SupplierItemPriceRow;
+  price: EditablePrice;
+  // the code that lets a price in force change beyond its end date; without it (or its grant) only the end date does
+  inForcePermission?: string;
+  // removing the price, beside the dialog's actions
+  deleteAction?: React.ReactNode;
   onSuccess: () => void;
   onCancel: () => void;
 }
+
+// What editing a price reads: a price row's, or a timeline bar's price
+export type EditablePrice = Pick<
+  SupplierItemPriceRow,
+  'id' | 'unitPrice' | 'mrpId' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom' | 'validTo'
+>;
 
 export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
   useUpdatePrice,
@@ -45,10 +56,15 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
   uomId,
   currencyCodes,
   price,
+  inForcePermission,
+  deleteAction,
   onSuccess,
   onCancel,
 }) => {
   const inForce = isPriceInForce(price, isoTodayDate(useWorkspaceTimeZone()));
+  const mayChangeInForce = usePermission(inForcePermission).available && !!inForcePermission;
+  // only its end date changes once it has taken effect, unless the user may change a price in force
+  const endOnly = inForce && !mayChangeInForce;
   const form = useForm<UpdateSupplierItemPriceFormData>({
     resolver: zodResolver(updateSupplierItemPriceSchema),
     defaultValues: {
@@ -69,7 +85,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
       onCancel={onCancel}
       transformSubmit={(data) => ({
         priceId: price.id,
-        data: inForce
+        data: endOnly
           ? { validTo: data.validTo || null }
           : {
               unitPrice: data.unitPrice,
@@ -79,11 +95,18 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
             },
       })}
     >
-      {inForce && (
+      {endOnly && (
         <Alert
           variant="info"
           title="Price in force"
           description="This price has taken effect, so only its end date can change. Add a new price to change the terms."
+        />
+      )}
+      {inForce && !endOnly && (
+        <Alert
+          variant="warning"
+          title="Price in force"
+          description="This price has taken effect. Changing it also changes what it says for the days already past."
         />
       )}
       <FormSection title="Price" contentClassName="block">
@@ -93,7 +116,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
               name="unitPrice"
               label="Unit Price"
               currencies={price.mrpId ? [price.unitPrice.currency] : currencyCodes}
-              disabled={inForce}
+              disabled={endOnly}
             />
             <InventoryItemMrpSelector
               name="mrpId"
@@ -119,7 +142,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
             integer
             positive
             placeholder="e.g. 9"
-            disabled={inForce}
+            disabled={endOnly}
           />
           <TextField
             name="schemeFreeQty"
@@ -128,11 +151,12 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
             integer
             positive
             placeholder="e.g. 1"
-            disabled={inForce}
+            disabled={endOnly}
           />
         </div>
       </FormSection>
       <DialogActions>
+        {deleteAction && <div className="me-auto">{deleteAction}</div>}
         <Button type="button" variant="outline" data-cancel>
           Cancel
         </Button>

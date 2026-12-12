@@ -30,7 +30,7 @@ export const DeleteInboundDeliveryZone: React.FC<DeleteInboundDeliveryZoneProps>
         confirmLabel: 'Delete',
         variant: 'destructive',
       }}
-      onClick={() => deleteMutation.mutate(delivery.id, { onSuccess: () => navigate('..') })}
+      onClick={() => deleteMutation.mutateAsync(delivery.id, { onSuccess: () => navigate('..') })}
       isLoading={deleteMutation.isPending}
       disabled={!!purchaseLock}
       warning={purchaseLock}

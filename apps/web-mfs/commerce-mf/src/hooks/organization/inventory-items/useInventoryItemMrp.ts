@@ -16,9 +16,7 @@ import {
   getOrgInventoryItemMrpTable,
   updateOrgInventoryItemMrp,
 } from '@/services/organization/inventory-items.service';
-import { ORG_INVENTORY_ITEM_KEY, ORG_INVENTORY_ITEM_MRP_KEY } from './keys';
-
-const ITEM_ID_INDEX = ORG_INVENTORY_ITEM_KEY('').length - 1;
+import { ORG_INVENTORY_ITEM_MRP_KEY } from './keys';
 
 // The item's MRPs for its data table; keeps the rows on screen while the table state changes, never another item's,
 // and self-gates on the MRP view permission
@@ -27,8 +25,6 @@ export function useInventoryItemMrpTable(inventoryItemId: string) {
   return useQuery<InventoryItemMrpTableResponse, AxiosError>({
     queryKey: ORG_INVENTORY_ITEM_MRP_KEY(inventoryItemId),
     queryFn: () => getOrgInventoryItemMrpTable(inventoryItemId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[ITEM_ID_INDEX] === inventoryItemId ? previous : undefined,
     enabled: available && !!inventoryItemId,
   });
 }

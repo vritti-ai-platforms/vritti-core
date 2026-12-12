@@ -10,7 +10,7 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDialog } from '@vritti/quantum-ui/hooks';
+import { useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
@@ -32,7 +32,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FULFILMENT_TYPE_META, type OfferingData, type OfferingVariantData } from '@/schemas/offerings';
 import { facetFilters } from '../../components/facetFilters';
@@ -113,13 +113,11 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   const setStatusMutation = useUpdate();
   const markActiveMutation = useMarkActive();
   const markInactiveMutation = useMarkInactive();
-  const taxClassDialog = useDialog();
-  const attributeDialog = useDialog();
+  // Each opens for the selection as it is then, so closing the selection bar cannot strand it; the attribute dialog
+  // takes the rows themselves, reading what they already carry to seed its ticks
+  const taxClassDialog = useDataDialog<string[]>();
+  const attributeDialog = useDataDialog<OfferingVariantData[]>();
   const clearTaxClassMutation = useBulkClearTaxClass();
-  // The row selection is captured when the dialog opens, so closing the selection bar cannot strand it
-  const [taxClassTargets, setTaxClassTargets] = useState<string[]>([]);
-  // The rows themselves, not just their ids: the dialog reads what they already carry to seed its ticks
-  const [attributeTargets, setAttributeTargets] = useState<OfferingVariantData[]>([]);
 
   const meta = FULFILMENT_TYPE_META[offering.fulfilmentType];
 
@@ -229,7 +227,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -245,7 +243,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
       permissions.variants.delete,
       permissions.variants.edit,
       setStatusMutation,
-      deleteMutation.mutate,
+      deleteMutation.mutateAsync,
     ],
   );
 
@@ -317,10 +315,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 startAdornment={<Receipt className="size-4" />}
                 disabled={!offering.canEdit}
                 disabledTip="This offering belongs to a wider scope."
-                onClick={() => {
-                  setTaxClassTargets(rows.map((row) => row.original.id));
-                  taxClassDialog.open();
-                }}
+                onClick={() => taxClassDialog.open(rows.map((row) => row.original.id))}
               >
                 Override Tax Class
               </Button>
@@ -335,10 +330,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                     ? 'This product has no attributes yet. Add one on the Attributes tab.'
                     : 'This offering belongs to a wider scope.'
                 }
-                onClick={() => {
-                  setAttributeTargets(rows.map((row) => row.original));
-                  attributeDialog.open();
-                }}
+                onClick={() => attributeDialog.open(rows.map((row) => row.original))}
               >
                 Set Attribute
               </Button>
@@ -400,6 +392,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
           actions: (
             <div className="flex gap-2">
               <Button
+                shortcut="n"
                 size="sm"
                 variant="outline"
                 startAdornment={<Plus className="size-4" />}
@@ -477,12 +470,12 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
         icon={Tags}
         title="Set Attribute"
         description="One attribute across the selection. Its values are replaced; the others are left alone."
-        content={(close) => (
+        render={(close, variants) => (
           <BulkSetVariantsAttributeDialog
             useSet={useBulkSetAttribute}
             offeringId={offering.id}
             attributes={attributes}
-            variants={attributeTargets}
+            variants={variants}
             onSuccess={() => {
               table.resetRowSelection();
               close();
@@ -497,11 +490,11 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
         icon={Receipt}
         title="Override Tax Class"
         description="Pins one tax class on every selected variant."
-        content={(close) => (
+        render={(close, variantIds) => (
           <BulkSetVariantsTaxClassDialog
             useSet={useBulkSetTaxClass}
             offeringId={offering.id}
-            variantIds={taxClassTargets}
+            variantIds={variantIds}
             onSuccess={() => {
               table.resetRowSelection();
               close();

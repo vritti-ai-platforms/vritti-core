@@ -1,25 +1,16 @@
 import { type BulkSetSupplierItemPurchasingDataDto } from '@commerce/supplier-items/dto/request/bulk-set-supplier-item-purchasing-data.dto';
 import { type DeleteSupplierItemPurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-supplier-item-purchasing-data.dto';
 import { type SetSupplierItemPurchasingDataDto } from '@commerce/supplier-items/dto/request/set-supplier-item-purchasing-data.dto';
-import {
-  type PurchasingDataScope,
-  PurchasingDataScopeValues,
-  type SupplierItemPurchasingDataRowResponseDto,
-} from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-row-response.dto';
+import { type SupplierItemPurchasingDataRowResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-row-response.dto';
 import { type SupplierItemPurchasingDataTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-table-response.dto';
+import { type NamedPurchasingDataField, withScopeNames } from '@commerce/supplier-items/purchasing-data-scope-names';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
-
-type NamedRowField =
-  | 'leadTimeScopeName'
-  | 'minOrderScopeName'
-  | 'fallbackLeadTimeScopeName'
-  | 'fallbackMinOrderScopeName';
 
 @Injectable()
 export class PoSupplierItemsGatewayService {
@@ -58,7 +49,7 @@ export class PoSupplierItemsGatewayService {
       `commerce-po-supplier-${supplierId}-items`,
     );
     const { result, count } = await this.nats.send<{
-      result: Omit<SupplierItemPurchasingDataRowResponseDto, NamedRowField>[];
+      result: Omit<SupplierItemPurchasingDataRowResponseDto, NamedPurchasingDataField>[];
       count: number;
     }>('commerce', 'po.suppliers.items.table', { supplierId, ...state });
     const [organizationName, purchasingOrgName, siteNames] = await Promise.all([
@@ -66,22 +57,8 @@ export class PoSupplierItemsGatewayService {
       this.ownerNames.requirePurchasingOrgName(orgId, purchasingOrganizationId),
       this.ownerNames.requireSiteNames(orgId, _.uniq(_.map(result, 'siteId'))),
     ]);
-    // Names a scope of the row: its site, the purchasing organization or the organization
-    const nameOf = (scope: PurchasingDataScope, siteId: string): string => {
-      if (scope === PurchasingDataScopeValues.PURCHASING_ORG) return purchasingOrgName;
-      if (scope === PurchasingDataScopeValues.ORG) return organizationName;
-      const siteName = siteNames.get(siteId);
-      if (siteName === undefined) throw new NotFoundException(`Site ${siteId} was not found.`);
-      return siteName;
-    };
     return {
-      result: result.map((row) => ({
-        ...row,
-        leadTimeScopeName: nameOf(row.leadTimeScope, row.siteId),
-        minOrderScopeName: nameOf(row.minOrderScope, row.siteId),
-        fallbackLeadTimeScopeName: nameOf(row.fallbackLeadTimeScope, row.siteId),
-        fallbackMinOrderScopeName: nameOf(row.fallbackMinOrderScope, row.siteId),
-      })),
+      result: withScopeNames(result, { organizationName, purchasingOrgName, siteNames }),
       count,
       state,
       activeViewId,

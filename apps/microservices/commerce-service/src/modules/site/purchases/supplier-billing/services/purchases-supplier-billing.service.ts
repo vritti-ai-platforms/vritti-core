@@ -72,6 +72,7 @@ export class PurchasesSupplierBillingService {
     });
     const receipts = invoiceable.filter(
       (row) =>
+        row.poPurchasingOrganizationId === dto.purchasingOrganizationId &&
         SUPPLIER_INVOICE_PURCHASE_TYPES.includes(row.poPurchaseType) &&
         row.poStatus !== PurchaseOrderStatusValues.CANCELLED &&
         row.poCurrencyCode === dto.currencyCode &&

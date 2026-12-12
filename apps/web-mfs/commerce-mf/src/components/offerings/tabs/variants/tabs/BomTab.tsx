@@ -57,8 +57,8 @@ export const BomTab: React.FC<BomTabProps> = ({
   const deleteMutation = useDelete();
   const suggestionMutation = useAddSuggested();
   const handleRemove = useCallback(
-    async (line: BomLineData) => {
-      const confirmed = await confirm({
+    (line: BomLineData) => {
+      void confirm({
         title: `Remove "${line.inventoryItemName}"?`,
         description:
           lines.length <= meta.minBomLines
@@ -66,9 +66,8 @@ export const BomTab: React.FC<BomTabProps> = ({
             : 'The component will be removed from this bill of materials.',
         confirmLabel: 'Remove',
         variant: 'destructive',
+        onConfirm: () => deleteMutation.mutateAsync({ variantId: variant.id, lineId: line.id }),
       });
-      if (!confirmed) return;
-      deleteMutation.mutate({ variantId: variant.id, lineId: line.id });
     },
     [confirm, meta, deleteMutation, variant, lines.length],
   );

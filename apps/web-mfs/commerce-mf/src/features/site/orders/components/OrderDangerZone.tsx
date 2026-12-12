@@ -25,25 +25,24 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
   const packages = pickListQuery.data?.packages ?? [];
   const hasMaterial = packages.some((pkg) => pkg.materials.length > 0);
 
-  const handleCancel = async () => {
+  const handleCancel = () => {
     if (hasMaterial) {
       cancelDialog.open();
       return;
     }
-    const confirmed = await confirm({
+    void confirm({
       title: `Cancel "${order.orderNumber}"?`,
       description: isFulfilled
         ? 'The order is marked cancelled after fulfillment. Its parcel is already with the courier. This cannot be undone.'
         : 'The order stops here and its shipment is cancelled. This cannot be undone.',
       confirmLabel: 'Cancel Order',
       variant: 'destructive',
+      onConfirm: () =>
+        statusMutation.mutateAsync({
+          id: order.id,
+          status: isFulfilled ? 'CANCELLED_AFTER_FULFILLMENT' : 'CANCELLED_BEFORE_FULFILLMENT',
+        }),
     });
-    if (confirmed) {
-      statusMutation.mutate({
-        id: order.id,
-        status: isFulfilled ? 'CANCELLED_AFTER_FULFILLMENT' : 'CANCELLED_BEFORE_FULFILLMENT',
-      });
-    }
   };
 
   if (!canCancel) return null;

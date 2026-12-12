@@ -133,7 +133,7 @@ export const PurchasingGroupsPage = () => {
                 confirmLabel: 'Delete',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate(group.id),
+              onClick: () => deleteMutation.mutateAsync(group.id),
             },
           ];
           return <RowActions actions={actions} />;
@@ -142,7 +142,7 @@ export const PurchasingGroupsPage = () => {
         enableHiding: false,
       },
     ],
-    [setActiveMutation, deleteMutation.mutate],
+    [setActiveMutation, deleteMutation.mutateAsync],
   );
 
   const purchasingGroupsTable = useDataTable({
@@ -184,6 +184,7 @@ export const PurchasingGroupsPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

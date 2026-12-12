@@ -146,6 +146,7 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
 
   const newPurchaseOrderAction = !binding.receiveOnly && (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.add}
       startAdornment={<Plus className="size-4" />}

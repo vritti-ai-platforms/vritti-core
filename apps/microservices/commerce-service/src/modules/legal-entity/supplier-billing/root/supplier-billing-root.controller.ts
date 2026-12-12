@@ -7,6 +7,7 @@ import { LeCreateSupplierBillingDto } from '@domain/supplier-billing/dto/request
 import { LeInvoiceableGoodsReceiptsQueryDto } from '@domain/supplier-billing/dto/request/le-invoiceable-goods-receipts-query.dto';
 import { UpdateSupplierBillingDto } from '@domain/supplier-billing/dto/request/update-supplier-billing.dto';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -35,6 +36,7 @@ export class LeSupplierBillingRootController {
   ): Promise<CreateResponseDto<SupplierBillingDto>> {
     const { siteId, ...invoice } = dto;
     this.logger.log(`le.supplierBilling.create — supplierId: ${invoice.supplierId}, site: ${siteId}`);
+    assertServingPurchasingOrg(headers, invoice.purchasingOrganizationId);
     return this.service.create(invoice, {
       siteId,
       leCurrencyCode: headers.leCurrencyCode,

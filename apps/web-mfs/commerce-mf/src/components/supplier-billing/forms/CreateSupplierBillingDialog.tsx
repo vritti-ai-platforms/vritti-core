@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
@@ -7,10 +8,10 @@ import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/h
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
-import { isoTodayDate } from '@vritti/quantum-ui/timezone';
+import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   buildCreateSupplierBillingSchema,
@@ -18,6 +19,7 @@ import {
   type SupplierBilling,
 } from '@/schemas/supplier-billing';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { SupplierBillingCreateBinding } from '../bindings';
@@ -58,36 +60,38 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
       notes: '',
     },
   });
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const createMutation = binding.useCreateInvoice({ onSuccess });
 
-  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
-  const lastSupplierIdRef = useRef(initialSupplierId);
-  const siteId = useWatch({ control: form.control, name: 'siteId' });
-  const today = isoTodayDate(useWorkspaceTimeZone(siteId));
+  // The supplier picked, whose currencies the invoice can be in, its default first
+  const supplierPicker = useContextState<SupplierPickerOption>({});
+  const supplierCurrencies: CurrencyCode[] = supplierPicker.selectedOption
+    ? currenciesDefaultFirst(supplierPicker.selectedOption.additionals)
+    : [];
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
-  const documentDate = useWatch({ control: form.control, name: 'documentDate' });
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
 
-  // Today is the picked site's day; the dates follow it until edited
-  useEffect(() => {
+  // Today is the site's day: the dates follow it until edited
+  const followSiteToday = (siteId: string | null | undefined) => {
     if (form.getFieldState('documentDate').isDirty) return;
-    form.resetField('documentDate', { defaultValue: today });
-    if (!form.getFieldState('taxDate').isDirty) form.resetField('taxDate', { defaultValue: today });
-  }, [today, form]);
+    const siteToday = isoTodayDate(workspaceTimeZone(siteId));
+    form.resetField('documentDate', { defaultValue: siteToday });
+    if (!form.getFieldState('taxDate').isDirty) form.resetField('taxDate', { defaultValue: siteToday });
+  };
 
   // The tax date follows the invoice date until it is picked
-  useEffect(() => {
-    if (documentDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', documentDate);
-  }, [documentDate, form]);
+  const followDocumentDate = (date: string | null) => {
+    if (date && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', date);
+  };
 
-  // The supplier offers its own currencies, starting from its default; picking another one clears the site, where the
-  // new supplier may not be enrolled
+  // A newly picked supplier sets the currency to its default and clears the site, where it may not be enrolled; the
+  // supplier the dialog opens with (reported as it loads, before the field holds anything else) keeps both
   const handleSupplierSelect = (option: SupplierPickerOption | null) => {
-    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
-    const nextSupplierId = option ? String(option.value) : undefined;
-    const changed = nextSupplierId !== lastSupplierIdRef.current;
-    lastSupplierIdRef.current = nextSupplierId;
-    if (changed) form.resetField('siteId');
+    const changed = (option?.value ?? undefined) !== form.getValues('supplierId');
+    if (changed) {
+      form.resetField('siteId');
+      followSiteToday(undefined);
+    }
     if (option && (changed || !form.getValues('currencyCode'))) {
       form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     } else if (!option) {
@@ -102,6 +106,7 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
+        purchasingOrganizationId: data.purchasingOrganizationId,
         supplierId: data.supplierId,
         siteId: data.siteId,
         documentNumber: data.documentNumber,
@@ -117,18 +122,30 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
         description={binding.spansSites ? 'The site must be one the supplier is enrolled at.' : undefined}
         contentClassName={binding.spansSites ? undefined : 'block'}
       >
+        <PurchasingOrganizationSelector
+          name="purchasingOrganizationId"
+          selectFirst
+          onOptionSelect={() => {
+            if (!supplierId) form.resetField('supplierId');
+          }}
+        />
         <SupplierSelector
+          key={purchasingOrganizationId}
           name="supplierId"
+          purchasingOrganizationId={purchasingOrganizationId}
+          context={supplierPicker}
           onOptionSelect={handleSupplierSelect}
           disabled={!!supplierId}
           disabledTip="The invoice is from the supplier this list belongs to"
         />
-        {binding.spansSites && <SiteSelector name="siteId" />}
+        {binding.spansSites && (
+          <SiteSelector name="siteId" onChange={() => followSiteToday(form.getValues('siteId'))} />
+        )}
       </FormSection>
 
       <FormSection title="Invoice">
         <TextField name="documentNumber" label="Invoice Number" placeholder="As printed by the supplier" />
-        <DatePicker name="documentDate" label="Invoice Date" />
+        <DatePicker name="documentDate" label="Invoice Date" onChange={followDocumentDate} />
         <DatePicker name="taxDate" label="Tax Date" description="Follows the invoice date until changed" />
       </FormSection>
 

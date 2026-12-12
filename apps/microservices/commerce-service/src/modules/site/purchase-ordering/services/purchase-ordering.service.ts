@@ -95,7 +95,7 @@ export interface DirectOrderLine {
 
 export interface DirectOrder {
   siteId: string;
-  purchasingOrganizationId: string | null;
+  purchasingOrganizationId: string;
   purchasingGroupId: string;
   supplierId: string;
   currencyCode: string;
@@ -171,7 +171,7 @@ export class PurchaseOrderingService {
       );
       const terms = await this.supplierItemsService.findTermsAtSite(
         group.key.supplierId,
-        group.key.siteId,
+        { siteId: group.key.siteId, purchasingOrgId: group.purchasingOrganizationId },
         group.allocations.map(({ allocation }) => allocation),
       );
       const join = () => this.database.runInTransaction(() => this.joinDraft(group, { ...enrollment, terms }, site));
@@ -193,11 +193,9 @@ export class PurchaseOrderingService {
   // received quantity on a line of its item, unit, price and scheme, then records what it ordered when the site updates
   // supplier items from its orders, in the caller's transaction
   async createDirectOrder(order: DirectOrder): Promise<CreatedDirectOrder> {
-    const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
-      order.supplierId,
-      order.siteId,
-      order.purchasingOrganizationId ? { purchasingOrganizationId: order.purchasingOrganizationId } : {},
-    );
+    const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(order.supplierId, order.siteId, {
+      purchasingOrganizationId: order.purchasingOrganizationId,
+    });
     const po = await this.purchaseOrdersService.createForPurchase({
       siteId: order.siteId,
       purchasingOrganizationId: order.purchasingOrganizationId,

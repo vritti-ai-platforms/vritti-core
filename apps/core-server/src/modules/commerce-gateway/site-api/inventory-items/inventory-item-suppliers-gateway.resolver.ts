@@ -19,8 +19,19 @@ export class InventoryItemSuppliersResolver {
     @Args('inventoryItemId', { type: () => ID }) inventoryItemId: string,
     @Args('first', { type: () => Int, nullable: true }) first?: number,
     @Args('after', { type: () => String, nullable: true }) after?: string,
+    @Args('purchasingOrganizationId', {
+      type: () => ID,
+      nullable: true,
+      description: 'A purchasing organization serving the site whose prices and terms to show; none shows none',
+    })
+    purchasingOrganizationId?: string,
   ): Promise<InventoryItemSupplierConnection> {
     this.logger.log('QUERY inventoryItemSuppliers');
-    return this.inventoryItemsGatewayService.findSuppliersForFeed({ inventoryItemId, first, after });
+    return this.inventoryItemsGatewayService.findSuppliersForFeed({
+      inventoryItemId,
+      first,
+      after,
+      purchasingOrganizationId,
+    });
   }
 }

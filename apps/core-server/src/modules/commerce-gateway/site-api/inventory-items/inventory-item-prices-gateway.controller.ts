@@ -1,5 +1,5 @@
 import type { InventoryItemPriceHistoryResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-price-history-response.dto';
-import type { ItemSupplierPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/item-supplier-price-table-response.dto';
+import type { PriceTimelineTableResponseDto } from '@commerce/supplier-item-prices/dto/response/price-timeline-response.dto';
 import { Controller, Get, Logger, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -18,10 +18,10 @@ export class SiteInventoryItemPricesGatewayController {
 
   constructor(private readonly service: SiteInventoryItemPricesGatewayService) {}
 
-  // Returns every supplier's price rows for the item at this site
+  // Returns the item's price lines at this site, each with the most specific price it pays over time
   @Get('table')
   @RequirePermission(SITE_INVENTORY_ITEMS.prices.view)
-  findTable(@Param('id') id: string, @UserId() userId: string): Promise<ItemSupplierPriceTableResponseDto> {
+  findTable(@Param('id') id: string, @UserId() userId: string): Promise<PriceTimelineTableResponseDto> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/prices/table`);
     return this.service.findTable(id, userId);
   }

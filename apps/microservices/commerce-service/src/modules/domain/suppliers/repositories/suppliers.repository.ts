@@ -42,6 +42,9 @@ const partyTaxIdField = <T>(column: AnyPgColumn) =>
   )`;
 
 export type SupplierSelectFilters = {
+  // The purchasing org whose terms (currencies, payment term) the options carry; a purchasing-org workspace's own when
+  // none is named, else none
+  purchasingOrganizationId?: string;
   activeOnly?: boolean;
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
@@ -131,7 +134,11 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         default: null,
         allowed: {
           code: suppliers.code,
-          currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id),
+          currencyCode: supplierPoEnrollmentField<string | null>(
+            supplierPoEnrollments.currencyCode,
+            suppliers.id,
+            filters.purchasingOrganizationId ?? null,
+          ),
         },
       },
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
@@ -144,11 +151,16 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   // The fields every supplier picker may return
   private supplierFields(filters: SupplierSelectFilters) {
     const supplies = this.suppliesAnyItem(filters);
+    const terms = filters.purchasingOrganizationId ?? null;
     return {
       code: suppliers.code,
       partyId: suppliers.partyId,
-      currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id),
-      currencyCodes: supplierPoEnrollmentField<string[] | null>(supplierPoEnrollments.currencyCodes, suppliers.id),
+      currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id, terms),
+      currencyCodes: supplierPoEnrollmentField<string[] | null>(
+        supplierPoEnrollments.currencyCodes,
+        suppliers.id,
+        terms,
+      ),
       purchasingBlocked: suppliers.purchasingBlocked,
       paymentTermName: {
         value: sql<string | null>`${paymentTermNames.paymentTermName}`,
@@ -156,7 +168,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           table: paymentTermNames,
           on: eq(
             paymentTermNames.paymentTermNameId,
-            supplierPoEnrollmentField<string>(supplierPoEnrollments.paymentTermId, suppliers.id),
+            supplierPoEnrollmentField<string>(supplierPoEnrollments.paymentTermId, suppliers.id, terms),
           ),
         },
       },

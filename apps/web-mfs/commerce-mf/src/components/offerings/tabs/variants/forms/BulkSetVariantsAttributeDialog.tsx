@@ -7,7 +7,6 @@ import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Select } from '@vritti/quantum-ui/Select';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   type BulkSetVariantsAttributeFormData,
@@ -64,16 +63,9 @@ export const BulkSetVariantsAttributeDialog: React.FC<BulkSetVariantsAttributeDi
   const valueIds = useWatch({ control: form.control, name: 'valueIds' }) ?? [];
   const attribute = attributes.find((entry) => entry.id === attributeId);
 
-  const union = useMemo(() => unionValueIds(variants, attributeId), [variants, attributeId]);
-
-  // Values belong to one attribute, so switching attributes has to reset the picks — the server rejects a value that is
-  // not on the named attribute, and this seeds the union in its place. setValue rather than the whole form object:
-  // useForm returns a fresh object every render, so depending on it would re-run this on every render and the useWatch
-  // above would re-render on each write.
-  const { setValue } = form;
-  useEffect(() => {
-    setValue('valueIds', union);
-  }, [union, setValue]);
+  // Values belong to one attribute, so switching attributes resets the picks — the server rejects a value that is not
+  // on the named attribute — to everything the selected variants carry of the new one
+  const seedValues = () => form.setValue('valueIds', unionValueIds(variants, form.getValues('attributeId') ?? ''));
 
   const carried = variants.map((variant) => carriedValueIds(variant, attributeId));
   const agrees = new Set(carried.map((set) => [...set].sort().join('|'))).size <= 1;
@@ -95,6 +87,7 @@ export const BulkSetVariantsAttributeDialog: React.FC<BulkSetVariantsAttributeDi
 
         <Select
           name="attributeId"
+          onChange={seedValues}
           label="Attribute"
           placeholder="Select an attribute"
           options={attributes.map((entry) => ({ value: entry.id, label: entry.name }))}
@@ -124,7 +117,7 @@ export const BulkSetVariantsAttributeDialog: React.FC<BulkSetVariantsAttributeDi
                 description: value.code,
               }))}
               value={valueIds}
-              onValueChange={(ids) => setValue('valueIds', ids, { shouldDirty: true })}
+              onValueChange={(ids) => form.setValue('valueIds', ids, { shouldDirty: true })}
               error={form.formState.errors.valueIds?.message}
             />
           ))}

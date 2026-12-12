@@ -7,6 +7,13 @@ export const SourcingRuleKindValues = {
 } as const;
 export type SourcingRuleKind = (typeof SourcingRuleKindValues)[keyof typeof SourcingRuleKindValues];
 
+// What a rule says: the supplier may (allowed — it then has a place in the item's order) or must not be bought from
+export const SourcingRuleValues = {
+  ALLOWED: 'ALLOWED',
+  BLOCKED: 'BLOCKED',
+} as const;
+export type SourcingRule = (typeof SourcingRuleValues)[keyof typeof SourcingRuleValues];
+
 export const SourcingRuleValidityValues = {
   IN_FORCE: 'IN_FORCE',
   SCHEDULED: 'SCHEDULED',

@@ -1,10 +1,9 @@
-import type {
-  SupplierItemPriceDto,
-  SupplierPriceDto,
-} from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
+import type { PriceTimelineRowDto } from '@domain/supplier-item-prices/dto/entity/price-timeline.dto';
+import type { SupplierItemPriceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
 import type { SupplierItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
 import { AddSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/add-supplier-item-price.dto';
-import { UpdateSupplierItemPriceDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price.dto';
+import { DeleteSupplierItemPriceWithRightsDto } from '@domain/supplier-item-prices/dto/request/delete-supplier-item-price-with-rights.dto';
+import { UpdateSupplierItemPriceWithRightsDto } from '@domain/supplier-item-prices/dto/request/update-supplier-item-price-with-rights.dto';
 import { purchasingOrgWorkspaceOf } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -31,20 +30,20 @@ export class PoSupplierPricesController {
     return this.service.addPrice(dto, purchasingOrgWorkspaceOf(headers));
   }
 
-  // Updates a price row's amount, scheme, or end date
+  // Updates a price row's amount, scheme, or end date; one in force only its end date unless the caller may change it
   @MessagePattern({ cmd: 'po.suppliers.prices.update' })
-  update(@Payload() dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
-    this.logger.log(`po.suppliers.prices.update — id: ${dto.id}`);
+  update(@Payload() dto: UpdateSupplierItemPriceWithRightsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.update — id: ${dto.id}, inForce: ${dto.inForce}`);
     return this.service.updatePrice(dto);
   }
 
-  // Returns the prices of a supplier's items in the purchasing organization, or at the site in the table's context,
-  // narrowed to one item by its supplierItemId context filter
+  // Returns one page of the supplier's price lines at the site in the table's context, each with the price it pays there
+  // over time
   @MessagePattern({ cmd: 'po.suppliers.prices.table' })
   table(
     @Payload() data: { supplierId: string } & TableState,
     @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
+  ): Promise<{ result: PriceTimelineRowDto[]; count: number }> {
     const { supplierId, ...state } = data;
     this.logger.log(`po.suppliers.prices.table — supplierId: ${supplierId}`);
     return this.service.findPricesForTable(supplierId, state, purchasingOrgWorkspaceOf(headers));
@@ -60,10 +59,10 @@ export class PoSupplierPricesController {
     return this.service.findPriceHistory(data.supplierItemId, data.context, purchasingOrgWorkspaceOf(headers));
   }
 
-  // Deletes a future price row
+  // Deletes a scheduled price row, or one in force when the caller may
   @MessagePattern({ cmd: 'po.suppliers.prices.delete' })
-  delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
-    this.logger.log(`po.suppliers.prices.delete — id: ${data.id}`);
-    return this.service.deletePrice(data.id);
+  delete(@Payload() dto: DeleteSupplierItemPriceWithRightsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.delete — id: ${dto.id}, inForce: ${dto.inForce}`);
+    return this.service.deletePrice(dto);
   }
 }

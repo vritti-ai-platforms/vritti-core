@@ -1,4 +1,4 @@
-import type { SupplierSourcingRuleTableRowDto } from '@domain/supplier-items/dto/entity/sourcing-rule.dto';
+import type { SourcingRuleTimelineRowDto } from '@domain/supplier-items/dto/entity/sourcing-rule-timeline.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -11,11 +11,11 @@ export class PoSupplierSourcingRulesController {
 
   constructor(private readonly service: PoSupplierSourcingRulesService) {}
 
-  // Returns one page of the supplier's sourcing rules at the site the table's context names
+  // Returns one page of the supplier's sourcing timeline at the site the table's context names: a row per item
   @MessagePattern({ cmd: 'po.suppliers.sourcingRules.table' })
   table(
     @Payload() data: { supplierId: string } & TableState,
-  ): Promise<{ result: SupplierSourcingRuleTableRowDto[]; count: number }> {
+  ): Promise<{ result: SourcingRuleTimelineRowDto[]; count: number }> {
     const { supplierId, ...state } = data;
     this.logger.log(`po.suppliers.sourcingRules.table — supplierId: ${supplierId}`);
     return this.service.findForTable(supplierId, state);

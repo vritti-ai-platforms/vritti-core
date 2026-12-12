@@ -78,6 +78,12 @@ export const SITE_INVENTORY_ITEMS = {
     edit: 'site.inventory-items.locations.edit',
     delete: 'site.inventory-items.locations.delete',
   },
+  // Each supplier's price, lead time and minimum order for the item in a purchasing org serving the site: view shows them,
+  // edit sets the site's own lead time and minimum order
+  purchasingData: {
+    view: 'site.inventory-items.purchasing-data.view',
+    edit: 'site.inventory-items.purchasing-data.edit',
+  },
   // Which suppliers the site may, should or must not buy the item from
   sourcingRules: {
     view: 'site.inventory-items.sourcing-rules.view',

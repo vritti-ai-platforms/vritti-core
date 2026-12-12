@@ -1,3 +1,4 @@
+export { EnabledPermissions, rememberEnabledPermissions } from './enabled-permissions.decorator';
 export {
   FIELD_PERMISSION_KEY,
   FieldPermission,

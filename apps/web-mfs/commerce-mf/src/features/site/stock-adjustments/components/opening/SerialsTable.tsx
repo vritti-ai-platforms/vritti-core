@@ -18,6 +18,7 @@ import { Empty } from '@vritti/quantum-ui/Empty';
 import { useBarcodeScanner, useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { formatHotkey, KbdGroup } from '@vritti/quantum-ui/Kbd';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { ScanBarcodeButton } from '@vritti/quantum-ui/ScanBarcodeButton';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
@@ -66,17 +67,15 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
     if (line?.isBalanced && addSerialDialog.isOpen) addSerialDialog.close();
   }, [line?.isBalanced, addSerialDialog]);
 
-  const handleRemoveLine = useCallback(async () => {
+  const handleRemoveLine = useCallback(() => {
     if (!line) return;
-    const confirmed = await confirm({
+    void confirm({
       title: 'Remove this line?',
       description: 'This line and any serials added under it will be removed.',
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeLineMutation.mutateAsync(line.id, { onSuccess: () => onLineRemoved?.() }),
     });
-    if (confirmed) {
-      removeLineMutation.mutate(line.id, { onSuccess: () => onLineRemoved?.() });
-    }
   }, [confirm, line, removeLineMutation, onLineRemoved]);
 
   const columns = useMemo<ColumnDef<StockAdjustmentLineItemData>[]>(
@@ -113,7 +112,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
                         confirmLabel: 'Remove',
                         variant: 'destructive',
                       },
-                      onClick: () => removeSerialMutation.mutate(row.original.id),
+                      onClick: () => removeSerialMutation.mutateAsync(row.original.id),
                     },
                   ]}
                 />
@@ -124,7 +123,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
           ]
         : []),
     ],
-    [isDraft, removeSerialMutation.mutate],
+    [isDraft, removeSerialMutation.mutateAsync],
   );
 
   const tableSlug = lineId
@@ -146,16 +145,17 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
   const { table } = stockAdjustmentLineItemsTable;
 
   const handleBulkRemove = useCallback(
-    async (rows: Parameters<SelectActions<StockAdjustmentLineItemData>>[0]) => {
-      const confirmed = await confirm({
-        title: `Remove ${rows.length} serial${rows.length === 1 ? '' : 's'}?`,
+    (rows: Parameters<SelectActions<StockAdjustmentLineItemData>>[0]) => {
+      void confirm({
+        title: `Remove ${pluralize('serial', rows.length, true)}?`,
         description: 'These serials will no longer be part of this line.',
         confirmLabel: 'Remove',
         variant: 'destructive',
+        onConfirm: async () => {
+          await Promise.all(rows.map((r) => removeSerialMutation.mutateAsync(r.original.id)));
+          table.resetRowSelection();
+        },
       });
-      if (!confirmed) return;
-      await Promise.all(rows.map((r) => removeSerialMutation.mutateAsync(r.original.id)));
-      table.resetRowSelection();
     },
     [confirm, removeSerialMutation, table],
   );
@@ -275,6 +275,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
               ? {
                   actions: (
                     <Button
+                      shortcut="n"
                       size="sm"
                       startAdornment={<Plus className="size-4" />}
                       onClick={addSerialDialog.open}

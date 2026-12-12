@@ -163,7 +163,7 @@ export const StorageTypesPage = () => {
                 confirmLabel: 'Delete',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate(storageType.id),
+              onClick: () => deleteMutation.mutateAsync(storageType.id),
             },
           ];
           return <RowActions actions={actions} />;
@@ -172,7 +172,7 @@ export const StorageTypesPage = () => {
         enableHiding: false,
       },
     ],
-    [deleteMutation.mutate],
+    [deleteMutation.mutateAsync],
   );
 
   const storageTypesTable = useDataTable({
@@ -216,6 +216,7 @@ export const StorageTypesPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

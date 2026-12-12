@@ -112,6 +112,7 @@ export const CartsPage: React.FC<{ binding: CartsBinding }> = ({ binding }) => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={permissions.add}
               startAdornment={<Plus className="size-4" />}

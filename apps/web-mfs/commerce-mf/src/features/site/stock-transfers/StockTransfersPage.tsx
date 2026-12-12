@@ -123,7 +123,7 @@ export const StockTransfersPage = () => {
         }}
         toolbarActions={{
           actions: (
-            <Button size="sm" onClick={addDialog.open}>
+            <Button shortcut="n" size="sm" onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               Create Transfer
             </Button>

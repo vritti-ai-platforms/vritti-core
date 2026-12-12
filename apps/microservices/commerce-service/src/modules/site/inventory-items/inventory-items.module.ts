@@ -18,6 +18,8 @@ import { InventoryItemsLotsController } from './lots/inventory-items-lots.contro
 import { InventoryItemsLotsService } from './lots/services/inventory-items-lots.service';
 import { InventoryItemsPricesController } from './prices/inventory-items-prices.controller';
 import { InventoryItemsPricesService } from './prices/services/inventory-items-prices.service';
+import { InventoryItemsPurchasingDataController } from './purchasing-data/inventory-items-purchasing-data.controller';
+import { InventoryItemsPurchasingDataService } from './purchasing-data/services/inventory-items-purchasing-data.service';
 import { InventoryItemsQuantsController } from './quants/inventory-items-quants.controller';
 import { InventoryItemsQuantsService } from './quants/services/inventory-items-quants.service';
 import { InventoryItemsRootController } from './root/inventory-items-root.controller';
@@ -52,6 +54,7 @@ import { InventoryItemsSupplierItemsController } from './supplier-items/inventor
     InventoryItemsLotsController,
     InventoryItemsQuantsController,
     InventoryItemsPricesController,
+    InventoryItemsPurchasingDataController,
     InventoryItemsSourcingRulesController,
   ],
   providers: [
@@ -61,6 +64,7 @@ import { InventoryItemsSupplierItemsController } from './supplier-items/inventor
     InventoryItemsQuantsService,
     InventoryItemsLotsService,
     InventoryItemsPricesService,
+    InventoryItemsPurchasingDataService,
     InventoryItemsSourcingRulesService,
   ],
 })

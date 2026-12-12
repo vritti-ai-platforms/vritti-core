@@ -1,0 +1,64 @@
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
+import type { PriceSpan } from '../../price-timeline';
+
+// A stretch of days one price is the one a line pays: the most specific in force then
+export class PriceTimelineSpanDto {
+  priceId: string;
+  from: string;
+  to: string | null;
+  unitPrice: CurrencyAmountDto;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+  // Whether the price is the site's own (else the one for all its sites) and the MRP's own (else the one for any MRP)
+  isSiteOwn: boolean;
+  isMrpOwn: boolean;
+  source: SupplierPriceSource;
+  validFrom: string;
+  validTo: string | null;
+  // The price's own MRP and site (null: any MRP, every site), and the quotation that posted it, through which alone it
+  // then changes
+  mrpId: string | null;
+  siteId: string | null;
+  quotationId: string | null;
+
+  static from(span: PriceSpan, price: SupplierItemPrice): PriceTimelineSpanDto {
+    const dto = new PriceTimelineSpanDto();
+    dto.priceId = span.priceId;
+    dto.from = span.from;
+    dto.to = span.to;
+    dto.unitPrice = CurrencyAmountDto.from(price.unitPrice, price.currencyCode);
+    dto.schemeBuyQty = price.schemeBuyQty;
+    dto.schemeFreeQty = price.schemeFreeQty;
+    dto.isSiteOwn = price.siteId !== null;
+    dto.isMrpOwn = price.mrpId !== null;
+    dto.source = price.source;
+    dto.validFrom = price.validFrom;
+    dto.validTo = price.validTo;
+    dto.mrpId = price.mrpId;
+    dto.siteId = price.siteId;
+    dto.quotationId = price.quotationId;
+    return dto;
+  }
+}
+
+// A supplier item's price line at a site — for one MRP, or for any — with the prices it pays over time
+export class PriceTimelineRowDto {
+  // Unique per row: the supplier item, and the MRP when the table shows one row per MRP
+  key: string;
+  supplierItemId: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string;
+  supplierItemCode: string | null;
+  uomId: string;
+  uomSymbol: string;
+  // The MRP the row is for when the table shows one row per MRP; null for the price for any MRP
+  mrpId: string | null;
+  mrp: CurrencyAmountDto | null;
+  // The price the line pays on the table's as-of day
+  priceOnAsOf: CurrencyAmountDto | null;
+  spans: PriceTimelineSpanDto[];
+}

@@ -106,6 +106,8 @@ Options:
   `requestMayAddSupplierItems()` on `supplier_items` inserts).
 - `purchasingOrgOwnedPolicies({ siteRows })` — a row may override the purchasing org's row for one site: a site reads only
   its own overrides, the purchasing org writes them only for its sites.
+- `purchasingOrgOwnedPolicies({ siteRows, siteWrites })` — a site also writes its own override rows (`site_id` = the
+  site) of a purchasing org serving it (site-level purchasing data); the purchasing org still writes every row.
 - `purchasingOrgOwnedPolicies({ purchasingGroups })` — the row carries a buyer group: everyone reads every group's, the
   purchasing org writes only the caller's groups.
 - `purchasingOrgOwnedPolicies({ servedUpdates })` — a site or LE the purchasing org serves also updates its rows (a

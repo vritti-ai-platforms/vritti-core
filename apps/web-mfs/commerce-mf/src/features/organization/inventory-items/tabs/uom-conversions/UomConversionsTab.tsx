@@ -118,7 +118,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -127,7 +127,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
         enableHiding: false,
       },
     ],
-    [inventoryItemId, itemUomSymbol, itemUomAllowDecimal, deleteMutation.mutate],
+    [inventoryItemId, itemUomSymbol, itemUomAllowDecimal, deleteMutation.mutateAsync],
   );
 
   const inventoryItemUomConversionsTable = useDataTable({
@@ -150,6 +150,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

@@ -8,6 +8,10 @@ export const SiteSupplierSelectModeValues = {
 } as const;
 
 class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
+  // The purchasing org serving the site that the picker lists the suppliers of, with their terms and prices there
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()

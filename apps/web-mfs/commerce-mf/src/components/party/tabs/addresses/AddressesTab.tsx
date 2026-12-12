@@ -95,7 +95,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -104,7 +104,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
         enableHiding: false,
       },
     ],
-    [partyId, binding, deleteMutation.mutate],
+    [partyId, binding, deleteMutation.mutateAsync],
   );
 
   const addressesTable = useDataTable({
@@ -126,6 +126,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

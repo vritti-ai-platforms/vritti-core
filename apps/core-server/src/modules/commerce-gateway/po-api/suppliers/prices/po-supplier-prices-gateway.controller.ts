@@ -1,8 +1,8 @@
 import { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
+import type { PriceTimelineTableResponseDto } from '@commerce/supplier-item-prices/dto/response/price-timeline-response.dto';
 import type { SupplierItemPriceHistoryResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
 import type { SupplierItemPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-response.dto';
-import type { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
 import {
   Body,
   Controller,
@@ -21,7 +21,7 @@ import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { SessionTypeValues } from '@/db/schema';
-import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { EnabledPermissions, RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
   ApiAddPoSupplierItemPrice,
@@ -56,7 +56,7 @@ export class PoSupplierPricesGatewayController {
     return this.service.createPrice(itemId, dto);
   }
 
-  // Updates a price row
+  // Updates a price row; one in force changes beyond its end date only for a caller with Edit Prices in Force
   @Patch(':id/items/:itemId/prices/:priceId')
   @RequirePermission(PO_SUPPLIERS.prices.edit)
   @ApiUpdatePoSupplierItemPrice()
@@ -65,23 +65,22 @@ export class PoSupplierPricesGatewayController {
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @Param('priceId', new ParseUUIDPipe()) priceId: string,
     @Body() dto: UpdateSupplierItemPriceDto,
+    @EnabledPermissions() permissions: ReadonlySet<string>,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/suppliers/${supplierId}/items/${itemId}/prices/${priceId}`);
-    return this.service.updatePrice(priceId, dto);
+    return this.service.updatePrice(priceId, dto, permissions.has(PO_SUPPLIERS.prices.editInForce));
   }
 
-  // Returns the prices of the supplier's items in the purchasing organization, each named by its item and the site it is
-  // for; the table's supplierItemId context narrows them to one item
+  // Returns the supplier's price lines at the site the table's context names, each with the price it pays there over time
   @Get(':id/prices/table')
   @RequirePermission(PO_SUPPLIERS.prices.view)
   @ApiFindPoSupplierItemPricesTable()
   getPricesTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @UserId() userId: string,
-    @OrgId() orgId: string,
-  ): Promise<SupplierItemPriceTableResponseDto> {
+  ): Promise<PriceTimelineTableResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/prices/table`);
-    return this.service.findPricesTable(supplierId, userId, orgId);
+    return this.service.findPricesTable(supplierId, userId);
   }
 
   // Returns a supplier item's price windows in one currency, for all sites or at the site in the history's saved context
@@ -98,7 +97,7 @@ export class PoSupplierPricesGatewayController {
     return this.service.findPriceHistory(supplierId, itemId, userId, orgId);
   }
 
-  // Deletes a future price row
+  // Deletes a scheduled price row, or one in force for a caller with Delete Prices in Force
   @Delete(':id/items/:itemId/prices/:priceId')
   @RequirePermission(PO_SUPPLIERS.prices.delete)
   @ApiDeletePoSupplierItemPrice()
@@ -106,8 +105,9 @@ export class PoSupplierPricesGatewayController {
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @Param('priceId', new ParseUUIDPipe()) priceId: string,
+    @EnabledPermissions() permissions: ReadonlySet<string>,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/po/suppliers/${supplierId}/items/${itemId}/prices/${priceId}`);
-    return this.service.deletePrice(priceId);
+    return this.service.deletePrice(priceId, permissions.has(PO_SUPPLIERS.prices.deleteInForce));
   }
 }

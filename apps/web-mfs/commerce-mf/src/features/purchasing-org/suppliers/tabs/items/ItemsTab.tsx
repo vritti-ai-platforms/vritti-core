@@ -1,8 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
-import { cn } from '@vritti/quantum-ui/cn';
 import {
   type ColumnDef,
   DataTable,
@@ -12,21 +10,20 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Boxes, Building2, Clock, Layers2, Pencil, Timer, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { ScopeBadge, ScopedValue } from '@/components/purchasing-data/PurchasingDataCells';
 import {
   PO_SUPPLIER_ITEMS_TABLE_KEY,
   useDeleteSupplierItems,
   useSupplierItemsTable,
 } from '@/hooks/purchasing-org/suppliers';
 import {
-  PURCHASING_DATA_SCOPE_LABELS,
   PURCHASING_DATA_SET_HERE_LABELS,
-  type PurchasingDataScope,
   PurchasingDataScopeValues,
   PurchasingDataSetHereValues,
   type PurchasingDataTarget,
@@ -42,36 +39,6 @@ const SET_HERE_OPTIONS = Object.values(PurchasingDataSetHereValues).map((value) 
   value,
   label: PURCHASING_DATA_SET_HERE_LABELS[value],
 }));
-
-const SCOPE_BADGE_VARIANTS = {
-  SITE: 'info',
-  PURCHASING_ORG: 'secondary',
-  ORG: 'outline',
-} as const satisfies Record<PurchasingDataScope, string>;
-
-// A value in force at the site, muted when the site does not set it itself; nothing set anywhere reads as a dash
-const ScopedValue: React.FC<{ scope: PurchasingDataScope; isSet: boolean; children: React.ReactNode }> = ({
-  scope,
-  isSet,
-  children,
-}) =>
-  isSet ? (
-    <span className={cn('tabular-nums', scope !== PurchasingDataScopeValues.SITE && 'text-muted-foreground')}>
-      {children}
-    </span>
-  ) : (
-    <span className="text-muted-foreground">—</span>
-  );
-
-// The site, purchasing org or organization a value comes from, coloured by which of the three it is
-const ScopeBadge: React.FC<{ scope: PurchasingDataScope; name: string; isSet: boolean }> = ({ scope, name, isSet }) =>
-  isSet ? (
-    <Badge variant={SCOPE_BADGE_VARIANTS[scope]} title={PURCHASING_DATA_SCOPE_LABELS[scope]}>
-      {name}
-    </Badge>
-  ) : (
-    <span className="text-muted-foreground">—</span>
-  );
 
 const targetOf = (entry: SupplierItemPurchasingDataRow): PurchasingDataTarget => ({
   supplierItemId: entry.supplierItemId,
@@ -92,16 +59,22 @@ interface ItemsTabProps {
   supplierId: string;
 }
 
+// The items a bulk dialog is for, and how to clear their selection once it saves
+interface PickedItems {
+  targets: PurchasingDataTarget[];
+  clear: () => void;
+}
+
 // Lists the supplier's items with the lead time and minimum order in force at the picked site, each with the scope it
 // comes from: the site's own, the purchasing org's for every site, or the organization's default
 export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const confirm = useConfirm();
-  const leadTimeDialog = useDialog();
-  const minOrderDialog = useDialog();
-  const everySiteDialog = useDialog();
-  const [picked, setPicked] = useState<{ targets: PurchasingDataTarget[]; clear: () => void }>();
+  // each bulk dialog opens for the items ticked then, and clears the selection once it saves
+  const leadTimeDialog = useDataDialog<PickedItems>();
+  const minOrderDialog = useDataDialog<PickedItems>();
+  const everySiteDialog = useDataDialog<PickedItems>();
   const itemsQuery = useSupplierItemsTable(supplierId);
   const deleteMutation = useDeleteSupplierItems(supplierId);
 
@@ -207,12 +180,10 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
     onStatePush: () => queryClient.invalidateQueries({ queryKey: PO_SUPPLIER_ITEMS_TABLE_KEY(supplierId) }),
   });
 
-  const openBulk = (open: () => void, rows: SupplierItemPurchasingDataRow[], clear: () => void) => {
-    setPicked({ targets: rows.map(targetOf), clear });
-    open();
-  };
-  const bulkDone = (close: () => void) => () => {
-    picked?.clear();
+  const openBulk = (open: (picked: PickedItems) => void, rows: SupplierItemPurchasingDataRow[], clear: () => void) =>
+    open({ targets: rows.map(targetOf), clear });
+  const bulkDone = (close: () => void, picked: PickedItems) => () => {
+    picked.clear();
     close();
   };
 
@@ -262,20 +233,19 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
               disabled={!selection.rows.some((row) => row.hasOwnValues)}
               disabledTip="None of the picked items sets anything at this site."
               isLoading={deleteMutation.isPending}
-              onClick={async () => {
-                const ok = await confirm({
+              onClick={() => {
+                void confirm({
                   title: `Remove ${pluralize('item', selection.count, true)} at this site?`,
                   description:
                     "Their lead time and minimum order at this site are removed; the purchasing org's or the organization's apply.",
                   confirmLabel: 'Remove',
                   variant: 'destructive',
+                  onConfirm: () =>
+                    deleteMutation.mutateAsync(
+                      { targets: selection.rows.map(targetOf) },
+                      { onSuccess: () => selection.clear() },
+                    ),
                 });
-                if (ok) {
-                  deleteMutation.mutate(
-                    { targets: selection.rows.map(targetOf) },
-                    { onSuccess: () => selection.clear() },
-                  );
-                }
               }}
             >
               Remove for This Site
@@ -288,20 +258,19 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
               disabled={!selection.rows.some(setsEverySite)}
               disabledTip="The purchasing org sets nothing for every site on the picked items."
               isLoading={deleteMutation.isPending}
-              onClick={async () => {
-                const ok = await confirm({
+              onClick={() => {
+                void confirm({
                   title: `Remove ${pluralize('item', selection.count, true)} for every site?`,
                   description:
                     "The purchasing org's lead time and minimum order for every site are removed; sites that set none of their own fall back to the organization's.",
                   confirmLabel: 'Remove',
                   variant: 'destructive',
+                  onConfirm: () =>
+                    deleteMutation.mutateAsync(
+                      { targets: selection.rows.map(everySiteTargetOf) },
+                      { onSuccess: () => selection.clear() },
+                    ),
                 });
-                if (ok) {
-                  deleteMutation.mutate(
-                    { targets: selection.rows.map(everySiteTargetOf) },
-                    { onSuccess: () => selection.clear() },
-                  );
-                }
               }}
             >
               Remove for Every Site
@@ -320,48 +289,42 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
         icon={Clock}
         title="Set Lead Time"
         description="For the picked items at this site."
-        content={(close) =>
-          picked && (
-            <SetPurchasingDataLeadTimeDialog
-              supplierId={supplierId}
-              targets={picked.targets}
-              onSuccess={bulkDone(close)}
-              onCancel={close}
-            />
-          )
-        }
+        render={(close, picked) => (
+          <SetPurchasingDataLeadTimeDialog
+            supplierId={supplierId}
+            targets={picked.targets}
+            onSuccess={bulkDone(close, picked)}
+            onCancel={close}
+          />
+        )}
       />
       <Dialog
         handle={minOrderDialog}
         icon={Boxes}
         title="Set Min Order"
         description="For the picked items at this site."
-        content={(close) =>
-          picked && (
-            <SetPurchasingDataMinOrderDialog
-              supplierId={supplierId}
-              targets={picked.targets}
-              onSuccess={bulkDone(close)}
-              onCancel={close}
-            />
-          )
-        }
+        render={(close, picked) => (
+          <SetPurchasingDataMinOrderDialog
+            supplierId={supplierId}
+            targets={picked.targets}
+            onSuccess={bulkDone(close, picked)}
+            onCancel={close}
+          />
+        )}
       />
       <Dialog
         handle={everySiteDialog}
         icon={Building2}
         title="Set for Every Site"
         description="The purchasing org's values for the picked items, in force at every site that sets none of its own."
-        content={(close) =>
-          picked && (
-            <SetPurchasingDataEverySiteDialog
-              supplierId={supplierId}
-              supplierItemIds={picked.targets.map((target) => target.supplierItemId)}
-              onSuccess={bulkDone(close)}
-              onCancel={close}
-            />
-          )
-        }
+        render={(close, picked) => (
+          <SetPurchasingDataEverySiteDialog
+            supplierId={supplierId}
+            supplierItemIds={picked.targets.map((target) => target.supplierItemId)}
+            onSuccess={bulkDone(close, picked)}
+            onCancel={close}
+          />
+        )}
       />
     </>
   );
@@ -428,7 +391,7 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
             confirmLabel: 'Remove',
             variant: 'destructive',
           },
-          onClick: () => deleteMutation.mutate({ targets: [targetOf(entry)] }),
+          onClick: () => deleteMutation.mutateAsync({ targets: [targetOf(entry)] }),
         },
         {
           id: 'remove-every-site',
@@ -445,7 +408,7 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
             confirmLabel: 'Remove',
             variant: 'destructive',
           },
-          onClick: () => deleteMutation.mutate({ targets: [everySiteTargetOf(entry)] }),
+          onClick: () => deleteMutation.mutateAsync({ targets: [everySiteTargetOf(entry)] }),
         },
       ]}
     />

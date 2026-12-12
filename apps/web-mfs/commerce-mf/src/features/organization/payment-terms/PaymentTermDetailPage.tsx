@@ -36,22 +36,22 @@ export const PaymentTermDetailPage = () => {
   const inUseTip = `Used by the terms of ${pluralize('supplier', paymentTerm.supplierCount, true)}. Move them to another payment term first.`;
   const deleteMutation = useDeletePaymentTerm();
 
-  const handlePublish = useCallback(async () => {
-    const ok = await confirm({
+  const handlePublish = useCallback(() => {
+    void confirm({
       title: `Publish "${paymentTerm.name}"?`,
       description: 'It becomes available to suppliers and site enrollments. Unpublish it to edit it again.',
       confirmLabel: 'Publish',
+      onConfirm: () => publishMutation.mutateAsync(paymentTerm.id),
     });
-    if (ok) publishMutation.mutate(paymentTerm.id);
   }, [confirm, publishMutation, paymentTerm]);
 
-  const handleUnpublish = useCallback(async () => {
-    const ok = await confirm({
+  const handleUnpublish = useCallback(() => {
+    void confirm({
       title: `Unpublish "${paymentTerm.name}"?`,
       description: 'It returns to draft so you can edit it, and can no longer be picked until you publish it again.',
       confirmLabel: 'Unpublish',
+      onConfirm: () => unpublishMutation.mutateAsync(paymentTerm.id),
     });
-    if (ok) unpublishMutation.mutate(paymentTerm.id);
   }, [confirm, unpublishMutation, paymentTerm]);
 
   return (
@@ -165,7 +165,7 @@ export const PaymentTermDetailPage = () => {
           variant: 'destructive',
         }}
         onClick={() =>
-          deleteMutation.mutate(paymentTerm.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
+          deleteMutation.mutateAsync(paymentTerm.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
         }
         isLoading={deleteMutation.isPending}
         disabled={!paymentTerm.canDelete || deleteMutation.isPending}

@@ -71,6 +71,13 @@ export const purchasingOrgWriteSql =
     return `${PURCHASING_ORG_GUC} is not null and ${purchasingOrg} = ${PURCHASING_ORG_GUC}${forItsSites}${forCallerGroups}`;
   };
 
+// Matches a site's own override rows of a purchasing org that serves it, which the site writes itself
+export const siteWritesOwnPurchasingOrgRowsSql = (table?: string) => {
+  const { site, purchasingOrg } = columnNames(table);
+  return `${PURCHASING_ORG_GUC} is null and ${SITE_GUC} is not null and ${site} = ${SITE_GUC}
+      and ${purchasingOrg} = any(${SERVING_PURCHASING_ORG_IDS})`;
+};
+
 // Matches the site documents a purchasing org raised for one of its sites, in the caller's groups when grouped
 export const purchasingOrgSiteDocumentWriteSql =
   (options: { purchasingGroups?: boolean } = {}) =>

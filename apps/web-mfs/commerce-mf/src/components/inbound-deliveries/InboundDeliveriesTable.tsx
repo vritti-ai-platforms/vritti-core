@@ -154,6 +154,7 @@ export const InboundDeliveriesTable: React.FC<InboundDeliveriesTableProps> = ({ 
 
   const newDeliveryAction = mutations && (
     <Button
+      shortcut="n"
       size="sm"
       permission={mutations.permissions.add}
       startAdornment={<Plus className="size-4" />}

@@ -15,6 +15,7 @@ import { useCallback, useMemo } from 'react';
 import { PriceTrendChip } from '@/components/inventory-items/PriceTrendChip';
 import { LE_INVENTORY_ITEM_PRICES_TABLE_KEY, useInventoryItemPricesTable } from '@/hooks/legal-entity/inventory-items';
 import type { ItemSupplierPriceComparisonRow } from '@/schemas/suppliers';
+import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
 import { SiteFilter } from '@/selectors/site';
 
 interface PricesTableTabProps {
@@ -173,6 +174,13 @@ export const PricesTableTab: React.FC<PricesTableTabProps> = ({ inventoryItemId,
       contextBar={
         <>
           <SiteFilter name="site" label="Site" mode="context" clearable={false} selectFirst />
+          <PurchasingOrganizationFilter
+            name="purchasingOrganization"
+            label="Purchasing Org"
+            mode="context"
+            clearable={false}
+            selectFirst
+          />
           <DateFilter name="asOf" label="As of" mode="context" />
         </>
       }

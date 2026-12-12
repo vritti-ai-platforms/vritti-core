@@ -755,7 +755,16 @@ type Query {
   inventoryItemLocations(inventoryItemId: ID!, first: Int, after: String): InventoryItemLocationConnection!
   inventoryItemQuants(inventoryItemId: ID!, first: Int, after: String): InventoryItemQuantConnection!
   inventoryItemStockLevels(inventoryItemId: ID!, first: Int, after: String): InventoryItemStockLevelConnection!
-  inventoryItemSuppliers(inventoryItemId: ID!, first: Int, after: String): InventoryItemSupplierConnection!
+  inventoryItemSuppliers(
+    inventoryItemId: ID!
+    first: Int
+    after: String
+
+    """
+    A purchasing organization serving the site whose prices and terms to show; none shows none
+    """
+    purchasingOrganizationId: ID
+  ): InventoryItemSupplierConnection!
   inventoryItemUomConversions(inventoryItemId: ID!): [InventoryItemUomConversion!]!
   uomsFeed(dimensionId: ID!, first: Int, after: String): UomConnection!
   uom(id: ID!): Uom!

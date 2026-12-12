@@ -24,14 +24,14 @@ export const DimensionTemplatesPage: React.FC<DimensionTemplatesPageProps> = ({ 
   const confirm = useConfirm();
 
   const handleDelete = useCallback(
-    async (template: DimensionTemplateData) => {
-      const confirmed = await confirm({
+    (template: DimensionTemplateData) => {
+      void confirm({
         title: `Delete "${template.name}"?`,
         description: 'This template will be permanently removed. Dimensions already seeded from it keep their values.',
         confirmLabel: 'Delete',
         variant: 'destructive',
+        onConfirm: () => deleteMutation.mutateAsync(template.id),
       });
-      if (confirmed) deleteMutation.mutate(template.id);
     },
     [confirm, deleteMutation],
   );

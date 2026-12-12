@@ -114,6 +114,7 @@ export type InboundDeliveriesTableResponse = TableResponse<InboundDeliveryData>;
 export type InboundDeliveryLinesTableResponse = TableResponse<InboundDeliveryLineData>;
 
 export interface CreateInboundDeliveryPayload {
+  purchasingOrganizationId: string;
   supplierId: string;
   expectedDeliveryDate: string;
   carrier?: string | null;
@@ -232,6 +233,7 @@ export const noteDateRefinement = {
 
 export const createInboundDeliverySchema = z
   .object({
+    purchasingOrganizationId: z.uuid('Purchasing org is required'),
     supplierId: z.uuid('Supplier is required'),
     ...deliveryDetailsShape,
   })

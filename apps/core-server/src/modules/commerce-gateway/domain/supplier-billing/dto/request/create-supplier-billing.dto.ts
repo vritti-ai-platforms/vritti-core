@@ -8,11 +8,18 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
 
 export class CreateSupplierBillingDto {
+  @ApiProperty({
+    description: 'A purchasing organization serving the site or legal entity, whose terms the supplier is bought on',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @Trim({ nullify: false })
   @ApiProperty({ description: "The supplier's invoice number, unique per supplier", example: 'SBD/INV/2611/0042' })
   @IsString()

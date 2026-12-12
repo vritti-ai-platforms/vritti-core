@@ -27,6 +27,9 @@ type LeSupplierInputs = {
   activeOnly?: boolean;
   forPurchaseId?: string;
   siteId?: string;
+  // The terms (currencies, payment term) each option carries come from it; priced mode also reads prices in it and lists
+  // nothing until it is given
+  purchasingOrganizationId?: string;
 };
 
 export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
@@ -139,6 +142,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       activeOnly = true,
       forPurchaseId,
       siteId,
+      purchasingOrganizationId,
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
@@ -158,9 +162,10 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         searchable
         {...selectorProps(pricedDefaults(pricedUomSymbol), fieldKeys)}
         {...rest}
-        optionsEndpoint="commerce-api/select-api/suppliers"
+        optionsEndpoint={purchasingOrganizationId ? 'commerce-api/select-api/suppliers' : undefined}
         params={{
           mode,
+          ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
           ...leParams({ activeOnly, forPurchaseId, siteId }),
           ...pricedSupplierParams(pricedItemId, pricedUomId),
         }}
@@ -187,7 +192,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       />
     );
   }
-  const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
+  const { mode, activeOnly = true, forPurchaseId, siteId, purchasingOrganizationId, fieldKeys, ...rest } = props;
   return (
     <Select<
       LeSupplierSelectFields,
@@ -204,6 +209,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       optionsEndpoint="commerce-api/select-api/suppliers"
       params={{
         mode: SupplierPickerModeValues.PLAIN,
+        ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
         ...leParams({ activeOnly, forPurchaseId, siteId }),
       }}
     />

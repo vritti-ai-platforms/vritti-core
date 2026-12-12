@@ -73,6 +73,9 @@ export const PO_SUPPLIERS = {
     add: 'purchasing-org.suppliers.prices.add',
     edit: 'purchasing-org.suppliers.prices.edit',
     delete: 'purchasing-org.suppliers.prices.delete',
+    // Change or delete a price that has already taken effect; without them only its end date changes
+    editInForce: 'purchasing-org.suppliers.prices.edit-in-force',
+    deleteInForce: 'purchasing-org.suppliers.prices.delete-in-force',
   },
   // The sourcing rules: which supplier items each site of the purchasing organization buys from, preferred or blocked
   // The sites' sourcing rules naming the supplier, read-only here: each site maintains its own

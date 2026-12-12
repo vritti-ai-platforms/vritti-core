@@ -26,6 +26,7 @@ import {
   type DirectReceiptFormValues,
   type DirectReceiptOpenLine,
 } from '@/schemas/direct-receipts';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from '../bindings';
 import { DirectReceiptLineDialog } from './DirectReceiptLineDialog';
@@ -104,13 +105,18 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
     },
   });
   const { append, update, remove, replace } = useFieldArray({ control: form.control, name: 'lines' });
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const [pickedSupplierId, lines, exchangeRates] = useWatch({
     control: form.control,
     name: ['supplierId', 'lines', 'exchangeRates'],
   });
   const lastSupplierIdRef = useRef<string | undefined>(pickedSupplierId);
 
-  const openLinesQuery = directReceipts.useOpenLines({ supplierId: pickedSupplierId, siteId });
+  const openLinesQuery = directReceipts.useOpenLines({
+    supplierId: pickedSupplierId,
+    purchasingOrganizationId,
+    siteId,
+  });
   const openLines = useMemo(() => openLinesQuery.data ?? [], [openLinesQuery.data]);
   const openLinesById = useMemo(() => new Map(openLines.map((open) => [open.allocationId, open])), [openLines]);
   openLinesRef.current = openLinesById;
@@ -176,6 +182,7 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
   // The receipt as the API takes it: a price only for an allocation without one
   const toPayload = (data: DirectReceiptFormData): CreateDirectReceiptPayload => ({
     siteId,
+    purchasingOrganizationId: data.purchasingOrganizationId,
     supplierId: data.supplierId,
     receivedDate: data.receivedDate,
     supplierDeliveryNoteNumber: data.supplierDeliveryNoteNumber || undefined,
@@ -219,6 +226,7 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
         Add All Open
       </Button>
       <Button
+        shortcut="n"
         type="button"
         size="sm"
         variant="outline"
@@ -243,7 +251,21 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
         className="flex flex-col gap-6"
       >
         <FormSection title="Supplier">
-          <SupplierSelector name="supplierId" siteId={siteId} onOptionSelect={handleSupplierSelect} />
+          <PurchasingOrganizationSelector
+            name="purchasingOrganizationId"
+            selectFirst
+            onOptionSelect={() => {
+              form.resetField('supplierId');
+              handleSupplierSelect(null);
+            }}
+          />
+          <SupplierSelector
+            key={purchasingOrganizationId}
+            name="supplierId"
+            siteId={siteId}
+            purchasingOrganizationId={purchasingOrganizationId}
+            onOptionSelect={handleSupplierSelect}
+          />
           <DateTimePicker name="receivedDate" label="Received" />
         </FormSection>
         <FormSection title="Delivery Note">

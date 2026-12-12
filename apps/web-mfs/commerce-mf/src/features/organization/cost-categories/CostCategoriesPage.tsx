@@ -95,7 +95,7 @@ export const CostCategoriesPage = () => {
                       'Existing cost rows referencing this category stay intact. New cost association forms will hide it.',
                     confirmLabel: 'Deactivate',
                   },
-                  onClick: () => deactivateMutation.mutate(r.id),
+                  onClick: () => deactivateMutation.mutateAsync(r.id),
                 }
               : {
                   id: 'activate',
@@ -118,7 +118,7 @@ export const CostCategoriesPage = () => {
                 confirmLabel: 'Delete',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate(r.id),
+              onClick: () => deleteMutation.mutateAsync(r.id),
             },
           ];
           return <RowActions actions={actions} />;
@@ -127,7 +127,7 @@ export const CostCategoriesPage = () => {
         enableHiding: false,
       },
     ],
-    [handleActivate, deactivateMutation.mutate, deleteMutation.mutate],
+    [handleActivate, deactivateMutation.mutateAsync, deleteMutation.mutateAsync],
   );
 
   const costCategoriesTable = useDataTable({
@@ -161,6 +161,7 @@ export const CostCategoriesPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

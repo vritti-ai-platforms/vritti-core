@@ -1,5 +1,6 @@
 import { CreateDirectReceiptDto } from '@domain/purchases/dto/request/create-direct-receipt.dto';
 import { DirectReceiptOpenLinesQueryDto } from '@domain/purchases/dto/request/direct-receipt-open-lines-query.dto';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
@@ -21,6 +22,7 @@ export class PurchasesDirectReceiptsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     this.logger.log(`site.purchases.directReceipts.create — supplier: ${dto.supplierId}, lines: ${dto.lines.length}`);
+    assertServingPurchasingOrg(headers, dto.purchasingOrganizationId);
     return this.service.create(dto, { siteId: headers.siteId, leCurrencyCode: headers.leCurrencyCode });
   }
 
@@ -31,6 +33,7 @@ export class PurchasesDirectReceiptsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<DirectReceiptOpenLineDto[]> {
     this.logger.log(`site.purchases.directReceipts.openLines — supplier: ${query.supplierId}`);
+    assertServingPurchasingOrg(headers, query.purchasingOrganizationId);
     return this.service.findOpenLines(query, headers.siteId);
   }
 }

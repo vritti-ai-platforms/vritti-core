@@ -4,12 +4,12 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Ban, Building2, PackagePlus, PackageX, Pencil } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import {
   LE_SITE_ITEMS_KEY,
@@ -40,24 +40,22 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
   const removeMutation = useRemoveFromLeSite(inventoryItemId);
   const unblockMutation = useUnblockLeSiteItem(inventoryItemId);
   const addDialog = useDialog();
-  const blockDialog = useDialog();
-  // The site whose purchasing the block dialog is asked for
-  const [blockingSite, setBlockingSite] = useState<SiteItemRowData | null>(null);
+  // opened for the site whose purchasing is being blocked
+  const blockDialog = useDataDialog<SiteItemRowData>();
 
   // Switching a site's purchasing off asks why in a dialog; switching it back on confirms and unblocks
   const handleBlockedChange = useCallback(
-    async (row: SiteItemRowData, blocked: boolean) => {
+    (row: SiteItemRowData, blocked: boolean) => {
       if (blocked) {
-        setBlockingSite(row);
-        blockDialog.open();
+        blockDialog.open(row);
         return;
       }
-      const confirmed = await confirm({
+      void confirm({
         title: `Unblock purchasing at ${row.siteName}?`,
         description: `${row.siteName} can add ${itemName} to purchases and purchase orders again.`,
         confirmLabel: 'Unblock',
+        onConfirm: () => unblockMutation.mutateAsync(row.siteId),
       });
-      if (confirmed) unblockMutation.mutate(row.siteId);
     },
     [blockDialog, confirm, itemName, unblockMutation],
   );
@@ -190,7 +188,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate(row.original.siteId),
+                onClick: () => removeMutation.mutateAsync(row.original.siteId),
               },
             ]}
           />
@@ -204,7 +202,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
       uomSymbol,
       uomAllowDecimal,
       unblockMutation,
-      removeMutation.mutate,
+      removeMutation.mutateAsync,
     ],
   );
 
@@ -246,6 +244,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
           actions: (
             <div className="flex items-center gap-2">
               <Button
+                shortcut="n"
                 size="sm"
                 startAdornment={<PackagePlus className="size-4" />}
                 onClick={addDialog.open}
@@ -284,17 +283,17 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
         handle={blockDialog}
         icon={Ban}
         title="Block Purchasing"
-        description={`${blockingSite?.siteName} stops adding ${itemName} to purchases and purchase orders. Stock on hand and goods already ordered still move.`}
-        content={(close) =>
-          blockingSite && (
-            <BlockLeSiteItemForm
-              inventoryItemId={inventoryItemId}
-              siteId={blockingSite.siteId}
-              onSuccess={close}
-              onCancel={close}
-            />
-          )
+        description={(site) =>
+          `${site.siteName} stops adding ${itemName} to purchases and purchase orders. Stock on hand and goods already ordered still move.`
         }
+        render={(close, site) => (
+          <BlockLeSiteItemForm
+            inventoryItemId={inventoryItemId}
+            siteId={site.siteId}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
       />
     </>
   );

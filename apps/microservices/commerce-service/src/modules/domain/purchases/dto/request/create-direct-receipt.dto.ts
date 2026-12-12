@@ -41,6 +41,10 @@ export class CreateDirectReceiptDto {
   @IsUUID('7')
   supplierId: string;
 
+  // A purchasing org serving the site or legal entity, whose terms the supplier is bought on
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @IsDateString()
   receivedDate: string;
 

@@ -31,7 +31,7 @@ export const SupplierBillingDeleteZone: React.FC<SupplierBillingDeleteZoneProps>
         confirmLabel: 'Delete',
         variant: 'destructive',
       }}
-      onClick={() => deleteMutation.mutate(invoice)}
+      onClick={() => deleteMutation.mutateAsync(invoice)}
       isLoading={deleteMutation.isPending}
       disabled={!invoice.canDelete || deleteMutation.isPending}
     />

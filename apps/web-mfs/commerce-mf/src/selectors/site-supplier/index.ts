@@ -1,4 +1,3 @@
-export { SiteSupplierFilter, type SiteSupplierFilterProps } from './SiteSupplierFilter';
 export {
   type PricedSiteSupplierOption,
   type SiteSupplierOption,

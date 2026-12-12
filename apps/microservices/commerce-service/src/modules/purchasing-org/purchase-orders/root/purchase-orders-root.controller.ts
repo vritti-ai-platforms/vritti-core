@@ -8,6 +8,7 @@ import { UpdatePurchaseOrderNotesDto } from '@domain/purchase-orders/dto/request
 import { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
+import { purchasingOrgWorkspaceOf } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -34,9 +35,10 @@ export class PoPurchaseOrdersRootController {
   create(
     @Payload() dto: PoCreatePurchaseOrderDto,
     @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<PurchaseOrderDto>> {
     this.logger.log(`po.purchaseOrders.create — site: ${dto.siteId}, supplier: ${dto.supplierId}`);
-    return this.poService.create(dto, sites);
+    return this.poService.create(dto, sites, purchasingOrgWorkspaceOf(headers).purchasingOrgId);
   }
 
   // Updates the notes of a purchase order of one of the purchasing organization's sites

@@ -6,7 +6,6 @@ import { useDialog, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Package, Pencil } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDeleteInventoryItem, useInventoryItem, useInventoryItemCounts } from '@/hooks/organization/inventory-items';
 import { EditInventoryItemForm } from './forms/EditInventoryItemForm';
@@ -21,7 +20,6 @@ export const InventoryItemDetailPage = () => {
   const navigate = useNavigate();
   const { data: item } = useInventoryItem(id);
   const { data: counts, isLoading: countsLoading } = useInventoryItemCounts(id);
-  const [activeTab, setActiveTab] = useState('overview');
   const editDialog = useDialog();
   const deleteMutation = useDeleteInventoryItem();
 
@@ -89,8 +87,6 @@ export const InventoryItemDetailPage = () => {
             content: <SuppliersTab inventoryItemId={item.id} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       <DangerZone
@@ -104,7 +100,7 @@ export const InventoryItemDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(item.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(item.id, { onSuccess: () => navigate('..') })}
         disabled={!item.canDelete}
         warning="This item is referenced by suppliers, catalogs, or purchase orders and cannot be deleted."
         showWarning={!item.canDelete}

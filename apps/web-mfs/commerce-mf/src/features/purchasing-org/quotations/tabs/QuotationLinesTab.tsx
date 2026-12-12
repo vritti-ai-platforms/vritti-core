@@ -110,14 +110,14 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate(row.original.id),
+                onClick: () => removeMutation.mutateAsync(row.original.id),
               },
             ]}
           />
         ),
       },
     ],
-    [fmt, isLocked, quotationId, currencyCode, canAddSupplierItems, canAddItemMrps, removeMutation.mutate],
+    [fmt, isLocked, quotationId, currencyCode, canAddSupplierItems, canAddItemMrps, removeMutation.mutateAsync],
   );
 
   const quotationLinesTable = useDataTable({
@@ -132,6 +132,7 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
 
   const addLineAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={PO_QUOTATIONS.edit}
       startAdornment={<Plus className="size-4" />}

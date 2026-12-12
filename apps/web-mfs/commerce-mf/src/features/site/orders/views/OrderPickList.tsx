@@ -12,12 +12,12 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useBarcodeScanner, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useBarcodeScanner, useDataDialog, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { formatHotkey, KbdGroup } from '@vritti/quantum-ui/Kbd';
 import { ScanBarcodeButton } from '@vritti/quantum-ui/ScanBarcodeButton';
 import { ArrowLeftRight, CircleCheck, Keyboard, PackageCheck, ScanBarcode, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   useOrderPickList,
   useRemoveOrderPackaging,
@@ -57,6 +57,12 @@ interface PickRow {
   locations: OrderPickLocation[];
 }
 
+// A pick being moved to other stock, with every place its item is stored
+interface ChangedPick {
+  pick: OrderPick;
+  locations: OrderPickLocation[];
+}
+
 function toRows(pickList: OrderPickListData | undefined): PickRow[] {
   if (!pickList) return [];
   return [
@@ -84,9 +90,8 @@ function toRows(pickList: OrderPickListData | undefined): PickRow[] {
 export const OrderPickList = ({ order, actions, editable = false }: OrderPickListProps) => {
   const pickListQuery = useOrderPickList(order.id);
   const fmt = useFormatters();
-  const changeDialog = useDialog();
-  // The pick being moved to other stock
-  const [changing, setChanging] = useState<PickRow | null>(null);
+  // opened for the pick being moved to other stock
+  const changeDialog = useDataDialog<ChangedPick>();
   const serialDialog = useDialog();
   // A pick can move, and be verified, only while it is being packed: on this step, with its stock still on the shelf
   const canChange = editable;
@@ -250,9 +255,11 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
                   icon: ArrowLeftRight,
                   label: 'Change',
                   permission: SITE_ORDERS.edit,
+                  disabled: !row.original.pick,
+                  disabledTip: 'Nothing is set aside for this line to pick from.',
                   onClick: () => {
-                    setChanging(row.original);
-                    changeDialog.open();
+                    const { pick, locations } = row.original;
+                    if (pick) changeDialog.open({ pick, locations });
                   },
                 },
                 ...(row.original.line
@@ -271,7 +278,7 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
                           variant: 'destructive' as const,
                         },
                         onClick: () =>
-                          removePackagingMutation.mutate({
+                          removePackagingMutation.mutateAsync({
                             id: order.id,
                             allocationId: row.original.id,
                           }),
@@ -292,7 +299,7 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
       order.id,
       verifyMutation.mutate,
       unverifyMutation.mutate,
-      removePackagingMutation.mutate,
+      removePackagingMutation.mutateAsync,
     ],
   );
 
@@ -312,22 +319,20 @@ export const OrderPickList = ({ order, actions, editable = false }: OrderPickLis
         handle={changeDialog}
         icon={ArrowLeftRight}
         title="Change Pick"
-        description={
-          changing?.pick?.serialId
+        description={({ pick }) =>
+          pick.serialId
             ? 'Pick another unit of this item. The unit set aside now is freed.'
             : 'Pick this item from another location or lot. The stock set aside now is freed.'
         }
-        content={(close) =>
-          changing?.pick ? (
-            <ChangeOrderPickDialog
-              orderId={order.id}
-              locations={changing.locations}
-              pick={changing.pick}
-              onSuccess={close}
-              onCancel={close}
-            />
-          ) : null
-        }
+        render={(close, { pick, locations }) => (
+          <ChangeOrderPickDialog
+            orderId={order.id}
+            locations={locations}
+            pick={pick}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
       />
       <Dialog
         handle={serialDialog}

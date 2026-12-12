@@ -1,291 +1,143 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { Button } from '@vritti/quantum-ui/Button';
-import {
-  type ColumnDef,
-  DataTable,
-  getSelectionColumn,
-  RowActions,
-  StringCell,
-  useDataTable,
-} from '@vritti/quantum-ui/DataTable';
+import type { RowMove } from '@vritti/quantum-ui/DataTable';
+import { DateFilter } from '@vritti/quantum-ui/DateFilter';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
-import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { SelectFilter } from '@vritti/quantum-ui/Select';
-import { ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useDataDialog, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { isoTodayDate } from '@vritti/quantum-ui/timezone';
+import { ArrowUpDown, ListChecks, Pencil, Plus } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo, useState } from 'react';
-import { SourcingRuleBadge, SourcingRuleValidityCell } from '@/components/sourcing-rules/SourcingRuleCells';
+import { useMemo } from 'react';
 import {
-  INVENTORY_ITEM_SOURCING_RULES_KEY,
-  useDeleteSourcingRules,
-  useSourcingRulesTable,
-} from '@/hooks/site/inventory-items';
-import {
-  type ItemSourcingRuleTableRow,
-  SOURCING_RULE_KIND_LABELS,
-  SOURCING_RULE_VALIDITY_LABELS,
-  SourcingRuleKindValues,
-  SourcingRuleValidityValues,
-} from '@/schemas/sourcing-rules';
-import { AddSourcingRulesDialog } from './forms/AddSourcingRulesDialog';
-import { EditSourcingRulesDialog } from './forms/EditSourcingRulesDialog';
-
-const RULE_OPTIONS = Object.values(SourcingRuleKindValues).map((rule) => ({
-  value: rule,
-  label: SOURCING_RULE_KIND_LABELS[rule],
-}));
-const VALIDITY_OPTIONS = Object.values(SourcingRuleValidityValues).map((validity) => ({
-  value: validity,
-  label: SOURCING_RULE_VALIDITY_LABELS[validity],
-}));
+  SourcingRuleTimelineTable,
+  type SourcingTimelineEditing,
+} from '@/components/sourcing-rules/SourcingRuleTimelineTable';
+import { INVENTORY_ITEM_SOURCING_RULES_KEY, useSourcingRulesTable } from '@/hooks/site/inventory-items';
+import { AddSourcingRulesDialog, type AddSourcingRulesPrefill } from './forms/AddSourcingRulesDialog';
+import { type EditedSourcingRule, EditSourcingRuleDialog } from './forms/EditSourcingRuleDialog';
+import { MoveSourcingRuleDialog, type SourcingRuleMoveRequest } from './forms/MoveSourcingRuleDialog';
 
 interface SourcingRulesTabProps {
   inventoryItemId: string;
   inventoryItemName: string;
 }
 
-// Lists which suppliers the site may, should or must not buy the item from, each rule read as in force or not today
+// The site's sourcing rules for the item as a timeline: a row per supplier that sells it, its rules over time, and
+// the order the allowed suppliers come in (the first is the preferred one). The site maintains them: a bar edits its
+// rule, a gap adds one, dragging a row moves the supplier from the as-of day
 export const SourcingRulesTab: React.FC<SourcingRulesTabProps> = ({ inventoryItemId, inventoryItemName }) => {
-  const queryClient = useQueryClient();
-  const confirm = useConfirm();
-  const addDialog = useDialog();
-  const editDialog = useDialog();
-  const [editing, setEditing] = useState<{ rules: ItemSourcingRuleTableRow[]; clear?: () => void }>();
+  const today = isoTodayDate(useWorkspaceTimeZone());
+  const addDialog = useDataDialog<AddSourcingRulesPrefill>();
+  const editDialog = useDataDialog<EditedSourcingRule>();
+  const moveDialog = useDataDialog<SourcingRuleMoveRequest>();
   const rulesQuery = useSourcingRulesTable(inventoryItemId);
-  const deleteMutation = useDeleteSourcingRules(inventoryItemId);
+  // the day the rows on screen were read on, which a drag moves the supplier from
+  const readOn = rulesQuery.data?.state.filters.context.find((condition) => condition.field === 'asOf')?.value;
+  const asOf = typeof readOn === 'string' && readOn ? readOn : today;
 
-  const openEditDialog = editDialog.open;
-  const openEdit = useCallback(
-    (rules: ItemSourcingRuleTableRow[], clear?: () => void) => {
-      setEditing({ rules, clear });
-      openEditDialog();
-    },
-    [openEditDialog],
-  );
-
-  const columns = useMemo<ColumnDef<ItemSourcingRuleTableRow>[]>(
-    () => [
-      getSelectionColumn<ItemSourcingRuleTableRow>(),
-      {
-        accessorKey: 'supplierName',
-        header: 'Supplier',
-        size: 240,
-        meta: { grow: true },
-        cell: ({ row }) => (
-          <div className="flex flex-col items-center">
-            <span className="font-medium">{row.original.supplierName}</span>
-            <StringCell value={row.original.supplierCode} mono />
-          </div>
-        ),
+  const openAdd = addDialog.open;
+  const openEdit = editDialog.open;
+  const openMove = moveDialog.open;
+  const timelineEditing = useMemo<SourcingTimelineEditing>(
+    () => ({
+      onRuleClick: (row, rule) =>
+        openEdit({
+          ruleId: rule.ruleId,
+          supplierName: row.supplierName,
+          rule: rule.rule,
+          validFrom: rule.ruleFrom,
+          validTo: rule.ruleTo,
+        }),
+      onGapClick: (row, gap) => openAdd({ supplierIds: [row.supplierId], validFrom: gap.from, validTo: gap.to }),
+      // a drop moves the supplier next to the row it landed on, from the as-of day; the dialog confirms the period
+      onMove: (move: RowMove, rows) => {
+        const moved = rows.find((row) => row.key === move.id);
+        const anchor = rows.find((row) => row.key === move.anchorId);
+        if (!moved || !anchor) return;
+        openMove({
+          supplierId: moved.supplierId,
+          supplierName: moved.supplierName,
+          anchorSupplierId: anchor.supplierId,
+          anchorName: anchor.supplierName,
+          type: move.type,
+        });
       },
-      {
-        id: 'units',
-        header: 'Units',
-        size: 140,
-        enableSorting: false,
-        cell: ({ row }) =>
-          row.original.unitSymbols.length > 0 ? (
-            row.original.unitSymbols.join(', ')
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
-      {
-        accessorKey: 'rule',
-        header: 'Rule',
-        size: 140,
-        enableSorting: false,
-        cell: ({ row }) => <SourcingRuleBadge rule={row.original.rule} />,
-      },
-      {
-        accessorKey: 'validFrom',
-        header: 'Valid',
-        size: 210,
-        cell: ({ row }) => (
-          <SourcingRuleValidityCell
-            validFrom={row.original.validFrom}
-            validTo={row.original.validTo}
-            validity={row.original.validity}
-          />
-        ),
-      },
-      {
-        id: 'actions',
-        header: '',
-        enableSorting: false,
-        enableHiding: false,
-        cell: ({ row }) => (
-          <SourcingRuleRowActions
-            inventoryItemId={inventoryItemId}
-            entry={row.original}
-            onEdit={() => openEdit([row.original])}
-          />
-        ),
-      },
-    ],
-    [inventoryItemId, openEdit],
-  );
-
-  const rulesTable = useDataTable({
-    columns,
-    query: rulesQuery,
-    slug: `commerce-site-inventory-item-${inventoryItemId}-sourcing-rules`,
-    label: 'sourcing rule',
-    enableRowSelection: true,
-    enableSorting: true,
-    enableMultiSort: false,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: INVENTORY_ITEM_SOURCING_RULES_KEY(inventoryItemId) }),
-  });
-
-  const addAction = (
-    <Button
-      size="sm"
-      permission={SITE_INVENTORY_ITEMS.sourcingRules.add}
-      startAdornment={<Plus className="size-4" />}
-      onClick={addDialog.open}
-    >
-      Add Sourcing Rules
-    </Button>
+      addAction: (
+        <Button
+          size="sm"
+          shortcut="n"
+          permission={SITE_INVENTORY_ITEMS.sourcingRules.add}
+          startAdornment={<Plus className="size-4" />}
+          onClick={() => openAdd({})}
+        >
+          Add Sourcing Rule
+        </Button>
+      ),
+    }),
+    [openAdd, openEdit, openMove],
   );
 
   return (
     <>
-      <DataTable
-        table={rulesTable}
-        mode="tab"
+      <SourcingRuleTimelineTable
+        axis="item"
+        query={rulesQuery}
+        slug={`commerce-site-inventory-item-${inventoryItemId}-sourcing-rules`}
+        queryKey={[...INVENTORY_ITEM_SOURCING_RULES_KEY(inventoryItemId), 'table']}
         permission={SITE_INVENTORY_ITEMS.sourcingRules.view}
-        searchConfig={{
-          columns: [
-            { id: 'supplierName', label: 'Supplier name' },
-            { id: 'supplierCode', label: 'Supplier code' },
-          ],
-          searchAll: true,
-        }}
-        filters={[
-          <SelectFilter key="rule" name="rule" label="Rule" options={RULE_OPTIONS} multiple />,
-          <SelectFilter key="validity" name="validity" label="Validity" options={VALIDITY_OPTIONS} multiple />,
-        ]}
-        selectActions={(rows, selection) => (
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              permission={SITE_INVENTORY_ITEMS.sourcingRules.edit}
-              startAdornment={<Pencil className="size-4" />}
-              onClick={() =>
-                openEdit(
-                  rows.map((row) => row.original),
-                  selection.clear,
-                )
-              }
-            >
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              permission={SITE_INVENTORY_ITEMS.sourcingRules.delete}
-              startAdornment={<Trash2 className="size-4" />}
-              isLoading={deleteMutation.isPending}
-              onClick={async () => {
-                const ok = await confirm({
-                  title: `Remove ${pluralize('sourcing rule', selection.ids.length, true)}?`,
-                  description: `The site may still buy ${inventoryItemName} from these suppliers unless it requires sourcing rules.`,
-                  confirmLabel: 'Remove',
-                  variant: 'destructive',
-                });
-                if (ok) deleteMutation.mutate(selection.ids, { onSuccess: () => selection.clear() });
-              }}
-            >
-              Remove
-            </Button>
-          </div>
-        )}
-        toolbarActions={{ actions: addAction }}
-        emptyStateConfig={{
-          icon: ListChecks,
-          title: 'No sourcing rules',
-          description: `Say which suppliers this site may, should or must not buy ${inventoryItemName} from.`,
-          action: addAction,
-        }}
+        contextBar={<DateFilter name="asOf" label="As of" mode="context" defaultToToday />}
+        editing={timelineEditing}
       />
 
       <Dialog
         handle={addDialog}
         icon={ListChecks}
-        title="Add Sourcing Rules"
-        description={`Which suppliers this site may, should or must not buy ${inventoryItemName} from.`}
-        content={(close) => (
-          <AddSourcingRulesDialog inventoryItemId={inventoryItemId} onSuccess={close} onCancel={close} />
+        title="Add Sourcing Rule"
+        description={`Which suppliers this site may or must not buy ${inventoryItemName} from, and when.`}
+        className="max-w-4xl"
+        render={(close, prefill) => (
+          <AddSourcingRulesDialog
+            inventoryItemId={inventoryItemId}
+            today={today}
+            prefill={prefill}
+            onSuccess={close}
+            onCancel={close}
+          />
         )}
       />
-      {editing && (
-        <Dialog
-          handle={editDialog}
-          icon={Pencil}
-          title={
-            editing.rules.length === 1
-              ? 'Edit Sourcing Rule'
-              : `Edit ${pluralize('Sourcing Rule', editing.rules.length, true)}`
-          }
-          description={
-            editing.rules.length === 1
-              ? `${inventoryItemName} from ${editing.rules[0].supplierName}`
-              : 'Changes apply to every selected rule.'
-          }
-          content={(close) => (
-            <EditSourcingRulesDialog
-              inventoryItemId={inventoryItemId}
-              rules={editing.rules}
-              onSuccess={() => {
-                editing.clear?.();
-                close();
-              }}
-              onCancel={close}
-            />
-          )}
-        />
-      )}
+      <Dialog
+        handle={editDialog}
+        icon={Pencil}
+        title={(editing) => `${editing.supplierName} · Sourcing Rule`}
+        description={`Change what this rule says about buying ${inventoryItemName}, or when it holds.`}
+        className="max-w-4xl"
+        render={(close, editing) => (
+          <EditSourcingRuleDialog
+            inventoryItemId={inventoryItemId}
+            editing={editing}
+            today={today}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
+      <Dialog
+        handle={moveDialog}
+        icon={ArrowUpDown}
+        title={(moving) => `Move ${moving.supplierName}`}
+        description={`Change where this supplier comes in the order for ${inventoryItemName}.`}
+        className="max-w-4xl"
+        render={(close, moving) => (
+          <MoveSourcingRuleDialog
+            inventoryItemId={inventoryItemId}
+            move={moving}
+            asOf={asOf}
+            today={today}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
     </>
-  );
-};
-
-interface SourcingRuleRowActionsProps {
-  inventoryItemId: string;
-  entry: ItemSourcingRuleTableRow;
-  onEdit: () => void;
-}
-
-// Edit the rule, or remove it
-const SourcingRuleRowActions: React.FC<SourcingRuleRowActionsProps> = ({ inventoryItemId, entry, onEdit }) => {
-  const deleteMutation = useDeleteSourcingRules(inventoryItemId);
-  return (
-    <RowActions
-      actions={[
-        {
-          id: 'edit',
-          icon: Pencil,
-          label: 'Edit',
-          permission: SITE_INVENTORY_ITEMS.sourcingRules.edit,
-          onClick: onEdit,
-        },
-        {
-          id: 'remove',
-          icon: Trash2,
-          label: 'Remove',
-          variant: 'destructive',
-          permission: SITE_INVENTORY_ITEMS.sourcingRules.delete,
-          confirm: {
-            title: `Remove the sourcing rule for ${entry.supplierName}?`,
-            description: 'The site may still buy the item from this supplier unless it requires sourcing rules.',
-            confirmLabel: 'Remove',
-            variant: 'destructive',
-          },
-          onClick: () => deleteMutation.mutate([entry.id]),
-        },
-      ]}
-    />
   );
 };

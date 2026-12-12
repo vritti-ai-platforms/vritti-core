@@ -117,7 +117,7 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -126,7 +126,7 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
         enableHiding: false,
       },
     ],
-    [setActiveMutation, partyId, binding, deleteMutation.mutate],
+    [setActiveMutation, partyId, binding, deleteMutation.mutateAsync],
   );
 
   const registrationsTable = useDataTable({
@@ -148,6 +148,7 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

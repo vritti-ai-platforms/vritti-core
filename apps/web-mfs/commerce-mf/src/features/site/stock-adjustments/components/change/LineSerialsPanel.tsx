@@ -18,6 +18,7 @@ import { Empty } from '@vritti/quantum-ui/Empty';
 import { useBarcodeScanner, useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { formatHotkey, KbdGroup } from '@vritti/quantum-ui/Kbd';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { ScanBarcodeButton } from '@vritti/quantum-ui/ScanBarcodeButton';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
@@ -98,14 +99,14 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
     if (line.isBalanced && pickDialog.isOpen) pickDialog.close();
   }, [line.isBalanced, pickDialog]);
 
-  const handleRemoveLine = async () => {
-    const confirmed = await confirm({
+  const handleRemoveLine = () => {
+    void confirm({
       title: 'Remove this line?',
       description: 'This line and any picked serials will be removed.',
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeLineMutation.mutateAsync(lineId, { onSuccess: () => onLineRemoved() }),
     });
-    if (confirmed) removeLineMutation.mutate(lineId, { onSuccess: () => onLineRemoved() });
   };
 
   const columns = useMemo<ColumnDef<StockAdjustmentLineItemData>[]>(
@@ -142,7 +143,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
                         confirmLabel: 'Remove',
                         variant: 'destructive',
                       },
-                      onClick: () => removeItemMutation.mutate(row.original.id),
+                      onClick: () => removeItemMutation.mutateAsync(row.original.id),
                     },
                   ]}
                 />
@@ -153,7 +154,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
           ]
         : []),
     ],
-    [isDraft, removeItemMutation.mutate],
+    [isDraft, removeItemMutation.mutateAsync],
   );
 
   const stockAdjustmentLineItemsTable = useDataTable({
@@ -168,16 +169,17 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
   const { table } = stockAdjustmentLineItemsTable;
 
   const handleBulkUnpick = useCallback(
-    async (rows: Parameters<SelectActions<StockAdjustmentLineItemData>>[0]) => {
-      const confirmed = await confirm({
-        title: `Remove ${rows.length} serial${rows.length === 1 ? '' : 's'}?`,
+    (rows: Parameters<SelectActions<StockAdjustmentLineItemData>>[0]) => {
+      void confirm({
+        title: `Remove ${pluralize('serial', rows.length, true)}?`,
         description: 'These serials will no longer be consumed by this line.',
         confirmLabel: 'Remove',
         variant: 'destructive',
+        onConfirm: async () => {
+          await Promise.all(rows.map((r) => removeItemMutation.mutateAsync(r.original.id)));
+          table.resetRowSelection();
+        },
       });
-      if (!confirmed) return;
-      await Promise.all(rows.map((r) => removeItemMutation.mutateAsync(r.original.id)));
-      table.resetRowSelection();
     },
     [confirm, removeItemMutation, table],
   );
@@ -279,6 +281,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
             ? {
                 actions: (
                   <Button
+                    shortcut="n"
                     size="sm"
                     startAdornment={<Plus className="size-4" />}
                     onClick={pickDialog.open}

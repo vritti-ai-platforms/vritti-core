@@ -47,6 +47,7 @@ export const WhatsappAccountsPage = () => {
   const connectButton = (size?: 'sm') => (
     <Button
       size={size}
+      shortcut="n"
       startAdornment={<Facebook className="size-4" />}
       permission={ORG_WHATSAPP_ACCOUNTS.add}
       isLoading={isRunning}

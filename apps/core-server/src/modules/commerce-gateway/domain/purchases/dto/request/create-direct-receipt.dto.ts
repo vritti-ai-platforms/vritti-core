@@ -52,6 +52,13 @@ export class DirectReceiptLineDto {
 }
 
 export class CreateDirectReceiptDto {
+  @ApiProperty({
+    description:
+      "A purchasing organization serving the site; the receipt takes its purchases' allocations and the supplier's terms there",
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @ApiProperty({ description: 'Supplier who delivered the goods' })
   @IsUUID('7')
   supplierId: string;

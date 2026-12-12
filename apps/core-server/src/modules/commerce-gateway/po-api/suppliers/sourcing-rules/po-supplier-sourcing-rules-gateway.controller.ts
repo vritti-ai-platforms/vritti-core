@@ -1,11 +1,10 @@
-import { type SupplierSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-sourcing-rules-table-response.dto';
+import type { SourcingRuleTimelineTableResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rule-timeline-response.dto';
 import { Controller, Get, Logger, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
-import { OrgId } from '@/security/decorators';
 import { ApiFindPoSupplierSourcingRulesTable } from './docs/po-supplier-sourcing-rules-gateway.docs';
 import { PoSupplierSourcingRulesGatewayService } from './services/po-supplier-sourcing-rules-gateway.service';
 
@@ -20,16 +19,15 @@ export class PoSupplierSourcingRulesGatewayController {
 
   constructor(private readonly service: PoSupplierSourcingRulesGatewayService) {}
 
-  // Returns the supplier's sourcing rules at the site the table's context names, each site named
+  // Returns the supplier's sourcing timeline at the site the table's context names: a row per item
   @Get(':id/sourcing-rules/table')
   @RequirePermission(PO_SUPPLIERS.sourcingRules.view)
   @ApiFindPoSupplierSourcingRulesTable()
   findSourcingRulesTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @UserId() userId: string,
-    @OrgId() orgId: string,
-  ): Promise<SupplierSourcingRulesTableResponseDto> {
+  ): Promise<SourcingRuleTimelineTableResponseDto> {
     this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/sourcing-rules/table`);
-    return this.service.findSourcingRulesTable(supplierId, userId, orgId);
+    return this.service.findSourcingRulesTable(supplierId, userId);
   }
 }

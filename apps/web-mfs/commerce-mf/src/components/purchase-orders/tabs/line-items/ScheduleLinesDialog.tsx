@@ -177,7 +177,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                     variant: 'destructive',
                   },
                   onClick: () =>
-                    removeMutation.mutate(ref, {
+                    removeMutation.mutateAsync(ref, {
                       onSuccess: () => {
                         const listPath = removesDraft ? purchaseOrdersPath(featurePaths) : undefined;
                         if (listPath) navigate(listPath);
@@ -199,7 +199,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                     confirmLabel: 'Cancel Open Quantity',
                     variant: 'destructive',
                   },
-                  onClick: () => cancelMutation.mutate(ref),
+                  onClick: () => cancelMutation.mutateAsync(ref),
                 },
               ]}
             />
@@ -217,9 +217,9 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
       line.id,
       permissions.edit,
       removesDraft,
-      removeMutation.mutate,
-      cancelMutation.mutate,
       binding.receiveOnly,
+      cancelMutation.mutateAsync,
+      removeMutation.mutateAsync,
     ],
   );
 

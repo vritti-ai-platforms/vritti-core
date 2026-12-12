@@ -6,13 +6,14 @@ import type { DirectReceiptOpenLine, DirectReceiptOpenLinesQuery } from '@/schem
 import { getDirectReceiptOpenLines } from '@/services/site/purchases.service';
 import { DIRECT_RECEIPT_OPEN_LINES_KEY } from './keys';
 
-// Fetches the supplier's released allocations a direct receipt may still receive; self-gates on the view permission
-export function useDirectReceiptOpenLines({ supplierId }: DirectReceiptOpenLinesQuery) {
+// Fetches the supplier's released allocations a direct receipt may still receive, on purchases of the purchasing org;
+// self-gates on the view permission
+export function useDirectReceiptOpenLines({ supplierId, purchasingOrganizationId }: DirectReceiptOpenLinesQuery) {
   const { available } = usePermission(SITE_PURCHASES.view);
-  const params = { supplierId: supplierId ?? '' };
+  const params = { supplierId: supplierId ?? '', purchasingOrganizationId: purchasingOrganizationId ?? '' };
   return useQuery<DirectReceiptOpenLine[], AxiosError>({
     queryKey: DIRECT_RECEIPT_OPEN_LINES_KEY(params),
     queryFn: () => getDirectReceiptOpenLines(params),
-    enabled: !!supplierId && available,
+    enabled: !!supplierId && !!purchasingOrganizationId && available,
   });
 }

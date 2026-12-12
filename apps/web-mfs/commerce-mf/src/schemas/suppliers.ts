@@ -189,7 +189,6 @@ export interface SupplierItemData {
   minOrderQuantity: number | null;
   // Days from order to delivery, which every purchasing org follows unless it sets its own; null when unknown
   defaultLeadTimeDays: number | null;
-  siteCount: number;
   // Sites where this supplier is the preferred one for the item
   preferredSiteCount: number;
 }
@@ -270,28 +269,6 @@ export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
   PURCHASE_ORDER: 'Purchase Order',
 };
 
-export const PriceValidityValues = {
-  IN_FORCE: 'IN_FORCE',
-  SCHEDULED: 'SCHEDULED',
-  ENDED: 'ENDED',
-} as const;
-export type PriceValidity = (typeof PriceValidityValues)[keyof typeof PriceValidityValues];
-export const PRICE_VALIDITY_LABELS: Record<PriceValidity, string> = {
-  IN_FORCE: 'In force',
-  SCHEDULED: 'Scheduled',
-  ENDED: 'Ended',
-};
-
-export const PriceAppliesToValues = {
-  EVERY_SITE: 'EVERY_SITE',
-  ONE_SITE: 'ONE_SITE',
-} as const;
-export type PriceAppliesTo = (typeof PriceAppliesToValues)[keyof typeof PriceAppliesToValues];
-export const PRICE_APPLIES_TO_LABELS: Record<PriceAppliesTo, string> = {
-  EVERY_SITE: 'All sites',
-  ONE_SITE: 'One site',
-};
-
 export interface SupplierItemPriceRow {
   id: string;
   supplierItemId: string;
@@ -313,25 +290,47 @@ export interface SupplierItemPriceRow {
   createdAt: string;
 }
 
-// A price row of one of the supplier's items in the supplier-wide prices table
-export interface SupplierPriceRow extends SupplierItemPriceRow {
-  inventoryItemId: string;
-  inventoryItemName: string;
-  uomId: string;
-  uomSymbol: string;
+// A stretch of days one price is the one a price line pays: the most specific in force then
+export interface PriceTimelineSpan {
+  priceId: string;
+  from: string;
+  to: string | null;
+  unitPrice: CurrencyValue;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+  // Whether the price is the site's own (else the one for all its sites) and the MRP's own (else the one for any MRP)
+  isSiteOwn: boolean;
+  isMrpOwn: boolean;
+  source: SupplierPriceSource;
+  validFrom: string;
+  validTo: string | null;
+  // The price's own MRP and site (null: any MRP, every site), and the quotation that posted it, through which alone it
+  // then changes
+  mrpId: string | null;
+  siteId: string | null;
+  quotationId: string | null;
 }
 
-export type SupplierPricesTableResponse = TableResponse<SupplierPriceRow>;
-
-// A price row of one supplier for an inventory item, with the supplier and the unit the price is per
-export interface ItemSupplierPriceRow extends Omit<SupplierItemPriceRow, 'siteName' | 'siteCode'> {
+// A supplier item's price line at the site — for one MRP, or for any — with the price it pays over time
+export interface PriceTimelineRow {
+  key: string;
+  supplierItemId: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
   supplierId: string;
   supplierName: string;
   supplierCode: string;
+  supplierItemCode: string | null;
+  uomId: string;
   uomSymbol: string;
+  // The MRP the line is for when the table shows one line per MRP; null for the price for any MRP
+  mrpId: string | null;
+  mrp: CurrencyValue | null;
+  priceOnAsOf: CurrencyValue | null;
+  spans: PriceTimelineSpan[];
 }
 
-export type ItemSupplierPricesTableResponse = TableResponse<ItemSupplierPriceRow>;
+export type PriceTimelineTableResponse = TableResponse<PriceTimelineRow>;
 
 export interface PriceWindow {
   id: string;
@@ -441,12 +440,17 @@ export const PURCHASING_DATA_SET_HERE_LABELS: Record<PurchasingDataSetHere, stri
 
 export interface SupplierItemPurchasingDataRow {
   supplierItemId: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string;
   inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   supplierItemCode: string | null;
   // The site the values are in force at
   siteId: string;
+  // The price in force today in the purchasing org at the site: the site's own, else the one for all its sites
+  unitPrice: CurrencyValue | null;
   leadTimeDays: number | null;
   leadTimeScope: PurchasingDataScope;
   leadTimeScopeName: string;
@@ -464,6 +468,18 @@ export interface SupplierItemPurchasingDataRow {
 }
 
 export type SupplierItemPurchasingDataTableResponse = TableResponse<SupplierItemPurchasingDataRow>;
+
+// The site's own lead time and minimum order for a supplier item in a purchasing org serving it; null follows the
+// purchasing org's for every site
+export interface SetSitePurchasingDataPayload {
+  purchasingOrganizationId: string;
+  leadTimeDays: number | null;
+  minOrderQuantity: number | null;
+}
+
+export interface DeleteSitePurchasingDataPayload {
+  purchasingOrganizationId: string;
+}
 
 // A supplier item at one site, or at every site when siteId is null
 export interface PurchasingDataTarget {

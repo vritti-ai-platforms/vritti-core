@@ -1,54 +1,34 @@
 import { Injectable } from '@nestjs/common';
 import {
+  conditionDay,
   conditionValue,
   conditionValues,
   type FieldMap,
   type FilterCondition,
-  FilterOperators,
   FilterProcessor,
+  isUuid,
   type SortCondition,
+  timelineDays,
 } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import {
-  and,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  not,
-  or,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { majorToMinor } from '@vritti/api-sdk/money';
+import _ from '@vritti/api-sdk/lodash';
+import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { addDays, format, isMatch, parseISO, subDays } from 'date-fns';
+import { addDays, format, formatISO, parseISO, subDays } from 'date-fns';
 import {
-  inventoryItems,
   type NewSupplierItemPrice,
-  parties,
   type SupplierItemPrice,
   type SupplierPriceSource,
   SupplierPriceSourceValues,
   supplierItemPrices,
-  suppliers,
-  uom,
 } from '@/db/schema';
 import { ItemSupplierPriceComparisonDto } from '../dto/entity/item-supplier-price-comparison.dto';
-import {
-  ItemSupplierPriceDto,
-  PriceAppliesToValues,
-  PriceValidityValues,
-  SupplierItemPriceDto,
-  SupplierPriceDto,
-} from '../dto/entity/supplier-item-price.dto';
+import { PriceTimelineRowDto, PriceTimelineSpanDto } from '../dto/entity/price-timeline.dto';
+import { SupplierItemPriceDto } from '../dto/entity/supplier-item-price.dto';
 import {
   type InventoryItemPriceHistoryDto,
   PriceHistoryLineDto,
@@ -59,7 +39,14 @@ import {
 import { SupplierItemPriceInForceDto } from '../dto/entity/supplier-item-price-in-force.dto';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '../dto/request/update-supplier-item-price.dto';
+import { mostSpecificSpans } from '../price-timeline';
 import { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
+import {
+  type PriceTimelineAt,
+  type PriceTimelineLineRow,
+  type PriceTimelineOf,
+  PriceTimelineRepository,
+} from '../repositories/price-timeline.repository';
 import {
   type ItemPriceAtSiteRow,
   type OrderCurrencies,
@@ -123,57 +110,12 @@ type PriceSpan = Pick<PriceWindowDto, 'validFrom' | 'validTo'>;
 // A chart draws at most this many suppliers, one colour each from the categorical palette
 export const MAX_CHARTED_SUPPLIERS = 8;
 
+// What the caller may do to a price beyond the rules for everyone: change or delete one that has taken effect
+export type PriceChangeRights = { inForce?: boolean };
+
 @Injectable()
 export class SupplierItemPricesDomainService {
-  // Field map for the supplier item price timeline table
-  private static readonly PRICE_FIELD_MAP: FieldMap = {
-    supplierItemId: { column: supplierItemPrices.supplierItemId, type: 'string' },
-    supplierItemIds: { column: supplierItemPrices.supplierItemId, type: 'string' },
-    inventoryItemName: { column: inventoryItems.name, type: 'string' },
-    unitPrice: { column: supplierItemPrices.unitPrice, type: 'number' },
-    validFrom: { column: supplierItemPrices.validFrom, type: 'string' },
-    validTo: { column: supplierItemPrices.validTo, type: 'string' },
-    source: { column: supplierItemPrices.source, type: 'string' },
-    sites: {
-      multiExpression: (siteIds) =>
-        or(isNull(supplierItemPrices.siteId), inArray(supplierItemPrices.siteId, siteIds.map(String))) as SQL,
-      type: 'string',
-    },
-    validOn: { expression: (date) => SupplierItemPricesDomainService.validOn(String(date)), type: 'string' },
-    validity: {
-      multiExpression: (values, operator) => {
-        const today = SupplierItemPricesDomainService.today();
-        const matches =
-          or(
-            values.includes(PriceValidityValues.IN_FORCE) ? SupplierItemPricesDomainService.validOn(today) : undefined,
-            values.includes(PriceValidityValues.SCHEDULED) ? gt(supplierItemPrices.validFrom, today) : undefined,
-            values.includes(PriceValidityValues.ENDED) ? lt(supplierItemPrices.validTo, today) : undefined,
-          ) ?? sql`false`;
-        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
-      },
-      type: 'string',
-    },
-    appliesTo: {
-      multiExpression: (values, operator) => {
-        const matches =
-          or(
-            values.includes(PriceAppliesToValues.EVERY_SITE) ? isNull(supplierItemPrices.siteId) : undefined,
-            values.includes(PriceAppliesToValues.ONE_SITE) ? isNotNull(supplierItemPrices.siteId) : undefined,
-          ) ?? sql`false`;
-        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
-      },
-      type: 'string',
-    },
-  };
-
-  // Field map for an inventory item's prices from every supplier at a site
-  private static readonly ITEM_PRICE_FIELD_MAP: FieldMap = {
-    ...SupplierItemPricesDomainService.PRICE_FIELD_MAP,
-    supplierName: { column: parties.displayName, type: 'string' },
-    supplierCode: { column: suppliers.code, type: 'string' },
-    uomSymbol: { column: uom.symbol, type: 'string' },
-  };
-
+  // Field map for a price history's currency and the period it charts
   private static readonly PERIOD_FIELD: FieldMap = {
     currency: { column: supplierItemPrices.currencyCode, type: 'string' },
     period: {
@@ -205,6 +147,7 @@ export class SupplierItemPricesDomainService {
     private readonly database: PrimaryDatabaseService,
     private readonly repository: SupplierItemPricesDomainRepository,
     private readonly comparisonsRepository: ItemSupplierPriceComparisonsRepository,
+    private readonly timeline: PriceTimelineRepository,
   ) {}
 
   // Adds a validity-dated price of a purchasing organization, for all its sites or for one and for one MRP or any,
@@ -228,8 +171,9 @@ export class SupplierItemPricesDomainService {
     return { success: true, message: 'Price added successfully.', data: SupplierItemPriceDto.from(row) };
   }
 
-  // Updates a price row — only the end date of one in force; its MRP is part of what the price is for, so it stays
-  async updatePrice(dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
+  // Updates a price row — only the end date of one in force, unless the caller may change it; its MRP is part of what
+  // the price is for, so it stays
+  async updatePrice(dto: UpdateSupplierItemPriceDto, may: PriceChangeRights = {}): Promise<SuccessResponseDto> {
     const existing = await this.repository.findPriceById(dto.id);
     if (!existing) throw new NotFoundException('Price not found.');
     SupplierItemPricesDomainService.assertNotFromQuotation(existing);
@@ -251,7 +195,7 @@ export class SupplierItemPricesDomainService {
     const inForce = existing.validFrom <= SupplierItemPricesDomainService.today();
     const changesTerms =
       dto.unitPrice !== undefined || dto.schemeBuyQty !== undefined || dto.schemeFreeQty !== undefined;
-    if (inForce && changesTerms) {
+    if (inForce && changesTerms && !may.inForce) {
       throw new BadRequestException({
         label: 'Price In Force',
         detail: 'This price has already taken effect. Add a new price from a date instead, or set an end date.',
@@ -356,65 +300,69 @@ export class SupplierItemPricesDomainService {
     return row ? SupplierItemPriceDto.from(row) : null;
   }
 
-  // Returns the paginated prices of a supplier's items in a purchasing organization; the context narrows them to the
-  // chosen items and to what the chosen sites pay (their own prices and those for every site)
-  async findPricesForTable(
-    supplierId: string,
+  // Returns one page of price lines at a site in a purchasing org — an inventory item's (every supplier's) or a
+  // supplier's (every item's) — each with the price it pays over time: the most specific in force, an MRP's own before
+  // the one for any MRP, the site's own before the one for all its sites. With an MRP in the table's context each
+  // supplier item is one line, priced for that MRP; without, one line per MRP it has prices for, plus its line for any MRP
+  async findPriceTimelineForTable(
+    of: PriceTimelineOf,
+    site: PriceAtSite,
     state: TableState,
-    purchasingOrgId: string,
-  ): Promise<{ result: SupplierPriceDto[]; count: number }> {
-    const fieldMap = SupplierItemPricesDomainService.PRICE_FIELD_MAP;
-    const { limit = 20, offset = 0 } = state.pagination;
-    const { result, count } = await this.repository.findPricesForTable(supplierId, {
+  ): Promise<{ result: PriceTimelineRowDto[]; count: number }> {
+    const shown = timelineDays(state.filters.context, SupplierItemPricesDomainService.today());
+    const mrp = conditionValue(state.filters.context, 'mrp');
+    const at: PriceTimelineAt = { ...site, mrpId: mrp && isUuid(mrp) ? mrp : null };
+    const lines = this.timeline.linesAt(of, at, shown);
+    const onAsOf = this.timeline.priceOnAsOf(lines, at, shown.asOf);
+    const fieldMap = this.timeline.fieldMap(onAsOf);
+    const { result, count } = await this.timeline.findForTable({
+      lines,
+      onAsOf,
       where: and(
-        FilterProcessor.buildWhere(state.filters, fieldMap),
+        FilterProcessor.buildWhere(state.filters.panel, fieldMap),
         FilterProcessor.buildSearch(state.search, fieldMap),
-        eq(supplierItemPrices.purchasingOrganizationId, purchasingOrgId),
       ),
-      orderBy: FilterProcessor.buildOrderBy(state.sort, fieldMap),
-      limit,
-      offset,
+      orderBy: this.timeline.order(onAsOf, state.sort[0]),
+      limit: state.pagination.limit,
+      offset: state.pagination.offset,
     });
-    return { result: result.map((row) => SupplierPriceDto.fromSupplierRow(row)), count };
+    const prices = await this.timeline.findShownPrices(_.uniq(_.map(result, 'supplierItemId')), at, shown);
+    const pricesByItem = _.groupBy(prices, 'supplierItemId');
+    return {
+      result: result.map((line) => {
+        const ofItem = pricesByItem[line.supplierItemId] ?? [];
+        // with an MRP in the context: that MRP's own before any MRP's, then the site's own before all its sites';
+        // else a line's own MRP's prices, the site's own first
+        return at.mrpId
+          ? SupplierItemPricesDomainService.timelineRow(
+              line,
+              ofItem,
+              (price) => (price.mrpId ? 0 : 2) + (price.siteId ? 0 : 1),
+              shown.asOf,
+            )
+          : SupplierItemPricesDomainService.timelineRow(
+              line,
+              ofItem.filter((price) => price.mrpId === line.mrpId),
+              (price) => (price.siteId ? 0 : 1),
+              shown.asOf,
+            );
+      }),
+      count,
+    };
   }
 
-  // Returns the paginated prices of every supplier for an inventory item at one site: its own and those for all sites
-  async findItemPricesAtSiteForTable(
-    inventoryItemId: string,
-    at: PriceAtSite,
-    state: TableState,
-  ): Promise<{ result: ItemSupplierPriceDto[]; count: number }> {
-    const fieldMap = SupplierItemPricesDomainService.ITEM_PRICE_FIELD_MAP;
-    const where =
-      and(FilterProcessor.buildWhere(state.filters, fieldMap), FilterProcessor.buildSearch(state.search, fieldMap)) ||
-      undefined;
-    const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
-    const { limit = 20, offset = 0 } = state.pagination;
-
-    const { result, count } = await this.repository.findItemPricesAtSiteForTable(inventoryItemId, at, {
-      where,
-      orderBy,
-      limit,
-      offset,
-    });
-    return { result: result.map((row) => ItemSupplierPriceDto.fromItemRow(row)), count };
-  }
-
-  // Returns every supplier item's price standing for an inventory item at the context's site and day, cheapest per primary
-  // unit first, and no rows without both
+  // Returns every supplier item's price standing for an inventory item at the context's site and day in the purchasing
+  // org, cheapest per primary unit first, and no rows without a site, a day or a purchasing org
   async findItemPriceComparisonTable(
     inventoryItemId: string,
     state: TableState,
+    purchasingOrgId: string | null,
   ): Promise<{ result: ItemSupplierPriceComparisonDto[]; count: number }> {
-    const day = state.filters.context.find((condition) => condition.field === 'asOf');
-    const asOf =
-      day?.operator === 'equals' && typeof day.value === 'string' && isMatch(day.value, 'yyyy-MM-dd')
-        ? day.value
-        : null;
-    if (!asOf || !state.filters.context.some((condition) => condition.field === 'site'))
+    const asOf = conditionDay(state.filters.context, 'asOf');
+    if (!asOf || !purchasingOrgId || !state.filters.context.some((condition) => condition.field === 'site'))
       return { result: [], count: 0 };
 
-    const standing = this.comparisonsRepository.standingOn(asOf);
+    const standing = this.comparisonsRepository.standingOn(asOf, purchasingOrgId);
     const fieldMap = this.comparisonsRepository.fieldMap(standing);
     const sort = state.sort.length ? state.sort : SupplierItemPricesDomainService.COMPARISON_DEFAULT_SORT;
     const { limit = 20, offset = 0 } = state.pagination;
@@ -577,12 +525,13 @@ export class SupplierItemPricesDomainService {
     });
   }
 
-  // Deletes a future price row, re-opening the contiguous prior row of its stratum
-  async deletePrice(id: string): Promise<SuccessResponseDto> {
+  // Deletes a scheduled price row — or one in force when the caller may — re-opening the contiguous prior row of its
+  // stratum
+  async deletePrice(id: string, may: PriceChangeRights = {}): Promise<SuccessResponseDto> {
     const existing = await this.repository.findPriceById(id);
     if (!existing) throw new NotFoundException('Price not found.');
     SupplierItemPricesDomainService.assertNotFromQuotation(existing);
-    if (existing.validFrom <= SupplierItemPricesDomainService.today()) {
+    if (existing.validFrom <= SupplierItemPricesDomainService.today() && !may.inForce) {
       throw new BadRequestException({
         label: 'Price In Force',
         detail: 'Prices that have taken effect are kept as history. Set an end date instead of deleting.',
@@ -855,15 +804,40 @@ export class SupplierItemPricesDomainService {
   }
 
   // Today's date as an ISO calendar day (YYYY-MM-DD) for a new price's start
-  // A price whose validity takes in the day
-  private static validOn(date: string): SQL {
-    return and(
-      lte(supplierItemPrices.validFrom, date),
-      or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, date)),
-    ) as SQL;
+  private static today(): string {
+    return formatISO(new Date(), { representation: 'date' });
   }
 
-  private static today(): string {
-    return new Date().toISOString().slice(0, 10);
+  // One price line: its prices placed by how specific each is, and the one it pays on the as-of day
+  private static timelineRow(
+    line: PriceTimelineLineRow,
+    prices: SupplierItemPrice[],
+    rank: (price: SupplierItemPrice) => number,
+    asOf: string,
+  ): PriceTimelineRowDto {
+    const byId = _.keyBy(prices, 'id');
+    const spans = mostSpecificSpans(
+      prices.map((price) => ({ id: price.id, validFrom: price.validFrom, validTo: price.validTo, rank: rank(price) })),
+    ).map((span) => PriceTimelineSpanDto.from(span, byId[span.priceId]));
+    const onAsOf = spans.find((span) => span.from <= asOf && (span.to === null || span.to >= asOf));
+    const row = new PriceTimelineRowDto();
+    row.key = line.mrpId ? `${line.supplierItemId}:${line.mrpId}` : line.supplierItemId;
+    row.supplierItemId = line.supplierItemId;
+    row.inventoryItemId = line.inventoryItemId;
+    row.inventoryItemName = line.inventoryItemName;
+    row.supplierId = line.supplierId;
+    row.supplierName = line.supplierName;
+    row.supplierCode = line.supplierCode;
+    row.supplierItemCode = line.supplierItemCode;
+    row.uomId = line.uomId;
+    row.uomSymbol = line.uomSymbol;
+    row.mrpId = line.mrpId;
+    row.mrp =
+      line.mrpAmount != null && line.mrpCurrencyCode
+        ? CurrencyAmountDto.from(line.mrpAmount, line.mrpCurrencyCode)
+        : null;
+    row.priceOnAsOf = onAsOf?.unitPrice ?? null;
+    row.spans = spans;
+    return row;
   }
 }

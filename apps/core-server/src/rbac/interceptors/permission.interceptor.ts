@@ -5,6 +5,7 @@ import { ForbiddenException } from '@vritti/api-sdk/exceptions';
 import type { Observable } from 'rxjs';
 import { UserPermissionsDomainService } from '@/modules/domain/user-permissions/services/user-permissions.service';
 import { getRequest } from '@/utils/request-context';
+import { rememberEnabledPermissions } from '../decorators/enabled-permissions.decorator';
 import { REQUIRE_FEATURE_KEY, SKIP_FEATURE_KEY } from '../decorators/require-feature.decorator';
 import { REQUIRE_PERMISSION_KEY } from '../decorators/require-permission.decorator';
 import { triggeredFieldGates } from '../field-gates';
@@ -51,6 +52,7 @@ export class PermissionInterceptor implements NestInterceptor {
       const enabled = await this.primaryDb.runWithRlsContext({ orgId }, () =>
         this.userPermissionsService.resolveEnabledPermissions(source, ctx, bucket),
       );
+      rememberEnabledPermissions(request, enabled);
       if (requiredPermission && !enabled.has(requiredPermission)) {
         this.logger.warn(`  DENY ${requiredPermission} — not in enabled set`);
         throw new ForbiddenException('You do not have permission to perform this action.');

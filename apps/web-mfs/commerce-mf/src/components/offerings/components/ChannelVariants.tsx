@@ -195,6 +195,7 @@ export const ChannelVariants: React.FC<ChannelVariantsProps> = ({
         toolbarActions={{
           actions: storefront ? (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               permission={permissions.channels.createPage}

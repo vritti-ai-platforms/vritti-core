@@ -26,6 +26,7 @@ const invoice: InvoiceForLines = {
 const receipt = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): InvoiceableGoodsReceiptRow => ({
   goodsReceiptId: 'gr-1',
   grNumber: 'GR-1',
+  poPurchasingOrganizationId: 'po-1',
   goodsReceiptStatus: 'POSTED',
   receivedDate: '2026-11-01 00:00:00+00',
   goodsReceiptItemId: 'gri-1',

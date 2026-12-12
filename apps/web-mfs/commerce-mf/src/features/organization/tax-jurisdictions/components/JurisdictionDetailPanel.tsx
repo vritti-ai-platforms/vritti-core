@@ -123,18 +123,17 @@ const JurisdictionDetailContent: React.FC<JurisdictionDetailContentProps> = ({
       queryClient.invalidateQueries({ queryKey: TAX_JURISDICTION_CHILDREN_TABLE_KEY(jurisdiction.id) }),
   });
 
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete "${jurisdiction.name}"?`,
       description: 'This jurisdiction will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () =>
+        deleteMutation.mutateAsync(jurisdiction.id, {
+          onSuccess: () => onSelectJurisdiction(jurisdiction.parentId),
+        }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(jurisdiction.id, {
-        onSuccess: () => onSelectJurisdiction(jurisdiction.parentId),
-      });
-    }
   };
 
   return (
@@ -202,6 +201,7 @@ const JurisdictionDetailContent: React.FC<JurisdictionDetailContentProps> = ({
           toolbarActions={{
             actions: (
               <Button
+                shortcut="n"
                 size="sm"
                 startAdornment={<Plus className="size-4" />}
                 onClick={addChildDialog.open}

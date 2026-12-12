@@ -6,7 +6,6 @@ import {
   type PurchaseOrderApprovers,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
-import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -45,7 +44,7 @@ export class PurchaseOrdersApprovalService {
       return { success: true, message: `Purchase order "${po.poNumber}" sent.` };
     }
 
-    const scope = this.termsScopeOf(po);
+    const scope = PurchaseOrdersDomainService.termsScopeOf(po);
     await this.supplierTermsService.assertPurchasable(po.supplierId, po.siteId, scope);
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId, scope);
     await this.purchasingRulesService.assertSourced(
@@ -124,16 +123,9 @@ export class PurchaseOrdersApprovalService {
     const terms = await this.supplierTermsService.findPurchasingSnapshot(
       po.supplierId,
       po.siteId,
-      this.termsScopeOf(po),
+      PurchaseOrdersDomainService.termsScopeOf(po),
     );
     return { userId: headers.userId || null, approverUserIds: terms?.approverUserIds ?? [] };
-  }
-
-  // The purchasing organization whose terms a PO's supplier is bought on, the PO's own when it was raised in one
-  private termsScopeOf(po: PurchaseOrderRow): SupplierTermsScope {
-    return po.purchasingOrganizationId
-      ? { purchasingOrganizationId: po.purchasingOrganizationId, legalEntityId: po.legalEntityId }
-      : { legalEntityId: po.legalEntityId };
   }
 
   // Records what a sent PO ordered when the site updates supplier items from its orders; sent from its purchasing

@@ -11,7 +11,7 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SegmentedProgressKey } from '@vritti/quantum-ui/SegmentedProgress';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
@@ -71,8 +71,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
   const addDialog = useDialog();
-  const releaseDialog = useDialog();
-  const [releasing, setReleasing] = useState<{ items: PurchaseItemTableRow[]; clear: () => void }>();
+  // opens for the items ticked then, and clears their selection once they are released
+  const releaseDialog = useDataDialog<{ items: PurchaseItemTableRow[]; clear: () => void }>();
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
   const bulkRemoveMutation = binding.useBulkRemoveItems();
@@ -240,7 +240,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                     confirmLabel: 'Remove',
                     variant: 'destructive',
                   },
-                  onClick: () => removeMutation.mutate({ id: purchase.id, itemId: item.id }),
+                  onClick: () => removeMutation.mutateAsync({ id: purchase.id, itemId: item.id }),
                 },
               ]}
             />
@@ -258,7 +258,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
       closedTip,
       navigate,
       featurePaths,
-      removeMutation.mutate,
+      removeMutation.mutateAsync,
     ],
   );
 
@@ -323,6 +323,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 tone="info"
               />
               <Button
+                shortcut="n"
                 size="sm"
                 variant="outline"
                 permission={permissions.edit}
@@ -373,19 +374,18 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 isLoading={bulkRemoveMutation.isPending}
                 disabled={removeTip !== undefined}
                 disabledTip={removeTip}
-                onClick={async () => {
-                  const ok = await confirm({
+                onClick={() => {
+                  void confirm({
                     title: `Remove ${pluralize('item', selection.ids.length, true)}?`,
                     description: `They are removed from "${purchase.purchaseNumber}" in one go.`,
                     confirmLabel: 'Remove',
                     variant: 'destructive',
+                    onConfirm: () =>
+                      bulkRemoveMutation.mutateAsync(
+                        { id: purchase.id, itemIds: selection.ids },
+                        { onSuccess: () => selection.clear() },
+                      ),
                   });
-                  if (ok) {
-                    bulkRemoveMutation.mutate(
-                      { id: purchase.id, itemIds: selection.ids },
-                      { onSuccess: () => selection.clear() },
-                    );
-                  }
                 }}
               >
                 Remove
@@ -398,19 +398,18 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 isLoading={unreleaseMutation.isPending}
                 disabled={unreleaseTip !== undefined}
                 disabledTip={unreleaseTip}
-                onClick={async () => {
-                  const ok = await confirm({
+                onClick={() => {
+                  void confirm({
                     title: `Unrelease ${pluralize('item', selection.ids.length, true)}?`,
                     description:
                       'They come off their draft purchase orders and go back to allocating; items already on a sent purchase order stay released.',
                     confirmLabel: 'Unrelease',
+                    onConfirm: () =>
+                      unreleaseMutation.mutateAsync(
+                        { id: purchase.id, itemIds: selection.ids },
+                        { onSuccess: () => selection.clear() },
+                      ),
                   });
-                  if (ok) {
-                    unreleaseMutation.mutate(
-                      { id: purchase.id, itemIds: selection.ids },
-                      { onSuccess: () => selection.clear() },
-                    );
-                  }
                 }}
               >
                 Unrelease
@@ -438,10 +437,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 startAdornment={<Send className="size-4" />}
                 disabled={releaseTip !== undefined}
                 disabledTip={releaseTip}
-                onClick={() => {
-                  setReleasing({ items: selection.rows, clear: selection.clear });
-                  releaseDialog.open();
-                }}
+                onClick={() => releaseDialog.open({ items: selection.rows, clear: selection.clear })}
               >
                 Release
               </Button>
@@ -471,20 +467,18 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         icon={Send}
         title="Release Items"
         description="Released items join their suppliers' draft purchase orders at the site, one per supplier and currency; review and send the drafts from Purchase Orders."
-        content={(close) =>
-          releasing && (
-            <ReleaseItemsDialog
-              binding={binding}
-              purchase={purchase}
-              items={releasing.items}
-              onSuccess={() => {
-                releasing.clear();
-                close();
-              }}
-              onCancel={close}
-            />
-          )
-        }
+        render={(close, releasing) => (
+          <ReleaseItemsDialog
+            binding={binding}
+            purchase={purchase}
+            items={releasing.items}
+            onSuccess={() => {
+              releasing.clear();
+              close();
+            }}
+            onCancel={close}
+          />
+        )}
       />
     </>
   );

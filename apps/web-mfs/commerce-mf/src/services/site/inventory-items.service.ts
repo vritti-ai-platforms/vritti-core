@@ -18,9 +18,11 @@ import type {
   ReplenishmentPayload,
 } from '@/schemas/site-items';
 import type {
+  DeleteSitePurchasingDataPayload,
   InventoryItemPriceHistory,
-  InventoryItemSuppliersTableResponse,
-  ItemSupplierPricesTableResponse,
+  PriceTimelineTableResponse,
+  SetSitePurchasingDataPayload,
+  SupplierItemPurchasingDataTableResponse,
 } from '@/schemas/suppliers';
 
 const BASE = 'commerce-api/site/inventory-items';
@@ -115,18 +117,38 @@ export function getInventoryItemStocks(id: string): Promise<InventoryItemStockDa
   return axios.get<InventoryItemStockData[]>(`${BASE}/${id}/stocks`).then((r) => r.data);
 }
 
-export function getInventoryItemSuppliersTable(id: string): Promise<InventoryItemSuppliersTableResponse> {
+// Sets the site's own lead time and minimum order for one of the item's supplier items in a purchasing org serving it
+export function setPurchasingData(
+  id: string,
+  supplierItemId: string,
+  data: SetSitePurchasingDataPayload,
+): Promise<SuccessResponse> {
+  return axios.put<SuccessResponse>(`${BASE}/${id}/purchasing-data/${supplierItemId}`, data).then((r) => r.data);
+}
+
+// Fetches the item's supplier items with their price, lead time and minimum order at the site in the table's purchasing
+// org
+export function getPurchasingDataTable(id: string): Promise<SupplierItemPurchasingDataTableResponse> {
   return axios
-    .get<InventoryItemSuppliersTableResponse>(`${BASE}/${id}/suppliers/table`, { showSuccessToast: false })
+    .get<SupplierItemPurchasingDataTableResponse>(`${BASE}/${id}/purchasing-data/table`, { showSuccessToast: false })
     .then((r) => r.data);
+}
+
+// Removes the site's own lead time and minimum order for one of the item's supplier items in a purchasing org
+export function deletePurchasingData(
+  id: string,
+  supplierItemId: string,
+  data: DeleteSitePurchasingDataPayload,
+): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${id}/purchasing-data/${supplierItemId}`, { data }).then((r) => r.data);
 }
 
 export function getInventoryItemLedgerTable(id: string): Promise<InventoryItemLedgerTableResponse> {
   return axios.get<InventoryItemLedgerTableResponse>(`${BASE}/${id}/ledger/table`).then((r) => r.data);
 }
 
-export function getInventoryItemPricesTable(id: string): Promise<ItemSupplierPricesTableResponse> {
-  return axios.get<ItemSupplierPricesTableResponse>(`${BASE}/${id}/prices/table`).then((r) => r.data);
+export function getInventoryItemPricesTable(id: string): Promise<PriceTimelineTableResponse> {
+  return axios.get<PriceTimelineTableResponse>(`${BASE}/${id}/prices/table`).then((r) => r.data);
 }
 
 export function getInventoryItemPriceHistory(id: string): Promise<InventoryItemPriceHistory> {

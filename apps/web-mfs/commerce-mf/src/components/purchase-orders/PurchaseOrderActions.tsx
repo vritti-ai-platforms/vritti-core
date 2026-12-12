@@ -105,79 +105,80 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
 
   // Confirms and applies a manual status step
-  const handleStatusChange = async (nextStatus: ManualPurchaseOrderStatus, label: string) => {
-    const confirmed = await confirm({
+  const handleStatusChange = (nextStatus: ManualPurchaseOrderStatus, label: string) => {
+    void confirm({
       title: `${label}?`,
       description: `"${poNumber}" will move to "${purchaseOrderStatusConfig[nextStatus].label}".`,
       confirmLabel: label,
+      onConfirm: () => updateStatusMutation.mutateAsync({ id: purchaseOrder.id, status: nextStatus }),
     });
-    if (confirmed) updateStatusMutation.mutate({ id: purchaseOrder.id, status: nextStatus });
   };
 
   // Confirms and sends the order: a draft goes for approval first when its supplier's settings ask for it
-  const handleSend = async () => {
+  const handleSend = () => {
     const isApproved = status === PurchaseOrderStatusValues.APPROVED;
-    const confirmed = await confirm({
+    void confirm({
       title: `Send "${poNumber}"?`,
       description: isApproved
         ? `"${poNumber}" was approved and goes to the supplier as it is.`
         : `"${poNumber}" goes to the supplier, or waits for approval first when the supplier's settings at this site ask for it.`,
       confirmLabel: 'Send',
+      onConfirm: () => sendMutation.mutateAsync(purchaseOrder.id),
     });
-    if (confirmed) sendMutation.mutate(purchaseOrder.id);
   };
 
   // Confirms and approves the order so it can be sent
-  const handleApprove = async () => {
-    const confirmed = await confirm({
+  const handleApprove = () => {
+    void confirm({
       title: `Approve "${poNumber}"?`,
       description: `"${poNumber}" can then be sent to ${purchaseOrder.supplierName} as it is.`,
       confirmLabel: 'Approve',
+      onConfirm: () => approveMutation.mutateAsync(purchaseOrder.id),
     });
-    if (confirmed) approveMutation.mutate(purchaseOrder.id);
   };
 
   // Confirms and moves the approved order back to draft so it can be changed
-  const handleBackToDraft = async () => {
-    const confirmed = await confirm({
+  const handleBackToDraft = () => {
+    void confirm({
       title: `Move "${poNumber}" back to draft?`,
       description: `Its approval is dropped; "${poNumber}" needs sending, and approving where required, again.`,
       confirmLabel: 'Back to Draft',
+      onConfirm: () => backToDraftMutation.mutateAsync(purchaseOrder.id),
     });
-    if (confirmed) backToDraftMutation.mutate(purchaseOrder.id);
   };
 
   // Confirms and cancels the order
-  const handleCancelOrder = async () => {
-    const confirmed = await confirm({
+  const handleCancelOrder = () => {
+    void confirm({
       title: `Cancel "${poNumber}"?`,
       description: `"${poNumber}" will be marked as cancelled and can no longer be received against. This cannot be undone.`,
       confirmLabel: 'Cancel Order',
       variant: 'destructive',
+      onConfirm: () =>
+        updateStatusMutation.mutateAsync({ id: purchaseOrder.id, status: PurchaseOrderStatusValues.CANCELLED }),
     });
-    if (confirmed) updateStatusMutation.mutate({ id: purchaseOrder.id, status: PurchaseOrderStatusValues.CANCELLED });
   };
 
   // Confirms and marks the order delivery completed short of its ordered quantities
-  const handleCompleteDelivery = async () => {
-    const confirmed = await confirm({
+  const handleCompleteDelivery = () => {
+    void confirm({
       title: `Mark "${poNumber}" delivery completed?`,
       description:
         'No further goods receipts will be allowed. Quantities already received are kept; what is still open on each line is cancelled, and only received goods remain to be invoiced.',
       confirmLabel: 'Mark Delivery Completed',
+      onConfirm: () => completeDeliveryMutation.mutateAsync(purchaseOrder.id),
     });
-    if (confirmed) completeDeliveryMutation.mutate(purchaseOrder.id);
   };
 
   // Confirms and deletes the draft, returning to the list
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete "${poNumber}"?`,
       description: `"${poNumber}" and all its line items will be permanently removed.`,
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(purchaseOrder.id, { onSuccess: () => navigate('..') }),
     });
-    if (confirmed) deleteMutation.mutate(purchaseOrder.id, { onSuccess: () => navigate('..') });
   };
 
   const isOtherGroup = !purchaseOrder.isCallersGroup;

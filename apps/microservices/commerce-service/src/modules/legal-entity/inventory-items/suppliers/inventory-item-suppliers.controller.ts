@@ -4,6 +4,8 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { LeInventoryItemSuppliersService } from './services/inventory-item-suppliers.service';
 
 @Controller()
@@ -26,9 +28,10 @@ export class LeInventoryItemSuppliersController {
   @MessagePattern({ cmd: 'le.inventoryItems.suppliers.table' })
   findForTable(
     @Payload() data: { inventoryItemId: string } & TableState,
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: InventoryItemSupplierDto[]; count: number }> {
     const { inventoryItemId, ...state } = data;
     this.logger.log(`le.inventoryItems.suppliers.table — inventoryItemId: ${inventoryItemId}`);
-    return this.service.findForTable(inventoryItemId, state);
+    return this.service.findForTable(inventoryItemId, state, headers);
   }
 }

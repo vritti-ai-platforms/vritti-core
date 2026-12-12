@@ -139,6 +139,7 @@ export const GoodsReceiptsTable: React.FC<GoodsReceiptsTableProps> = ({ binding 
 
   const newReceiptAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.add}
       startAdornment={<Plus className="size-4" />}

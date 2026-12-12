@@ -21,6 +21,8 @@ const order = (status: PurchaseOrderStatus): PurchaseOrderRow =>
     status,
     siteId: 'site-1',
     supplierId: 'sup-1',
+    purchasingOrganizationId: 'pog-1',
+    legalEntityId: 'le-1',
     purchases: [],
   }) as unknown as PurchaseOrderRow;
 

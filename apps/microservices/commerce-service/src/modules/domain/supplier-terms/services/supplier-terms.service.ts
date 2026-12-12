@@ -64,7 +64,7 @@ export class SupplierTermsDomainService {
   findPurchasingSnapshot(
     supplierId: string,
     siteId: string,
-    scope: SupplierTermsScope = {},
+    scope: SupplierTermsScope,
   ): Promise<SupplierEffectiveTermsDto | undefined> {
     return this.findEffectiveTerms(supplierId, siteId, scope);
   }
@@ -73,13 +73,10 @@ export class SupplierTermsDomainService {
   // is not enrolled in the site's purchasing org
   async findEffectiveTerms(
     supplierId: string,
-    siteId?: string,
-    scope: SupplierTermsScope = {},
+    siteId: string | undefined,
+    scope: SupplierTermsScope,
   ): Promise<SupplierEffectiveTermsDto | undefined> {
-    const purchasingOrg = await this.repository.findPurchasingOrgTerms(
-      supplierId,
-      scope.purchasingOrganizationId ?? null,
-    );
+    const purchasingOrg = await this.repository.findPurchasingOrgTerms(supplierId, scope.purchasingOrganizationId);
     if (!purchasingOrg) return undefined;
     const context = await this.repository.findTermsContext(supplierId, siteId, scope.legalEntityId ?? null);
     if (!context) throw new NotFoundException('Supplier not found.');
@@ -96,8 +93,8 @@ export class SupplierTermsDomainService {
   // Loads the supplier's terms in force at a site, throwing when it is not enrolled in the site's purchasing org
   async findBySupplierAndSiteOrThrow(
     supplierId: string,
-    siteId?: string,
-    scope: SupplierTermsScope = {},
+    siteId: string | undefined,
+    scope: SupplierTermsScope,
   ): Promise<SupplierEffectiveTermsDto> {
     const terms = await this.findEffectiveTerms(supplierId, siteId, scope);
     if (!terms) throw new NotFoundException("Supplier is not enrolled in this site's purchasing organization.");
@@ -145,7 +142,7 @@ export class SupplierTermsDomainService {
   }
 
   // Rejects buying from a supplier not orderable at the site (the request's when none is named)
-  async assertPurchasable(supplierId: string, siteId?: string, scope: SupplierTermsScope = {}): Promise<void> {
+  async assertPurchasable(supplierId: string, siteId: string | undefined, scope: SupplierTermsScope): Promise<void> {
     this.requireActiveSnapshot(await this.findEffectiveTerms(supplierId, siteId, scope));
   }
 }

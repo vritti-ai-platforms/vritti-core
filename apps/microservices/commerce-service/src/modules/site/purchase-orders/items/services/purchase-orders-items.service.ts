@@ -68,14 +68,18 @@ export class PurchaseOrdersItemsService {
     const mrpId = await this.lineMrpId(po, dto, dto);
     const [primaryUomQty, price, terms, supplier] = await Promise.all([
       this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
-      supplierItem
+      supplierItem && po.purchasingOrganizationId
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
-            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined, mrpId },
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId, mrpId },
             po.orderDate,
           )
         : undefined,
-      this.supplierItemsService.findTermsAtSite(po.supplierId, po.siteId, [dto]),
+      this.supplierItemsService.findTermsAtSite(
+        po.supplierId,
+        { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId },
+        [dto],
+      ),
       this.supplierTerms(po),
     ]);
     const leadTimeDays = terms.get(SupplierItemsDomainService.termsKey(dto))?.leadTimeDays ?? 0;
@@ -198,17 +202,19 @@ export class PurchaseOrdersItemsService {
         ])
       : [undefined, null];
     const [price, terms, mrp] = await Promise.all([
-      supplierItem
+      supplierItem && po.purchasingOrganizationId
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
-            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId ?? undefined, mrpId },
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId, mrpId },
             po.orderDate,
           )
         : undefined,
       uomId
-        ? this.supplierItemsService.findTermsAtSite(po.supplierId, po.siteId, [
-            { inventoryItemId: query.inventoryItemId, uomId },
-          ])
+        ? this.supplierItemsService.findTermsAtSite(
+            po.supplierId,
+            { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId },
+            [{ inventoryItemId: query.inventoryItemId, uomId }],
+          )
         : new Map<string, SupplierItemTerms>(),
       mrpId ? this.mrpsService.findById(mrpId) : undefined,
     ]);
@@ -309,8 +315,10 @@ export class PurchaseOrdersItemsService {
 
   // Loads the supplier's terms in force at the PO's site in the PO's purchasing org — the currencies it orders in
   private supplierTerms(po: PurchaseOrderRow) {
-    return this.supplierTermsService.findBySupplierAndSiteOrThrow(po.supplierId, po.siteId, {
-      purchasingOrganizationId: po.purchasingOrganizationId ?? undefined,
-    });
+    return this.supplierTermsService.findBySupplierAndSiteOrThrow(
+      po.supplierId,
+      po.siteId,
+      PurchaseOrdersDomainService.termsScopeOf(po),
+    );
   }
 }

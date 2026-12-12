@@ -66,16 +66,14 @@ const PackagingTypeDetailContent: React.FC<PackagingTypeDetailContentProps> = ({
   const editDialog = useDialog();
   const deleteMutation = useDeletePackagingType();
 
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete ${packagingType.name}?`,
       description: `${packagingType.name} and its list of packaging items will be permanently removed.`,
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(packagingType.id, { onSuccess: onDeleted }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(packagingType.id, { onSuccess: onDeleted });
-    }
   };
 
   return (

@@ -188,11 +188,12 @@ describe('PurchasesDirectReceiptsService.findOpenLines', () => {
       allocation('cancelled', { purchaseStatus: 'CANCELLED' }),
     ]);
 
-    const lines = await service.findOpenLines({ supplierId: 'sup-1' }, 'site-1');
+    const lines = await service.findOpenLines({ supplierId: 'sup-1', purchasingOrganizationId: 'po-1' }, 'site-1');
 
     expect(allocationsService.findForOrdering).toHaveBeenCalledWith({
       supplierId: 'sup-1',
       siteId: 'site-1',
+      purchasingOrganizationId: 'po-1',
       released: true,
       purchaseTypes: ['DIRECT_RECEIPT'],
     });

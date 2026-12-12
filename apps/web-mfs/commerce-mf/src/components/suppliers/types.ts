@@ -1,12 +1,11 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { ChartQueryOptions } from '@vritti/quantum-ui/Chart';
-import type { CreateResponse, SuccessResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
+import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
   AddSupplierItemPricePayload,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
-  SupplierPriceRow,
   UpdateSupplierItemPricePayload,
 } from '@/schemas/suppliers';
 
@@ -27,11 +26,6 @@ export interface UpdateSitePriceVars {
 type MutationOptions<TData, TVars> = Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>;
 type MutationResult<TData, TVars> = UseMutationResult<TData, AxiosError, TVars>;
 
-export type UsePricesTable = (supplierId: string) => {
-  data: TableResponse<SupplierPriceRow> | undefined;
-  isLoading: boolean;
-  isFetching: boolean;
-};
 export type UsePriceHistoryQuery = (
   supplierId: string,
   itemId: string | undefined,

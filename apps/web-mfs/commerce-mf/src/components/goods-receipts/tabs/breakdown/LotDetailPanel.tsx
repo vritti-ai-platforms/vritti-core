@@ -55,14 +55,14 @@ const LotDetailContent: React.FC<LotDetailPanelProps & { item: GoodsReceiptItemD
   const isSerialTracked = item.inventoryItemTracking === InventoryTrackingValues.LOT_SERIAL;
 
   // Confirms and removes the lot with its lines and serials
-  const handleRemoveLot = async () => {
-    const confirmed = await confirm({
+  const handleRemoveLot = () => {
+    void confirm({
       title: `Remove lot ${lot.lotNumber}?`,
       description: `Lot ${lot.lotNumber} and all its lines and serials will be removed from ${item.inventoryItemName}.`,
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeLotMutation.mutateAsync(lot.id),
     });
-    if (confirmed) removeLotMutation.mutate(lot.id);
   };
 
   return (

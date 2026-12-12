@@ -134,6 +134,7 @@ export const QuotationsTable = () => {
 
   const addQuotationAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={PO_QUOTATIONS.add}
       startAdornment={<Plus className="size-4" />}

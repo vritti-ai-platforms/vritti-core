@@ -1,3 +1,4 @@
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { PurchasingDataRow } from '../../repositories/supplier-items.repository';
 
 export const PurchasingDataScopeValues = {
@@ -14,12 +15,17 @@ export const PurchasingDataSetHereValues = {
 
 export class SupplierItemPurchasingDataRowDto {
   supplierItemId: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string;
   inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   supplierItemCode: string | null;
   // The site the row lists the item at
   siteId: string;
+  // The price in force today in the purchasing org at the site: the site's own, else the one for all its sites
+  unitPrice: CurrencyAmountDto | null;
   leadTimeDays: number | null;
   leadTimeScope: PurchasingDataScope;
   minOrderQuantity: number | null;
@@ -36,11 +42,15 @@ export class SupplierItemPurchasingDataRowDto {
   static fromRow(row: PurchasingDataRow): SupplierItemPurchasingDataRowDto {
     const dto = new SupplierItemPurchasingDataRowDto();
     dto.supplierItemId = row.supplierItemId;
+    dto.supplierId = row.supplierId;
+    dto.supplierName = row.supplierName;
+    dto.supplierCode = row.supplierCode;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.uomSymbol = row.uomSymbol;
     dto.supplierItemCode = row.supplierItemCode;
     dto.siteId = row.siteId;
+    dto.unitPrice = row.currencyCode ? CurrencyAmountDto.from(row.unitPrice, row.currencyCode) : null;
     dto.leadTimeDays = row.leadTimeDays;
     dto.leadTimeScope = row.leadTimeScope;
     dto.minOrderQuantity = row.minOrderQuantity;

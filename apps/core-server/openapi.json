@@ -22980,7 +22980,7 @@
     },
     "/commerce-api/site/inventory-items/{id}/sourcing-rules": {
       "post": {
-        "description": "Adds a rule at the current site for each supplier that has none for the item — preferred, allowed or blocked, with an optional validity. Each supplier must sell the item and be enrolled in the site's purchasing organization; a preferred rule takes over the item's preferred rule at the site.",
+        "description": "Adds a rule at the current site for each supplier over the period: allowed (a supplier new to the item's order goes last) or blocked. Each supplier's own rules the period overlaps are cut around it; no other supplier's rule changes. Each supplier must sell the item.",
         "operationId": "SiteInventoryItemsGatewayController_createSourcingRules",
         "parameters": [
           {
@@ -23015,7 +23015,7 @@
             }
           },
           "400": {
-            "description": "More than one supplier preferred, a supplier not available, or a validity that ends before it starts."
+            "description": "A supplier doesn't sell the item, or the period ends before it starts."
           }
         },
         "security": [
@@ -23024,103 +23024,6 @@
           }
         ],
         "summary": "Add the item's sourcing rules at the site",
-        "tags": [
-          "Commerce - Inventory Items"
-        ]
-      },
-      "patch": {
-        "description": "Sets the rule or validity of the given rules; a field left out is kept. Preferring one takes over the preferred rule at the site.",
-        "operationId": "SiteInventoryItemsGatewayController_updateSourcingRules",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Inventory item ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateSourcingRulesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "A rule is not the item's at the site."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change the item's sourcing rules at the site",
-        "tags": [
-          "Commerce - Inventory Items"
-        ]
-      },
-      "delete": {
-        "operationId": "SiteInventoryItemsGatewayController_deleteSourcingRules",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Inventory item ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteSourcingRulesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "A rule is not the item's at the site."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove the item's sourcing rules at the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -23201,6 +23104,165 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/{id}/sourcing-rules/{ruleId}": {
+      "patch": {
+        "description": "Sets the rule's rule and period. An allowed rule keeps its place in the order; the supplier's other rules it now overlaps are cut around it.",
+        "operationId": "SiteInventoryItemsGatewayController_updateSourcingRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "description": "Sourcing rule ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSourcingRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The rule is not the item's at the site."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change one sourcing rule",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      },
+      "delete": {
+        "description": "Its period is left with no rule for the supplier; the others close up in the item's order.",
+        "operationId": "SiteInventoryItemsGatewayController_deleteSourcingRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "description": "Sourcing rule ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The rule is not the item's at the site."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove one sourcing rule",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/{id}/sourcing-rules/move": {
+      "post": {
+        "description": "Puts the supplier right before or right after another from a day until a day (no end when omitted). Only the moved supplier's rules change: they are cut where the move starts and ends, and wherever its neighbours differ between periods.",
+        "operationId": "SiteInventoryItemsGatewayController_moveSourcingRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveSourcingRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A supplier has no place in the order on the day the move starts."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a supplier in the item's order",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -23404,6 +23466,127 @@
         ]
       }
     },
+    "/commerce-api/site/inventory-items/{id}/purchasing-data/{supplierItemId}": {
+      "put": {
+        "description": "Sets the site's own lead time and minimum order for the supplier item in a purchasing organization serving the site; they override the purchasing organization's for every site.",
+        "operationId": "SiteInventoryItemsGatewayController_setPurchasingData",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierItemId",
+            "required": true,
+            "in": "path",
+            "description": "One of the item's supplier items",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSitePurchasingDataDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The purchasing organization does not serve the site."
+          },
+          "404": {
+            "description": "The supplier item does not sell the inventory item."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the site's purchasing data for a supplier item",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      },
+      "delete": {
+        "description": "The lead time and minimum order fall back to the purchasing organization's for every site.",
+        "operationId": "SiteInventoryItemsGatewayController_deletePurchasingData",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierItemId",
+            "required": true,
+            "in": "path",
+            "description": "One of the item's supplier items",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteSitePurchasingDataDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The purchasing organization does not serve the site."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the site's purchasing data for a supplier item",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
     "/commerce-api/site/inventory-items/{id}": {
       "get": {
         "operationId": "SiteInventoryItemsGatewayController_findById",
@@ -23451,14 +23634,16 @@
         ]
       }
     },
-    "/commerce-api/site/inventory-items/{id}/suppliers/table": {
+    "/commerce-api/site/inventory-items/{id}/purchasing-data/table": {
       "get": {
-        "operationId": "SiteInventoryItemsGatewayController_getSuppliersTable",
+        "description": "Every supplier item of the item with its price, lead time and minimum order in force at the site in the purchasing organization the table's context names, each value labelled with the scope it comes from. Empty until the context names a purchasing organization serving the site.",
+        "operationId": "SiteInventoryItemsGatewayController_getPurchasingDataTable",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Inventory item ID",
             "schema": {
               "type": "string"
             }
@@ -23466,7 +23651,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierItemPurchasingDataTableResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -23474,6 +23666,7 @@
             "bearer": []
           }
         ],
+        "summary": "List the item's purchasing data at the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -23623,7 +23816,7 @@
     },
     "/commerce-api/site/inventory-items/{id}/sourcing-rules/table": {
       "get": {
-        "description": "Returns one page of the item's sourcing rules at the current site, each with its supplier, the units the supplier sells the item in, its rule and its validity today, by the user's saved table state.",
+        "description": "Returns one page of suppliers that sell the item or have a rule for it at the current site, each with its rules cut where its place in the order changes. The search, the rule and position filters and the default order read the table's as-of day (today when it names none).",
         "operationId": "SiteInventoryItemsGatewayController_findSourcingRulesTable",
         "parameters": [
           {
@@ -23642,7 +23835,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ItemSourcingRulesTableResponseDto"
+                  "$ref": "#/components/schemas/SourcingRuleTimelineTableResponseDto"
                 }
               }
             }
@@ -23653,7 +23846,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the item's sourcing rules at the site",
+        "summary": "List the item's sourcing timeline at the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -23730,7 +23923,7 @@
     },
     "/commerce-api/site/inventory-items/{id}/sourcing-rules/preview": {
       "post": {
-        "description": "How many rules the add would create, how many suppliers already have one, and which supplier a preferred rule would take over from.",
+        "description": "Every supplier whose rules or place the add would change, before and after, and the allowed suppliers not yet orderable.",
         "operationId": "SiteInventoryItemsGatewayController_findSourcingRulesAddPreview",
         "parameters": [
           {
@@ -23759,7 +23952,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SourcingRulesAddPreviewResponseDto"
+                  "$ref": "#/components/schemas/SourcingRulesChangePreviewResponseDto"
                 }
               }
             }
@@ -23771,6 +23964,156 @@
           }
         ],
         "summary": "Preview adding the item's sourcing rules at the site",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/{id}/sourcing-rules/{ruleId}/preview": {
+      "post": {
+        "operationId": "SiteInventoryItemsGatewayController_findSourcingRuleUpdatePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "description": "Sourcing rule ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSourcingRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingRulesChangePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview changing one sourcing rule",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/{id}/sourcing-rules/move/preview": {
+      "post": {
+        "operationId": "SiteInventoryItemsGatewayController_findSourcingRuleMovePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveSourcingRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingRulesChangePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview moving a supplier in the item's order",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/{id}/sourcing-rules/move-defaults": {
+      "get": {
+        "description": "The day before the item's order next changes after the move's first day, so a drag made on one day's order never undoes a later change.",
+        "operationId": "SiteInventoryItemsGatewayController_findSourcingRuleMoveDefaults",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inventory item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "on",
+            "required": true,
+            "in": "query",
+            "description": "The day the order was dragged on (ISO date)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingRuleMoveDefaultsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where a move ends by default",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -30758,6 +31101,15 @@
         "description": "Returns the supplier's released allocations at the site a direct receipt may still receive, with what is open of each in its own and the primary unit — the direct receipt line picker.",
         "operationId": "PurchasesGatewayController_findDirectReceiptOpenLines",
         "parameters": [
+          {
+            "name": "purchasingOrganizationId",
+            "required": true,
+            "in": "query",
+            "description": "A purchasing organization serving the site whose purchases' allocations to list",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "supplierId",
             "required": true,
@@ -52818,7 +53170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierItemPriceTableResponseDto"
+                  "$ref": "#/components/schemas/PriceTimelineTableResponseDto"
                 }
               }
             }
@@ -53113,7 +53465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SupplierSourcingRulesTableResponseDto"
+                  "$ref": "#/components/schemas/SourcingRuleTimelineTableResponseDto"
                 }
               }
             }
@@ -69938,10 +70290,6 @@
             "maximum": 365,
             "nullable": true
           },
-          "siteCount": {
-            "type": "number",
-            "description": "Number of sites that carry this item"
-          },
           "preferredSiteCount": {
             "type": "number",
             "description": "Number of sites where this supplier is preferred for the item"
@@ -69952,7 +70300,6 @@
           "inventoryItemId",
           "uomId",
           "uomSymbol",
-          "siteCount",
           "preferredSiteCount"
         ]
       },
@@ -71866,6 +72213,10 @@
       "CreateInboundDeliveryDto": {
         "type": "object",
         "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site the supplier is bought from in"
+          },
           "supplierId": {
             "type": "string",
             "description": "Supplier delivering the goods; it must be enrolled and purchasable at the site"
@@ -71906,6 +72257,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "supplierId",
           "expectedDeliveryDate"
         ]
@@ -72469,7 +72821,7 @@
         "type": "object",
         "properties": {
           "supplierIds": {
-            "description": "Suppliers the site may, should or must not buy the item from",
+            "description": "Suppliers the site may or must not buy the item from over the period",
             "type": "array",
             "items": {
               "type": "string"
@@ -72477,20 +72829,19 @@
           },
           "rule": {
             "type": "string",
-            "description": "The rule to set",
+            "description": "ALLOWED puts a supplier new to the order last; BLOCKED takes it out of the order",
             "enum": [
-              "PREFERRED",
               "ALLOWED",
               "BLOCKED"
             ]
           },
           "validFrom": {
             "type": "string",
-            "description": "First day the rules are valid (ISO date); open when omitted"
+            "description": "First day the rules hold (ISO date); no start when omitted"
           },
           "validTo": {
             "type": "string",
-            "description": "Last day the rules are valid (ISO date); open when omitted"
+            "description": "Last day the rules hold (ISO date); no end when omitted"
           }
         },
         "required": [
@@ -72510,38 +72861,62 @@
           "isBlocked"
         ]
       },
-      "UpdateSourcingRulesDto": {
+      "UpdateSourcingRuleDto": {
         "type": "object",
         "properties": {
-          "ids": {
-            "description": "The item's sourcing rules at the site to change",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "rule": {
             "type": "string",
-            "description": "The rule to set; left as it is when omitted",
+            "description": "What the rule says",
             "enum": [
-              "PREFERRED",
               "ALLOWED",
               "BLOCKED"
             ]
           },
           "validFrom": {
             "type": "string",
-            "description": "First day valid (ISO date); left as it is when omitted, null opens the start",
-            "nullable": true
+            "description": "First day the rule holds (ISO date); no start when omitted"
           },
           "validTo": {
             "type": "string",
-            "description": "Last day valid (ISO date); left as it is when omitted, null opens the end",
-            "nullable": true
+            "description": "Last day the rule holds (ISO date); no end when omitted"
           }
         },
         "required": [
-          "ids"
+          "rule"
+        ]
+      },
+      "MoveSourcingRuleDto": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier to move in the order"
+          },
+          "anchorSupplierId": {
+            "type": "string",
+            "description": "The supplier it goes next to"
+          },
+          "type": {
+            "type": "string",
+            "description": "Right before or right after the anchor",
+            "enum": [
+              "BEFORE",
+              "AFTER"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "First day the move applies (ISO date); no start when omitted"
+          },
+          "until": {
+            "type": "string",
+            "description": "Last day the move applies (ISO date); no end when omitted"
+          }
+        },
+        "required": [
+          "supplierId",
+          "anchorSupplierId",
+          "type"
         ]
       },
       "BulkBlockSiteItemsDto": {
@@ -72603,6 +72978,204 @@
         "required": [
           "inventoryItemIds",
           "purchasingGroupId"
+        ]
+      },
+      "SetSitePurchasingDataDto": {
+        "type": "object",
+        "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site, whose values for every site the site's own override"
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "The site's own lead time in whole days; null follows the purchasing organization's for every site, else the default",
+            "minimum": 0,
+            "maximum": 365,
+            "nullable": true
+          },
+          "minOrderQuantity": {
+            "type": "number",
+            "description": "The site's own minimum order quantity; null follows the purchasing organization's for every site, else the default",
+            "nullable": true
+          }
+        },
+        "required": [
+          "purchasingOrganizationId"
+        ]
+      },
+      "SupplierItemPurchasingDataRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "supplierItemId": {
+            "type": "string",
+            "description": "Supplier item ID"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Supplier ID"
+          },
+          "supplierName": {
+            "type": "string",
+            "description": "Name of the supplier"
+          },
+          "supplierCode": {
+            "type": "string",
+            "description": "Code of the supplier"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "description": "Inventory item ID"
+          },
+          "inventoryItemName": {
+            "type": "string",
+            "description": "Name of the inventory item"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Symbol of the unit the supplier item is sold in"
+          },
+          "supplierItemCode": {
+            "type": "string",
+            "description": "The supplier's code for the item",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "description": "The site the values are in force at"
+          },
+          "unitPrice": {
+            "description": "Price in force today in the purchasing organization at the site: the site's own, else the one for all its sites",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "Lead time in whole days in force at the site; null when unknown",
+            "nullable": true
+          },
+          "leadTimeScope": {
+            "type": "string",
+            "description": "Scope the lead time comes from",
+            "enum": [
+              "SITE",
+              "PURCHASING_ORG",
+              "ORG"
+            ]
+          },
+          "leadTimeScopeName": {
+            "type": "string",
+            "description": "Name of the site, purchasing org or organization the lead time comes from"
+          },
+          "minOrderQuantity": {
+            "type": "number",
+            "description": "Minimum order in force at the site",
+            "nullable": true
+          },
+          "minOrderScope": {
+            "type": "string",
+            "description": "Scope the minimum order comes from",
+            "enum": [
+              "SITE",
+              "PURCHASING_ORG",
+              "ORG"
+            ]
+          },
+          "minOrderScopeName": {
+            "type": "string",
+            "description": "Name of the site, purchasing org or organization the minimum order comes from"
+          },
+          "fallbackLeadTimeDays": {
+            "type": "number",
+            "description": "Lead time the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
+            "nullable": true
+          },
+          "fallbackMinOrderQuantity": {
+            "type": "number",
+            "description": "Minimum order the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
+            "nullable": true
+          },
+          "fallbackLeadTimeScope": {
+            "type": "string",
+            "description": "Scope the fallback lead time comes from",
+            "enum": [
+              "SITE",
+              "PURCHASING_ORG",
+              "ORG"
+            ]
+          },
+          "fallbackLeadTimeScopeName": {
+            "type": "string",
+            "description": "Name of the purchasing org or organization the fallback lead time comes from"
+          },
+          "fallbackMinOrderScope": {
+            "type": "string",
+            "description": "Scope the fallback minimum order comes from",
+            "enum": [
+              "SITE",
+              "PURCHASING_ORG",
+              "ORG"
+            ]
+          },
+          "fallbackMinOrderScopeName": {
+            "type": "string",
+            "description": "Name of the purchasing org or organization the fallback minimum order comes from"
+          },
+          "hasOwnValues": {
+            "type": "boolean",
+            "description": "Whether the site holds any value of the item's own"
+          }
+        },
+        "required": [
+          "supplierItemId",
+          "supplierId",
+          "supplierName",
+          "supplierCode",
+          "inventoryItemId",
+          "inventoryItemName",
+          "uomSymbol",
+          "siteId",
+          "leadTimeScope",
+          "leadTimeScopeName",
+          "minOrderScope",
+          "minOrderScopeName",
+          "fallbackLeadTimeScope",
+          "fallbackLeadTimeScopeName",
+          "fallbackMinOrderScope",
+          "fallbackMinOrderScopeName",
+          "hasOwnValues"
+        ]
+      },
+      "SupplierItemPurchasingDataTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierItemPurchasingDataRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "InventoryItemLedgerDisplayResponseDto": {
@@ -72945,72 +73518,72 @@
           "state"
         ]
       },
-      "ItemSourcingRuleTableRowResponseDto": {
+      "SourcingRuleSegmentResponseDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "ruleId": {
             "type": "string",
-            "description": "Sourcing rule ID"
-          },
-          "legalEntityId": {
-            "type": "string",
-            "description": "Legal entity of the rule's site"
-          },
-          "siteId": {
-            "type": "string",
-            "description": "Site the rule is for"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item the rule is for"
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "Supplier the site may, should or must not buy the item from"
+            "description": "The rule this piece belongs to"
           },
           "rule": {
             "type": "string",
-            "description": "What the rule lets the site do: buy the item from the supplier first, buy it, or never buy it",
             "enum": [
-              "PREFERRED",
               "ALLOWED",
               "BLOCKED"
             ]
           },
-          "validity": {
+          "from": {
             "type": "string",
-            "description": "Where the rule stands against its validity on the day the table reads",
-            "enum": [
-              "IN_FORCE",
-              "SCHEDULED",
-              "ENDED"
-            ]
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the rule is valid (ISO date)",
+            "description": "First day of the piece (ISO date); null = no start",
             "nullable": true
           },
-          "validTo": {
+          "to": {
             "type": "string",
-            "description": "Last day the rule is valid (ISO date)",
+            "description": "Last day of the piece (ISO date); null = no end",
             "nullable": true
           },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
+          "position": {
+            "type": "number",
+            "description": "The supplier's place in the item's order over the piece (1 = preferred); null on a blocked rule",
+            "nullable": true
           },
-          "updatedAt": {
+          "ruleFrom": {
             "type": "string",
-            "description": "ISO timestamp of the last change"
+            "description": "The rule's own first day; null = no start",
+            "nullable": true
+          },
+          "ruleTo": {
+            "type": "string",
+            "description": "The rule's own last day; null = no end",
+            "nullable": true
+          }
+        },
+        "required": [
+          "ruleId",
+          "rule"
+        ]
+      },
+      "SourcingRuleTimelineRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique per row: one supplier's rules for one item at the site"
+          },
+          "supplierId": {
+            "type": "string"
           },
           "supplierName": {
-            "type": "string",
-            "description": "Name of the supplier"
+            "type": "string"
           },
           "supplierCode": {
-            "type": "string",
-            "description": "The supplier's code"
+            "type": "string"
+          },
+          "inventoryItemId": {
+            "type": "string"
+          },
+          "inventoryItemName": {
+            "type": "string"
           },
           "unitSymbols": {
             "description": "Symbols of the units the supplier sells the item in, oldest first",
@@ -73018,30 +73591,62 @@
             "items": {
               "type": "string"
             }
+          },
+          "orderable": {
+            "type": "boolean",
+            "description": "A purchasing org serving the site can buy from the supplier"
+          },
+          "ruleOnAsOf": {
+            "type": "string",
+            "description": "The supplier's rule on the table's as-of day; null when none is set then",
+            "enum": [
+              "ALLOWED",
+              "BLOCKED"
+            ],
+            "nullable": true
+          },
+          "positionOnAsOf": {
+            "type": "number",
+            "description": "Its place in the order on the as-of day",
+            "nullable": true
+          },
+          "sourcingRulesRequired": {
+            "type": "boolean",
+            "description": "Whether the site requires a sourcing rule for the item; null where it doesn't carry the item",
+            "nullable": true
+          },
+          "siteSourcingRulesRequired": {
+            "type": "boolean",
+            "description": "The site requires sourcing rules for every item"
+          },
+          "segments": {
+            "description": "Its rules, cut where its place changes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcingRuleSegmentResponseDto"
+            }
           }
         },
         "required": [
-          "id",
-          "legalEntityId",
-          "siteId",
-          "inventoryItemId",
+          "key",
           "supplierId",
-          "rule",
-          "validity",
-          "createdAt",
-          "updatedAt",
           "supplierName",
           "supplierCode",
-          "unitSymbols"
+          "inventoryItemId",
+          "inventoryItemName",
+          "unitSymbols",
+          "orderable",
+          "siteSourcingRulesRequired",
+          "segments"
         ]
       },
-      "ItemSourcingRulesTableResponseDto": {
+      "SourcingRuleTimelineTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ItemSourcingRuleTableRowResponseDto"
+              "$ref": "#/components/schemas/SourcingRuleTimelineRowResponseDto"
             }
           },
           "count": {
@@ -73117,24 +73722,47 @@
           "sourcingRuleCount"
         ]
       },
-      "SourcingRulesAddPreviewResponseDto": {
+      "SourcingRuleChangeResponseDto": {
         "type": "object",
         "properties": {
-          "newCount": {
-            "type": "number",
-            "description": "Sourcing rules the add would create"
+          "supplierId": {
+            "type": "string"
           },
-          "existingCount": {
-            "type": "number",
-            "description": "Suppliers that already have a rule for the item at the site and are left as they are"
+          "supplierName": {
+            "type": "string"
           },
-          "replacedPreferredSupplierName": {
-            "type": "string",
-            "description": "Supplier whose preferred rule a new preferred rule takes over; null when nothing is preferred yet",
-            "nullable": true
+          "before": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcingRuleSegmentResponseDto"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcingRuleSegmentResponseDto"
+            }
+          }
+        },
+        "required": [
+          "supplierId",
+          "supplierName",
+          "before",
+          "after"
+        ]
+      },
+      "SourcingRulesChangePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "description": "Every supplier whose rules or place in the order the change alters, before and after",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcingRuleChangeResponseDto"
+            }
           },
           "notOrderableSupplierNames": {
-            "description": "Picked suppliers not enrolled in a purchasing org serving the site, so not yet orderable from",
+            "description": "Allowed suppliers no purchasing org serving the site can buy from yet",
             "type": "array",
             "items": {
               "type": "string"
@@ -73142,24 +73770,35 @@
           }
         },
         "required": [
-          "newCount",
-          "existingCount",
+          "changes",
           "notOrderableSupplierNames"
         ]
       },
-      "DeleteSourcingRulesDto": {
+      "SourcingRuleMoveDefaultsResponseDto": {
         "type": "object",
         "properties": {
-          "ids": {
-            "description": "The item's sourcing rules at the site to remove",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "from": {
+            "type": "string",
+            "description": "The day the dragged order last changed; null when it has held from the start",
+            "nullable": true
+          },
+          "until": {
+            "type": "string",
+            "description": "The day before the dragged order next changes; null when it never does",
+            "nullable": true
+          }
+        }
+      },
+      "DeleteSitePurchasingDataDto": {
+        "type": "object",
+        "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "The purchasing organization whose site values to remove"
           }
         },
         "required": [
-          "ids"
+          "purchasingOrganizationId"
         ]
       },
       "CreateLocationDto": {
@@ -76726,6 +77365,10 @@
       "CreatePurchaseSupplierBillingDto": {
         "type": "object",
         "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site; the invoice is on the supplier's terms there and covers its orders only"
+          },
           "supplierId": {
             "type": "string",
             "description": "Supplier invoicing what its purchase orders invoiced on their own received at the site"
@@ -76764,6 +77407,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "supplierId",
           "documentNumber",
           "documentDate",
@@ -76863,6 +77507,10 @@
       "ReceiveWithInvoiceDto": {
         "type": "object",
         "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site, whose terms the supplier is bought on"
+          },
           "supplierId": {
             "type": "string",
             "description": "Supplier whose invoice it is"
@@ -76921,6 +77569,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "supplierId",
           "documentNumber",
           "documentDate",
@@ -76987,6 +77636,10 @@
       "CreateDirectReceiptDto": {
         "type": "object",
         "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site; the receipt takes its purchases' allocations and the supplier's terms there"
+          },
           "supplierId": {
             "type": "string",
             "description": "Supplier who delivered the goods"
@@ -77023,6 +77676,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "supplierId",
           "receivedDate",
           "lines"
@@ -78564,6 +79218,10 @@
       "LeCreateSupplierBillingDto": {
         "type": "object",
         "properties": {
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site or legal entity, whose terms the supplier is bought on"
+          },
           "documentNumber": {
             "type": "string",
             "description": "The supplier's invoice number, unique per supplier",
@@ -78604,6 +79262,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "documentNumber",
           "documentDate",
           "supplierId",
@@ -79417,6 +80076,10 @@
             "description": "1 unit of the PO currency in the legal entity's currency; stored as 1 when the two match",
             "example": 83.5
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the legal entity; the order is raised in it, on the supplier's terms there"
+          },
           "siteId": {
             "type": "string",
             "description": "The legal entity's site the purchase order is raised for"
@@ -79427,6 +80090,7 @@
           "orderDate",
           "taxDate",
           "exchangeRate",
+          "purchasingOrganizationId",
           "siteId"
         ]
       },
@@ -84428,10 +85092,6 @@
             "maximum": 365,
             "nullable": true
           },
-          "siteCount": {
-            "type": "number",
-            "description": "Number of sites that carry this item"
-          },
           "preferredSiteCount": {
             "type": "number",
             "description": "Number of sites where this supplier is preferred for the item"
@@ -84454,7 +85114,6 @@
           "inventoryItemId",
           "uomId",
           "uomSymbol",
-          "siteCount",
           "preferredSiteCount",
           "priceCount",
           "pricedPurchasingOrgCount",
@@ -88231,6 +88890,10 @@
               "desc"
             ]
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "The purchasing organization the items are priced in before an order exists; an order prices in its own"
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -88537,6 +89200,10 @@
               "plain"
             ]
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "The purchasing organization whose terms (currencies, payment term) the options carry"
+          },
           "enrolledAtSiteId": {
             "type": "string",
             "description": "Only suppliers with an active enrollment at this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for); required with supplyingInventoryItemIds or forPurchaseId"
@@ -88643,6 +89310,10 @@
             "type": "string",
             "description": "Marks, and where the site's rules require it keeps, the suppliers set up for this purchase's items still to allocate"
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "The purchasing organization the suppliers' prices are read in"
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -88663,6 +89334,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "mode",
           "enrolledAtSiteId",
           "pricedItemId",
@@ -88837,6 +89509,10 @@
               "desc"
             ]
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site; its suppliers are listed with their terms and prices there"
+          },
           "activeOnly": {
             "type": "boolean",
             "description": "Only suppliers active supplier-wide and in the site's purchasing organization"
@@ -88864,6 +89540,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "mode"
         ]
       },
@@ -88941,6 +89618,10 @@
               "desc"
             ]
           },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "A purchasing organization serving the site; its suppliers are listed with their terms and prices there"
+          },
           "activeOnly": {
             "type": "boolean",
             "description": "Only suppliers active supplier-wide and in the site's purchasing organization"
@@ -88976,6 +89657,7 @@
           }
         },
         "required": [
+          "purchasingOrganizationId",
           "mode",
           "pricedItemId",
           "pricedUomId"
@@ -90069,74 +90751,123 @@
           }
         }
       },
-      "SupplierItemPriceRowResponseDto": {
+      "PriceTimelineSpanResponseDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "priceId": {
             "type": "string",
-            "description": "Price record ID"
+            "description": "The price in force over the span"
           },
-          "supplierItemId": {
+          "from": {
             "type": "string",
-            "description": "Supplier item ID the price belongs to"
+            "description": "First day of the span (YYYY-MM-DD)"
           },
-          "purchasingOrganizationId": {
+          "to": {
             "type": "string",
-            "description": "Purchasing organization the price belongs to"
-          },
-          "siteId": {
-            "type": "string",
-            "description": "Site the price is for, overriding the purchasing organization's there; null = every site of it",
+            "description": "Last day of the span; null runs on with no end",
             "nullable": true
           },
           "unitPrice": {
-            "description": "Unit price for this validity window",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
+            "$ref": "#/components/schemas/CurrencyAmountDto"
           },
           "schemeBuyQty": {
-            "type": "object",
-            "description": "Free-goods scheme buy qty",
+            "type": "number",
             "nullable": true
           },
           "schemeFreeQty": {
-            "type": "object",
-            "description": "Free-goods scheme free qty",
+            "type": "number",
             "nullable": true
           },
-          "validFrom": {
-            "type": "string",
-            "description": "Date the price becomes valid (ISO date)"
+          "isSiteOwn": {
+            "type": "boolean",
+            "description": "Whether the price is the site's own, else the one for all its sites"
           },
-          "validTo": {
-            "type": "object",
-            "description": "Date the price expires (ISO date); null = open-ended",
-            "nullable": true
+          "isMrpOwn": {
+            "type": "boolean",
+            "description": "Whether the price is the MRP's own, else the one for any MRP"
           },
           "source": {
             "type": "string",
-            "description": "How the price was captured",
-            "enum": [
-              "QUOTATION",
-              "MANUAL",
-              "PURCHASE_ORDER"
-            ]
+            "description": "Where the price came from"
           },
-          "quotationId": {
+          "validFrom": {
             "type": "string",
-            "description": "Quotation whose posting created the price; it then changes only through the quotation",
+            "description": "The price's own validity start (YYYY-MM-DD)"
+          },
+          "validTo": {
+            "type": "string",
+            "description": "The price's own validity end",
             "nullable": true
           },
           "mrpId": {
-            "type": "object",
-            "description": "MRP this price was agreed against",
+            "type": "string",
+            "description": "The price's own MRP; null for any MRP",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "description": "The price's own site; null for every site",
+            "nullable": true
+          },
+          "quotationId": {
+            "type": "string",
+            "description": "The quotation that posted the price, through which alone it then changes",
+            "nullable": true
+          }
+        },
+        "required": [
+          "priceId",
+          "from",
+          "unitPrice",
+          "isSiteOwn",
+          "isMrpOwn",
+          "source",
+          "validFrom"
+        ]
+      },
+      "PriceTimelineRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique per row: the supplier item, and the MRP when the table shows one row per MRP"
+          },
+          "supplierItemId": {
+            "type": "string"
+          },
+          "inventoryItemId": {
+            "type": "string"
+          },
+          "inventoryItemName": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "supplierCode": {
+            "type": "string"
+          },
+          "supplierItemCode": {
+            "type": "string",
+            "description": "The supplier's code for the item",
+            "nullable": true
+          },
+          "uomId": {
+            "type": "string"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "Unit the prices are per"
+          },
+          "mrpId": {
+            "type": "string",
+            "description": "The MRP the line is for when the table shows one line per MRP; null for the price for any MRP",
             "nullable": true
           },
           "mrp": {
-            "description": "Amount of that MRP",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -90145,63 +90876,44 @@
               }
             ]
           },
-          "note": {
+          "priceOnAsOf": {
+            "description": "The price the line pays on the table's as-of day",
+            "nullable": true,
             "type": "object",
-            "description": "Why the price was set or changed",
-            "nullable": true
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item the price is for"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "description": "Name of the inventory item the price is for"
-          },
-          "uomId": {
-            "type": "string",
-            "description": "Unit the supplier item is sold in"
-          },
-          "uomSymbol": {
-            "type": "string",
-            "description": "Symbol of the unit the supplier item is sold in"
-          },
-          "siteName": {
-            "type": "string",
-            "description": "Name of the site the price is for; null for every site",
-            "nullable": true
-          },
-          "siteCode": {
-            "type": "string",
-            "description": "Code of the site the price is for; null for every site",
-            "nullable": true
+          "spans": {
+            "description": "The most specific price in force over time",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceTimelineSpanResponseDto"
+            }
           }
         },
         "required": [
-          "id",
+          "key",
           "supplierItemId",
-          "purchasingOrganizationId",
-          "unitPrice",
-          "validFrom",
-          "source",
-          "createdAt",
           "inventoryItemId",
           "inventoryItemName",
+          "supplierId",
+          "supplierName",
+          "supplierCode",
           "uomId",
-          "uomSymbol"
+          "uomSymbol",
+          "spans"
         ]
       },
-      "SupplierItemPriceTableResponseDto": {
+      "PriceTimelineTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SupplierItemPriceRowResponseDto"
+              "$ref": "#/components/schemas/PriceTimelineRowResponseDto"
             }
           },
           "count": {
@@ -90397,155 +91109,6 @@
           "targets"
         ]
       },
-      "SupplierItemPurchasingDataRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "supplierItemId": {
-            "type": "string",
-            "description": "Supplier item ID"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item ID"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "description": "Name of the inventory item"
-          },
-          "uomSymbol": {
-            "type": "string",
-            "description": "Symbol of the unit the supplier item is sold in"
-          },
-          "supplierItemCode": {
-            "type": "string",
-            "description": "The supplier's code for the item",
-            "nullable": true
-          },
-          "siteId": {
-            "type": "string",
-            "description": "The site the values are in force at"
-          },
-          "leadTimeDays": {
-            "type": "number",
-            "description": "Lead time in whole days in force at the site; null when unknown",
-            "nullable": true
-          },
-          "leadTimeScope": {
-            "type": "string",
-            "description": "Scope the lead time comes from",
-            "enum": [
-              "SITE",
-              "PURCHASING_ORG",
-              "ORG"
-            ]
-          },
-          "leadTimeScopeName": {
-            "type": "string",
-            "description": "Name of the site, purchasing org or organization the lead time comes from"
-          },
-          "minOrderQuantity": {
-            "type": "number",
-            "description": "Minimum order in force at the site",
-            "nullable": true
-          },
-          "minOrderScope": {
-            "type": "string",
-            "description": "Scope the minimum order comes from",
-            "enum": [
-              "SITE",
-              "PURCHASING_ORG",
-              "ORG"
-            ]
-          },
-          "minOrderScopeName": {
-            "type": "string",
-            "description": "Name of the site, purchasing org or organization the minimum order comes from"
-          },
-          "fallbackLeadTimeDays": {
-            "type": "number",
-            "description": "Lead time the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
-            "nullable": true
-          },
-          "fallbackMinOrderQuantity": {
-            "type": "number",
-            "description": "Minimum order the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
-            "nullable": true
-          },
-          "fallbackLeadTimeScope": {
-            "type": "string",
-            "description": "Scope the fallback lead time comes from",
-            "enum": [
-              "SITE",
-              "PURCHASING_ORG",
-              "ORG"
-            ]
-          },
-          "fallbackLeadTimeScopeName": {
-            "type": "string",
-            "description": "Name of the purchasing org or organization the fallback lead time comes from"
-          },
-          "fallbackMinOrderScope": {
-            "type": "string",
-            "description": "Scope the fallback minimum order comes from",
-            "enum": [
-              "SITE",
-              "PURCHASING_ORG",
-              "ORG"
-            ]
-          },
-          "fallbackMinOrderScopeName": {
-            "type": "string",
-            "description": "Name of the purchasing org or organization the fallback minimum order comes from"
-          },
-          "hasOwnValues": {
-            "type": "boolean",
-            "description": "Whether the site holds any value of the item's own"
-          }
-        },
-        "required": [
-          "supplierItemId",
-          "inventoryItemId",
-          "inventoryItemName",
-          "uomSymbol",
-          "siteId",
-          "leadTimeScope",
-          "leadTimeScopeName",
-          "minOrderScope",
-          "minOrderScopeName",
-          "fallbackLeadTimeScope",
-          "fallbackLeadTimeScopeName",
-          "fallbackMinOrderScope",
-          "fallbackMinOrderScopeName",
-          "hasOwnValues"
-        ]
-      },
-      "SupplierItemPurchasingDataTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplierItemPurchasingDataRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
       "DeleteSupplierItemPurchasingDataDto": {
         "type": "object",
         "properties": {
@@ -90559,130 +91122,6 @@
         },
         "required": [
           "targets"
-        ]
-      },
-      "SupplierSourcingRuleTableRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Sourcing rule ID"
-          },
-          "legalEntityId": {
-            "type": "string",
-            "description": "Legal entity of the rule's site"
-          },
-          "siteId": {
-            "type": "string",
-            "description": "Site the rule is for"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item the rule is for"
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "Supplier the site may, should or must not buy the item from"
-          },
-          "rule": {
-            "type": "string",
-            "description": "What the rule lets the site do: buy the item from the supplier first, buy it, or never buy it",
-            "enum": [
-              "PREFERRED",
-              "ALLOWED",
-              "BLOCKED"
-            ]
-          },
-          "validity": {
-            "type": "string",
-            "description": "Where the rule stands against its validity on the day the table reads",
-            "enum": [
-              "IN_FORCE",
-              "SCHEDULED",
-              "ENDED"
-            ]
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "First day the rule is valid (ISO date)",
-            "nullable": true
-          },
-          "validTo": {
-            "type": "string",
-            "description": "Last day the rule is valid (ISO date)",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp of creation"
-          },
-          "updatedAt": {
-            "type": "string",
-            "description": "ISO timestamp of the last change"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "description": "Name of the inventory item"
-          },
-          "siteName": {
-            "type": "string",
-            "description": "Site name (gateway-enriched, not sortable)"
-          },
-          "siteCode": {
-            "type": "string",
-            "description": "Site code (gateway-enriched, not sortable)"
-          },
-          "sourcingRulesRequired": {
-            "type": "boolean",
-            "description": "Whether the item needs a sourcing rule at the site; null when the site does not carry the item",
-            "nullable": true
-          },
-          "siteSourcingRulesRequired": {
-            "type": "boolean",
-            "description": "Whether every item needs a sourcing rule at the site"
-          }
-        },
-        "required": [
-          "id",
-          "legalEntityId",
-          "siteId",
-          "inventoryItemId",
-          "supplierId",
-          "rule",
-          "validity",
-          "createdAt",
-          "updatedAt",
-          "inventoryItemName",
-          "siteName",
-          "siteCode",
-          "siteSourcingRulesRequired"
-        ]
-      },
-      "SupplierSourcingRulesTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SupplierSourcingRuleTableRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
         ]
       },
       "SupplierQuotationResponseDto": {

@@ -24,14 +24,14 @@ export const AttributeTemplatesPage: React.FC<AttributeTemplatesPageProps> = ({ 
   const confirm = useConfirm();
 
   const handleDelete = useCallback(
-    async (template: AttributeTemplateData) => {
-      const confirmed = await confirm({
+    (template: AttributeTemplateData) => {
+      void confirm({
         title: `Delete "${template.name}"?`,
         description: 'This template will be permanently removed. Attributes already seeded from it keep their values.',
         confirmLabel: 'Delete',
         variant: 'destructive',
+        onConfirm: () => deleteMutation.mutateAsync(template.id),
       });
-      if (confirmed) deleteMutation.mutate(template.id);
     },
     [confirm, deleteMutation],
   );

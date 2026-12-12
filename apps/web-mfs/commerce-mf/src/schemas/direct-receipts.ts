@@ -28,11 +28,13 @@ export interface DirectReceiptOpenLine {
 
 export interface DirectReceiptOpenLinesParams {
   supplierId: string;
+  purchasingOrganizationId: string;
   siteId?: string;
 }
 
 export interface DirectReceiptOpenLinesQuery {
   supplierId?: string;
+  purchasingOrganizationId?: string;
   siteId?: string;
 }
 
@@ -44,6 +46,7 @@ export interface DirectReceiptLinePayload {
 
 export interface CreateDirectReceiptPayload {
   siteId?: string;
+  purchasingOrganizationId: string;
   supplierId: string;
   receivedDate: string;
   supplierDeliveryNoteNumber?: string;
@@ -98,6 +101,7 @@ export function buildDirectReceiptSchema({
 }) {
   return z
     .object({
+      purchasingOrganizationId: z.uuid('Purchasing org is required'),
       supplierId: z.uuid('Supplier is required'),
       receivedDate: z.string({ error: 'Received date is required' }).min(1, 'Received date is required'),
       supplierDeliveryNoteNumber: z.string().trim().max(100, 'At most 100 characters'),

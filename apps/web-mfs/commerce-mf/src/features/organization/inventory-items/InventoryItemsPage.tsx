@@ -25,7 +25,7 @@ export const InventoryItemsPage = () => {
   );
 
   const addButton = (
-    <Button size="sm" onClick={addDialog.open} permission={ORG_INVENTORY_ITEMS.add}>
+    <Button shortcut="n" size="sm" onClick={addDialog.open} permission={ORG_INVENTORY_ITEMS.add}>
       <Plus className="mr-2 size-4" />
       Add Item
     </Button>

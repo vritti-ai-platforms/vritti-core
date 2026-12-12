@@ -17,7 +17,6 @@ import {
 } from '@/hooks/organization/suppliers';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { PaymentTermFilter } from '@/selectors/payment-term';
-import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
 import { EditPoEnrollmentForm } from './forms/EditPoEnrollmentForm';
 import { EnrollInPurchasingOrgForm } from './forms/EnrollInPurchasingOrgForm';
 
@@ -178,6 +177,7 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
 
   const addButton = (
     <Button
+      shortcut="n"
       size="sm"
       permission={ORG_SUPPLIERS.poEnrollments.add}
       startAdornment={<Plus className="size-4" />}
@@ -201,7 +201,6 @@ export const PurchasingOrgsTab = ({ supplierId }: PurchasingOrgsTabProps) => {
           searchAll: true,
         }}
         filters={[
-          <PurchasingOrganizationFilter key="purchasingOrganizationId" multiple />,
           <PaymentTermFilter key="paymentTermId" name="paymentTermId" label="Payment Term" multiple />,
           <SelectFilter
             key="purchaseType"

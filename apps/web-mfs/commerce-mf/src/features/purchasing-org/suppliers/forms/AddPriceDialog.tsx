@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
-import type { CurrencyCode } from '@vritti/quantum-ui/currency';
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
@@ -10,7 +10,6 @@ import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddSupplierItemPrice } from '@/hooks/purchasing-org/suppliers';
 import {
@@ -18,7 +17,7 @@ import {
   type AddSupplierItemPricePayload,
   addSupplierItemPriceSchema,
 } from '@/schemas/suppliers';
-import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
+import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { SiteSelector } from '@/selectors/site';
 import { type PlainSupplierItemOption, SupplierItemSelector } from '@/selectors/supplier-item';
 
@@ -27,8 +26,17 @@ interface AddPriceDialogProps {
   // The supplier's default currency and every currency a price may be in
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
+  // a gap clicked on the price timeline: its supplier item, site and period
+  prefill?: AddPricePrefill;
   onSuccess: () => void;
   onCancel: () => void;
+}
+
+export interface AddPricePrefill {
+  supplierItemId: string;
+  siteId?: string;
+  validFrom?: string;
+  validTo?: string;
 }
 
 // Adds a price of the purchasing organization for one of the supplier's items, for every site or one of them
@@ -36,6 +44,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   supplierId,
   currencyCode,
   currencyCodes,
+  prefill,
   onSuccess,
   onCancel,
 }) => {
@@ -43,6 +52,10 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     resolver: zodResolver(addSupplierItemPriceSchema),
     defaultValues: {
       note: '',
+      ...(prefill?.supplierItemId ? { supplierItemId: prefill.supplierItemId } : {}),
+      ...(prefill?.siteId ? { siteId: prefill.siteId } : {}),
+      ...(prefill?.validFrom ? { validFrom: prefill.validFrom } : {}),
+      ...(prefill?.validTo ? { validTo: prefill.validTo } : {}),
     },
   });
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
@@ -50,14 +63,15 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   const itemPicker = useContextState<PlainSupplierItemOption>({});
   const item = itemPicker.selectedOption?.additionals;
 
-  // A price is in one of the supplier's currencies; switching drops an MRP printed in the old one
+  // A price is in one of the supplier's currencies, and its MRP is one printed in that currency
   const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? currencyCode;
-  const previousCurrency = useRef(currency);
-  useEffect(() => {
-    if (currency === previousCurrency.current) return;
-    previousCurrency.current = currency;
-    form.resetField('mrpId');
-  }, [currency, form]);
+  const mrpPicker = useContextState<InventoryItemMrpOption>({});
+  // switching the price's currency drops an MRP printed in another
+  const dropMrpInOtherCurrency = (price: CurrencyValue) => {
+    if (mrpPicker.selectedOption && mrpPicker.selectedOption.additionals.currencyCode !== price.currency) {
+      form.resetField('mrpId');
+    }
+  };
 
   const addMutation = useAddSupplierItemPrice(supplierId, { onSuccess });
 
@@ -96,6 +110,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             label="Unit Price"
             currencies={currencyCodes}
             defaultCurrencyCode={currencyCode}
+            onChange={dropMrpInOtherCurrency}
           />
           {item && (
             <InventoryItemMrpSelector
@@ -106,6 +121,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
               inventoryItemId={item.inventoryItemId}
               uomId={item.uomId}
               currencyCode={currency}
+              context={mrpPicker}
             />
           )}
         </FormSection>

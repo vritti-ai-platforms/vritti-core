@@ -1,3 +1,4 @@
+import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { InvoiceableGoodsReceiptRow } from '@domain/supplier-billing/repositories/invoiceable-goods-receipts.repository';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
@@ -79,6 +80,7 @@ export class SelfBillingService {
     const { data } = await this.supplierBillingService.create(
       {
         supplierId: first.poSupplierId,
+        purchasingOrganizationId: PurchaseOrdersDomainService.purchasingOrgIdOf(first.poPurchasingOrganizationId),
         documentNumber,
         documentDate,
         currencyCode: first.poCurrencyCode,

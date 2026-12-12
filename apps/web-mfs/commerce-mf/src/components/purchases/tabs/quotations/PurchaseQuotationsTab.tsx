@@ -104,7 +104,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
                     description: `What is still unallocated of the items it prices is allocated to ${quotation.supplierName}, at the quoted unit and price.`,
                     confirmLabel: 'Use Quotation',
                   },
-                  onClick: () => allocateMutation.mutate({ id: purchase.id, supplierQuotationId: quotation.id }),
+                  onClick: () => allocateMutation.mutateAsync({ id: purchase.id, supplierQuotationId: quotation.id }),
                 },
                 {
                   id: 'open',
@@ -136,8 +136,8 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
       closedTip,
       navigate,
       featurePaths,
-      allocateMutation.mutate,
       purchase.id,
+      allocateMutation.mutateAsync,
     ],
   );
 
@@ -154,6 +154,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
 
   const requestAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.quotations.add}
       startAdornment={<FileText className="size-4" />}

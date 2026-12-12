@@ -9,6 +9,14 @@ export const SupplierItemSelectModeValues = {
 } as const;
 
 export class PricedSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'The purchasing organization the items are priced in before an order exists; an order prices in its own',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingOrganizationId?: string;
+
   @ApiProperty({ enum: [SupplierItemSelectModeValues.PRICED] })
   @Equals(SupplierItemSelectModeValues.PRICED)
   mode: typeof SupplierItemSelectModeValues.PRICED;

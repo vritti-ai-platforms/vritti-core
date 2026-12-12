@@ -32,14 +32,14 @@ export const PaymentTermRuleCard = ({
   const confirm = useConfirm();
   const deleteMutation = useDeletePaymentTermRule();
 
-  const handleDelete = useCallback(async () => {
-    const ok = await confirm({
+  const handleDelete = useCallback(() => {
+    void confirm({
       title: 'Delete this rule?',
       description: `Removes the ${rule.percent}% due after ${rule.dueDays} days.`,
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync({ paymentTermId, ruleId: rule.id }),
     });
-    if (ok) deleteMutation.mutate({ paymentTermId, ruleId: rule.id });
   }, [confirm, deleteMutation, paymentTermId, rule]);
 
   return (

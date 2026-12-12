@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { ORG_COST_CATEGORIES } from '@vritti/commerce-permissions/cost-categories';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ export function useCostCategoriesTable(
   return useQuery<CostCategoriesTableResponse, AxiosError>({
     queryKey: COST_CATEGORIES_TABLE_KEY,
     queryFn: getCostCategoriesTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

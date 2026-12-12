@@ -10,10 +10,10 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { ClipboardList, Eye, PackageCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { GoodsReceiptLineTableRow } from '@/schemas/goods-receipts';
 import { type InventoryTracking, InventoryTrackingValues } from '@/schemas/inventory-items';
 import type { GoodsReceiptsBinding } from '../../bindings';
@@ -50,7 +50,6 @@ export const LinesTable: React.FC<LinesTableProps> = ({
   onSelectLine,
 }) => {
   const { permissions } = binding;
-  const confirm = useConfirm();
   const fmt = useFormatters();
   const queryClient = useQueryClient();
   const addLineDialog = useDialog();
@@ -65,19 +64,6 @@ export const LinesTable: React.FC<LinesTableProps> = ({
     tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL;
 
   // Confirms and removes a line with its serials
-  const handleRemoveLine = useCallback(
-    async (line: GoodsReceiptLineTableRow) => {
-      const location = line.locationName ?? 'this location';
-      const confirmed = await confirm({
-        title: `Remove the line at ${location}?`,
-        description: `The line at ${location} and any serials added under it will be removed.`,
-        confirmLabel: 'Remove',
-        variant: 'destructive',
-      });
-      if (confirmed) removeLineMutation.mutate(line.id);
-    },
-    [confirm, removeLineMutation],
-  );
 
   const columns = useMemo<ColumnDef<GoodsReceiptLineTableRow>[]>(
     () => [
@@ -166,7 +152,11 @@ export const LinesTable: React.FC<LinesTableProps> = ({
                         label: 'Remove',
                         variant: 'destructive',
                         permission: permissions.edit,
-                        onClick: () => handleRemoveLine(row.original),
+                        confirm: {
+                          title: `Remove the line at ${row.original.locationName ?? 'this location'}?`,
+                          description: `The line at ${row.original.locationName ?? 'this location'} and any serials added under it will be removed.`,
+                        },
+                        onClick: () => removeLineMutation.mutateAsync(row.original.id),
                       },
                     ]}
                   />
@@ -190,7 +180,7 @@ export const LinesTable: React.FC<LinesTableProps> = ({
       goodsReceiptId,
       allowDecimal,
       undistributedQty,
-      handleRemoveLine,
+      removeLineMutation.mutateAsync,
       fmt,
     ],
   );
@@ -215,6 +205,7 @@ export const LinesTable: React.FC<LinesTableProps> = ({
 
   const addLineAction = isDraft && (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}

@@ -18,10 +18,17 @@ import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sit
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import type { SiteStockTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
-import { DeleteSourcingRulesDto } from '@commerce/supplier-items/dto/request/delete-sourcing-rules.dto';
-import { UpdateSourcingRulesDto } from '@commerce/supplier-items/dto/request/update-sourcing-rules.dto';
-import type { ItemSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rules-table-response.dto';
-import type { SourcingRulesAddPreviewResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rules-add-preview-response.dto';
+import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
+import { MoveSourcingRuleDto } from '@commerce/supplier-items/dto/request/move-sourcing-rule.dto';
+import { SetSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/set-site-purchasing-data.dto';
+import { SourcingRuleMoveDefaultsQueryDto } from '@commerce/supplier-items/dto/request/sourcing-rule-move-defaults-query.dto';
+import { UpdateSourcingRuleDto } from '@commerce/supplier-items/dto/request/update-sourcing-rule.dto';
+import type {
+  SourcingRuleMoveDefaultsResponseDto,
+  SourcingRulesChangePreviewResponseDto,
+  SourcingRuleTimelineTableResponseDto,
+} from '@commerce/supplier-items/dto/response/sourcing-rule-timeline-response.dto';
+import type { SupplierItemPurchasingDataTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-table-response.dto';
 import {
   Body,
   Controller,
@@ -35,6 +42,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -42,6 +50,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import {
   ApiBulkAddToSite,
   ApiBulkBlock,
@@ -49,14 +58,21 @@ import {
   ApiBulkSetPurchasingGroup,
   ApiBulkUnblock,
   ApiCreateSourcingRules,
-  ApiDeleteSourcingRules,
+  ApiDeleteSitePurchasingData,
+  ApiDeleteSourcingRule,
   ApiFindInventoryItemCounts,
+  ApiFindSourcingRuleMoveDefaults,
   ApiFindSourcingRulesTable,
   ApiGetLedgerTable,
   ApiGetLotsTable,
+  ApiGetPurchasingDataTable,
   ApiGetQuantsTable,
+  ApiMoveSourcingRule,
+  ApiPreviewSourcingRuleMove,
   ApiPreviewSourcingRules,
-  ApiUpdateSourcingRules,
+  ApiPreviewSourcingRuleUpdate,
+  ApiSetSitePurchasingData,
+  ApiUpdateSourcingRule,
 } from './docs/inventory-items-gateway.docs';
 import { SiteInventoryItemsGatewayService } from './services/inventory-items-gateway.service';
 
@@ -138,16 +154,30 @@ export class SiteInventoryItemsGatewayController {
     this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/locations/${locationConfigId}`);
     return this.service.updateItemLocation(locationConfigId, dto);
   }
-  // Changes the rule or validity of the item's sourcing rules at the current site
-  @Patch(':id/sourcing-rules')
+  // Changes one of the item's sourcing rules at the current site
+  @Patch(':id/sourcing-rules/:ruleId')
   @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
-  @ApiUpdateSourcingRules()
-  updateSourcingRules(
+  @ApiUpdateSourcingRule()
+  updateSourcingRule(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: UpdateSourcingRulesDto,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() dto: UpdateSourcingRuleDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/sourcing-rules — ${dto.ids.length} selected`);
-    return this.service.updateSourcingRules(id, dto);
+    this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/sourcing-rules/${ruleId}`);
+    return this.service.updateSourcingRule(id, ruleId, dto);
+  }
+
+  // Moves a supplier right before or right after another in the item's order at the current site, over a period
+  @Post(':id/sourcing-rules/move')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
+  @ApiMoveSourcingRule()
+  moveSourcingRule(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: MoveSourcingRuleDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules/move`);
+    return this.service.moveSourcingRule(id, dto);
   }
 
   // Stops the current site buying an inventory item, with why
@@ -203,6 +233,19 @@ export class SiteInventoryItemsGatewayController {
     return this.service.bulkSetPurchasingGroup(dto);
   }
 
+  // Sets the site's own lead time and minimum order for one of the item's supplier items in a purchasing org serving it
+  @Put(':id/purchasing-data/:supplierItemId')
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingData.edit)
+  @ApiSetSitePurchasingData()
+  setPurchasingData(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('supplierItemId', new ParseUUIDPipe()) supplierItemId: string,
+    @Body() dto: SetSitePurchasingDataDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/site/inventory-items/${id}/purchasing-data/${supplierItemId}`);
+    return this.service.setPurchasingData(id, supplierItemId, dto);
+  }
+
   // Returns a single inventory item
   @Get(':id')
   @RequirePermission(SITE_INVENTORY_ITEMS.view)
@@ -219,12 +262,18 @@ export class SiteInventoryItemsGatewayController {
     return this.service.findForStockTable(userId);
   }
 
-  // Returns suppliers carrying this item, table-shaped
-  @Get(':id/suppliers/table')
-  @RequirePermission(SITE_INVENTORY_ITEMS.view)
-  getSuppliersTable(@Param('id') id: string, @UserId() userId: string) {
-    this.logger.log(`GET /commerce-api/site/inventory-items/${id}/suppliers/table`);
-    return this.service.findSuppliersTable(id, userId);
+  // Returns the item's supplier items with their price, lead time and minimum order at the site in the purchasing org the
+  // table's context names
+  @Get(':id/purchasing-data/table')
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingData.view)
+  @ApiGetPurchasingDataTable()
+  getPurchasingDataTable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UserId() userId: string,
+    @OrgId() orgId: string,
+  ): Promise<SupplierItemPurchasingDataTableResponseDto> {
+    this.logger.log(`GET /commerce-api/site/inventory-items/${id}/purchasing-data/table`);
+    return this.service.findPurchasingDataTable(id, userId, orgId);
   }
 
   // Returns paginated ledger entries for an inventory item data table
@@ -261,14 +310,14 @@ export class SiteInventoryItemsGatewayController {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/locations/table`);
     return this.service.findItemLocationsForTable(id, userId);
   }
-  // Returns the item's sourcing rules at the current site, each naming its supplier
+  // Returns one page of the item's sourcing timeline at the current site, a row per supplier
   @Get(':id/sourcing-rules/table')
   @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.view)
   @ApiFindSourcingRulesTable()
   findSourcingRulesTable(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UserId() userId: string,
-  ): Promise<ItemSourcingRulesTableResponseDto> {
+  ): Promise<SourcingRuleTimelineTableResponseDto> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/sourcing-rules/table`);
     return this.service.findSourcingRulesTable(id, userId);
   }
@@ -305,9 +354,48 @@ export class SiteInventoryItemsGatewayController {
   findSourcingRulesAddPreview(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: AddSourcingRulesDto,
-  ): Promise<SourcingRulesAddPreviewResponseDto> {
+  ): Promise<SourcingRulesChangePreviewResponseDto> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules/preview`);
     return this.service.findSourcingRulesAddPreview(id, dto);
+  }
+
+  // What changing one sourcing rule would do, without changing it
+  @Post(':id/sourcing-rules/:ruleId/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
+  @ApiPreviewSourcingRuleUpdate()
+  findSourcingRuleUpdatePreview(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() dto: UpdateSourcingRuleDto,
+  ): Promise<SourcingRulesChangePreviewResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules/${ruleId}/preview`);
+    return this.service.findSourcingRuleUpdatePreview(id, ruleId, dto);
+  }
+
+  // What moving a supplier in the item's order would do, without moving it
+  @Post(':id/sourcing-rules/move/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
+  @ApiPreviewSourcingRuleMove()
+  findSourcingRuleMovePreview(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: MoveSourcingRuleDto,
+  ): Promise<SourcingRulesChangePreviewResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules/move/preview`);
+    return this.service.findSourcingRuleMovePreview(id, dto);
+  }
+
+  // Where a move from a day ends by default: the day before the item's order next changes
+  @Get(':id/sourcing-rules/move-defaults')
+  @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.edit)
+  @ApiFindSourcingRuleMoveDefaults()
+  findSourcingRuleMoveDefaults(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: SourcingRuleMoveDefaultsQueryDto,
+  ): Promise<SourcingRuleMoveDefaultsResponseDto> {
+    this.logger.log(`GET /commerce-api/site/inventory-items/${id}/sourcing-rules/move-defaults`);
+    return this.service.findSourcingRuleMoveDefaults(id, query.on);
   }
 
   // Removes an inventory item from the current site; refused while the site holds it or has it on an open purchase or
@@ -339,15 +427,28 @@ export class SiteInventoryItemsGatewayController {
     return this.service.deleteItemLocation(locationConfigId);
   }
 
-  // Removes the item's sourcing rules at the current site
-  @Delete(':id/sourcing-rules')
+  // Removes one of the item's sourcing rules at the current site
+  @Delete(':id/sourcing-rules/:ruleId')
   @RequirePermission(SITE_INVENTORY_ITEMS.sourcingRules.delete)
-  @ApiDeleteSourcingRules()
-  deleteSourcingRules(
+  @ApiDeleteSourcingRule()
+  deleteSourcingRule(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: DeleteSourcingRulesDto,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/sourcing-rules — ${dto.ids.length} selected`);
-    return this.service.deleteSourcingRules(id, dto);
+    this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/sourcing-rules/${ruleId}`);
+    return this.service.deleteSourcingRule(id, ruleId);
+  }
+
+  // Removes the site's own lead time and minimum order for one of the item's supplier items in a purchasing org
+  @Delete(':id/purchasing-data/:supplierItemId')
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingData.edit)
+  @ApiDeleteSitePurchasingData()
+  deletePurchasingData(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('supplierItemId', new ParseUUIDPipe()) supplierItemId: string,
+    @Body() dto: DeleteSitePurchasingDataDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/purchasing-data/${supplierItemId}`);
+    return this.service.deletePurchasingData(id, supplierItemId, dto);
   }
 }

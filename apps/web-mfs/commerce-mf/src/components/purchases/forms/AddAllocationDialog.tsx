@@ -11,10 +11,10 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
-import { type ItemUnits, NO_ITEM_UNITS } from '@/components/inventory-items/useItemUnits';
+import { useItemUnits } from '@/components/inventory-items/useItemUnits';
 import {
   type AddPurchaseAllocationFormData,
   buildAddPurchaseAllocationSchema,
@@ -111,8 +111,8 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   // Where the site's rules require supplier items, only the units the supplier sells the item in, waiting for one
   const awaitingSupplier = item.sourcingRulesRequired && !selectedSupplier;
   const uomIds = item.sourcingRulesRequired ? selectedSupplier?.soldUomIds : undefined;
-  // The item's units as the quantity field loads them
-  const [units, setUnits] = useState<ItemUnits>(NO_ITEM_UNITS);
+  // The item's units it may be bought in, which the form's rules and caps work with
+  const units = useItemUnits(item.inventoryItemId, uomIds);
   const form = useForm<AddPurchaseAllocationFormData>({
     resolver: zodResolver(
       buildAddPurchaseAllocationSchema(
@@ -168,7 +168,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
 
   // A new supplier starts afresh with its price and scheme in the unit it prices the item in (its currencies and units
   // come through the picker's state); where the site's rules require supplier items, one with no price orders in its
-  // own units instead
+  // own units instead. The preferred supplier the form starts on comes through here too, as the picker loads it
   const handleSupplierSelect = (option: PricedSupplierPickerOption | null) => {
     form.resetField('unitPrice');
     setScheme(null);
@@ -180,15 +180,6 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
       form.resetField('uomId');
     }
   };
-
-  // Takes the preferred supplier the form starts on as if it were picked, once its option arrives
-  const preferredTaken = useRef(false);
-  useEffect(() => {
-    const option = supplierPicker.selectedOption;
-    if (preferredTaken.current || !option || option.value !== item.preferredSupplierId) return;
-    preferredTaken.current = true;
-    handleSupplierSelect(option);
-  });
 
   // The picker priced the picked supplier again under new filters: its price fills an empty price when it is per the
   // unit ordered in
@@ -254,6 +245,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
               : "Every supplier orderable at the item's site; those set up for this item are marked"
           }
           siteId={item.siteId}
+          purchasingOrganizationId={purchase.purchasingOrganizationId}
           header={
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
               <SwitchFilter
@@ -314,7 +306,6 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           uomIds={uomIds}
           awaitingSupplier={!selectedSupplier}
           caps={caps}
-          onUnitsChange={setUnits}
           onUnitChange={handleUnitChange}
         />
         <CurrencyField

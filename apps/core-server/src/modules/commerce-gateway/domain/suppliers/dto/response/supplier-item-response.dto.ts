@@ -32,9 +32,6 @@ export class SupplierItemResponseDto {
   })
   defaultLeadTimeDays: number | null;
 
-  @ApiProperty({ description: 'Number of sites that carry this item' })
-  siteCount: number;
-
   @ApiProperty({ description: 'Number of sites where this supplier is preferred for the item' })
   preferredSiteCount: number;
 }

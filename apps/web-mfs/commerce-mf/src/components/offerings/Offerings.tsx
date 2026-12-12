@@ -192,7 +192,7 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
         ]}
         toolbarActions={{
           actions: (
-            <Button size="sm" onClick={addDialog.open} permission={PERMISSIONS.add}>
+            <Button shortcut="n" size="sm" onClick={addDialog.open} permission={PERMISSIONS.add}>
               <Plus className="mr-2 size-4" />
               Add Offering
             </Button>

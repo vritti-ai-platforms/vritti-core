@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
@@ -9,11 +10,12 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierBillingLink } from '@/components/supplier-billing/types';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { ReceivingBinding } from '../bindings';
 
@@ -47,10 +49,13 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
     resolver: zodResolver(schema),
     defaultValues: { supplierId: supplier?.supplierId, documentNumber: '', documentDate: today, taxDate: today },
   });
-  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
-  const supplierNameRef = useRef(supplier?.supplierName ?? '');
+  // The supplier picked: its name for the link the dialog hands back, its currencies (default first) for the invoice
+  const supplierPicker = useContextState<SupplierPickerOption>({});
+  const supplierCurrencies: CurrencyCode[] = supplierPicker.selectedOption
+    ? currenciesDefaultFirst(supplierPicker.selectedOption.additionals)
+    : [];
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
-  const documentDate = useWatch({ control: form.control, name: 'documentDate' });
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
   const createMutation = binding.useCreateSupplierBilling({
     onSuccess: (response, variables) =>
@@ -58,19 +63,17 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
         id: response.data.supplierBillingId,
         documentNumber: variables.documentNumber,
         supplierId: variables.supplierId,
-        supplierName: supplierNameRef.current,
+        supplierName: supplierPicker.selectedOption?.label ?? supplier?.supplierName ?? '',
       }),
   });
 
   // The tax date follows the invoice date until it is picked
-  useEffect(() => {
-    if (documentDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', documentDate);
-  }, [documentDate, form]);
+  const followDocumentDate = (date: string | null) => {
+    if (date && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', date);
+  };
 
-  // The supplier offers its own currencies, starting from its default
+  // The supplier sets the currency to its default
   const handleSupplierSelect = (option: SupplierPickerOption | null) => {
-    supplierNameRef.current = option?.label ?? '';
-    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
     if (option) form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     else form.resetField('currencyCode');
   };
@@ -82,6 +85,7 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
       onCancel={onCancel}
       transformSubmit={(data) => ({
         siteId,
+        purchasingOrganizationId: data.purchasingOrganizationId,
         supplierId: data.supplierId,
         documentNumber: data.documentNumber,
         documentDate: data.documentDate,
@@ -92,9 +96,19 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
       })}
     >
       <FormSection title="Supplier" contentClassName="block">
+        <PurchasingOrganizationSelector
+          name="purchasingOrganizationId"
+          selectFirst
+          onOptionSelect={() => {
+            if (!supplier) form.resetField('supplierId');
+          }}
+        />
         <SupplierSelector
+          key={purchasingOrganizationId}
           name="supplierId"
           siteId={siteId}
+          purchasingOrganizationId={purchasingOrganizationId}
+          context={supplierPicker}
           onOptionSelect={handleSupplierSelect}
           disabled={!!supplier}
           disabledTip="The invoice is from this supplier"
@@ -108,7 +122,7 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
 
       <FormSection title="Invoice">
         <TextField name="documentNumber" label="Invoice Number" placeholder="As printed by the supplier" />
-        <DatePicker name="documentDate" label="Invoice Date" />
+        <DatePicker name="documentDate" label="Invoice Date" onChange={followDocumentDate} />
         <DatePicker name="taxDate" label="Tax Date" description="Follows the invoice date until changed" />
       </FormSection>
 

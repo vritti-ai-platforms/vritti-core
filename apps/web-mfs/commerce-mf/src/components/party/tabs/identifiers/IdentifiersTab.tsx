@@ -64,7 +64,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -73,7 +73,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
         enableHiding: false,
       },
     ],
-    [binding.permissions.delete, deleteMutation.mutate],
+    [binding.permissions.delete, deleteMutation.mutateAsync],
   );
 
   const identifiersTable = useDataTable({
@@ -95,6 +95,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

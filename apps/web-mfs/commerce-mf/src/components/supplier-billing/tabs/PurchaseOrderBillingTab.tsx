@@ -23,6 +23,7 @@ export const PurchaseOrderBillingTab: React.FC<PurchaseOrderBillingTabProps> = (
 
   const addAction = newInvoicePath && (
     <Button
+      shortcut="n"
       size="sm"
       permission={binding.permissions.add}
       startAdornment={<Plus className="size-4" />}

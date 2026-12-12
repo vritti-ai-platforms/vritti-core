@@ -4,12 +4,13 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, exists, gte, isNull, lt, lte, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
-  buyingPurchasingOrgId,
   inventoryItemMrps,
   inventoryItemSourcingRules,
   inventoryItems,
   mrpRank,
   parties,
+  preferredInForce,
+  sourcingRuleInForce,
   stockUnitsPerUnit,
   supplierItemPrices,
   supplierItems,
@@ -55,12 +56,12 @@ const schemeShare = sql`case
   else 1::numeric
 end`;
 
-// A price row of the joined supplier item that the sourcing rule's site pays in the purchasing organization it buys
-// through: one for all its sites or its own
-function paidBySourceSite(prices: typeof supplierItemPrices): SQL {
+// A price row of the joined supplier item that the sourcing rule's site pays in the purchasing organization: one for all
+// its sites or its own
+function paidBySourceSite(prices: typeof supplierItemPrices, purchasingOrgId: string): SQL {
   return and(
     eq(prices.supplierItemId, supplierItems.id),
-    eq(prices.purchasingOrganizationId, buyingPurchasingOrgId()),
+    eq(prices.purchasingOrganizationId, purchasingOrgId),
     or(isNull(prices.siteId), eq(prices.siteId, inventoryItemSourcingRules.siteId)),
   ) as SQL;
 }
@@ -76,21 +77,26 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     super(database, inventoryItemSourcingRules);
   }
 
-  // A supplier item's standing at its site on the day: the price in force and the one it replaced, as lateral subqueries
-  standingOn(asOf: string) {
-    const current = this.currentPriceOn(asOf);
-    return { current, previous: this.previousPriceBefore(current) };
+  // A supplier item's standing at its site in the purchasing organization on the day: the price in force and the one it
+  // replaced, as lateral subqueries, and the day itself (which sourcing rule holds then, and whether it is the preferred
+  // one)
+  standingOn(asOf: string, purchasingOrgId: string) {
+    const current = this.currentPriceOn(asOf, purchasingOrgId);
+    return { asOf, purchasingOrgId, current, previous: this.previousPriceBefore(current) };
   }
 
   // The comparison table's fields: the site in its context, the user's filters, search and sorts — money sorts within a
   // currency before across currencies, and rows with no price in force sort last either way
-  fieldMap({ current, previous }: ItemSupplierPriceStanding): FieldMap {
+  fieldMap({ asOf, current, previous }: ItemSupplierPriceStanding): FieldMap {
     // A yes / no filter on whether a condition holds, honouring a negated operator
     const flag = (holds: SQL, value: string | number, operator: FilterOperator) =>
       (String(value) === 'true') !== (operator === 'notEquals') ? holds : sql`not (${holds})`;
     return {
       site: { column: inventoryItemSourcingRules.siteId, type: 'string' },
-      isPreferred: { column: inventoryItemSourcingRules.isPreferred, type: 'boolean' },
+      isPreferred: {
+        expression: (value, operator) => flag(preferredInForce(asOf), value, operator),
+        type: 'boolean',
+      },
       inForce: {
         expression: (value, operator) => flag(sql`${current.id} is not null`, value, operator),
         type: 'boolean',
@@ -109,8 +115,9 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
     };
   }
 
-  // Builds the lateral subquery of each sourcing rule's price in force on the day, with its per-unit figures
-  currentPriceOn(asOf: string) {
+  // Builds the lateral subquery of each sourcing rule's price in force in the purchasing organization on the day, with its
+  // per-unit figures
+  currentPriceOn(asOf: string, purchasingOrgId: string) {
     return this.db
       .select({
         id: supplierItemPrices.id,
@@ -141,7 +148,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       .from(supplierItemPrices)
       .where(
         and(
-          paidBySourceSite(supplierItemPrices),
+          paidBySourceSite(supplierItemPrices, purchasingOrgId),
           lte(supplierItemPrices.validFrom, asOf),
           or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, asOf)),
         ),
@@ -203,7 +210,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         supplierName: parties.displayName,
         supplierCode: suppliers.code,
         quotedUomSymbol: quotedUom.symbol,
-        isPreferred: inventoryItemSourcingRules.isPreferred,
+        isPreferred: sql<boolean>`${preferredInForce(options.standing.asOf)}`,
         currencyCode: current.currencyCode,
         currentPrice: current.unitPrice,
         currentFrom: current.validFrom,
@@ -219,7 +226,7 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
         changePercent: previous.changePercent,
         priceCount: sql<number>`(
           select count(*)::int from ${supplierItemPrices}
-          where ${paidBySourceSite(supplierItemPrices)}
+          where ${paidBySourceSite(supplierItemPrices, options.standing.purchasingOrgId)}
         )`.mapWith(Number),
       },
       joins: [
@@ -242,7 +249,14 @@ export class ItemSupplierPriceComparisonsRepository extends PrimaryBaseRepositor
       ],
       where: and(
         eq(inventoryItemSourcingRules.inventoryItemId, options.inventoryItemId),
-        exists(this.db.select({ one: sql`1` }).from(supplierItemPrices).where(paidBySourceSite(supplierItemPrices))),
+        // the supplier's rule on the day (it holds one at a time)
+        sourcingRuleInForce(inventoryItemSourcingRules, options.standing.asOf),
+        exists(
+          this.db
+            .select({ one: sql`1` })
+            .from(supplierItemPrices)
+            .where(paidBySourceSite(supplierItemPrices, options.standing.purchasingOrgId)),
+        ),
         options.where,
       ),
       orderBy: options.orderBy,

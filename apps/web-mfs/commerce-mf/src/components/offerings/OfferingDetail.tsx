@@ -173,7 +173,7 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(offering.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(offering.id, { onSuccess: () => navigate('..') })}
         disabled={!offering.canDelete}
         warning={
           offering.variantCount > 0

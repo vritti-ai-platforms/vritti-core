@@ -4,7 +4,6 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import type React from 'react';
-import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { PartOfPurchaseChips } from '@/components/purchases/PartOfPurchaseChips';
 import {
@@ -33,7 +32,6 @@ interface SupplierBillingDetailProps {
 // here, holds released, and where the workspace may, invoices are cancelled and drafts deleted. A Receive with Invoice's draft
 // opens on its Receive with Invoice screen instead
 export const SupplierBillingDetail: React.FC<SupplierBillingDetailProps> = ({ binding, invoice }) => {
-  const [activeTab, setActiveTab] = useState('overview');
   const featurePaths = useFeaturePaths();
   const isPosted = invoice.status === 'POSTED';
   const { data: counts, isLoading: countsLoading } = binding.useSupplierBillingCounts(invoice);
@@ -96,8 +94,6 @@ export const SupplierBillingDetail: React.FC<SupplierBillingDetailProps> = ({ bi
             content: <SupplierBillingHoldsTable binding={binding} invoice={invoice} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       {binding.removal && invoice.status === SupplierBillingStatusValues.DRAFT && (
