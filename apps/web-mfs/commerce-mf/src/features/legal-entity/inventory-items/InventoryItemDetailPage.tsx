@@ -22,7 +22,6 @@ export const InventoryItemDetailPage = () => {
       <PageHeader title={item.name} description={item.sku ?? item.description ?? undefined} />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

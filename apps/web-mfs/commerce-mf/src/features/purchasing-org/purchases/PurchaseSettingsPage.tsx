@@ -9,7 +9,6 @@ export const PurchaseSettingsPage = () => (
   <div className="flex flex-col gap-6">
     <PageHeader title="Site Rules" description="How each site of the purchasing organization buys and receives" />
     <Tabs
-      routeParam="tab"
       tabs={[
         { value: 'sites', label: 'Sites', permission: PO_PURCHASES.settings.view, content: <SiteRulesTab /> },
         { value: 'items', label: 'Items', permission: PO_PURCHASES.settings.view, content: <ItemRulesTab /> },

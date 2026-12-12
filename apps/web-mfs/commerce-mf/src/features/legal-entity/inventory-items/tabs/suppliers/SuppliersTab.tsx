@@ -26,7 +26,7 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({ inventoryItemId, ite
   // A supplier opens in the Suppliers feature of the same legal entity, on its Overview
   const supplierView = useMemo(
     () => ({
-      path: (row: { supplierId: string; supplierName: string }) => supplierPath(featurePaths, row, 'overview'),
+      path: (row: { supplierId: string; supplierName: string }) => supplierPath(featurePaths, row),
       permission: LE_SUPPLIERS.view,
     }),
     [featurePaths],

@@ -55,7 +55,6 @@ export const VariantDetail: React.FC<VariantDetailProps> = ({ binding }) => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

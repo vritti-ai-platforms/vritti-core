@@ -114,7 +114,6 @@ export const PaymentTermDetailPage = () => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',
@@ -165,7 +164,7 @@ export const PaymentTermDetailPage = () => {
           variant: 'destructive',
         }}
         onClick={() =>
-          deleteMutation.mutateAsync(paymentTerm.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
+          deleteMutation.mutateAsync(paymentTerm.id, { onSuccess: () => navigate('..', { relative: 'path' }) })
         }
         isLoading={deleteMutation.isPending}
         disabled={!paymentTerm.canDelete || deleteMutation.isPending}

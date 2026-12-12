@@ -66,7 +66,6 @@ export const TaxGroupDetailPage = () => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',
@@ -113,7 +112,7 @@ export const TaxGroupDetailPage = () => {
           variant: 'destructive',
         }}
         onClick={() =>
-          deleteMutation.mutateAsync(taxGroup.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
+          deleteMutation.mutateAsync(taxGroup.id, { onSuccess: () => navigate('..', { relative: 'path' }) })
         }
         isLoading={deleteMutation.isPending}
         disabled={!taxGroup.canDelete || deleteMutation.isPending}

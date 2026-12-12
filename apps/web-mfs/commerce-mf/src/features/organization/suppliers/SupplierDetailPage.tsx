@@ -107,7 +107,6 @@ export const SupplierDetailPage = () => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

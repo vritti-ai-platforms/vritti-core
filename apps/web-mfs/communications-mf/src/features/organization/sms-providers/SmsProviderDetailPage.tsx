@@ -41,7 +41,6 @@ export const SmsProviderDetailPage = () => {
       />
 
       <Tabs
-        routeParam="tab"
         tabs={[
           {
             value: 'overview',

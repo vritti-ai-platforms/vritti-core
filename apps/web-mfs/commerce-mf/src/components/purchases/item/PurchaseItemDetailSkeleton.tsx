@@ -1,9 +1,7 @@
 import { CardSkeleton } from '@vritti/quantum-ui/Card';
 import { DangerZoneSkeleton } from '@vritti/quantum-ui/DangerZone';
-import { DataTableSkeleton } from '@vritti/quantum-ui/DataTable';
 import { PageHeaderSkeleton } from '@vritti/quantum-ui/PageHeader';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
-import { useParams } from 'react-router-dom';
 
 const TABS = [
   { value: 'overview', width: 'w-24' },
@@ -54,30 +52,28 @@ const ProgressCardSkeleton = () => (
   </CardSkeleton>
 );
 
-// The purchase item page while it loads: header, the tab strip, and the opened tab — the overview's progress, site
-// stock and item cards or a listing tab's table — and the danger zone below
+// The purchase item page while it loads: header, the tab strip with the overview open, its progress, site stock and
+// item cards, and the danger zone below
 export const PurchaseItemDetailSkeleton = () => {
-  const { tab = 'overview' } = useParams();
   return (
     <div className="flex flex-col gap-6">
       <PageHeaderSkeleton showDescription showActions />
       <div className="flex flex-col gap-2">
         <div className="inline-flex h-9 w-fit items-center gap-0.5 rounded-lg bg-muted p-0.5">
           {TABS.map(({ value, width }) => (
-            <Skeleton key={value} className={`h-7 rounded-md ${width} ${value === tab ? 'bg-background' : ''}`} />
+            <Skeleton
+              key={value}
+              className={`h-7 rounded-md ${width} ${value === 'overview' ? 'bg-background' : ''}`}
+            />
           ))}
         </div>
-        {tab === 'overview' ? (
-          <div className="flex flex-col gap-4">
-            <ProgressCardSkeleton />
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <FieldsCardSkeleton fields={4} />
-              <FieldsCardSkeleton fields={FIELD_COUNT} />
-            </div>
+        <div className="flex flex-col gap-4">
+          <ProgressCardSkeleton />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <FieldsCardSkeleton fields={4} />
+            <FieldsCardSkeleton fields={FIELD_COUNT} />
           </div>
-        ) : (
-          <DataTableSkeleton mode="tab" columns={6} />
-        )}
+        </div>
       </div>
       <DangerZoneSkeleton />
     </div>

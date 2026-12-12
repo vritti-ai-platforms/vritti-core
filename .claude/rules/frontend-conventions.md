@@ -350,6 +350,16 @@ const handlePublish = () => {
 };
 ```
 
+## Tabs in the URL — `routeParam` only when a tab opens a page of its own
+A detail page's `Tabs` keep the open tab themselves (no `routeParam`), and the page has one route, `:slug`. Put the tab
+in the URL (`routeParam="tab"`, route `:slug/:tab?`) **only** when a tab's rows open a page of their own — a View row
+action going to a nested route under the detail (an offering's variant, a catalog's currency, a purchase's item) — so
+the way back lands on that tab.
+
+- No `:slug → overview` redirect, no `/overview` in links, list View actions open `buildSlug(name, id)`
+- Path helpers take no tab argument when the page keeps no tab in the URL
+- A page with nested pages: its `:slug/:tab?` route stays, and so do links that name a tab
+
 ## Tab counts — `count` / `countLoading` from a dedicated counts API
 Every detail-page tab that lists rows shows how many it holds. quantum-ui's `TabItem` takes `count` (drawn as a pill
 beside the label, in the locale's digits) and `countLoading` (a skeleton in its place). Overview, settings, chart and
