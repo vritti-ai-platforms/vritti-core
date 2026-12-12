@@ -47,7 +47,7 @@ type LogisticsShipmentPackage = Omit<OrderShipmentPackageResponseDto, 'status' |
 
 type LogisticsShipment = Omit<
   OrderShipmentResponseDto,
-  'packages' | 'events' | 'charge' | 'chargeTax' | 'pickedUpAt' | 'deliveredAt'
+  'packages' | 'events' | 'charge' | 'chargeTax' | 'pickedUpAt' | 'deliveredAt' | 'lastCourierUpdateAt'
 > & {
   packages?: LogisticsShipmentPackage[];
   events: LogisticsShipmentEvent[];
@@ -57,9 +57,11 @@ type LogisticsShipment = Omit<
   chargeTaxAmount?: string | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
+  lastProviderUpdateAt?: string | null;
 };
 
-type LogisticsTracking = Omit<OrderShipmentTrackingResponseDto, 'packages'> & {
+type LogisticsTracking = Omit<OrderShipmentTrackingResponseDto, 'packages' | 'lastCourierUpdateAt'> & {
+  lastProviderUpdateAt?: string | null;
   packages: (Omit<OrderShipmentTrackingResponseDto['packages'][number], 'events'> & {
     events: LogisticsShipmentEvent[];
   })[];
@@ -85,11 +87,10 @@ const MULTI_PACKAGE_COD_PROVIDERS = ['delhivery'];
 const MULTI_PACKAGE_NOT_ENABLED = 'Multi-package booking is not enabled for this courier yet.';
 const MULTI_PACKAGE_PREPAID_ONLY = 'Multi-package booking with this courier takes prepaid orders only for now.';
 
-const NOT_SERVICEABLE_REASON = "This courier does not deliver to the order's pincode.";
-
 // What a courier answers when asked to price a parcel; amounts in minor units
 interface LogisticsEstimate {
   serviceable: boolean;
+  unserviceable?: 'PICKUP' | 'DELIVERY' | null;
   amount: number | null;
   taxAmount: number | null;
   currency: string;
@@ -257,6 +258,7 @@ export class OrderShipmentsGatewayService {
       targetId: order.id,
       // One key per shipment kept: a double press books once, and a try after a cancel is a booking of its own
       idempotencyKey: `order:${order.id}:${previous.length + 1}`,
+      clientOrderId: `${order.orderNumber}-${previous.length + 1}`,
       invoiceNumber: order.orderNumber,
       paymentMode,
       codAmount: isCod ? order.totalAmount : '0',
@@ -304,7 +306,7 @@ export class OrderShipmentsGatewayService {
     return toShipmentResponse(cancelled);
   }
 
-  // Asks the courier where each package of the order's shipment stands, falling back to the stored updates
+  // Asks the courier where each package of the order's shipment stands
   async getShipmentTracking(orderId: string, shipmentId: string): Promise<OrderShipmentTrackingResponseDto> {
     const shipment = await this.requireShipment(orderId, shipmentId);
     const account = await this.accountService.requireById(shipment.accountId);
@@ -450,7 +452,9 @@ export class OrderShipmentsGatewayService {
           : 'ESTIMATED';
       const estimated = status === 'ESTIMATED';
       const taxKnown = answers.every((answer) => answer.taxAmount !== null);
-      const notBookableReason = multiPackageReason ?? (status === 'NOT_SERVICEABLE' ? NOT_SERVICEABLE_REASON : null);
+      const notBookableReason =
+        multiPackageReason ??
+        (status === 'NOT_SERVICEABLE' ? notServiceableReason(account.label, route, answers) : null);
       return {
         ...base,
         status,
@@ -581,6 +585,14 @@ function freightOf(answer: LogisticsEstimate): number | null {
   return answer.amount - (answer.taxAmount ?? 0);
 }
 
+// Returns which end of the route the courier does not serve, as a sentence; the first refusal decides
+function notServiceableReason(courier: string, route: EstimateRoute, answers: LogisticsEstimate[]): string {
+  const refusal = answers.find((answer) => !answer.serviceable);
+  return refusal?.unserviceable === 'PICKUP'
+    ? `${courier} does not pick up from ${route.pickupPincode}.`
+    : `${courier} does not deliver to ${route.deliveryPincode}.`;
+}
+
 // Returns why an order of several packages cannot be booked on an account, or null when it can
 function multiPackageRefusal(account: LogisticsProviderAccountDetail, isCod: boolean): string | null {
   if (!account.multiPackageEnabled) return MULTI_PACKAGE_NOT_ENABLED;
@@ -629,6 +641,7 @@ function toShipmentResponse(shipment: LogisticsShipment): OrderShipmentResponseD
     deliveredAt: shipment.deliveredAt ?? null,
     cancelledAt: shipment.cancelledAt,
     createdAt: shipment.createdAt,
+    lastCourierUpdateAt: shipment.lastProviderUpdateAt ?? null,
     events: shipment.events.map(toEventResponse),
     // A package without a status of its own stands where its shipment does
     packages: (shipment.packages ?? []).map((parcel) => ({
@@ -649,6 +662,7 @@ function toTrackingResponse(tracking: LogisticsTracking): OrderShipmentTrackingR
     expectedDeliveryAt: tracking.expectedDeliveryAt,
     pickedUpAt: tracking.pickedUpAt,
     deliveredAt: tracking.deliveredAt,
+    lastCourierUpdateAt: tracking.lastProviderUpdateAt ?? null,
     packages: tracking.packages.map((parcel) => ({
       packageId: parcel.packageId,
       sequence: parcel.sequence,

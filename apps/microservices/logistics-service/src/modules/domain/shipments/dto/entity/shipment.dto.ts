@@ -59,12 +59,18 @@ export class ShipmentDto {
   cancelledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  lastProviderUpdateAt: Date | null;
   // By sequence; none for a shipment booked before packages were kept
   packages: ShipmentPackageDto[];
   // Oldest first
   events: ShipmentEventDto[];
 
-  static from(entity: Shipment, events: ShipmentEventDto[] = [], packages: ShipmentPackageDto[] = []): ShipmentDto {
+  static from(
+    entity: Shipment,
+    events: ShipmentEventDto[] = [],
+    packages: ShipmentPackageDto[] = [],
+    lastProviderUpdateAt: Date | null = null,
+  ): ShipmentDto {
     const dto = new ShipmentDto();
     dto.id = entity.id;
     dto.legalEntityId = entity.legalEntityId ?? null;
@@ -78,7 +84,7 @@ export class ShipmentDto {
     dto.providerStatus = entity.providerStatus ?? null;
     dto.awbNumber = entity.awbNumber ?? null;
     dto.providerOrderId = entity.providerOrderId ?? null;
-    dto.clientOrderId = entity.idempotencyKey;
+    dto.clientOrderId = entity.clientOrderId ?? entity.idempotencyKey;
     dto.paymentMode = entity.paymentMode;
     dto.codAmount = entity.codAmount.toString();
     dto.declaredValue = entity.declaredValue.toString();
@@ -103,6 +109,7 @@ export class ShipmentDto {
     dto.cancelledAt = entity.cancelledAt ?? null;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
+    dto.lastProviderUpdateAt = lastProviderUpdateAt;
     dto.packages = packages;
     dto.events = events;
     return dto;

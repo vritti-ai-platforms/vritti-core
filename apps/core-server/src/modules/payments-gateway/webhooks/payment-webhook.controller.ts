@@ -5,7 +5,7 @@ import type { FastifyRequest } from 'fastify';
 import { type PaymentWebhookIngestResult, PaymentWebhookService } from './services/payment-webhook.service';
 
 // Public by necessity: a provider authenticates with a signature over the raw body rather than a bearer, and
-// payments-service checks it against the config's own secret.
+// payments-service checks it against the config's own secret once the stream hands the webhook over.
 @ApiExcludeController()
 @Controller('payments/webhooks')
 @SkipCsrf()
@@ -14,7 +14,7 @@ export class PaymentWebhookController {
 
   constructor(private readonly service: PaymentWebhookService) {}
 
-  // Accepts a provider event; a signature rejection surfaces as the 401 payments-service raised
+  // Accepts a provider event once the event stream holds it
   @Post(':orgId/:gatewayCode/:configId')
   @Require(AuthType.Public)
   @HttpCode(HttpStatus.OK)

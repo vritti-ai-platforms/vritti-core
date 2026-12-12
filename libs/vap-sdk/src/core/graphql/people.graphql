@@ -5,7 +5,6 @@ fragment PersonFields on Person {
   lastName
   email
   phone
-  isActive
 }
 
 fragment PersonCommunicationFields on PersonCommunication {

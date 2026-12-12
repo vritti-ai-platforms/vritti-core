@@ -78,8 +78,7 @@ export class WebhooksService {
     };
   }
 
-  // Acts on one stored event. A failure is recorded on the event and then thrown as a 503, so core answers the
-  // gateway with an error and the gateway redelivers — the redelivery finds the event FAILED and acts on it again
+  // Acts on one stored event, recording a failure on it and throwing so the stream hands the webhook over again
   private async handle(eventId: string, event: NormalizedWebhookEvent): Promise<PaymentEventDto[]> {
     try {
       // A refund event also carries the payment it refunds; the refund is what moves the intent
@@ -117,7 +116,7 @@ export class WebhooksService {
       }
       throw new ServiceUnavailableException({
         label: 'Webhook Processing Failed',
-        detail: 'The webhook event could not be applied right now. The gateway will deliver it again.',
+        detail: 'The webhook event could not be applied right now. It will be tried again.',
       });
     }
   }

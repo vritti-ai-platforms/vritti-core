@@ -130,7 +130,7 @@ export class OrderShipmentResponseDto {
     description: 'Our reference for the booking, which the courier keeps as its client order id',
     type: String,
     nullable: true,
-    example: 'order:01a2129f-e754-7de4-b50a-e8ade727ef0a:1',
+    example: 'ORD-00066-1',
   })
   clientOrderId: string | null;
 
@@ -199,6 +199,13 @@ export class OrderShipmentResponseDto {
 
   @ApiProperty()
   createdAt: string;
+
+  @ApiPropertyOptional({
+    description: 'ISO timestamp of the last update the courier sent us about this shipment; null when none came yet',
+    type: String,
+    nullable: true,
+  })
+  lastCourierUpdateAt: string | null;
 
   @ApiProperty({ description: 'Oldest first', type: [ShipmentEventResponseDto] })
   events: ShipmentEventResponseDto[];
@@ -300,7 +307,7 @@ export class OrderCourierEstimateDto {
 
   @ApiProperty({
     description:
-      'ESTIMATED with a price, NOT_SERVICEABLE when the courier does not deliver to the pincode, UNAVAILABLE when it gave no price',
+      'ESTIMATED with a price, NOT_SERVICEABLE when the courier does not pick up from the site pincode or deliver to the order pincode, UNAVAILABLE when it gave no price',
     enum: ['ESTIMATED', 'UNAVAILABLE', 'NOT_SERVICEABLE'],
     example: 'ESTIMATED',
   })

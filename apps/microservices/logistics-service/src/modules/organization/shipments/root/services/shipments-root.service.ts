@@ -59,6 +59,7 @@ export class ShipmentsRootService {
         referenceId: dto.referenceId,
         targetId: dto.targetId ?? null,
         idempotencyKey: dto.idempotencyKey,
+        clientOrderId: dto.clientOrderId ?? null,
         status: ShipmentStatusValues.PICKUP_PENDING,
         paymentMode: dto.paymentMode,
         codAmount: BigInt(dto.codAmount),
@@ -84,7 +85,7 @@ export class ShipmentsRootService {
     let booking: Awaited<ReturnType<typeof transport.bookShipment>>;
     try {
       booking = await transport.bookShipment(dto.credentials, dto.mode, {
-        reference: created.idempotencyKey,
+        reference: created.clientOrderId ?? created.idempotencyKey,
         invoiceNumber: dto.invoiceNumber,
         paymentMode: created.paymentMode,
         codAmount: created.codAmount,
@@ -178,12 +179,20 @@ export class ShipmentsRootService {
     return dto;
   }
 
-  // The shipments as they are answered: one read for all their packages and one for all their history
+  // Builds the answers with one read each for all their packages, their history and their last provider updates
   private async toDtos(rows: Shipment[]): Promise<ShipmentDto[]> {
     const packages = await this.packages.findByShipmentIds(rows.map((row) => row.id));
-    const history = await this.history.historyOf(rows, packages);
+    const [history, lastUpdates] = await Promise.all([
+      this.history.historyOf(rows, packages),
+      this.history.lastUpdatesOf(rows, packages),
+    ]);
     return rows.map((row) =>
-      ShipmentDto.from(row, history.get(row.id) ?? [], standingOf(row, packages.get(row.id) ?? [])),
+      ShipmentDto.from(
+        row,
+        history.get(row.id) ?? [],
+        standingOf(row, packages.get(row.id) ?? []),
+        lastUpdates.get(row.id) ?? null,
+      ),
     );
   }
 

@@ -33,7 +33,6 @@ export type Person = {
   lastName: string | null;
   email: string | null;
   phone: string | null;
-  isActive: boolean;
 };
 
 export type PersonCommunication = {

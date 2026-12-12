@@ -102,7 +102,7 @@ const TRACKING_PAGE = 'https://www.delhivery.com/track-v2/package/';
 
 // One pincode of a serviceability read; a pincode Delhivery does not serve is left out of `delivery_codes`
 interface DelhiveryPincodeResponse {
-  delivery_codes?: { postal_code?: { pin?: number | string; pre_paid?: string; cod?: string } }[];
+  delivery_codes?: { postal_code?: { pin?: number | string; pre_paid?: string; cod?: string; pickup?: string } }[];
 }
 
 // What the shipping charge read answers for one parcel, in rupees
@@ -492,9 +492,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     }
   }
 
-  // Prices a parcel with Delhivery's shipping charge read, after a pincode read says it delivers there the way the
-  // order is paid. The read takes the weight in grams, surface mode, and answers the charge with its tax in rupees.
-  // A total of zero is no price: Delhivery's staging answers 0 for every charge, and a parcel is never carried free
+  // Prices a parcel in rupees from its weight in grams, after checking that both pincodes are served
   async estimateCharge(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
@@ -502,7 +500,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   ): Promise<ProviderEstimate> {
     const auth = this.auth(credentials, mode);
     const isCod = parcel.paymentMode === 'COD';
-    const [served, charges] = await Promise.all([
+    const [served, charges, picksUp] = await Promise.all([
       this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', { filter_codes: parcel.deliveryPincode }),
       this.http.get<DelhiveryChargeRow[]>(auth, '/api/kinko/v1/invoice/charges/.json', {
         md: 'S',
@@ -512,20 +510,26 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
         cgm: parcel.weightGrams,
         pt: isCod ? 'COD' : 'Pre-paid',
       }),
+      this.picksUpFrom(auth, parcel.pickupPincode),
     ]);
 
     const pincode = served.delivery_codes?.[0]?.postal_code;
     const carries = isCod ? pincode?.cod === 'Y' : pincode?.pre_paid === 'Y';
-    if (!carries) return { serviceable: false, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+    const unserviceable = !picksUp ? 'PICKUP' : !carries ? 'DELIVERY' : null;
+    if (unserviceable) {
+      return { serviceable: false, unserviceable, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+    }
 
     const row = Array.isArray(charges) ? charges[0] : undefined;
+    // Treats a total of zero as no price, since Delhivery's staging answers 0 for every charge
     const total = Number(row?.total_amount);
     if (row?.total_amount === undefined || !Number.isFinite(total) || total <= 0) {
-      return { serviceable: true, amount: null, taxAmount: null, currency: RATE_CURRENCY };
+      return { serviceable: true, unserviceable: null, amount: null, taxAmount: null, currency: RATE_CURRENCY };
     }
     const tax = Object.values(row.tax_data ?? {}).reduce<number>((sum, part) => sum + (Number(part) || 0), 0);
     return {
       serviceable: true,
+      unserviceable: null,
       amount: Math.round(total * 100),
       taxAmount: row.tax_data ? Math.round(tax * 100) : null,
       currency: RATE_CURRENCY,
@@ -653,6 +657,24 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       }
     }
     this.logger.warn(`Webhook test shipment ${reference} could not be cancelled and stays open on the test system`);
+  }
+
+  // Asks whether Delhivery collects from the pincode; a read that fails or cannot be read counts as yes
+  private async picksUpFrom(auth: DelhiveryAuth, pincode: string): Promise<boolean> {
+    try {
+      const served = await this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', {
+        filter_codes: pincode,
+      });
+      const rows = isRecord(served) ? served.delivery_codes : null;
+      if (Array.isArray(rows) && rows.length === 0) return false;
+      const pickup = Array.isArray(rows) ? rows[0]?.postal_code?.pickup : null;
+      if (typeof pickup === 'string') return pickup.trim().toUpperCase() === 'Y';
+      this.logger.warn(`Pickup check of ${pincode} could not be read, so the pincode counts as served`);
+    } catch (error) {
+      const reason = error instanceof HttpException ? error.message : 'unknown failure';
+      this.logger.warn(`Pickup check of ${pincode} failed, so the pincode counts as served :: ${reason}`);
+    }
+    return true;
   }
 
   // Reads the token out of the credential set core decrypted for this one call

@@ -17,5 +17,6 @@ export class ShipmentTrackingDto {
   expectedDeliveryAt: Date | null;
   pickedUpAt: Date | null;
   deliveredAt: Date | null;
+  lastProviderUpdateAt: Date | null;
   packages: ShipmentTrackingPackageDto[];
 }

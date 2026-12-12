@@ -12,7 +12,13 @@ export const ShipmentCardSkeleton = () => (
           <Skeleton className="h-4 w-40" />
         </div>
       </div>
-      <Skeleton className="h-6 w-28" />
+      <div className="flex flex-col items-end gap-1.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+        <Skeleton className="h-4 w-64" />
+      </div>
     </CardHeader>
     <CardContent className="flex flex-col gap-6">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">

@@ -18,6 +18,7 @@ import type {
   ShipmentStatus,
 } from '@/schemas/orders';
 import { CourierLogo, courierName } from '../CourierEstimate';
+import { CourierUpdateLine } from '../CourierUpdateLine';
 import { SHIPMENT_STATUS_BADGE, SHIPMENT_STATUS_LABEL } from '../shipment-labels';
 
 const PROGRESS_STEPS = ['Picked up', 'In transit', 'Out for delivery', 'Delivered'];
@@ -69,7 +70,7 @@ interface PackageTrackingProps {
   provider: string;
 }
 
-// Shows one package's way to the customer: what went off course, the steps it has passed, and its updates newest first
+// Shows one package's way to the customer: what went off course, the steps it has passed, and the courier's updates newest first
 const PackageTracking: React.FC<PackageTrackingProps> = ({ tracking, pkg, provider }) => {
   const fmt = useFormatters();
   const reached = stepsReached(pkg);
@@ -94,7 +95,9 @@ const PackageTracking: React.FC<PackageTrackingProps> = ({ tracking, pkg, provid
           );
         })}
       </div>
-      {events.length === 0 ? (
+      {!tracking.live ? (
+        <p className="text-muted-foreground text-sm">Could not reach {provider}. Press Refresh to try again.</p>
+      ) : events.length === 0 ? (
         <p className="text-muted-foreground text-sm">No updates from {provider} yet.</p>
       ) : (
         <ol className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-1 pr-2 pl-1">
@@ -152,15 +155,18 @@ export const TrackingCard: React.FC<TrackingCardProps> = ({ shipment, tracking, 
             <CardDescription>
               {tracking.live
                 ? `From ${provider}, checked ${fmt.dateTime(tracking.checkedAt).primary}`
-                : `From stored updates; ${provider} could not be reached`}
+                : `Showing the status last received from ${provider}`}
             </CardDescription>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={SHIPMENT_STATUS_BADGE[tracking.status]}>{SHIPMENT_STATUS_LABEL[tracking.status]}</Badge>
-          <Button variant="outline" size="sm" isLoading={isRefreshing} onClick={onRefresh}>
-            <RefreshCw className="size-4" /> Refresh
-          </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="flex items-center gap-2">
+            <Badge variant={SHIPMENT_STATUS_BADGE[tracking.status]}>{SHIPMENT_STATUS_LABEL[tracking.status]}</Badge>
+            <Button variant="outline" size="sm" isLoading={isRefreshing} onClick={onRefresh}>
+              <RefreshCw className="size-4" /> Refresh
+            </Button>
+          </div>
+          <CourierUpdateLine provider={provider} lastCourierUpdateAt={tracking.lastCourierUpdateAt} />
         </div>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-6">

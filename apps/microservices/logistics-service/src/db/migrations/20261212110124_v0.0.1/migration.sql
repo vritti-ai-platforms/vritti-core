@@ -1,0 +1,1 @@
+ALTER TABLE "logistics"."shipments" ADD COLUMN "client_order_id" varchar(100);

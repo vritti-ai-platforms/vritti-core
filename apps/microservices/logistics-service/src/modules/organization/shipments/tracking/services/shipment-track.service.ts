@@ -13,7 +13,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type Shipment, type ShipmentStatus, ShipmentStatusValues } from '@/db/schema';
 import { packageSequenceOf, ShipmentHistoryService, trackingNumbersOf } from './shipment-history.service';
-import { ShipmentTrackingService } from './shipment-tracking.service';
+import { HAPPY_PATH, ShipmentTrackingService } from './shipment-tracking.service';
 
 interface Standing {
   status: ShipmentStatus;
@@ -68,7 +68,7 @@ export class ShipmentTrackService {
     return this.answer(current, await this.packages.findByShipmentId(shipment.id), tracked, checkedAt);
   }
 
-  // Runs the latest standing of each parcel through the path a webhook update takes, so the shipped record moves
+  // Runs each parcel's latest standing through the path a webhook update takes, only where it is ahead of the held one
   private async applyLatest(
     shipment: Shipment,
     packages: ShipmentPackageDto[],
@@ -76,9 +76,15 @@ export class ShipmentTrackService {
   ): Promise<void> {
     for (const parcel of tracked) {
       const latest = latestStanding(parcel.updates);
-      if (!latest || isHeld(storedStanding(shipment, packages, parcel.awbNumber), latest)) continue;
+      if (!latest) continue;
+      const ahead = standingAhead(storedStanding(shipment, packages, parcel.awbNumber), latest);
+      if (!ahead) continue;
       try {
-        await this.tracking.applyUpdate(shipment.accountId, { ...latest, awbNumber: parcel.awbNumber });
+        await this.tracking.applyUpdate(shipment.accountId, {
+          ...latest,
+          awbNumber: parcel.awbNumber,
+          occurredAt: ahead.occurredAt,
+        });
       } catch (error) {
         // The page still shows what the provider said; the same update is applied on the next read or by its webhook
         const reason = error instanceof Error ? error.message : 'unknown error';
@@ -118,19 +124,17 @@ export class ShipmentTrackService {
     }
   }
 
-  // Builds the answer from the provider's history, or the stored one where the provider gave none
+  // Builds the answer from the provider's history alone; a package the provider listed nothing for has none
   private async answer(
     shipment: Shipment,
     packages: ShipmentPackageDto[],
     tracked: ProviderTracking[] | null,
     checkedAt: Date,
   ): Promise<ShipmentTrackingDto> {
-    const stored =
-      (await this.history.historyOf([shipment], new Map([[shipment.id, packages]]))).get(shipment.id) ?? [];
+    const lastUpdates = await this.history.lastUpdatesOf([shipment], new Map([[shipment.id, packages]]));
     const eventsOf = (awbNumber: string | null, sequence: number | null): ShipmentEventDto[] => {
       const parcel = tracked?.find((entry) => entry.awbNumber === awbNumber);
-      if (parcel) return toEvents(parcel, sequence, checkedAt);
-      return stored.filter((event) => event.packageSequence === sequence);
+      return parcel ? toEvents(parcel, sequence, checkedAt) : [];
     };
 
     // A shipment of one package, or of none, stands where its only parcel does
@@ -161,6 +165,7 @@ export class ShipmentTrackService {
       expectedDeliveryAt: shipment.expectedDeliveryAt ?? null,
       pickedUpAt: shipment.pickedUpAt ?? null,
       deliveredAt: shipment.deliveredAt ?? null,
+      lastProviderUpdateAt: lastUpdates.get(shipment.id) ?? null,
       packages: boxes,
     };
   }
@@ -186,10 +191,22 @@ function storedStanding(shipment: Shipment, packages: ShipmentPackageDto[], awbN
   return { status: shipment.status, statusAt: shipment.statusAt ?? null };
 }
 
-// Checks whether the parcel already stands where the update says
-function isHeld(stored: Standing, update: ProviderShipmentUpdate): boolean {
-  if (stored.status !== update.status) return false;
-  return !update.occurredAt || (stored.statusAt !== null && stored.statusAt >= update.occurredAt);
+// Decides whether the provider's standing is ahead of the held one, answering the time to apply it at; null when not
+function standingAhead(stored: Standing, update: ProviderShipmentUpdate): { occurredAt: Date | null } | null {
+  if (!update.status) return null;
+  const held = HAPPY_PATH.indexOf(stored.status);
+  const reported = HAPPY_PATH.indexOf(update.status);
+
+  // Compares happy-path statuses by rank alone, so a step forward is kept even when its time is missing or older
+  if (held >= 0 && reported >= 0) {
+    if (reported <= held) return null;
+    const older = stored.statusAt && (!update.occurredAt || update.occurredAt < stored.statusAt);
+    return { occurredAt: older ? stored.statusAt : update.occurredAt };
+  }
+
+  if (update.status === stored.status || !update.occurredAt) return null;
+  if (stored.statusAt && update.occurredAt <= stored.statusAt) return null;
+  return { occurredAt: update.occurredAt };
 }
 
 // Maps a parcel's scans to history events, oldest first

@@ -11,7 +11,6 @@ import { type Shipment, type ShipmentStatus, ShipmentStatusValues } from '@/db/s
 export interface AppliedShipmentUpdate {
   shipmentId: string;
   status: ShipmentStatus;
-  // True when the shipment was set from this update; false when the update is older than what the shipment holds
   moved: boolean;
   // Why the update was not applied at all, when it was refused rather than merely outdated
   ignoredReason: string | null;
@@ -30,7 +29,12 @@ export interface ShipmentStatusChanged {
 
 interface AppliedUpdate {
   shipment: Shipment;
+  moved: boolean;
   tellOwner: boolean;
+}
+
+export interface ApplyUpdateOptions {
+  retry?: boolean;
 }
 
 interface PackageStanding {
@@ -40,7 +44,7 @@ interface PackageStanding {
 
 const SHIPMENT_ENTITY = 'shipment';
 
-const HAPPY_PATH: readonly ShipmentStatus[] = [
+export const HAPPY_PATH: readonly ShipmentStatus[] = [
   ShipmentStatusValues.PICKUP_PENDING,
   ShipmentStatusValues.IN_TRANSIT,
   ShipmentStatusValues.OUT_FOR_DELIVERY,
@@ -71,7 +75,11 @@ export class ShipmentTrackingService {
   ) {}
 
   // Applies a provider update to the package it names, then works the shipment's status out from its packages
-  async applyUpdate(accountId: string, update: ProviderShipmentUpdate): Promise<AppliedShipmentUpdate | null> {
+  async applyUpdate(
+    accountId: string,
+    update: ProviderShipmentUpdate,
+    options: ApplyUpdateOptions = {},
+  ): Promise<AppliedShipmentUpdate | null> {
     const found =
       (await this.shipments.findByAccountAndAwb(accountId, update.awbNumber)) ??
       (await this.shipments.findByAccountAndPackageAwb(accountId, update.awbNumber))?.shipment;
@@ -90,15 +98,25 @@ export class ShipmentTrackingService {
       if (!shipment || shipment.status === ShipmentStatusValues.CANCELLED) return null;
 
       const packages = await this.packages.findByShipmentId(shipment.id);
-      if (packages.length > 1) return this.applyToPackage(shipment, packages, update, occurredAt);
-      return this.applyToShipment(shipment, packages[0], update, occurredAt);
+      const retry = options.retry ?? false;
+      if (packages.length > 1) return this.applyToPackage(shipment, packages, update, occurredAt, retry);
+      return this.applyToShipment(shipment, packages[0], update, occurredAt, retry);
     });
     if (!applied) return { shipmentId: found.id, status: found.status, moved: false, ignoredReason: null };
 
     // After the commit, so the owner is never told of a status that was rolled back. A failure here fails the
     // update as a whole, and its redelivery publishes again
-    if (applied.tellOwner) await this.publishStatus(applied.shipment, occurredAt);
-    return { shipmentId: applied.shipment.id, status: applied.shipment.status, moved: true, ignoredReason: null };
+    if (applied.tellOwner) {
+      // Tells a repeat's status at the time the shipment got there
+      const toldAt = applied.moved ? occurredAt : (applied.shipment.statusAt ?? occurredAt);
+      await this.publishStatus(applied.shipment, toldAt);
+    }
+    return {
+      shipmentId: applied.shipment.id,
+      status: applied.shipment.status,
+      moved: applied.moved,
+      ignoredReason: null,
+    };
   }
 
   // Moves a shipment of one package, or of none, straight to what the update reports
@@ -107,7 +125,14 @@ export class ShipmentTrackingService {
     only: ShipmentPackageDto | undefined,
     update: ProviderShipmentUpdate,
     occurredAt: Date,
+    retry: boolean,
   ): Promise<AppliedUpdate | null> {
+    // Skips a repeat without writing; a redelivery still tells the owner, in case the first telling failed
+    if (update.status === shipment.status) {
+      this.logger.log(`Shipment ${shipment.id} already ${shipment.status} — ${update.providerStatus} is a repeat`);
+      return { shipment, moved: false, tellOwner: retry };
+    }
+
     if (shipment.statusAt && shipment.statusAt > occurredAt) {
       this.logger.log(`Shipment ${shipment.id} kept ${shipment.status} — ${update.providerStatus} is an older update`);
       return null;
@@ -122,7 +147,7 @@ export class ShipmentTrackingService {
     });
     if (only) await this.packages.setStatus(only.id, status, occurredAt);
     this.logger.log(`Shipment ${shipment.id} ${shipment.status} → ${status} (${update.providerStatus})`);
-    return { shipment: row, tellOwner: Boolean(update.status) };
+    return { shipment: row, moved: true, tellOwner: Boolean(update.status) };
   }
 
   // Moves the packages an update is about to what it reports, then works the shipment's status out from them all
@@ -131,21 +156,30 @@ export class ShipmentTrackingService {
     packages: ShipmentPackageDto[],
     update: ProviderShipmentUpdate,
     occurredAt: Date,
+    retry: boolean,
   ): Promise<AppliedUpdate | null> {
     const onShipmentNumber = update.awbNumber === shipment.awbNumber;
     // The shipment's own tracking number is its first package's
     const named = packages.find((item) => item.awbNumber === update.awbNumber) ?? packages[0];
     const reported = update.coversShipment && onShipmentNumber ? packages : [named];
-    const boxes = reported.filter((item) => !item.statusAt || item.statusAt <= occurredAt);
-    if (boxes.length === 0) {
+    // Cancelling stays the shipment's own: the provider cancels every box under the shipment's tracking number
+    const cancelled = update.status === ShipmentStatusValues.CANCELLED && onShipmentNumber;
+
+    // Skips a repeat without writing; a redelivery still tells the owner, in case the first telling failed
+    if (update.status && !cancelled && reported.every((item) => item.status === update.status)) {
+      this.logger.log(`Shipment ${shipment.id} already holds ${update.status} — ${update.providerStatus} is a repeat`);
+      return { shipment, moved: false, tellOwner: retry };
+    }
+
+    const fresh = reported.filter((item) => !item.statusAt || item.statusAt <= occurredAt);
+    // Leaves a package already at the reported status with the time it got there
+    const boxes = fresh.filter((item) => item.status !== update.status);
+    // Lets a cancel through when its packages are already cancelled but the shipment is not
+    if (fresh.length === 0 || (boxes.length === 0 && !cancelled)) {
       this.logger.log(`Shipment ${shipment.id} kept ${shipment.status} — ${update.providerStatus} is an older update`);
       return null;
     }
 
-    // The same update applied again: the owner is told again, in case the first telling failed
-    const repeated = boxes.every(
-      (item) => item.status === (update.status ?? item.status) && item.statusAt?.getTime() === occurredAt.getTime(),
-    );
     for (const item of boxes) await this.packages.setStatus(item.id, update.status ?? item.status, occurredAt);
 
     const moved = new Set(boxes.map((item) => item.id));
@@ -154,8 +188,6 @@ export class ShipmentTrackingService {
         ? { status: update.status ?? item.status, statusAt: occurredAt }
         : { status: item.status, statusAt: item.statusAt },
     );
-    // Cancelling stays the shipment's own: the provider cancels every box under the shipment's tracking number
-    const cancelled = update.status === ShipmentStatusValues.CANCELLED && onShipmentNumber;
     const status = cancelled ? ShipmentStatusValues.CANCELLED : (statusFromPackages(standing) ?? shipment.status);
     const latest = !shipment.statusAt || shipment.statusAt <= occurredAt;
 
@@ -168,7 +200,7 @@ export class ShipmentTrackingService {
     this.logger.log(
       `Shipment ${shipment.id} package ${sequences} → ${update.status ?? 'unchanged'} (${update.providerStatus}); shipment ${shipment.status} → ${status}`,
     );
-    return { shipment: row, tellOwner: Boolean(update.status) && (status !== shipment.status || repeated) };
+    return { shipment: row, moved: true, tellOwner: Boolean(update.status) && status !== shipment.status };
   }
 
   // Tells the owner of the shipped record where its parcel now stands
