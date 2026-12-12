@@ -4,9 +4,7 @@ import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
 import type { SupplierItemsTableResponse } from '@/schemas/suppliers';
 import { getSupplierItemsTable } from '@/services/organization/suppliers.service';
-import { ORG_SUPPLIER_ITEMS_TABLE_KEY, ORG_SUPPLIER_KEY } from './keys';
-
-const SUPPLIER_ID_INDEX = ORG_SUPPLIER_KEY('').length - 1;
+import { ORG_SUPPLIER_ITEMS_TABLE_KEY } from './keys';
 
 // Fetches a supplier's items; keeps the rows on screen while filters change, never another supplier's, and self-gates
 // on the items view permission
@@ -18,8 +16,6 @@ export function useSupplierItemsTable(
   return useQuery<SupplierItemsTableResponse, AxiosError>({
     queryKey: ORG_SUPPLIER_ITEMS_TABLE_KEY(supplierId),
     queryFn: () => getSupplierItemsTable(supplierId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[SUPPLIER_ID_INDEX] === supplierId ? previous : undefined,
     ...options,
     enabled: !!supplierId && available && (options?.enabled ?? true),
   });

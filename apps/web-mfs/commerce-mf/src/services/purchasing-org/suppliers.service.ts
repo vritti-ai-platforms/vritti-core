@@ -1,7 +1,7 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { QuotationsTableResponse } from '@/schemas/quotations';
-import type { SupplierSourcingRulesTableResponse } from '@/schemas/sourcing-rules';
+import type { SourcingRuleTimelineTableResponse } from '@/schemas/sourcing-rules';
 import type {
   CreatedSupplierPoEnrollment,
   CreateSupplierPoEnrollmentPayload,
@@ -16,11 +16,11 @@ import type {
   AddSupplierItemPricePayload,
   BulkSetSupplierItemPurchasingDataPayload,
   DeleteSupplierItemPurchasingDataPayload,
+  PriceTimelineTableResponse,
   SetSupplierItemPurchasingDataPayload,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
   SupplierItemPurchasingDataTableResponse,
-  SupplierPricesTableResponse,
   UpdateSupplierItemPricePayload,
 } from '@/schemas/suppliers';
 
@@ -80,9 +80,9 @@ export function deleteSupplierPoEnrollment(supplierId: string): Promise<SuccessR
   return axios.delete<SuccessResponse>(`${BASE}/${supplierId}`).then((r) => r.data);
 }
 
-// Fetches a supplier item's price timeline in the purchasing organization, or at the site in the table's context
-export function getSupplierPricesTable(supplierId: string): Promise<SupplierPricesTableResponse> {
-  return axios.get<SupplierPricesTableResponse>(`${BASE}/${supplierId}/prices/table`).then((r) => r.data);
+// Fetches the supplier's price lines at the site in the table's context, each with the price it pays there over time
+export function getSupplierPricesTable(supplierId: string): Promise<PriceTimelineTableResponse> {
+  return axios.get<PriceTimelineTableResponse>(`${BASE}/${supplierId}/prices/table`).then((r) => r.data);
 }
 
 // Fetches a supplier item's price windows in one currency, grouped by site, at the history's saved context
@@ -175,11 +175,9 @@ export function setSupplierItem({
   return axios.put<SuccessResponse>(`${BASE}/${supplierId}/items/${itemId}`, data).then((r) => r.data);
 }
 
-// Fetches the supplier's sourcing rules at the site the table's context names
-export function getSupplierSourcingRulesTable(supplierId: string): Promise<SupplierSourcingRulesTableResponse> {
-  return axios
-    .get<SupplierSourcingRulesTableResponse>(`${BASE}/${supplierId}/sourcing-rules/table`)
-    .then((r) => r.data);
+// Fetches the supplier's sourcing timeline at the site the table's context names: a row per item
+export function getSupplierSourcingRulesTable(supplierId: string): Promise<SourcingRuleTimelineTableResponse> {
+  return axios.get<SourcingRuleTimelineTableResponse>(`${BASE}/${supplierId}/sourcing-rules/table`).then((r) => r.data);
 }
 
 // Fetches one page of a supplier's quotations to the purchasing organization

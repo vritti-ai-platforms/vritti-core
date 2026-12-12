@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export const PurchasingDataScopeValues = {
   SITE: 'SITE',
@@ -10,6 +11,15 @@ export type PurchasingDataScope = (typeof PurchasingDataScopeValues)[keyof typeo
 export class SupplierItemPurchasingDataRowResponseDto {
   @ApiProperty({ description: 'Supplier item ID' })
   supplierItemId: string;
+
+  @ApiProperty({ description: 'Supplier ID' })
+  supplierId: string;
+
+  @ApiProperty({ description: 'Name of the supplier' })
+  supplierName: string;
+
+  @ApiProperty({ description: 'Code of the supplier' })
+  supplierCode: string;
 
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;
@@ -25,6 +35,14 @@ export class SupplierItemPurchasingDataRowResponseDto {
 
   @ApiProperty({ description: 'The site the values are in force at' })
   siteId: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Price in force today in the purchasing organization at the site: the site's own, else the one for all its sites",
+    type: CurrencyAmountDto,
+    nullable: true,
+  })
+  unitPrice: CurrencyAmountDto | null;
 
   @ApiPropertyOptional({
     description: 'Lead time in whole days in force at the site; null when unknown',

@@ -12,7 +12,7 @@ import {
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { filter } from '@vritti/quantum-ui/filter';
-import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useDataDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { uniq } from '@vritti/quantum-ui/lodash';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
@@ -20,7 +20,7 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { Eye, FilePlus2, ListChecks, Send, Truck, UsersRound } from 'lucide-react';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DocumentBadge } from '@/components/DocumentBadge';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
@@ -50,7 +50,19 @@ const BUCKET_OPTIONS = (Object.keys(purchaseItemBucketConfig) as PurchaseItemBuc
   .filter((bucket) => bucket !== PurchaseItemBucketValues.NEEDS_QUOTATIONS)
   .map((bucket) => ({ value: bucket, label: purchaseItemBucketConfig[bucket].label }));
 
-type ListedAction = 'release' | 'order';
+// The rows a release or an order is for, and how to clear their selection once it is done
+interface PickedRows {
+  rows: PurchaseItemListRow[];
+  clear: () => void;
+}
+
+// Closes a dialog once its rows are released or ordered, clearing their selection
+function done(close: () => void, picked: PickedRows) {
+  return () => {
+    picked.clear();
+    close();
+  };
+}
 
 // `…/purchases/items` — the items on every Open purchase in one list, one row per allocation (an item not allocated yet
 // as its own row), narrowed to a stage, supplier and category: picked rows are released, put on their suppliers' draft
@@ -63,8 +75,9 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const featurePaths = useFeaturePaths();
-  const actionDialog = useDialog();
-  const [acting, setActing] = useState<{ action: ListedAction; rows: PurchaseItemListRow[]; clear: () => void }>();
+  // each opens for the rows picked then, and clears their selection once it is done
+  const releaseDialog = useDataDialog<PickedRows>();
+  const orderDialog = useDataDialog<PickedRows>();
   const itemListTableQuery = binding.itemList.useTable();
 
   const columns = useMemo<ColumnDef<PurchaseItemListRow>[]>(
@@ -248,12 +261,6 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemList.tableKey }),
   });
 
-  // Opens a release or an order of the picked rows
-  function act(action: ListedAction, rows: PurchaseItemListRow[], clear: () => void) {
-    setActing({ action, rows, clear });
-    actionDialog.open();
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -339,7 +346,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 startAdornment={<FilePlus2 className="size-4" />}
                 disabled={orderTip !== undefined}
                 disabledTip={orderTip}
-                onClick={() => act('order', selection.rows, selection.clear)}
+                onClick={() => orderDialog.open({ rows: selection.rows, clear: selection.clear })}
               >
                 Add to Draft PO
               </Button>
@@ -349,7 +356,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                 startAdornment={<Send className="size-4" />}
                 disabled={releaseTip !== undefined}
                 disabledTip={releaseTip}
-                onClick={() => act('release', selection.rows, selection.clear)}
+                onClick={() => releaseDialog.open({ rows: selection.rows, clear: selection.clear })}
               >
                 Release
               </Button>
@@ -363,27 +370,34 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         }}
       />
       <Dialog
-        handle={actionDialog}
+        handle={releaseDialog}
         className="max-w-2xl"
-        icon={acting?.action === 'order' ? FilePlus2 : Send}
-        title={acting?.action === 'order' ? 'Add to Draft PO' : 'Release Items'}
-        description={
-          acting?.action === 'order'
-            ? "The picked allocations join their suppliers' draft purchase orders."
-            : 'The picked items are released for ordering.'
-        }
-        content={(close) => {
-          if (!acting) return null;
-          const done = () => {
-            acting.clear();
-            close();
-          };
-          return acting.action === 'order' ? (
-            <OrderListedItemsDialog binding={binding} rows={acting.rows} onSuccess={done} onCancel={close} />
-          ) : (
-            <ReleaseListedItemsDialog binding={binding} rows={acting.rows} onSuccess={done} onCancel={close} />
-          );
-        }}
+        icon={Send}
+        title="Release Items"
+        description="The picked items are released for ordering."
+        render={(close, picked) => (
+          <ReleaseListedItemsDialog
+            binding={binding}
+            rows={picked.rows}
+            onSuccess={done(close, picked)}
+            onCancel={close}
+          />
+        )}
+      />
+      <Dialog
+        handle={orderDialog}
+        className="max-w-2xl"
+        icon={FilePlus2}
+        title="Add to Draft PO"
+        description="The picked allocations join their suppliers' draft purchase orders."
+        render={(close, picked) => (
+          <OrderListedItemsDialog
+            binding={binding}
+            rows={picked.rows}
+            onSuccess={done(close, picked)}
+            onCancel={close}
+          />
+        )}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { PO_QUOTATIONS } from '@vritti/commerce-permissions/quotations';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -30,7 +30,6 @@ export function useQuotationsTable() {
   return useQuery<QuotationsTableResponse, AxiosError>({
     queryKey: PO_QUOTATIONS_TABLE_KEY,
     queryFn: getQuotationsTable,
-    placeholderData: keepPreviousData,
     enabled: available,
   });
 }
@@ -69,7 +68,6 @@ export function useQuotationPostingChangesTable(quotationId: string, options?: {
   return useQuery<QuotationPostingChangesTableResponse, AxiosError>({
     queryKey: PO_QUOTATION_POSTING_CHANGES_TABLE_KEY(quotationId),
     queryFn: () => getQuotationPostingChangesTable(quotationId),
-    placeholderData: keepPreviousData,
     enabled: available && (options?.enabled ?? true),
   });
 }

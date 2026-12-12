@@ -208,7 +208,7 @@ export const SuppliersPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <Button size="sm" permission={LE_SUPPLIERS.add} onClick={extendDialog.open}>
+            <Button shortcut="n" size="sm" permission={LE_SUPPLIERS.add} onClick={extendDialog.open}>
               <Plus className="mr-2 size-4" />
               Enroll Supplier
             </Button>

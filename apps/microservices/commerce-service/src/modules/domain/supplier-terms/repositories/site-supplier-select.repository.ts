@@ -4,7 +4,6 @@ import { and, eq, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   blockedForEvery,
-  buyingPurchasingOrgId,
   hasSourcingRule,
   hasSupplierItem,
   isPreferredSupplierAt,
@@ -16,6 +15,7 @@ import {
 } from '@/db/schema';
 
 export type SiteSupplierSelectFilters = {
+  purchasingOrgId: string;
   activeOnly?: boolean;
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
@@ -76,7 +76,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     });
   }
 
-  // What every site supplier picker lists by: the suppliers enrolled in the site's purchasing org, narrowed by the
+  // What every site supplier picker lists by: the suppliers enrolled in the picker's purchasing org, narrowed by the
   // picker's filters unless the caller resolves picked values
   private siteSupplierSelect(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return {
@@ -92,7 +92,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
           table: supplierPoEnrollments,
           on: and(
             eq(supplierPoEnrollments.supplierId, suppliers.id),
-            eq(supplierPoEnrollments.purchasingOrganizationId, buyingPurchasingOrgId()),
+            eq(supplierPoEnrollments.purchasingOrganizationId, filters.purchasingOrgId),
           ) as SQL,
           type: 'inner' as const,
         },

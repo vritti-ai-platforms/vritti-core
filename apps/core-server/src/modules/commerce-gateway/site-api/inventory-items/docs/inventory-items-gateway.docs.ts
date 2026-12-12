@@ -7,10 +7,16 @@ import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
 import { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
-import { DeleteSourcingRulesDto } from '@commerce/supplier-items/dto/request/delete-sourcing-rules.dto';
-import { UpdateSourcingRulesDto } from '@commerce/supplier-items/dto/request/update-sourcing-rules.dto';
-import { ItemSourcingRulesTableResponseDto } from '@commerce/supplier-items/dto/response/item-sourcing-rules-table-response.dto';
-import { SourcingRulesAddPreviewResponseDto } from '@commerce/supplier-items/dto/response/sourcing-rules-add-preview-response.dto';
+import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
+import { MoveSourcingRuleDto } from '@commerce/supplier-items/dto/request/move-sourcing-rule.dto';
+import { SetSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/set-site-purchasing-data.dto';
+import { UpdateSourcingRuleDto } from '@commerce/supplier-items/dto/request/update-sourcing-rule.dto';
+import {
+  SourcingRuleMoveDefaultsResponseDto,
+  SourcingRulesChangePreviewResponseDto,
+  SourcingRuleTimelineTableResponseDto,
+} from '@commerce/supplier-items/dto/response/sourcing-rule-timeline-response.dto';
+import { SupplierItemPurchasingDataTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -143,48 +149,60 @@ export function ApiBulkSetPurchasingGroup() {
 }
 
 const ITEM_PARAM = ApiParam({ name: 'id', description: 'Inventory item ID' });
+const RULE_PARAM = ApiParam({ name: 'ruleId', description: 'Sourcing rule ID' });
 
 export function ApiCreateSourcingRules() {
   return applyDecorators(
     ApiOperation({
       summary: "Add the item's sourcing rules at the site",
       description:
-        "Adds a rule at the current site for each supplier that has none for the item — preferred, allowed or blocked, with an optional validity. Each supplier must sell the item and be enrolled in the site's purchasing organization; a preferred rule takes over the item's preferred rule at the site.",
+        "Adds a rule at the current site for each supplier over the period: allowed (a supplier new to the item's order goes last) or blocked. Each supplier's own rules the period overlaps are cut around it; no other supplier's rule changes. Each supplier must sell the item.",
     }),
     ITEM_PARAM,
     ApiBody({ type: AddSourcingRulesDto }),
     ApiResponse({ status: 201, type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description:
-        'More than one supplier preferred, a supplier not available, or a validity that ends before it starts.',
-    }),
+    ApiResponse({ status: 400, description: "A supplier doesn't sell the item, or the period ends before it starts." }),
   );
 }
 
-export function ApiUpdateSourcingRules() {
+export function ApiUpdateSourcingRule() {
   return applyDecorators(
     ApiOperation({
-      summary: "Change the item's sourcing rules at the site",
+      summary: 'Change one sourcing rule',
       description:
-        'Sets the rule or validity of the given rules; a field left out is kept. Preferring one takes over the preferred rule at the site.',
+        "Sets the rule's rule and period. An allowed rule keeps its place in the order; the supplier's other rules it now overlaps are cut around it.",
     }),
     ITEM_PARAM,
-    ApiBody({ type: UpdateSourcingRulesDto }),
+    RULE_PARAM,
+    ApiBody({ type: UpdateSourcingRuleDto }),
     ApiResponse({ status: 200, type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: "A rule is not the item's at the site." }),
+    ApiResponse({ status: 404, description: "The rule is not the item's at the site." }),
+  );
+}
+
+export function ApiMoveSourcingRule() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Move a supplier in the item's order",
+      description:
+        "Puts the supplier right before or right after another from a day until a day (no end when omitted). Only the moved supplier's rules change: they are cut where the move starts and ends, and wherever its neighbours differ between periods.",
+    }),
+    ITEM_PARAM,
+    ApiBody({ type: MoveSourcingRuleDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'A supplier has no place in the order on the day the move starts.' }),
   );
 }
 
 export function ApiFindSourcingRulesTable() {
   return applyDecorators(
     ApiOperation({
-      summary: "List the item's sourcing rules at the site",
+      summary: "List the item's sourcing timeline at the site",
       description:
-        "Returns one page of the item's sourcing rules at the current site, each with its supplier, the units the supplier sells the item in, its rule and its validity today, by the user's saved table state.",
+        "Returns one page of suppliers that sell the item or have a rule for it at the current site, each with its rules cut where its place in the order changes. The search, the rule and position filters and the default order read the table's as-of day (today when it names none).",
     }),
     ITEM_PARAM,
-    ApiResponse({ status: 200, type: ItemSourcingRulesTableResponseDto }),
+    ApiResponse({ status: 200, type: SourcingRuleTimelineTableResponseDto }),
   );
 }
 
@@ -193,20 +211,98 @@ export function ApiPreviewSourcingRules() {
     ApiOperation({
       summary: "Preview adding the item's sourcing rules at the site",
       description:
-        'How many rules the add would create, how many suppliers already have one, and which supplier a preferred rule would take over from.',
+        'Every supplier whose rules or place the add would change, before and after, and the allowed suppliers not yet orderable.',
     }),
     ITEM_PARAM,
     ApiBody({ type: AddSourcingRulesDto }),
-    ApiResponse({ status: 200, type: SourcingRulesAddPreviewResponseDto }),
+    ApiResponse({ status: 200, type: SourcingRulesChangePreviewResponseDto }),
   );
 }
 
-export function ApiDeleteSourcingRules() {
+export function ApiPreviewSourcingRuleUpdate() {
   return applyDecorators(
-    ApiOperation({ summary: "Remove the item's sourcing rules at the site" }),
+    ApiOperation({ summary: 'Preview changing one sourcing rule' }),
     ITEM_PARAM,
-    ApiBody({ type: DeleteSourcingRulesDto }),
+    RULE_PARAM,
+    ApiBody({ type: UpdateSourcingRuleDto }),
+    ApiResponse({ status: 200, type: SourcingRulesChangePreviewResponseDto }),
+  );
+}
+
+export function ApiPreviewSourcingRuleMove() {
+  return applyDecorators(
+    ApiOperation({ summary: "Preview moving a supplier in the item's order" }),
+    ITEM_PARAM,
+    ApiBody({ type: MoveSourcingRuleDto }),
+    ApiResponse({ status: 200, type: SourcingRulesChangePreviewResponseDto }),
+  );
+}
+
+export function ApiFindSourcingRuleMoveDefaults() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Where a move ends by default',
+      description:
+        "The day before the item's order next changes after the move's first day, so a drag made on one day's order never undoes a later change.",
+    }),
+    ITEM_PARAM,
+    ApiResponse({ status: 200, type: SourcingRuleMoveDefaultsResponseDto }),
+  );
+}
+
+export function ApiDeleteSourcingRule() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Remove one sourcing rule',
+      description: "Its period is left with no rule for the supplier; the others close up in the item's order.",
+    }),
+    ITEM_PARAM,
+    RULE_PARAM,
     ApiResponse({ status: 200, type: SuccessResponseDto }),
-    ApiResponse({ status: 404, description: "A rule is not the item's at the site." }),
+    ApiResponse({ status: 404, description: "The rule is not the item's at the site." }),
+  );
+}
+
+const SUPPLIER_ITEM_PARAM = ApiParam({ name: 'supplierItemId', description: "One of the item's supplier items" });
+
+export function ApiSetSitePurchasingData() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set the site's purchasing data for a supplier item",
+      description:
+        "Sets the site's own lead time and minimum order for the supplier item in a purchasing organization serving the site; they override the purchasing organization's for every site.",
+    }),
+    ITEM_PARAM,
+    SUPPLIER_ITEM_PARAM,
+    ApiBody({ type: SetSitePurchasingDataDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchasing organization does not serve the site.' }),
+    ApiResponse({ status: 404, description: 'The supplier item does not sell the inventory item.' }),
+  );
+}
+
+export function ApiGetPurchasingDataTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "List the item's purchasing data at the site",
+      description:
+        "Every supplier item of the item with its price, lead time and minimum order in force at the site in the purchasing organization the table's context names, each value labelled with the scope it comes from. Empty until the context names a purchasing organization serving the site.",
+    }),
+    ITEM_PARAM,
+    ApiResponse({ status: 200, type: SupplierItemPurchasingDataTableResponseDto }),
+  );
+}
+
+export function ApiDeleteSitePurchasingData() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Remove the site's purchasing data for a supplier item",
+      description: "The lead time and minimum order fall back to the purchasing organization's for every site.",
+    }),
+    ITEM_PARAM,
+    SUPPLIER_ITEM_PARAM,
+    ApiBody({ type: DeleteSitePurchasingDataDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The purchasing organization does not serve the site.' }),
   );
 }

@@ -16,13 +16,13 @@ export class PoSupplierItemsService {
   // Sets a supplier item's own lead time and minimum order in the purchasing org, for every site or one of its sites
   set(dto: SetSupplierItemPurchasingDataDto, workspace: PurchasingOrgWorkspace): Promise<SuccessResponseDto> {
     if (dto.siteId) assertSitesOfPurchasingOrg(workspace, [dto.siteId], 'siteId');
-    return this.supplierItemsService.setPurchasingData(dto);
+    return this.supplierItemsService.setPurchasingData(dto, workspace.purchasingOrgId);
   }
 
   // Sets the supplier's items' own lead time or minimum order, for every site or one of the purchasing org's sites
   bulkSet(dto: BulkSetSupplierItemPurchasingDataDto, workspace: PurchasingOrgWorkspace): Promise<SuccessResponseDto> {
     assertSitesOfPurchasingOrg(workspace, _.map(dto.targets, 'siteId'), 'targets');
-    return this.supplierItemsService.bulkSetPurchasingData(dto);
+    return this.supplierItemsService.bulkSetPurchasingData(dto, workspace.purchasingOrgId);
   }
 
   // Returns one page of the supplier's items with the lead time and minimum order in force at the table's site, one of
@@ -32,13 +32,19 @@ export class PoSupplierItemsService {
     state: TableState,
     workspace: PurchasingOrgWorkspace,
   ): Promise<{ result: SupplierItemPurchasingDataRowDto[]; count: number }> {
-    assertSitesOfPurchasingOrg(workspace, [SupplierItemsDomainService.purchasingDataSiteId(state) ?? null], 'site');
-    return this.supplierItemsService.findPurchasingDataForTable(supplierId, state);
+    const siteId = SupplierItemsDomainService.purchasingDataSiteId(state);
+    if (!siteId) return Promise.resolve({ result: [], count: 0 });
+    assertSitesOfPurchasingOrg(workspace, [siteId], 'site');
+    return this.supplierItemsService.findPurchasingDataForTable(
+      { supplierId },
+      { siteId, purchasingOrgId: workspace.purchasingOrgId },
+      state,
+    );
   }
 
   // Removes the supplier's items' purchasing data records, each at one site or every site of the purchasing org
   delete(dto: DeleteSupplierItemPurchasingDataDto, workspace: PurchasingOrgWorkspace): Promise<SuccessResponseDto> {
     assertSitesOfPurchasingOrg(workspace, _.map(dto.targets, 'siteId'), 'targets');
-    return this.supplierItemsService.deletePurchasingData(dto);
+    return this.supplierItemsService.deletePurchasingData(dto, workspace.purchasingOrgId);
   }
 }

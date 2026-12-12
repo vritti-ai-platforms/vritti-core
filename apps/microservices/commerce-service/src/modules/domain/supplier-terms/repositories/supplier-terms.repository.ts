@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, exists, inArray, isNull, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import {
   currentLegalEntityId,
-  currentPurchasingOrgId,
   currentSiteId,
   type PartyCommunicationChannel,
   PartyCommunicationChannelValues,
@@ -14,7 +13,6 @@ import {
   partyRelationships,
   partyTaxRegistrations,
   paymentTerms,
-  readPurchasingOrgIds,
   type Supplier,
   type SupplierPoEnrollment,
   sitePurchasingSettings,
@@ -51,7 +49,7 @@ export type SupplierTermsContextRecord = {
   partyTaxRegistrationId: string | null;
 };
 
-export type SupplierTermsScope = { purchasingOrganizationId?: string; legalEntityId?: string };
+export type SupplierTermsScope = { purchasingOrganizationId: string; legalEntityId?: string };
 
 export interface SupplierTermsPicks {
   paymentTermId?: string;
@@ -113,28 +111,12 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
     return row;
   }
 
-  // Loads the supplier's record in the site's purchasing org: the one named, else the request's purchasing org, else the
-  // first the workspace reads (a site's standard purchasing org first)
-  async findPurchasingOrgTerms(
+  // Loads the supplier's record in a purchasing org
+  findPurchasingOrgTerms(
     supplierId: string,
-    purchasingOrganizationId: string | null,
+    purchasingOrganizationId: string,
   ): Promise<SupplierPoEnrollment | undefined> {
-    const named = sql`coalesce(${purchasingOrganizationId}::uuid, ${currentPurchasingOrgId()})`;
-    const [row] = await this.db
-      .select()
-      .from(supplierPoEnrollments)
-      .where(
-        and(
-          eq(supplierPoEnrollments.supplierId, supplierId),
-          or(isNull(named), eq(supplierPoEnrollments.purchasingOrganizationId, named)),
-        ),
-      )
-      .orderBy(
-        sql`array_position(${readPurchasingOrgIds()}, ${supplierPoEnrollments.purchasingOrganizationId}) nulls last`,
-        asc(supplierPoEnrollments.purchasingOrganizationId),
-      )
-      .limit(1);
-    return row;
+    return this.model.findFirst({ where: { supplierId, purchasingOrganizationId } });
   }
 
   // Returns the approvers of the purchasing org records with the given ids

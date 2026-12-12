@@ -2,6 +2,7 @@ import { ReceiveWithInvoiceDto } from '@domain/purchases/dto/request/receive-wit
 import { ReceiveWithInvoiceOpenLinesQueryDto } from '@domain/purchases/dto/request/receive-with-invoice-open-lines-query.dto';
 import { ReceiveWithInvoiceRefDto } from '@domain/purchases/dto/request/receive-with-invoice-ref.dto';
 import { UpdateReceiveWithInvoiceDto } from '@domain/purchases/dto/request/update-receive-with-invoice.dto';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -26,6 +27,7 @@ export class PurchasesReceiveWithInvoicesController {
     this.logger.log(
       `site.purchases.receiveWithInvoices.create — supplier: ${dto.supplierId}, invoice: ${dto.documentNumber}`,
     );
+    assertServingPurchasingOrg(headers, dto.purchasingOrganizationId);
     return this.service.create(dto, { siteId: headers.siteId, leCurrencyCode: headers.leCurrencyCode });
   }
 

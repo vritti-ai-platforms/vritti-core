@@ -38,7 +38,7 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
         variant: 'destructive',
       }}
       onClick={() =>
-        removeMutation.mutate(
+        removeMutation.mutateAsync(
           { id: purchase.id, itemId: item.id },
           { onSuccess: () => itemsPath && navigate(itemsPath) },
         )

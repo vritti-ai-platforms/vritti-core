@@ -110,6 +110,10 @@ export class ReceiveWithInvoiceLineDto {
 }
 
 export class ReceiveWithInvoiceDto {
+  @ApiProperty({ description: 'A purchasing organization serving the site, whose terms the supplier is bought on' })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @ApiProperty({ description: 'Supplier whose invoice it is' })
   @IsUUID('7')
   supplierId: string;

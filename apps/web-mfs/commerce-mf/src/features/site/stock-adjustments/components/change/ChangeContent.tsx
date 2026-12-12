@@ -104,7 +104,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
                         confirmLabel: 'Remove',
                         variant: 'destructive',
                       },
-                      onClick: () => removeLineMutation.mutate(row.original.id),
+                      onClick: () => removeLineMutation.mutateAsync(row.original.id),
                     },
                   ]}
                 />
@@ -115,7 +115,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
           ]
         : []),
     ],
-    [isDraft, uomSymbol, adjustment, tracking, removeLineMutation.mutate],
+    [isDraft, uomSymbol, adjustment, tracking, removeLineMutation.mutateAsync],
   );
 
   const stockAdjustmentLinesTable = useDataTable({
@@ -144,7 +144,12 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
           isDraft
             ? {
                 actions: (
-                  <Button size="sm" startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+                  <Button
+                    shortcut="n"
+                    size="sm"
+                    startAdornment={<Plus className="size-4" />}
+                    onClick={addLineDialog.open}
+                  >
                     Add Line
                   </Button>
                 ),

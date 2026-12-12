@@ -65,7 +65,7 @@ export const CartDetailPage: React.FC<{ binding: CartsBinding }> = ({ binding })
           confirmLabel: 'Close basket',
           variant: 'destructive',
         }}
-        onClick={() => closeMutation.mutate(id, { onSuccess: () => navigate('..') })}
+        onClick={() => closeMutation.mutateAsync(id, { onSuccess: () => navigate('..') })}
         disabled={!!cart.checkoutStartedAt || closeMutation.isPending}
         warning="This basket is in the middle of checkout. Let the payment finish first."
         showWarning={!!cart.checkoutStartedAt}

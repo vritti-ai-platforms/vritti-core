@@ -38,6 +38,11 @@ export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   @Equals(SupplierSelectModeValues.PLAIN)
   mode: typeof SupplierSelectModeValues.PLAIN;
 
+  // The purchasing org whose terms (currencies, payment term) the options carry
+  @IsOptional()
+  @IsUUID('7')
+  purchasingOrganizationId?: string;
+
   @IsOptional()
   @IsUUID('7')
   enrolledAtSiteId?: string;
@@ -49,6 +54,10 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @IsUUID('7')
   enrolledAtSiteId: string;
+
+  // The purchasing org the suppliers' prices are read in
+  @IsUUID('7')
+  purchasingOrganizationId: string;
 
   @IsUUID('7')
   pricedItemId: string;

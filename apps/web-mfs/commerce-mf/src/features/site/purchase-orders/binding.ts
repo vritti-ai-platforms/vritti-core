@@ -18,7 +18,8 @@ import {
   usePurchaseOrderScheduleLines,
   usePurchaseOrdersTable,
 } from '@/hooks/site/purchase-orders';
-import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SupplierFilter } from '@/selectors/supplier';
 
 // A site never asks for a new line's defaults: its purchasing org changes its orders' lines
 function useNoItemDefaults() {
@@ -30,8 +31,9 @@ function useNoItemDefaults() {
 export const binding: PurchaseOrdersBinding = {
   permissions: SITE_PURCHASE_ORDERS,
   spansSites: false,
+  picksPurchasingOrg: false,
   receiveOnly: true,
-  suppliers: { Selector: SiteSupplierSelector, Filter: SiteSupplierFilter },
+  suppliers: { Selector: SiteSupplierSelector, Filter: SupplierFilter },
 
   tableKey: PURCHASE_ORDERS_TABLE_KEY,
   tableSlug: 'commerce-site-purchase-orders',

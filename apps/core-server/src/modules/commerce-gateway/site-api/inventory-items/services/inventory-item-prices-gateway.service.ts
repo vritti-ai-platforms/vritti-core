@@ -1,6 +1,8 @@
 import type { InventoryItemPriceHistoryResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-price-history-response.dto';
-import type { ItemSupplierPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/item-supplier-price-response.dto';
-import type { ItemSupplierPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/item-supplier-price-table-response.dto';
+import type {
+  PriceTimelineRowResponseDto,
+  PriceTimelineTableResponseDto,
+} from '@commerce/supplier-item-prices/dto/response/price-timeline-response.dto';
 import { withDefaultPeriod } from '@commerce/supplier-item-prices/price-period';
 import { Injectable, Logger } from '@nestjs/common';
 import { ContextStateService } from '@vritti/api-sdk/context-state';
@@ -17,14 +19,14 @@ export class SiteInventoryItemPricesGatewayService {
     private readonly contextStateService: ContextStateService,
   ) {}
 
-  // Every supplier's price rows for the item at this site, for the table
-  async findTable(inventoryItemId: string, userId: string): Promise<ItemSupplierPriceTableResponseDto> {
+  // The item's price lines at this site, each with the most specific price it pays over time, for the table
+  async findTable(inventoryItemId: string, userId: string): Promise<PriceTimelineTableResponseDto> {
     this.logger.log(`site.inventoryItems.prices.table — inventoryItemId: ${inventoryItemId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-site-inventory-item-${inventoryItemId}-prices`,
     );
-    const { result, count } = await this.nats.send<{ result: ItemSupplierPriceResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: PriceTimelineRowResponseDto[]; count: number }>(
       'commerce',
       'site.inventoryItems.prices.table',
       { inventoryItemId, ...state },

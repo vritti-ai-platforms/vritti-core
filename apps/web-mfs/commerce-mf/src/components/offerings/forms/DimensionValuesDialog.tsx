@@ -1,6 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CheckboxGroup } from '@vritti/quantum-ui/CheckboxGroup';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -13,13 +14,12 @@ import type React from 'react';
 import { useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import {
-  type DimensionTemplateValueOption,
   type DimensionValuesFormData,
   dimensionValuesSchema,
   type OfferingDimensionData,
   toCode,
 } from '@/schemas/offerings';
-import { DimensionTemplateSelector } from '@/selectors/dimension-template';
+import { type DimensionTemplateOption, DimensionTemplateSelector } from '@/selectors/dimension-template';
 import type { UseUpsertOfferingDimensionValues } from '../types';
 
 interface DimensionValuesDialogProps {
@@ -51,7 +51,9 @@ export const DimensionValuesDialog: React.FC<DimensionValuesDialogProps> = ({
   const lockedCodes = new Set(dimension.values.filter((value) => !value.canDelete).map((value) => value.code));
 
   const [copyOpen, setCopyOpen] = useState(false);
-  const [offered, setOffered] = useState<DimensionTemplateValueOption[]>([]);
+  // the template picked, whose values are offered to copy in
+  const templatePicker = useContextState<DimensionTemplateOption>({});
+  const offered = templatePicker.selectedOption?.additionals.values ?? [];
   const [picked, setPicked] = useState<string[]>([]);
   const presentCodes = new Set((rows ?? []).map((row) => row?.code).filter(Boolean));
   const missing = offered.filter((option) => !presentCodes.has(option.code));
@@ -63,8 +65,7 @@ export const DimensionValuesDialog: React.FC<DimensionValuesDialogProps> = ({
     const current = form.getValues('values');
     const blank = current.every((row) => !row.code && !row.value);
     valueFields[blank ? 'replace' : 'append'](additions.map((option) => ({ code: option.code, value: option.value })));
-    form.setValue('templateId', null);
-    setOffered([]);
+    form.resetField('templateId');
     setPicked([]);
     setCopyOpen(false);
   };
@@ -117,9 +118,9 @@ export const DimensionValuesDialog: React.FC<DimensionValuesDialogProps> = ({
             <DimensionTemplateSelector
               name="templateId"
               placeholder="Pick a template"
+              context={templatePicker}
               onOptionSelect={(option) => {
                 const values = option?.additionals.values ?? [];
-                setOffered(values);
                 setPicked(values.filter((value) => !presentCodes.has(value.code)).map((value) => value.code));
               }}
             />

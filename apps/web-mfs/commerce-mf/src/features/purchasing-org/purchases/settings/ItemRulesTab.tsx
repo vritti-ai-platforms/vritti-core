@@ -39,16 +39,18 @@ export const ItemRulesTab = () => {
 
   // Asks before tying an item to sourcing rules that holds no usable supplier, since the site could no longer order it
   const handleRequiredChange = useCallback(
-    async (row: ItemSiteSourcingRow, required: boolean) => {
-      if (required && row.sourceCount === 0) {
-        const confirmed = await confirm({
-          title: `Require sourcing rules for ${row.inventoryItemName}?`,
-          description: `${row.siteName} has no sourcing rule for ${row.inventoryItemName} that is in force and not blocked, so the site can't order it until one is added.`,
-          confirmLabel: 'Require Sourcing Rules',
-        });
-        if (!confirmed) return;
+    (row: ItemSiteSourcingRow, required: boolean) => {
+      const change = { inventoryItemId: row.inventoryItemId, siteId: row.siteId, required };
+      if (!required || row.sourceCount > 0) {
+        requiredMutation.mutate(change);
+        return;
       }
-      requiredMutation.mutate({ inventoryItemId: row.inventoryItemId, siteId: row.siteId, required });
+      void confirm({
+        title: `Require sourcing rules for ${row.inventoryItemName}?`,
+        description: `${row.siteName} has no sourcing rule for ${row.inventoryItemName} that is in force and not blocked, so the site can't order it until one is added.`,
+        confirmLabel: 'Require Sourcing Rules',
+        onConfirm: () => requiredMutation.mutateAsync(change),
+      });
     },
     [confirm, requiredMutation],
   );

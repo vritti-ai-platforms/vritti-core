@@ -5,6 +5,10 @@ export class CreateInboundDeliveryDto {
   @IsUUID('7')
   supplierId: string;
 
+  // A purchasing org serving the site the supplier is bought from in
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'expectedDeliveryDate must be YYYY-MM-DD' })
   expectedDeliveryDate: string;

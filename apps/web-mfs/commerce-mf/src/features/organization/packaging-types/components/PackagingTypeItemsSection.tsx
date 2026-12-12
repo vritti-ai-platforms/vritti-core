@@ -75,7 +75,7 @@ export const PackagingTypeItemsSection: React.FC<PackagingTypeItemsSectionProps>
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate(row.original.id),
+                onClick: () => removeMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -84,7 +84,7 @@ export const PackagingTypeItemsSection: React.FC<PackagingTypeItemsSectionProps>
         enableHiding: false,
       },
     ],
-    [fmt, packagingType.id, packagingType.name, removeMutation.isPending, removeMutation.mutate],
+    [fmt, packagingType.id, packagingType.name, removeMutation.isPending, removeMutation.mutateAsync],
   );
 
   const itemsTable = useDataTable({
@@ -108,6 +108,7 @@ export const PackagingTypeItemsSection: React.FC<PackagingTypeItemsSectionProps>
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

@@ -17,7 +17,7 @@ import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Boxes, ClipboardList, ClipboardMinus, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   STOCK_ADJUSTMENT_LINES_BY_LOT_TABLE_KEY,
   useDeleteStockAdjustmentLot,
@@ -148,25 +148,6 @@ const LotDetailContent = ({
 
   const isSerial = tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL;
 
-  const handleRemoveLine = useCallback(
-    async (line: StockAdjustmentLineData) => {
-      const confirmed = await confirm({
-        title: 'Remove this line?',
-        description: 'This line and any serials added under it will be removed.',
-        confirmLabel: 'Remove',
-        variant: 'destructive',
-      });
-      if (confirmed) {
-        removeLineMutation.mutate(line.id, {
-          onSuccess: () => {
-            if (selectedLineId === line.id) onSelectLine?.(null);
-          },
-        });
-      }
-    },
-    [confirm, removeLineMutation, selectedLineId, onSelectLine],
-  );
-
   const columns = useMemo<ColumnDef<StockAdjustmentLineData>[]>(
     () => [
       {
@@ -249,7 +230,16 @@ const LotDetailContent = ({
                       label: 'Remove',
                       variant: 'destructive',
                       hidden: !isDraft,
-                      onClick: () => handleRemoveLine(row.original),
+                      confirm: {
+                        title: 'Remove this line?',
+                        description: 'This line and any serials added under it will be removed.',
+                      },
+                      onClick: () =>
+                        removeLineMutation.mutateAsync(row.original.id, {
+                          onSuccess: () => {
+                            if (selectedLineId === row.original.id) onSelectLine?.(null);
+                          },
+                        }),
                     },
                   ]}
                 />
@@ -260,7 +250,16 @@ const LotDetailContent = ({
           ]
         : []),
     ],
-    [adjustmentId, inventoryItemId, isDraft, isSerial, tracking, handleRemoveLine, onSelectLine],
+    [
+      adjustmentId,
+      inventoryItemId,
+      isDraft,
+      isSerial,
+      tracking,
+      removeLineMutation.mutateAsync,
+      selectedLineId,
+      onSelectLine,
+    ],
   );
 
   const stockAdjustmentLinesByLotTable = useDataTable({
@@ -273,14 +272,14 @@ const LotDetailContent = ({
       queryClient.invalidateQueries({ queryKey: STOCK_ADJUSTMENT_LINES_BY_LOT_TABLE_KEY(adjustmentId, lot.id) }),
   });
 
-  const handleDeleteLot = async () => {
-    const confirmed = await confirm({
+  const handleDeleteLot = () => {
+    void confirm({
       title: `Delete lot ${lot.lotNumber}?`,
       description: 'This lot and all its lines and serials will be deleted.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteLotMutation.mutateAsync(lot.id),
     });
-    if (confirmed) deleteLotMutation.mutate(lot.id);
   };
 
   return (
@@ -343,7 +342,12 @@ const LotDetailContent = ({
           isDraft
             ? {
                 actions: (
-                  <Button size="sm" startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+                  <Button
+                    shortcut="n"
+                    size="sm"
+                    startAdornment={<Plus className="size-4" />}
+                    onClick={addLineDialog.open}
+                  >
                     Add Line
                   </Button>
                 ),

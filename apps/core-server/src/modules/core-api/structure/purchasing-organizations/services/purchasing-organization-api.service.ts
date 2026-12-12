@@ -1,4 +1,5 @@
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
+import { StructureOwnerValues } from '@commerce/structure-references/dto/request/find-structure-references.dto';
 import { CatalogDomainService } from '@domain/catalog/services/catalog.service';
 import type { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization.dto';
 import type { PurchasingOrganizationSiteDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-site.dto';
@@ -12,6 +13,7 @@ import { Injectable } from '@nestjs/common';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { PurchasingGroupsGatewayService } from '@/modules/commerce-gateway/org-api/purchasing-groups/services/purchasing-groups-gateway.service';
+import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
 import type { OrgStructureSelectQueryDto } from '../../dto/request/org-structure-select-query.dto';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
@@ -23,6 +25,7 @@ export class PurchasingOrganizationService {
     private readonly userRoleService: UserRoleDomainService,
     private readonly catalogService: CatalogDomainService,
     private readonly purchasingGroupsGatewayService: PurchasingGroupsGatewayService,
+    private readonly structureReferencesService: StructureReferencesGatewayService,
   ) {}
 
   // Creates a purchasing organization
@@ -94,8 +97,15 @@ export class PurchasingOrganizationService {
     return { featureLocks: await this.purchasingOrganizationService.getFeatureLocks(id) };
   }
 
-  // Deletes a purchasing organization
+  // Deletes a purchasing organization commerce holds nothing of
   async remove(id: string): Promise<SuccessResponseDto> {
+    const purchasingOrganization = await this.purchasingOrganizationService.findById(id);
+    await this.structureReferencesService.assertNoRecords(
+      purchasingOrganization.organizationId,
+      StructureOwnerValues.PURCHASING_ORG,
+      id,
+      purchasingOrganization.name,
+    );
     return this.purchasingOrganizationService.remove(id);
   }
 

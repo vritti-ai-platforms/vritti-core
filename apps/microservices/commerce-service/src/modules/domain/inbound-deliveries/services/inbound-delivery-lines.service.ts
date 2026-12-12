@@ -46,6 +46,7 @@ export interface PurchaseDeliveryLine {
 export interface ReceivableDeliveryLine {
   inboundDeliveryLineId: string;
   purchaseOrderItemId: string;
+  purchasingOrganizationId: string | null;
   inventoryItemId: string;
   uomId: string;
   receivedQty: number;
@@ -249,6 +250,7 @@ export class InboundDeliveryLinesDomainService {
         {
           inboundDeliveryLineId: line.id,
           purchaseOrderItemId: line.purchaseOrderItemId,
+          purchasingOrganizationId: line.purchasingOrganizationId,
           inventoryItemId: line.inventoryItemId,
           uomId: line.uomId,
           receivedQty: receivablePrimary

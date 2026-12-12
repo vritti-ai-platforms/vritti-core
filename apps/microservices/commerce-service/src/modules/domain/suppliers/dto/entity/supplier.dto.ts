@@ -17,12 +17,11 @@ export class SupplierItemDto {
   minOrderQuantity: number | null;
   // Days from order to delivery, which every site follows unless it sets its own
   defaultLeadTimeDays: number | null;
-  siteCount: number;
   // Sites where this supplier is the preferred one for the item
   preferredSiteCount: number;
 
   static from(
-    entity: SupplierItem & { siteCount?: number | null; preferredSiteCount?: number | null },
+    entity: SupplierItem & { preferredSiteCount?: number | null },
     itemName: string | null,
     uomSymbol: string,
   ): SupplierItemDto {
@@ -35,7 +34,6 @@ export class SupplierItemDto {
     dto.uomSymbol = uomSymbol;
     dto.minOrderQuantity = entity.minOrderQuantity ?? null;
     dto.defaultLeadTimeDays = entity.defaultLeadTimeDays;
-    dto.siteCount = Number(entity.siteCount ?? 0);
     dto.preferredSiteCount = Number(entity.preferredSiteCount ?? 0);
     return dto;
   }
@@ -51,7 +49,6 @@ export class SupplierItemTableRowDto extends SupplierItemDto {
     entity: SupplierItem & {
       inventoryItemName: string;
       uomSymbol: string;
-      siteCount: number;
       preferredSiteCount: number;
       priceCount: number;
       pricedPurchasingOrgCount: number;

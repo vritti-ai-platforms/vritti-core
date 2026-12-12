@@ -14,13 +14,13 @@ export const OrderHoldActions: React.FC<{ order: OrderData }> = ({ order }) => {
   const holdDialog = useDialog();
   const releaseHoldMutation = useReleaseOrderHold();
 
-  const handleReleaseHold = async () => {
-    const confirmed = await confirm({
+  const handleReleaseHold = () => {
+    void confirm({
       title: 'Lift the hold?',
       description: 'The order carries on from the step it was paused at.',
       confirmLabel: 'Lift Hold',
+      onConfirm: () => releaseHoldMutation.mutateAsync({ id: order.id }),
     });
-    if (confirmed) releaseHoldMutation.mutate({ id: order.id });
   };
 
   if (order.availableActions.includes('RELEASE_HOLD')) {

@@ -6,7 +6,6 @@ import { useDialog, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Building2, Pencil } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddressesTab } from '@/components/party/tabs/addresses/AddressesTab';
 import { BankAccountsTab } from '@/components/party/tabs/bank-accounts/BankAccountsTab';
@@ -26,7 +25,6 @@ export const CompanyDetailPage = () => {
   const navigate = useNavigate();
   const { data: company } = useCompanyById(id);
   const { data: counts, isLoading: countsLoading } = useCompanyCounts(id);
-  const [activeTab, setActiveTab] = useState('overview');
   const editDialog = useDialog();
   const deleteMutation = useDeleteCompany();
 
@@ -121,8 +119,6 @@ export const CompanyDetailPage = () => {
             content: <IdentifiersTab partyId={company.id} binding={companyBindings.identifiers} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       <DangerZone
@@ -136,7 +132,7 @@ export const CompanyDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(company.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(company.id, { onSuccess: () => navigate('..') })}
         disabled={!company.canDelete || deleteMutation.isPending}
         isLoading={deleteMutation.isPending}
         warning="This company is linked to a supplier and cannot be deleted. Remove the supplier record first."

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { LE_SUPPLIER_BILLING } from '@vritti/commerce-permissions/supplier-billing';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -12,7 +12,6 @@ export function useSupplierBillingTable() {
   return useQuery<SupplierBillingTableResponse, AxiosError>({
     queryKey: LE_SUPPLIER_BILLING_TABLE_KEY,
     queryFn: getSupplierBillingTable,
-    placeholderData: keepPreviousData,
     enabled: available,
   });
 }

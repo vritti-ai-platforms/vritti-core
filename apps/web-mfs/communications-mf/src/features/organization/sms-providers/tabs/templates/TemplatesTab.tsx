@@ -151,6 +151,7 @@ export const TemplatesTab = ({ provider }: TemplatesTabProps) => {
 
   const addButton = (
     <Button
+      shortcut="n"
       size="sm"
       startAdornment={<Plus className="size-4" />}
       permission={ORG_SMS_PROVIDERS.templates.add}

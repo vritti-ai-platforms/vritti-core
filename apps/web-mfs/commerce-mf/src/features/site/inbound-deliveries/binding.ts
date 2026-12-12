@@ -16,14 +16,15 @@ import {
   useUpdateInboundDeliveryLine,
   useUpdateInboundDeliveryStatus,
 } from '@/hooks/site/inbound-deliveries';
-import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SupplierFilter } from '@/selectors/supplier';
 
 // The session site's inbound deliveries: created and moved along here, and received in its goods receipts
 export const binding: InboundDeliveriesBinding = {
   viewPermission: SITE_INBOUND_DELIVERIES.view,
   receivePermission: SITE_GOODS_RECEIPTS.add,
   spansSites: false,
-  SupplierFilter: SiteSupplierFilter,
+  SupplierFilter,
 
   tableKey: INBOUND_DELIVERIES_TABLE_KEY,
   tableSlug: 'commerce-site-inbound-deliveries',

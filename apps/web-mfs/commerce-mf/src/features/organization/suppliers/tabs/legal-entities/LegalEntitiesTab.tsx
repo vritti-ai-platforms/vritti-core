@@ -17,7 +17,6 @@ import {
 } from '@/hooks/organization/suppliers';
 import { PAYMENT_METHOD_OPTIONS, paymentMethodLabel } from '@/schemas/payment-methods';
 import type { OrgSupplierLeEnrollment } from '@/schemas/supplier-le-enrollments';
-import { LegalEntityFilter } from '@/selectors/legal-entity';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { EditLeEnrollmentForm } from './forms/EditLeEnrollmentForm';
 import { EnrollInLegalEntityForm } from './forms/EnrollInLegalEntityForm';
@@ -205,6 +204,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId }: LegalEntitiesTabProps)
 
   const addButton = (
     <Button
+      shortcut="n"
       size="sm"
       permission={ORG_SUPPLIERS.leEnrollments.add}
       startAdornment={<Plus className="size-4" />}
@@ -228,7 +228,6 @@ export const LegalEntitiesTab = ({ supplierId, partyId }: LegalEntitiesTabProps)
           searchAll: true,
         }}
         filters={[
-          <LegalEntityFilter key="legalEntityId" multiple />,
           <PaymentTermFilter
             key="defaultPaymentTermId"
             name="defaultPaymentTermId"

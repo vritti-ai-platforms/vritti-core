@@ -96,7 +96,7 @@ export const MrpTab: React.FC<MrpTabProps> = ({ inventoryItemId }) => {
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -105,7 +105,7 @@ export const MrpTab: React.FC<MrpTabProps> = ({ inventoryItemId }) => {
         enableHiding: false,
       },
     ],
-    [inventoryItemId, deleteMutation.mutate],
+    [inventoryItemId, deleteMutation.mutateAsync],
   );
 
   const inventoryItemMrpTable = useDataTable({
@@ -127,6 +127,7 @@ export const MrpTab: React.FC<MrpTabProps> = ({ inventoryItemId }) => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

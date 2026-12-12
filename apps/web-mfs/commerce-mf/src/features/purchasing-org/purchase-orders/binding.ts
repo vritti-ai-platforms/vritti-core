@@ -43,6 +43,7 @@ import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
 export const binding: PurchaseOrdersBinding = {
   permissions: PO_PURCHASE_ORDERS,
   spansSites: true,
+  picksPurchasingOrg: false,
   suppliers: { Selector: SupplierSelector, Filter: SupplierFilter },
 
   tableKey: PURCHASE_ORDERS_TABLE_KEY,

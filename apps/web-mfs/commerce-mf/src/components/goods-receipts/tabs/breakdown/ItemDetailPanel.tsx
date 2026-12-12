@@ -51,14 +51,14 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
   const usesLines = tracking === InventoryTrackingValues.QUANTITY || tracking === InventoryTrackingValues.SERIAL;
 
   // Confirms and removes the item with everything counted under it
-  const handleRemoveItem = async () => {
-    const confirmed = await confirm({
+  const handleRemoveItem = () => {
+    void confirm({
       title: `Remove ${item.inventoryItemName}?`,
       description: `${item.inventoryItemName} and all its lots, lines and serials will be removed from this receipt.`,
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeItemMutation.mutateAsync(item.id),
     });
-    if (confirmed) removeItemMutation.mutate(item.id);
   };
 
   return (

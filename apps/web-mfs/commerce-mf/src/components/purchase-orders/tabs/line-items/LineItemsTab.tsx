@@ -385,7 +385,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeItemMutation.mutate({ id: purchaseOrderId, itemId: row.original.id }),
+                onClick: () => removeItemMutation.mutateAsync({ id: purchaseOrderId, itemId: row.original.id }),
               },
             ]}
           />
@@ -406,7 +406,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
       problemsByLine,
       openProblemDocument,
       purchaseOrderId,
-      removeItemMutation.mutate,
+      removeItemMutation.mutateAsync,
     ],
   );
 
@@ -422,6 +422,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
 
   const addLineItemAction = !binding.receiveOnly && (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}

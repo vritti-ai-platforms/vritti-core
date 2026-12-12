@@ -102,6 +102,7 @@ export const LotsTable: React.FC<LotsTableProps> = ({
 
   const addLotAction = isDraft && (
     <Button
+      shortcut="n"
       size="sm"
       permission={binding.permissions.edit}
       startAdornment={<Plus className="size-4" />}

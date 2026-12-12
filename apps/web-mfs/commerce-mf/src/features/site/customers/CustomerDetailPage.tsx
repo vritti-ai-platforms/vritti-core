@@ -5,7 +5,7 @@ import { useConfirm, useDialog, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Users } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCustomer, useDeleteCustomer } from '@/hooks/site/customers';
 import { EditCustomerForm } from './forms/EditCustomerForm';
@@ -15,21 +15,18 @@ export const CustomerDetailPage = () => {
   const { id } = useSlugParams('customerSlug');
   const navigate = useNavigate();
   const { data: customer } = useCustomer(id);
-  const [activeTab, setActiveTab] = useState('overview');
   const editDialog = useDialog();
   const confirm = useConfirm();
   const deleteMutation = useDeleteCustomer();
 
-  const handleDelete = useCallback(async () => {
-    const confirmed = await confirm({
+  const handleDelete = useCallback(() => {
+    void confirm({
       title: `Delete "${customer.name}"?`,
       description: 'This customer will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(customer.id, { onSuccess: () => navigate('..') }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(customer.id, { onSuccess: () => navigate('..') });
-    }
   }, [customer, confirm, deleteMutation, navigate]);
 
   return (
@@ -52,8 +49,6 @@ export const CustomerDetailPage = () => {
             content: <OverviewTab customer={customer} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       <Dialog

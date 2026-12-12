@@ -97,7 +97,7 @@ export const QuotationDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(quotation.id)}
+        onClick={() => deleteMutation.mutateAsync(quotation.id)}
         isLoading={deleteMutation.isPending}
         disabled={deleteMutation.isPending}
       />

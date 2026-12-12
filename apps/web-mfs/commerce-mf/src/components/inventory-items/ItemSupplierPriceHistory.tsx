@@ -9,6 +9,7 @@ import { CurrencyFilter } from '@vritti/quantum-ui/selects/currency';
 import type React from 'react';
 import { PriceKeyDetail } from '@/components/suppliers/PriceKeyDetail';
 import { InventoryItemMrpFilter } from '@/selectors/inventory-item-mrp';
+import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
 import { SupplierFilter } from '@/selectors/supplier';
 import { UomFilter } from '@/selectors/uom';
 import type { ItemPriceHistorySelection } from '@/utils/supplierPrice';
@@ -44,6 +45,13 @@ export const ItemSupplierPriceHistory: React.FC<ItemSupplierPriceHistoryProps> =
         contextBar={
           <ContextBar state={chart.context} className="justify-end">
             {siteFilter}
+            <PurchasingOrganizationFilter
+              name="purchasingOrganization"
+              label="Purchasing Org"
+              mode="context"
+              clearable={false}
+              selectFirst
+            />
             <CurrencyFilter name="currency" mode="context" clearable={false} selectFirst />
             <UomFilter name="uom" label="Unit" mode="context" inventoryItemId={inventoryItemId} />
             <SupplierFilter

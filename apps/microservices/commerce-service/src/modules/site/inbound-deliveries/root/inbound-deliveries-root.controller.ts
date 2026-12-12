@@ -4,10 +4,13 @@ import { CreateInboundDeliveryDto } from '@domain/inbound-deliveries/dto/request
 import { SetInboundDeliveryStatusDto } from '@domain/inbound-deliveries/dto/request/set-inbound-delivery-status.dto';
 import { UpdateInboundDeliveryDto } from '@domain/inbound-deliveries/dto/request/update-inbound-delivery.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { InboundDeliveriesService } from './services/inbound-deliveries-root.service';
 
 @Controller()
@@ -21,8 +24,12 @@ export class InboundDeliveriesRootController {
 
   // Creates a planned inbound delivery of a supplier at the site
   @MessagePattern({ cmd: 'site.inboundDeliveries.create' })
-  create(@Payload() dto: CreateInboundDeliveryDto): Promise<CreateResponseDto<InboundDeliveryDto>> {
+  create(
+    @Payload() dto: CreateInboundDeliveryDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CreateResponseDto<InboundDeliveryDto>> {
     this.logger.log(`site.inboundDeliveries.create — supplier: ${dto.supplierId}`);
+    assertServingPurchasingOrg(headers, dto.purchasingOrganizationId);
     return this.service.create(dto);
   }
 

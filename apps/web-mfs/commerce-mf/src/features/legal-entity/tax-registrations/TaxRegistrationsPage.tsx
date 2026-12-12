@@ -125,7 +125,7 @@ export const TaxRegistrationsPage = () => {
                     confirmLabel: 'Remove',
                     variant: 'destructive',
                   },
-                  onClick: () => deleteMutation.mutate(row.original.id),
+                  onClick: () => deleteMutation.mutateAsync(row.original.id),
                 },
               ]}
             />
@@ -135,7 +135,7 @@ export const TaxRegistrationsPage = () => {
         enableHiding: false,
       },
     ],
-    [deleteMutation.isPending, deleteMutation.mutate],
+    [deleteMutation.isPending, deleteMutation.mutateAsync],
   );
 
   const taxRegistrationsTable = useDataTable({
@@ -173,7 +173,7 @@ export const TaxRegistrationsPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <Button size="sm" onClick={addDialog.open} permission={LE_TAX_REGISTRATIONS.add}>
+            <Button shortcut="n" size="sm" onClick={addDialog.open} permission={LE_TAX_REGISTRATIONS.add}>
               <Plus className="mr-2 size-4" />
               Add Registration
             </Button>

@@ -30,13 +30,13 @@ export class SiteSupplierSelectService {
       case SiteSupplierSelectModeValues.PRICED:
         return this.findPricedForSelect(at, query);
       default:
-        return this.findPlainForSelect(at.siteId, query);
+        return this.findPlainForSelect(at, query);
     }
   }
 
   // Lists the suppliers by the picker's filters
-  private async findPlainForSelect(siteId: string, query: SiteSupplierSelectQueryDto): Promise<SelectQueryResult> {
-    return this.supplierTermsService.findSuppliersForSelect(query, await this.supplierFilters(siteId, query));
+  private async findPlainForSelect(at: PriceAtSite, query: SiteSupplierSelectQueryDto): Promise<SelectQueryResult> {
+    return this.supplierTermsService.findSuppliersForSelect(query, await this.supplierFilters(at, query));
   }
 
   // Lists the suppliers for an item, adding each one's price today at the site only when the picker asks for it
@@ -45,7 +45,7 @@ export class SiteSupplierSelectService {
     query: PricedSiteSupplierSelectQueryDto,
   ): Promise<SelectQueryResult> {
     const result = await this.supplierTermsService.findPricedSuppliersForSelect(query, {
-      ...(await this.supplierFilters(at.siteId, query)),
+      ...(await this.supplierFilters(at, query)),
       pricedItemId: query.pricedItemId,
     });
     if (!requestsAdditional(query, 'itemPrice')) return result;
@@ -55,7 +55,7 @@ export class SiteSupplierSelectService {
   // The filters a site supplier picker lists by; the site's purchasing rules decide which items mark a supplier and
   // whether only those suppliers stay
   private async supplierFilters(
-    siteId: string,
+    { siteId, purchasingOrgId }: PriceAtSite,
     query: SiteSupplierSelectQueryDto | PricedSiteSupplierSelectQueryDto,
   ): Promise<SiteSupplierSelectFilters> {
     const picker = await this.purchasingRulesService.findSupplierPicker(siteId, {
@@ -64,6 +64,7 @@ export class SiteSupplierSelectService {
       onlySupplying: query.onlySupplying,
     });
     return {
+      purchasingOrgId,
       activeOnly: query.activeOnly,
       supplyingInventoryItemIds: picker.itemIds,
       onlySupplying: picker.onlySupplying,

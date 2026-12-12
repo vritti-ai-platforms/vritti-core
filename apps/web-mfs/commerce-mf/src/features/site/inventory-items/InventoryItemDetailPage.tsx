@@ -9,7 +9,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
 import { Ban } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import {
   useInventoryItem,
   useInventoryItemCounts,
@@ -25,16 +25,15 @@ import { LocationsTab } from './tabs/locations/LocationsTab';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PriceHistoryTab } from './tabs/PriceHistoryTab';
 import { PricesTab } from './tabs/PricesTab';
+import { PurchasingDataTab } from './tabs/purchasing-data/PurchasingDataTab';
 import { QuantsTab } from './tabs/QuantsTab';
 import { StockLevelsTab } from './tabs/StockLevelsTab';
-import { SuppliersTab } from './tabs/SuppliersTab';
 import { SourcingRulesTab } from './tabs/sourcing-rules/SourcingRulesTab';
 
 export const InventoryItemDetailPage = () => {
   const { id } = useSlugParams('itemSlug');
   const { data: item } = useInventoryItem(id);
   const { data: counts, isLoading: countsLoading } = useInventoryItemCounts(id);
-  const [activeTab, setActiveTab] = useState('overview');
   const { data: siteItem } = useSiteItem(id);
   const removeFromSite = useRemoveFromSite();
   const unblockMutation = useUnblockSiteItem();
@@ -44,17 +43,17 @@ export const InventoryItemDetailPage = () => {
 
   // Switching purchasing off asks why in a dialog; switching it back on confirms and unblocks
   const handleBlockedChange = useCallback(
-    async (blocked: boolean) => {
+    (blocked: boolean) => {
       if (blocked) {
         blockDialog.open();
         return;
       }
-      const confirmed = await confirm({
+      void confirm({
         title: 'Unblock purchasing?',
         description: `This site can add ${item.name} to purchases and purchase orders again.`,
         confirmLabel: 'Unblock',
+        onConfirm: () => unblockMutation.mutateAsync(id),
       });
-      if (confirmed) unblockMutation.mutate(id);
     },
     [blockDialog, confirm, id, item.name, unblockMutation],
   );
@@ -130,11 +129,12 @@ export const InventoryItemDetailPage = () => {
             content: <LocationsTab inventoryItemId={item.id} />,
           },
           {
-            value: 'suppliers',
-            label: 'Suppliers',
+            value: 'purchasing-data',
+            label: 'Purchasing Data',
+            permission: SITE_INVENTORY_ITEMS.purchasingData.view,
             count: counts?.supplierCount,
             countLoading: countsLoading,
-            content: <SuppliersTab inventoryItemId={item.id} />,
+            content: <PurchasingDataTab inventoryItemId={item.id} />,
           },
           {
             value: 'sourcing-rules',
@@ -173,8 +173,6 @@ export const InventoryItemDetailPage = () => {
             content: <QuantsTab inventoryItemId={item.id} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       <Dialog
@@ -196,7 +194,7 @@ export const InventoryItemDetailPage = () => {
             confirmLabel: 'Remove',
             variant: 'destructive',
           }}
-          onClick={() => removeFromSite.mutate(id)}
+          onClick={() => removeFromSite.mutateAsync(id)}
           isLoading={removeFromSite.isPending}
           disabled={removeFromSite.isPending}
           permission={SITE_INVENTORY_ITEMS.setup.delete}

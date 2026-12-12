@@ -92,7 +92,8 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ binding, cartId, partyId }) 
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate({ offeringVariantId: row.original.offeringVariantId, partyId }),
+                onClick: () =>
+                  removeMutation.mutateAsync({ offeringVariantId: row.original.offeringVariantId, partyId }),
               },
             ]}
           />
@@ -101,7 +102,7 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ binding, cartId, partyId }) 
         enableHiding: false,
       },
     ],
-    [permissions, partyId, removeMutation.mutate],
+    [permissions, partyId, removeMutation.mutateAsync],
   );
 
   const cartItemsTable = useDataTable({
@@ -131,6 +132,7 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ binding, cartId, partyId }) 
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={permissions.add}
               startAdornment={<Plus className="size-4" />}

@@ -3,6 +3,10 @@ import { Trim } from '@vritti/api-sdk/decorators';
 import { IsDateString, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 export class CreateInboundDeliveryDto {
+  @ApiProperty({ description: 'A purchasing organization serving the site the supplier is bought from in' })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @ApiProperty({ description: 'Supplier delivering the goods; it must be enrolled and purchasable at the site' })
   @IsUUID('7')
   supplierId: string;

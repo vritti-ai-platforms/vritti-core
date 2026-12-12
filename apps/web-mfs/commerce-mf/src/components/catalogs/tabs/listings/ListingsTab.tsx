@@ -57,15 +57,15 @@ export const ListingsTab: React.FC<ListingsTabProps> = ({ binding, catalogId }) 
   );
 
   const handleBulkRemove = useCallback(
-    async (ids: string[]) => {
-      const ok = await confirm({
+    (ids: string[]) => {
+      void confirm({
         title: `Remove ${pluralize('listing', ids.length, true)}?`,
         description:
           'They are removed from this catalog with their prices, in one go — the variants themselves are untouched.',
         confirmLabel: 'Remove',
         variant: 'destructive',
+        onConfirm: () => bulkRemoveMutation.mutateAsync({ catalogId, ids }),
       });
-      if (ok) bulkRemoveMutation.mutate({ catalogId, ids });
     },
     [bulkRemoveMutation, catalogId, confirm],
   );
@@ -181,7 +181,7 @@ export const ListingsTab: React.FC<ListingsTabProps> = ({ binding, catalogId }) 
                 confirmLabel: 'Remove',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate({ catalogId, listingId: r.id }),
+              onClick: () => deleteMutation.mutateAsync({ catalogId, listingId: r.id }),
             },
           ];
           return <RowActions actions={actions} />;
@@ -190,7 +190,7 @@ export const ListingsTab: React.FC<ListingsTabProps> = ({ binding, catalogId }) 
         enableHiding: false,
       },
     ],
-    [catalogId, binding, deleteMutation.mutate],
+    [catalogId, binding, deleteMutation.mutateAsync],
   );
 
   const listingsTable = useDataTable({
@@ -252,6 +252,7 @@ export const ListingsTab: React.FC<ListingsTabProps> = ({ binding, catalogId }) 
               </Button>
               <Button
                 size="sm"
+                shortcut="n"
                 startAdornment={<Plus className="size-4" />}
                 onClick={addDialog.open}
                 permission={binding.permissions.listings.add}

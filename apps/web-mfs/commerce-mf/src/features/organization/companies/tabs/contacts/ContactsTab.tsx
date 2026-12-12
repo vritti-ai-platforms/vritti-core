@@ -92,7 +92,7 @@ export const ContactsTab: React.FC<ContactsTabProps> = ({ companyId, onContactsC
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
-                onClick: () => removeMutation.mutate(row.original.id),
+                onClick: () => removeMutation.mutateAsync(row.original.id),
               },
             ]}
           />
@@ -101,7 +101,7 @@ export const ContactsTab: React.FC<ContactsTabProps> = ({ companyId, onContactsC
         enableHiding: false,
       },
     ],
-    [companyId, removeMutation.mutate],
+    [companyId, removeMutation.mutateAsync],
   );
 
   const companyContactsTable = useDataTable({
@@ -123,6 +123,7 @@ export const ContactsTab: React.FC<ContactsTabProps> = ({ companyId, onContactsC
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={ORG_COMPANIES.contacts.add}
               startAdornment={<Plus className="size-4" />}

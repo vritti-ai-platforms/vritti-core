@@ -1,12 +1,14 @@
 import type { AddSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '@commerce/supplier-item-prices/dto/request/update-supplier-item-price.dto';
 import type {
+  PriceTimelineRowResponseDto,
+  PriceTimelineTableResponseDto,
+} from '@commerce/supplier-item-prices/dto/response/price-timeline-response.dto';
+import type {
   SitePriceLineResponseDto,
   SupplierItemPriceHistoryResponseDto,
 } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-history-response.dto';
 import type { SupplierItemPriceResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-response.dto';
-import type { SupplierItemPriceRowResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-row-response.dto';
-import type { SupplierItemPriceTableResponseDto } from '@commerce/supplier-item-prices/dto/response/supplier-item-price-table-response.dto';
 import { withDefaultPeriod } from '@commerce/supplier-item-prices/price-period';
 import { Injectable, Logger } from '@nestjs/common';
 import { ContextStateService } from '@vritti/api-sdk/context-state';
@@ -36,24 +38,26 @@ export class PoSupplierPricesGatewayService {
     return this.nats.send('commerce', 'po.suppliers.prices.create', { supplierItemId, ...dto });
   }
 
-  // Updates a price row
-  updatePrice(priceId: string, dto: UpdateSupplierItemPriceDto): Promise<SuccessResponseDto> {
-    this.logger.log(`po.suppliers.prices.update — id: ${priceId}`);
-    return this.nats.send('commerce', 'po.suppliers.prices.update', { id: priceId, ...dto });
+  // Updates a price row; inForce lets one that has taken effect change beyond its end date
+  updatePrice(priceId: string, dto: UpdateSupplierItemPriceDto, inForce: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.update — id: ${priceId}, inForce: ${inForce}`);
+    return this.nats.send('commerce', 'po.suppliers.prices.update', { id: priceId, ...dto, inForce });
   }
 
-  // A supplier item's prices in the purchasing organization, each named by the site it is for
-  async findPricesTable(supplierId: string, userId: string, orgId: string): Promise<SupplierItemPriceTableResponseDto> {
+  // The supplier's price lines at the table's site in the purchasing organization, each with the price it pays there over
+  // time, with server-stored table state
+  async findPricesTable(supplierId: string, userId: string): Promise<PriceTimelineTableResponseDto> {
     this.logger.log(`po.suppliers.prices.table — supplierId: ${supplierId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-po-supplier-${supplierId}-prices`,
     );
-    const { result, count } = await this.nats.send<{
-      result: Omit<SupplierItemPriceRowResponseDto, 'siteName' | 'siteCode'>[];
-      count: number;
-    }>('commerce', 'po.suppliers.prices.table', { supplierId, ...state });
-    return { result: await this.ownerNames.withOptionalSiteNames(orgId, result), count, state, activeViewId };
+    const { result, count } = await this.nats.send<{ result: PriceTimelineRowResponseDto[]; count: number }>(
+      'commerce',
+      'po.suppliers.prices.table',
+      { supplierId, ...state },
+    );
+    return { result, count, state, activeViewId };
   }
 
   // A supplier item's price history in one currency in the purchasing organization, a line per charted site by name
@@ -75,9 +79,9 @@ export class PoSupplierPricesGatewayService {
     return { ...history, lines: _.sortBy(lines, (line) => line.siteName) };
   }
 
-  // Deletes a future price row
-  deletePrice(priceId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`po.suppliers.prices.delete — id: ${priceId}`);
-    return this.nats.send('commerce', 'po.suppliers.prices.delete', { id: priceId });
+  // Deletes a price row; inForce lets one that has taken effect go
+  deletePrice(priceId: string, inForce: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.prices.delete — id: ${priceId}, inForce: ${inForce}`);
+    return this.nats.send('commerce', 'po.suppliers.prices.delete', { id: priceId, inForce });
   }
 }

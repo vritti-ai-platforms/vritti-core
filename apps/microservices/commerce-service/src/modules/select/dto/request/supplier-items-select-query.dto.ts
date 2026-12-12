@@ -19,6 +19,11 @@ export class PricedSupplierItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   purchaseOrderId?: string;
 
+  // The purchasing org the items are priced in before an order exists; an order prices in its own
+  @IsOptional()
+  @IsUUID('7')
+  purchasingOrganizationId?: string;
+
   @IsOptional()
   @IsUUID('7')
   excludeOnGoodsReceiptId?: string;

@@ -4,10 +4,9 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
-import { isoTodayDate } from '@vritti/quantum-ui/timezone';
+import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { CreatedGoodsReceipt } from '@/schemas/goods-receipts';
 import {
@@ -32,16 +31,17 @@ export const CreateGoodsReceiptDialog: React.FC<CreateGoodsReceiptDialogProps> =
   onSuccess,
   onCancel,
 }) => {
-  const [siteId, setSiteId] = useState<string>();
-  const today = isoTodayDate(useWorkspaceTimeZone(siteId));
+  const today = isoTodayDate(useWorkspaceTimeZone());
   const form = useForm<CreateGoodsReceiptFromDeliveryFormData>({
     resolver: zodResolver(createGoodsReceiptFromDeliverySchema),
     defaultValues: { inboundDeliveryId, receivedDate: today, notes: '' },
   });
 
-  useEffect(() => {
-    if (!form.getFieldState('receivedDate').isDirty) form.resetField('receivedDate', { defaultValue: today });
-  }, [today, form]);
+  // Today is the delivery's site's day: the received date follows it until edited
+  const followSiteToday = (siteId: string | undefined) => {
+    if (form.getFieldState('receivedDate').isDirty) return;
+    form.resetField('receivedDate', { defaultValue: isoTodayDate(workspaceTimeZone(siteId)) });
+  };
   const mutation = useCreateFromDelivery({ onSuccess: (response) => onSuccess(response.data) });
 
   return (
@@ -53,7 +53,7 @@ export const CreateGoodsReceiptDialog: React.FC<CreateGoodsReceiptDialogProps> =
     >
       <ReceivableInboundDeliverySelector
         name="inboundDeliveryId"
-        onOptionSelect={(option) => setSiteId(option?.additionals.siteId)}
+        onOptionSelect={(option) => followSiteToday(option?.additionals.siteId)}
         description="Announced deliveries that are still open, have no draft receipt and carry lines of confirmed orders"
       />
       <DatePicker name="receivedDate" label="Received Date" />

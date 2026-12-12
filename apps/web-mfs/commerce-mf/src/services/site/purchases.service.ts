@@ -18,12 +18,16 @@ import type {
 
 const BASE = 'commerce-api/site/purchases';
 
-// Fetches the supplier's released allocations at the site a direct receipt may still receive
+// Fetches the supplier's released allocations at the site, on purchases of the purchasing org, a direct receipt may still
+// receive
 export function getDirectReceiptOpenLines({
   supplierId,
+  purchasingOrganizationId,
 }: DirectReceiptOpenLinesParams): Promise<DirectReceiptOpenLine[]> {
   return axios
-    .get<DirectReceiptOpenLine[]>(`${BASE}/direct-receipts/open-lines`, { params: { supplierId } })
+    .get<DirectReceiptOpenLine[]>(`${BASE}/direct-receipts/open-lines`, {
+      params: { supplierId, purchasingOrganizationId },
+    })
     .then((r) => r.data);
 }
 

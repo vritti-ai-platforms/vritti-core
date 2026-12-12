@@ -6,7 +6,7 @@ import { useConfirm, useDialog, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { CheckCircle, ClipboardMinus, Pencil } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useDeleteStockAdjustment,
@@ -86,34 +86,31 @@ export const StockAdjustmentDetailPage = () => {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const editAdjustmentDialog = useDialog();
-  const [activeTab, setActiveTab] = useState('overview');
 
   const { data: adjustment } = useStockAdjustment(id);
   const { data: counts, isLoading: countsLoading } = useStockAdjustmentCounts(id);
   const deleteMutation = useDeleteStockAdjustment();
   const publishMutation = usePublishStockAdjustment();
 
-  const handlePublish = useCallback(async () => {
+  const handlePublish = useCallback(() => {
     if (!id) return;
-    const confirmed = await confirm({
+    void confirm({
       title: 'Publish this adjustment?',
       description: 'Publishing will atomically create/adjust quants and write ledger entries.',
       confirmLabel: 'Publish',
+      onConfirm: () => publishMutation.mutateAsync(id),
     });
-    if (confirmed) publishMutation.mutate(id);
   }, [id, confirm, publishMutation]);
 
-  const handleDelete = useCallback(async () => {
+  const handleDelete = useCallback(() => {
     if (!id) return;
-    const confirmed = await confirm({
+    void confirm({
       title: 'Delete this draft?',
       description: 'This draft adjustment and all its lots, lines and serials will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync(id, { onSuccess: () => navigate('..') }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(id, { onSuccess: () => navigate('..') });
-    }
   }, [id, confirm, deleteMutation, navigate]);
 
   const isDraft = adjustment.status === StockAdjustmentStatusValues.DRAFT;
@@ -167,8 +164,6 @@ export const StockAdjustmentDetailPage = () => {
             content: <BreakdownTab adjustment={adjustment} isDraft={isDraft} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       {isDraft && (

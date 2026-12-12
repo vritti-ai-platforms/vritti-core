@@ -57,6 +57,13 @@ export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   mode: typeof SupplierSelectModeValues.PLAIN;
 
   @ApiPropertyOptional({
+    description: 'The purchasing organization whose terms (currencies, payment term) the options carry',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  purchasingOrganizationId?: string;
+
+  @ApiPropertyOptional({
     description:
       "Only suppliers with an active enrollment at this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for); required with supplyingInventoryItemIds or forPurchaseId",
   })
@@ -72,6 +79,10 @@ export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 }
 
 export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+  @ApiProperty({ description: "The purchasing organization the suppliers' prices are read in" })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @ApiProperty({ enum: [SupplierSelectModeValues.PRICED] })
   @Equals(SupplierSelectModeValues.PRICED)
   mode: typeof SupplierSelectModeValues.PRICED;

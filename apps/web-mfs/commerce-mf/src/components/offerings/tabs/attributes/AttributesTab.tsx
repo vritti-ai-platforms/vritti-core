@@ -53,14 +53,14 @@ export const AttributesTab: React.FC<AttributesTabProps> = ({
   const deleteMutation = useDelete();
 
   const handleDelete = useCallback(
-    async (attribute: OfferingAttributeData) => {
-      const confirmed = await confirm({
+    (attribute: OfferingAttributeData) => {
+      void confirm({
         title: `Delete "${attribute.name}"?`,
         description: 'The attribute and its values will be deleted from this offering.',
         confirmLabel: 'Delete',
         variant: 'destructive',
+        onConfirm: () => deleteMutation.mutateAsync(attribute.id),
       });
-      if (confirmed) deleteMutation.mutate(attribute.id);
     },
     [confirm, deleteMutation],
   );

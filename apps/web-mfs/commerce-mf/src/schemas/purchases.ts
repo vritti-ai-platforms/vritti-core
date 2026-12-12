@@ -903,6 +903,7 @@ export interface ClosePurchasePayload {
 
 export interface CreatePurchaseSupplierBillingPayload {
   siteId?: string;
+  purchasingOrganizationId: string;
   supplierId: string;
   documentNumber: string;
   documentDate: string;
@@ -1145,6 +1146,7 @@ export type PurchaseCloseReasonFormData = z.infer<typeof purchaseCloseReasonSche
 export function buildPurchaseSupplierBillingSchema({ leCurrencyCode }: { leCurrencyCode: CurrencyCode }) {
   return z
     .object({
+      purchasingOrganizationId: z.uuid('Purchasing org is required'),
       supplierId: z.uuid('Supplier is required'),
       documentNumber: z
         .string({ error: 'Invoice number is required' })

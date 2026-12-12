@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -12,7 +12,6 @@ export function usePurchaseItemAllocationsTable(id: string, itemId: string) {
   return useQuery<PurchaseItemAllocationsTableResponse, AxiosError>({
     queryKey: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY(id, itemId),
     queryFn: () => getPurchaseItemAllocationsTable(id, itemId),
-    placeholderData: keepPreviousData,
     enabled: available,
   });
 }

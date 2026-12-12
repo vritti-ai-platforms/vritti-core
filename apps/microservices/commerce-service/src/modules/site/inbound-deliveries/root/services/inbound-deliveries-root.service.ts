@@ -19,9 +19,11 @@ export class InboundDeliveriesService {
     private readonly purchasesRepository: PurchasesDomainRepository,
   ) {}
 
-  // Creates a planned delivery of a supplier the site still buys from
+  // Creates a planned delivery of a supplier the site still buys from in the purchasing org named
   async create(dto: CreateInboundDeliveryDto): Promise<CreateResponseDto<InboundDeliveryDto>> {
-    await this.supplierTermsService.assertPurchasable(dto.supplierId);
+    await this.supplierTermsService.assertPurchasable(dto.supplierId, undefined, {
+      purchasingOrganizationId: dto.purchasingOrganizationId,
+    });
     this.logger.log(`inboundDeliveries.create — supplier: ${dto.supplierId}`);
     return this.deliveriesService.create(dto);
   }

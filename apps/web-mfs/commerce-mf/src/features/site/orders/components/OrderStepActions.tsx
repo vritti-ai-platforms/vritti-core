@@ -74,26 +74,27 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
     })
     .sort((a, b) => TONE_ORDER.indexOf(a.config.tone) - TONE_ORDER.indexOf(b.config.tone));
 
-  const run = async (action: OrderAction, config: OrderActionConfig, label: string) => {
+  const run = (action: OrderAction, config: OrderActionConfig, label: string) => {
     // A shipped order names where it waits for its courier, and picks left unverified do not go out, so staff say
     // what becomes of each before packing ends; an order with packages also checks every package is sealed
     if (action === stockAction && (packaged || unverified.length > 0 || order.shipmentStatus !== null)) {
       packingDialog.open();
       return;
     }
-    const confirmed = await confirm({
+    // A shipped order moves through its delivery; an order nobody ships through its own status
+    const advance = () => {
+      if (config.shipmentStatus && (order.shipmentStatus !== null || !config.status)) {
+        return deliveryMutation.mutateAsync({ id: order.id, shipmentStatus: config.shipmentStatus });
+      }
+      return config.status ? statusMutation.mutateAsync({ id: order.id, status: config.status }) : Promise.resolve();
+    };
+    void confirm({
       title: `${label}?`,
       description: describe(action, config),
       confirmLabel: label,
       variant: config.tone === 'destructive' ? 'destructive' : undefined,
+      onConfirm: advance,
     });
-    if (!confirmed) return;
-    // A shipped order moves through its delivery; an order nobody ships through its own status
-    if (config.shipmentStatus && (order.shipmentStatus !== null || !config.status)) {
-      deliveryMutation.mutate({ id: order.id, shipmentStatus: config.shipmentStatus });
-    } else if (config.status) {
-      statusMutation.mutate({ id: order.id, status: config.status });
-    }
   };
 
   // An order nobody ships is handed to the customer as its packing ends, so that is what the button says

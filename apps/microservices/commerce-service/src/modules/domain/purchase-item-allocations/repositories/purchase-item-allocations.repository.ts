@@ -84,6 +84,7 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
 export type OrderingAllocationFilter = {
   supplierId?: string;
   siteId?: string;
+  purchasingOrganizationId?: string;
   purchaseId?: string;
   allocationIds?: string[];
   released?: boolean;
@@ -234,6 +235,9 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       where: and(
         filter.supplierId ? eq(purchaseItemAllocations.supplierId, filter.supplierId) : undefined,
         filter.siteId ? eq(purchaseItems.siteId, filter.siteId) : undefined,
+        filter.purchasingOrganizationId
+          ? eq(purchases.purchasingOrganizationId, filter.purchasingOrganizationId)
+          : undefined,
         filter.purchaseId ? eq(purchases.id, filter.purchaseId) : undefined,
         filter.allocationIds ? inArray(purchaseItemAllocations.id, filter.allocationIds) : undefined,
         filter.released === undefined

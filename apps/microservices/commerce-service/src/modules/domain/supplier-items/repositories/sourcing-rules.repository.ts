@@ -1,58 +1,27 @@
 import { Injectable } from '@nestjs/common';
+import type { TimelineDays } from '@vritti/api-sdk/conditions';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  getColumns,
-  inArray,
-  notExists,
-  notInArray,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
-import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
+import { and, asc, eq, gte, inArray, isNull, lte, not, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import {
   type InventoryItemSourcingRule,
-  inventoryItemSites,
   inventoryItemSourcingRules,
-  inventoryItems,
   type NewInventoryItemSourcingRule,
+  orderableAtRequestSite,
   parties,
-  readPurchasingOrgIds,
-  siteRequiresSourcingRules,
+  SourcingRuleValues,
   supplierItems,
-  supplierPoEnrollments,
   suppliers,
-  uom,
 } from '@/db/schema';
-
-export type SupplierSourcingRuleTableRow = InventoryItemSourcingRule & {
-  inventoryItemName: string;
-  sourcingRulesRequired: boolean | null;
-  siteSourcingRulesRequired: boolean;
-};
-
-export type ItemSourcingRuleTableRow = InventoryItemSourcingRule & {
-  supplierName: string;
-  supplierCode: string;
-  unitSymbols: string[];
-};
 
 export type SourcingRuleEntryRow = Pick<
   InventoryItemSourcingRule,
-  'inventoryItemId' | 'isBlocked' | 'validFrom' | 'validTo'
+  'inventoryItemId' | 'rule' | 'validFrom' | 'validTo'
 >;
 
-export type PreferredSourcingRow = Pick<
+export type AllowedSourcingRow = Pick<
   InventoryItemSourcingRule,
-  'inventoryItemId' | 'supplierId' | 'validFrom' | 'validTo'
+  'inventoryItemId' | 'supplierId' | 'sortKey' | 'validFrom' | 'validTo'
 > & { supplierItemId: string; uomId: string };
-
-export type PreferredOfOtherRow = { id: string; supplierName: string };
-
-type TableOptions = { where?: SQL; orderBy?: SQL[]; limit: number; offset: number };
 
 // Matches the supplier items a joined sourcing rule covers: its supplier's, of its item, in every unit
 export function supplierItemsOfRule(): SQL {
@@ -72,154 +41,59 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
   async insertRules(
     rows: Pick<
       NewInventoryItemSourcingRule,
-      'inventoryItemId' | 'supplierId' | 'isPreferred' | 'isBlocked' | 'validFrom' | 'validTo'
+      'inventoryItemId' | 'supplierId' | 'rule' | 'sortKey' | 'validFrom' | 'validTo'
     >[],
   ): Promise<void> {
     if (rows.length === 0) return;
     await this.db.insert(inventoryItemSourcingRules).values(rows);
   }
 
-  // Updates the given sourcing rules
-  async updateRules(ids: string[], data: Partial<NewInventoryItemSourcingRule>): Promise<void> {
-    if (ids.length === 0) return;
-    await this.db.update(inventoryItemSourcingRules).set(data).where(inArray(inventoryItemSourcingRules.id, ids));
+  // Sets one sourcing rule's rule, key and period
+  async updateRule(
+    id: string,
+    data: Pick<NewInventoryItemSourcingRule, 'rule' | 'sortKey' | 'validFrom' | 'validTo'>,
+  ): Promise<void> {
+    await this.db.update(inventoryItemSourcingRules).set(data).where(eq(inventoryItemSourcingRules.id, id));
   }
 
-  // Clears the preferred flag of the item's rules at the site, but for the given rules
-  async clearPreferred(inventoryItemId: string, siteId: string, exceptIds: string[]): Promise<void> {
-    await this.db
-      .update(inventoryItemSourcingRules)
-      .set({ isPreferred: false })
-      .where(
-        and(
-          eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
-          eq(inventoryItemSourcingRules.siteId, siteId),
-          eq(inventoryItemSourcingRules.isPreferred, true),
-          exceptIds.length ? notInArray(inventoryItemSourcingRules.id, exceptIds) : undefined,
-        ),
-      );
-  }
-
-  // Returns one page of a supplier's sourcing rules across the sites the request reads, naming each item and whether its
-  // site requires sourcing rules for it
-  findForSupplierTable(
-    supplierId: string,
-    options: TableOptions,
-  ): Promise<{ result: SupplierSourcingRuleTableRow[]; count: number }> {
-    const ofSupplier = eq(inventoryItemSourcingRules.supplierId, supplierId);
-    return this.findAllAndCount<SupplierSourcingRuleTableRow>({
-      select: {
-        ...getColumns(inventoryItemSourcingRules),
-        inventoryItemName: inventoryItems.name,
-        sourcingRulesRequired: inventoryItemSites.sourcingRulesRequired,
-        siteSourcingRulesRequired: sql<boolean>`${siteRequiresSourcingRules(inventoryItemSourcingRules.siteId)}`,
-      },
-      joins: [
-        {
-          table: inventoryItems,
-          on: eq(inventoryItems.id, inventoryItemSourcingRules.inventoryItemId),
-          type: 'inner',
-        },
-        {
-          table: inventoryItemSites,
-          on: and(
-            eq(inventoryItemSites.inventoryItemId, inventoryItemSourcingRules.inventoryItemId),
-            eq(inventoryItemSites.siteId, inventoryItemSourcingRules.siteId),
-          ),
-          type: 'left',
-        },
-      ],
-      where: options.where ? and(ofSupplier, options.where) : ofSupplier,
-      orderBy: options.orderBy?.length ? options.orderBy : [asc(inventoryItems.name)],
-      limit: options.limit,
-      offset: options.offset,
-    });
-  }
-
-  // Returns one page of an item's sourcing rules at a site, naming each supplier and the units it sells the item in
-  findForItemTable(
+  // Returns every sourcing rule of the item at the site — the whole timeline its changes work on — locking them for
+  // the transaction when asked, so two changes to one item's rules at a site take turns
+  findOfItemAtSite(
     inventoryItemId: string,
     siteId: string,
-    options: TableOptions,
-  ): Promise<{ result: ItemSourcingRuleTableRow[]; count: number }> {
-    const ofItemAtSite = and(
-      eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
-      eq(inventoryItemSourcingRules.siteId, siteId),
-    ) as SQL;
-    const unitSymbols = new QueryBuilder()
-      .select({ symbols: sql`coalesce(array_agg(${uom.symbol} order by ${supplierItems.createdAt}), '{}')` })
-      .from(supplierItems)
-      .innerJoin(uom, eq(uom.id, supplierItems.uomId))
-      .where(supplierItemsOfRule());
-    return this.findAllAndCount<ItemSourcingRuleTableRow>({
-      select: {
-        ...getColumns(inventoryItemSourcingRules),
-        supplierName: parties.displayName,
-        supplierCode: suppliers.code,
-        unitSymbols: sql<string[]>`(${unitSymbols})`,
-      },
-      joins: [
-        { table: suppliers, on: eq(suppliers.id, inventoryItemSourcingRules.supplierId), type: 'inner' },
-        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-      ],
-      where: options.where ? and(ofItemAtSite, options.where) : ofItemAtSite,
-      orderBy: options.orderBy?.length
-        ? options.orderBy
-        : [desc(inventoryItemSourcingRules.isPreferred), asc(parties.displayName)],
-      limit: options.limit,
-      offset: options.offset,
-    });
-  }
-
-  // Returns the given rules that are the item's at the site
-  findOfItemAtSite(inventoryItemId: string, siteId: string, ids: string[]): Promise<InventoryItemSourcingRule[]> {
-    return this.db
-      .select()
-      .from(inventoryItemSourcingRules)
-      .where(
-        and(
-          inArray(inventoryItemSourcingRules.id, ids),
-          eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
-          eq(inventoryItemSourcingRules.siteId, siteId),
-        ),
-      );
-  }
-
-  // Returns the item's rules at the site for the given suppliers
-  findOfSuppliers(
-    inventoryItemId: string,
-    siteId: string,
-    supplierIds: string[],
+    options: { lock?: boolean } = {},
   ): Promise<InventoryItemSourcingRule[]> {
-    return this.db
+    const query = this.db
       .select()
       .from(inventoryItemSourcingRules)
       .where(
         and(
           eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
           eq(inventoryItemSourcingRules.siteId, siteId),
-          inArray(inventoryItemSourcingRules.supplierId, supplierIds),
         ),
       );
+    return options.lock ? query.for('update') : query;
   }
 
-  // Returns the item's preferred rule at the site of a supplier other than the given ones, naming its supplier
-  findPreferredOfOthers(
-    inventoryItemId: string,
+  // Returns the sourcing rules of the items at the site that a timeline shows — those overlapping its window and those
+  // in force on its as-of day — for every supplier, since a supplier's place is read among all of an item's rules
+  findOfItemsAtSite(
+    inventoryItemIds: string[],
     siteId: string,
-    exceptSupplierIds: string[],
-  ): Promise<PreferredOfOtherRow[]> {
+    shown: TimelineDays,
+  ): Promise<InventoryItemSourcingRule[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    const { validFrom, validTo } = inventoryItemSourcingRules;
+    const overlaps = (from: string, to: string) =>
+      and(or(isNull(validFrom), lte(validFrom, to)), or(isNull(validTo), gte(validTo, from)));
     return this.db
-      .select({ id: inventoryItemSourcingRules.id, supplierName: parties.displayName })
+      .select()
       .from(inventoryItemSourcingRules)
-      .innerJoin(suppliers, eq(suppliers.id, inventoryItemSourcingRules.supplierId))
-      .innerJoin(parties, eq(parties.id, suppliers.partyId))
       .where(
         and(
-          eq(inventoryItemSourcingRules.inventoryItemId, inventoryItemId),
+          inArray(inventoryItemSourcingRules.inventoryItemId, inventoryItemIds),
           eq(inventoryItemSourcingRules.siteId, siteId),
-          eq(inventoryItemSourcingRules.isPreferred, true),
-          notInArray(inventoryItemSourcingRules.supplierId, exceptSupplierIds),
+          or(shown.window ? overlaps(shown.window.from, shown.window.to) : undefined, overlaps(shown.asOf, shown.asOf)),
         ),
       );
   }
@@ -233,25 +107,13 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
     return rows.map((row) => row.supplierId);
   }
 
-  // Names the given suppliers that no purchasing org serving the request's site can buy from: none of those holds an
-  // active, unblocked enrollment of the supplier
+  // Names the given suppliers that no purchasing org serving the request's site can buy from
   findNotOrderableAtSite(supplierIds: string[]): Promise<{ supplierName: string }[]> {
-    const orderable = this.db
-      .select({ one: sql`1` })
-      .from(supplierPoEnrollments)
-      .where(
-        and(
-          eq(supplierPoEnrollments.supplierId, suppliers.id),
-          sql`${supplierPoEnrollments.purchasingOrganizationId} = any(${readPurchasingOrgIds()})`,
-          eq(supplierPoEnrollments.isActive, true),
-          eq(supplierPoEnrollments.purchasingBlocked, false),
-        ),
-      );
     return this.db
       .select({ supplierName: parties.displayName })
       .from(suppliers)
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
-      .where(and(inArray(suppliers.id, supplierIds), notExists(orderable)))
+      .where(and(inArray(suppliers.id, supplierIds), not(orderableAtRequestSite(suppliers.id))))
       .orderBy(asc(parties.displayName));
   }
 
@@ -260,7 +122,7 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
     return this.db
       .select({
         inventoryItemId: inventoryItemSourcingRules.inventoryItemId,
-        isBlocked: inventoryItemSourcingRules.isBlocked,
+        rule: inventoryItemSourcingRules.rule,
         validFrom: inventoryItemSourcingRules.validFrom,
         validTo: inventoryItemSourcingRules.validTo,
       })
@@ -274,13 +136,14 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
       );
   }
 
-  // Returns the preferred rules for the items at a site, each with its supplier's oldest supplier item for the item —
-  // the unit an order through it defaults to
-  findPreferredAtSite(siteId: string, inventoryItemIds: string[]): Promise<PreferredSourcingRow[]> {
+  // Returns the allowed rules for the items at a site with their order keys, each with its supplier's oldest supplier
+  // item for the item — the unit an order through it defaults to; the caller picks the first in force on a day
+  findAllowedAtSite(siteId: string, inventoryItemIds: string[]): Promise<AllowedSourcingRow[]> {
     return this.db
       .selectDistinctOn([inventoryItemSourcingRules.id], {
         inventoryItemId: inventoryItemSourcingRules.inventoryItemId,
         supplierId: inventoryItemSourcingRules.supplierId,
+        sortKey: inventoryItemSourcingRules.sortKey,
         supplierItemId: supplierItems.id,
         uomId: supplierItems.uomId,
         validFrom: inventoryItemSourcingRules.validFrom,
@@ -292,7 +155,7 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
         and(
           eq(inventoryItemSourcingRules.siteId, siteId),
           inArray(inventoryItemSourcingRules.inventoryItemId, inventoryItemIds),
-          eq(inventoryItemSourcingRules.isPreferred, true),
+          eq(inventoryItemSourcingRules.rule, SourcingRuleValues.ALLOWED),
         ),
       )
       .orderBy(inventoryItemSourcingRules.id, asc(supplierItems.createdAt));

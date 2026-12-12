@@ -54,14 +54,14 @@ export const DimensionsTab: React.FC<DimensionsTabProps> = ({
   const deleteMutation = useDelete();
 
   const handleDelete = useCallback(
-    async (dimension: OfferingDimensionData) => {
-      const confirmed = await confirm({
+    (dimension: OfferingDimensionData) => {
+      void confirm({
         title: `Delete "${dimension.name}"?`,
         description: 'The dimension and its values will be deleted from this offering.',
         confirmLabel: 'Delete',
         variant: 'destructive',
+        onConfirm: () => deleteMutation.mutateAsync(dimension.id),
       });
-      if (confirmed) deleteMutation.mutate(dimension.id);
     },
     [confirm, deleteMutation],
   );

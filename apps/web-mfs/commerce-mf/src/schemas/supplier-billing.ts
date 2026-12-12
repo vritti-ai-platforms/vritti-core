@@ -125,6 +125,7 @@ export function buildCreateSupplierBillingSchema({
 }) {
   return z
     .object({
+      purchasingOrganizationId: z.uuid('Purchasing org is required'),
       supplierId: z.uuid('Supplier is required'),
       siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
       currencyCode: currencyCodeField,
@@ -351,6 +352,7 @@ export type SupplierBillingTableResponse = TableResponse<SupplierBilling>;
 export type SupplierBillingRef = Pick<SupplierBilling, 'id' | 'supplierId' | 'siteId'>;
 
 export interface CreateSupplierBillingPayload {
+  purchasingOrganizationId: string;
   supplierId: string;
   siteId?: string;
   documentNumber: string;

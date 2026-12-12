@@ -308,7 +308,9 @@ export class PurchasesReceiveWithInvoicesService {
     site: ReceiveWithInvoiceSite,
   ): Promise<ReceiveWithInvoicePlan> {
     const terms = this.supplierTermsService.requireActiveSnapshot(
-      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId),
+      await this.supplierTermsService.findPurchasingSnapshot(dto.supplierId, site.siteId, {
+        purchasingOrganizationId: dto.purchasingOrganizationId,
+      }),
     );
     const exchangeRate = this.purchaseOrdersService.resolveExchangeRateOrThrow(
       dto.currencyCode,
@@ -556,6 +558,7 @@ export class PurchasesReceiveWithInvoicesService {
   private invoiceHeaderOf(dto: ReceiveWithInvoiceDto): CreateSupplierBillingDto {
     return {
       supplierId: dto.supplierId,
+      purchasingOrganizationId: dto.purchasingOrganizationId,
       documentNumber: dto.documentNumber,
       documentDate: dto.documentDate,
       taxDate: dto.taxDate,

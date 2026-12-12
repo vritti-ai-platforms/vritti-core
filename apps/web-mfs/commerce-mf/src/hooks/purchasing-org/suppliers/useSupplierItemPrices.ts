@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, skipToken, useQuery } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
@@ -6,9 +6,9 @@ import type { AxiosError } from 'axios';
 import { Tables } from '@/hooks/shared/invalidation';
 import type {
   AddSupplierItemPricePayload,
+  PriceTimelineTableResponse,
   SupplierItemPriceHistory,
   SupplierItemPriceRow,
-  SupplierPricesTableResponse,
   UpdateSupplierItemPriceVars,
 } from '@/schemas/suppliers';
 import {
@@ -25,10 +25,9 @@ import { PO_SUPPLIER_ITEM_PRICE_HISTORY_KEY, PO_SUPPLIER_PRICES_TABLE_KEY } from
 // on the prices view permission
 export function useSupplierPricesTable(supplierId: string) {
   const { available } = usePermission(PO_SUPPLIERS.prices.view);
-  return useQuery<SupplierPricesTableResponse, AxiosError>({
+  return useQuery<PriceTimelineTableResponse, AxiosError>({
     queryKey: PO_SUPPLIER_PRICES_TABLE_KEY(supplierId),
     queryFn: () => getSupplierPricesTable(supplierId),
-    placeholderData: keepPreviousData,
     enabled: !!supplierId && available,
   });
 }
@@ -40,7 +39,6 @@ export function useSupplierItemPriceHistoryQuery(supplierId: string, itemId: str
   return queryOptions<SupplierItemPriceHistory, AxiosError>({
     queryKey: PO_SUPPLIER_ITEM_PRICE_HISTORY_KEY(supplierId, itemId),
     queryFn: itemId ? () => getSupplierItemPriceHistory(supplierId, itemId) : skipToken,
-    placeholderData: keepPreviousData,
     enabled: !!supplierId && !!itemId && available,
   });
 }

@@ -112,7 +112,9 @@ export const TaxGroupDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(taxGroup.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })}
+        onClick={() =>
+          deleteMutation.mutateAsync(taxGroup.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
+        }
         isLoading={deleteMutation.isPending}
         disabled={!taxGroup.canDelete || deleteMutation.isPending}
         warning={inUseTip}

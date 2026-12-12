@@ -18,14 +18,19 @@ export class PoPurchaseOrdersService {
     private readonly service: PurchaseOrdersService,
   ) {}
 
-  // Creates a draft PO at one of the purchasing organization's sites, against that site's legal entity currency
-  create(dto: PoCreatePurchaseOrderDto, sites: NatsSiteContext[]): Promise<CreateResponseDto<PurchaseOrderDto>> {
+  // Creates a draft PO in the purchasing organization at one of its sites, against that site's legal entity currency
+  create(
+    dto: PoCreatePurchaseOrderDto,
+    sites: NatsSiteContext[],
+    purchasingOrganizationId: string,
+  ): Promise<CreateResponseDto<PurchaseOrderDto>> {
     const { siteId, ...order } = dto;
     const site = PoPurchaseOrdersService.siteOf(siteId, sites);
     return this.service.create(order, {
       siteId,
       legalEntityId: site.legalEntityId,
       leCurrencyCode: site.currencyCode,
+      purchasingOrganizationId,
     });
   }
 

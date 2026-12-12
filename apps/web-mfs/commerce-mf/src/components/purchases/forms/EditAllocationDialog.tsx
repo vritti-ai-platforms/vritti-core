@@ -9,10 +9,10 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
-import { type ItemUnits, NO_ITEM_UNITS } from '@/components/inventory-items/useItemUnits';
+import { useItemUnits } from '@/components/inventory-items/useItemUnits';
 import {
   buildUpdatePurchaseAllocationSchema,
   type PurchaseAllocation,
@@ -58,8 +58,8 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
     () => (item.sourcingRulesRequired ? [...allocation.soldUomIds, allocation.uomId] : undefined),
     [item.sourcingRulesRequired, allocation.soldUomIds, allocation.uomId],
   );
-  // The item's units as the quantity field loads them
-  const [units, setUnits] = useState<ItemUnits>(NO_ITEM_UNITS);
+  // The item's units it may be bought in, which the form's rules and caps work with
+  const units = useItemUnits(item.inventoryItemId, uomIds);
   const form = useForm<UpdatePurchaseAllocationFormData>({
     resolver: zodResolver(
       buildUpdatePurchaseAllocationSchema(
@@ -178,7 +178,6 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           inventoryItemId={item.inventoryItemId}
           uomIds={uomIds}
           caps={caps}
-          onUnitsChange={setUnits}
           onUnitChange={handleUnitChange}
         />
         <CurrencyField

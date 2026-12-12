@@ -103,6 +103,7 @@ export const CompaniesPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={ORG_COMPANIES.add}
               startAdornment={<Plus className="size-4" />}

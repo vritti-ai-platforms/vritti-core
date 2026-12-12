@@ -6,11 +6,11 @@ export {
   INVENTORY_ITEM_LOTS_KEY,
   INVENTORY_ITEM_PRICE_HISTORY_KEY,
   INVENTORY_ITEM_PRICES_TABLE_KEY,
+  INVENTORY_ITEM_PURCHASING_DATA_KEY,
   INVENTORY_ITEM_QUANTS_KEY,
   INVENTORY_ITEM_SETUP_KEY,
   INVENTORY_ITEM_SOURCING_RULES_KEY,
   INVENTORY_ITEM_STOCKS_KEY,
-  INVENTORY_ITEM_SUPPLIERS_TABLE_KEY,
   INVENTORY_ITEMS_STOCK_TABLE_KEY,
 } from './keys';
 export {
@@ -32,14 +32,18 @@ export {
 } from './useInventoryItemPrices';
 export {
   useAddSourcingRules,
-  useDeleteSourcingRules,
+  useDeleteSourcingRule,
+  useMoveSourcingRule,
+  useSourcingRuleMoveDefaults,
+  useSourcingRuleMovePreview,
   useSourcingRulesAddPreview,
   useSourcingRulesTable,
-  useUpdateSourcingRules,
+  useSourcingRuleUpdatePreview,
+  useUpdateSourcingRule,
 } from './useInventoryItemSourcingRules';
 export { useInventoryItemStocks } from './useInventoryItemStocks';
-export { useInventoryItemSuppliersTable } from './useInventoryItemSuppliers';
 export { useInventoryItemsStockTable } from './useInventoryItemsStockTable';
+export { useDeletePurchasingData, usePurchasingDataTable, useSetPurchasingData } from './usePurchasingData';
 export {
   useAddToSite,
   useBlockSiteItem,

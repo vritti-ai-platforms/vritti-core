@@ -140,18 +140,17 @@ const LocationDetailContent: React.FC<LocationDetailContentProps> = ({ location,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: LOCATION_CHILDREN_TABLE_KEY(location.id) }),
   });
 
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete "${location.name}"?`,
       description: 'This storage location will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () =>
+        deleteMutation.mutateAsync(location.id, {
+          onSuccess: () => onSelectLocation(location.parentId),
+        }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(location.id, {
-        onSuccess: () => onSelectLocation(location.parentId),
-      });
-    }
   };
 
   return (
@@ -242,6 +241,7 @@ const LocationDetailContent: React.FC<LocationDetailContentProps> = ({ location,
             toolbarActions={{
               actions: (
                 <Button
+                  shortcut="n"
                   size="sm"
                   startAdornment={<Plus className="size-4" />}
                   onClick={addChildDialog.open}

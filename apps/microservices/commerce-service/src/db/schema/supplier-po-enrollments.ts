@@ -1,4 +1,4 @@
-import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, exists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
@@ -7,12 +7,14 @@ import {
   decimal,
   foreignKey,
   index,
+  QueryBuilder,
   timestamp,
   unique,
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  currentPurchasingOrgId,
   organizationIdColumn,
   purchasingOrganizationIdColumn,
   purchasingOrgOwnedPolicies,
@@ -110,15 +112,17 @@ export const supplierPoEnrollmentActive = sql<boolean>`(${suppliers.isActive} AN
 
 export const supplierPoEnrollmentPurchasingBlocked = sql<boolean>`(${suppliers.purchasingBlocked} OR ${supplierPoEnrollments.purchasingBlocked})`;
 
-// One field of a supplier's record in the purchasing org the workspace buys in — its own in a purchasing-org workspace, a
-// site's standard one first in a site or LE workspace — or NULL when the supplier has none there
-export function supplierPoEnrollmentField<T>(column: AnyPgColumn, supplierId: AnyPgColumn): SQL<T> {
+// One field of a supplier's record in a purchasing org — the one named, else a purchasing-org workspace's own — or NULL
+// when none is named or the supplier has no record there
+export function supplierPoEnrollmentField<T>(
+  column: AnyPgColumn,
+  supplierId: AnyPgColumn,
+  purchasingOrgId: string | null,
+): SQL<T> {
   return sql<T>`(
     SELECT ${column} FROM ${supplierPoEnrollments}
     WHERE ${supplierPoEnrollments.supplierId} = ${supplierId}
-    ORDER BY array_position(${readPurchasingOrgIds()}, ${supplierPoEnrollments.purchasingOrganizationId}) NULLS LAST,
-      ${supplierPoEnrollments.purchasingOrganizationId}
-    LIMIT 1
+      AND ${supplierPoEnrollments.purchasingOrganizationId} = coalesce(${purchasingOrgId}::uuid, ${currentPurchasingOrgId()})
   )`;
 }
 
@@ -138,4 +142,21 @@ export function supplierEnrolledInAnyOf(supplierId: AnyPgColumn, purchasingOrgId
     WHERE ${supplierPoEnrollments.supplierId} = ${supplierId}
       AND ${supplierPoEnrollments.purchasingOrganizationId} = ANY(${purchasingOrgIds}::uuid[])
   )`;
+}
+
+// Whether a purchasing org serving the request's site can buy from the supplier: an active, unblocked enrollment
+export function orderableAtRequestSite(supplierId: AnyPgColumn): SQL {
+  return exists(
+    new QueryBuilder()
+      .select({ one: sql`1` })
+      .from(supplierPoEnrollments)
+      .where(
+        and(
+          eq(supplierPoEnrollments.supplierId, supplierId),
+          sql`${supplierPoEnrollments.purchasingOrganizationId} = any(${readPurchasingOrgIds()})`,
+          eq(supplierPoEnrollments.isActive, true),
+          eq(supplierPoEnrollments.purchasingBlocked, false),
+        ),
+      ),
+  );
 }

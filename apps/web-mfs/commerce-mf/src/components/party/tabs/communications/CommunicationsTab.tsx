@@ -124,14 +124,14 @@ export const CommunicationsTab: React.FC<CommunicationsTabProps> = ({ partyId, b
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },
-                onClick: () => deleteMutation.mutate(row.original.id),
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
         ),
       },
     ],
-    [partyId, binding, deleteMutation.mutate],
+    [partyId, binding, deleteMutation.mutateAsync],
   );
 
   const communicationsTable = useDataTable({
@@ -153,6 +153,7 @@ export const CommunicationsTab: React.FC<CommunicationsTabProps> = ({ partyId, b
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={binding.permissions.add}
               startAdornment={<Plus className="size-4" />}

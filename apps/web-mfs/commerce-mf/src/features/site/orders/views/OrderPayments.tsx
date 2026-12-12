@@ -124,14 +124,14 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
                   confirmLabel: 'Retry refund',
                   variant: 'destructive',
                 },
-                onClick: () => refund.mutate({ id: orderId, paymentIntentId: row.original.id }),
+                onClick: () => refund.mutateAsync({ id: orderId, paymentIntentId: row.original.id }),
               },
             ]}
           />
         ),
       },
     ],
-    [busy, check, orderId, fmt.currency, refund.mutate],
+    [busy, check, orderId, fmt.currency, refund.mutateAsync],
   );
 
   const paymentsTable = useDataTable({

@@ -8,6 +8,7 @@ import { UpdatePurchaseOrderNotesDto } from '@domain/purchase-orders/dto/request
 import { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -32,10 +33,12 @@ export class LePurchaseOrdersRootController {
   create(
     @Payload() dto: LeCreatePurchaseOrderDto,
     @RpcLeCurrencyCode() leCurrencyCode: string,
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<PurchaseOrderDto>> {
     this.logger.log(`le.purchaseOrders.create — supplier: ${dto.supplierId}, site: ${dto.siteId}`);
-    const { siteId, ...purchaseOrder } = dto;
-    return this.service.create(purchaseOrder, { siteId, leCurrencyCode });
+    assertServingPurchasingOrg(headers, dto.purchasingOrganizationId);
+    const { siteId, purchasingOrganizationId, ...purchaseOrder } = dto;
+    return this.service.create(purchaseOrder, { siteId, leCurrencyCode, purchasingOrganizationId });
   }
 
   // Updates a purchase order's notes

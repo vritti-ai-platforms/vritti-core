@@ -128,7 +128,7 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
                     confirmLabel: 'Use Quote',
                   },
                   onClick: () =>
-                    allocateMutation.mutate({ id: purchase.id, supplierQuotationItemIds: [quote.line.id] }),
+                    allocateMutation.mutateAsync({ id: purchase.id, supplierQuotationItemIds: [quote.line.id] }),
                 },
                 {
                   id: 'open',
@@ -162,9 +162,9 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
       isFullyAllocated,
       navigate,
       featurePaths,
-      allocateMutation.mutate,
       item.inventoryItemName,
       purchase.id,
+      allocateMutation.mutateAsync,
     ],
   );
 

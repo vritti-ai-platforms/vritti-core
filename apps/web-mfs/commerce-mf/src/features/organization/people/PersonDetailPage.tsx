@@ -7,7 +7,6 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Users } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddressesTab } from '@/components/party/tabs/addresses/AddressesTab';
 import { BankAccountsTab } from '@/components/party/tabs/bank-accounts/BankAccountsTab';
@@ -28,7 +27,6 @@ export const PersonDetailPage = () => {
   const navigate = useNavigate();
   const { data: person } = usePersonById(id);
   const { data: counts, isLoading: countsLoading } = usePersonCounts(id);
-  const [activeTab, setActiveTab] = useState('overview');
   const editDialog = useDialog();
   const deleteMutation = useDeletePerson();
 
@@ -135,8 +133,6 @@ export const PersonDetailPage = () => {
             content: <IdentifiersTab partyId={person.id} binding={personBindings.identifiers} />,
           },
         ]}
-        value={activeTab}
-        onValueChange={setActiveTab}
       />
 
       <DangerZone
@@ -150,7 +146,7 @@ export const PersonDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(person.id, { onSuccess: () => navigate('..') })}
+        onClick={() => deleteMutation.mutateAsync(person.id, { onSuccess: () => navigate('..') })}
         disabled={!person.canDelete || deleteMutation.isPending}
         warning="This person is linked to one or more companies (or a supplier) and cannot be deleted. Remove those links first."
         showWarning={!person.canDelete}

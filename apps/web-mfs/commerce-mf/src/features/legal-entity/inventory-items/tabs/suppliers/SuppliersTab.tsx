@@ -44,6 +44,7 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({ inventoryItemId, ite
         supplierView={supplierView}
         addAction={
           <Button
+            shortcut="n"
             size="sm"
             startAdornment={<Truck className="size-4" />}
             onClick={addDialog.open}

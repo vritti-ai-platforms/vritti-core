@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { ORG_PACKAGING_TYPES } from '@vritti/commerce-permissions/packaging-types';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ export function usePackagingTypesTable(
   return useQuery<PackagingTypesTableResponse, AxiosError>({
     queryKey: PACKAGING_TYPES_TABLE_KEY,
     queryFn: getPackagingTypesTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

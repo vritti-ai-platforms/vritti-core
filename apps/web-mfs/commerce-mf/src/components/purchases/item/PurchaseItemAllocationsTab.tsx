@@ -236,7 +236,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                     confirmLabel: 'Remove',
                     variant: 'destructive',
                   },
-                  onClick: () => removeMutation.mutate({ id: purchase.id, allocationId: allocation.id }),
+                  onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
                 },
               ]}
             />
@@ -244,7 +244,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         },
       },
     ],
-    [binding, purchase, item, fmt, permissions.edit, lockTip, removeMutation.mutate],
+    [binding, purchase, item, fmt, permissions.edit, lockTip, removeMutation.mutateAsync],
   );
 
   const allocationsTable = useDataTable({
@@ -261,6 +261,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
 
   const allocateAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}

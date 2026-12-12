@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { ORG_PURCHASING_GROUPS } from '@vritti/commerce-permissions/purchasing-groups';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ export function usePurchasingGroupsTable(
   return useQuery<PurchasingGroupsTableResponse, AxiosError>({
     queryKey: PURCHASING_GROUPS_TABLE_KEY,
     queryFn: getPurchasingGroupsTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

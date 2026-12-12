@@ -27,6 +27,8 @@ type SiteSupplierInputs = {
   activeOnly?: boolean;
   forPurchaseId?: string;
   siteId?: string;
+  // The purchasing org serving the site whose suppliers to list, with their terms and prices there; nothing until given
+  purchasingOrganizationId?: string;
 };
 
 export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
@@ -71,9 +73,11 @@ function describePricedSupplier(value: string, option: PricedSiteSupplierOption)
   return describeSupplier(value, option, option.additionals.suppliesItem);
 }
 
-// The params every mode sends: for form pickers active suppliers only, and the purchase whose quotation requests it marks
-function siteParams({ activeOnly, forPurchaseId }: Omit<SiteSupplierInputs, 'siteId'>) {
+// The params every mode sends: the purchasing org, for form pickers active suppliers only, and the purchase whose
+// quotation requests it marks
+function siteParams({ activeOnly, forPurchaseId, purchasingOrganizationId }: Omit<SiteSupplierInputs, 'siteId'>) {
   return {
+    ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
     ...(activeOnly ? { activeOnly: true } : {}),
     ...(forPurchaseId ? { forPurchaseId } : {}),
   };
@@ -117,9 +121,10 @@ function pricedDefaults(
   };
 }
 
-// The legal entity's suppliers as the session site sees them; form pickers offer only active ones. In priced mode each
-// option shows what the supplier charges for the item in the picker's unit at the site. A site's picker always lists
-// them for the session site, so the siteId a shared component passes is not sent
+// The suppliers of a purchasing org serving the session site, with their terms there; form pickers offer only active
+// ones, and nothing is listed until the purchasing org is given. In priced mode each option shows what the supplier
+// charges for the item in the picker's unit at the site. A site's picker always lists them for the session site, so the
+// siteId a shared component passes is not sent
 export function SiteSupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SiteSupplierSelectorProps<TKeys, TClearable>,
 ) {
@@ -130,6 +135,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       activeOnly = true,
       forPurchaseId,
       siteId,
+      purchasingOrganizationId,
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
@@ -149,16 +155,16 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
         searchable
         {...selectorProps(pricedDefaults(pricedUomSymbol), fieldKeys)}
         {...rest}
-        optionsEndpoint="commerce-api/select-api/site-suppliers"
+        optionsEndpoint={purchasingOrganizationId ? 'commerce-api/select-api/site-suppliers' : undefined}
         params={{
           mode,
-          ...siteParams({ activeOnly, forPurchaseId }),
+          ...siteParams({ activeOnly, forPurchaseId, purchasingOrganizationId }),
           ...pricedSupplierParams(pricedItemId, pricedUomId),
         }}
       />
     );
   }
-  const { mode, activeOnly = true, forPurchaseId, siteId, fieldKeys, ...rest } = props;
+  const { mode, activeOnly = true, forPurchaseId, siteId, purchasingOrganizationId, fieldKeys, ...rest } = props;
   return (
     <Select<
       SiteSupplierSelectFields,
@@ -172,8 +178,11 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       searchable
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
-      optionsEndpoint="commerce-api/select-api/site-suppliers"
-      params={{ mode: SupplierPickerModeValues.PLAIN, ...siteParams({ activeOnly, forPurchaseId }) }}
+      optionsEndpoint={purchasingOrganizationId ? 'commerce-api/select-api/site-suppliers' : undefined}
+      params={{
+        mode: SupplierPickerModeValues.PLAIN,
+        ...siteParams({ activeOnly, forPurchaseId, purchasingOrganizationId }),
+      }}
     />
   );
 }

@@ -91,24 +91,24 @@ const DeliveryWorkflowActions: React.FC<DeliveryWorkflowActionsProps> = ({ mutat
   const forwardSteps = FORWARD_STEPS.filter((step) => allowed.includes(step.status));
   const canCancel = delivery.canCancel && allowed.includes('CANCELLED');
   // Confirms and applies a manual status step
-  const handleStatusChange = async (nextStatus: ManualInboundDeliveryStatus, label: string) => {
-    const confirmed = await confirm({
+  const handleStatusChange = (nextStatus: ManualInboundDeliveryStatus, label: string) => {
+    void confirm({
       title: `${label}?`,
       description: `"${deliveryNumber}" will move to "${inboundDeliveryStatusConfig[nextStatus].label}".`,
       confirmLabel: label,
+      onConfirm: () => updateStatusMutation.mutateAsync({ id: delivery.id, status: nextStatus }),
     });
-    if (confirmed) updateStatusMutation.mutate({ id: delivery.id, status: nextStatus });
   };
 
   // Confirms and cancels the delivery; its purchase order lines stay open
-  const handleCancel = async () => {
-    const confirmed = await confirm({
+  const handleCancel = () => {
+    void confirm({
       title: `Cancel "${deliveryNumber}"?`,
       description: `"${deliveryNumber}" will be marked as cancelled and can no longer be received. Its purchase order lines stay open. This cannot be undone.`,
       confirmLabel: 'Cancel Inbound Delivery',
       variant: 'destructive',
+      onConfirm: () => updateStatusMutation.mutateAsync({ id: delivery.id, status: 'CANCELLED' }),
     });
-    if (confirmed) updateStatusMutation.mutate({ id: delivery.id, status: 'CANCELLED' });
   };
 
   const menuItems: MenuItem[] = [

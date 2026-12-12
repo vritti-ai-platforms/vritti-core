@@ -740,4 +740,24 @@ export class PurchaseOrdersDomainService {
       errors: [{ field: 'taxDate', message: 'Locked' }],
     });
   }
+
+  // The purchasing organization whose terms a PO's supplier is bought on, refusing a PO raised in none
+  static termsScopeOf(po: Pick<PurchaseOrder, 'purchasingOrganizationId' | 'legalEntityId'>): {
+    purchasingOrganizationId: string;
+    legalEntityId: string;
+  } {
+    return {
+      purchasingOrganizationId: PurchaseOrdersDomainService.purchasingOrgIdOf(po.purchasingOrganizationId),
+      legalEntityId: po.legalEntityId,
+    };
+  }
+
+  // A PO's purchasing organization, refusing a PO raised in none
+  static purchasingOrgIdOf(purchasingOrganizationId: string | null): string {
+    if (purchasingOrganizationId) return purchasingOrganizationId;
+    throw new BadRequestException({
+      label: 'No Purchasing Organization',
+      detail: 'This purchase order was raised outside a purchasing organization, so it has no supplier terms.',
+    });
+  }
 }

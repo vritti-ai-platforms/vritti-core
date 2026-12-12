@@ -26,7 +26,3 @@ export const currentPurchasingOrgId = () => sql.raw(PURCHASING_ORG_GUC);
 
 // Reads the purchasing organizations serving a site or LE workspace, as a uuid[] (a site's standard one first)
 export const readPurchasingOrgIds = () => sql.raw(SERVING_PURCHASING_ORG_IDS);
-
-// The purchasing organization a workspace buys for: a purchasing org's own, else the first a site or LE reads (a site's
-// standard one)
-export const buyingPurchasingOrgId = () => sql`coalesce(${currentPurchasingOrgId()}, (${readPurchasingOrgIds()})[1])`;

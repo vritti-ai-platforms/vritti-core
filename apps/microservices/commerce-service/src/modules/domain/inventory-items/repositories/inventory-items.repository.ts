@@ -481,11 +481,12 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         eq(inventoryItemLocations.inventoryItemId, inventoryItems.id),
       ),
       supplierCount: this.db.$count(supplierItems, eq(supplierItems.inventoryItemId, inventoryItems.id)),
-      // The site's own rules for the item: a site reads only its own
-      sourcingRuleCount: this.db.$count(
-        inventoryItemSourcingRules,
-        eq(inventoryItemSourcingRules.inventoryItemId, inventoryItems.id),
-      ),
+      // The suppliers the site has rules for, for the item (a site reads only its own rules; a supplier may hold several
+      // over time)
+      sourcingRuleCount: sql<number>`(${new QueryBuilder()
+        .select({ count: sql`count(distinct ${inventoryItemSourcingRules.supplierId})::int` })
+        .from(inventoryItemSourcingRules)
+        .where(eq(inventoryItemSourcingRules.inventoryItemId, inventoryItems.id))})`.mapWith(Number),
       priceCount: this.db.$count(
         supplierItemPrices,
         inArray(

@@ -1,9 +1,8 @@
-import { PgDialect } from '@vritti/api-sdk/drizzle-pg-core';
 import 'reflect-metadata';
-import type { TableState } from '@vritti/api-sdk/data-table';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
+import type { PriceTimelineLineRow, PriceTimelineRepository } from '../repositories/price-timeline.repository';
 import type {
   PriceInForceRow,
   SupplierItemPricesDomainRepository,
@@ -12,11 +11,12 @@ import { SupplierItemPricesDomainService } from './supplier-item-prices.service'
 
 const atSite = { siteId: 'site-1', purchasingOrgId: 'po-1' };
 
-function serviceWith(repository: Record<string, unknown>) {
+function serviceWith(repository: Record<string, unknown>, timeline: Record<string, unknown> = {}) {
   return new SupplierItemPricesDomainService(
     { runInTransaction: jest.fn((run: () => Promise<unknown>) => run()) } as unknown as PrimaryDatabaseService,
     repository as unknown as SupplierItemPricesDomainRepository,
     {} as ItemSupplierPriceComparisonsRepository,
+    timeline as unknown as PriceTimelineRepository,
   );
 }
 
@@ -394,56 +394,6 @@ describe('SupplierItemPricesDomainService.findPriceHistory', () => {
   });
 });
 
-describe('SupplierItemPricesDomainService.findPricesForTable filters', () => {
-  const dialect = new PgDialect();
-  const whereOf = async (condition: object) => {
-    const findPricesForTable = jest.fn().mockResolvedValue({ result: [], count: 0 });
-    await serviceWith({ findPricesForTable }).findPricesForTable(
-      'sup-1',
-      {
-        filters: { panel: [condition], context: [] },
-        search: null,
-        sort: [],
-        pagination: { limit: 20, offset: 0 },
-      } as unknown as TableState,
-      'po-1',
-    );
-    return dialect.sqlToQuery(findPricesForTable.mock.calls[0][1].where);
-  };
-
-  it('narrows to the prices in force on a day', async () => {
-    const validOn = await whereOf({ field: 'validOn', operator: 'equals', value: '2026-12-10' });
-    expect(validOn.sql).toContain('"valid_from" <=');
-    expect(validOn.sql).toContain('"valid_to" is null');
-    expect(validOn.params).toEqual(['2026-12-10', '2026-12-10', 'po-1']);
-  });
-
-  it('narrows to the chosen supplier items', async () => {
-    const items = await whereOf({ field: 'supplierItemIds', operator: 'isAnyOf', value: ['si-1', 'si-2'] });
-    expect(items.sql).toContain('"supplier_item_id" in ($1, $2)');
-  });
-
-  it('narrows to what the chosen sites pay: their own prices and those for every site', async () => {
-    const sites = await whereOf({ field: 'sites', operator: 'isAnyOf', value: ['site-1', 'site-2'] });
-    expect(sites.sql).toContain('"site_id" is null)) or (');
-    expect(sites.sql).toContain('"site_id" in ($1, $2)');
-    expect(sites.params).toEqual(expect.arrayContaining(['site-1', 'site-2', 'po-1']));
-  });
-
-  it('narrows by validity against today, by source and by whom the price applies to', async () => {
-    const scheduled = await whereOf({ field: 'validity', operator: 'isAnyOf', value: ['SCHEDULED', 'ENDED'] });
-    expect(scheduled.sql).toContain('"valid_from" >');
-    expect(scheduled.sql).toContain('"valid_to" <');
-    const source = await whereOf({ field: 'source', operator: 'isAnyOf', value: ['QUOTATION'] });
-    expect(source.sql).toContain('"source" in');
-    const everySite = await whereOf({ field: 'appliesTo', operator: 'isAnyOf', value: ['EVERY_SITE'] });
-    expect(everySite.sql).toContain('"site_id" is null');
-    const notOneSite = await whereOf({ field: 'appliesTo', operator: 'isNotAnyOf', value: ['ONE_SITE'] });
-    expect(notOneSite.sql).toContain('not');
-    expect(notOneSite.sql).toContain('"site_id" is not null');
-  });
-});
-
 describe('SupplierItemPricesDomainService.updatePrice', () => {
   const existing = { id: 'price-1', source: 'MANUAL', mrpId: 'mrp-50', currencyCode: 'INR', validFrom: '2999-01-01' };
 
@@ -464,6 +414,38 @@ describe('SupplierItemPricesDomainService.updatePrice', () => {
     await expect(
       service.updatePrice({ id: 'price-1', unitPrice: { currency: 'USD', value: 100n } } as never),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Currency Fixed' }) });
+  });
+});
+
+describe('SupplierItemPricesDomainService prices in force', () => {
+  const inForce = { id: 'price-1', source: 'MANUAL', mrpId: null, currencyCode: 'INR', validFrom: '2020-01-01' };
+
+  function setup() {
+    const repository = { findPriceById: jest.fn().mockResolvedValue(inForce), updatePrice: jest.fn() };
+    return { service: serviceWith(repository), repository };
+  }
+
+  it('keeps the terms of a price in force for a caller without the right', async () => {
+    const { service } = setup();
+    await expect(service.updatePrice({ id: 'price-1', schemeBuyQty: 9 } as never)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Price In Force' }),
+    });
+  });
+
+  it('keeps a price in force for a caller who may not delete it', async () => {
+    const { service } = setup();
+    await expect(service.deletePrice('price-1')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Price In Force' }),
+    });
+  });
+
+  it('lets a caller with the right past the in-force rule', async () => {
+    const { service } = setup();
+    await expect(
+      service.updatePrice({ id: 'price-1', schemeBuyQty: 9 } as never, { inForce: true }),
+    ).rejects.not.toMatchObject({
+      response: expect.objectContaining({ label: 'Price In Force' }),
+    });
   });
 });
 
@@ -588,5 +570,96 @@ describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
       }),
     });
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('SupplierItemPricesDomainService.findPriceTimelineForTable', () => {
+  const line = (mrpId: string | null): PriceTimelineLineRow => ({
+    supplierItemId: 'si-1',
+    inventoryItemId: 'item-1',
+    inventoryItemName: 'Item 1',
+    supplierId: 'sup-1',
+    supplierName: 'Supplier 1',
+    supplierCode: 'sup-1',
+    supplierItemCode: null,
+    uomId: 'uom-1',
+    uomSymbol: 'strip',
+    mrpId,
+    mrpAmount: mrpId ? 5000n : null,
+    mrpCurrencyCode: mrpId ? 'INR' : null,
+  });
+  const price = (id: string, mrpId: string | null, siteId: string | null, validFrom: string) => ({
+    id,
+    supplierItemId: 'si-1',
+    mrpId,
+    siteId,
+    validFrom,
+    validTo: null,
+    unitPrice: 1000n,
+    currencyCode: 'INR',
+    schemeBuyQty: null,
+    schemeFreeQty: null,
+    source: 'MANUAL',
+    quotationId: null,
+  });
+  const tableState = (context: { field: string; operator: 'equals'; value: string }[]) => ({
+    filters: { panel: [], context: [{ field: 'asOf', operator: 'equals' as const, value: '2026-12-12' }, ...context] },
+    sort: [],
+    search: null,
+    pagination: { limit: 20, offset: 0 },
+  });
+
+  function setup(lines: PriceTimelineLineRow[]) {
+    const timeline = {
+      linesAt: jest.fn(() => ({})),
+      priceOnAsOf: jest.fn(() => ({})),
+      fieldMap: jest.fn(() => ({})),
+      order: jest.fn(() => []),
+      findForTable: jest.fn().mockResolvedValue({ result: lines, count: lines.length }),
+      findShownPrices: jest
+        .fn()
+        .mockResolvedValue([
+          price('all', null, null, '2026-01-01'),
+          price('own', null, 'site-1', '2026-06-01'),
+          price('mrp', 'mrp-1', null, '2026-03-01'),
+        ]),
+    };
+    return { service: serviceWith({}, timeline), timeline };
+  }
+
+  it('draws a line per MRP from that MRP’s own prices, the site’s own before all its sites’', async () => {
+    const { service, timeline } = setup([line(null), line('mrp-1')]);
+    const { result } = await service.findPriceTimelineForTable(
+      { inventoryItemId: 'item-1' },
+      atSite,
+      tableState([]) as never,
+    );
+    expect(timeline.linesAt).toHaveBeenCalledWith(
+      { inventoryItemId: 'item-1' },
+      { ...atSite, mrpId: null },
+      {
+        window: null,
+        asOf: '2026-12-12',
+      },
+    );
+    expect(
+      result.map((row) => `${row.key} ${row.spans.map((span) => `${span.priceId}@${span.from}`).join(',')}`),
+    ).toEqual(['si-1 all@2026-01-01,own@2026-06-01', 'si-1:mrp-1 mrp@2026-03-01']);
+    expect(result[1]?.mrp).toEqual({ currency: 'INR', value: '50.00' });
+  });
+
+  it('prices one line per supplier item for the MRP in the context, its own prices first', async () => {
+    const { service, timeline } = setup([line(null)]);
+    const { result } = await service.findPriceTimelineForTable(
+      { inventoryItemId: 'item-1' },
+      atSite,
+      tableState([{ field: 'mrp', operator: 'equals', value: '01a18305-0000-7000-8000-000000000001' }]) as never,
+    );
+    expect(timeline.findShownPrices).toHaveBeenCalledWith(
+      ['si-1'],
+      { ...atSite, mrpId: '01a18305-0000-7000-8000-000000000001' },
+      { window: null, asOf: '2026-12-12' },
+    );
+    expect(result[0]?.spans.map((span) => span.priceId)).toEqual(['all', 'mrp']);
   });
 });

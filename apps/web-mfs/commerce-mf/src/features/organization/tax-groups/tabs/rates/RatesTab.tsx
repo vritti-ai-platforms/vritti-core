@@ -144,7 +144,7 @@ export const RatesTab = ({ taxGroup }: RatesTabProps) => {
                 confirmLabel: 'Delete',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate({ taxGroupId: taxGroup.id, rateId: r.id }),
+              onClick: () => deleteMutation.mutateAsync({ taxGroupId: taxGroup.id, rateId: r.id }),
             },
           ];
           return <RowActions actions={actions} />;
@@ -153,7 +153,7 @@ export const RatesTab = ({ taxGroup }: RatesTabProps) => {
         enableHiding: false,
       },
     ],
-    [fmt, taxGroup, deleteMutation.mutate],
+    [fmt, taxGroup, deleteMutation.mutateAsync],
   );
 
   const taxGroupRatesTable = useDataTable({
@@ -211,6 +211,7 @@ export const RatesTab = ({ taxGroup }: RatesTabProps) => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

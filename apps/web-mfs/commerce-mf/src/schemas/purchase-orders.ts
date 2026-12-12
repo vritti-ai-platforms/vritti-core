@@ -81,6 +81,7 @@ export interface PurchaseOrderData {
   id: string;
   legalEntityId: string;
   siteId: string;
+  purchasingOrganizationId: string | null;
   siteName?: string;
   siteCode?: string;
   supplierId: string;
@@ -254,6 +255,8 @@ export interface PurchaseOrderProblemsResponse {
 }
 
 export interface CreatePurchaseOrderPayload {
+  // A legal entity names the purchasing org the order is raised in; a purchasing org raises its own
+  purchasingOrganizationId?: string;
   supplierId: string;
   siteId?: string;
   currencyCode: CurrencyCode;
@@ -388,8 +391,15 @@ const expectedDeliveryOnOrAfterOrderDate = {
 };
 
 // `requiresSite` adds the site picker of a legal entity raising an order for one of its sites
-export function buildCreatePurchaseOrderSchema({ requiresSite }: { requiresSite: boolean }) {
+export function buildCreatePurchaseOrderSchema({
+  requiresSite,
+  requiresPurchasingOrg,
+}: {
+  requiresSite: boolean;
+  requiresPurchasingOrg: boolean;
+}) {
   return z.object({
+    purchasingOrganizationId: requiresPurchasingOrg ? z.uuid('Purchasing org is required') : z.uuid().optional(),
     supplierId: z.uuid('Supplier is required'),
     siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
     currencyCode: currencyCodeField,

@@ -11,10 +11,10 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
+import { useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Monitor, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { POS_TERMINALS_TABLE_KEY, useDeletePosTerminal, usePosTerminalsTable } from '@/hooks/site/pos-terminals';
 import type { PosTerminalData } from '@/schemas/pos-terminals';
@@ -24,37 +24,12 @@ import { PosTerminalForm } from './forms/PosTerminalForm';
 export const PosTerminalsTab = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const posTerminalsTableQuery = usePosTerminalsTable();
   const deleteMutation = useDeletePosTerminal();
 
   const addDialog = useDialog();
-  const [editingTerminal, setEditingTerminal] = useState<PosTerminalData | null>(null);
-  const editDialog = useDialog({ onClose: () => setEditingTerminal(null) });
-
-  const handleEdit = useCallback(
-    (terminal: PosTerminalData) => {
-      setEditingTerminal(terminal);
-      editDialog.open();
-    },
-    [editDialog],
-  );
-
-  const handleDelete = useCallback(
-    async (terminal: PosTerminalData) => {
-      const confirmed = await confirm({
-        title: `Delete "${terminal.name}"?`,
-        description: 'This POS terminal will be permanently removed.',
-        confirmLabel: 'Delete',
-        variant: 'destructive',
-      });
-
-      if (confirmed) {
-        deleteMutation.mutate(terminal.id);
-      }
-    },
-    [confirm, deleteMutation],
-  );
+  const editDialog = useDataDialog<PosTerminalData>();
+  const handleEdit = editDialog.open;
 
   const columns = useMemo<ColumnDef<PosTerminalData>[]>(
     () => [
@@ -125,15 +100,18 @@ export const PosTerminalsTab = () => {
                 icon: Trash2,
                 label: 'Delete',
                 variant: 'destructive',
-                disabled: deleteMutation.isPending,
-                onClick: () => handleDelete(row.original),
+                confirm: {
+                  title: `Delete "${row.original.name}"?`,
+                  description: 'This POS terminal will be permanently removed.',
+                },
+                onClick: () => deleteMutation.mutateAsync(row.original.id),
               },
             ]}
           />
         ),
       },
     ],
-    [deleteMutation.isPending, handleDelete, handleEdit, navigate],
+    [deleteMutation.mutateAsync, handleEdit, navigate],
   );
 
   const posTerminalsTable = useDataTable({
@@ -158,6 +136,7 @@ export const PosTerminalsTab = () => {
       ) : null}
       <DataTable
         table={posTerminalsTable}
+        mode="tab"
         searchConfig={{
           columns: [
             { id: 'name', label: 'Terminal' },
@@ -168,7 +147,7 @@ export const PosTerminalsTab = () => {
         }}
         toolbarActions={{
           actions: (
-            <Button size="sm" onClick={addDialog.open} startAdornment={<Plus className="size-4" />}>
+            <Button shortcut="n" size="sm" onClick={addDialog.open} startAdornment={<Plus className="size-4" />}>
               Add Terminal
             </Button>
           ),
@@ -194,16 +173,14 @@ export const PosTerminalsTab = () => {
         content={(close) => <PosTerminalForm onSuccess={close} onCancel={close} />}
       />
 
-      {editingTerminal && (
-        <Dialog
-          handle={editDialog}
-          icon={Monitor}
-          title="Edit POS Terminal"
-          description="Update terminal details or switch the linked POS storage location."
-          className="max-w-lg"
-          content={(close) => <PosTerminalForm terminal={editingTerminal} onSuccess={close} onCancel={close} />}
-        />
-      )}
+      <Dialog
+        handle={editDialog}
+        icon={Monitor}
+        title="Edit POS Terminal"
+        description="Update terminal details or switch the linked POS storage location."
+        className="max-w-lg"
+        render={(close, terminal) => <PosTerminalForm terminal={terminal} onSuccess={close} onCancel={close} />}
+      />
     </div>
   );
 };

@@ -232,14 +232,15 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
           confirmLabel: 'Remove',
           variant: 'destructive',
         },
-        onClick: () => removeLineMutation.mutate({ id: delivery.id, lineId: line.id }),
+        onClick: () => removeLineMutation.mutateAsync({ id: delivery.id, lineId: line.id }),
       },
     ],
-    [mutations, permissions.edit, isLocked, delivery.deliveryNumber, delivery.id, removeLineMutation.mutate],
+    [mutations, permissions.edit, isLocked, delivery.deliveryNumber, delivery.id, removeLineMutation.mutateAsync],
   );
 
   const addLinesAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}

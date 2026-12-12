@@ -17,6 +17,13 @@ import {
 
 export class CreatePurchaseSupplierBillingDto {
   @ApiProperty({
+    description:
+      "A purchasing organization serving the site; the invoice is on the supplier's terms there and covers its orders only",
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
+  @ApiProperty({
     description: 'Supplier invoicing what its purchase orders invoiced on their own received at the site',
   })
   @IsUUID('7')

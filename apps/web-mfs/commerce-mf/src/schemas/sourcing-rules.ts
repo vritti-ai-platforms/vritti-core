@@ -1,77 +1,90 @@
+import type { MoveType } from '@vritti/quantum-ui/DataTable';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
 
-export const SourcingRuleKindValues = {
-  PREFERRED: 'PREFERRED',
+// What a site's rule says: the supplier may (allowed — it then has a place in the item's order) or must not be bought from
+export const SourcingRuleValues = {
   ALLOWED: 'ALLOWED',
   BLOCKED: 'BLOCKED',
 } as const;
-export type SourcingRuleKind = (typeof SourcingRuleKindValues)[keyof typeof SourcingRuleKindValues];
+export type SourcingRule = (typeof SourcingRuleValues)[keyof typeof SourcingRuleValues];
 
-export const SOURCING_RULE_KIND_LABELS: Record<SourcingRuleKind, string> = {
-  PREFERRED: 'Preferred',
+export const SOURCING_RULE_LABELS: Record<SourcingRule, string> = {
   ALLOWED: 'Allowed',
   BLOCKED: 'Blocked',
 };
 
-export const SourcingRuleValidityValues = {
-  IN_FORCE: 'IN_FORCE',
-  SCHEDULED: 'SCHEDULED',
-  ENDED: 'ENDED',
-} as const;
-export type SourcingRuleValidity = (typeof SourcingRuleValidityValues)[keyof typeof SourcingRuleValidityValues];
+// The rule filter's choices: a rule on the as-of day, or none set then
+export const SourcingRuleStateValues = { ...SourcingRuleValues, NOT_SET: 'NOT_SET' } as const;
+export type SourcingRuleState = (typeof SourcingRuleStateValues)[keyof typeof SourcingRuleStateValues];
 
-export const SOURCING_RULE_VALIDITY_LABELS: Record<SourcingRuleValidity, string> = {
-  IN_FORCE: 'In force',
-  SCHEDULED: 'Scheduled',
-  ENDED: 'Ended',
+export const SOURCING_RULE_STATE_LABELS: Record<SourcingRuleState, string> = {
+  ...SOURCING_RULE_LABELS,
+  NOT_SET: 'Not set',
 };
 
-export const SourcingRuleNeedValues = {
-  REQUIRED: 'REQUIRED',
-  NOT_REQUIRED: 'NOT_REQUIRED',
-} as const;
-export type SourcingRuleNeed = (typeof SourcingRuleNeedValues)[keyof typeof SourcingRuleNeedValues];
+// The position filter's choices; the last stands for that position and every one after it
+export const SOURCING_RULE_POSITION_OPTIONS = [
+  { value: '1', label: '#1 · preferred' },
+  { value: '2', label: '#2' },
+  { value: '3', label: '#3' },
+  { value: '4', label: '#4 and below' },
+];
 
-export const SOURCING_RULE_NEED_LABELS: Record<SourcingRuleNeed, string> = {
-  REQUIRED: 'Needs a rule',
-  NOT_REQUIRED: "Doesn't need a rule",
-};
+// One piece of a supplier's rule over which its place in the order does not change
+export interface SourcingRuleSegment {
+  ruleId: string;
+  rule: SourcingRule;
+  from: string | null;
+  to: string | null;
+  // 1 = the preferred supplier then; null on a blocked rule
+  position: number | null;
+  // the rule's own period, which editing it changes
+  ruleFrom: string | null;
+  ruleTo: string | null;
+}
 
-// A site's sourcing rule for one of its items: which supplier it may, should or must not buy the item from, and when
-export interface SourcingRuleRow {
-  id: string;
-  legalEntityId: string;
-  siteId: string;
-  inventoryItemId: string;
+// One supplier's sourcing rules for one item at the site: a row of the item's timeline (a supplier) or of the
+// supplier's (an item)
+export interface SourcingRuleTimelineRow {
+  key: string;
   supplierId: string;
-  rule: SourcingRuleKind;
-  validity: SourcingRuleValidity;
-  validFrom: string | null;
-  validTo: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// A supplier's rule at one of the purchasing org's sites, as the purchasing org reads it
-export interface SupplierSourcingRuleTableRow extends SourcingRuleRow {
-  inventoryItemName: string;
-  siteName: string;
-  siteCode: string;
-  sourcingRulesRequired: boolean | null;
-  siteSourcingRulesRequired: boolean;
-}
-
-export type SupplierSourcingRulesTableResponse = TableResponse<SupplierSourcingRuleTableRow>;
-
-// An item's rule at the site, naming the supplier and the units it sells the item in
-export interface ItemSourcingRuleTableRow extends SourcingRuleRow {
   supplierName: string;
   supplierCode: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
   unitSymbols: string[];
+  orderable: boolean;
+  ruleOnAsOf: SourcingRule | null;
+  positionOnAsOf: number | null;
+  // whether the site requires a sourcing rule for the item: its own setting (null where it doesn't carry the item),
+  // or every item's
+  sourcingRulesRequired: boolean | null;
+  siteSourcingRulesRequired: boolean;
+  segments: SourcingRuleSegment[];
 }
 
-export type ItemSourcingRulesTableResponse = TableResponse<ItemSourcingRuleTableRow>;
+export type SourcingRuleTimelineTableResponse = TableResponse<SourcingRuleTimelineRow>;
+
+// A supplier a change touches, before and after
+export interface SourcingRuleChange {
+  supplierId: string;
+  supplierName: string;
+  before: SourcingRuleSegment[];
+  after: SourcingRuleSegment[];
+}
+
+export interface SourcingRulesChangePreview {
+  changes: SourcingRuleChange[];
+  notOrderableSupplierNames: string[];
+}
+
+// The stretch a dragged order holds for: from the day it last changed (null: the start) until the day before it next
+// changes (null: no end)
+export interface SourcingRuleMoveDefaults {
+  from: string | null;
+  until: string | null;
+}
 
 // A rule's validity: yyyy-MM-dd days, either end open, the end never before the start
 const validityInOrder = {
@@ -80,7 +93,7 @@ const validityInOrder = {
   params: { message: 'The end must be on or after the start', path: ['validTo'] },
 };
 
-const ruleField = z.enum(SourcingRuleKindValues);
+const ruleField = z.enum(SourcingRuleValues);
 
 export const addSourcingRulesSchema = z
   .object({
@@ -91,7 +104,7 @@ export const addSourcingRulesSchema = z
   })
   .refine(validityInOrder.check, validityInOrder.params);
 
-export const updateSourcingRulesSchema = z
+export const updateSourcingRuleSchema = z
   .object({
     rule: ruleField,
     validFrom: z.string().nullish(),
@@ -99,26 +112,37 @@ export const updateSourcingRulesSchema = z
   })
   .refine(validityInOrder.check, validityInOrder.params);
 
+export const moveSourcingRuleSchema = z
+  .object({
+    from: z.string().nullish(),
+    until: z.string().nullish(),
+  })
+  .refine((data) => !data.from || !data.until || data.until >= data.from, {
+    message: 'The end must be on or after the start',
+    path: ['until'],
+  });
+
 export type AddSourcingRulesFormData = z.infer<typeof addSourcingRulesSchema>;
-export type UpdateSourcingRulesFormData = z.infer<typeof updateSourcingRulesSchema>;
+export type UpdateSourcingRuleFormData = z.infer<typeof updateSourcingRuleSchema>;
+export type MoveSourcingRuleFormData = z.infer<typeof moveSourcingRuleSchema>;
 
 export interface AddSourcingRulesPayload {
   supplierIds: string[];
-  rule: SourcingRuleKind;
+  rule: SourcingRule;
   validFrom?: string | null;
   validTo?: string | null;
 }
 
-export interface UpdateSourcingRulesPayload {
-  ids: string[];
-  rule?: SourcingRuleKind;
+export interface UpdateSourcingRulePayload {
+  rule: SourcingRule;
   validFrom?: string | null;
   validTo?: string | null;
 }
 
-export interface SourcingRulesAddPreview {
-  newCount: number;
-  existingCount: number;
-  replacedPreferredSupplierName: string | null;
-  notOrderableSupplierNames: string[];
+export interface MoveSourcingRulePayload {
+  supplierId: string;
+  anchorSupplierId: string;
+  type: MoveType;
+  from?: string | null;
+  until?: string | null;
 }

@@ -100,7 +100,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                     confirmLabel: 'Remove',
                     variant: 'destructive',
                   },
-                  onClick: () => removeMutation.mutate({ id: purchase.id, allocationId: allocation.id }),
+                  onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
                 },
               ]}
             />

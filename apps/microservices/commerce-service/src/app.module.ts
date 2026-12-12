@@ -37,6 +37,7 @@ import { OrgPaymentTermsModule } from './modules/organization/payment-terms/paym
 import { OrgPeopleModule } from './modules/organization/people/people.module';
 import { OrgPurchasingGroupsModule } from './modules/organization/purchasing-groups/purchasing-groups.module';
 import { OrgStorageTypesModule } from './modules/organization/storage-types/storage-types.module';
+import { OrgStructureReferencesModule } from './modules/organization/structure-references/structure-references.module';
 import { OrgSuppliersModule } from './modules/organization/suppliers/suppliers.module';
 import { OrgTaxClassesModule } from './modules/organization/tax-classes/tax-classes.module';
 import { OrgTaxComponentsModule } from './modules/organization/tax-components/tax-components.module';
@@ -160,6 +161,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgCheckoutsModule,
     OrgPeopleModule,
     OrgPurchasingGroupsModule,
+    OrgStructureReferencesModule,
     OrgCompaniesModule,
     OrgPaymentTermsModule,
     OrgSuppliersModule,

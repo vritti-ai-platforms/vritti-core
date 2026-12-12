@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ORG_TAX_GROUPS } from '@vritti/commerce-permissions/tax-groups';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -12,7 +12,6 @@ export function useTaxGroupsTable() {
   return useQuery<TaxGroupsTableResponse, AxiosError>({
     queryKey: TAX_GROUPS_TABLE_KEY,
     queryFn: getTaxGroupsTable,
-    placeholderData: keepPreviousData,
     enabled: available,
   });
 }

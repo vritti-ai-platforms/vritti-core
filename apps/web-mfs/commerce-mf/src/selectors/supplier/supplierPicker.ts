@@ -13,6 +13,8 @@ type PickerSelectProps<TKeys extends string, TClearable extends boolean> = Distr
   activeOnly?: boolean;
   forPurchaseId?: string;
   siteId?: string;
+  // The purchasing org the supplier is bought from in: a site's pickers list only its suppliers, with their terms there
+  purchasingOrganizationId?: string;
 };
 
 export type SupplierPickerOption = SupplierOption<SharedSupplierKeys>;

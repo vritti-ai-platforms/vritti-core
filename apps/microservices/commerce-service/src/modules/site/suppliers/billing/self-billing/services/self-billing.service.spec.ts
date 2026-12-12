@@ -21,6 +21,7 @@ const row = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): InvoiceableGo
     poStatus: 'CONFIRMED',
     poPurchaseType: 'SELF_INVOICING',
     poSupplierId: 'sup-1',
+    poPurchasingOrganizationId: 'pog-1',
     poCurrencyCode: 'INR',
     poExchangeRate: 1,
     purchaseOrderItemId: 'poi-1',
@@ -72,6 +73,7 @@ describe('SelfBillingService.draftForReceipt', () => {
     expect(supplierBillingService.create).toHaveBeenCalledWith(
       {
         supplierId: 'sup-1',
+        purchasingOrganizationId: 'pog-1',
         documentNumber: 'SBI-202611-0001',
         documentDate: '2026-11-20',
         currencyCode: 'INR',

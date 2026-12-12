@@ -132,6 +132,7 @@ export const SupplierQuotationsTab: React.FC<SupplierQuotationsTabProps> = ({ su
   const newQuotationPath = quotationsPath(featurePaths, dialogLink(NEW_QUOTATION_LINK, { supplierId }));
   const addQuotationAction = newQuotationPath && (
     <Button
+      shortcut="n"
       size="sm"
       permission={PO_QUOTATIONS.add}
       startAdornment={<Plus className="size-4" />}
@@ -144,6 +145,7 @@ export const SupplierQuotationsTab: React.FC<SupplierQuotationsTabProps> = ({ su
   return (
     <DataTable
       table={quotationsTable}
+      mode="tab"
       permission={PO_SUPPLIERS.quotations.view}
       searchConfig={{ columns: [{ id: 'quotationNumber', label: 'Quotation' }], searchAll: true }}
       contextBar={

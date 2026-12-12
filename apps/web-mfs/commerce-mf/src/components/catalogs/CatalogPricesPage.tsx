@@ -168,7 +168,7 @@ const CatalogCurrencyPrices: React.FC<CatalogCurrencyPricesProps> = ({ binding, 
                 confirmLabel: 'Clear Price',
                 variant: 'destructive',
               },
-              onClick: () => clearMutation.mutate({ catalogId, listingId: r.id, currencyCode }),
+              onClick: () => clearMutation.mutateAsync({ catalogId, listingId: r.id, currencyCode }),
             },
           ];
           return <RowActions actions={actions} />;
@@ -177,7 +177,7 @@ const CatalogCurrencyPrices: React.FC<CatalogCurrencyPricesProps> = ({ binding, 
         enableHiding: false,
       },
     ],
-    [binding, catalogId, currencyCode, clearMutation.mutate],
+    [binding, catalogId, currencyCode, clearMutation.mutateAsync],
   );
 
   const currencyListingsTable = useDataTable({

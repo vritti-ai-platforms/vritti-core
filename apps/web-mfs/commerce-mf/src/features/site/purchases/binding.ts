@@ -13,7 +13,8 @@ import {
   useReceiveWithInvoiceOpenLines,
   useUpdateReceiveWithInvoice,
 } from '@/hooks/site/purchases';
-import { SiteSupplierFilter, SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SiteSupplierSelector } from '@/selectors/site-supplier';
+import { SupplierFilter } from '@/selectors/supplier';
 import { supplierPath } from '@/utils/featurePaths';
 
 // What the session site receives against the purchasing organization's released items: goods received directly, goods
@@ -22,7 +23,7 @@ export const binding: ReceivingBinding = {
   permissions: SITE_PURCHASES,
   spansSites: false,
   SupplierSelector: SiteSupplierSelector,
-  SupplierFilter: SiteSupplierFilter,
+  SupplierFilter,
   // A site's invoices live under their supplier
   invoicePath: (paths, invoice) =>
     supplierPath(paths, invoice, `billing/${buildSlug(invoice.documentNumber, invoice.id)}`),

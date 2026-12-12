@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { ORG_TAX_COMPONENTS } from '@vritti/commerce-permissions/tax-components';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -15,7 +15,6 @@ export function useTaxComponentsTable(
   return useQuery<TaxComponentsTableResponse, AxiosError>({
     queryKey: TAX_COMPONENTS_TABLE_KEY,
     queryFn: getTaxComponentsTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

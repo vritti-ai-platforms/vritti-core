@@ -38,7 +38,7 @@ export const supplierItemPurchasingData = commerceSchema.table(
     index('idx_supplier_item_purchasing_data_purchasing_org').on(table.purchasingOrganizationId),
     check('supplier_item_purchasing_data_lead_time_chk', sql`${table.leadTimeDays} between 0 and 365`),
     check('supplier_item_purchasing_data_min_order_chk', sql`${table.minOrderQuantity} > 0`),
-    ...purchasingOrgOwnedPolicies({ siteRows: true }),
+    ...purchasingOrgOwnedPolicies({ siteRows: true, siteWrites: true }),
   ],
 );
 

@@ -4,7 +4,7 @@ import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { useBuyingTermsSections, useDefaultCurrencyFollowsList } from '@/components/suppliers/useBuyingTermsSections';
+import { useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useUpdateSupplierPoEnrollment } from '@/hooks/organization/suppliers';
 import {
   type BuyingTermsFormData,
@@ -27,7 +27,6 @@ export const EditPoEnrollmentForm: React.FC<EditPoEnrollmentFormProps> = ({ enro
     defaultValues: buyingTermsFormValues(enrollment),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  useDefaultCurrencyFollowsList(form);
   const termsSections = useBuyingTermsSections(form, enrollment);
 
   return (

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
@@ -38,7 +38,6 @@ export function useSupplierItemsTable(supplierId: string) {
   return useQuery<SupplierItemPurchasingDataTableResponse, AxiosError>({
     queryKey: PO_SUPPLIER_ITEMS_TABLE_KEY(supplierId),
     queryFn: () => getSupplierItemsTable(supplierId),
-    placeholderData: keepPreviousData,
     enabled: !!supplierId && available,
   });
 }

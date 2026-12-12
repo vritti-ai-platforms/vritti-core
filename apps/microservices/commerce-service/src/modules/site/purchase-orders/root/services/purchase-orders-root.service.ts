@@ -14,7 +14,6 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
-import type { SupplierTermsScope } from '@domain/supplier-terms/repositories/supplier-terms.repository';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -22,7 +21,6 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { PurchaseOrder } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
 
@@ -30,6 +28,7 @@ export interface PurchaseOrderSite {
   siteId?: string;
   legalEntityId?: string;
   leCurrencyCode: string;
+  purchasingOrganizationId: string;
 }
 
 @Injectable()
@@ -56,7 +55,7 @@ export class PurchaseOrdersService {
   // on their payment term; refused while the supplier already has such a draft there in that currency
   async create(dto: CreatePurchaseOrderDto, site: PurchaseOrderSite): Promise<CreateResponseDto<PurchaseOrderDto>> {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
-    const scope = site.legalEntityId ? { legalEntityId: site.legalEntityId } : {};
+    const scope = { purchasingOrganizationId: site.purchasingOrganizationId, legalEntityId: site.legalEntityId };
     await this.supplierTermsService.assertPurchasable(supplier.id, site.siteId, scope);
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId, scope);
     const currencyCode = dto.currencyCode ?? terms.currencyCode;
@@ -120,7 +119,7 @@ export class PurchaseOrdersService {
       });
     }
     const supplier = await this.suppliersService.findWithPartyOrThrow(dto.supplierId);
-    const scope = this.termsScopeOf(po);
+    const scope = PurchaseOrdersDomainService.termsScopeOf(po);
     await this.supplierTermsService.assertPurchasable(supplier.id, po.siteId, scope);
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId, scope);
     const currencyCode = terms.currencyCodes.includes(po.currencyCode) ? po.currencyCode : terms.currencyCode;
@@ -154,7 +153,7 @@ export class PurchaseOrdersService {
     const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
       po.supplierId,
       po.siteId,
-      this.termsScopeOf(po),
+      PurchaseOrdersDomainService.termsScopeOf(po),
     );
     this.assertTradesIn(terms.currencyCodes, dto.currencyCode);
 
@@ -207,7 +206,7 @@ export class PurchaseOrdersService {
     const terms = await this.supplierTermsService.findPurchasingSnapshot(
       po.supplierId,
       po.siteId,
-      this.termsScopeOf(po),
+      PurchaseOrdersDomainService.termsScopeOf(po),
     );
     const approvers = { userId, approverUserIds: terms?.approverUserIds ?? [] };
     const canAddItemMrps =
@@ -238,13 +237,6 @@ export class PurchaseOrdersService {
       await this.purchaseProgressService.notifyPurchases(po.purchases.map((purchase) => purchase.id));
       return result;
     });
-  }
-
-  // The purchasing organization whose terms a PO's supplier is bought on, the PO's own when it was raised in one
-  private termsScopeOf(po: Pick<PurchaseOrder, 'purchasingOrganizationId' | 'legalEntityId'>): SupplierTermsScope {
-    return po.purchasingOrganizationId
-      ? { purchasingOrganizationId: po.purchasingOrganizationId, legalEntityId: po.legalEntityId }
-      : { legalEntityId: po.legalEntityId };
   }
 
   // Rejects a currency the supplier's terms do not order in

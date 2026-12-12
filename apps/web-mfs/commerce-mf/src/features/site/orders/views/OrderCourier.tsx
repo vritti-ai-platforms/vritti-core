@@ -8,10 +8,10 @@ import { CopyButton } from '@vritti/quantum-ui/CopyButton';
 import { cn } from '@vritti/quantum-ui/cn';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
 import { Check, ChevronRight, ExternalLink, FileText, Truck } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect } from 'react';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import {
   useCancelOrderShipment,
@@ -132,8 +132,8 @@ const CourierCards = ({ order, couriers, pickupAddress }: CourierCardsProps) => 
   const itemsGrams = calculatedWeight(pickListQuery.data) || undefined;
   const estimatesQuery = useOrderShippingEstimates(order.id, itemsGrams);
   const estimates = estimatesQuery.data;
-  const shipmentDialog = useDialog();
-  const [chosen, setChosen] = useState<OrderCourierOption | null>(null);
+  // opened for the courier picked
+  const shipmentDialog = useDataDialog<OrderCourierOption>();
 
   return (
     <>
@@ -144,20 +144,17 @@ const CourierCards = ({ order, couriers, pickupAddress }: CourierCardsProps) => 
             courier={courier}
             estimates={estimates}
             isLoading={estimatesQuery.isLoading}
-            onOpen={() => {
-              setChosen(courier);
-              shipmentDialog.open();
-            }}
+            onOpen={() => shipmentDialog.open(courier)}
           />
         ))}
       </div>
       <Dialog
         handle={shipmentDialog}
         icon={Truck}
-        title={chosen ? courierLabel(chosen) : 'Courier'}
+        title={courierLabel}
         description={`Raise the shipment for ${order.orderNumber} with this courier.`}
-        content={(close) =>
-          chosen?.providerCode === 'shadowfax' ? (
+        render={(close, chosen) =>
+          chosen.providerCode === 'shadowfax' ? (
             <ShadowfaxShipmentDialog
               order={order}
               courier={chosen}
@@ -166,7 +163,7 @@ const CourierCards = ({ order, couriers, pickupAddress }: CourierCardsProps) => 
               onSuccess={close}
               onCancel={close}
             />
-          ) : chosen?.providerCode === 'delhivery' ? (
+          ) : chosen.providerCode === 'delhivery' ? (
             <DelhiveryShipmentDialog
               order={order}
               courier={chosen}
@@ -248,14 +245,14 @@ const BookedShipment = ({ order, shipment, courier, readOnly }: BookedShipmentPr
   );
 
   // Asks before cancelling, since the courier drops the pickup at once
-  const cancel = async () => {
-    const confirmed = await confirm({
+  const cancel = () => {
+    void confirm({
       title: 'Cancel pickup?',
       description: `${name} will not collect ${order.orderNumber}. You can book a courier again afterwards.`,
       confirmLabel: 'Cancel Pickup',
       variant: 'destructive',
+      onConfirm: () => cancelMutation.mutateAsync({ id: order.id, shipmentId: shipment.id }),
     });
-    if (confirmed) cancelMutation.mutate({ id: order.id, shipmentId: shipment.id });
   };
 
   return (

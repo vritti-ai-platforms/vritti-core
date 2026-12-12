@@ -108,7 +108,7 @@ export const UomTable: React.FC<UomTableProps> = ({ dimension }) => {
                     confirmLabel: 'Delete',
                     variant: 'destructive',
                   },
-                  onClick: () => deleteMutation.mutate(uom.id),
+                  onClick: () => deleteMutation.mutateAsync(uom.id),
                   disabled: !uom.canDelete,
                 },
               ]}
@@ -119,7 +119,7 @@ export const UomTable: React.FC<UomTableProps> = ({ dimension }) => {
         enableHiding: false,
       },
     ],
-    [deleteMutation.mutate],
+    [deleteMutation.mutateAsync],
   );
 
   const uomTable = useDataTable({
@@ -160,6 +160,7 @@ export const UomTable: React.FC<UomTableProps> = ({ dimension }) => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               onClick={addDialog.open}
               startAdornment={<Plus className="size-4" />}

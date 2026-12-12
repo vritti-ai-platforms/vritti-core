@@ -141,6 +141,7 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
 
   const newPurchaseAction = (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.add}
       startAdornment={<Plus className="size-4" />}

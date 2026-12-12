@@ -153,7 +153,7 @@ export const PhoneNumbersTab = ({ accountId }: PhoneNumbersTabProps) => {
         /* Parked add-number entry points — see the note at the top of this file
         toolbarActions={{
           actions: (
-            <Button
+            <Button shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               permission={ORG_WHATSAPP_ACCOUNTS.phoneNumbers.edit}

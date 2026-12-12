@@ -27,17 +27,15 @@ export const StockTransferDetailPage = () => {
   const confirm = useConfirm();
 
   const handleStatusChange = useCallback(
-    async (nextStatus: StockTransferStatus, label: string) => {
+    (nextStatus: StockTransferStatus, label: string) => {
       if (!id) return;
-      const confirmed = await confirm({
+      void confirm({
         title: `${label}?`,
         description: `This will change the transfer status to "${statusConfig[nextStatus].label}".`,
         confirmLabel: label,
         variant: nextStatus === 'CANCELLED' ? 'destructive' : undefined,
+        onConfirm: () => statusMutation.mutateAsync({ id, status: nextStatus }, { onSuccess: () => refetch() }),
       });
-      if (confirmed) {
-        statusMutation.mutate({ id, status: nextStatus }, { onSuccess: () => refetch() });
-      }
     },
     [id, confirm, statusMutation, refetch],
   );

@@ -114,6 +114,7 @@ export const SmsProvidersPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               permission={ORG_SMS_PROVIDERS.add}

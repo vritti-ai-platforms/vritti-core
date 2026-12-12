@@ -125,18 +125,17 @@ const CategoryDetailContent: React.FC<CategoryDetailContentProps> = ({ category,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: CATEGORY_CHILDREN_TABLE_KEY(category.id) }),
   });
 
-  const handleDelete = async () => {
-    const confirmed = await confirm({
+  const handleDelete = () => {
+    void confirm({
       title: `Delete "${category.name}"?`,
       description: 'This category will be permanently removed.',
       confirmLabel: 'Delete',
       variant: 'destructive',
+      onConfirm: () =>
+        deleteMutation.mutateAsync(category.id, {
+          onSuccess: () => onSelectCategory(category.parentId),
+        }),
     });
-    if (confirmed) {
-      deleteMutation.mutate(category.id, {
-        onSuccess: () => onSelectCategory(category.parentId),
-      });
-    }
   };
 
   return (
@@ -218,6 +217,7 @@ const CategoryDetailContent: React.FC<CategoryDetailContentProps> = ({ category,
             toolbarActions={{
               actions: (
                 <Button
+                  shortcut="n"
                   size="sm"
                   startAdornment={<Plus className="size-4" />}
                   onClick={addChildDialog.open}

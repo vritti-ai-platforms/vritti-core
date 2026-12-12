@@ -175,7 +175,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                     confirmLabel: 'Remove',
                     variant: 'destructive',
                   },
-                  onClick: () => removeMutation.mutate({ invoice, lineId: line.id }),
+                  onClick: () => removeMutation.mutateAsync({ invoice, lineId: line.id }),
                 },
               ]}
             />
@@ -183,7 +183,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         },
       },
     ],
-    [binding, invoice, isPosted, removeMutation.mutate],
+    [binding, invoice, isPosted, removeMutation.mutateAsync],
   );
 
   const linesTable = useDataTable({
@@ -209,6 +209,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         Add Charge
       </Button>
       <Button
+        shortcut="n"
         size="sm"
         permission={binding.permissions.edit}
         startAdornment={<Plus className="size-4" />}

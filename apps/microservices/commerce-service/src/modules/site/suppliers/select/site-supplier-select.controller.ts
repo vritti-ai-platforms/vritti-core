@@ -1,4 +1,4 @@
-import { standardPurchasingOrgIdOf } from '@domain/supplier-item-prices/price-workspace';
+import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
 import { SITE_SUPPLIER_SELECT_MODES } from '@domain/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
@@ -14,15 +14,17 @@ export class SiteSupplierSelectController {
 
   constructor(private readonly service: SiteSupplierSelectService) {}
 
-  // Returns the site's supplier options in the request's mode: plain, or priced for an item in a unit
+  // Returns the supplier options of a purchasing org serving the site in the request's mode: plain, or priced for an item
+  // in a unit
   @MessagePattern({ cmd: 'site.suppliers.select' })
   select(
     @SelectModePayload(SITE_SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SelectQueryResult> {
     this.logger.log(`site.suppliers.select — ${query.mode}`);
+    assertServingPurchasingOrg(headers, query.purchasingOrganizationId);
     return this.service.findForSelect(
-      { siteId: headers.siteId, purchasingOrgId: standardPurchasingOrgIdOf(headers) },
+      { siteId: headers.siteId, purchasingOrgId: query.purchasingOrganizationId },
       query,
     );
   }

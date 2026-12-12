@@ -4,4 +4,3 @@ export const INBOUND_DELIVERY_KEY = (id: string) => [...INBOUND_DELIVERIES_KEY, 
 export const INBOUND_DELIVERY_COUNTS_KEY = (id: string) => [...INBOUND_DELIVERY_KEY(id), 'counts'] as const;
 export const INBOUND_DELIVERY_LINES_TABLE_KEY = (id: string) =>
   [...INBOUND_DELIVERY_KEY(id), 'lines', 'table'] as const;
-export const INBOUND_DELIVERY_ID_INDEX = INBOUND_DELIVERIES_KEY.length;

@@ -9,6 +9,13 @@ export const SiteSupplierSelectModeValues = {
 } as const;
 
 class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
+  @ApiProperty({
+    description:
+      'A purchasing organization serving the site; its suppliers are listed with their terms and prices there',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @ApiPropertyOptional({ description: "Only suppliers active supplier-wide and in the site's purchasing organization" })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)

@@ -16,9 +16,7 @@ import {
   getInventoryItemLocationsTable,
   updateInventoryItemLocation,
 } from '@/services/site/inventory-item-locations.service';
-import { INVENTORY_ITEM_KEY, INVENTORY_ITEM_LOCATIONS_KEY } from './keys';
-
-const ITEM_ID_INDEX = INVENTORY_ITEM_KEY('').length - 1;
+import { INVENTORY_ITEM_LOCATIONS_KEY } from './keys';
 
 // The item's fixed locations for its data table; keeps the rows on screen while the table state changes, never
 // another item's, and self-gates on the locations view permission
@@ -27,8 +25,6 @@ export function useInventoryItemLocationsTable(inventoryItemId: string) {
   return useQuery<InventoryItemLocationsTableResponse, AxiosError>({
     queryKey: INVENTORY_ITEM_LOCATIONS_KEY(inventoryItemId),
     queryFn: () => getInventoryItemLocationsTable(inventoryItemId),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[ITEM_ID_INDEX] === inventoryItemId ? previous : undefined,
     enabled: available && !!inventoryItemId,
   });
 }

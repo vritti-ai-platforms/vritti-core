@@ -20,6 +20,7 @@ interface AddSupplierBillingButtonProps {
 // Opens the Add Invoice dialog of its list
 export const AddSupplierBillingButton: React.FC<AddSupplierBillingButtonProps> = ({ binding, handle }) => (
   <Button
+    shortcut="n"
     size="sm"
     permission={binding.permissions.add}
     startAdornment={<Plus className="size-4" />}

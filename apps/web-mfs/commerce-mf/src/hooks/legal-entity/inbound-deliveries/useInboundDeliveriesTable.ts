@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { LE_INBOUND_DELIVERIES } from '@vritti/commerce-permissions/inbound-deliveries';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ export function useInboundDeliveriesTable(
   return useQuery<InboundDeliveriesTableResponse, AxiosError>({
     queryKey: INBOUND_DELIVERIES_TABLE_KEY,
     queryFn: getInboundDeliveriesTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

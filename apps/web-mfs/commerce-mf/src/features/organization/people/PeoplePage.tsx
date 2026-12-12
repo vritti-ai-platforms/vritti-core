@@ -94,6 +94,7 @@ export const PeoplePage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               permission={ORG_PEOPLE.add}
               startAdornment={<Plus className="size-4" />}

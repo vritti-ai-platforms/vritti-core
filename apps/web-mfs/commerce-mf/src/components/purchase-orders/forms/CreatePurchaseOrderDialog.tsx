@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
@@ -7,13 +8,14 @@ import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/h
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
-import { isoTodayDate } from '@vritti/quantum-ui/timezone';
+import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { buildCreatePurchaseOrderSchema, type CreatePurchaseOrderFormData } from '@/schemas/purchase-orders';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { PurchaseOrdersBinding } from '../bindings';
@@ -34,8 +36,12 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   const SupplierSelector = binding.suppliers.Selector;
   const leCurrencyCode = useWorkspaceCurrency();
   const schema = useMemo(
-    () => buildCreatePurchaseOrderSchema({ requiresSite: binding.spansSites }),
-    [binding.spansSites],
+    () =>
+      buildCreatePurchaseOrderSchema({
+        requiresSite: binding.spansSites,
+        requiresPurchasingOrg: binding.picksPurchasingOrg,
+      }),
+    [binding.spansSites, binding.picksPurchasingOrg],
   );
   const initialToday = isoTodayDate(useWorkspaceTimeZone());
   const form = useForm<CreatePurchaseOrderFormData>({
@@ -44,31 +50,34 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   });
   const createMutation = binding.useCreate({ onSuccess });
 
-  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
-  const siteId = useWatch({ control: form.control, name: 'siteId' });
-  const today = isoTodayDate(useWorkspaceTimeZone(siteId));
+  // The supplier picked, whose currencies the order can be in, its default first
+  const supplierPicker = useContextState<SupplierPickerOption>({});
+  const supplierCurrencies: CurrencyCode[] = supplierPicker.selectedOption
+    ? currenciesDefaultFirst(supplierPicker.selectedOption.additionals)
+    : [];
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
-  const orderDate = useWatch({ control: form.control, name: 'orderDate' });
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
 
-  // Today is the picked site's day; the dates follow it until edited
-  useEffect(() => {
+  // Today is the site's day: the dates follow it until edited
+  const followSiteToday = (siteId: string | null | undefined) => {
     if (form.getFieldState('orderDate').isDirty) return;
-    form.resetField('orderDate', { defaultValue: today });
-    if (!form.getFieldState('taxDate').isDirty) form.resetField('taxDate', { defaultValue: today });
-  }, [today, form]);
+    const siteToday = isoTodayDate(workspaceTimeZone(siteId));
+    form.resetField('orderDate', { defaultValue: siteToday });
+    if (!form.getFieldState('taxDate').isDirty) form.resetField('taxDate', { defaultValue: siteToday });
+  };
 
   // The tax date follows the order date until it is picked
-  useEffect(() => {
-    if (orderDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', orderDate);
-  }, [orderDate, form]);
+  const followOrderDate = (date: string | null) => {
+    if (date && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', date);
+  };
 
-  // A new supplier offers its own currencies, starting from its default, and may not be enrolled at the site picked
+  // A new supplier sets the currency to its default, and may not be enrolled at the site picked
   const handleSupplierSelect = (option: SupplierPickerOption | null) => {
-    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
     if (option) form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
     else form.resetField('currencyCode');
     form.resetField('siteId');
+    followSiteToday(undefined);
   };
 
   return (
@@ -78,6 +87,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
+        ...(binding.picksPurchasingOrg ? { purchasingOrganizationId: data.purchasingOrganizationId } : {}),
         supplierId: data.supplierId,
         siteId: data.siteId,
         currencyCode: data.currencyCode,
@@ -92,8 +102,26 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         description={binding.spansSites ? 'The site must be one the supplier is enrolled at.' : undefined}
         contentClassName={binding.spansSites ? undefined : 'block'}
       >
-        <SupplierSelector name="supplierId" onOptionSelect={handleSupplierSelect} />
-        {binding.spansSites && <SiteSelector name="siteId" />}
+        {binding.picksPurchasingOrg && (
+          <PurchasingOrganizationSelector
+            name="purchasingOrganizationId"
+            selectFirst
+            onOptionSelect={() => {
+              form.resetField('supplierId');
+              handleSupplierSelect(null);
+            }}
+          />
+        )}
+        <SupplierSelector
+          key={purchasingOrganizationId}
+          name="supplierId"
+          purchasingOrganizationId={purchasingOrganizationId}
+          context={supplierPicker}
+          onOptionSelect={handleSupplierSelect}
+        />
+        {binding.spansSites && (
+          <SiteSelector name="siteId" onChange={() => followSiteToday(form.getValues('siteId'))} />
+        )}
       </FormSection>
 
       <FormSection
@@ -129,7 +157,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         title="Dates"
         description="Every line follows the tax date unless set on the line; it may be before the order date."
       >
-        <DatePicker name="orderDate" label="Order Date" />
+        <DatePicker name="orderDate" label="Order Date" onChange={followOrderDate} />
         <DatePicker name="taxDate" label="Tax Date" />
       </FormSection>
 

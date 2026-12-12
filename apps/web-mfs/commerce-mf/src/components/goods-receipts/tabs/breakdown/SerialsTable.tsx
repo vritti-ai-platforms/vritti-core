@@ -73,15 +73,15 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
   }, [line.isBalanced, addSerialDialog]);
 
   // Confirms and removes the line with its serials
-  const handleRemoveLine = useCallback(async () => {
+  const handleRemoveLine = useCallback(() => {
     const location = line.locationName ?? 'this location';
-    const confirmed = await confirm({
+    void confirm({
       title: `Remove the line at ${location}?`,
       description: `The line at ${location} and its ${pluralize('serial', line.lineItemsCount, true)} will be removed.`,
       confirmLabel: 'Remove',
       variant: 'destructive',
+      onConfirm: () => removeLineMutation.mutateAsync(line.id, { onSuccess: onLineRemoved }),
     });
-    if (confirmed) removeLineMutation.mutate(line.id, { onSuccess: onLineRemoved });
   }, [confirm, line, removeLineMutation, onLineRemoved]);
 
   const columns = useMemo<ColumnDef<GoodsReceiptLineItemData>[]>(
@@ -119,7 +119,7 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
                         confirmLabel: 'Remove',
                         variant: 'destructive',
                       },
-                      onClick: () => removeSerialMutation.mutate(row.original.id),
+                      onClick: () => removeSerialMutation.mutateAsync(row.original.id),
                     },
                   ]}
                 />
@@ -130,7 +130,7 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
           ]
         : []),
     ],
-    [isDraft, permissions.edit, removeSerialMutation.mutate],
+    [isDraft, permissions.edit, removeSerialMutation.mutateAsync],
   );
 
   const lineItemsTable = useDataTable({
@@ -146,16 +146,17 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
 
   // Confirms and removes the selected serials together
   const handleBulkRemove = useCallback(
-    async (rows: Parameters<SelectActions<GoodsReceiptLineItemData>>[0]) => {
-      const confirmed = await confirm({
+    (rows: Parameters<SelectActions<GoodsReceiptLineItemData>>[0]) => {
+      void confirm({
         title: `Remove ${pluralize('serial', rows.length, true)}?`,
         description: 'These serials will no longer be part of this line.',
         confirmLabel: 'Remove',
         variant: 'destructive',
+        onConfirm: async () => {
+          await Promise.all(rows.map((row) => removeSerialMutation.mutateAsync(row.original.id)));
+          table.resetRowSelection();
+        },
       });
-      if (!confirmed) return;
-      await Promise.all(rows.map((row) => removeSerialMutation.mutateAsync(row.original.id)));
-      table.resetRowSelection();
     },
     [confirm, removeSerialMutation, table],
   );
@@ -164,6 +165,7 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
 
   const addSerialAction = isDraft && (
     <Button
+      shortcut="n"
       size="sm"
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}

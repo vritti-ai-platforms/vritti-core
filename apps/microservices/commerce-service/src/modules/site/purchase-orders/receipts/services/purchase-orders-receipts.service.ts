@@ -35,7 +35,11 @@ export class PurchaseOrdersReceiptsService {
         detail: `"${po.poNumber}" is not confirmed; goods are received only against a confirmed purchase order.`,
       });
     }
-    await this.supplierTermsService.assertPurchasable(po.supplierId, po.siteId);
+    await this.supplierTermsService.assertPurchasable(
+      po.supplierId,
+      po.siteId,
+      PurchaseOrdersDomainService.termsScopeOf(po),
+    );
     const orderLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
     const orderLineIds = orderLines.map((line) => line.id);
     const remainingByLine = await this.deliveryLinesService.findRemainingToDeliver(orderLineIds);

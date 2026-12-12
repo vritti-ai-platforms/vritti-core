@@ -12,12 +12,12 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDialog } from '@vritti/quantum-ui/hooks';
+import { useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Boxes, ClipboardList, Clock, Pencil, Plus, Trash2, Truck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   ORG_SUPPLIER_ITEMS_TABLE_KEY,
   useSupplierItemsTable,
@@ -36,9 +36,9 @@ interface ItemsTabProps {
 export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
   const queryClient = useQueryClient();
   const addItemDialog = useDialog();
-  const setMinOrderDialog = useDialog();
-  const setDefaultLeadTimeDialog = useDialog();
-  const [targetIds, setTargetIds] = useState<string[]>([]);
+  // each bulk dialog opens for the supplier items ticked then
+  const setMinOrderDialog = useDataDialog<string[]>();
+  const setDefaultLeadTimeDialog = useDataDialog<string[]>();
   const supplierItemsTableQuery = useSupplierItemsTable(supplierId);
 
   const linkedItemColumns = useMemo<ColumnDef<SupplierItemTableRow>[]>(
@@ -51,7 +51,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
       },
       {
         accessorKey: 'supplierItemCode',
-        header: 'Supplier Item Code',
+        header: 'Item Code',
         cell: ({ row }) => <StringCell value={row.original.supplierItemCode} />,
       },
       {
@@ -71,22 +71,12 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
           row.original.minOrderQuantity != null ? <NumberCell value={row.original.minOrderQuantity} /> : '—',
       },
       {
-        accessorKey: 'siteCount',
-        header: 'Sites',
-        enableSorting: false,
-        cell: ({ row }) => <NumberCell value={row.original.siteCount} />,
-      },
-      {
         accessorKey: 'preferredSiteCount',
         header: 'Preferred',
         enableSorting: false,
         cell: ({ row }) =>
           row.original.preferredSiteCount > 0 ? (
-            <Badge variant="success">
-              {row.original.preferredSiteCount === row.original.siteCount
-                ? 'All sites'
-                : `${row.original.preferredSiteCount} of ${pluralize('site', row.original.siteCount, true)}`}
-            </Badge>
+            <Badge variant="success">{pluralize('site', row.original.preferredSiteCount, true)}</Badge>
           ) : (
             '—'
           ),
@@ -151,10 +141,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
               variant="outline"
               permission={ORG_SUPPLIERS.items.edit}
               startAdornment={<Boxes className="size-4" />}
-              onClick={() => {
-                setTargetIds(rows.map((r) => r.original.id));
-                setMinOrderDialog.open();
-              }}
+              onClick={() => setMinOrderDialog.open(rows.map((r) => r.original.id))}
             >
               Set Min Order
             </Button>
@@ -163,10 +150,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
               variant="outline"
               permission={ORG_SUPPLIERS.items.edit}
               startAdornment={<Clock className="size-4" />}
-              onClick={() => {
-                setTargetIds(rows.map((r) => r.original.id));
-                setDefaultLeadTimeDialog.open();
-              }}
+              onClick={() => setDefaultLeadTimeDialog.open(rows.map((r) => r.original.id))}
             >
               Set Default Lead Time
             </Button>
@@ -174,7 +158,7 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         )}
         toolbarActions={{
           actions: (
-            <Button size="sm" permission={ORG_SUPPLIERS.items.add} onClick={addItemDialog.open}>
+            <Button shortcut="n" size="sm" permission={ORG_SUPPLIERS.items.add} onClick={addItemDialog.open}>
               <Plus className="mr-2 size-4" />
               Add Item
             </Button>
@@ -201,11 +185,13 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         handle={setMinOrderDialog}
         icon={Boxes}
         title="Set Minimum Order"
-        description={`Set the least the supplier sells per order for ${pluralize('selected item', targetIds.length, true)}.`}
-        content={(close) => (
+        description={(ids) =>
+          `Set the least the supplier sells per order for ${pluralize('selected item', ids.length, true)}.`
+        }
+        render={(close, ids) => (
           <SetSupplierItemMinOrderDialog
             supplierId={supplierId}
-            supplierItemIds={targetIds}
+            supplierItemIds={ids}
             onSuccess={() => {
               close();
               linkedItemsTable.resetRowSelection();
@@ -219,11 +205,13 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         handle={setDefaultLeadTimeDialog}
         icon={Clock}
         title="Set Default Lead Time"
-        description={`Set the default lead time for ${pluralize('selected item', targetIds.length, true)}; sites with their own lead time keep it.`}
-        content={(close) => (
+        description={(ids) =>
+          `Set the default lead time for ${pluralize('selected item', ids.length, true)}; sites with their own lead time keep it.`
+        }
+        render={(close, ids) => (
           <SetSupplierItemDefaultLeadTimeDialog
             supplierId={supplierId}
-            supplierItemIds={targetIds}
+            supplierItemIds={ids}
             onSuccess={() => {
               close();
               linkedItemsTable.resetRowSelection();
@@ -280,7 +268,7 @@ const ItemRowActions = ({ supplierId, item }: ItemRowActionsProps) => {
             confirmLabel: 'Delete',
             variant: 'destructive',
           },
-          onClick: () => deleteMutation.mutate(item.id),
+          onClick: () => deleteMutation.mutateAsync(item.id),
         },
       ]}
     />

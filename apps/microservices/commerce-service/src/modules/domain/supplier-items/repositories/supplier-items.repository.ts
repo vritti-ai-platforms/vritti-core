@@ -23,9 +23,7 @@ import {
   type SelectQueryResultOf,
 } from '@vritti/api-sdk/select';
 import {
-  buyingPurchasingOrgId,
   categories,
-  currentPurchasingOrgId,
   currentSiteId,
   goodsReceiptItems,
   inventoryItemSourcingRules,
@@ -35,10 +33,12 @@ import {
   type NewSupplierItemPurchasingData,
   parties,
   preferredInForce,
+  preferredSiteCount,
   purchaseOrderItems,
   purchaseOrders,
   quotationSupplierId,
   rowIsReferenced,
+  SourcingRuleValues,
   type Supplier,
   type SupplierItem,
   type SupplierItemPurchasingData,
@@ -165,15 +165,24 @@ function currentPriceSql(purchasingOrgId: SQL, siteId: SQL): SQL<bigint | null> 
   return currentPriceColumnSql('unitPrice', purchasingOrgId, siteId, { map: (value) => BigInt(value as string) });
 }
 
-// Selects a joined sourcing rule with the lead time, minimum order and price in force today at its site
-function sourcingRuleTermsSelect() {
-  const purchasingOrgId = buyingPurchasingOrgId();
-  const siteId = sql`${inventoryItemSourcingRules.siteId}`;
+// A purchasing org id as a typed SQL parameter; none (NULL) leaves only the organization's defaults and no price
+function purchasingOrgParam(purchasingOrgId: string | null): SQL {
+  return sql`${purchasingOrgId}::uuid`;
+}
+
+// The terms a site buys a supplier item on through a purchasing org
+export type PurchasingTermsAt = { siteId: string | null | undefined; purchasingOrgId: string | null };
+
+// Selects a joined sourcing rule, and the lead time, minimum order and price in force today in the purchasing org at the
+// site
+function sourcingRuleTermsSelect(at: PurchasingTermsAt) {
+  const purchasingOrgId = purchasingOrgParam(at.purchasingOrgId);
+  const siteId = siteParam(at.siteId);
   const inForce = itemTermsInForce(purchasingOrgId, siteId);
   return {
     supplierSourcingRuleId: inventoryItemSourcingRules.id,
-    siteIsPreferred: inventoryItemSourcingRules.isPreferred,
-    siteIsBlocked: inventoryItemSourcingRules.isBlocked,
+    siteIsPreferred: sql<boolean | null>`${preferredInForce()}`,
+    siteIsBlocked: sql<boolean | null>`${eq(inventoryItemSourcingRules.rule, SourcingRuleValues.BLOCKED)}`,
     siteValidFrom: inventoryItemSourcingRules.validFrom,
     siteValidTo: inventoryItemSourcingRules.validTo,
     inForceLeadTimeDays: inForce.leadTimeDays,
@@ -189,9 +198,13 @@ function sourcingRuleTermsSelect() {
   };
 }
 
-// Joins the sourcing rule a site holds for the supplier item's supplier and item
+// Joins the sourcing rule a site holds for the supplier item's supplier and item today (a supplier has one at a time)
 function sourcingRuleJoin(siteId: string | null | undefined): SQL {
-  return and(supplierItemsOfRule(), sql`${inventoryItemSourcingRules.siteId} = ${siteParam(siteId)}`) as SQL;
+  return and(
+    supplierItemsOfRule(),
+    sql`${inventoryItemSourcingRules.siteId} = ${siteParam(siteId)}`,
+    sourcingRuleInForce(),
+  ) as SQL;
 }
 
 const sitePurchasingData = alias(supplierItemPurchasingData, 'site_purchasing_data');
@@ -205,7 +218,6 @@ export function purchasingDataSetHere(): SQL<boolean> {
 export type SupplierItemTableRow = SupplierItem & {
   inventoryItemName: string;
   uomSymbol: string;
-  siteCount: number;
   preferredSiteCount: number;
 };
 
@@ -225,11 +237,16 @@ export type SupplierSourcingRuleDetailRow = SupplierSourcingRuleTableRow & {
 
 export type PurchasingDataRow = {
   supplierItemId: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string;
   inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   supplierItemCode: string | null;
   siteId: string;
+  unitPrice: bigint | null;
+  currencyCode: string | null;
   leadTimeDays: number | null;
   leadTimeScope: PurchasingDataScope;
   minOrderQuantity: number | null;
@@ -240,6 +257,16 @@ export type PurchasingDataRow = {
   fallbackMinOrderScope: PurchasingDataScope;
   hasOwnValues: boolean;
 };
+
+// The supplier items a purchasing data table lists: one supplier's, or every supplier's of one inventory item
+export type PurchasingDataOf = { supplierId: string } | { inventoryItemId: string };
+
+// A site and the purchasing org it buys through
+export type PurchasingDataAt = { siteId: string; purchasingOrgId: string };
+
+// A site and the purchasing org an order buys through; none (an order raised outside one) reads the organization's
+// defaults
+export type SiteTermsAt = { siteId: string; purchasingOrgId: string | null };
 
 export type SupplierItemTerms = { leadTimeDays: number | null; minOrderQuantity: number | null };
 
@@ -266,13 +293,6 @@ function sourcingRuleCountSql(): SQL<number> {
   )`.mapWith(Number);
 }
 
-function preferredSiteCountSql(): SQL<number> {
-  return sql<number>`(
-    SELECT count(*)::int FROM ${inventoryItemSourcingRules} ssi
-    WHERE ssi.supplier_id = ${supplierItems.supplierId} AND ssi.inventory_item_id = ${supplierItems.inventoryItemId} AND ssi.is_preferred
-  )`.mapWith(Number);
-}
-
 @Injectable()
 export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof supplierItems> {
   constructor(database: PrimaryDatabaseService) {
@@ -286,11 +306,13 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       supplierId?: string;
       siteId?: string | null;
       purchaseOrderId?: string;
+      purchasingOrganizationId?: string;
       excludeOnGoodsReceiptId?: string;
     },
   ): Promise<SelectQueryResultOf<TAllowed>> {
-    // An order's items come from its site, priced as of its order date in its currency (none when the item has no price
-    // in it), whichever workspace raises it
+    // An order's items come from its site, priced in its purchasing org as of its order date in its currency (none when
+    // the item has no price in it), whichever workspace raises it; before an order exists, priced in the named
+    // purchasing org
     const [purchaseOrder] = options?.purchaseOrderId
       ? await this.db
           .select({
@@ -304,9 +326,9 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       : [];
     const siteId = purchaseOrder?.siteId ?? options?.siteId;
     const lookup = { asOf: purchaseOrder?.orderDate, currency: purchaseOrder?.currencyCode };
-    const purchasingOrgId = purchaseOrder
-      ? sql`${purchaseOrder.purchasingOrganizationId}::uuid`
-      : buyingPurchasingOrgId();
+    const purchasingOrgId = purchasingOrgParam(
+      purchaseOrder ? purchaseOrder.purchasingOrganizationId : (options?.purchasingOrganizationId ?? null),
+    );
     const pricedSiteId = siteParam(siteId);
     const conditions: SQL[] = [];
 
@@ -408,7 +430,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return row as Supplier | undefined;
   }
 
-  // Returns paginated supplier items for a supplier with item/UOM display fields and how many sites carry each
+  // Returns paginated supplier items for a supplier with item/UOM display fields and how many sites prefer each
   async findItemsForTable(
     supplierId: string,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
@@ -419,8 +441,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         ...getColumns(supplierItems),
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
-        siteCount: sourcingRuleCountSql(),
-        preferredSiteCount: preferredSiteCountSql(),
+        preferredSiteCount: preferredSiteCount(supplierItems.supplierId, supplierItems.inventoryItemId),
         ...priceUsageSql(),
       },
       joins: [
@@ -434,11 +455,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
-  // current price
+  // Returns one page of the item's supplier items with their terms and price in force today in the purchasing org at the
+  // site
   async findSuppliersForItem(
     inventoryItemId: string,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
-    siteId?: string | null,
+    at: PurchasingTermsAt,
   ): Promise<{ result: InventoryItemSupplierRow[]; count: number }> {
     const baseWhere = eq(supplierItems.inventoryItemId, inventoryItemId);
     return this.findAllAndCount<InventoryItemSupplierRow>({
@@ -448,18 +470,16 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         siteCount: sourcingRuleCountSql(),
         supplierCode: suppliers.code,
         uomSymbol: uom.symbol,
-        ...sourcingRuleTermsSelect(),
+        ...sourcingRuleTermsSelect(at),
       },
       joins: [
         { table: uom, on: eq(supplierItems.uomId, uom.id), type: 'inner' },
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
-        { table: inventoryItemSourcingRules, on: sourcingRuleJoin(siteId) },
+        { table: inventoryItemSourcingRules, on: sourcingRuleJoin(at.siteId) },
       ],
       where: options.where ? and(baseWhere, options.where) : baseWhere,
-      orderBy: options.orderBy?.length
-        ? options.orderBy
-        : [sql`${preferredInForce()} DESC NULLS LAST`, desc(supplierItems.createdAt)],
+      orderBy: options.orderBy?.length ? options.orderBy : [asc(parties.displayName), asc(uom.symbol)],
       limit: options.limit,
       offset: options.offset,
     });
@@ -469,7 +489,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // tie-breaker so the total order is deterministic (offset cursors don't skip/duplicate).
   async findSuppliersFeedKeyset(
     options: { where?: SQL; orderBy: SQL[]; limit: number },
-    siteId?: string | null,
+    at: PurchasingTermsAt,
   ): Promise<{ rows: InventoryItemSupplierRow[]; hasMore: boolean }> {
     return this.findKeyset<InventoryItemSupplierRow>({
       select: {
@@ -478,13 +498,13 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         siteCount: sourcingRuleCountSql(),
         supplierCode: suppliers.code,
         uomSymbol: uom.symbol,
-        ...sourcingRuleTermsSelect(),
+        ...sourcingRuleTermsSelect(at),
       },
       joins: [
         { table: suppliers, on: eq(supplierItems.supplierId, suppliers.id) },
         { table: parties, on: eq(suppliers.partyId, parties.id) },
         { table: uom, on: eq(supplierItems.uomId, uom.id) },
-        { table: inventoryItemSourcingRules, on: sourcingRuleJoin(siteId) },
+        { table: inventoryItemSourcingRules, on: sourcingRuleJoin(at.siteId) },
       ],
       where: options.where,
       orderBy: options.orderBy,
@@ -614,26 +634,36 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .then((rows) => rows.length > 0);
   }
 
-  // Returns one page of the supplier's items with the lead time and minimum order in force at the site, the scope each
-  // comes from — the site's own, the purchasing org's for every site, else the organization's — and what each falls
-  // back to
+  // Returns one page of supplier items — one supplier's, or every supplier's of an inventory item — with the price, lead
+  // time and minimum order in force in the purchasing org at the site, the scope each term comes from — the site's own,
+  // the purchasing org's for every site, else the organization's — and what each falls back to
   findPurchasingDataForTable(
-    supplierId: string,
-    siteId: string,
+    of: PurchasingDataOf,
+    at: PurchasingDataAt,
     options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number },
   ): Promise<{ result: PurchasingDataRow[]; count: number }> {
     const site = sitePurchasingData;
     const every = everySitePurchasingData;
     const toNumber = (value: unknown) => (value == null ? null : Number(value));
-    const ofSupplier = eq(supplierItems.supplierId, supplierId);
+    const purchasingOrgId = purchasingOrgParam(at.purchasingOrgId);
+    const siteId = sql`${at.siteId}::uuid`;
+    const rows =
+      'supplierId' in of
+        ? eq(supplierItems.supplierId, of.supplierId)
+        : eq(supplierItems.inventoryItemId, of.inventoryItemId);
     return this.findAllAndCount<PurchasingDataRow>({
       select: {
         supplierItemId: supplierItems.id,
+        supplierId: supplierItems.supplierId,
+        supplierName: parties.displayName,
+        supplierCode: suppliers.code,
         inventoryItemId: supplierItems.inventoryItemId,
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
         supplierItemCode: supplierItems.supplierItemCode,
-        siteId: sql<string>`${siteId}::uuid`,
+        siteId: sql<string>`${siteId}`,
+        unitPrice: currentPriceSql(purchasingOrgId, siteId),
+        currencyCode: currentPriceColumnSql<string>('currencyCode', purchasingOrgId, siteId),
         leadTimeDays: sql<
           number | null
         >`${termInForce(site.leadTimeDays, every.leadTimeDays, supplierItems.defaultLeadTimeDays)}`,
@@ -658,13 +688,15 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+        { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
         {
           // The site's own values
           table: site,
           on: and(
             eq(site.supplierItemId, supplierItems.id),
-            sql`${site.purchasingOrganizationId} = ${buyingPurchasingOrgId()}`,
-            sql`${site.siteId} = ${siteId}::uuid`,
+            sql`${site.purchasingOrganizationId} = ${purchasingOrgId}`,
+            sql`${site.siteId} = ${siteId}`,
           ),
           type: 'left',
         },
@@ -673,14 +705,18 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
           table: every,
           on: and(
             eq(every.supplierItemId, supplierItems.id),
-            sql`${every.purchasingOrganizationId} = ${buyingPurchasingOrgId()}`,
+            sql`${every.purchasingOrganizationId} = ${purchasingOrgId}`,
             isNull(every.siteId),
           ),
           type: 'left',
         },
       ],
-      where: options.where ? and(ofSupplier, options.where) : ofSupplier,
-      orderBy: options.orderBy?.length ? options.orderBy : [asc(inventoryItems.name)],
+      where: options.where ? and(rows, options.where) : rows,
+      orderBy: options.orderBy?.length
+        ? options.orderBy
+        : 'supplierId' in of
+          ? [asc(inventoryItems.name), asc(uom.symbol)]
+          : [asc(parties.displayName), asc(uom.symbol)],
       limit: options.limit,
       offset: options.offset,
     });
@@ -703,13 +739,15 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .orderBy(supplierItems.inventoryItemId, ...this.sourcingRulesFirst());
   }
 
-  // Returns the lead time and minimum order in force at the site for every unit the supplier sells each of the items in
+  // Returns the lead time and minimum order in force in the purchasing org at the site for every unit the supplier sells
+  // each of the items in
   findSiteTerms(
     supplierId: string,
-    siteId: string,
+    at: SiteTermsAt,
     inventoryItemIds: string[],
   ): Promise<({ inventoryItemId: string; uomId: string } & SupplierItemTerms)[]> {
-    const inForce = itemTermsInForce(buyingPurchasingOrgId(), sql`${siteId}::uuid`);
+    const siteId = at.siteId;
+    const inForce = itemTermsInForce(purchasingOrgParam(at.purchasingOrgId), sql`${siteId}::uuid`);
     return this.db
       .select({
         inventoryItemId: supplierItems.inventoryItemId,
@@ -741,6 +779,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // every site, if it sets any there
   async findPurchasingData(
     supplierItemId: string,
+    purchasingOrgId: string,
     siteId: string | null,
   ): Promise<SupplierItemPurchasingData | undefined> {
     const [row] = await this.db
@@ -749,7 +788,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .where(
         and(
           eq(supplierItemPurchasingData.supplierItemId, supplierItemId),
-          eq(supplierItemPurchasingData.purchasingOrganizationId, currentPurchasingOrgId()),
+          eq(supplierItemPurchasingData.purchasingOrganizationId, purchasingOrgId),
           siteId ? eq(supplierItemPurchasingData.siteId, siteId) : isNull(supplierItemPurchasingData.siteId),
         ),
       )
@@ -757,11 +796,18 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return row;
   }
 
-  // Writes the supplier item's own lead time and minimum order in the request's purchasing org, for one site or every site
+  // Writes the supplier item's own lead time and minimum order in a purchasing org, for one site or every site
   async upsertPurchasingData(
-    data: Pick<NewSupplierItemPurchasingData, 'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'>,
+    data: Pick<
+      NewSupplierItemPurchasingData,
+      'supplierItemId' | 'purchasingOrganizationId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'
+    > & { purchasingOrganizationId: string },
   ): Promise<void> {
-    const existing = await this.findPurchasingData(data.supplierItemId, data.siteId ?? null);
+    const existing = await this.findPurchasingData(
+      data.supplierItemId,
+      data.purchasingOrganizationId,
+      data.siteId ?? null,
+    );
     if (existing) {
       await this.db
         .update(supplierItemPurchasingData)
@@ -772,36 +818,49 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     await this.db.insert(supplierItemPurchasingData).values(data);
   }
 
-  // Returns the supplier items that hold purchasing data of their own at a level: one site, or every site
-  async findItemIdsWithPurchasingData(supplierItemIds: string[], siteId: string | null): Promise<string[]> {
+  // Returns the supplier items that hold purchasing data of their own in a purchasing org at a level: one site, or every
+  // site
+  async findItemIdsWithPurchasingData(
+    supplierItemIds: string[],
+    purchasingOrgId: string,
+    siteId: string | null,
+  ): Promise<string[]> {
     const rows = await this.db
       .select({ supplierItemId: supplierItemPurchasingData.supplierItemId })
       .from(supplierItemPurchasingData)
-      .where(this.purchasingDataAt(supplierItemIds, siteId));
+      .where(this.purchasingDataAt(supplierItemIds, purchasingOrgId, siteId));
     return rows.map((row) => row.supplierItemId);
   }
 
-  // Updates the supplier items' own purchasing data at a level: one site, or every site
+  // Updates the supplier items' own purchasing data in a purchasing org at a level: one site, or every site
   async updatePurchasingData(
     supplierItemIds: string[],
+    purchasingOrgId: string,
     siteId: string | null,
     data: Pick<Partial<NewSupplierItemPurchasingData>, 'leadTimeDays' | 'minOrderQuantity'>,
   ): Promise<void> {
     if (supplierItemIds.length === 0) return;
-    await this.db.update(supplierItemPurchasingData).set(data).where(this.purchasingDataAt(supplierItemIds, siteId));
+    await this.db
+      .update(supplierItemPurchasingData)
+      .set(data)
+      .where(this.purchasingDataAt(supplierItemIds, purchasingOrgId, siteId));
   }
 
   // Inserts purchasing data rows
   async insertPurchasingData(
-    rows: Pick<NewSupplierItemPurchasingData, 'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'>[],
+    rows: (Pick<NewSupplierItemPurchasingData, 'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'> & {
+      purchasingOrganizationId: string;
+    })[],
   ): Promise<void> {
     if (rows.length === 0) return;
     await this.db.insert(supplierItemPurchasingData).values(rows);
   }
 
-  // Deletes the supplier items' own purchasing data at a level: one site, or every site
-  async deletePurchasingData(supplierItemIds: string[], siteId: string | null): Promise<void> {
-    await this.db.delete(supplierItemPurchasingData).where(this.purchasingDataAt(supplierItemIds, siteId));
+  // Deletes the supplier items' own purchasing data in a purchasing org at a level: one site, or every site
+  async deletePurchasingData(supplierItemIds: string[], purchasingOrgId: string, siteId: string | null): Promise<void> {
+    await this.db
+      .delete(supplierItemPurchasingData)
+      .where(this.purchasingDataAt(supplierItemIds, purchasingOrgId, siteId));
   }
 
   // Updates the supplier's items among the given ids; returns the ids updated
@@ -831,20 +890,21 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return and(supplierItemsOfRule(), eq(inventoryItemSourcingRules.siteId, siteId), sourcingRuleInForce()) as SQL;
   }
 
-  // Orders a supplier item's rows by its sourcing rule in force at the site: preferred first, then oldest
+  // Orders a supplier item's rows by its sourcing rule in force at the site: ruled first, by the item's order (blocked
+  // after the allowed), then oldest
   private sourcingRulesFirst(): SQL[] {
     return [
       sql`${inventoryItemSourcingRules.id} is null`,
-      desc(inventoryItemSourcingRules.isPreferred),
+      asc(inventoryItemSourcingRules.sortKey),
       asc(supplierItems.createdAt),
     ];
   }
 
   // Matches the supplier items' own purchasing data rows in the request's purchasing org at a level
-  private purchasingDataAt(supplierItemIds: string[], siteId: string | null): SQL | undefined {
+  private purchasingDataAt(supplierItemIds: string[], purchasingOrgId: string, siteId: string | null): SQL | undefined {
     return and(
       inArray(supplierItemPurchasingData.supplierItemId, supplierItemIds),
-      eq(supplierItemPurchasingData.purchasingOrganizationId, currentPurchasingOrgId()),
+      eq(supplierItemPurchasingData.purchasingOrganizationId, purchasingOrgId),
       siteId ? eq(supplierItemPurchasingData.siteId, siteId) : isNull(supplierItemPurchasingData.siteId),
     );
   }

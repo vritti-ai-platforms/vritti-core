@@ -5,11 +5,11 @@ import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from 
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
-import { useConfirm, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { Lock, LockOpen, Package, PackageMinus, PackagePlus, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   useDeleteOrderPackage,
   useReopenOrderPackage,
@@ -25,6 +25,10 @@ import {
 } from '@/schemas/orders';
 import { AddPackageMaterialDialog } from '../../forms/AddPackageMaterialDialog';
 import { type RestockAction, RestockMaterialDialog } from '../../forms/RestockMaterialDialog';
+
+// Material used less of, which asks where what is taken out goes
+type LoweredMaterial = Extract<RestockAction, { kind: 'lower' }>;
+
 import { SealPackageDialog } from '../../forms/SealPackageDialog';
 import { amountText, kgText, packageSizeText, packageTypeName, packageUnits } from '../order-packing';
 import { MaterialQuantityStepper } from './MaterialQuantityStepper';
@@ -54,8 +58,9 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
   const confirm = useConfirm();
   const sealDialog = useDialog();
   const addMaterialDialog = useDialog();
-  const restockDialog = useDialog();
-  const [restockAction, setRestockAction] = useState<RestockAction | null>(null);
+  // deleting a package with material, and using less of one, each ask where the material goes
+  const deleteDialog = useDialog();
+  const lowerDialog = useDataDialog<LoweredMaterial>();
 
   const unpackMutation = useUnpackOrderPackageItem();
   const updateMaterialMutation = useUpdateOrderPackageMaterial();
@@ -79,19 +84,18 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
   );
 
   // A package with material asks where the material goes; an empty one with none just confirms
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (pkg.materials.length > 0) {
-      setRestockAction({ kind: 'deletePackage' });
-      restockDialog.open();
+      deleteDialog.open();
       return;
     }
-    const confirmed = await confirm({
+    void confirm({
       title: `Delete Package ${pkg.sequence}?`,
       description: `Package ${pkg.sequence} (${pkg.label}) is removed from the order. It holds no stock and no packaging material.`,
       confirmLabel: 'Delete Package',
       variant: 'destructive',
+      onConfirm: () => deleteMutation.mutateAsync({ id: orderId, packageId: pkg.id, restockLocationId: null }),
     });
-    if (confirmed) deleteMutation.mutate({ id: orderId, packageId: pkg.id, restockLocationId: null });
   };
 
   const itemColumns = useMemo<ColumnDef<OrderPackageItem>[]>(
@@ -188,10 +192,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
               onRaise={(quantity) =>
                 updateMaterialMutation.mutate({ id: orderId, packageId: pkg.id, materialId: material.id, quantity })
               }
-              onLower={(quantity) => {
-                setRestockAction({ kind: 'lower', material, quantity });
-                restockDialog.open();
-              }}
+              onLower={(quantity) => lowerDialog.open({ kind: 'lower', material, quantity })}
             />
           );
         },
@@ -236,7 +237,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
       lockedTip,
       orderId,
       pkg,
-      restockDialog.open,
+      lowerDialog.open,
       updateMaterialMutation.isPending,
       updateMaterialMutation.mutate,
     ],
@@ -262,6 +263,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
 
   const addMaterialButton = (
     <Button
+      shortcut="n"
       size="sm"
       variant="outline"
       startAdornment={<Plus className="size-4" />}
@@ -420,35 +422,32 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
         content={(close) => <AddPackageMaterialDialog orderId={orderId} pkg={pkg} onSuccess={close} onCancel={close} />}
       />
       <Dialog
-        handle={restockDialog}
-        icon={restockAction?.kind === 'deletePackage' ? Trash2 : PackageMinus}
-        iconVariant={restockAction?.kind === 'deletePackage' ? 'destructive' : 'default'}
-        title={
-          restockAction?.kind === 'deletePackage'
-            ? `Delete Package ${pkg.sequence}?`
-            : restockAction?.kind === 'lower'
-              ? `Use Less ${restockAction.material.name}`
-              : 'Take Out Material'
-        }
-        description={
-          restockAction?.kind === 'deletePackage'
-            ? `Package ${pkg.sequence} is removed from the order. Say where its packaging material goes.`
-            : 'Say where the material taken out goes.'
-        }
-        content={(close) =>
-          restockAction && (
-            <RestockMaterialDialog
-              orderId={orderId}
-              pkg={pkg}
-              action={restockAction}
-              onSuccess={() => {
-                close();
-                if (restockAction.kind === 'deletePackage') onDeleted();
-              }}
-              onCancel={close}
-            />
-          )
-        }
+        handle={deleteDialog}
+        icon={Trash2}
+        iconVariant="destructive"
+        title={`Delete Package ${pkg.sequence}?`}
+        description={`Package ${pkg.sequence} is removed from the order. Say where its packaging material goes.`}
+        content={(close) => (
+          <RestockMaterialDialog
+            orderId={orderId}
+            pkg={pkg}
+            action={{ kind: 'deletePackage' }}
+            onSuccess={() => {
+              close();
+              onDeleted();
+            }}
+            onCancel={close}
+          />
+        )}
+      />
+      <Dialog
+        handle={lowerDialog}
+        icon={PackageMinus}
+        title={(lowered) => `Use Less ${lowered.material.name}`}
+        description="Say where the material taken out goes."
+        render={(close, lowered) => (
+          <RestockMaterialDialog orderId={orderId} pkg={pkg} action={lowered} onSuccess={close} onCancel={close} />
+        )}
       />
     </div>
   );

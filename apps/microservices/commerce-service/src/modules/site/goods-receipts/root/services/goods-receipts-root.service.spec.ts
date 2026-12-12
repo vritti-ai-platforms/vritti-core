@@ -41,6 +41,7 @@ const delivery = (overrides: Partial<InboundDeliveryRow> = {}): InboundDeliveryR
 const deliveryLine = (overrides: Partial<DeliveryLineReceivability> = {}): DeliveryLineReceivability => ({
   id: 'dl-1',
   purchaseOrderItemId: 'poi-1',
+  purchasingOrganizationId: 'po-1',
   primaryUomQty: 100,
   inventoryItemId: 'item-1',
   uomId: 'uom-strip',

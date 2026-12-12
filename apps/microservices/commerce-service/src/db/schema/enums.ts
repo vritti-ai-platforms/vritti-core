@@ -913,3 +913,10 @@ export const SupplierQuotationPostingChangeKindValues = {
   MRP_CREATED: 'MRP_CREATED',
   PRICE_SET: 'PRICE_SET',
 } as const satisfies Record<SupplierQuotationPostingChangeKind, SupplierQuotationPostingChangeKind>;
+
+export const sourcingRuleEnum = commerceSchema.enum('sourcing_rule', ['ALLOWED', 'BLOCKED']);
+export type SourcingRule = (typeof sourcingRuleEnum.enumValues)[number];
+export const SourcingRuleValues = {
+  ALLOWED: 'ALLOWED',
+  BLOCKED: 'BLOCKED',
+} as const satisfies Record<SourcingRule, SourcingRule>;

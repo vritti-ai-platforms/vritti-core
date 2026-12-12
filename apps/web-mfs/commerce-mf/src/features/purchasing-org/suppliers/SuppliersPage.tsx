@@ -144,6 +144,7 @@ export const SuppliersPage = () => {
 
   const extendButton = (
     <Button
+      shortcut="n"
       size="sm"
       permission={PO_SUPPLIERS.add}
       startAdornment={<Plus className="size-4" />}

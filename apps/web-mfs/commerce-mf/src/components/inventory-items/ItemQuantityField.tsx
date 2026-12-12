@@ -19,9 +19,6 @@ type BaseProps = Omit<
   inventoryItemId: string | undefined;
   // The only units it reads in, the primary unit still entered through the breakdown; every unit of the item without it
   uomIds?: string[];
-  // The units it loaded, narrowed to those allowed, each time they change: for a form that works with them too, which
-  // then needs no units of its own
-  onUnitsChange?: (units: ItemUnits) => void;
   ref?: React.Ref<HTMLElement>;
 };
 
@@ -50,17 +47,6 @@ function unitProps(units: ItemUnits) {
   };
 }
 
-// The item's units, reported to the form around the field each time they change
-function useReportedItemUnits(
-  inventoryItemId: string | undefined,
-  uomIds: string[] | undefined,
-  onUnitsChange: ((units: ItemUnits) => void) | undefined,
-): ItemUnits {
-  const units = useItemUnits(inventoryItemId, uomIds);
-  useEffect(() => onUnitsChange?.(units), [units, onUnitsChange]);
-  return units;
-}
-
 // QuantityField fed with an inventory item's units from the API, reading in its display unit where allowed (else the
 // smallest unit allowed, through every pack where the item cascades its units) and taking decimals where its primary
 // unit does; with a form and a unitName the unit it reads in is a form field too. Another item starts it over
@@ -77,8 +63,8 @@ export const ItemQuantityField = <TForm extends FieldValues>({
   );
 
 // The quantity alone, reading in the unit picked in it
-const ItemUnitsQuantityField = ({ inventoryItemId, uomIds, onUnitsChange, disabled, ...props }: BaseProps) => {
-  const units = useReportedItemUnits(inventoryItemId, uomIds, onUnitsChange);
+const ItemUnitsQuantityField = ({ inventoryItemId, uomIds, disabled, ...props }: BaseProps) => {
+  const units = useItemUnits(inventoryItemId, uomIds);
   return (
     <QuantityField key={inventoryItemId} {...props} {...unitProps(units)} disabled={disabled || !inventoryItemId} />
   );
@@ -92,11 +78,10 @@ const UnitBoundQuantityField = <TForm extends FieldValues>({
   onUnitChange,
   inventoryItemId,
   uomIds,
-  onUnitsChange,
   disabled,
   ...props
 }: BaseProps & UnitBinding<TForm>) => {
-  const units = useReportedItemUnits(inventoryItemId, uomIds, onUnitsChange);
+  const units = useItemUnits(inventoryItemId, uomIds);
   const uomId: string | undefined = useWatch({ control: form.control, name: unitName });
   const { defaultUnitId, unitById } = units;
   const unit = unitById(uomId);

@@ -38,8 +38,8 @@ export const SupplierBillingHeaderActions: React.FC<SupplierBillingHeaderActions
     invoice.source === SupplierBillingSourceValues.SELF_INVOICED &&
     invoice.status === SupplierBillingStatusValues.POSTED;
 
-  const handlePost = useCallback(async () => {
-    const confirmed = await confirm({
+  const handlePost = useCallback(() => {
+    void confirm({
       title: `Post invoice "${invoice.documentNumber}"?`,
       description:
         'Its lines set the final cost of the stock they cover and spread its charges over it: stock on hand is ' +
@@ -51,8 +51,8 @@ export const SupplierBillingHeaderActions: React.FC<SupplierBillingHeaderActions
           text: `${pluralize('open hold', invoice.openHoldCount, true)} — the invoice posts, but cannot be paid until they are released or resolved.`,
         },
       }),
+      onConfirm: () => postMutation.mutateAsync(invoice),
     });
-    if (confirmed) postMutation.mutate(invoice);
   }, [confirm, postMutation, invoice]);
 
   return (
@@ -143,8 +143,8 @@ const CancelInvoiceAction: React.FC<CancelInvoiceActionProps> = ({ removal, invo
   const confirm = useConfirm();
   const cancelMutation = removal.useCancelInvoice();
 
-  const handleCancel = useCallback(async () => {
-    const confirmed = await confirm({
+  const handleCancel = useCallback(() => {
+    void confirm({
       title: `Cancel invoice "${invoice.documentNumber}"?`,
       description:
         invoice.status === SupplierBillingStatusValues.POSTED
@@ -153,8 +153,8 @@ const CancelInvoiceAction: React.FC<CancelInvoiceActionProps> = ({ removal, invo
       confirmLabel: 'Cancel Invoice',
       cancelLabel: 'Keep Invoice',
       variant: 'destructive',
+      onConfirm: () => cancelMutation.mutateAsync(invoice),
     });
-    if (confirmed) cancelMutation.mutate(invoice);
   }, [confirm, cancelMutation, invoice]);
 
   return (

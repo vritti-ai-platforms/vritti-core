@@ -1,4 +1,4 @@
-import { keepPreviousData, type UseQueryOptions, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { type UseQueryOptions, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { LE_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { AxiosError } from 'axios';
@@ -19,7 +19,6 @@ export function useSupplierLeEnrollmentsTable(
   return useQuery<SupplierLeEnrollmentsTableResponse, AxiosError>({
     queryKey: SUPPLIERS_TABLE_KEY,
     queryFn: getSupplierLeEnrollmentsTable,
-    placeholderData: keepPreviousData,
     ...options,
     enabled: available && (options?.enabled ?? true),
   });

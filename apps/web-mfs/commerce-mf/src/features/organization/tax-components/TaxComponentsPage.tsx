@@ -133,7 +133,7 @@ export const TaxComponentsPage = () => {
                 confirmLabel: 'Delete',
                 variant: 'destructive',
               },
-              onClick: () => deleteMutation.mutate(r.id),
+              onClick: () => deleteMutation.mutateAsync(r.id),
             },
           ];
           return <RowActions actions={actions} />;
@@ -142,7 +142,7 @@ export const TaxComponentsPage = () => {
         enableHiding: false,
       },
     ],
-    [setActiveMutation, deleteMutation.mutate],
+    [setActiveMutation, deleteMutation.mutateAsync],
   );
 
   const taxComponentsTable = useDataTable({
@@ -180,6 +180,7 @@ export const TaxComponentsPage = () => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}

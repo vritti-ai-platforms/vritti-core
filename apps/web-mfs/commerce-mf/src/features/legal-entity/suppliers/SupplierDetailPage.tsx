@@ -166,7 +166,7 @@ export const SupplierDetailPage = () => {
           confirmLabel: 'Remove',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(supplier.supplierId)}
+        onClick={() => deleteMutation.mutateAsync(supplier.supplierId)}
         isLoading={deleteMutation.isPending}
         disabled={deleteMutation.isPending}
       />

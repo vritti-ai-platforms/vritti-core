@@ -3,7 +3,6 @@ import type { QuantityFieldProps, QuantityUnit } from '@vritti/quantum-ui/Quanti
 import type React from 'react';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityField';
-import type { ItemUnits } from '@/components/inventory-items/useItemUnits';
 import type { AllocationCaps } from './allocationCaps';
 
 type AllocationQuantityFieldProps<TForm extends FieldValues> = Pick<
@@ -18,8 +17,6 @@ type AllocationQuantityFieldProps<TForm extends FieldValues> = Pick<
   // No supplier picked yet: the field and its shortcut wait
   awaitingSupplier?: boolean;
   caps: AllocationCaps;
-  // The units the field loaded, which the form's rules and caps work with
-  onUnitsChange: (units: ItemUnits) => void;
   // The unit picked in the field and the one it read in before, after the form holds it
   onUnitChange?: (unit: QuantityUnit, previousUnit: QuantityUnit | undefined) => void;
   ref?: React.Ref<HTMLElement>;

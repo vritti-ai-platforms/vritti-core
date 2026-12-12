@@ -130,7 +130,7 @@ export const OrdersPage = () => {
         }}
         toolbarActions={{
           actions: (
-            <Button size="sm" permission={SITE_ORDERS.add} onClick={addDialog.open}>
+            <Button shortcut="n" size="sm" permission={SITE_ORDERS.add} onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               New Order
             </Button>

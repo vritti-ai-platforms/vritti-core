@@ -98,7 +98,9 @@ export const TaxClassDetailPage = () => {
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}
-        onClick={() => deleteMutation.mutate(taxClass.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })}
+        onClick={() =>
+          deleteMutation.mutateAsync(taxClass.id, { onSuccess: () => navigate('../..', { relative: 'path' }) })
+        }
         isLoading={deleteMutation.isPending}
         disabled={!taxClass.canDelete || deleteMutation.isPending}
         warning="This tax class is reserved by the system."

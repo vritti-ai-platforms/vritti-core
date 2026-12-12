@@ -110,6 +110,7 @@ export class PurchasingPickersService {
     if (!requestsAdditional(query, 'itemPrice')) return result;
     return this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, {
       siteId: query.enrolledAtSiteId,
+      purchasingOrgId: query.purchasingOrganizationId,
     });
   }
 
@@ -126,6 +127,7 @@ export class PurchasingPickersService {
         })
       : undefined;
     return {
+      purchasingOrganizationId: query.purchasingOrganizationId,
       activeOnly: query.activeOnly,
       inventoryItemId: query.inventoryItemId,
       enrolledAtSiteId: query.enrolledAtSiteId,
@@ -243,8 +245,13 @@ export class PurchasingPickersService {
 
   // Lists the supplier items with the price in force, narrowed by the picker's inputs
   private findPricedSupplierItems(query: PricedSupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
-    const { mode, supplierId, purchaseOrderId, excludeOnGoodsReceiptId, ...page } = query;
-    return this.supplierItemsService.findForSelect(page, { supplierId, purchaseOrderId, excludeOnGoodsReceiptId });
+    const { mode, supplierId, purchaseOrderId, purchasingOrganizationId, excludeOnGoodsReceiptId, ...page } = query;
+    return this.supplierItemsService.findForSelect(page, {
+      supplierId,
+      purchaseOrderId,
+      purchasingOrganizationId,
+      excludeOnGoodsReceiptId,
+    });
   }
 
   // Lists one supplier's items and units

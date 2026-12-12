@@ -1,12 +1,13 @@
-import type { ItemSupplierPriceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price.dto';
+import type { PriceTimelineRowDto } from '@domain/supplier-item-prices/dto/entity/price-timeline.dto';
 import type { InventoryItemPriceHistoryDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-history.dto';
-import type { PriceAtSite } from '@domain/supplier-item-prices/repositories/supplier-item-prices.repository';
+import { contextPurchasingOrgId, servingContextPurchasingOrgId } from '@domain/supplier-item-prices/price-workspace';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import { conditionValue, type FilterCondition } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 
 @Injectable()
 export class InventoryItemsPricesService {
@@ -15,21 +16,32 @@ export class InventoryItemsPricesService {
     private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
-  // Every supplier's price rows for the item at the site — its overrides and its purchasing organization's — paginated
+  // The item's price lines at the site in the purchasing org the table's context names, each with the most specific
+  // price it pays over time; nothing until the context names a purchasing org serving the site
   findForTable(
     inventoryItemId: string,
-    at: PriceAtSite,
     state: TableState,
-  ): Promise<{ result: ItemSupplierPriceDto[]; count: number }> {
-    return this.supplierItemPricesService.findItemPricesAtSiteForTable(inventoryItemId, at, state);
+    headers: NatsHeaders,
+  ): Promise<{ result: PriceTimelineRowDto[]; count: number }> {
+    const purchasingOrgId = servingContextPurchasingOrgId(headers, contextPurchasingOrgId(state.filters.context));
+    if (!purchasingOrgId) return Promise.resolve({ result: [], count: 0 });
+    return this.supplierItemPricesService.findPriceTimelineForTable(
+      { inventoryItemId },
+      { siteId: headers.siteId, purchasingOrgId },
+      state,
+    );
   }
 
-  // The item's price history at the site, per the context's unit (the item's own when none is picked)
+  // The item's price history at the site in the context's purchasing org, per the context's unit (the item's own when
+  // none is picked); empty until the context names a purchasing org serving the site
   async findHistory(
     inventoryItemId: string,
-    at: PriceAtSite,
     context: FilterCondition[],
+    headers: NatsHeaders,
   ): Promise<InventoryItemPriceHistoryDto> {
+    const purchasingOrgId = servingContextPurchasingOrgId(headers, contextPurchasingOrgId(context));
+    if (!purchasingOrgId) return { currency: null, lines: [] };
+    const at = { siteId: headers.siteId, purchasingOrgId };
     const primaryPerUnit = await this.primaryPerPickedUnit(inventoryItemId, conditionValue(context, 'uom'));
     return this.supplierItemPricesService.findItemPriceHistoryAtSite(
       inventoryItemId,

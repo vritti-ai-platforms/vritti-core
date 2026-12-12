@@ -18,6 +18,10 @@ export class CreatePurchaseSupplierBillingDto {
   @IsUUID('7')
   supplierId: string;
 
+  // A purchasing org serving the site: the invoice is on the supplier's terms there and covers its POs only
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()

@@ -1,6 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
@@ -19,8 +20,8 @@ import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { Plus, ReceiptText, Save, Send, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useMemo } from 'react';
+import { type DefaultValues, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import {
   buildReceiveWithInvoiceSchema,
@@ -33,6 +34,7 @@ import {
 } from '@/schemas/receive-with-invoices';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { LocationSelector } from '@/selectors/location';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import type { ReceivingBinding } from '../bindings';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
@@ -48,8 +50,9 @@ function enteredAmount(amount: CurrencyValue): CurrencyValue | undefined {
   return new Decimal(amount.value).isZero() ? undefined : amount;
 }
 
-// A saved draft as the form edits it; amounts the API sends as zero are left empty
-function draftFormValues(invoice: ReceiveWithInvoiceDetail): ReceiveWithInvoiceFormValues {
+// A saved draft as the form edits it; amounts the API sends as zero are left empty, and the purchasing org is picked
+// again (a draft does not keep one)
+function draftFormValues(invoice: ReceiveWithInvoiceDetail): DefaultValues<ReceiveWithInvoiceFormValues> {
   return {
     supplierId: invoice.supplierId,
     documentNumber: invoice.documentNumber,
@@ -132,12 +135,16 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     control: form.control,
     name: 'lines',
   });
-  const [pickedSupplierId, currencyCode, exchangeRate, documentDate, lines] = useWatch({
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
+  const [pickedSupplierId, currencyCode, exchangeRate, lines] = useWatch({
     control: form.control,
-    name: ['supplierId', 'currencyCode', 'exchangeRate', 'documentDate', 'lines'],
+    name: ['supplierId', 'currencyCode', 'exchangeRate', 'lines'],
   });
-  const [supplierCurrencies, setSupplierCurrencies] = useState<CurrencyCode[]>([]);
-  const lastSupplierIdRef = useRef<string | undefined>(pickedSupplierId);
+  // The supplier picked, whose currencies the invoice can be in, its default first
+  const supplierPicker = useContextState<SupplierPickerOption>({});
+  const supplierCurrencies: CurrencyCode[] = supplierPicker.selectedOption
+    ? currenciesDefaultFirst(supplierPicker.selectedOption.additionals)
+    : [];
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
 
   const openLinesQuery = receiveWithInvoices.useOpenLines({
@@ -175,17 +182,15 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   const discardMutation = receiveWithInvoices.useDiscard({ onSuccess: () => navigate('../..', { relative: 'path' }) });
 
   // The tax date follows the invoice date until it is picked
-  useEffect(() => {
-    if (documentDate && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', documentDate);
-  }, [documentDate, form]);
+  const followDocumentDate = (date: string | null) => {
+    if (date && !form.getFieldState('taxDate').isDirty) form.setValue('taxDate', date);
+  };
 
-  // The supplier offers its own currencies, starting from its default; another supplier starts the lines over, since
-  // they are picked from its allocations
+  // A newly picked supplier sets the currency to its default and starts the lines over, since they are picked from its
+  // allocations; the supplier the editor opens with (reported as it loads, before the field holds anything else) keeps
+  // both
   const handleSupplierSelect = (option: SupplierPickerOption | null) => {
-    setSupplierCurrencies(option ? currenciesDefaultFirst(option.additionals) : []);
-    const nextSupplierId = option ? String(option.value) : undefined;
-    const changed = nextSupplierId !== lastSupplierIdRef.current;
-    lastSupplierIdRef.current = nextSupplierId;
+    const changed = (option?.value ?? undefined) !== form.getValues('supplierId');
     if (changed) replaceLines([]);
     if (option && (changed || !form.getValues('currencyCode'))) {
       form.setValue('currencyCode', option.additionals.currencyCode, { shouldValidate: true });
@@ -195,6 +200,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   // The invoice as the API takes it: every amount in the invoice currency, the MRP only where the user may set it
   const toPayload = (data: ReceiveWithInvoiceFormData): ReceiveWithInvoicePayload => ({
     siteId: invoice ? undefined : siteId,
+    purchasingOrganizationId: data.purchasingOrganizationId,
     supplierId: data.supplierId,
     documentNumber: data.documentNumber,
     documentDate: data.documentDate,
@@ -222,37 +228,47 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
   });
 
   // Confirms and posts the saved draft: its receipts land in stock and its invoice settles their cost
-  const handlePost = async (draft: ReceiveWithInvoiceDetail) => {
-    const confirmed = await confirm({
+  const handlePost = (draft: ReceiveWithInvoiceDetail) => {
+    void confirm({
       title: `Post ${draft.documentNumber}?`,
       description:
         'The goods land in stock at their locations, the purchases move on, and the invoice is posted. Holds it ' +
         'raises do not stop posting but keep it from being paid until released. This cannot be undone.',
       confirmLabel: 'Post',
+      onConfirm: () => postMutation.mutateAsync(draft.supplierBillingId),
     });
-    if (confirmed) postMutation.mutate(draft.supplierBillingId);
   };
 
   // Confirms and discards the draft with the receipts and deliveries it created
-  const handleDiscard = async (draft: ReceiveWithInvoiceDetail) => {
-    const confirmed = await confirm({
+  const handleDiscard = (draft: ReceiveWithInvoiceDetail) => {
+    void confirm({
       title: `Discard ${draft.documentNumber}?`,
       description:
         'The draft invoice, its draft receipts and their deliveries are deleted, and an order it created is removed ' +
         'when nothing else uses it. The allocations stay open. This cannot be undone.',
       confirmLabel: 'Discard',
       variant: 'destructive',
+      onConfirm: () => discardMutation.mutateAsync(draft.supplierBillingId),
     });
-    if (confirmed) discardMutation.mutate(draft.supplierBillingId);
   };
 
   const saveMutation = invoice ? updateMutation : createMutation;
   const fields = (
     <>
       <FormSection title="Supplier & Site">
+        <PurchasingOrganizationSelector
+          name="purchasingOrganizationId"
+          selectFirst
+          onOptionSelect={() => {
+            if (!invoice) form.resetField('supplierId');
+          }}
+        />
         <SupplierSelector
+          key={purchasingOrganizationId}
           name="supplierId"
           siteId={invoiceSiteId}
+          purchasingOrganizationId={purchasingOrganizationId}
+          context={supplierPicker}
           onOptionSelect={handleSupplierSelect}
           disabled={!!invoice}
           disabledTip="A saved invoice keeps its supplier; discard it to invoice another"
@@ -266,7 +282,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       </FormSection>
       <FormSection title="Invoice">
         <TextField name="documentNumber" label="Invoice Number" placeholder="As printed by the supplier" />
-        <DatePicker name="documentDate" label="Invoice Date" />
+        <DatePicker name="documentDate" label="Invoice Date" onChange={followDocumentDate} />
         <DatePicker name="taxDate" label="Tax Date" description="Follows the invoice date until changed" />
         <CurrencySelector
           name="currencyCode"
@@ -332,6 +348,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
 
   const addLineAction = (
     <Button
+      shortcut="n"
       type="button"
       size="sm"
       variant="outline"

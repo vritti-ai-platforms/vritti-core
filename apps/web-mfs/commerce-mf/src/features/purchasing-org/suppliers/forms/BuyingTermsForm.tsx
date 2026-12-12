@@ -6,7 +6,7 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { useBuyingTermsSections, useDefaultCurrencyFollowsList } from '@/components/suppliers/useBuyingTermsSections';
+import { useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment, useUpdateSupplierPoEnrollment } from '@/hooks/purchasing-org/suppliers';
 import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
@@ -48,7 +48,6 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     },
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
-  useDefaultCurrencyFollowsList(form);
   const termsSections = useBuyingTermsSections(form);
 
   return (
@@ -101,7 +100,6 @@ export const EditBuyingTermsForm: React.FC<EditBuyingTermsFormProps> = ({ terms,
     defaultValues: buyingTermsFormValues(terms),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  useDefaultCurrencyFollowsList(form);
   const termsSections = useBuyingTermsSections(form, terms);
 
   return (

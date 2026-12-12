@@ -154,6 +154,7 @@ export const TemplatesTab = ({ accountId }: TemplatesTabProps) => {
         toolbarActions={{
           actions: (
             <Button
+              shortcut="n"
               size="sm"
               startAdornment={<Plus className="size-4" />}
               permission={ORG_WHATSAPP_ACCOUNTS.templates.add}

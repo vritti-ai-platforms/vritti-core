@@ -44,6 +44,7 @@ export type InboundDeliveryLineRow = InboundDeliveryLine & {
 export type InboundDeliveryLineTableRow = InboundDeliveryLineRow & { displayUnitRatios: DisplayUnitRatios };
 
 export type DeliveryLineReceivability = Pick<InboundDeliveryLine, 'id' | 'purchaseOrderItemId' | 'primaryUomQty'> & {
+  purchasingOrganizationId: string | null;
   inventoryItemId: string;
   uomId: string;
   poUomQty: number;
@@ -90,6 +91,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
         id: inboundDeliveryLines.id,
         purchaseOrderItemId: inboundDeliveryLines.purchaseOrderItemId,
         primaryUomQty: inboundDeliveryLines.primaryUomQty,
+        purchasingOrganizationId: purchaseOrders.purchasingOrganizationId,
         inventoryItemId: purchaseOrderItems.inventoryItemId,
         uomId: purchaseOrderItems.uomId,
         poUomQty: purchaseOrderItems.uomQty,
