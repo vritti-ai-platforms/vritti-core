@@ -18,7 +18,6 @@ import type {
   UpdateOrgSupplierPoEnrollmentVars,
 } from '@/schemas/supplier-po-enrollments';
 import type {
-  AddSupplierOrderContactVars,
   BulkSetSupplierActiveVars,
   CreatedSupplier,
   CreateSupplierPayload,
@@ -28,7 +27,6 @@ import type {
   UpdateSupplierVars,
 } from '@/schemas/suppliers';
 import {
-  addSupplierOrderContact,
   bulkSetSupplierActive,
   createSupplier,
   createSupplierLeEnrollment,
@@ -69,11 +67,6 @@ function useSupplierCommand<TData, TVars>(
 // Creates a supplier of the organization
 export function useCreateSupplier(options?: Options<CreateResponse<CreatedSupplier>, CreateSupplierPayload>) {
   return useSupplierCommand(createSupplier, [Tables.suppliers], options);
-}
-
-// Gives one of the supplier company's contacts the Ordering function; its Order Contact tab refreshes
-export function useAddSupplierOrderContact(options?: Options<SuccessResponse, AddSupplierOrderContactVars>) {
-  return useSupplierCommand(addSupplierOrderContact, [Tables.partyFunctions], options);
 }
 
 // Enrolls a supplier in a purchasing organization of the org; its Purchasing Orgs tab and counts refresh

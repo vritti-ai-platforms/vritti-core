@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type NewPartyRelationship,
   PartyCommunicationChannelValues,
-  type PartyFunctionType,
   type PartyRelationship,
   parties,
   partyCommunications,
   partyFunctions,
   partyRelationships,
+  supplierPoEnrollments,
 } from '@/db/schema';
 import type { PartyRelationshipRow, RelationshipFunction } from '../dto/entity/party-relationship.dto';
 
@@ -40,15 +40,22 @@ const childPhoneJoin = and(
   eq(childPhoneComm.isPrimary, true),
 );
 
+// How many purchasing orgs' supplier terms order through the contact
+function orderingPurchasingOrgCount() {
+  return sql<number>`(${new QueryBuilder()
+    .select({ count: sql<number>`count(*)::int` })
+    .from(supplierPoEnrollments)
+    .where(eq(supplierPoEnrollments.orderRelationshipId, partyRelationships.id))})`;
+}
+
 const relationshipRowSelect = {
   ...getColumns(partyRelationships),
   childName: parties.displayName,
   childEmail: childEmailComm.value,
   childPhone: childPhoneComm.value,
   functions: functionsSubquery,
+  orderingPurchasingOrgCount: orderingPurchasingOrgCount(),
 };
-
-const holdingFunction = alias(partyFunctions, 'holding_function');
 
 @Injectable()
 export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<typeof partyRelationships> {
@@ -75,23 +82,6 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
     });
   }
 
-  // Returns a company party's active contacts holding a function, with each one's name, main lines and functions, the
-  // primary holder first
-  findHoldingFunction(partyId: string, functionCode: PartyFunctionType): Promise<PartyRelationshipRow[]> {
-    return this.db
-      .select(relationshipRowSelect)
-      .from(partyRelationships)
-      .innerJoin(
-        holdingFunction,
-        and(eq(holdingFunction.partyRelationshipId, partyRelationships.id), eq(holdingFunction.function, functionCode)),
-      )
-      .innerJoin(parties, eq(parties.id, partyRelationships.childPartyId))
-      .leftJoin(childEmailComm, childEmailJoin)
-      .leftJoin(childPhoneComm, childPhoneJoin)
-      .where(and(eq(partyRelationships.parentPartyId, partyId), eq(partyRelationships.isActive, true)))
-      .orderBy(desc(holdingFunction.isPrimary), asc(partyRelationships.createdAt));
-  }
-
   // Returns paginated relationships with the parent company's display name, filtered by an already-built where clause
   findCompaniesForTable(options: {
     where?: SQL;
@@ -116,13 +106,6 @@ export class PartyRelationshipsDomainRepository extends PrimaryBaseRepository<ty
   async addRelationship(data: NewPartyRelationship): Promise<PartyRelationship> {
     const [row] = await this.db.insert(partyRelationships).values(data).returning();
     return row as PartyRelationship;
-  }
-
-  // Loads a company party's active link to a person, if there is one
-  findActiveContact(companyPartyId: string, personPartyId: string): Promise<PartyRelationship | undefined> {
-    return this.model.findFirst({
-      where: { parentPartyId: companyPartyId, childPartyId: personPartyId, isActive: true },
-    });
   }
 
   // Loads a single party relationship by id

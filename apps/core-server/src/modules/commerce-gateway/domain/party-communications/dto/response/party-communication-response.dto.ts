@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PARTY_FUNCTION_TYPES } from '@/modules/commerce-gateway/_shared/dto/party-function-assignment.dto';
 import {
   PARTY_COMMUNICATION_CHANNELS,
   PartyCommunicationAppDto,
@@ -28,8 +27,11 @@ export class PartyCommunicationResponseDto {
   @ApiProperty({ type: [PartyCommunicationAppDto], description: 'Messaging apps reachable on this number' })
   apps: PartyCommunicationAppDto[];
 
-  @ApiProperty({ enum: [PARTY_FUNCTION_TYPES.ORDERING], isArray: true, description: 'Functions this value handles' })
-  functions: (typeof PARTY_FUNCTION_TYPES.ORDERING)[];
+  @ApiProperty({
+    description:
+      "How many purchasing organizations' supplier terms pick this as their order email or phone, a company's or a contact person's",
+  })
+  orderingPurchasingOrgCount: number;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;

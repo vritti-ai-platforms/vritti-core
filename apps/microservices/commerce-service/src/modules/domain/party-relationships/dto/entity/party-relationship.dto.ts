@@ -10,6 +10,7 @@ export interface PartyRelationshipRow extends PartyRelationship {
   childEmail: string | null;
   childPhone: string | null;
   functions: RelationshipFunction[];
+  orderingPurchasingOrgCount: number;
 }
 
 export class PartyRelationshipDto {
@@ -22,10 +23,11 @@ export class PartyRelationshipDto {
   jobTitle: string | null;
   isActive: boolean;
   functions: RelationshipFunction[];
+  orderingPurchasingOrgCount: number;
   createdAt: string;
   updatedAt: string;
 
-  // Maps a PartyRelationship row (with the child's name, main lines, and functions) to a PartyRelationshipDto
+  // Maps a PartyRelationship row (with the child's name, main lines, functions and ordering picks) to a PartyRelationshipDto
   static from(entity: PartyRelationship, childName: string | null = null): PartyRelationshipDto {
     const row = entity as Partial<PartyRelationshipRow> & PartyRelationship;
     const dto = new PartyRelationshipDto();
@@ -38,6 +40,7 @@ export class PartyRelationshipDto {
     dto.jobTitle = entity.jobTitle ?? null;
     dto.isActive = entity.isActive;
     dto.functions = row.functions ?? [];
+    dto.orderingPurchasingOrgCount = row.orderingPurchasingOrgCount ?? 0;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

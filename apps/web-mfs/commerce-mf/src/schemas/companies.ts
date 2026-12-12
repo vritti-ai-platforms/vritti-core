@@ -18,7 +18,6 @@ import { countryCodeField } from './tax-jurisdictions';
 export { REGISTRATION_TYPE_LABELS, REGISTRATION_TYPE_OPTIONS, type RegistrationType } from './party-registrations';
 
 export const ContactFunctionValues = {
-  ORDER: 'ORDER',
   ACCOUNTS: 'ACCOUNTS',
   LOGISTICS: 'LOGISTICS',
   ESCALATION: 'ESCALATION',
@@ -29,7 +28,6 @@ export type ContactFunction = (typeof ContactFunctionValues)[keyof typeof Contac
 const CONTACT_FUNCTIONS = Object.values(ContactFunctionValues);
 
 export const CONTACT_FUNCTION_LABELS: Record<ContactFunction, string> = {
-  ORDER: 'Order',
   ACCOUNTS: 'Accounts',
   LOGISTICS: 'Logistics',
   ESCALATION: 'Escalation',
@@ -195,6 +193,7 @@ export interface CompanyContactRow {
   childPhone: string | null;
   jobTitle: string | null;
   functions: PartyFunctionResponse[];
+  orderingPurchasingOrgCount: number;
 }
 
 export type CompanyTaxRegistrationRow = PartyTaxRegistrationRow;

@@ -8,6 +8,7 @@ import { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
 import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
@@ -75,6 +76,7 @@ import {
   ApiSend,
   ApiSendEmail,
   ApiSetConversionRate,
+  ApiSetSupplierContact,
   ApiUpdateItem,
   ApiUpdateNotes,
   ApiUpdateStatus,
@@ -144,6 +146,18 @@ export class PoPurchaseOrdersGatewayController {
   backToDraft(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/back-to-draft`);
     return this.service.backToDraft(id);
+  }
+
+  // Sets a draft purchase order's supplier contact from the supplier's contacts, emails, phones and addresses
+  @Patch(':id/supplier-contact')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiSetSupplierContact()
+  setSupplierContact(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SetPurchaseOrderSupplierContactDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/supplier-contact`);
+    return this.service.setSupplierContact(id, dto);
   }
 
   // Returns one purchase order with its approval history and what the user may do with its approval

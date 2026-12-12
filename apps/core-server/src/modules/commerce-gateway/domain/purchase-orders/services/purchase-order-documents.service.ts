@@ -15,14 +15,18 @@ import {
   buildPurchaseOrderEmailHtml,
   buildPurchaseOrderEmailText,
   ESTIMATED_PRICE_NOTE,
+  itemLabel,
   type PurchaseOrderEmailData,
   type SupplierEmailData,
+  supplierContactLines,
 } from '../templates/purchase-order.email';
 
 export interface PurchaseOrderPdf {
   buffer: Buffer;
   filename: string;
 }
+
+type SupplierRecord = Pick<SupplierEmailData, 'name' | 'email'>;
 
 @Injectable()
 export class PurchaseOrderDocumentsService {
@@ -58,7 +62,7 @@ export class PurchaseOrderDocumentsService {
     });
   }
 
-  // Emails the purchase order with its PDF to the given address or the supplier's own, returning who it went to
+  // Emails the purchase order with its PDF to the given address, else its order email or the supplier's, returning it
   async email(
     po: PurchaseOrderResponseDto,
     items: PurchaseOrderItemResponseDto[],
@@ -76,7 +80,8 @@ export class PurchaseOrderDocumentsService {
     if (!recipientEmail) {
       throw new BadRequestException({
         label: 'Missing Recipient Email',
-        detail: 'The supplier has no email address. Enter the address to send this purchase order to.',
+        detail:
+          'Neither the order nor the supplier has an email address. Enter the address to send this purchase order to.',
       });
     }
 
@@ -112,9 +117,16 @@ export class PurchaseOrderDocumentsService {
     return { buffer, filename: this.fileName(po) };
   }
 
-  // Reads the supplier's name and email the documents are addressed to
-  private findSupplier(po: PurchaseOrderResponseDto): Promise<SupplierEmailData> {
-    return this.nats.send<SupplierEmailData>('commerce', 'le.suppliers.findById', { id: po.supplierId });
+  // Addresses the documents to the supplier through the order's own contact, address, email and phone where set
+  private async findSupplier(po: PurchaseOrderResponseDto): Promise<SupplierEmailData> {
+    const supplier = await this.nats.send<SupplierRecord>('commerce', 'le.suppliers.findById', { id: po.supplierId });
+    return {
+      name: supplier.name,
+      contactName: po.orderContactName,
+      address: po.orderAddress,
+      email: po.orderEmail ?? supplier.email,
+      phone: po.orderPhone,
+    };
   }
 
   // Reads the name of the site the purchase order is raised for, which heads its documents
@@ -215,7 +227,8 @@ export class PurchaseOrderDocumentsService {
     // --- META GRID ---
     const metaY = 730;
     const boxWidth = (CONTENT_WIDTH - 12) / 2;
-    const boxHeight = 72;
+    const supplierLines = supplierContactLines(supplier);
+    const boxHeight = Math.max(72, 38 + supplierLines.length * 12);
 
     // Supplier box
     page.drawRectangle({
@@ -230,10 +243,10 @@ export class PurchaseOrderDocumentsService {
     page.drawText('SUPPLIER', { x: MARGIN + 10, y: metaY - 16, size: 8, font: boldFont, color: GRAY });
     const supplierName = truncate(supplier.name ?? '-', boxWidth - 20, 11, boldFont);
     page.drawText(supplierName, { x: MARGIN + 10, y: metaY - 30, size: 11, font: boldFont, color: BLACK });
-    if (supplier.email) {
-      const supplierEmail = truncate(supplier.email, boxWidth - 20, 9, font);
-      page.drawText(supplierEmail, { x: MARGIN + 10, y: metaY - 44, size: 9, font, color: GRAY });
-    }
+    supplierLines.forEach((line, i) => {
+      const text = truncate(`${line.label}: ${line.value}`, boxWidth - 20, 9, font);
+      page.drawText(text, { x: MARGIN + 10, y: metaY - 44 - i * 12, size: 9, font, color: GRAY });
+    });
 
     // Order details box
     const detailsBoxX = MARGIN + boxWidth + 12;
@@ -333,13 +346,7 @@ export class PurchaseOrderDocumentsService {
 
       const textY = rowY + 7;
       const mrpText = item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : '';
-      const itemName =
-        truncate(
-          item.inventoryItemName ?? item.inventoryItemId,
-          colDesc - 16 - font.widthOfTextAtSize(mrpText, 9),
-          9,
-          font,
-        ) + mrpText;
+      const itemName = truncate(itemLabel(item), colDesc - 16 - font.widthOfTextAtSize(mrpText, 9), 9, font) + mrpText;
       page.drawText(String(index + 1), { x: MARGIN + 8, y: textY, size: 9, font, color: BLACK });
       page.drawText(itemName, { x: MARGIN + colNum + 8, y: textY, size: 9, font, color: BLACK });
 

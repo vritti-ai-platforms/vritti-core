@@ -209,6 +209,7 @@ function sourcingRuleJoin(siteId: string | null | undefined): SQL {
 
 const sitePurchasingData = alias(supplierItemPurchasingData, 'site_purchasing_data');
 const everySitePurchasingData = alias(supplierItemPurchasingData, 'every_site_purchasing_data');
+const displayUom = alias(uom, 'display_uom');
 
 // Whether the purchasing data table's site holds a value of the item's own
 export function purchasingDataSetHere(): SQL<boolean> {
@@ -242,8 +243,12 @@ export type PurchasingDataRow = {
   supplierCode: string;
   inventoryItemId: string;
   inventoryItemName: string;
+  uomId: string;
   uomSymbol: string;
+  displayUomId: string;
+  displayUomSymbol: string;
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   siteId: string;
   unitPrice: bigint | null;
   currencyCode: string | null;
@@ -659,8 +664,12 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         supplierCode: suppliers.code,
         inventoryItemId: supplierItems.inventoryItemId,
         inventoryItemName: inventoryItems.name,
+        uomId: supplierItems.uomId,
         uomSymbol: uom.symbol,
+        displayUomId: inventoryItems.displayUomId,
+        displayUomSymbol: displayUom.symbol,
         supplierItemCode: supplierItems.supplierItemCode,
+        supplierItemName: supplierItems.supplierItemName,
         siteId: sql<string>`${siteId}`,
         unitPrice: currentPriceSql(purchasingOrgId, siteId),
         currencyCode: currentPriceColumnSql<string>('currencyCode', purchasingOrgId, siteId),
@@ -688,6 +697,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, supplierItems.inventoryItemId), type: 'inner' },
         { table: uom, on: eq(uom.id, supplierItems.uomId), type: 'inner' },
+        { table: displayUom, on: eq(displayUom.id, inventoryItems.displayUomId), type: 'inner' },
         { table: suppliers, on: eq(suppliers.id, supplierItems.supplierId), type: 'inner' },
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
         {

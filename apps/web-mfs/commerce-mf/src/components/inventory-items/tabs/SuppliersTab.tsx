@@ -89,6 +89,11 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({
         cell: ({ row }) => <StringCell value={row.original.supplierItemCode} />,
       },
       {
+        accessorKey: 'supplierItemName',
+        header: 'Supplier Item Name',
+        cell: ({ row }) => <StringCell value={row.original.supplierItemName} />,
+      },
+      {
         accessorKey: 'uomSymbol',
         header: 'UOM',
         cell: ({ row }) => row.original.uomSymbol,
@@ -155,6 +160,7 @@ export const SuppliersTab: React.FC<SuppliersTabProps> = ({
           { id: 'supplierName', label: 'Supplier name' },
           { id: 'supplierCode', label: 'Supplier code' },
           { id: 'supplierItemCode', label: 'Item code' },
+          { id: 'supplierItemName', label: 'Item name' },
         ],
         searchAll: true,
       }}

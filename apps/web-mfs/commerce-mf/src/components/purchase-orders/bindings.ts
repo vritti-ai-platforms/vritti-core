@@ -33,6 +33,7 @@ import type {
   UseUpdatePurchaseOrderItem,
   UseUpdatePurchaseOrderNotes,
   UseUpdatePurchaseOrderStatus,
+  UseUpdatePurchaseOrderSupplierContact,
   UseUpdatePurchaseOrderTaxDate,
 } from './types';
 
@@ -85,6 +86,7 @@ export interface PurchaseOrdersBinding {
   useRemoveScheduleLine: UsePurchaseOrderScheduleLineAction;
   useCancelScheduleLine: UsePurchaseOrderScheduleLineAction;
   useUpdateNotes: UseUpdatePurchaseOrderNotes;
+  useUpdateSupplierContact: UseUpdatePurchaseOrderSupplierContact;
   useChangeSupplier: UseChangePurchaseOrderSupplier;
   useChangeExchangeRate: UseChangePurchaseOrderExchangeRate;
   useSetConversionRate: UseSetPurchaseOrderConversionRate;

@@ -49,6 +49,7 @@ export type PurchaseOrderCounts = {
 
 export type PurchaseOrderRow = PurchaseOrder & {
   supplierName: string | null;
+  supplierPartyId: string;
   purchases: PurchaseRef[];
   itemCount: number;
   hasPostedGoodsReceipt: boolean;
@@ -278,6 +279,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return {
       ...getColumns(purchaseOrders),
       supplierName: parties.displayName,
+      supplierPartyId: sql<string>`${suppliers.partyId}`,
       purchases: orderLinePurchases.refs(this.ownLineIds()),
       itemCount: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id)),
       hasPostedGoodsReceipt: sql<boolean>`${exists(postedGoodsReceiptItem)}`,
@@ -324,7 +326,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     );
   }
 
-  // Joins the supplier and its party for the supplier name
+  // Joins the supplier and its party for the supplier's name and party
   private joins() {
     return [
       { table: suppliers, on: eq(suppliers.id, purchaseOrders.supplierId) },

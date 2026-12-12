@@ -28,7 +28,11 @@ import {
   useInventoryItemsStockTable,
   useRemoveFromSite,
 } from '@/hooks/site/inventory-items';
-import { type SiteStockTableItemData, stockStatusFilterOptions } from '@/schemas/inventory-items';
+import {
+  inventoryItemTypeOptions,
+  type SiteStockTableItemData,
+  stockStatusFilterOptions,
+} from '@/schemas/inventory-items';
 import { SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { LocationFilter } from '@/selectors/location';
@@ -276,22 +280,33 @@ export const InventoryItemsPage = () => {
           );
         }}
         contextBar={
-          <SelectFilter
-            key="stockStatus"
-            name="stockStatus"
-            label="Status"
-            placeholder="All"
-            multiple
-            options={stockStatusFilterOptions}
-            mode="context"
-          />
+          <>
+            <SelectFilter
+              key="stockStatus"
+              name="stockStatus"
+              label="Status"
+              placeholder="All"
+              multiple
+              options={stockStatusFilterOptions}
+              mode="context"
+            />
+            <SelectFilter
+              key="type"
+              name="type"
+              label="Type"
+              placeholder="All"
+              multiple
+              options={inventoryItemTypeOptions}
+              mode="context"
+            />
+            <LocationFilter key="locationId" placeholder="All" multiple mode="context" />
+            <UomFilter key="uomId" placeholder="All" multiple mode="context" />
+          </>
         }
         filters={[
           <ValueFilter key="name" name="name" label="Name" fieldType="string" />,
           <CategoryFilter key="categoryId" multiple />,
-          <LocationFilter key="locationId" multiple />,
           <PurchasingGroupFilter key="purchasingGroupId" multiple />,
-          <UomFilter key="uomId" multiple />,
           <CurrencyFieldFilter
             key="stockValue"
             name="stockValue"

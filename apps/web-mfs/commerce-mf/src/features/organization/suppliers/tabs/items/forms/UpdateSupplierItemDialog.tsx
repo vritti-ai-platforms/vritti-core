@@ -36,6 +36,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
     resolver: zodResolver(updateSupplierItemSchema),
     defaultValues: {
       supplierItemCode: item.supplierItemCode ?? '',
+      supplierItemName: item.supplierItemName ?? '',
       uomId: item.uomId,
       minOrderQuantity: item.minOrderQuantity ?? undefined,
       defaultLeadTimeDays: item.defaultLeadTimeDays ?? undefined,
@@ -55,6 +56,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         itemId: item.id,
         data: {
           supplierItemCode: data.supplierItemCode ? data.supplierItemCode : null,
+          supplierItemName: data.supplierItemName ? data.supplierItemName : null,
           uomId: data.uomId,
           minOrderQuantity: data.minOrderQuantity ?? null,
           defaultLeadTimeDays: data.defaultLeadTimeDays ?? null,
@@ -74,6 +76,12 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
       />
       <TextField name="supplierItemCode" label="Supplier Item Code" placeholder="Supplier's code for this item" />
+      <TextField
+        name="supplierItemName"
+        label="Supplier Item Name"
+        placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+        description="Printed on purchase orders instead of the item's name"
+      />
       <TextField
         name="minOrderQuantity"
         label="Min Order Qty (optional)"

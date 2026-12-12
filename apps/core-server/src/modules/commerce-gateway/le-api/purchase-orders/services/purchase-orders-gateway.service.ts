@@ -12,6 +12,7 @@ import type { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/requ
 import type { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import type { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import type { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import type { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import type { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import type { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
 import type { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
@@ -127,6 +128,12 @@ export class LePurchaseOrdersGatewayService {
   async setConversionRate(id: string, dto: SetPurchaseOrderConversionRateDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.setConversionRate — id: ${id}, currency: ${dto.currencyCode}`);
     return this.nats.send('commerce', 'le.purchaseOrders.setConversionRate', { id, ...dto });
+  }
+
+  // Sets a draft purchase order's supplier contact from the supplier's contacts, emails, phones and addresses
+  setSupplierContact(id: string, dto: SetPurchaseOrderSupplierContactDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchaseOrders.setSupplierContact — id: ${id}`);
+    return this.nats.send('commerce', 'le.purchaseOrders.setSupplierContact', { id, ...dto });
   }
 
   // Sends a draft purchase order, for approval first when its supplier's enrollment asks for it, or an approved one

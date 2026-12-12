@@ -8,6 +8,8 @@ import {
   inventoryItemSourcingRules,
   type PartyType,
   parties,
+  partyAddresses,
+  partyAddressLine,
   partyCommunications,
   partyRelationships,
   paymentTerms,
@@ -26,6 +28,7 @@ const orderRel = alias(partyRelationships, 'spo_order_rel');
 const orderParty = alias(parties, 'spo_order_party');
 const orderEmail = alias(partyCommunications, 'spo_order_email');
 const orderPhone = alias(partyCommunications, 'spo_order_phone');
+const orderAddress = alias(partyAddresses, 'spo_order_address');
 
 export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
   supplierCode: string;
@@ -39,6 +42,7 @@ export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
+  orderAddress: string | null;
 };
 
 export type SupplierPoEnrollmentOfSupplier = SupplierPoEnrollment & { supplierCode: string };
@@ -228,7 +232,7 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
     ) as SQL;
   }
 
-  // Selects a record with its supplier, party, payment term and order contact names; its active flag and purchasing
+  // Selects a record with its supplier, party, payment term, order contact names and order address on one line; its active flag and purchasing
   // block are the organization's and the purchasing org's together
   private recordSelection() {
     return {
@@ -246,19 +250,21 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
       orderContactName: orderParty.displayName,
       orderEmail: orderEmail.value,
       orderPhone: orderPhone.value,
+      orderAddress: partyAddressLine(orderAddress),
     };
   }
 
-  // Joins every record's supplier, party and payment term, and its optional order contacts
+  // Joins every record's supplier, party and payment term, and its optional order contact, email, phone and address
   private recordJoins(): RepositoryJoin[] {
     return [
       { table: suppliers, on: eq(suppliers.id, supplierPoEnrollments.supplierId), type: 'inner' },
       { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
       { table: paymentTerms, on: eq(paymentTerms.id, supplierPoEnrollments.paymentTermId), type: 'inner' },
       { table: orderRel, on: eq(orderRel.id, supplierPoEnrollments.orderRelationshipId) },
-      { table: orderParty, on: eq(orderParty.id, orderRel.childPartyId) },
+      { table: orderParty, on: eq(orderParty.id, supplierPoEnrollments.orderPersonPartyId) },
       { table: orderEmail, on: eq(orderEmail.id, supplierPoEnrollments.orderEmailCommunicationId) },
       { table: orderPhone, on: eq(orderPhone.id, supplierPoEnrollments.orderPhoneCommunicationId) },
+      { table: orderAddress, on: eq(orderAddress.id, supplierPoEnrollments.orderAddressId) },
     ];
   }
 }

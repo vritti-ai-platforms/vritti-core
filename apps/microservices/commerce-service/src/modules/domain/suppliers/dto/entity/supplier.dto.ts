@@ -11,6 +11,7 @@ export class SupplierItemDto {
   inventoryItemId: string;
   inventoryItemName: string;
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   uomId: string;
   uomSymbol: string;
   // The least the supplier sells per order, in the item's unit
@@ -30,6 +31,7 @@ export class SupplierItemDto {
     dto.inventoryItemId = entity.inventoryItemId;
     dto.inventoryItemName = itemName ?? '';
     dto.supplierItemCode = entity.supplierItemCode ?? null;
+    dto.supplierItemName = entity.supplierItemName ?? null;
     dto.uomId = entity.uomId;
     dto.uomSymbol = uomSymbol;
     dto.minOrderQuantity = entity.minOrderQuantity ?? null;
@@ -70,6 +72,7 @@ export class InventoryItemSupplierDto {
   supplierName: string;
   supplierCode: string;
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   uomId: string;
   uomSymbol: string;
   // Sites the supplier item is set up at
@@ -98,6 +101,7 @@ export class InventoryItemSupplierDto {
     dto.supplierName = supplierName ?? '';
     dto.supplierCode = supplierCode ?? '';
     dto.supplierItemCode = entity.supplierItemCode ?? null;
+    dto.supplierItemName = entity.supplierItemName ?? null;
     dto.uomId = entity.uomId;
     dto.uomSymbol = uomSymbol;
     dto.siteCount = entity.siteCount;

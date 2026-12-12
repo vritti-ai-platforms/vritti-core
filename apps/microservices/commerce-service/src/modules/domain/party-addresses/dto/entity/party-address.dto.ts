@@ -7,6 +7,7 @@ export interface PartyAddressFunction {
 
 export interface PartyAddressWithFunctions extends PartyAddress {
   functions: PartyAddressFunction[];
+  orderingPurchasingOrgCount: number;
 }
 
 export class PartyAddressDto {
@@ -20,9 +21,10 @@ export class PartyAddressDto {
   countryCode: string;
   isActive: boolean;
   functions: PartyAddressFunction[];
+  orderingPurchasingOrgCount: number;
   createdAt: string;
 
-  // Maps a PartyAddress entity (with any aggregated functions) to a PartyAddressDto
+  // Maps a PartyAddress entity (with any aggregated functions and ordering picks) to a PartyAddressDto
   static from(entity: PartyAddress | PartyAddressWithFunctions): PartyAddressDto {
     const dto = new PartyAddressDto();
     dto.id = entity.id;
@@ -35,6 +37,7 @@ export class PartyAddressDto {
     dto.countryCode = entity.countryCode;
     dto.isActive = entity.isActive;
     dto.functions = 'functions' in entity ? (entity.functions ?? []) : [];
+    dto.orderingPurchasingOrgCount = 'orderingPurchasingOrgCount' in entity ? entity.orderingPurchasingOrgCount : 0;
     dto.createdAt = entity.createdAt.toISOString();
     return dto;
   }

@@ -56,7 +56,7 @@ export const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ bindin
             value: 'overview',
             label: 'Overview',
             permission: permissions.view,
-            content: <OverviewTab purchaseOrder={purchaseOrder} showSite={binding.spansSites} />,
+            content: <OverviewTab binding={binding} purchaseOrder={purchaseOrder} showSite={binding.spansSites} />,
           },
           {
             value: 'items',

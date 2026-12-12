@@ -123,7 +123,21 @@ const po = (overrides: Partial<PurchaseOrderRow> = {}): PurchaseOrderRow =>
     ...overrides,
   }) as PurchaseOrderRow;
 
-const supplier = { id: 'sup-2', name: 'Acme', currencyCode: 'USD', currencyCodes: ['USD'], paymentTermId: 'pt-1' };
+const contact = {
+  orderContactName: 'Ann Lee',
+  orderEmail: 'orders@acme.test',
+  orderPhone: '+1 555 0100',
+  orderAddress: '1 Main St, Springfield, IL 62701, US',
+};
+
+const supplier = {
+  id: 'sup-2',
+  name: 'Acme',
+  currencyCode: 'USD',
+  currencyCodes: ['USD'],
+  paymentTermId: 'pt-1',
+  contact,
+};
 
 const rejection = (label: string, field?: string) => ({
   response: expect.objectContaining(field ? { label, errors: [expect.objectContaining({ field })] } : { label }),
@@ -371,5 +385,30 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
     await expect(service.setConversionRate(po({ status: 'APPROVED' }), 'USD', 80)).rejects.toMatchObject(
       rejection('Cannot Change Conversion Rate'),
     );
+  });
+});
+
+describe('PurchaseOrdersDomainService supplier contact', () => {
+  it("moves a draft to another supplier with that supplier's contact", async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.changeSupplier(po(), { ...supplier, currencyCode: 'INR', currencyCodes: ['INR'] }, 'INR', undefined);
+    expect(update).toHaveBeenCalledWith('po-1', expect.objectContaining({ supplierId: 'sup-2', ...contact }));
+  });
+
+  it('sets only the parts of the contact it is given on a draft', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await service.setSupplierContact(po(), { orderEmail: 'buyer@acme.test', orderPhone: null });
+    expect(update).toHaveBeenCalledWith('po-1', { orderEmail: 'buyer@acme.test', orderPhone: null });
+  });
+
+  it('keeps the contact of a PO no longer a draft as sent', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ update });
+    await expect(service.setSupplierContact(po({ status: 'SENT' }), { orderEmail: null })).rejects.toMatchObject(
+      rejection('Cannot Change Supplier Contact'),
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 });

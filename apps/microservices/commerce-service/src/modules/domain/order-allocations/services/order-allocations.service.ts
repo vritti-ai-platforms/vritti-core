@@ -990,7 +990,7 @@ export class OrderAllocationsDomainService {
     });
   }
 
-  // Adds so much stock at a location with a source quant's lot, unit cost and currency, answering with its quant.
+  // Adds so much stock at a location with a source quant's lot, supplier, unit cost and currency, answering with its quant.
   // Created as plain quantity: the units of a serial-tracked item move with their stock instead of being made anew
   private async createQuantLike(
     orderId: string,
@@ -1005,6 +1005,7 @@ export class OrderAllocationsDomainService {
       quantity,
       unitCost: source.unitCost,
       lotId: source.lotId,
+      supplierId: source.supplierId,
       costCurrency: source.costCurrency ?? undefined,
       sourceType: CostSourceTypeValues.STOCK_TRANSFER,
       sourceId: orderId,

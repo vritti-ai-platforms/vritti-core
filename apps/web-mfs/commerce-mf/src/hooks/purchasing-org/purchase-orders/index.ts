@@ -39,4 +39,5 @@ export { useSetPurchaseOrderConversionRate } from './useSetPurchaseOrderConversi
 export { useUpdatePurchaseOrderItem } from './useUpdatePurchaseOrderItem';
 export { useUpdatePurchaseOrderNotes } from './useUpdatePurchaseOrderNotes';
 export { useUpdatePurchaseOrderStatus } from './useUpdatePurchaseOrderStatus';
+export { useUpdatePurchaseOrderSupplierContact } from './useUpdatePurchaseOrderSupplierContact';
 export { useUpdatePurchaseOrderTaxDate } from './useUpdatePurchaseOrderTaxDate';

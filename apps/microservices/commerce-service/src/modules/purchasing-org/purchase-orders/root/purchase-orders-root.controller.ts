@@ -4,6 +4,7 @@ import type { PurchaseOrderDetailDto } from '@domain/purchase-orders/dto/entity/
 import { ChangePurchaseOrderExchangeRateDto } from '@domain/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { SetPurchaseOrderConversionRateDto } from '@domain/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { SetPurchaseOrderSupplierContactDto } from '@domain/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderNotesDto } from '@domain/purchase-orders/dto/request/update-purchase-order-notes.dto';
 import { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
@@ -87,6 +88,13 @@ export class PoPurchaseOrdersRootController {
   setConversionRate(@Payload() dto: SetPurchaseOrderConversionRateDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.setConversionRate — id: ${dto.id}, currency: ${dto.currencyCode}`);
     return this.service.setConversionRate(dto);
+  }
+
+  // Sets a draft purchase order's supplier contact from the supplier's people, emails, phones and addresses
+  @MessagePattern({ cmd: 'po.purchaseOrders.setSupplierContact' })
+  setSupplierContact(@Payload() dto: SetPurchaseOrderSupplierContactDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.setSupplierContact — id: ${dto.id}`);
+    return this.service.setSupplierContact(dto);
   }
 
   // Marks a confirmed purchase order delivery completed, cancelling what its lines still had to receive

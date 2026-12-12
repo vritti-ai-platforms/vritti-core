@@ -1,9 +1,13 @@
 import { assertSitesOfPurchasingOrg, type PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
-import type { SupplierItemPurchasingDataRowDto } from '@domain/supplier-items/dto/entity/supplier-item-purchasing-data-row.dto';
+import type {
+  ItemUnitFactor,
+  SupplierItemPurchasingDataRowDto,
+} from '@domain/supplier-items/dto/entity/supplier-item-purchasing-data-row.dto';
 import type { BulkSetSupplierItemPurchasingDataDto } from '@domain/supplier-items/dto/request/bulk-set-supplier-item-purchasing-data.dto';
 import type { DeleteSupplierItemPurchasingDataDto } from '@domain/supplier-items/dto/request/delete-supplier-item-purchasing-data.dto';
 import type { SetSupplierItemPurchasingDataDto } from '@domain/supplier-items/dto/request/set-supplier-item-purchasing-data.dto';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import _ from '@vritti/api-sdk/lodash';
@@ -11,7 +15,10 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 @Injectable()
 export class PoSupplierItemsService {
-  constructor(private readonly supplierItemsService: SupplierItemsDomainService) {}
+  constructor(
+    private readonly supplierItemsService: SupplierItemsDomainService,
+    private readonly uomConversionsService: UomConversionsDomainService,
+  ) {}
 
   // Sets a supplier item's own lead time and minimum order in the purchasing org, for every site or one of its sites
   set(dto: SetSupplierItemPurchasingDataDto, workspace: PurchasingOrgWorkspace): Promise<SuccessResponseDto> {
@@ -39,6 +46,7 @@ export class PoSupplierItemsService {
       { supplierId },
       { siteId, purchasingOrgId: workspace.purchasingOrgId },
       state,
+      (pairs) => this.unitFactors(pairs),
     );
   }
 
@@ -46,5 +54,11 @@ export class PoSupplierItemsService {
   delete(dto: DeleteSupplierItemPurchasingDataDto, workspace: PurchasingOrgWorkspace): Promise<SuccessResponseDto> {
     assertSitesOfPurchasingOrg(workspace, _.map(dto.targets, 'siteId'), 'targets');
     return this.supplierItemsService.deletePurchasingData(dto, workspace.purchasingOrgId);
+  }
+
+  // Primary units per unit for the given items' units, through the shared conversion rules
+  private async unitFactors(pairs: { inventoryItemId: string; uomId: string }[]): Promise<ItemUnitFactor> {
+    const factors = await this.uomConversionsService.resolveFactors(pairs);
+    return (inventoryItemId, uomId) => factors.get(inventoryItemId, uomId);
   }
 }

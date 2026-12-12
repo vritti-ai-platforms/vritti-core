@@ -3,6 +3,9 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 export interface PurchaseOrderEmailItem {
   inventoryItemId: string;
   inventoryItemName: string | null;
+  // The supplier's code and name for the item when it was ordered; the name is printed instead of the item's
+  supplierItemCode: string | null;
+  supplierItemName: string | null;
   mrp: CurrencyAmountDto | null;
   uomQty: number;
   unitPrice: CurrencyAmountDto | null;
@@ -11,6 +14,12 @@ export interface PurchaseOrderEmailItem {
 }
 
 export const ESTIMATED_PRICE_NOTE = '* Estimated price — invoice at the actual price.';
+
+// Names a line as the supplier knows it: its name for the item (else the item's), then its code
+export function itemLabel(item: PurchaseOrderEmailItem): string {
+  const name = item.supplierItemName ?? item.inventoryItemName ?? item.inventoryItemId;
+  return item.supplierItemCode ? `${name} · ${item.supplierItemCode}` : name;
+}
 
 // Formats a line's unit price, starred when it is an estimate
 export function formatUnitPrice(item: PurchaseOrderEmailItem): string {
@@ -29,7 +38,20 @@ export interface PurchaseOrderEmailData {
 
 export interface SupplierEmailData {
   name: string | null;
+  contactName: string | null;
+  address: string | null;
   email: string | null;
+  phone: string | null;
+}
+
+// Lists the supplier's contact lines printed under its name: attention, address, email and phone, each when known
+export function supplierContactLines(supplier: SupplierEmailData): { label: string; value: string }[] {
+  return [
+    { label: 'Attn', value: supplier.contactName },
+    { label: 'Address', value: supplier.address },
+    { label: 'Email', value: supplier.email },
+    { label: 'Phone', value: supplier.phone },
+  ].filter((line): line is { label: string; value: string } => Boolean(line.value));
 }
 
 function escapeHtml(value: string): string {
@@ -65,11 +87,18 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
   const poNumber = escapeHtml(po.poNumber ?? '-');
   const supplierName = escapeHtml(supplier.name ?? '-');
   const notes = escapeHtml(po.notes ?? '-');
+  const supplierContactRows = supplierContactLines(supplier)
+    .map(
+      (line) => `
+        <tr>
+          <td style="padding: 6px 0;"><strong>${line.label}</strong></td>
+          <td style="padding: 6px 0;">${escapeHtml(line.value)}</td>
+        </tr>`,
+    )
+    .join('');
   const lineItems = po.items
     .map((item, index) => {
-      const itemName = escapeHtml(
-        `${item.inventoryItemName ?? item.inventoryItemId}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`,
-      );
+      const itemName = escapeHtml(`${itemLabel(item)}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`);
       return `
         <tr>
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${index + 1}</td>
@@ -94,7 +123,7 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
         <tr>
           <td style="padding: 6px 0;"><strong>Supplier</strong></td>
           <td style="padding: 6px 0;">${supplierName}</td>
-        </tr>
+        </tr>${supplierContactRows}
         <tr>
           <td style="padding: 6px 0;"><strong>Status</strong></td>
           <td style="padding: 6px 0;">${escapeHtml(po.status)}</td>
@@ -138,7 +167,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
   const totalAmountDisplay = resolveTotalAmountDisplay(po);
   const itemLines = po.items
     .map((item, index) => {
-      const itemName = `${item.inventoryItemName ?? item.inventoryItemId}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`;
+      const itemName = `${itemLabel(item)}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`;
       return `${index + 1}. ${itemName} | Qty: ${item.uomQty} | Unit: ${formatUnitPrice(item)} | Total: ${formatAmount(item.totalPrice)}`;
     })
     .join('\n');
@@ -147,6 +176,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
     `Purchase Order ${po.poNumber ?? '-'}`,
     '',
     `Supplier: ${supplier.name ?? '-'}`,
+    ...supplierContactLines(supplier).map((line) => `${line.label}: ${line.value}`),
     `Status: ${po.status}`,
     `Order Date: ${formatDate(po.orderDate)}`,
     `Expected Delivery: ${formatDate(po.latestExpectedDeliveryDate)}`,

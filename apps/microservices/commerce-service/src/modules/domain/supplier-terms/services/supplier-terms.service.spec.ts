@@ -1,7 +1,10 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import type { SupplierPoEnrollment } from '@/db/schema';
 import type {
+  SupplierOrderCommunicationRecord,
+  SupplierOrderingPool,
+  SupplierOrderingPoolIds,
+  SupplierPurchasingOrgTerms,
   SupplierTermsContextRecord,
   SupplierTermsDomainRepository,
 } from '../repositories/supplier-terms.repository';
@@ -22,16 +25,22 @@ const purchasingOrg = {
   priceTolerancePct: 1,
   qtyTolerancePct: 2,
   amountTolerance: 500n,
-  orderRelationshipId: null,
+  orderRelationshipId: 'rel-ann',
+  orderPersonPartyId: 'person-ann',
+  orderContactName: 'Ann Lee',
   orderEmailCommunicationId: 'c-po-email',
+  orderEmail: 'orders@acme.test',
   orderPhoneCommunicationId: 'c-po-phone',
+  orderPhone: '+1 555 0100',
+  orderAddressId: 'addr-1',
+  orderAddress: '1 Main St, Springfield, IL 62701, US',
   incoterms: null,
   incotermsPlace: null,
   minOrderValue: null,
   confirmationRequired: false,
   purchasingBlocked: false,
   isActive: true,
-} as unknown as SupplierPoEnrollment;
+} as unknown as SupplierPurchasingOrgTerms;
 
 const context: SupplierTermsContextRecord = {
   supplierId: 'sup-1',
@@ -48,8 +57,67 @@ const context: SupplierTermsContextRecord = {
   partyTaxRegistrationId: 'gstin-1',
 };
 
+const communications: Record<string, SupplierOrderCommunicationRecord> = {
+  'c-company-email': {
+    partyId: 'party-1',
+    channel: 'EMAIL',
+    value: 'sales@acme.test',
+    isActive: true,
+    isOwnerActiveContact: false,
+  },
+  'c-company-phone': {
+    partyId: 'party-1',
+    channel: 'PHONE',
+    value: '+1 555 0100',
+    isActive: true,
+    isOwnerActiveContact: false,
+  },
+  'c-ann-email': {
+    partyId: 'person-ann',
+    channel: 'EMAIL',
+    value: 'ann@acme.test',
+    isActive: true,
+    isOwnerActiveContact: true,
+  },
+  'c-bob-email': {
+    partyId: 'person-bob',
+    channel: 'EMAIL',
+    value: 'bob@acme.test',
+    isActive: true,
+    isOwnerActiveContact: true,
+  },
+  'c-old-email': {
+    partyId: 'party-1',
+    channel: 'EMAIL',
+    value: 'old@acme.test',
+    isActive: false,
+    isOwnerActiveContact: false,
+  },
+  'c-other-email': {
+    partyId: 'party-9',
+    channel: 'EMAIL',
+    value: 'x@other.test',
+    isActive: true,
+    isOwnerActiveContact: false,
+  },
+};
+
+const contacts: Record<string, NonNullable<SupplierOrderingPool['contact']>> = {
+  'person-ann': { relationshipId: 'rel-ann', isActive: true, personName: 'Ann Lee' },
+  'person-gone': { relationshipId: 'rel-gone', isActive: false, personName: 'Gone Away' },
+};
+
+const addresses: Record<string, NonNullable<SupplierOrderingPool['address']>> = {
+  'addr-1': { partyId: 'party-1', isActive: true, address: '1 Main St, Springfield, IL 62701, US' },
+  'addr-old': { partyId: 'party-1', isActive: false, address: 'Old Rd, Springfield, US' },
+  'addr-other': { partyId: 'party-9', isActive: true, address: 'Elsewhere, US' },
+};
+
 function setup(
-  options: { purchasingOrg?: Partial<SupplierPoEnrollment> | null; context?: Partial<SupplierTermsContextRecord> } = {},
+  options: {
+    purchasingOrg?: Partial<SupplierPurchasingOrgTerms> | null;
+    context?: Partial<SupplierTermsContextRecord>;
+  } = {},
 ) {
   const findPurchasingOrgTerms = jest
     .fn()
@@ -59,7 +127,19 @@ function setup(
     findPurchasingOrgTerms,
     findTermsContext,
     findSupplier: jest.fn().mockResolvedValue({ id: 'sup-1', partyId: 'party-1' }),
-    assertPicksUsable: jest.fn().mockResolvedValue(undefined),
+    findOrderingPool: jest.fn(
+      async (supplierId: string, ids: SupplierOrderingPoolIds): Promise<SupplierOrderingPool | undefined> =>
+        supplierId === 'sup-1'
+          ? {
+              supplierPartyId: 'party-1',
+              contact: (ids.personPartyId && contacts[ids.personPartyId]) || null,
+              email: (ids.emailCommunicationId && communications[ids.emailCommunicationId]) || null,
+              phone: (ids.phoneCommunicationId && communications[ids.phoneCommunicationId]) || null,
+              address: (ids.addressId && addresses[ids.addressId]) || null,
+              paymentTerm: ids.paymentTermId ? { isPublished: true } : null,
+            }
+          : undefined,
+    ),
     findPurchasingOrgApprovers: jest.fn().mockResolvedValue([{ id: 'spo-1', approverUserIds: ['u-po'] }]),
   } as unknown as SupplierTermsDomainRepository;
   const service = new SupplierTermsDomainService(repository, {} as never);
@@ -89,7 +169,13 @@ describe('SupplierTermsDomainService effective terms', () => {
       quarantineLocationId: 'loc-q',
       partyTaxRegistrationId: 'gstin-1',
       preferredBankAccountId: 'bank-le',
+      orderPersonId: 'person-ann',
+      orderContactName: 'Ann Lee',
       orderEmailCommunicationId: 'c-po-email',
+      orderEmail: 'orders@acme.test',
+      orderPhone: '+1 555 0100',
+      orderAddressId: 'addr-1',
+      orderAddress: '1 Main St, Springfield, IL 62701, US',
       legalEntityId: 'le-1',
       hasLegalEntityRecord: true,
     });
@@ -157,6 +243,83 @@ describe('SupplierTermsDomainService effective terms', () => {
     const { service } = setup();
     const approvers = await service.findApproverUserIds(['spo-1', 'spo-1']);
     expect(approvers).toEqual(new Map([['spo-1', ['u-po']]]));
+  });
+});
+
+const rejected = (field: string) => ({
+  response: expect.objectContaining({ errors: [expect.objectContaining({ field })] }),
+});
+
+describe('SupplierTermsDomainService ordering picks', () => {
+  it("stores a purchasing org record's picks with their owners, the person's email owned by the person", async () => {
+    const { service } = setup();
+    await expect(
+      service.resolveEnrollmentPicks('sup-1', {
+        paymentTermId: 'pt-po',
+        orderPersonId: 'person-ann',
+        orderEmailCommunicationId: 'c-ann-email',
+        orderPhoneCommunicationId: 'c-company-phone',
+        orderAddressId: 'addr-1',
+      }),
+    ).resolves.toEqual({
+      supplierPartyId: 'party-1',
+      orderAddressId: 'addr-1',
+      orderRelationshipId: 'rel-ann',
+      orderPersonPartyId: 'person-ann',
+      orderEmailCommunicationId: 'c-ann-email',
+      orderEmailPartyId: 'person-ann',
+      orderPhoneCommunicationId: 'c-company-phone',
+      orderPhonePartyId: 'party-1',
+    });
+  });
+
+  it('clears the picks a purchasing org record leaves out', async () => {
+    const { service } = setup();
+    await expect(service.resolveEnrollmentPicks('sup-1', { paymentTermId: 'pt-po' })).resolves.toMatchObject({
+      supplierPartyId: 'party-1',
+      orderRelationshipId: null,
+      orderPersonPartyId: null,
+      orderEmailCommunicationId: null,
+      orderEmailPartyId: null,
+      orderAddressId: null,
+    });
+  });
+
+  it.each([
+    ['a person who is not a contact', { orderPersonId: 'person-bob' }, 'orderPersonId'],
+    ['an inactive contact', { orderPersonId: 'person-gone' }, 'orderPersonId'],
+    [
+      "another contact's email",
+      { orderPersonId: 'person-ann', orderEmailCommunicationId: 'c-bob-email' },
+      'orderEmailCommunicationId',
+    ],
+    [
+      "a contact's email with no order person",
+      { orderPersonId: null, orderEmailCommunicationId: 'c-ann-email' },
+      'orderEmailCommunicationId',
+    ],
+    ['an inactive email', { orderEmailCommunicationId: 'c-old-email' }, 'orderEmailCommunicationId'],
+    ["another company's email", { orderEmailCommunicationId: 'c-other-email' }, 'orderEmailCommunicationId'],
+    ['a phone as the email', { orderEmailCommunicationId: 'c-company-phone' }, 'orderEmailCommunicationId'],
+    ['an email as the phone', { orderPhoneCommunicationId: 'c-company-email' }, 'orderPhoneCommunicationId'],
+    ['an inactive address', { orderAddressId: 'addr-old' }, 'orderAddressId'],
+    ["another company's address", { orderAddressId: 'addr-other' }, 'orderAddressId'],
+  ])('refuses %s', async (_case, picks, field) => {
+    const { service } = setup();
+    await expect(service.resolveEnrollmentPicks('sup-1', { paymentTermId: 'pt-po', ...picks })).rejects.toMatchObject(
+      rejected(field),
+    );
+  });
+
+  it("leaves out what a PO change leaves out, taking any active contact's email when no person is named", async () => {
+    const { service } = setup();
+    await expect(
+      service.resolveOrderingPicks('sup-1', { orderEmailCommunicationId: 'c-bob-email', orderAddressId: null }),
+    ).resolves.toEqual({
+      supplierPartyId: 'party-1',
+      email: { communicationId: 'c-bob-email', partyId: 'person-bob', value: 'bob@acme.test' },
+      address: null,
+    });
   });
 });
 

@@ -14,6 +14,12 @@ export class AddSupplierItemDto {
   @MaxLength(100)
   supplierItemCode?: string | null;
 
+  @Trim()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  supplierItemName?: string | null;
+
   @IsUUID('7')
   @IsNotEmpty()
   uomId: string;

@@ -29,6 +29,7 @@ const clearableLeadTimeDaysField = zodNumericField({
 export const addSupplierItemSchema = z.object({
   inventoryItemId: z.uuid('Inventory item is required'),
   supplierItemCode: z.string().max(100),
+  supplierItemName: z.string().max(255),
   uomId: z.uuid('Unit of measure is required'),
   minOrderQuantity: zodNumericField({ positive: true }).optional(),
   defaultLeadTimeDays: leadTimeDaysField.optional(),
@@ -42,6 +43,7 @@ export const addInventoryItemSupplierSchema = addSupplierItemSchema
 
 export const updateSupplierItemSchema = z.object({
   supplierItemCode: z.string().max(100),
+  supplierItemName: z.string().max(255),
   uomId: z.uuid('Unit of measure is required'),
   minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
   defaultLeadTimeDays: clearableLeadTimeDaysField,
@@ -107,6 +109,7 @@ export interface SetSupplierPostingBlockedVars {
 export interface AddSupplierItemPayload {
   inventoryItemId: string;
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   uomId: string;
   minOrderQuantity?: number;
   defaultLeadTimeDays?: number;
@@ -114,6 +117,7 @@ export interface AddSupplierItemPayload {
 
 export interface UpdateSupplierItemPayload {
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   uomId: string;
   minOrderQuantity: number | null;
   defaultLeadTimeDays: number | null;
@@ -137,6 +141,7 @@ export interface BulkSetSupplierItemDefaultLeadTimePayload {
 export interface AddInventoryItemSupplierPayload {
   supplierId: string;
   supplierItemCode?: string;
+  supplierItemName: string | null;
   uomId: string;
   minOrderQuantity?: number;
   defaultLeadTimeDays?: number;
@@ -183,6 +188,8 @@ export interface SupplierItemData {
   inventoryItemId: string;
   inventoryItemName: string;
   supplierItemCode: string | null;
+  // What the supplier calls the item; purchase orders print it instead of the item's name
+  supplierItemName: string | null;
   uomId: string;
   uomSymbol: string;
   // The least the supplier sells per order, in the item's unit
@@ -233,6 +240,7 @@ export interface InventoryItemSupplierData extends SupplierSourcingRuleTerms {
   supplierName: string;
   supplierCode: string;
   supplierItemCode: string | null;
+  supplierItemName: string | null;
   uomId: string;
   uomSymbol: string;
   // Sites the supplier item is set up at
@@ -445,12 +453,21 @@ export interface SupplierItemPurchasingDataRow {
   supplierCode: string;
   inventoryItemId: string;
   inventoryItemName: string;
+  uomId: string;
   uomSymbol: string;
+  // The item's display unit
+  displayUomId: string;
+  displayUomSymbol: string;
   supplierItemCode: string | null;
+  // What the supplier calls the item; null when it has not named it
+  supplierItemName: string | null;
   // The site the values are in force at
   siteId: string;
   // The price in force today in the purchasing org at the site: the site's own, else the one for all its sites
   unitPrice: CurrencyValue | null;
+  // The same price per the item's display unit; equal to unitPrice when the supplier sells in that unit, null without a
+  // price or a conversion
+  displayUnitPrice: CurrencyValue | null;
   leadTimeDays: number | null;
   leadTimeScope: PurchasingDataScope;
   leadTimeScopeName: string;
@@ -665,18 +682,6 @@ export const SupplierPickerModeValues = {
   PRICED: 'priced',
   ITEM: 'item',
 } as const;
-
-// Picks which of the supplier company's contacts takes its orders
-export const addSupplierOrderContactSchema = z.object({
-  personId: z.uuid('Contact is required'),
-});
-
-export type AddSupplierOrderContactFormData = z.infer<typeof addSupplierOrderContactSchema>;
-
-export interface AddSupplierOrderContactVars {
-  supplierId: string;
-  personId: string;
-}
 
 export interface PurchasingOrgSupplierSettingsRow {
   purchasingOrganizationId: string;

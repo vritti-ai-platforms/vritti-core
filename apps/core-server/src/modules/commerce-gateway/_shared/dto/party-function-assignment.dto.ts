@@ -5,8 +5,6 @@ export const PARTY_FUNCTION_TYPES = {
   REGISTERED: 'REGISTERED',
   BILLING: 'BILLING',
   SHIPPING: 'SHIPPING',
-  ORDERING: 'ORDERING',
-  ORDER: 'ORDER',
   ACCOUNTS: 'ACCOUNTS',
   LOGISTICS: 'LOGISTICS',
   ESCALATION: 'ESCALATION',
@@ -15,7 +13,11 @@ export const PARTY_FUNCTION_TYPES = {
 export type PartyFunctionType = (typeof PARTY_FUNCTION_TYPES)[keyof typeof PARTY_FUNCTION_TYPES];
 
 export class PartyFunctionAssignmentDto {
-  @ApiProperty({ description: 'Party function assigned to this contact or address', enum: PARTY_FUNCTION_TYPES })
+  @ApiProperty({
+    description:
+      'Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address',
+    enum: PARTY_FUNCTION_TYPES,
+  })
   @IsEnum(PARTY_FUNCTION_TYPES)
   function: PartyFunctionType;
 
@@ -26,7 +28,11 @@ export class PartyFunctionAssignmentDto {
 }
 
 export class PartyFunctionResponseDto {
-  @ApiProperty({ description: 'Party function assigned to this contact or address', enum: PARTY_FUNCTION_TYPES })
+  @ApiProperty({
+    description:
+      'Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address',
+    enum: PARTY_FUNCTION_TYPES,
+  })
   function: PartyFunctionType;
 
   @ApiProperty({ description: 'Whether this record is the primary target for the function' })

@@ -34,6 +34,7 @@ import {
   useUpdatePurchaseOrderItem,
   useUpdatePurchaseOrderNotes,
   useUpdatePurchaseOrderStatus,
+  useUpdatePurchaseOrderSupplierContact,
   useUpdatePurchaseOrderTaxDate,
 } from '@/hooks/legal-entity/purchase-orders';
 import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
@@ -79,6 +80,7 @@ export const binding: PurchaseOrdersBinding = {
   useRemoveScheduleLine: useRemovePurchaseOrderScheduleLine,
   useCancelScheduleLine: useCancelPurchaseOrderScheduleLine,
   useUpdateNotes: useUpdatePurchaseOrderNotes,
+  useUpdateSupplierContact: useUpdatePurchaseOrderSupplierContact,
   useChangeSupplier: useChangePurchaseOrderSupplier,
   useChangeExchangeRate: useChangePurchaseOrderExchangeRate,
   useSetConversionRate: useSetPurchaseOrderConversionRate,

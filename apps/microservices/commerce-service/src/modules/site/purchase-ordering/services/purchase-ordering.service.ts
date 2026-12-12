@@ -19,6 +19,7 @@ import {
   PurchaseOrdersDomainRepository,
 } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import {
+  type PurchaseOrderContactSnapshot,
   type PurchaseOrderEnrollmentSnapshot,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -207,6 +208,7 @@ export class PurchaseOrderingService {
       orderDate: order.orderDate,
       status: PurchaseOrderStatusValues.CONFIRMED,
       enrollment,
+      contact: enrollment,
     });
     const currentMrps = await this.mrpsService.findCurrentIds(
       order.lines.map((line) => line.allocation),
@@ -522,7 +524,8 @@ export class PurchaseOrderingService {
   // the draft in the site's legal entity and the purchases' purchasing organization when there is none, and returns it
   private async joinDraft(
     group: DraftGroup,
-    enrollment: PurchaseOrderEnrollmentSnapshot & { paymentTermId: string; terms: Map<string, SupplierItemTerms> },
+    enrollment: PurchaseOrderEnrollmentSnapshot &
+      PurchaseOrderContactSnapshot & { paymentTermId: string; terms: Map<string, SupplierItemTerms> },
     site: OrderingSite,
   ): Promise<DraftOrderRef> {
     await this.purchaseOrdersRepository.lockOpenDraft(group.key);
@@ -545,6 +548,7 @@ export class PurchaseOrderingService {
         orderDate: this.todayAt(site.siteTimezone),
         status: PurchaseOrderStatusValues.DRAFT,
         enrollment,
+        contact: enrollment,
       }));
     if (existing) await this.purchaseOrdersService.refreshSnapshot(existing, enrollment);
     const currentMrps = await this.mrpsService.findCurrentIds(

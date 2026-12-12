@@ -77,7 +77,12 @@ export function useRemoveCompanyContact(
     ...options,
     mutationFn: (companyContactId) => removeCompanyContact({ companyId, companyContactId }),
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.partyRelationships, Tables.partyFunctions, Tables.supplierEnrollments]);
+      invalidateWrites(queryClient, [
+        Tables.partyRelationships,
+        Tables.partyFunctions,
+        Tables.supplierEnrollments,
+        Tables.supplierPoEnrollments,
+      ]);
       options?.onSuccess?.(...args);
     },
   });

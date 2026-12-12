@@ -77,7 +77,12 @@ export function useDeletePersonCommunication(
     ...options,
     mutationFn: (communicationId) => deletePersonCommunication({ personId, communicationId }),
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.partyCommunications, Tables.partyCommunicationApps, Tables.partyFunctions]);
+      invalidateWrites(queryClient, [
+        Tables.partyCommunications,
+        Tables.partyCommunicationApps,
+        Tables.partyFunctions,
+        Tables.supplierPoEnrollments,
+      ]);
       options?.onSuccess?.(...args);
     },
   });

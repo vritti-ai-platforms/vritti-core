@@ -122,7 +122,8 @@ export class PurchaseOrderItemsDomainService {
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
   ) {}
 
-  // Adds a line priced in the PO currency, converting another quoted currency at the PO's rate for it
+  // Adds a line priced in the PO currency, converting another quoted currency at the PO's rate for it, keeping the
+  // supplier's code and name for the item
   async addItem(
     po: PurchaseOrderLinesContext,
     dto: AddPurchaseOrderItemDto,
@@ -151,9 +152,11 @@ export class PurchaseOrderItemsDomainService {
       schemeFreeQty: line.scheme.freeQty,
     });
 
+    const supplierItem = await this.repository.findSupplierItemCopy(po.id, line.inventoryItemId, line.uomId);
     const created = await this.repository.create({
       purchaseOrderId: po.id,
       inventoryItemId: line.inventoryItemId,
+      ...supplierItem,
       expectedDeliveryDate: line.expectedDeliveryDate,
       taxDate: po.taxDate,
       isTaxDateOverridden: false,
@@ -211,9 +214,11 @@ export class PurchaseOrderItemsDomainService {
         continue;
       }
       const scheduled = this.scheduledTotals(line.scheduleLines);
+      const supplierItem = await this.repository.findSupplierItemCopy(po.id, line.inventoryItemId, line.uomId);
       const created = await this.repository.create({
         purchaseOrderId: po.id,
         inventoryItemId: line.inventoryItemId,
+        ...supplierItem,
         expectedDeliveryDate: scheduled.deliveryDate,
         taxDate: po.taxDate,
         isTaxDateOverridden: false,
@@ -236,7 +241,8 @@ export class PurchaseOrderItemsDomainService {
     return [...touched.values()];
   }
 
-  // Updates a line's item, quantity, price, scheme, expected delivery or tax date, pricing it again in the PO currency;
+  // Updates a line's item, quantity, price, scheme, expected delivery or tax date, pricing it again in the PO currency
+  // and taking the supplier's code and name for a new item;
   // a line's only schedule line follows its delivery date and quantity, and a line ordering purchases' allocations keeps
   // the quantity they schedule
   async updateItem(
@@ -288,8 +294,13 @@ export class PurchaseOrderItemsDomainService {
       isDateChange: expectedDeliveryDate !== item.expectedDeliveryDate,
     });
 
+    const supplierItem =
+      inventoryItemId !== item.inventoryItemId
+        ? await this.repository.findSupplierItemCopy(po.id, inventoryItemId, item.uomId)
+        : {};
     await this.repository.update(item.id, {
       inventoryItemId,
+      ...supplierItem,
       expectedDeliveryDate,
       mrpId: line.mrpId,
       taxDate: dto.followPoTaxDate ? po.taxDate : (dto.taxDate ?? item.taxDate),

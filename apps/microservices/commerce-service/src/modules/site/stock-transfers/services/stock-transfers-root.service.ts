@@ -95,6 +95,7 @@ export class StockTransfersService {
         unitCost,
         costCurrency: sourceQuant.costCurrency ?? undefined,
         lotId: lotId ?? null,
+        supplierId: sourceQuant.supplierId,
         type: InventoryItemLedgerTypeValues.TRANSFER_IN,
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: id,

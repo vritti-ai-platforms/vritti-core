@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
@@ -18,7 +19,7 @@ import {
   type SupplierPoEnrollment,
   toBuyingTermsPayload,
 } from '@/schemas/supplier-po-enrollments';
-import { SupplierSelector } from '@/selectors/supplier';
+import { type LeSupplierOption, SupplierSelector } from '@/selectors/supplier';
 
 interface ExtendSupplierFormProps {
   onSuccess: () => void;
@@ -48,7 +49,15 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     },
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form);
+  const supplierPicker = useContextState<LeSupplierOption>({});
+  const termsSections = useBuyingTermsSections(form, { partyId: supplierPicker.selectedOption?.additionals.partyId });
+  // Whom and where orders go to belong to the supplier, so another supplier starts them over
+  const resetOrderContact = () => {
+    form.resetField('orderPersonId');
+    form.resetField('orderEmailCommunicationId');
+    form.resetField('orderPhoneCommunicationId');
+    form.resetField('orderAddressId');
+  };
 
   return (
     <Form
@@ -64,7 +73,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       })}
     >
       <FormSection title="Supplier" contentClassName="block">
-        <SupplierSelector name="supplierId" label="Supplier" />
+        <SupplierSelector name="supplierId" label="Supplier" context={supplierPicker} onChange={resetOrderContact} />
       </FormSection>
       {termsSections}
       <FormSection title="Status">
@@ -100,7 +109,7 @@ export const EditBuyingTermsForm: React.FC<EditBuyingTermsFormProps> = ({ terms,
     defaultValues: buyingTermsFormValues(terms),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form, terms);
+  const termsSections = useBuyingTermsSections(form, { partyId: terms.partyId, partyType: terms.partyType }, terms);
 
   return (
     <Form

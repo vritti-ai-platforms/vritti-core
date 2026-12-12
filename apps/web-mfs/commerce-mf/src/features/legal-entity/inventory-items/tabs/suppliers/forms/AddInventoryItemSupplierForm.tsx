@@ -28,6 +28,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
     resolver: zodResolver(addInventoryItemSupplierSchema),
     defaultValues: {
       supplierItemCode: '',
+      supplierItemName: '',
     },
   });
 
@@ -44,6 +45,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
       transformSubmit={(data) => ({
         supplierId: data.supplierId,
         supplierItemCode: data.supplierItemCode,
+        supplierItemName: data.supplierItemName ? data.supplierItemName : null,
         uomId: data.uomId,
         minOrderQuantity: data.minOrderQuantity,
         defaultLeadTimeDays: data.defaultLeadTimeDays,
@@ -78,6 +80,12 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
             label="Supplier Item Code"
             placeholder="Optional"
             description="The supplier's own code for this item"
+          />
+          <TextField
+            name="supplierItemName"
+            label="Supplier Item Name"
+            placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+            description="Printed on purchase orders instead of the item's name"
           />
         </FormSection>
 

@@ -4,6 +4,7 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
+import { type OrderContactPayload, orderContactShape } from '@/schemas/order-contacts';
 import type { PurchaseRef, PurchaseType } from '@/schemas/purchases';
 import type { SupplierBillingHoldCode, SupplierBillingStatus } from '@/schemas/supplier-billing';
 
@@ -86,6 +87,13 @@ export interface PurchaseOrderData {
   siteCode?: string;
   supplierId: string;
   supplierName: string;
+  // The supplier's company (or person) whose people, emails, phones and addresses its orders can go to
+  supplierPartyId: string;
+  // Whom and where the order goes to, copied from the supplier's terms when it was raised
+  orderContactName: string | null;
+  orderEmail: string | null;
+  orderPhone: string | null;
+  orderAddress: string | null;
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
@@ -131,6 +139,9 @@ export interface PurchaseOrderItemData {
   purchaseOrderId: string;
   inventoryItemId: string;
   inventoryItemName: string;
+  // The supplier's code and name for the item when it was ordered; the order prints them
+  supplierItemCode: string | null;
+  supplierItemName: string | null;
   expectedDeliveryDate: string;
   inboundDeliveryNumbers: string[];
   inboundDeliveryIds: string[];
@@ -371,6 +382,10 @@ export interface RejectPurchaseOrderPayload {
   reason: string;
 }
 
+export interface UpdatePurchaseOrderSupplierContactPayload extends Partial<OrderContactPayload> {
+  id: string;
+}
+
 export interface SendPurchaseOrderEmailPayload {
   id: string;
   email?: string | null;
@@ -522,6 +537,30 @@ export const updatePurchaseOrderNotesSchema = z.object({
 });
 
 export type UpdatePurchaseOrderNotesFormData = z.infer<typeof updatePurchaseOrderNotesSchema>;
+
+// Changes only what is picked: a purchase order keeps whom and where it goes to as text, so nothing starts picked
+export const updatePurchaseOrderSupplierContactSchema = z
+  .object(orderContactShape)
+  .refine((data) => Object.values(data).some((value) => value != null), {
+    message: 'Pick what to change',
+    path: ['orderEmailCommunicationId'],
+  });
+
+export type UpdatePurchaseOrderSupplierContactFormData = z.infer<typeof updatePurchaseOrderSupplierContactSchema>;
+
+// The picked records only; what is left unpicked stays as the order has it
+export function toPurchaseOrderSupplierContactPayload(
+  id: string,
+  data: UpdatePurchaseOrderSupplierContactFormData,
+): UpdatePurchaseOrderSupplierContactPayload {
+  return {
+    id,
+    ...(data.orderPersonId ? { orderPersonId: data.orderPersonId } : {}),
+    ...(data.orderEmailCommunicationId ? { orderEmailCommunicationId: data.orderEmailCommunicationId } : {}),
+    ...(data.orderPhoneCommunicationId ? { orderPhoneCommunicationId: data.orderPhoneCommunicationId } : {}),
+    ...(data.orderAddressId ? { orderAddressId: data.orderAddressId } : {}),
+  };
+}
 
 // `rateCurrency` is set when the new supplier moves the order into a foreign currency; its rate is then required
 export const changePurchaseOrderSupplierSchema = z

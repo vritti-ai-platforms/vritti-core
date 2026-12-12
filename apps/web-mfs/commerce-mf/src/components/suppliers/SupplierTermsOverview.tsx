@@ -4,6 +4,7 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import type React from 'react';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import type { PurchaseType } from '@/schemas/purchases';
+import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 import { PurchasingFlow } from './PurchasingFlow';
 
@@ -13,23 +14,19 @@ interface SupplierTermsOverviewProps {
   paymentTermName: string;
   purchaseType: PurchaseType;
   purchasing: SupplierPurchasingTerms;
-  orderContact: string | null;
-  orderEmail: string | null;
-  orderPhone: string | null;
+  ordering: Pick<SupplierPoEnrollment, 'orderContactName' | 'orderEmail' | 'orderPhone' | 'orderAddress'>;
   // Facts only one workspace shows (the site's tax registration and pay-to account)
   children?: React.ReactNode;
 }
 
-// A supplier's buying terms as they apply, and the documents its purchase type runs through with the settings on each
+// A supplier's buying terms as they apply, whom and where its orders go to, and the documents its purchase type runs through with the settings on each
 export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
   currencyCode,
   currencyCodes,
   paymentTermName,
   purchaseType,
   purchasing,
-  orderContact,
-  orderEmail,
-  orderPhone,
+  ordering,
   children,
 }) => {
   const { data: types } = usePurchaseTypes();
@@ -47,10 +44,20 @@ export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
             <DetailField label="Order Currencies" type="string" mono value={currencyCodes.join(', ')} />
             <DetailField label="Payment Term" type="string" value={paymentTermName} />
             <DetailField label="Purchase Type" type="string" value={type?.label} />
-            <DetailField label="Order Contact" type="string" value={orderContact} />
-            <DetailField label="Order Email" type="string" value={orderEmail} />
-            <DetailField label="Order Phone" type="string" value={orderPhone} />
             {children}
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Ordering</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-6">
+            <DetailField label="Order Person" type="string" value={ordering.orderContactName} />
+            <DetailField label="Order Email" type="string" value={ordering.orderEmail} />
+            <DetailField label="Order Phone" type="string" value={ordering.orderPhone} />
+            <DetailField label="Order Address" type="string" value={ordering.orderAddress} />
           </div>
         </CardContent>
       </Card>

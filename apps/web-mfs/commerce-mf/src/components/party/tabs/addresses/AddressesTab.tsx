@@ -4,6 +4,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
@@ -91,7 +92,14 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
                 permission: binding.permissions.delete,
                 confirm: {
                   title: 'Remove address?',
-                  description: `Remove the address at ${row.original.line1}?`,
+                  description: [
+                    `Remove the address at ${row.original.line1}?`,
+                    row.original.orderingPurchasingOrgCount > 0
+                      ? `It is picked as the order address in the supplier terms of ${pluralize('purchasing org', row.original.orderingPurchasingOrgCount, true)} and will be cleared there.`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },

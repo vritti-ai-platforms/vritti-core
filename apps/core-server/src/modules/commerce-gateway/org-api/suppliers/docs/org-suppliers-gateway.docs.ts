@@ -1,4 +1,3 @@
-import { CompanyContactResponseDto } from '@commerce/party-relationships/dto/response/company-contact-response.dto';
 import { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import { SetSupplierLeEnrollmentActiveDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-active.dto';
 import { SetSupplierLeEnrollmentPaymentBlockedDto } from '@commerce/supplier-le-enrollments/dto/request/set-supplier-le-enrollment-payment-blocked.dto';
@@ -13,7 +12,6 @@ import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments
 import { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
 import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
-import { AddSupplierOrderContactDto } from '@commerce/suppliers/dto/request/add-supplier-order-contact.dto';
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
@@ -331,36 +329,6 @@ export function ApiFindOrgSupplierLeEnrollmentsTable() {
     }),
     supplierParam,
     ApiResponse({ status: 200, type: OrgSupplierLeEnrollmentTableResponseDto }),
-  );
-}
-
-export function ApiAddOrgSupplierOrderContact() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add an order contact to a supplier',
-      description:
-        "Gives one of the supplier company's existing contacts the Ordering function. The contact itself is linked on the company; this only adds the function. The first order contact becomes the primary one.",
-    }),
-    supplierParam,
-    ApiBody({ type: AddSupplierOrderContactDto }),
-    ApiResponse({ status: 201, type: SuccessResponseDto }),
-    ApiResponse({
-      status: 404,
-      description: 'The supplier was not found, or the person is not an active contact of its company.',
-    }),
-    ApiResponse({ status: 409, description: 'The contact already handles ordering.' }),
-  );
-}
-
-export function ApiFindOrgSupplierOrderContacts() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "List a supplier's order contacts",
-      description: "The supplier company's active contacts who handle ordering, the primary one first.",
-    }),
-    supplierParam,
-    ApiResponse({ status: 200, type: [CompanyContactResponseDto] }),
-    notFound,
   );
 }
 

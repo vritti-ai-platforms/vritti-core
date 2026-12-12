@@ -47,7 +47,7 @@ export const ProblemDetail: React.FC<ProblemDetailProps> = ({ problem, onOpen })
     <span className="text-muted-foreground text-xs">{problem.detail}</span>
     {problem.lotNumber && (
       <span className="text-muted-foreground text-xs">
-        Batch <StringCell value={problem.lotNumber} mono />
+        Batch <StringCell value={problem.lotNumber} mono className="inline" />
       </span>
     )}
   </div>

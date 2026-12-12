@@ -4,6 +4,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -88,7 +89,14 @@ export const ContactsTab: React.FC<ContactsTabProps> = ({ companyId, onContactsC
                 permission: ORG_COMPANIES.contacts.delete,
                 confirm: {
                   title: 'Remove contact?',
-                  description: `Remove "${row.original.childName}" from this company?`,
+                  description: [
+                    `Remove "${row.original.childName}" from this company?`,
+                    row.original.orderingPurchasingOrgCount > 0
+                      ? `They, and any of their emails or phones, are picked for ordering in the supplier terms of ${pluralize('purchasing org', row.original.orderingPurchasingOrgCount, true)} and will be cleared there.`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },

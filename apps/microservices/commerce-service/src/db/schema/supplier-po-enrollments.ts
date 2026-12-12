@@ -21,8 +21,7 @@ import {
   readPurchasingOrgIds,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { purchaseTypeEnum } from './enums';
-import { partyCommunications, partyRelationships } from './parties';
+import { partyCommunicationChannelEnum, purchaseTypeEnum } from './enums';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
 
@@ -35,6 +34,8 @@ export const supplierPoEnrollments = commerceSchema.table(
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id, { onDelete: 'cascade' }),
+    // The supplier's party, whose addresses, contacts and communications the order picks come from
+    supplierPartyId: uuid('supplier_party_id').notNull(),
     // The order currency; new quotations and POs start in it
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // Every currency the purchasing org orders from the supplier in, the default included
@@ -53,9 +54,17 @@ export const supplierPoEnrollments = commerceSchema.table(
     qtyTolerancePct: decimal('qty_tolerance_pct', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
     // In minor units of the record's currency_code
     amountTolerance: bigint('amount_tolerance', { mode: 'bigint' }).notNull().default(0n),
+    // Who and where the purchasing org orders through: one of the supplier company's addresses, one of its contacts (the
+    // person the link is to), and an email and a phone of the company or of that person, each with its owner
+    orderAddressId: uuid('order_address_id'),
     orderRelationshipId: uuid('order_relationship_id'),
+    orderPersonPartyId: uuid('order_person_party_id'),
     orderEmailCommunicationId: uuid('order_email_communication_id'),
+    orderEmailPartyId: uuid('order_email_party_id'),
+    orderEmailChannel: partyCommunicationChannelEnum('order_email_channel').notNull().default('EMAIL'),
     orderPhoneCommunicationId: uuid('order_phone_communication_id'),
+    orderPhonePartyId: uuid('order_phone_party_id'),
+    orderPhoneChannel: partyCommunicationChannelEnum('order_phone_channel').notNull().default('PHONE'),
     incoterms: varchar('incoterms', { length: 3 }),
     incotermsPlace: varchar('incoterms_place', { length: 100 }),
     // In the order currency
@@ -73,20 +82,10 @@ export const supplierPoEnrollments = commerceSchema.table(
     unique('uq_supplier_po_enrollments').on(table.supplierId, table.purchasingOrganizationId),
     index('idx_supplier_po_enrollments_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
     foreignKey({
-      columns: [table.orderRelationshipId],
-      foreignColumns: [partyRelationships.id],
-      name: 'fk_supplier_po_enrollments_order_relationship',
-    }).onDelete('set null'),
-    foreignKey({
-      columns: [table.orderEmailCommunicationId],
-      foreignColumns: [partyCommunications.id],
-      name: 'fk_supplier_po_enrollments_order_email',
-    }).onDelete('set null'),
-    foreignKey({
-      columns: [table.orderPhoneCommunicationId],
-      foreignColumns: [partyCommunications.id],
-      name: 'fk_supplier_po_enrollments_order_phone',
-    }).onDelete('set null'),
+      columns: [table.supplierId, table.supplierPartyId],
+      foreignColumns: [suppliers.id, suppliers.partyId],
+      name: 'fk_supplier_po_enrollments_supplier_party',
+    }).onDelete('cascade'),
     check('supplier_po_enrollments_default_currency_chk', sql`${table.currencyCode} = ANY(${table.currencyCodes})`),
     check(
       'supplier_po_enrollments_approvers_chk',
@@ -99,6 +98,21 @@ export const supplierPoEnrollments = commerceSchema.table(
     check(
       'supplier_po_enrollments_estimated_tolerance_chk',
       sql`${table.estimatedPriceTolerancePct} IS NULL OR ${table.estimatedPriceTolerancePct} >= 0`,
+    ),
+    check(
+      'supplier_po_enrollments_order_picks_chk',
+      sql`(${table.orderRelationshipId} IS NULL) = (${table.orderPersonPartyId} IS NULL)
+        AND (${table.orderEmailCommunicationId} IS NULL) = (${table.orderEmailPartyId} IS NULL)
+        AND (${table.orderPhoneCommunicationId} IS NULL) = (${table.orderPhonePartyId} IS NULL)`,
+    ),
+    check(
+      'supplier_po_enrollments_order_owners_chk',
+      sql`(${table.orderEmailPartyId} IS NULL OR ${table.orderEmailPartyId} = ${table.supplierPartyId} OR ${table.orderEmailPartyId} = ${table.orderPersonPartyId})
+        AND (${table.orderPhonePartyId} IS NULL OR ${table.orderPhonePartyId} = ${table.supplierPartyId} OR ${table.orderPhonePartyId} = ${table.orderPersonPartyId})`,
+    ),
+    check(
+      'supplier_po_enrollments_order_channels_chk',
+      sql`${table.orderEmailChannel} = 'EMAIL' AND ${table.orderPhoneChannel} = 'PHONE'`,
     ),
     ...purchasingOrgOwnedPolicies({ orgWrites: true }),
   ],

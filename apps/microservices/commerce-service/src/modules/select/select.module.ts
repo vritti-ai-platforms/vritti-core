@@ -14,6 +14,7 @@ import { OfferingVariantsDomainModule } from '@domain/offering-variants/offering
 import { OfferingsDomainModule } from '@domain/offerings/offerings.module';
 import { PackagingTypesDomainModule } from '@domain/packaging-types/packaging-types.module';
 import { PartiesDomainModule } from '@domain/parties/parties.module';
+import { PartyAddressesDomainModule } from '@domain/party-addresses/party-addresses.module';
 import { PartyBankAccountsDomainModule } from '@domain/party-bank-accounts/party-bank-accounts.module';
 import { PartyCommunicationsDomainModule } from '@domain/party-communications/party-communications.module';
 import { PartyRelationshipsDomainModule } from '@domain/party-relationships/party-relationships.module';
@@ -56,6 +57,7 @@ import { UnitPickersService } from './services/unit-pickers.service';
     PartiesDomainModule,
     CustomersDomainModule,
     LocationsDomainModule,
+    PartyAddressesDomainModule,
     PartyBankAccountsDomainModule,
     PartyCommunicationsDomainModule,
     PartyRelationshipsDomainModule,

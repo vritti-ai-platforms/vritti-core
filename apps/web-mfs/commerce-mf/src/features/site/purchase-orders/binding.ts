@@ -62,6 +62,7 @@ export const binding: PurchaseOrdersBinding = {
   useRemoveScheduleLine: readOnlyMutation(),
   useCancelScheduleLine: readOnlyMutation(),
   useUpdateNotes: readOnlyMutation(),
+  useUpdateSupplierContact: readOnlyMutation(),
   useChangeSupplier: readOnlyMutation(),
   useChangeExchangeRate: readOnlyMutation(),
   useSetConversionRate: readOnlyMutation(),

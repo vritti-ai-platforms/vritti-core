@@ -7,7 +7,7 @@ import {
   partyFunctionAssignmentSchema,
 } from './party-functions';
 
-const ADDRESS_FUNCTIONS = ['REGISTERED', 'BILLING', 'SHIPPING', 'ORDERING'] as const;
+const ADDRESS_FUNCTIONS = ['REGISTERED', 'BILLING', 'SHIPPING'] as const;
 
 export type AddressFunction = (typeof ADDRESS_FUNCTIONS)[number];
 
@@ -15,7 +15,6 @@ export const ADDRESS_FUNCTION_LABELS: Record<AddressFunction, string> = {
   REGISTERED: 'Registered',
   BILLING: 'Bill-to',
   SHIPPING: 'Ship-to',
-  ORDERING: 'Ordering',
 };
 
 export const ADDRESS_FUNCTION_OPTIONS: PartyFunctionOption[] = ADDRESS_FUNCTIONS.map((value) => ({
@@ -79,7 +78,10 @@ export interface PartyAddressRow {
   countryCode: string;
   isActive: boolean;
   functions: PartyFunctionResponse[];
+  orderingPurchasingOrgCount: number;
   createdAt: string;
 }
 
 export type PartyAddressesTableResponse = TableResponse<PartyAddressRow>;
+
+export type PartyAddressSelectSource = 'id' | 'address';

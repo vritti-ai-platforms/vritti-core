@@ -1,17 +1,69 @@
 import { Injectable } from '@nestjs/common';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { PURCHASE_TYPE_FLOWS, purchaseTypeEnum, purchaseTypeLabel } from '@/db/schema';
+import {
+  type NewSupplierPoEnrollment,
+  type PartyCommunicationChannel,
+  PartyCommunicationChannelValues,
+  PURCHASE_TYPE_FLOWS,
+  purchaseTypeEnum,
+  purchaseTypeLabel,
+} from '@/db/schema';
 import { SupplierEffectiveTermsDto } from '../dto/entity/supplier-effective-terms.dto';
 import {
   type SiteSupplierSelectFilters,
   SiteSupplierSelectRepository,
 } from '../repositories/site-supplier-select.repository';
 import {
+  type SupplierOrderCommunicationRecord,
+  type SupplierOrderingPool,
   SupplierTermsDomainRepository,
-  type SupplierTermsPicks,
   type SupplierTermsScope,
 } from '../repositories/supplier-terms.repository';
+
+export interface SupplierOrderingPicks {
+  orderPersonId?: string | null;
+  orderEmailCommunicationId?: string | null;
+  orderPhoneCommunicationId?: string | null;
+  orderAddressId?: string | null;
+}
+
+export type SupplierOrderCommunication = { communicationId: string; partyId: string; value: string };
+
+export interface SupplierOrdering {
+  supplierPartyId: string;
+  person?: { relationshipId: string; personPartyId: string; name: string } | null;
+  email?: SupplierOrderCommunication | null;
+  phone?: SupplierOrderCommunication | null;
+  address?: { addressId: string; address: string } | null;
+}
+
+export type SupplierEnrollmentPickColumns = Required<
+  Pick<
+    NewSupplierPoEnrollment,
+    | 'supplierPartyId'
+    | 'orderAddressId'
+    | 'orderRelationshipId'
+    | 'orderPersonPartyId'
+    | 'orderEmailCommunicationId'
+    | 'orderEmailPartyId'
+    | 'orderPhoneCommunicationId'
+    | 'orderPhonePartyId'
+  >
+>;
+
+const ORDER_COMMUNICATION_PICKS = {
+  [PartyCommunicationChannelValues.EMAIL]: {
+    field: 'orderEmailCommunicationId',
+    label: 'Invalid Order Email',
+    noun: 'email address',
+  },
+  [PartyCommunicationChannelValues.PHONE]: {
+    field: 'orderPhoneCommunicationId',
+    label: 'Invalid Order Phone',
+    noun: 'phone number',
+  },
+} as const;
 
 // A supplier's terms in force at a site: its purchasing org record, its legal entity record, and the site's settings
 @Injectable()
@@ -20,13 +72,6 @@ export class SupplierTermsDomainService {
     private readonly repository: SupplierTermsDomainRepository,
     private readonly siteSupplierSelectRepository: SiteSupplierSelectRepository,
   ) {}
-
-  // Rejects a payment term or order contact pick that is unusable or not the supplier's own
-  async assertSupplierPicksUsable(supplierId: string, picks: SupplierTermsPicks): Promise<void> {
-    const supplier = await this.repository.findSupplier(supplierId);
-    if (!supplier) throw new NotFoundException('Supplier not found.');
-    await this.repository.assertPicksUsable(supplier.partyId, picks);
-  }
 
   // Returns options of the suppliers enrolled in the site's purchasing org with their terms there; with
   // supplyingInventoryItemIds, each marked when it supplies the item and, with onlySupplying, only those
@@ -101,6 +146,88 @@ export class SupplierTermsDomainService {
     return terms;
   }
 
+  // Checks a purchasing org record's payment term and ordering picks against the supplier's pool and returns the picks as
+  // the record's columns, each owner filled in; a pick left out is cleared
+  async resolveEnrollmentPicks(
+    supplierId: string,
+    fields: SupplierOrderingPicks & { paymentTermId: string },
+  ): Promise<SupplierEnrollmentPickColumns> {
+    const ordering = await this.resolveOrderingPicks(
+      supplierId,
+      {
+        orderPersonId: fields.orderPersonId ?? null,
+        orderEmailCommunicationId: fields.orderEmailCommunicationId ?? null,
+        orderPhoneCommunicationId: fields.orderPhoneCommunicationId ?? null,
+        orderAddressId: fields.orderAddressId ?? null,
+      },
+      fields.paymentTermId,
+    );
+    return {
+      supplierPartyId: ordering.supplierPartyId,
+      orderAddressId: ordering.address?.addressId ?? null,
+      orderRelationshipId: ordering.person?.relationshipId ?? null,
+      orderPersonPartyId: ordering.person?.personPartyId ?? null,
+      orderEmailCommunicationId: ordering.email?.communicationId ?? null,
+      orderEmailPartyId: ordering.email?.partyId ?? null,
+      orderPhoneCommunicationId: ordering.phone?.communicationId ?? null,
+      orderPhonePartyId: ordering.phone?.partyId ?? null,
+    };
+  }
+
+  // Checks the order contact, email, phone and address picked for a supplier against its pool and returns each with its
+  // owner and text; a pick left out stays out (undefined), null clears it. The contact is an active contact (person) of
+  // the supplier company; an email or phone is an active one on its channel of the company or of the picked person —
+  // with no person given, of any active contact of the company; the address is an active one of the company
+  async resolveOrderingPicks(
+    supplierId: string,
+    picks: SupplierOrderingPicks,
+    paymentTermId?: string,
+  ): Promise<SupplierOrdering> {
+    const pool = await this.repository.findOrderingPool(supplierId, {
+      personPartyId: picks.orderPersonId,
+      emailCommunicationId: picks.orderEmailCommunicationId,
+      phoneCommunicationId: picks.orderPhoneCommunicationId,
+      addressId: picks.orderAddressId,
+      paymentTermId,
+    });
+    if (!pool) throw new NotFoundException('Supplier not found.');
+    if (paymentTermId) SupplierTermsDomainService.assertPaymentTermUsable(pool.paymentTerm);
+    const ordering: SupplierOrdering = { supplierPartyId: pool.supplierPartyId };
+    if (picks.orderPersonId !== undefined) {
+      ordering.person = picks.orderPersonId
+        ? SupplierTermsDomainService.orderPerson(pool.contact, picks.orderPersonId)
+        : null;
+    }
+    if (picks.orderEmailCommunicationId !== undefined) {
+      ordering.email = picks.orderEmailCommunicationId
+        ? SupplierTermsDomainService.orderCommunication(
+            pool,
+            pool.email,
+            picks.orderPersonId,
+            picks.orderEmailCommunicationId,
+            PartyCommunicationChannelValues.EMAIL,
+          )
+        : null;
+    }
+    if (picks.orderPhoneCommunicationId !== undefined) {
+      ordering.phone = picks.orderPhoneCommunicationId
+        ? SupplierTermsDomainService.orderCommunication(
+            pool,
+            pool.phone,
+            picks.orderPersonId,
+            picks.orderPhoneCommunicationId,
+            PartyCommunicationChannelValues.PHONE,
+          )
+        : null;
+    }
+    if (picks.orderAddressId !== undefined) {
+      ordering.address = picks.orderAddressId
+        ? SupplierTermsDomainService.orderAddress(pool, picks.orderAddressId)
+        : null;
+    }
+    return ordering;
+  }
+
   // Returns why a supplier cannot be bought from at a site — not enrolled, inactive, blocked or without a record at
   // the site's legal entity — or null when it can
   purchasableProblemOf(terms: SupplierEffectiveTermsDto | undefined): string | null {
@@ -144,5 +271,87 @@ export class SupplierTermsDomainService {
   // Rejects buying from a supplier not orderable at the site (the request's when none is named)
   async assertPurchasable(supplierId: string, siteId: string | undefined, scope: SupplierTermsScope): Promise<void> {
     this.requireActiveSnapshot(await this.findEffectiveTerms(supplierId, siteId, scope));
+  }
+
+  // Refuses a payment term that does not exist or is still a draft
+  private static assertPaymentTermUsable(term: SupplierOrderingPool['paymentTerm']): void {
+    if (term?.isPublished) return;
+    throw new BadRequestException({
+      label: 'Invalid Payment Term',
+      detail: term
+        ? 'The selected payment term is a draft. Pick a published payment term.'
+        : 'The selected payment term does not exist.',
+      errors: [{ field: 'paymentTermId', message: term ? 'Payment term is not published' : 'Payment term not found' }],
+    });
+  }
+
+  // Returns the supplier company's active contact link to the person, refusing anyone else
+  private static orderPerson(
+    contact: SupplierOrderingPool['contact'],
+    personPartyId: string,
+  ): NonNullable<SupplierOrdering['person']> {
+    if (!contact?.isActive) {
+      throw new BadRequestException({
+        label: 'Invalid Order Contact',
+        detail: contact
+          ? 'The selected person is an inactive contact of this supplier. Activate the contact or pick another.'
+          : 'The selected person is not a contact of this supplier. Add them on its Contacts tab first.',
+        errors: [{ field: 'orderPersonId', message: contact ? 'Inactive contact' : 'Not a contact of this supplier' }],
+      });
+    }
+    return { relationshipId: contact.relationshipId, personPartyId, name: contact.personName };
+  }
+
+  // Returns an email or phone the supplier can be ordered through: active, on the channel, and the company's own or the
+  // picked person's (any active contact's when no person is given)
+  private static orderCommunication(
+    pool: SupplierOrderingPool,
+    row: SupplierOrderCommunicationRecord | null,
+    personPartyId: string | null | undefined,
+    communicationId: string,
+    channel: PartyCommunicationChannel,
+  ): SupplierOrderCommunication {
+    const target = ORDER_COMMUNICATION_PICKS[channel as keyof typeof ORDER_COMMUNICATION_PICKS];
+    const ownerAllowed =
+      row &&
+      (row.partyId === pool.supplierPartyId ||
+        (personPartyId === undefined ? row.isOwnerActiveContact : row.partyId === personPartyId));
+    const failure = !ownerAllowed
+      ? {
+          detail: `The selected ${target.noun} belongs to neither this supplier nor its order contact.`,
+          message: 'Not the supplier’s or its order contact’s',
+        }
+      : row.channel !== channel
+        ? { detail: `The selected value is not an ${target.noun}.`, message: `Not an ${target.noun}` }
+        : !row.isActive
+          ? {
+              detail: `The selected ${target.noun} is inactive. Pick an active one.`,
+              message: `Inactive ${target.noun}`,
+            }
+          : undefined;
+    if (failure || !row) {
+      throw new BadRequestException({
+        label: target.label,
+        detail: failure?.detail,
+        errors: [{ field: target.field, message: failure?.message ?? 'Not found' }],
+      });
+    }
+    return { communicationId, partyId: row.partyId, value: row.value };
+  }
+
+  // Returns one of the supplier company's active addresses, refusing any other
+  private static orderAddress(pool: SupplierOrderingPool, addressId: string): NonNullable<SupplierOrdering['address']> {
+    const row = pool.address;
+    const isOwn = row?.partyId === pool.supplierPartyId;
+    if (!row || !isOwn || !row.isActive) {
+      throw new BadRequestException({
+        label: 'Invalid Order Address',
+        detail: isOwn
+          ? 'The selected address is inactive. Pick an active one.'
+          : "The selected address is not one of this supplier's addresses.",
+        errors: [{ field: 'orderAddressId', message: isOwn ? 'Inactive address' : 'Not the supplier’s address' }],
+      });
+    }
+    return { addressId, address: row.address };
   }
 }

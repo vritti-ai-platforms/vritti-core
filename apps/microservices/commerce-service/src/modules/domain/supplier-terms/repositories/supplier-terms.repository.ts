@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, exists, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { and, asc, desc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   currentLegalEntityId,
   currentSiteId,
   type PartyCommunicationChannel,
-  PartyCommunicationChannelValues,
-  PartyFunctionTypeValues,
+  parties,
+  partyAddresses,
+  partyAddressLine,
   partyCommunications,
-  partyFunctions,
   partyRelationships,
   partyTaxRegistrations,
   paymentTerms,
@@ -20,19 +20,6 @@ import {
   supplierPoEnrollments,
   suppliers,
 } from '@/db/schema';
-
-const ORDER_COMMUNICATION_FIELDS = {
-  [PartyCommunicationChannelValues.EMAIL]: {
-    field: 'orderEmailCommunicationId',
-    label: 'Invalid Order Email',
-    noun: 'email address',
-  },
-  [PartyCommunicationChannelValues.PHONE]: {
-    field: 'orderPhoneCommunicationId',
-    label: 'Invalid Order Phone',
-    noun: 'phone number',
-  },
-} as const;
 
 export type SupplierTermsContextRecord = {
   supplierId: string;
@@ -51,11 +38,56 @@ export type SupplierTermsContextRecord = {
 
 export type SupplierTermsScope = { purchasingOrganizationId: string; legalEntityId?: string };
 
-export interface SupplierTermsPicks {
-  paymentTermId?: string;
-  orderRelationshipId?: string | null;
-  orderEmailCommunicationId?: string;
-  orderPhoneCommunicationId?: string;
+export type SupplierPurchasingOrgTerms = SupplierPoEnrollment & {
+  orderContactName: string | null;
+  orderEmail: string | null;
+  orderPhone: string | null;
+  orderAddress: string | null;
+};
+
+// What a supplier's order picks point at, read in one query: the supplier's party, the picked person's contact link to
+// it, each picked email and phone with whether its owner is an active contact of it, the picked address, and the payment
+// term; a part not asked for, or not found, is null
+export type SupplierOrderingPool = {
+  supplierPartyId: string;
+  contact: { relationshipId: string; isActive: boolean; personName: string } | null;
+  email: SupplierOrderCommunicationRecord | null;
+  phone: SupplierOrderCommunicationRecord | null;
+  address: { partyId: string; isActive: boolean; address: string } | null;
+  paymentTerm: { isPublished: boolean } | null;
+};
+
+export type SupplierOrderCommunicationRecord = {
+  partyId: string;
+  channel: PartyCommunicationChannel;
+  value: string;
+  isActive: boolean;
+  isOwnerActiveContact: boolean;
+};
+
+export type SupplierOrderingPoolIds = {
+  personPartyId?: string | null;
+  emailCommunicationId?: string | null;
+  phoneCommunicationId?: string | null;
+  addressId?: string | null;
+  paymentTermId?: string | null;
+};
+
+const orderPerson = alias(parties, 'st_order_person');
+const orderEmail = alias(partyCommunications, 'st_order_email');
+const orderPhone = alias(partyCommunications, 'st_order_phone');
+const orderAddress = alias(partyAddresses, 'st_order_address');
+const poolContact = alias(partyRelationships, 'st_pool_contact');
+const poolPerson = alias(parties, 'st_pool_person');
+const poolEmail = alias(partyCommunications, 'st_pool_email');
+const poolEmailOwner = alias(partyRelationships, 'st_pool_email_owner');
+const poolPhone = alias(partyCommunications, 'st_pool_phone');
+const poolPhoneOwner = alias(partyRelationships, 'st_pool_phone_owner');
+const poolAddress = alias(partyAddresses, 'st_pool_address');
+
+// Joins a row by id only when one is asked for
+function idMatches(column: AnyPgColumn, id: string | null | undefined): SQL {
+  return id ? eq(column, id) : sql`false`;
 }
 
 @Injectable()
@@ -111,12 +143,32 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
     return row;
   }
 
-  // Loads the supplier's record in a purchasing org
-  findPurchasingOrgTerms(
+  // Loads the supplier's record in a purchasing org with the text of its order contact, email, phone and address
+  async findPurchasingOrgTerms(
     supplierId: string,
     purchasingOrganizationId: string,
-  ): Promise<SupplierPoEnrollment | undefined> {
-    return this.model.findFirst({ where: { supplierId, purchasingOrganizationId } });
+  ): Promise<SupplierPurchasingOrgTerms | undefined> {
+    const [row] = await this.db
+      .select({
+        ...getColumns(supplierPoEnrollments),
+        orderContactName: orderPerson.displayName,
+        orderEmail: orderEmail.value,
+        orderPhone: orderPhone.value,
+        orderAddress: partyAddressLine(orderAddress),
+      })
+      .from(supplierPoEnrollments)
+      .leftJoin(orderPerson, eq(orderPerson.id, supplierPoEnrollments.orderPersonPartyId))
+      .leftJoin(orderEmail, eq(orderEmail.id, supplierPoEnrollments.orderEmailCommunicationId))
+      .leftJoin(orderPhone, eq(orderPhone.id, supplierPoEnrollments.orderPhoneCommunicationId))
+      .leftJoin(orderAddress, eq(orderAddress.id, supplierPoEnrollments.orderAddressId))
+      .where(
+        and(
+          eq(supplierPoEnrollments.supplierId, supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, purchasingOrganizationId),
+        ),
+      )
+      .limit(1);
+    return row as SupplierPurchasingOrgTerms | undefined;
   }
 
   // Returns the approvers of the purchasing org records with the given ids
@@ -127,133 +179,107 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
       .where(inArray(supplierPoEnrollments.id, ids));
   }
 
-  // Rejects any of the given picks that does not belong to the supplier's party or is unusable
-  async assertPicksUsable(partyId: string, picks: SupplierTermsPicks): Promise<void> {
-    if (picks.paymentTermId) await this.assertPaymentTermUsable(picks.paymentTermId);
-    if (picks.orderRelationshipId) {
-      await this.assertOrderRelationshipBelongsToParty(picks.orderRelationshipId, partyId);
-    }
-    if (picks.orderEmailCommunicationId) {
-      await this.assertOrderCommunicationUsable(
-        picks.orderEmailCommunicationId,
-        partyId,
-        PartyCommunicationChannelValues.EMAIL,
-      );
-    }
-    if (picks.orderPhoneCommunicationId) {
-      await this.assertOrderCommunicationUsable(
-        picks.orderPhoneCommunicationId,
-        partyId,
-        PartyCommunicationChannelValues.PHONE,
-      );
-    }
-  }
-
-  // Rejects an order email or phone that is not an active ORDERING communication of the supplier's party on that channel
-  async assertOrderCommunicationUsable(
-    communicationId: string,
-    partyId: string,
-    channel: PartyCommunicationChannel,
-  ): Promise<void> {
-    const target = ORDER_COMMUNICATION_FIELDS[channel as keyof typeof ORDER_COMMUNICATION_FIELDS];
+  // Reads everything a supplier's order picks point at in one query: its party, the person's contact link to it, each
+  // email and phone (with whether its owner is an active contact of the supplier), the address and the payment term;
+  // undefined when the supplier does not exist
+  async findOrderingPool(supplierId: string, ids: SupplierOrderingPoolIds): Promise<SupplierOrderingPool | undefined> {
+    const ownerJoin = (
+      ownerParent: AnyPgColumn,
+      ownerChild: AnyPgColumn,
+      ownerActive: AnyPgColumn,
+      owner: AnyPgColumn,
+    ) => and(eq(ownerParent, suppliers.partyId), eq(ownerChild, owner), eq(ownerActive, true));
     const [row] = await this.db
       .select({
-        partyId: partyCommunications.partyId,
-        channel: partyCommunications.channel,
-        isActive: partyCommunications.isActive,
-        isOrdering: exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(partyFunctions)
-            .where(
-              and(
-                eq(partyFunctions.partyCommunicationId, partyCommunications.id),
-                eq(partyFunctions.function, PartyFunctionTypeValues.ORDERING),
-              ),
-            ),
-        ),
+        supplierPartyId: suppliers.partyId,
+        contactRelationshipId: poolContact.id,
+        contactIsActive: poolContact.isActive,
+        contactPersonName: poolPerson.displayName,
+        emailPartyId: poolEmail.partyId,
+        emailChannel: poolEmail.channel,
+        emailValue: poolEmail.value,
+        emailIsActive: poolEmail.isActive,
+        emailOwnerIsActiveContact: sql<boolean>`${poolEmailOwner.id} IS NOT NULL`,
+        phonePartyId: poolPhone.partyId,
+        phoneChannel: poolPhone.channel,
+        phoneValue: poolPhone.value,
+        phoneIsActive: poolPhone.isActive,
+        phoneOwnerIsActiveContact: sql<boolean>`${poolPhoneOwner.id} IS NOT NULL`,
+        addressPartyId: poolAddress.partyId,
+        addressIsActive: poolAddress.isActive,
+        address: partyAddressLine(poolAddress),
+        paymentTermIsPublished: paymentTerms.isPublished,
       })
-      .from(partyCommunications)
-      .where(eq(partyCommunications.id, communicationId))
-      .limit(1);
-
-    const failure =
-      !row || row.partyId !== partyId
-        ? {
-            detail: `The selected ${target.noun} does not belong to this supplier.`,
-            message: 'Not a contact of this supplier',
-          }
-        : row.channel !== channel
-          ? { detail: `The selected value is not an ${target.noun}.`, message: `Not an ${target.noun}` }
-          : !row.isActive
-            ? {
-                detail: `The selected ${target.noun} is inactive. Pick an active one.`,
-                message: `Inactive ${target.noun}`,
-              }
-            : !row.isOrdering
-              ? {
-                  detail: `The selected ${target.noun} is not marked for ordering on the supplier.`,
-                  message: 'Not marked for ordering',
-                }
-              : undefined;
-    if (!failure) return;
-    throw new BadRequestException({
-      label: target.label,
-      detail: failure.detail,
-      errors: [{ field: target.field, message: failure.message }],
-    });
-  }
-
-  // Rejects payment-term picks that do not exist or are still drafts
-  async assertPaymentTermUsable(paymentTermId: string): Promise<void> {
-    const [term] = await this.db
-      .select({ isPublished: paymentTerms.isPublished })
-      .from(paymentTerms)
-      .where(eq(paymentTerms.id, paymentTermId))
-      .limit(1);
-    if (term?.isPublished) return;
-    throw new BadRequestException({
-      label: 'Invalid Payment Term',
-      detail: term
-        ? 'The selected payment term is a draft. Pick a published payment term.'
-        : 'The selected payment term does not exist.',
-      errors: [{ field: 'paymentTermId', message: term ? 'Payment term is not published' : 'Payment term not found' }],
-    });
-  }
-
-  // Rejects order-contact picks that are not a relationship of this party or do not hold the ORDER function
-  async assertOrderRelationshipBelongsToParty(relationshipId: string, partyId: string): Promise<void> {
-    const [relationship] = await this.db
-      .select({
-        parentPartyId: partyRelationships.parentPartyId,
-        hasOrderFunction: exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(partyFunctions)
-            .where(
-              and(
-                eq(partyFunctions.partyRelationshipId, partyRelationships.id),
-                eq(partyFunctions.function, PartyFunctionTypeValues.ORDER),
-              ),
-            ),
+      .from(suppliers)
+      .leftJoin(
+        poolContact,
+        and(eq(poolContact.parentPartyId, suppliers.partyId), idMatches(poolContact.childPartyId, ids.personPartyId)),
+      )
+      .leftJoin(poolPerson, eq(poolPerson.id, poolContact.childPartyId))
+      .leftJoin(poolEmail, idMatches(poolEmail.id, ids.emailCommunicationId))
+      .leftJoin(
+        poolEmailOwner,
+        ownerJoin(
+          poolEmailOwner.parentPartyId,
+          poolEmailOwner.childPartyId,
+          poolEmailOwner.isActive,
+          poolEmail.partyId,
         ),
-      })
-      .from(partyRelationships)
-      .where(eq(partyRelationships.id, relationshipId))
+      )
+      .leftJoin(poolPhone, idMatches(poolPhone.id, ids.phoneCommunicationId))
+      .leftJoin(
+        poolPhoneOwner,
+        ownerJoin(
+          poolPhoneOwner.parentPartyId,
+          poolPhoneOwner.childPartyId,
+          poolPhoneOwner.isActive,
+          poolPhone.partyId,
+        ),
+      )
+      .leftJoin(poolAddress, idMatches(poolAddress.id, ids.addressId))
+      .leftJoin(paymentTerms, idMatches(paymentTerms.id, ids.paymentTermId))
+      .where(eq(suppliers.id, supplierId))
       .limit(1);
-    if (!relationship || relationship.parentPartyId !== partyId) {
-      throw new BadRequestException({
-        label: 'Invalid Order Contact',
-        detail: 'The selected order contact does not belong to this supplier.',
-        errors: [{ field: 'orderRelationshipId', message: 'Not a contact of this supplier' }],
-      });
-    }
-    if (!relationship.hasOrderFunction) {
-      throw new BadRequestException({
-        label: 'Invalid Order Contact',
-        detail: 'The selected contact is not marked as an order contact.',
-        errors: [{ field: 'orderRelationshipId', message: 'Not an order contact' }],
-      });
-    }
+    if (!row) return undefined;
+    const communication = (
+      partyId: string | null,
+      channel: PartyCommunicationChannel | null,
+      value: string | null,
+      isActive: boolean | null,
+      isOwnerActiveContact: boolean,
+    ): SupplierOrderCommunicationRecord | null =>
+      partyId && channel && value !== null && isActive !== null
+        ? { partyId, channel, value, isActive, isOwnerActiveContact }
+        : null;
+    return {
+      supplierPartyId: row.supplierPartyId,
+      contact:
+        row.contactRelationshipId && row.contactIsActive !== null && row.contactPersonName !== null
+          ? {
+              relationshipId: row.contactRelationshipId,
+              isActive: row.contactIsActive,
+              personName: row.contactPersonName,
+            }
+          : null,
+      email: communication(
+        row.emailPartyId,
+        row.emailChannel,
+        row.emailValue,
+        row.emailIsActive,
+        row.emailOwnerIsActiveContact,
+      ),
+      phone: communication(
+        row.phonePartyId,
+        row.phoneChannel,
+        row.phoneValue,
+        row.phoneIsActive,
+        row.phoneOwnerIsActiveContact,
+      ),
+      address:
+        row.addressPartyId && row.addressIsActive !== null && row.address !== null
+          ? { partyId: row.addressPartyId, isActive: row.addressIsActive, address: row.address }
+          : null,
+      paymentTerm: row.paymentTermIsPublished === null ? null : { isPublished: row.paymentTermIsPublished },
+    };
   }
 }

@@ -1,5 +1,6 @@
-import { sql } from '@vritti/api-sdk/drizzle-orm';
+import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -84,6 +85,14 @@ export const partyAddresses = commerceSchema.table(
 export type PartyAddress = typeof partyAddresses.$inferSelect;
 export type NewPartyAddress = typeof partyAddresses.$inferInsert;
 
+// An address on one line — its lines, city, region and postal code, and country — skipping the parts it lacks
+export function partyAddressLine(
+  address: Record<'line1' | 'line2' | 'city' | 'region' | 'postalCode' | 'countryCode', AnyPgColumn>,
+): SQL<string> {
+  return sql<string>`concat_ws(', ', ${address.line1}, nullif(${address.line2}, ''), ${address.city},
+    nullif(concat_ws(' ', nullif(${address.region}, ''), nullif(${address.postalCode}, '')), ''), ${address.countryCode})`;
+}
+
 export const partyIdentifiers = commerceSchema.table(
   'party_identifiers',
   {
@@ -135,6 +144,7 @@ export const partyRelationships = commerceSchema.table(
   (table) => [
     unique('uq_party_rel_parent_child').on(table.parentPartyId, table.childPartyId),
     unique('uq_party_rel_parent_id').on(table.parentPartyId, table.id),
+    unique('uq_party_rel_parent_id_child').on(table.parentPartyId, table.id, table.childPartyId),
     index('idx_party_rel_parent').on(table.parentPartyId),
     orgIsolationPolicy(),
   ],
@@ -268,6 +278,7 @@ export const partyCommunications = commerceSchema.table(
     uniqueIndex('uq_party_communications_primary').on(table.partyId, table.channel).where(sql`is_primary = true`),
     unique('uq_party_communications_party_channel_value').on(table.partyId, table.channel, table.value),
     unique('uq_party_communications_party_id').on(table.partyId, table.id),
+    unique('uq_party_communications_party_id_channel').on(table.partyId, table.id, table.channel),
     index('idx_party_communications_party').on(table.partyId),
     check('party_communications_primary_channel_chk', sql`is_primary = false OR channel IN ('EMAIL', 'PHONE')`),
     index('idx_party_communications_lookup').on(table.organizationId, table.channel, sql`lower(${table.value})`),
@@ -349,7 +360,7 @@ export const partyFunctions = commerceSchema.table(
   (table) => [
     check(
       'party_functions_target_chk',
-      sql`("function" IN ('REGISTERED','BILLING','SHIPPING','ORDERING') AND party_address_id IS NOT NULL AND party_relationship_id IS NULL AND party_communication_id IS NULL) OR ("function" IN ('ORDER','ACCOUNTS','LOGISTICS','ESCALATION') AND party_relationship_id IS NOT NULL AND party_address_id IS NULL AND party_communication_id IS NULL) OR ("function" = 'ORDERING' AND party_communication_id IS NOT NULL AND party_address_id IS NULL AND party_relationship_id IS NULL)`,
+      sql`("function" IN ('REGISTERED','BILLING','SHIPPING') AND party_address_id IS NOT NULL AND party_relationship_id IS NULL AND party_communication_id IS NULL) OR ("function" IN ('ACCOUNTS','LOGISTICS','ESCALATION') AND party_relationship_id IS NOT NULL AND party_address_id IS NULL AND party_communication_id IS NULL)`,
     ),
     foreignKey({
       columns: [table.partyId, table.partyAddressId],
