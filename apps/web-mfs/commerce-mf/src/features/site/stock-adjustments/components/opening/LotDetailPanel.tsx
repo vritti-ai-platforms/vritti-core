@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -201,6 +202,7 @@ const LotDetailContent = ({
                       id: 'view',
                       icon: Eye,
                       label: 'View',
+                      permission: SITE_STOCK_ADJUSTMENTS.view,
                       hidden: !onSelectLine,
                       onClick: () => onSelectLine?.(row.original.id),
                     },
@@ -208,6 +210,7 @@ const LotDetailContent = ({
                       id: 'edit',
                       icon: Pencil,
                       label: 'Edit',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       hidden: !isDraft,
                       dialog: {
                         title: 'Edit Line',
@@ -228,6 +231,7 @@ const LotDetailContent = ({
                       id: 'delete',
                       icon: Trash2,
                       label: 'Remove',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       variant: 'destructive',
                       hidden: !isDraft,
                       confirm: {
@@ -290,6 +294,7 @@ const LotDetailContent = ({
           isDraft ? (
             <>
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="outline"
                 startAdornment={<Pencil className="size-3.5" />}
@@ -298,6 +303,7 @@ const LotDetailContent = ({
                 Edit Lot
               </Button>
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="destructive"
                 startAdornment={<Trash2 className="size-3.5" />}
@@ -325,6 +331,7 @@ const LotDetailContent = ({
 
       <DataTable
         table={stockAdjustmentLinesByLotTable}
+        permission={SITE_STOCK_ADJUSTMENTS.view}
         mode="compact"
         selectedRowId={selectedLineId ?? null}
         searchConfig={{
@@ -343,6 +350,7 @@ const LotDetailContent = ({
             ? {
                 actions: (
                   <Button
+                    permission={SITE_STOCK_ADJUSTMENTS.edit}
                     shortcut="n"
                     size="sm"
                     startAdornment={<Plus className="size-4" />}
@@ -359,7 +367,11 @@ const LotDetailContent = ({
           title: 'No lines yet',
           description: 'Distribute opening stock across locations.',
           action: isDraft ? (
-            <Button startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+            <Button
+              permission={SITE_STOCK_ADJUSTMENTS.edit}
+              startAdornment={<Plus className="size-4" />}
+              onClick={addLineDialog.open}
+            >
               Add Line
             </Button>
           ) : undefined,

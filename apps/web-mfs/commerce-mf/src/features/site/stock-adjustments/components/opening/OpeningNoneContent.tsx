@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -70,6 +71,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
                       id: 'edit',
                       icon: Pencil,
                       label: 'Edit',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       dialog: {
                         title: 'Edit Line',
                         description: 'Update the storage location or quantity for this line.',
@@ -89,6 +91,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
                       id: 'delete',
                       icon: Trash2,
                       label: 'Remove',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       variant: 'destructive',
                       confirm: {
                         title: 'Remove this line?',
@@ -123,6 +126,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
     <>
       <DataTable
         table={stockAdjustmentLinesTable}
+        permission={SITE_STOCK_ADJUSTMENTS.view}
         mode="compact"
         searchConfig={{ columns: [{ id: 'locationName', label: 'Location' }], searchAll: true }}
         filters={[<UomFilter key="uomId" inventoryItemId={adjustment.inventoryItemId} />]}
@@ -131,6 +135,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
             ? {
                 actions: (
                   <Button
+                    permission={SITE_STOCK_ADJUSTMENTS.edit}
                     shortcut="n"
                     size="sm"
                     startAdornment={<Plus className="size-4" />}
@@ -147,7 +152,11 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
           title: 'No lines yet',
           description: 'Distribute opening stock across locations.',
           action: isDraft ? (
-            <Button startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+            <Button
+              permission={SITE_STOCK_ADJUSTMENTS.edit}
+              startAdornment={<Plus className="size-4" />}
+              onClick={addLineDialog.open}
+            >
               Add Line
             </Button>
           ) : undefined,

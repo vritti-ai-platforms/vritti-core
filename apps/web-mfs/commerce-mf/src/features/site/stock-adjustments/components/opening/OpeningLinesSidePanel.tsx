@@ -1,3 +1,4 @@
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -39,7 +40,12 @@ export const OpeningLinesSidePanel = ({
         }
         actions={
           isDraft ? (
-            <Button size="sm" startAdornment={<Plus className="size-3.5" />} onClick={addLineDialog.open}>
+            <Button
+              permission={SITE_STOCK_ADJUSTMENTS.edit}
+              size="sm"
+              startAdornment={<Plus className="size-3.5" />}
+              onClick={addLineDialog.open}
+            >
               Add Line
             </Button>
           ) : null
@@ -53,7 +59,12 @@ export const OpeningLinesSidePanel = ({
             description={isDraft ? 'Add a line to start filling serials.' : 'No lines in this adjustment.'}
             action={
               isDraft ? (
-                <Button size="sm" startAdornment={<Plus className="size-3.5" />} onClick={addLineDialog.open}>
+                <Button
+                  permission={SITE_STOCK_ADJUSTMENTS.edit}
+                  size="sm"
+                  startAdornment={<Plus className="size-3.5" />}
+                  onClick={addLineDialog.open}
+                >
                   Add Line
                 </Button>
               ) : undefined

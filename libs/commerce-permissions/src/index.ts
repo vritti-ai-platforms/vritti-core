@@ -39,6 +39,7 @@ export {
 export { PO_PURCHASES, PURCHASES_FEATURE, SITE_PURCHASES } from './purchases';
 export { ORG_PURCHASING_GROUPS } from './purchasing-groups';
 export { PO_QUOTATIONS, QUOTATIONS_FEATURE } from './quotations';
+export { SITE_STOCK_ADJUSTMENTS, STOCK_ADJUSTMENTS_FEATURE } from './stock-adjustments';
 export { ORG_STORAGE_TYPES } from './storage-types';
 export { LE_SUPPLIER_BILLING, SUPPLIER_BILLING_FEATURE } from './supplier-billing';
 export { LE_SUPPLIERS, ORG_SUPPLIERS, PO_SUPPLIERS, SUPPLIERS_FEATURE } from './suppliers';

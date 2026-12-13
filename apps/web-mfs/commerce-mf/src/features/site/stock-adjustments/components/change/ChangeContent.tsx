@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, NumberCell, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { useDialog } from '@vritti/quantum-ui/hooks';
@@ -77,6 +78,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
                       id: 'edit',
                       icon: Pencil,
                       label: 'Edit',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       dialog: {
                         title: 'Edit Line',
                         description: 'Update the quantity for this line.',
@@ -97,6 +99,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
                       id: 'delete',
                       icon: Trash2,
                       label: 'Remove',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       variant: 'destructive',
                       confirm: {
                         title: 'Remove this line?',
@@ -131,6 +134,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
     <>
       <DataTable
         table={stockAdjustmentLinesTable}
+        permission={SITE_STOCK_ADJUSTMENTS.view}
         mode="compact"
         searchConfig={{
           columns: [
@@ -145,6 +149,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
             ? {
                 actions: (
                   <Button
+                    permission={SITE_STOCK_ADJUSTMENTS.edit}
                     shortcut="n"
                     size="sm"
                     startAdornment={<Plus className="size-4" />}
@@ -161,7 +166,11 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
           title: 'No lines yet',
           description: 'Pick a quant to start.',
           action: isDraft ? (
-            <Button startAdornment={<Plus className="size-4" />} onClick={addLineDialog.open}>
+            <Button
+              permission={SITE_STOCK_ADJUSTMENTS.edit}
+              startAdornment={<Plus className="size-4" />}
+              onClick={addLineDialog.open}
+            >
               Add Line
             </Button>
           ) : undefined,

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
@@ -136,6 +137,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
                       id: 'unpick',
                       icon: Trash2,
                       label: 'Unpick',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       variant: 'destructive',
                       confirm: {
                         title: 'Remove this serial?',
@@ -199,6 +201,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
             <>
               <ScanBarcodeButton scanner={scanner} />
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="outline"
                 startAdornment={<Pencil className="size-3.5" />}
@@ -207,6 +210,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
                 Edit Line
               </Button>
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="destructive"
                 startAdornment={<Trash2 className="size-3.5" />}
@@ -262,11 +266,13 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
 
       <DataTable
         table={stockAdjustmentLineItemsTable}
+        permission={SITE_STOCK_ADJUSTMENTS.view}
         mode="compact"
         searchConfig={{ columns: [{ id: 'serialNumber', label: 'Serial' }], searchAll: true }}
         filters={[<ValueFilter key="serialNumber" name="serialNumber" label="Serial" fieldType="string" />]}
         selectActions={(rows) => (
           <Button
+            permission={SITE_STOCK_ADJUSTMENTS.edit}
             size="sm"
             variant="destructive"
             startAdornment={<Trash2 className="size-3.5" />}
@@ -281,6 +287,7 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
             ? {
                 actions: (
                   <Button
+                    permission={SITE_STOCK_ADJUSTMENTS.edit}
                     shortcut="n"
                     size="sm"
                     startAdornment={<Plus className="size-4" />}
@@ -299,7 +306,11 @@ function LineSerialsPanelContent({ adjustment, lineId, line, isDraft, onLineRemo
           description: 'Pick a serial to consume.',
           action:
             isDraft && !line.isBalanced && line.quantId ? (
-              <Button startAdornment={<Plus className="size-4" />} onClick={pickDialog.open}>
+              <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
+                startAdornment={<Plus className="size-4" />}
+                onClick={pickDialog.open}
+              >
                 Pick Serial
               </Button>
             ) : undefined,
