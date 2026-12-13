@@ -1,12 +1,10 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodNumericField } from '@vritti/quantum-ui/zod';
-
-const zOptionalNonNegativeNumber = z.number().nonnegative().optional().catch(undefined);
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
-export type OrderChannel = 'ONLINE' | 'WALK_IN';
+export type OrderChannel = 'ONLINE' | 'WALK_IN' | 'STAFF';
 export type OrderStatus =
   | 'UNFULFILLED'
   | 'PACKING_IN_PROGRESS'
@@ -18,6 +16,25 @@ export type OrderStatus =
   | 'CANCELLED_AFTER_FULFILLMENT'
   | 'RETURN_INITIATED'
   | 'RETURNED';
+export const OrderChannelValues = {
+  ONLINE: 'ONLINE',
+  WALK_IN: 'WALK_IN',
+  STAFF: 'STAFF',
+} as const satisfies Record<OrderChannel, OrderChannel>;
+
+export const OrderStatusValues = {
+  UNFULFILLED: 'UNFULFILLED',
+  PACKING_IN_PROGRESS: 'PACKING_IN_PROGRESS',
+  SHIPMENT_PENDING: 'SHIPMENT_PENDING',
+  READY_FOR_PICKUP: 'READY_FOR_PICKUP',
+  FULFILLED: 'FULFILLED',
+  PARTIALLY_FULFILLED: 'PARTIALLY_FULFILLED',
+  CANCELLED_BEFORE_FULFILLMENT: 'CANCELLED_BEFORE_FULFILLMENT',
+  CANCELLED_AFTER_FULFILLMENT: 'CANCELLED_AFTER_FULFILLMENT',
+  RETURN_INITIATED: 'RETURN_INITIATED',
+  RETURNED: 'RETURNED',
+} as const satisfies Record<OrderStatus, OrderStatus>;
+
 export type OrderShipmentStatus =
   | 'NOT_SHIPPED'
   | 'PICKUP_PENDING'
@@ -31,6 +48,7 @@ export type OrderShipmentStatus =
   | 'CANCELLED';
 // Where the order's money stands; a payment's own status is OrderPaymentStatus below
 export type OrderMoneyStatus =
+  | 'UNPAID'
   | 'PAID'
   | 'PARTIALLY_PAID'
   | 'COD'
@@ -72,6 +90,8 @@ export type OrderAction =
 export interface OrderItemData {
   id: string;
   name: string;
+  // The SKU of the item an order staff took, or the variant's code; null on lines placed before codes were kept
+  code: string | null;
   quantity: number;
   // How many are packed to go, then handed over; fewer than ordered when stock ran short
   fulfilledQuantity: number;
@@ -134,8 +154,22 @@ export function formatOrderAddress(address: OrderAddress | null): string | null 
   return [address.line1, address.line2, place].filter(Boolean).join(', ');
 }
 
+// Why staff cannot change an order's items or charges now
+export const OrderEditLockValues = {
+  NOT_STAFF_ORDER: 'NOT_STAFF_ORDER',
+  NOT_UNFULFILLED: 'NOT_UNFULFILLED',
+  ON_HOLD: 'ON_HOLD',
+  STOCK_SET_ASIDE: 'STOCK_SET_ASIDE',
+} as const;
+export type OrderEditLock = (typeof OrderEditLockValues)[keyof typeof OrderEditLockValues];
+
 export interface OrderDetail extends OrderData {
   items: OrderItemData[];
+  // What staff recorded as paid towards the order by hand
+  paidAmount: CurrencyValue;
+  // Why staff cannot change its items, or its delivery charge and discount, now; null while they can
+  itemsLock: OrderEditLock | null;
+  chargesLock: OrderEditLock | null;
   shipmentAddress: OrderAddress | null;
   notes: string | null;
   holdReason: string | null;
@@ -313,66 +347,291 @@ export interface OrderPayment {
   createdAt: string;
 }
 
-// How many rows each tab of an order's detail page lists
+// How many rows each tab of an order's pages lists
 export interface OrderCounts {
   itemCount: number;
+  // The payments of its checkout
   paymentCount: number;
+  // The payments staff recorded by hand
+  manualPaymentCount: number;
 }
 
 export type OrdersTableResponse = TableResponse<OrderData>;
 
-const orderItemSchema = z.object({
-  offeringVariantId: z.uuid('Variant is required'),
-  quantity: z.number().min(1, 'Quantity must be at least 1'),
-  notes: z.string().optional(),
-});
+// The order types staff take an order for: delivered to the customer, or picked up at the store
+export const StaffOrderTypeValues = {
+  DELIVERY: 'DELIVERY',
+  TAKEAWAY: 'TAKEAWAY',
+} as const;
+export type StaffOrderType = (typeof StaffOrderTypeValues)[keyof typeof StaffOrderTypeValues];
 
-const orderAddressFormSchema = z.object({
-  line1: z.string().trim().max(255, 'Address must be 255 characters or less'),
-  line2: z.string().trim().max(255, 'Area must be 255 characters or less'),
-  city: z.string().trim().max(120, 'City must be 120 characters or less'),
-  state: z.string().trim().max(120, 'State must be 120 characters or less'),
-  pincode: z.string().trim(),
-});
+export const STAFF_ORDER_TYPE_OPTIONS: { value: StaffOrderType; label: string }[] = [
+  { value: StaffOrderTypeValues.DELIVERY, label: 'Delivery' },
+  { value: StaffOrderTypeValues.TAKEAWAY, label: 'Pickup' },
+];
 
-// The address is asked for on a delivery order only, and then a courier needs every part of it but the area
-const DELIVERY_ADDRESS_REQUIRED = [
-  ['line1', 'Address is required'],
-  ['city', 'City is required'],
-  ['state', 'State is required'],
-] as const;
+const staffOrderFields = {
+  partyId: z.uuid('Customer is required'),
+  partyCommunicationId: z.uuid('Phone is required'),
+  notes: z.string().trim(),
+};
 
-export const createOrderSchema = z
-  .object({
-    type: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], { message: 'Order type is required' }),
-    channel: z.enum(['ONLINE', 'WALK_IN'], { message: 'Channel is required' }),
-    customerName: z.string().optional(),
-    customerPhone: z.string().optional(),
-    shipmentAddress: orderAddressFormSchema,
-    notes: z.string().optional(),
-    serviceCharge: zOptionalNonNegativeNumber,
-    deliveryCharge: zOptionalNonNegativeNumber,
-    discountAmount: zOptionalNonNegativeNumber,
-    items: z.array(orderItemSchema).optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.type !== 'DELIVERY') return;
-    for (const [field, message] of DELIVERY_ADDRESS_REQUIRED) {
-      if (!data.shipmentAddress[field]) ctx.addIssue({ code: 'custom', path: ['shipmentAddress', field], message });
-    }
-    if (!/^\d{6}$/.test(data.shipmentAddress.pincode)) {
-      ctx.addIssue({ code: 'custom', path: ['shipmentAddress', 'pincode'], message: 'Pincode must be 6 digits' });
-    }
-  });
-
-// The typed address as the API takes it, sent on a delivery order only; a blank area is left out
-export function toOrderAddressPayload(data: CreateOrderFormData): OrderAddress | undefined {
-  if (data.type !== 'DELIVERY') return undefined;
-  const { line1, line2, city, state, pincode } = data.shipmentAddress;
-  return { line1, ...(line2 ? { line2 } : {}), city, state, pincode, country: 'IN' };
-}
+// An order staff take for a saved customer: the phone to reach them on and, for a delivery, the address it goes to
+export const createOrderSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal(StaffOrderTypeValues.DELIVERY),
+    ...staffOrderFields,
+    partyAddressId: z.uuid('Address is required'),
+  }),
+  z.object({ type: z.literal(StaffOrderTypeValues.TAKEAWAY), ...staffOrderFields }),
+]);
 
 export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
+
+interface StaffOrderPayloadFields {
+  partyId: string;
+  partyCommunicationId: string;
+  notes?: string;
+}
+
+export type CreateOrderPayload =
+  | (StaffOrderPayloadFields & { type: typeof StaffOrderTypeValues.DELIVERY; partyAddressId: string })
+  | (StaffOrderPayloadFields & { type: typeof StaffOrderTypeValues.TAKEAWAY });
+
+export interface CreatedOrder {
+  id: string;
+  orderNumber: string;
+}
+
+// The order as the API takes it: blank notes left out, the address sent on a delivery order only
+export function toCreateOrderPayload(data: CreateOrderFormData): CreateOrderPayload {
+  const fields = {
+    partyId: data.partyId,
+    partyCommunicationId: data.partyCommunicationId,
+    ...(data.notes ? { notes: data.notes } : {}),
+  };
+  if (data.type === StaffOrderTypeValues.DELIVERY) {
+    return { ...fields, type: data.type, partyAddressId: data.partyAddressId };
+  }
+  return { ...fields, type: data.type };
+}
+
+// A money field the form requires: the currency field's checks, then the amount known to be there
+function requiredAmount(required: string, positive: boolean) {
+  return zodCurrencyField({ required, positive }).pipe(z.object({ currency: zodCurrencyCode(), value: z.string() }));
+}
+
+const lineQuantity = zodNumericField({ required: 'How many?', integer: true, min: 1, minMessage: 'At least one' });
+const lineTaxRate = zodNumericField({ required: 'Tax rate is required', min: 0, max: 100, maxMessage: 'At most 100%' });
+const linePrice = requiredAmount('Price is required', false);
+
+export const ORDER_ITEMS_BULK_LIMIT = 100;
+
+// Inventory items the site carries added to an order staff placed, each in its stock unit at the price staff set
+export const addOrderItemsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        inventoryItemId: z.uuid('Item is required'),
+        quantity: lineQuantity,
+        unitPrice: linePrice,
+        taxRate: lineTaxRate,
+      }),
+    )
+    .min(1, 'Pick at least one item')
+    .max(ORDER_ITEMS_BULK_LIMIT, `At most ${ORDER_ITEMS_BULK_LIMIT} items at a time`),
+});
+
+export type AddOrderItemsFormValues = z.input<typeof addOrderItemsSchema>;
+export type AddOrderItemsFormData = z.output<typeof addOrderItemsSchema>;
+
+export const updateOrderItemSchema = z.object({
+  quantity: lineQuantity,
+  unitPrice: linePrice,
+  taxRate: lineTaxRate,
+});
+
+export type UpdateOrderItemFormValues = z.input<typeof updateOrderItemSchema>;
+export type UpdateOrderItemFormData = z.output<typeof updateOrderItemSchema>;
+
+export interface AddOrderItemPayload {
+  inventoryItemId: string;
+  quantity: number;
+  unitPrice: CurrencyValue;
+  taxRate: number;
+}
+
+export interface AddOrderItemsVars {
+  id: string;
+  items: AddOrderItemPayload[];
+}
+
+export interface UpdateOrderItemVars {
+  id: string;
+  itemId: string;
+  quantity: number;
+  unitPrice: CurrencyValue;
+  taxRate: number;
+}
+
+export interface OrderItemRef {
+  id: string;
+  itemId: string;
+}
+
+export interface CreatedOrderItem {
+  id: string;
+}
+
+export const orderChargesSchema = z.object({
+  deliveryCharge: requiredAmount('Delivery charge is required', false),
+  discountAmount: requiredAmount('Discount is required', false),
+});
+
+export type OrderChargesFormValues = z.input<typeof orderChargesSchema>;
+export type OrderChargesFormData = z.output<typeof orderChargesSchema>;
+
+export interface UpdateOrderChargesVars {
+  id: string;
+  deliveryCharge: CurrencyValue;
+  discountAmount: CurrencyValue;
+}
+
+// The payment statuses staff set by hand; the refund statuses follow the gateway's refunds
+export const StaffPaymentStatusValues = {
+  UNPAID: 'UNPAID',
+  PARTIALLY_PAID: 'PARTIALLY_PAID',
+  PAID: 'PAID',
+  COD: 'COD',
+  COD_PAID: 'COD_PAID',
+} as const;
+export type StaffPaymentStatus = (typeof StaffPaymentStatusValues)[keyof typeof StaffPaymentStatusValues];
+
+export const STAFF_PAYMENT_STATUS_OPTIONS: { value: StaffPaymentStatus; label: string }[] = [
+  { value: StaffPaymentStatusValues.UNPAID, label: 'Unpaid' },
+  { value: StaffPaymentStatusValues.PARTIALLY_PAID, label: 'Partially paid' },
+  { value: StaffPaymentStatusValues.PAID, label: 'Paid' },
+  { value: StaffPaymentStatusValues.COD, label: 'Cash on delivery' },
+  { value: StaffPaymentStatusValues.COD_PAID, label: 'Cash on delivery collected' },
+];
+
+export const setOrderPaymentStatusSchema = z.object({
+  paymentStatus: z.enum(
+    [
+      StaffPaymentStatusValues.UNPAID,
+      StaffPaymentStatusValues.PARTIALLY_PAID,
+      StaffPaymentStatusValues.PAID,
+      StaffPaymentStatusValues.COD,
+      StaffPaymentStatusValues.COD_PAID,
+    ],
+    { message: 'Payment status is required' },
+  ),
+});
+
+export type SetOrderPaymentStatusFormData = z.infer<typeof setOrderPaymentStatusSchema>;
+
+export interface SetOrderPaymentStatusVars {
+  id: string;
+  paymentStatus: StaffPaymentStatus;
+}
+
+// Whether the order's money status is one staff set by hand, rather than one a gateway refund gave it
+export function isStaffPaymentStatus(status: OrderMoneyStatus): status is StaffPaymentStatus {
+  return STAFF_PAYMENT_STATUS_OPTIONS.some((option) => option.value === status);
+}
+
+// How staff were paid for an order outside any gateway
+export const OrderPaymentMethodValues = {
+  CASH: 'CASH',
+  UPI: 'UPI',
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  CARD: 'CARD',
+  OTHER: 'OTHER',
+} as const;
+export type OrderPaymentMethod = (typeof OrderPaymentMethodValues)[keyof typeof OrderPaymentMethodValues];
+
+export const ORDER_PAYMENT_METHOD_LABELS: Record<OrderPaymentMethod, string> = {
+  CASH: 'Cash',
+  UPI: 'UPI',
+  BANK_TRANSFER: 'Bank transfer',
+  CARD: 'Card',
+  OTHER: 'Other',
+};
+
+export const ORDER_PAYMENT_METHOD_OPTIONS = Object.values(OrderPaymentMethodValues).map((value) => ({
+  value,
+  label: ORDER_PAYMENT_METHOD_LABELS[value],
+}));
+
+// One payment staff recorded against an order by hand
+export interface OrderManualPayment {
+  id: string;
+  amount: CurrencyValue;
+  method: OrderPaymentMethod;
+  reference: string | null;
+  paidAt: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export const orderManualPaymentSchema = z.object({
+  amount: requiredAmount('Amount is required', true),
+  method: z.enum(
+    [
+      OrderPaymentMethodValues.CASH,
+      OrderPaymentMethodValues.UPI,
+      OrderPaymentMethodValues.BANK_TRANSFER,
+      OrderPaymentMethodValues.CARD,
+      OrderPaymentMethodValues.OTHER,
+    ],
+    { message: 'Method is required' },
+  ),
+  reference: z.string().trim().max(100, 'Reference must be 100 characters or less'),
+  paidAt: z
+    .string({ error: 'When it was paid is required' })
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'When it was paid is required'),
+  notes: z.string().trim().max(1000, 'Notes must be 1000 characters or less'),
+});
+
+export type OrderManualPaymentFormValues = z.input<typeof orderManualPaymentSchema>;
+export type OrderManualPaymentFormData = z.output<typeof orderManualPaymentSchema>;
+
+export interface OrderManualPaymentPayload {
+  amount: CurrencyValue;
+  method: OrderPaymentMethod;
+  reference?: string;
+  paidAt: string;
+  notes?: string;
+}
+
+export interface CreateOrderManualPaymentVars extends OrderManualPaymentPayload {
+  id: string;
+}
+
+export interface UpdateOrderManualPaymentVars extends OrderManualPaymentPayload {
+  id: string;
+  paymentId: string;
+}
+
+export interface OrderManualPaymentRef {
+  id: string;
+  paymentId: string;
+}
+
+export interface CreatedOrderManualPayment {
+  id: string;
+}
+
+// The recorded payment as the API takes it, blank reference and notes left out
+export function toOrderManualPaymentPayload(data: OrderManualPaymentFormData): OrderManualPaymentPayload {
+  return {
+    amount: data.amount,
+    method: data.method,
+    paidAt: new Date(data.paidAt).toISOString(),
+    ...(data.reference ? { reference: data.reference } : {}),
+    ...(data.notes ? { notes: data.notes } : {}),
+  };
+}
 
 export const holdOrderSchema = z.object({
   reason: z.string().trim().min(1, 'Reason is required').max(500, 'Reason must be 500 characters or fewer'),

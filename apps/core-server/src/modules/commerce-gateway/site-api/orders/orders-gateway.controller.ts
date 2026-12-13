@@ -1,3 +1,4 @@
+import { AddOrderItemsDto } from '@commerce/orders/dto/request/add-order-items.dto';
 import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
 import { AddOrderPackageMaterialsDto } from '@commerce/orders/dto/request/add-order-package-materials.dto';
 import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-packaging.dto';
@@ -7,15 +8,25 @@ import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order
 import { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
+import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
+import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
+import { UpdateOrderItemDto } from '@commerce/orders/dto/request/update-order-item.dto';
 import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
 import { UpdateOrderShipmentStatusDto } from '@commerce/orders/dto/request/update-order-shipment-status.dto';
 import { UpdateOrderStatusDto } from '@commerce/orders/dto/request/update-order-status.dto';
 import { VerifyOrderAllocationDto } from '@commerce/orders/dto/request/verify-order-allocation.dto';
+import type { CreatedOrderItemResponseDto } from '@commerce/orders/dto/response/created-order-item-response.dto';
 import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dto/response/created-order-package-material-response.dto';
 import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
+import type { CreatedOrderResponseDto } from '@commerce/orders/dto/response/created-order-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import type {
+  CreatedOrderManualPaymentResponseDto,
+  OrderManualPaymentResponseDto,
+} from '@commerce/orders/dto/response/order-manual-payment-response.dto';
 import type { OrderNotPackedTableResponseDto } from '@commerce/orders/dto/response/order-not-packed-table-response.dto';
 import type {
   OrderPaymentRefundCheckResponseDto,
@@ -58,9 +69,13 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { SiteId } from '@/security/decorators';
 import {
+  ApiAddOrderItems,
   ApiAddOrderPackageMaterial,
   ApiAddOrderPackageMaterials,
+  ApiCreateOrder,
+  ApiCreateOrderManualPayment,
   ApiCreateOrderPackage,
+  ApiDeleteOrderManualPayment,
   ApiDeleteOrderPackage,
   ApiFindOrderCounts,
   ApiGetOrderNotPackedTable,
@@ -68,11 +83,17 @@ import {
   ApiGetShipmentLabelFile,
   ApiGetShipmentLabels,
   ApiGetShipmentTracking,
+  ApiListOrderManualPayments,
   ApiMoveOrderPackage,
+  ApiRemoveOrderItem,
   ApiRemoveOrderPackageMaterial,
   ApiReopenOrderPackage,
   ApiSealOrderPackage,
+  ApiSetOrderPaymentStatus,
   ApiUnpackOrderPackageItem,
+  ApiUpdateOrderCharges,
+  ApiUpdateOrderItem,
+  ApiUpdateOrderManualPayment,
   ApiUpdateOrderPackageMaterial,
 } from './docs/orders-gateway.docs';
 import { OrderShipmentsGatewayService } from './services/order-shipments-gateway.service';
@@ -91,12 +112,41 @@ export class OrdersGatewayController {
     private readonly orderShipmentsService: OrderShipmentsGatewayService,
   ) {}
 
-  // Creates a new order
+  // Opens an order staff take for a customer, with no items yet
   @Post()
   @RequirePermission(SITE_ORDERS.add)
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: CreateOrderDto): Promise<OrderResponseDto> {
+  @ApiCreateOrder()
+  create(@Body() dto: CreateOrderDto): Promise<CreateResponseDto<CreatedOrderResponseDto>> {
+    this.logger.log('POST /commerce-api/site/orders');
     return this.ordersGatewayService.create(dto);
+  }
+
+  // Adds inventory items the site carries to an order staff placed, all of them or none
+  @Post(':id/items')
+  @RequirePermission(SITE_ORDERS.edit)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiAddOrderItems()
+  addItems(
+    @Param('id') id: string,
+    @Body() dto: AddOrderItemsDto,
+  ): Promise<CreateResponseDto<CreatedOrderItemResponseDto[]>> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/items`);
+    return this.ordersGatewayService.addItems(id, dto);
+  }
+
+  // Records a payment staff took for the order outside any gateway
+  @Post(':id/manual-payments')
+  @RequirePermission(SITE_ORDERS.payments.add)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateOrderManualPayment()
+  createManualPayment(
+    @Param('id') id: string,
+    @Body() dto: OrderManualPaymentDto,
+    @UserId() userId: string,
+  ): Promise<CreateResponseDto<CreatedOrderManualPaymentResponseDto>> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/manual-payments`);
+    return this.ordersGatewayService.createManualPayment(id, dto, userId);
   }
 
   // Opens a package for the order, from a packaging type or empty
@@ -156,6 +206,41 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.updateShipmentStatus(id, dto);
   }
 
+  // Sets the delivery charge and discount of an order staff placed
+  @Patch(':id/charges')
+  @RequirePermission(SITE_ORDERS.edit)
+  @ApiUpdateOrderCharges()
+  updateCharges(@Param('id') id: string, @Body() dto: UpdateOrderChargesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/orders/${id}/charges`);
+    return this.ordersGatewayService.updateCharges(id, dto);
+  }
+
+  // Changes the quantity, price and tax rate of one line of an order staff placed
+  @Patch(':id/items/:itemId')
+  @RequirePermission(SITE_ORDERS.edit)
+  @ApiUpdateOrderItem()
+  updateItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() dto: UpdateOrderItemDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/orders/${id}/items/${itemId}`);
+    return this.ordersGatewayService.updateItem(id, itemId, dto);
+  }
+
+  // Changes a payment recorded against the order
+  @Patch(':id/manual-payments/:paymentId')
+  @RequirePermission(SITE_ORDERS.payments.edit)
+  @ApiUpdateOrderManualPayment()
+  updateManualPayment(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: OrderManualPaymentDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/orders/${id}/manual-payments/${paymentId}`);
+    return this.ordersGatewayService.updateManualPayment(id, paymentId, dto);
+  }
+
   // Changes how much of a material a package of the order uses
   @Patch(':id/packages/:packageId/materials/:materialId')
   @RequirePermission(SITE_ORDERS.packages.edit)
@@ -168,6 +253,16 @@ export class OrdersGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/orders/${id}/packages/${packageId}/materials/${materialId}`);
     return this.ordersGatewayService.updatePackageMaterial(id, packageId, materialId, dto);
+  }
+
+  // Sets where the order's money stands, as staff say
+  @Post(':id/payment-status')
+  @RequirePermission(SITE_ORDERS.payments.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSetOrderPaymentStatus()
+  setPaymentStatus(@Param('id') id: string, @Body() dto: SetOrderPaymentStatusDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/payment-status`);
+    return this.ordersGatewayService.setPaymentStatus(id, dto);
   }
 
   // Pauses an order that has not been handed over
@@ -388,6 +483,15 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.listPayments(id);
   }
 
+  // Lists the payments staff recorded against the order by hand
+  @Get(':id/manual-payments')
+  @RequirePermission(SITE_ORDERS.payments.view)
+  @ApiListOrderManualPayments()
+  listManualPayments(@Param('id') id: string): Promise<OrderManualPaymentResponseDto[]> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/manual-payments`);
+    return this.ordersGatewayService.listManualPayments(id);
+  }
+
   // Asks the courier where each package of the order's shipment stands
   @Get(':id/shipments/:shipmentId/tracking')
   @RequirePermission(SITE_ORDERS.view)
@@ -428,6 +532,24 @@ export class OrdersGatewayController {
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)
       .send(buffer);
+  }
+
+  // Removes one line of an order staff placed
+  @Delete(':id/items/:itemId')
+  @RequirePermission(SITE_ORDERS.edit)
+  @ApiRemoveOrderItem()
+  removeItem(@Param('id') id: string, @Param('itemId') itemId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/orders/${id}/items/${itemId}`);
+    return this.ordersGatewayService.removeItem(id, itemId);
+  }
+
+  // Deletes a payment recorded against the order
+  @Delete(':id/manual-payments/:paymentId')
+  @RequirePermission(SITE_ORDERS.payments.delete)
+  @ApiDeleteOrderManualPayment()
+  deleteManualPayment(@Param('id') id: string, @Param('paymentId') paymentId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/site/orders/${id}/manual-payments/${paymentId}`);
+    return this.ordersGatewayService.deleteManualPayment(id, paymentId);
   }
 
   // Deletes an open, empty package of the order, restocking or writing off its material

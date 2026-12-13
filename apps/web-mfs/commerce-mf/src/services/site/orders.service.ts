@@ -1,21 +1,29 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
+  AddOrderItemsVars,
   AddOrderPackageMaterialsVars,
   AddOrderPackageMaterialVars,
   ChangeOrderPickPayload,
+  CreatedOrder,
+  CreatedOrderItem,
+  CreatedOrderManualPayment,
   CreatedOrderPackage,
   CreatedOrderPackageMaterial,
+  CreateOrderManualPaymentVars,
   CreateOrderPackageVars,
+  CreateOrderPayload,
   CreateOrderShipmentPayload,
   DamagedOrderPick,
   DeleteOrderPackageVars,
   MaterialReturn,
   MoveOrderPackageVars,
-  OrderAddress,
   OrderCounts,
   OrderData,
   OrderDetail,
+  OrderItemRef,
+  OrderManualPayment,
+  OrderManualPaymentRef,
   OrderNotPackedTableResponse,
   OrderPackageLocation,
   OrderPackageVars,
@@ -35,28 +43,14 @@ import type {
   RemoveOrderPackageMaterialVars,
   RestockParams,
   SealOrderPackageVars,
+  SetOrderPaymentStatusVars,
   UnpackOrderPackageItemVars,
+  UpdateOrderChargesVars,
+  UpdateOrderItemVars,
+  UpdateOrderManualPaymentVars,
   UpdateOrderPackageMaterialVars,
   VerifyOrderPickPayload,
 } from '@/schemas/orders';
-
-export interface CreateOrderPayload {
-  type: string;
-  channel: string;
-  customerId?: string;
-  customerName?: string;
-  customerPhone?: string;
-  shipmentAddress?: OrderAddress;
-  notes?: string;
-  serviceCharge?: number;
-  deliveryCharge?: number;
-  discountAmount?: number;
-  items?: {
-    offeringVariantId: string;
-    quantity: number;
-    notes?: string;
-  }[];
-}
 
 export function getOrdersTable(): Promise<OrdersTableResponse> {
   return axios
@@ -64,8 +58,71 @@ export function getOrdersTable(): Promise<OrdersTableResponse> {
     .then((r) => r.data);
 }
 
-export function createOrder(data: CreateOrderPayload): Promise<OrderData> {
-  return axios.post<OrderData>('commerce-api/site/orders', data).then((r) => r.data);
+// Opens an order staff take for a customer, with no items yet
+export function createOrder(data: CreateOrderPayload): Promise<CreateResponse<CreatedOrder>> {
+  return axios.post<CreateResponse<CreatedOrder>>('commerce-api/site/orders', data).then((r) => r.data);
+}
+
+// Adds inventory items the site carries to an order staff placed, all of them or none
+export function addOrderItems({ id, items }: AddOrderItemsVars): Promise<CreateResponse<CreatedOrderItem[]>> {
+  return axios
+    .post<CreateResponse<CreatedOrderItem[]>>(`commerce-api/site/orders/${id}/items`, { items })
+    .then((r) => r.data);
+}
+
+// Changes the quantity, price and tax rate of one line of an order staff placed
+export function updateOrderItem({ id, itemId, ...payload }: UpdateOrderItemVars): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`commerce-api/site/orders/${id}/items/${itemId}`, payload).then((r) => r.data);
+}
+
+// Removes one line of an order staff placed
+export function removeOrderItem({ id, itemId }: OrderItemRef): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`commerce-api/site/orders/${id}/items/${itemId}`).then((r) => r.data);
+}
+
+// Sets the delivery charge and discount of an order staff placed
+export function updateOrderCharges({ id, ...payload }: UpdateOrderChargesVars): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`commerce-api/site/orders/${id}/charges`, payload).then((r) => r.data);
+}
+
+// Sets where the order's money stands, as staff say
+export function setOrderPaymentStatus({ id, paymentStatus }: SetOrderPaymentStatusVars): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/site/orders/${id}/payment-status`, { paymentStatus })
+    .then((r) => r.data);
+}
+
+// Lists the payments staff recorded against the order by hand, latest first
+export function getOrderManualPayments(id: string): Promise<OrderManualPayment[]> {
+  return axios.get<OrderManualPayment[]>(`commerce-api/site/orders/${id}/manual-payments`).then((r) => r.data);
+}
+
+// Records a payment staff took for the order outside any gateway
+export function createOrderManualPayment({
+  id,
+  ...payload
+}: CreateOrderManualPaymentVars): Promise<CreateResponse<CreatedOrderManualPayment>> {
+  return axios
+    .post<CreateResponse<CreatedOrderManualPayment>>(`commerce-api/site/orders/${id}/manual-payments`, payload)
+    .then((r) => r.data);
+}
+
+// Changes a payment recorded against the order
+export function updateOrderManualPayment({
+  id,
+  paymentId,
+  ...payload
+}: UpdateOrderManualPaymentVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/site/orders/${id}/manual-payments/${paymentId}`, payload)
+    .then((r) => r.data);
+}
+
+// Deletes a payment recorded against the order
+export function deleteOrderManualPayment({ id, paymentId }: OrderManualPaymentRef): Promise<SuccessResponse> {
+  return axios
+    .delete<SuccessResponse>(`commerce-api/site/orders/${id}/manual-payments/${paymentId}`)
+    .then((r) => r.data);
 }
 
 export function getOrder(id: string): Promise<OrderDetail> {

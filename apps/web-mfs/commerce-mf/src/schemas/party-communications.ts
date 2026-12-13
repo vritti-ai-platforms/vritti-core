@@ -96,8 +96,10 @@ export type PartyCommunicationSelectSource = 'id' | 'value' | 'partyId';
 
 export type PartyCommunicationSelectSort = 'value';
 
-// The party communications select's modes, matching the server's: ordering lists a supplier party's emails or phones on
-// one channel, with those of the person picked to take its orders, grouped by whom they belong to
+// The party communications select's modes, matching the server's: plain lists one party's emails or phones on one
+// channel; ordering lists a supplier party's, with those of the person picked to take its orders, grouped by whom they
+// belong to
 export const PartyCommunicationPickerModeValues = {
+  PLAIN: 'plain',
   ORDERING: 'ordering',
 } as const;

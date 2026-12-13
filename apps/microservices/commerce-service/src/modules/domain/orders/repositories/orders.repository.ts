@@ -19,26 +19,27 @@ import {
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItemSerials,
+  inventoryItemSites,
   inventoryItems,
   LocationRoleValues,
   locations,
   type NewOrderItem,
+  type NewOrderItemComponent,
   type NewOrderItemQuantAllocation,
   type Order,
   type OrderItem,
   type OrderItemComponent,
   type OrderItemQuantAllocation,
   offeringBom,
-  offerings,
-  offeringVariants,
   orderItemComponents,
   orderItemQuantAllocations,
   orderItems,
+  orderManualPayments,
   orderNumberSeq,
   orderPackageItems,
+  orderPackages,
   orders,
   uom,
-  type VariantFacet,
 } from '@/db/schema';
 
 // One allocation of an order as the packer reads it: what to pick, how much, and where it is stored
@@ -69,7 +70,25 @@ export interface PickAllocationRow {
 
 export type OrderCounts = {
   itemCount: number;
+  manualPaymentCount: number;
 };
+
+// An order with what decides whether staff may still change it, and how much was paid towards it by hand
+export type OrderWithState = Order & {
+  // Stock set aside for the order, and packages opened for it
+  allocationCount: number;
+  packageCount: number;
+  // The payments staff recorded against it, in minor units of its currency
+  paidAmount: bigint;
+};
+
+// An inventory item a site carries, as a line copies it
+export interface SiteInventoryItem {
+  id: string;
+  name: string;
+  sku: string;
+  uomId: string;
+}
 
 // One pick of an order that still has units to pack, as the Not packed table lists it
 export interface NotPackedRow {
@@ -138,6 +157,11 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return counts;
   }
 
+  // Returns an order with the stock set aside for it, its packages and what was paid towards it by hand
+  async findWithState(id: string): Promise<OrderWithState | undefined> {
+    return this.findById<OrderWithState>(id, { select: this.stateSelection() });
+  }
+
   // Returns one order locked for the caller's transaction
   async findByIdForUpdate(id: string): Promise<Order | undefined> {
     const rows = await this.db.select().from(orders).where(eq(orders.id, id)).for('update');
@@ -163,6 +187,58 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   async createItems(data: NewOrderItem[]): Promise<OrderItem[]> {
     if (data.length === 0) return [];
     return this.db.insert(orderItems).values(data).returning() as Promise<OrderItem[]>;
+  }
+
+  // Inserts what lines are made of as given, for lines that name their stock themselves
+  async createComponents(data: NewOrderItemComponent[]): Promise<void> {
+    if (data.length === 0) return;
+    await this.db.insert(orderItemComponents).values(data);
+  }
+
+  // Changes one line of an order
+  async updateItem(itemId: string, data: Partial<NewOrderItem>): Promise<void> {
+    await this.db.update(orderItems).set(data).where(eq(orderItems.id, itemId));
+  }
+
+  // Returns one line of an order, none when it is on another order
+  async findItem(orderId: string, itemId: string): Promise<OrderItem | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(orderItems)
+      .where(and(eq(orderItems.id, itemId), eq(orderItems.orderId, orderId)));
+    return row;
+  }
+
+  // Returns which of the inventory items a line of the order is made of already
+  async findInventoryItemIdsOnOrder(orderId: string, inventoryItemIds: string[]): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ inventoryItemId: orderItemComponents.inventoryItemId })
+      .from(orderItemComponents)
+      .innerJoin(orderItems, eq(orderItems.id, orderItemComponents.orderItemId))
+      .where(and(eq(orderItems.orderId, orderId), inArray(orderItemComponents.inventoryItemId, inventoryItemIds)));
+    return rows.map((row) => row.inventoryItemId);
+  }
+
+  // Returns the inventory items the site carries out of those given, leaving out the ones it does not carry
+  async findSiteInventoryItems(inventoryItemIds: string[], siteId: string): Promise<SiteInventoryItem[]> {
+    return this.db
+      .select({
+        id: inventoryItems.id,
+        name: inventoryItems.name,
+        sku: inventoryItems.sku,
+        uomId: inventoryItems.uomId,
+      })
+      .from(inventoryItems)
+      .innerJoin(
+        inventoryItemSites,
+        and(eq(inventoryItemSites.inventoryItemId, inventoryItems.id), eq(inventoryItemSites.siteId, siteId)),
+      )
+      .where(inArray(inventoryItems.id, inventoryItemIds));
+  }
+
+  // Removes one line of an order, with what it is made of
+  async deleteItem(itemId: string): Promise<void> {
+    await this.db.delete(orderItems).where(eq(orderItems.id, itemId));
   }
 
   // Copies each line's variant bill of materials as it stands now onto the line, so the line keeps what it is made of
@@ -398,31 +474,24 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return `ORD-${String(nextNumber).padStart(5, '0')}`;
   }
 
-  // Looks up variant details with offering info for denormalization during order creation
-  async findVariantWithOffering(variantId: string): Promise<
-    | {
-        offeringId: string;
-        offeringName: string;
-        dimensions: VariantFacet[];
-      }
-    | undefined
-  > {
-    const [row] = await this.db
-      .select({
-        offeringId: offerings.id,
-        offeringName: offerings.name,
-        dimensions: offeringVariants.dimensions,
-      })
-      .from(offeringVariants)
-      .innerJoin(offerings, eq(offeringVariants.offeringId, offerings.id))
-      .where(eq(offeringVariants.id, variantId));
-    return row;
-  }
-
-  // Counts the rows each of an order's tabs lists from the order itself: its items
+  // Counts the rows each of an order's tabs lists from the order itself: its items and the payments staff recorded
   private counts() {
     return {
       itemCount: this.db.$count(orderItems, eq(orderItems.orderId, orders.id)),
+      manualPaymentCount: this.db.$count(orderManualPayments, eq(orderManualPayments.orderId, orders.id)),
+    };
+  }
+
+  // The order's columns with the stock set aside for it, its packages and the sum of its recorded payments
+  private stateSelection() {
+    return {
+      ...getColumns(orders),
+      allocationCount: this.db.$count(orderItemQuantAllocations, eq(orderItemQuantAllocations.orderId, orders.id)),
+      packageCount: this.db.$count(orderPackages, eq(orderPackages.orderId, orders.id)),
+      paidAmount: sql<bigint>`coalesce((${new QueryBuilder()
+        .select({ paid: sql`sum(${orderManualPayments.amount})` })
+        .from(orderManualPayments)
+        .where(eq(orderManualPayments.orderId, orders.id))}), 0)`.mapWith((value) => BigInt(value)),
     };
   }
 }

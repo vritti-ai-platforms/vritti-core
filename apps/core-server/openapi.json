@@ -11933,6 +11933,61 @@
         "tags": [
           "Commerce - Offerings (Org)"
         ]
+      },
+      "delete": {
+        "description": "Deletes the selected variants of one offering. Refused whole, naming each variant, while one is no longer in the offering or a checkout still to become an order holds it. Order lines keep their own copy, so a variant that was ordered can still go.",
+        "operationId": "OrgOfferingsGatewayController_bulkDeleteVariants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteVariantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Variants deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owned by a wider scope — switch workspace to change it."
+          },
+          "404": {
+            "description": "Not found or out of reach."
+          },
+          "409": {
+            "description": "A selected variant is no longer in the offering or is held by a checkout."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete many variants",
+        "tags": [
+          "Commerce - Offerings (Org)"
+        ]
       }
     },
     "/commerce-api/org/offerings/variants/{variantId}/bom/inventory-item": {
@@ -14343,6 +14398,61 @@
           }
         ],
         "summary": "Add a single variant",
+        "tags": [
+          "Commerce - Offerings (LE)"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the selected variants of one offering. Refused whole, naming each variant, while one is no longer in the offering or a checkout still to become an order holds it. Order lines keep their own copy, so a variant that was ordered can still go.",
+        "operationId": "LeOfferingsGatewayController_bulkDeleteVariants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteVariantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Variants deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owned by a wider scope — switch workspace to change it."
+          },
+          "404": {
+            "description": "Not found or out of reach."
+          },
+          "409": {
+            "description": "A selected variant is no longer in the offering or is held by a checkout."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete many variants",
         "tags": [
           "Commerce - Offerings (LE)"
         ]
@@ -17998,6 +18108,61 @@
           }
         ],
         "summary": "Add a single variant",
+        "tags": [
+          "Commerce - Offerings (Site)"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the selected variants of one offering. Refused whole, naming each variant, while one is no longer in the offering or a checkout still to become an order holds it. Order lines keep their own copy, so a variant that was ordered can still go.",
+        "operationId": "SiteOfferingsGatewayController_bulkDeleteVariants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteVariantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Variants deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owned by a wider scope — switch workspace to change it."
+          },
+          "404": {
+            "description": "Not found or out of reach."
+          },
+          "409": {
+            "description": "A selected variant is no longer in the offering or is held by a checkout."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete many variants",
         "tags": [
           "Commerce - Offerings (Site)"
         ]
@@ -29949,6 +30114,7 @@
     },
     "/commerce-api/site/orders": {
       "post": {
+        "description": "Opens an unfulfilled order staff take for a saved customer — by phone or message — with no items and nothing paid (UNPAID). The order keeps the customer's display name, the number of the phone picked and, for a DELIVERY order, the address picked (which needs a 6-digit pincode for the courier), as they are now.",
         "operationId": "OrdersGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -29963,7 +30129,20 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Order created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOrderResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The phone is an email or switched off, the address is switched off or has no 6-digit pincode, a DELIVERY order has no address, or a pickup order names one."
+          },
+          "404": {
+            "description": "The customer was not found, or the phone or address is not one of the customer's."
           }
         },
         "security": [
@@ -29971,6 +30150,163 @@
             "bearer": []
           }
         ],
+        "summary": "Take an order for a customer",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/items": {
+      "post": {
+        "description": "Adds inventory items the site carries in one go (at most 100, each item once), each in its stock unit at the price staff set. Each line is made of the item itself, so stock is set aside, picked and packed for it like any other line once packing starts. The order's totals are worked out again. Refused whole when any item cannot be added — each named in `errors` as `items.<index>.inventoryItemId` or `items.<index>.unitPrice`.",
+        "operationId": "OrdersGatewayController_addItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOrderItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Items added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CreatedOrderItemResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, more than 100, an item sent twice, or a malformed quantity, price or tax rate; or the site does not carry an item, or a price is not in the order's currency. Nothing was added."
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The order was not taken by staff, is no longer unfulfilled, is on hold, or already has stock set aside or packed. Or every refused item is already on the order; nothing was added."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add items to an order staff placed",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/manual-payments": {
+      "post": {
+        "description": "A payment staff took outside any gateway — cash, UPI, a bank transfer, a card machine. It does not change the payment status; set that separately.",
+        "operationId": "OrdersGatewayController_createManualPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderManualPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOrderManualPaymentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The amount is not above zero or not in the order's currency."
+          },
+          "404": {
+            "description": "Order not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a payment taken for an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      },
+      "get": {
+        "description": "Latest first.",
+        "operationId": "OrdersGatewayController_listManualPayments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderManualPaymentResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the payments recorded against an order",
         "tags": [
           "Commerce - Orders"
         ]
@@ -30241,6 +30577,292 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/charges": {
+      "patch": {
+        "description": "Only while the order is unfulfilled and not on hold. The order's total is worked out again.",
+        "operationId": "OrdersGatewayController_updateCharges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderChargesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Charges updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The discount is more than the order, or an amount is not in its currency."
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The order was not taken by staff, is no longer unfulfilled, or is on hold."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the delivery charge and discount of an order staff placed",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/items/{itemId}": {
+      "patch": {
+        "description": "Sets its quantity, price and tax rate; the order's totals are worked out again.",
+        "operationId": "OrdersGatewayController_updateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Order item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Line updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The price is not in the order's currency, or the discount would exceed the order."
+          },
+          "404": {
+            "description": "Order or line not found."
+          },
+          "409": {
+            "description": "The order was not taken by staff, is no longer unfulfilled, is on hold, or already has stock set aside or packed."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a line of an order staff placed",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      },
+      "delete": {
+        "description": "The order's totals are worked out again.",
+        "operationId": "OrdersGatewayController_removeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Order item ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Line removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The discount would exceed the order without this line."
+          },
+          "404": {
+            "description": "Order or line not found."
+          },
+          "409": {
+            "description": "The order was not taken by staff, is no longer unfulfilled, is on hold, or already has stock set aside or packed."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a line of an order staff placed",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/manual-payments/{paymentId}": {
+      "patch": {
+        "operationId": "OrdersGatewayController_updateManualPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "description": "Recorded payment ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderManualPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The amount is not above zero or not in the order's currency."
+          },
+          "404": {
+            "description": "Order or payment not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a payment recorded against an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      },
+      "delete": {
+        "operationId": "OrdersGatewayController_deleteManualPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "description": "Recorded payment ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order or payment not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a payment recorded against an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/packages/{packageId}/materials/{materialId}": {
       "patch": {
         "description": "More takes more out of stock; less puts the difference back at the given storage location, or writes it off as wasted when the location is null.",
@@ -30390,6 +31012,60 @@
           }
         ],
         "summary": "Remove packaging material from a package",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/payment-status": {
+      "post": {
+        "description": "Staff choose it — unpaid, partially paid, paid, cash on delivery or cash on delivery collected — whatever the recorded payments add up to. An order staff placed keeps it through delivery.",
+        "operationId": "OrdersGatewayController_setPaymentStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderPaymentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment status set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The order's gateway payment is being refunded."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set where an order's money stands",
         "tags": [
           "Commerce - Orders"
         ]
@@ -31176,7 +31852,7 @@
     },
     "/commerce-api/site/orders/{id}/counts": {
       "get": {
-        "description": "One count per tab of the order's detail page, so each tab can show how many rows it lists.",
+        "description": "One count per tab of the order's pages — its items, its checkout's payments and the payments staff recorded — so each tab can show how many rows it lists.",
         "operationId": "OrdersGatewayController_findCounts",
         "parameters": [
           {
@@ -49353,7 +50029,7 @@
             "name": "atSiteId",
             "required": false,
             "in": "query",
-            "description": "The site whose items are listed; atSite and forSupplier modes, and required there",
+            "description": "The site whose items are listed; required in atSite and forSupplier modes, and in plain mode limits the list to the items the site carries",
             "schema": {}
           },
           {
@@ -71419,6 +72095,22 @@
           "bomLineCount"
         ]
       },
+      "BulkDeleteVariantsDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "The variants to remove; refused whole unless every one is still in this offering and no checkout still to become an order holds it",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
       "PartyFunctionAssignmentDto": {
         "type": "object",
         "properties": {
@@ -78953,156 +79645,181 @@
           "ids"
         ]
       },
-      "OrderAddressDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "object",
-            "description": "Who receives it, when not the customer named on the order",
-            "nullable": true
-          },
-          "phone": {
-            "type": "object",
-            "description": "The receiver's phone",
-            "nullable": true
-          },
-          "line1": {
-            "type": "string",
-            "description": "House, building and street",
-            "example": "Flat 4B, Lake View Apartments"
-          },
-          "line2": {
-            "type": "object",
-            "description": "Area or landmark",
-            "example": "Madhapur",
-            "nullable": true
-          },
-          "city": {
-            "type": "object",
-            "example": "Hyderabad",
-            "nullable": true
-          },
-          "state": {
-            "type": "object",
-            "example": "Telangana",
-            "nullable": true
-          },
-          "pincode": {
-            "type": "object",
-            "description": "Six digits",
-            "example": "500081",
-            "nullable": true
-          },
-          "country": {
-            "type": "object",
-            "description": "ISO 3166-1 alpha-2",
-            "example": "IN",
-            "nullable": true
-          }
-        },
-        "required": [
-          "line1"
-        ]
-      },
-      "CreateOrderItemDto": {
-        "type": "object",
-        "properties": {
-          "offeringVariantId": {
-            "type": "string",
-            "description": "Offering variant ID"
-          },
-          "quantity": {
-            "type": "number",
-            "description": "Quantity ordered",
-            "example": 2
-          },
-          "notes": {
-            "type": "object",
-            "description": "Special instructions for this item"
-          }
-        },
-        "required": [
-          "offeringVariantId",
-          "quantity"
-        ]
-      },
       "CreateOrderDto": {
         "type": "object",
         "properties": {
           "type": {
             "type": "string",
-            "description": "Order type",
-            "example": "DINE_IN",
+            "description": "Delivered to the customer, or picked up at the store",
             "enum": [
-              "DINE_IN",
-              "TAKEAWAY",
-              "DELIVERY"
+              "DELIVERY",
+              "TAKEAWAY"
             ]
           },
-          "channel": {
+          "partyId": {
             "type": "string",
-            "description": "Order channel",
-            "example": "WALK_IN",
-            "enum": [
-              "ONLINE",
-              "WALK_IN"
-            ]
+            "description": "The customer's person party; the order keeps their display name",
+            "format": "uuid"
           },
-          "channelId": {
+          "partyCommunicationId": {
             "type": "string",
-            "description": "Sales channel ID used for catalog price resolution"
+            "description": "One of the customer's active phones; the order keeps its number",
+            "format": "uuid"
           },
-          "customerId": {
+          "partyAddressId": {
             "type": "string",
-            "description": "Customer ID (links the order to an existing customer record)"
-          },
-          "customerName": {
-            "type": "object",
-            "description": "Customer name"
-          },
-          "customerPhone": {
-            "type": "object",
-            "description": "Customer phone number"
-          },
-          "shipmentAddress": {
-            "description": "Shipment address (required for DELIVERY type)",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrderAddressDto"
-              }
-            ]
+            "description": "One of the customer's active addresses, with a 6-digit pincode; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
+            "format": "uuid"
           },
           "notes": {
             "type": "object",
-            "description": "Order notes"
-          },
-          "serviceCharge": {
-            "type": "number",
-            "description": "Service charge amount",
-            "example": 50
-          },
-          "deliveryCharge": {
-            "type": "number",
-            "description": "Delivery charge amount",
-            "example": 40
-          },
-          "discountAmount": {
-            "type": "number",
-            "description": "Discount amount",
-            "example": 100
-          },
-          "items": {
-            "description": "Order line items",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CreateOrderItemDto"
-            }
+            "description": "Order notes",
+            "nullable": true
           }
         },
         "required": [
           "type",
-          "channel",
+          "partyId",
+          "partyCommunicationId"
+        ]
+      },
+      "CreatedOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new order"
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Sequential order number",
+            "example": "ORD-00042"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
+      "AddOrderItemLineDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "An inventory item the site carries",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How many, in the item's stock unit",
+            "example": 2
+          },
+          "unitPrice": {
+            "description": "Price per stock unit, in the order's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "Tax rate in percent, 0 for none",
+            "example": 5
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity",
+          "unitPrice",
+          "taxRate"
+        ]
+      },
+      "AddOrderItemsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Each picked item with its quantity, price and tax rate; every item at most once",
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddOrderItemLineDto"
+            }
+          }
+        },
+        "required": [
           "items"
+        ]
+      },
+      "CreatedOrderItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new line"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "OrderManualPaymentDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "description": "Amount received, in the order's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "method": {
+            "type": "string",
+            "description": "How it was paid",
+            "enum": [
+              "CASH",
+              "UPI",
+              "BANK_TRANSFER",
+              "CARD",
+              "OTHER"
+            ],
+            "example": "UPI"
+          },
+          "reference": {
+            "type": "object",
+            "description": "The UPI or bank transaction id, card slip number or other trace",
+            "example": "UPI-412398765432",
+            "nullable": true
+          },
+          "paidAt": {
+            "type": "string",
+            "description": "ISO timestamp when it was paid",
+            "example": "2026-12-13T10:30:00.000Z"
+          },
+          "notes": {
+            "type": "object",
+            "description": "Notes",
+            "nullable": true
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "paidAt"
+        ]
+      },
+      "CreatedOrderManualPaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new payment"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "CreateOrderPackageDto": {
@@ -79340,6 +80057,58 @@
           "shipmentStatus"
         ]
       },
+      "UpdateOrderChargesDto": {
+        "type": "object",
+        "properties": {
+          "deliveryCharge": {
+            "description": "Delivery charge, in the order's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "discountAmount": {
+            "description": "Discount taken off the order, in the order's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deliveryCharge",
+          "discountAmount"
+        ]
+      },
+      "UpdateOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "How many, in the item's stock unit",
+            "example": 3
+          },
+          "unitPrice": {
+            "description": "Price per stock unit, in the order's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "Tax rate in percent; none when left out",
+            "example": 5
+          }
+        },
+        "required": [
+          "quantity",
+          "unitPrice"
+        ]
+      },
       "UpdateOrderPackageMaterialDto": {
         "type": "object",
         "properties": {
@@ -79356,6 +80125,26 @@
         },
         "required": [
           "quantity"
+        ]
+      },
+      "SetOrderPaymentStatusDto": {
+        "type": "object",
+        "properties": {
+          "paymentStatus": {
+            "type": "string",
+            "description": "Where the order's money stands",
+            "enum": [
+              "UNPAID",
+              "PARTIALLY_PAID",
+              "PAID",
+              "COD",
+              "COD_PAID"
+            ],
+            "example": "PAID"
+          }
+        },
+        "required": [
+          "paymentStatus"
         ]
       },
       "HoldOrderDto": {
@@ -79475,6 +80264,57 @@
         },
         "required": [
           "shippingLocationId"
+        ]
+      },
+      "OrderAddressDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "object",
+            "description": "Who receives it, when not the customer named on the order",
+            "nullable": true
+          },
+          "phone": {
+            "type": "object",
+            "description": "The receiver's phone",
+            "nullable": true
+          },
+          "line1": {
+            "type": "string",
+            "description": "House, building and street",
+            "example": "Flat 4B, Lake View Apartments"
+          },
+          "line2": {
+            "type": "object",
+            "description": "Area or landmark",
+            "example": "Madhapur",
+            "nullable": true
+          },
+          "city": {
+            "type": "object",
+            "example": "Hyderabad",
+            "nullable": true
+          },
+          "state": {
+            "type": "object",
+            "example": "Telangana",
+            "nullable": true
+          },
+          "pincode": {
+            "type": "object",
+            "description": "Six digits",
+            "example": "500081",
+            "nullable": true
+          },
+          "country": {
+            "type": "object",
+            "description": "ISO 3166-1 alpha-2",
+            "example": "IN",
+            "nullable": true
+          }
+        },
+        "required": [
+          "line1"
         ]
       },
       "CreateOrderShipmentDto": {
@@ -79732,11 +80572,64 @@
             "type": "number",
             "description": "Payments of the order's checkout, including any second payment being refunded",
             "example": 1
+          },
+          "manualPaymentCount": {
+            "type": "number",
+            "description": "Payments staff recorded against the order by hand",
+            "example": 2
           }
         },
         "required": [
           "itemCount",
-          "paymentCount"
+          "paymentCount",
+          "manualPaymentCount"
+        ]
+      },
+      "OrderManualPaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Payment ID"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "UPI",
+              "BANK_TRANSFER",
+              "CARD",
+              "OTHER"
+            ],
+            "example": "CASH"
+          },
+          "reference": {
+            "type": "object",
+            "description": "The transaction id or other trace",
+            "nullable": true
+          },
+          "paidAt": {
+            "type": "string",
+            "description": "ISO timestamp when it was paid"
+          },
+          "notes": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp when it was recorded"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "method",
+          "paidAt",
+          "createdAt"
         ]
       },
       "ShipmentEventResponseDto": {
@@ -91932,6 +92825,15 @@
           "notAtSiteId": {
             "type": "string",
             "description": "Only the items this site does not carry yet — the user's site, or one of the legal entity's sites"
+          },
+          "atSiteId": {
+            "type": "string",
+            "description": "Only the items this site carries — the user's site, or one of the legal entity's sites"
+          },
+          "notOnOrderId": {
+            "type": "string",
+            "description": "Leave out the items a line of this order is made of already",
+            "format": "uuid"
           },
           "types": {
             "description": "Only the items of one of these types, e.g. PACKAGING (comma-separated)",

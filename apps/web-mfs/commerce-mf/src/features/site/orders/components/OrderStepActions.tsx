@@ -25,11 +25,13 @@ interface OrderStepActionsProps {
   only: OrderAction[];
   // True on a step the order has left; its actions are shown, but cannot be pressed
   disabled?: boolean;
+  // Actions the order cannot take yet, each with why
+  blocked?: Partial<Record<OrderAction, string>>;
 }
 
 // The steps the order offers now, as buttons: the step forward last and filled, side steps before it. Each is
 // confirmed, then moves the order status or the shipment status — the other follows on the server
-export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only, disabled = false }) => {
+export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only, disabled = false, blocked = {} }) => {
   const confirm = useConfirm();
   const fmt = useFormatters();
   const statusMutation = useUpdateOrderStatus();
@@ -135,7 +137,13 @@ export const OrderStepActions: React.FC<OrderStepActionsProps> = ({ order, only,
           variant={TONE_VARIANTS[config.tone]}
           className={config.tone === 'destructive' ? 'text-destructive-ink' : undefined}
           permission={SITE_ORDERS.edit}
-          disabled={isInactive || isPending || (action === stockAction && (pickListQuery.isLoading || isUnverified))}
+          disabled={
+            isInactive ||
+            isPending ||
+            blocked[action] !== undefined ||
+            (action === stockAction && (pickListQuery.isLoading || isUnverified))
+          }
+          disabledTip={blocked[action]}
           onClick={() => run(action, config, labelOf(action, config))}
         >
           {labelOf(action, config)}

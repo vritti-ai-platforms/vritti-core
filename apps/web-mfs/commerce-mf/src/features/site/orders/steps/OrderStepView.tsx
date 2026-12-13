@@ -24,7 +24,14 @@ export const OrderStepView = ({ order, viewed }: OrderStepViewProps) => {
     return (
       <UnfulfilledStep
         order={order}
-        actions={<OrderStepActions order={order} only={['START_PACKING']} disabled={!isCurrent} />}
+        actions={
+          <OrderStepActions
+            order={order}
+            only={['START_PACKING']}
+            disabled={!isCurrent}
+            blocked={order.items.length === 0 ? { START_PACKING: 'Add an item before packing the order.' } : undefined}
+          />
+        }
       />
     );
   }

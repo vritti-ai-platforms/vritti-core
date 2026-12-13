@@ -143,6 +143,8 @@ export class PurchasingPickersService {
     const result = await this.inventoryItemsService.findForSelect(query, {
       excludeOnSupplierId: query.excludeOnSupplierId,
       notAtSiteId: query.notAtSiteId,
+      atSiteId: query.atSiteId,
+      notOnOrderId: query.notOnOrderId,
       types: query.types,
       stockAtSiteId: query.stockAtSiteId,
     });

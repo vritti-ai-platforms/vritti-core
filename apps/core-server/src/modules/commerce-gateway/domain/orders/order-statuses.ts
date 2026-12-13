@@ -28,6 +28,7 @@ export const ORDER_SHIPMENT_STATUSES = [
 export type OrderShipmentStatusValue = (typeof ORDER_SHIPMENT_STATUSES)[number];
 
 export const ORDER_PAYMENT_STATUSES = [
+  'UNPAID',
   'PAID',
   'PARTIALLY_PAID',
   'COD',
@@ -38,6 +39,25 @@ export const ORDER_PAYMENT_STATUSES = [
   'REFUND_FAILED',
 ] as const;
 export type OrderPaymentStatusValue = (typeof ORDER_PAYMENT_STATUSES)[number];
+
+// Where an order came from: a checkout online, a walk-in, or staff taking it for a customer
+export const ORDER_CHANNELS = ['ONLINE', 'WALK_IN', 'STAFF'] as const;
+
+// The order types staff take an order for: delivered, or picked up at the store
+export const STAFF_ORDER_TYPES = ['DELIVERY', 'TAKEAWAY'] as const;
+export type StaffOrderTypeValue = (typeof STAFF_ORDER_TYPES)[number];
+
+// The payment statuses staff set by hand; the refund statuses follow the gateway's refunds
+export const STAFF_PAYMENT_STATUSES = ['UNPAID', 'PARTIALLY_PAID', 'PAID', 'COD', 'COD_PAID'] as const;
+export type StaffPaymentStatusValue = (typeof STAFF_PAYMENT_STATUSES)[number];
+
+// How staff were paid for an order outside any gateway
+export const ORDER_PAYMENT_METHODS = ['CASH', 'UPI', 'BANK_TRANSFER', 'CARD', 'OTHER'] as const;
+export type OrderPaymentMethodValue = (typeof ORDER_PAYMENT_METHODS)[number];
+
+// Why staff cannot change an order's items or charges now
+export const ORDER_EDIT_LOCKS = ['NOT_STAFF_ORDER', 'NOT_UNFULFILLED', 'ON_HOLD', 'STOCK_SET_ASIDE'] as const;
+export type OrderEditLockValue = (typeof ORDER_EDIT_LOCKS)[number];
 
 // Where an order stands on its way to the customer, read from its order and shipment status together
 export const ORDER_STEPS = [

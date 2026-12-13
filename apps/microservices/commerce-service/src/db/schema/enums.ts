@@ -27,7 +27,7 @@ export const BOM_RULES = {
   [FulfilmentTypeValues.SERVICE]: { min: 0, max: Number.POSITIVE_INFINITY },
 } as const;
 
-export const orderSourceEnum = commerceSchema.enum('order_source', ['ONLINE', 'WALK_IN']);
+export const orderSourceEnum = commerceSchema.enum('order_source', ['ONLINE', 'WALK_IN', 'STAFF']);
 // OPEN → PAID → CONVERTED; it ends unpaid as EXPIRED (its 30-minute window closed) or CANCELLED (the shopper cancelled
 // or replaced it) — a late payment still converts either, unless the checkout was replaced
 export const checkoutStatusEnum = commerceSchema.enum('checkout_status', [
@@ -65,8 +65,10 @@ export const orderShipmentStatusEnum = commerceSchema.enum('order_shipment_statu
   'LOST',
   'CANCELLED',
 ]);
-// Where the order's money stands. COD is an order placed without payment, COD_PAID one collected at delivery
+// Where the order's money stands. UNPAID is an order staff took with nothing paid yet, COD one to be paid in cash at
+// delivery, COD_PAID one whose cash was collected
 export const orderPaymentStatusEnum = commerceSchema.enum('order_payment_status', [
+  'UNPAID',
   'PAID',
   'PARTIALLY_PAID',
   'COD',
@@ -82,11 +84,28 @@ export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
 export type OrderShipmentStatus = (typeof orderShipmentStatusEnum.enumValues)[number];
 export type OrderPaymentStatus = (typeof orderPaymentStatusEnum.enumValues)[number];
 export type CheckoutStatus = (typeof checkoutStatusEnum.enumValues)[number];
+
+export const orderPaymentMethodEnum = commerceSchema.enum('order_payment_method', [
+  'CASH',
+  'UPI',
+  'BANK_TRANSFER',
+  'CARD',
+  'OTHER',
+]);
+export type OrderPaymentMethod = (typeof orderPaymentMethodEnum.enumValues)[number];
+export const OrderPaymentMethodValues = {
+  CASH: 'CASH',
+  UPI: 'UPI',
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  CARD: 'CARD',
+  OTHER: 'OTHER',
+} as const satisfies Record<OrderPaymentMethod, OrderPaymentMethod>;
 export type CheckoutPaymentMode = (typeof checkoutPaymentModeEnum.enumValues)[number];
 
 export const OrderSourceValues = {
   ONLINE: 'ONLINE' as const,
   WALK_IN: 'WALK_IN' as const,
+  STAFF: 'STAFF' as const,
 };
 
 export const OrderStatusValues = {
@@ -118,6 +137,7 @@ export const OrderShipmentStatusValues = {
 };
 
 export const OrderPaymentStatusValues = {
+  UNPAID: 'UNPAID' as const,
   PAID: 'PAID' as const,
   PARTIALLY_PAID: 'PARTIALLY_PAID' as const,
   COD: 'COD' as const,

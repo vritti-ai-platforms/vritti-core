@@ -22,6 +22,16 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   notAtSiteId?: string;
 
+  // Only the items this site carries
+  @IsOptional()
+  @IsUUID('7')
+  atSiteId?: string;
+
+  // Leaves out the items a line of this order is made of already
+  @IsOptional()
+  @IsUUID('7')
+  notOnOrderId?: string;
+
   // Only the items of one of these types
   @IsOptional()
   @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))

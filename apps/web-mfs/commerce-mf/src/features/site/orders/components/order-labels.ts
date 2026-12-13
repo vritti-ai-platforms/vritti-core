@@ -48,6 +48,7 @@ export const ORDER_STEP: Record<OrderStep, BadgeConfig> = {
 };
 
 export const ORDER_MONEY_STATUS: Record<OrderMoneyStatus, BadgeConfig> = {
+  UNPAID: { label: 'Unpaid', variant: 'destructive' },
   PAID: { label: 'Paid', variant: 'success' },
   PARTIALLY_PAID: { label: 'Partially paid', variant: 'warning' },
   COD: { label: 'COD', variant: 'outline' },
@@ -67,4 +68,5 @@ export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
 export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
   ONLINE: 'Online',
   WALK_IN: 'Walk-in',
+  STAFF: 'Staff',
 };

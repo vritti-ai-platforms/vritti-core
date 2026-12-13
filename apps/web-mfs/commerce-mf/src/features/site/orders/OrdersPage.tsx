@@ -153,8 +153,16 @@ export const OrdersPage = () => {
         handle={addDialog}
         icon={ShoppingCart}
         title="New Order"
-        description="Create a new order."
-        content={(close) => <CreateOrderDialog onSuccess={close} onCancel={close} />}
+        description="Take an order for a customer. Add its items on the order once it is created."
+        content={(close) => (
+          <CreateOrderDialog
+            onSuccess={(order) => {
+              close();
+              navigate(buildSlug(order.orderNumber, order.id));
+            }}
+            onCancel={close}
+          />
+        )}
       />
     </div>
   );

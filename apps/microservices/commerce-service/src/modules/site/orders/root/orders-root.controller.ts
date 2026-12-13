@@ -1,16 +1,20 @@
 import type { OrderDetailDto, OrderDto } from '@domain/orders/dto/entity/order.dto';
 import type { OrderCountsDto } from '@domain/orders/dto/entity/order-counts.dto';
 import { ApplyCourierStatusDto } from '@domain/orders/dto/request/apply-courier-status.dto';
-import { CreateOrderDto } from '@domain/orders/dto/request/create-order.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
+import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
+import { UpdateOrderChargesDto } from '@domain/orders/dto/request/update-order-charges.dto';
 import { UpdateOrderShipmentStatusDto } from '@domain/orders/dto/request/update-order-shipment-status.dto';
 import { UpdateOrderStatusDto } from '@domain/orders/dto/request/update-order-status.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import { OrdersStockService } from '../packing/services/orders-stock.service';
+import { CreateOrderDto } from './dto/request/create-order.dto';
+import { OrdersRootService } from './services/orders-root.service';
 
 @Controller()
 export class OrdersRootController {
@@ -19,12 +23,17 @@ export class OrdersRootController {
   constructor(
     private readonly service: OrdersDomainService,
     private readonly stockService: OrdersStockService,
+    private readonly rootService: OrdersRootService,
   ) {}
 
+  // Opens an order staff take for a saved customer, with no items yet
   @MessagePattern({ cmd: 'site.orders.create' })
-  async create(@Payload() dto: CreateOrderDto, @RpcLeCurrencyCode() currencyCode: string): Promise<OrderDto> {
-    this.logger.log(`orders.create — type: ${dto.type}, channel: ${dto.channel}`);
-    return this.stockService.create(dto, currencyCode);
+  async create(
+    @Payload() dto: CreateOrderDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<CreateResponseDto<{ id: string; orderNumber: string }>> {
+    this.logger.log(`orders.create — type: ${dto.type}, party: ${dto.partyId}`);
+    return this.rootService.create(dto, currencyCode);
   }
 
   @MessagePattern({ cmd: 'site.orders.updateStatus' })
@@ -53,6 +62,13 @@ export class OrdersRootController {
     );
   }
 
+  // Sets the delivery charge and discount of an order staff placed
+  @MessagePattern({ cmd: 'site.orders.updateCharges' })
+  async updateCharges(@Payload() dto: UpdateOrderChargesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.updateCharges — id: ${dto.id}`);
+    return this.service.updateCharges(dto);
+  }
+
   // What the order's courier reports about its parcel, sent by core as each update arrives
   @MessagePattern({ cmd: 'site.orders.applyCourierStatus' })
   async applyCourierStatus(@Payload() dto: ApplyCourierStatusDto): Promise<{ applied: boolean }> {
@@ -70,6 +86,13 @@ export class OrdersRootController {
   async releaseHold(@Payload() data: { id: string }): Promise<OrderDto> {
     this.logger.log(`orders.releaseHold — id: ${data.id}`);
     return this.service.releaseHold(data.id);
+  }
+
+  // Sets where the order's money stands, as staff say
+  @MessagePattern({ cmd: 'site.orders.setPaymentStatus' })
+  async setPaymentStatus(@Payload() dto: SetOrderPaymentStatusDto): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.setPaymentStatus — id: ${dto.id}, paymentStatus: ${dto.paymentStatus}`);
+    return this.service.setPaymentStatus(dto.id, dto.paymentStatus);
   }
 
   @MessagePattern({ cmd: 'site.orders.findById' })

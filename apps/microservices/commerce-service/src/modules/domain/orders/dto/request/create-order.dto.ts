@@ -1,81 +1,18 @@
-import { Type } from 'class-transformer';
-import {
-  IsArray,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  Min,
-  ValidateNested,
-} from 'class-validator';
-import { OrderAddressInputDto } from './order-address-input.dto';
+import { type OrderAddress, OrderTypeValues } from '@/db/schema';
 
-export class CreateOrderItemDto {
-  @IsString()
-  @IsNotEmpty()
-  offeringVariantId: string;
+// The order types staff take an order for: delivered to the customer, or picked up at the store
+export const STAFF_ORDER_TYPES = [OrderTypeValues.DELIVERY, OrderTypeValues.TAKEAWAY] as const;
+export type StaffOrderType = (typeof STAFF_ORDER_TYPES)[number];
 
-  @IsInt()
-  @Min(1)
-  quantity: number;
+export type DeliveryAddressInput = OrderAddress & { pincode: string };
 
-  @IsOptional()
-  @IsString()
-  notes?: string;
+interface StaffOrderCustomerInput {
+  partyId: string;
+  customerName: string;
+  customerPhone: string;
+  notes?: string | null;
 }
 
-export class CreateOrderDto {
-  @IsString()
-  @IsNotEmpty()
-  type: string;
-
-  @IsString()
-  @IsNotEmpty()
-  channel: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  customerId?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  customerName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  customerPhone?: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => OrderAddressInputDto)
-  shipmentAddress?: OrderAddressInputDto;
-
-  @IsOptional()
-  @IsString()
-  notes?: string;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  serviceCharge?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  deliveryCharge?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  discountAmount?: number;
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CreateOrderItemDto)
-  items: CreateOrderItemDto[];
-}
+export type CreateOrderInput =
+  | (StaffOrderCustomerInput & { type: typeof OrderTypeValues.DELIVERY; shipmentAddress: DeliveryAddressInput })
+  | (StaffOrderCustomerInput & { type: typeof OrderTypeValues.TAKEAWAY });

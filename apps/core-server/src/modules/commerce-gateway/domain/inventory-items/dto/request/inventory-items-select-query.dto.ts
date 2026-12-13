@@ -28,6 +28,18 @@ export class InventoryItemsSelectQueryDto extends SelectOptionsQueryDto {
   notAtSiteId?: string;
 
   @ApiPropertyOptional({
+    description: "Only the items this site carries — the user's site, or one of the legal entity's sites",
+  })
+  @IsOptional()
+  @IsUUID('7')
+  atSiteId?: string;
+
+  @ApiPropertyOptional({ description: 'Leave out the items a line of this order is made of already', format: 'uuid' })
+  @IsOptional()
+  @IsUUID('7')
+  notOnOrderId?: string;
+
+  @ApiPropertyOptional({
     type: [String],
     description: 'Only the items of one of these types, e.g. PACKAGING (comma-separated)',
   })

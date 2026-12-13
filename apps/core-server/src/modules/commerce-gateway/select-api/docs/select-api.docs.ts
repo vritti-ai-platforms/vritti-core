@@ -162,7 +162,8 @@ export function ApiInventoryItemsSelect() {
     }),
     ApiQuery({
       name: 'atSiteId',
-      description: 'The site whose items are listed; atSite and forSupplier modes, and required there',
+      description:
+        'The site whose items are listed; required in atSite and forSupplier modes, and in plain mode limits the list to the items the site carries',
       required: false,
     }),
     ApiQuery({

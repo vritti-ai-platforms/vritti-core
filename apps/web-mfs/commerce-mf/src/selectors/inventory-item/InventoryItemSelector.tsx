@@ -52,6 +52,10 @@ type PlainInputs = {
   mode?: typeof InventoryItemPickerModeValues.PLAIN;
   newForSupplierId?: string;
   notAtSiteId?: string;
+  // Only the items this site carries, e.g. those its order can take
+  atSiteId?: string;
+  // Leaves out the items already on this order, e.g. those staff add to it
+  notOnOrderId?: string;
   // Only the items of these types, e.g. the packaging an order goes out in
   types?: InventoryItemType[];
 };
@@ -132,16 +136,19 @@ const FREE_STOCK_DEFAULTS: SelectorDefaults<
   InventoryItemSelectSource,
   InventoryItemSelectSort
 > = {
-  fieldKeys: { ...FIELD_KEYS, additionalKeys: FREE_STOCK_KEYS },
+  fieldKeys: { ...FIELD_KEYS, descriptionKey: 'sku', additionalKeys: FREE_STOCK_KEYS },
   rendering: { renderOption: (row) => <InventoryItemFreeStockOptionRow {...row} /> },
 };
 
-// The plain mode's params: the supplier and site the items are new for and the types they are of, when given
-function plainParams({ newForSupplierId, notAtSiteId, types }: Omit<PlainInputs, 'mode'>) {
+// The plain mode's params: the supplier and site the items are new for, the site that carries them, the order they are
+// not on yet and the types they are of, when given
+function plainParams({ newForSupplierId, notAtSiteId, atSiteId, notOnOrderId, types }: Omit<PlainInputs, 'mode'>) {
   return {
     mode: InventoryItemPickerModeValues.PLAIN,
     ...(newForSupplierId ? { excludeOnSupplierId: newForSupplierId } : {}),
     ...(notAtSiteId ? { notAtSiteId } : {}),
+    ...(atSiteId ? { atSiteId } : {}),
+    ...(notOnOrderId ? { notOnOrderId } : {}),
     ...(types?.length ? { types: types.join(',') } : {}),
   };
 }
@@ -172,7 +179,7 @@ const SUPPLIER_SITE_DEFAULTS: SelectorDefaults<
 };
 
 // An inventory item picker grouped by category. Plain mode lists the items with their primary unit — with a site named
-// for stock, each drawn with how much of it is free there; atSite lists the items a site carries, each with its stock
+// for stock, each drawn with its SKU and how much of it is free there; atSite lists the items a site carries, each with its stock
 // and levels there, narrowed by category and status — starting at the ones that need a purchase each time the picker
 // mounts, and never at no status at all — the ones it has blocked buying coming disabled; forSupplier does the same for
 // a supplier, marking the items it has set up at the site and leaving out those the site buys only from suppliers set up
@@ -259,7 +266,8 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
     );
   }
   if (props.stockAtSiteId !== undefined) {
-    const { mode, newForSupplierId, notAtSiteId, types, stockAtSiteId, fieldKeys, ...rest } = props;
+    const { mode, newForSupplierId, notAtSiteId, atSiteId, notOnOrderId, types, stockAtSiteId, fieldKeys, ...rest } =
+      props;
     return (
       <Select<
         InventoryItemFreeStockFields,
@@ -274,11 +282,12 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         {...selectorProps(FREE_STOCK_DEFAULTS, fieldKeys)}
         {...rest}
         optionsEndpoint="commerce-api/select-api/inventory-items"
-        params={{ ...plainParams({ newForSupplierId, notAtSiteId, types }), stockAtSiteId }}
+        params={{ ...plainParams({ newForSupplierId, notAtSiteId, atSiteId, notOnOrderId, types }), stockAtSiteId }}
       />
     );
   }
-  const { mode, newForSupplierId, notAtSiteId, types, stockAtSiteId, fieldKeys, ...rest } = props;
+  const { mode, newForSupplierId, notAtSiteId, atSiteId, notOnOrderId, types, stockAtSiteId, fieldKeys, ...rest } =
+    props;
   return (
     <Select<
       InventoryItemUnitFields,
@@ -293,7 +302,7 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
       optionsEndpoint="commerce-api/select-api/inventory-items"
-      params={plainParams({ newForSupplierId, notAtSiteId, types })}
+      params={plainParams({ newForSupplierId, notAtSiteId, atSiteId, notOnOrderId, types })}
     />
   );
 }
