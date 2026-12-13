@@ -2,6 +2,7 @@ import { resolveConfig, type VapSdkOptions } from '../core/config.js';
 import { createCartOperations } from '../core/domains/cart.js';
 import { createCatalogChannelsOperations } from '../core/domains/catalog-channels.js';
 import { createCheckoutOperations } from '../core/domains/checkout.js';
+import { createDeliveryOperations } from '../core/domains/delivery.js';
 import { createOfferingsOperations } from '../core/domains/offerings.js';
 import { createPaymentsOperations } from '../core/domains/payments.js';
 import { createPeopleOperations } from '../core/domains/people.js';
@@ -55,6 +56,7 @@ export function createVapSdk(options: VapSdkOptions = {}) {
       offerings: createOfferingsOperations(client, context),
       payments: createPaymentsOperations(client, context, coreOrigin),
       checkout: createCheckoutOperations(client, context, currencyCode, coreOrigin),
+      delivery: createDeliveryOperations(client, context),
       auth: createAuthFlows(people, whatsappOtp, smsOtp),
     };
   };

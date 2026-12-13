@@ -1,5 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  bigint,
   boolean,
   codeCheck,
   index,
@@ -56,6 +57,8 @@ export const sites = coreSchema.table(
     jurisdictionId: uuid('jurisdiction_id'),
     pickStrategy: pickStrategyEnum('pick_strategy').notNull().default('FEFO'),
     metadata: jsonb('metadata').$type<SiteMetadata>(),
+    codEnabled: boolean('cod_enabled').notNull().default(false),
+    codMaxAmount: bigint('cod_max_amount', { mode: 'bigint' }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },

@@ -1,0 +1,2 @@
+CREATE TYPE "commerce"."checkout_payment_mode" AS ENUM('ONLINE', 'COD');--> statement-breakpoint
+ALTER TABLE "commerce"."checkouts" ADD COLUMN "payment_mode" "commerce"."checkout_payment_mode" DEFAULT 'ONLINE'::"commerce"."checkout_payment_mode" NOT NULL;

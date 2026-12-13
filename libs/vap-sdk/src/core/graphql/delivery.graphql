@@ -1,0 +1,8 @@
+query DeliveryChecks($input: DeliveryChecksInput!) {
+  deliveryChecks(input: $input) {
+    siteId
+    pincode
+    status
+    codAvailable
+  }
+}

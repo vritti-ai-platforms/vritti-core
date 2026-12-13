@@ -11,6 +11,8 @@ import {
   type ProviderEstimate,
   type ProviderEstimateInput,
   type ProviderLabel,
+  type ProviderServiceability,
+  type ProviderServiceabilityRoute,
   type ProviderShipmentUpdate,
   type ProviderTracking,
   type WebhookTestResult,
@@ -364,12 +366,8 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     parcel: ProviderEstimateInput,
   ): Promise<ProviderEstimate> {
     const auth = this.auth(credentials, mode);
-    const [served, rate, picksUp] = await Promise.all([
-      this.http.get<ShadowfaxServiceabilityRow[]>(auth, '/v1/clients/serviceability/', {
-        service: VERIFY_SERVICE,
-        pincodes: parcel.deliveryPincode,
-        count: 1,
-      }),
+    const [delivers, rate, picksUp] = await Promise.all([
+      this.readServed(auth, VERIFY_SERVICE, parcel.deliveryPincode),
       this.http.post<ShadowfaxRateResponse>(auth, '/v1/clients/rate_calculator/', {
         origin_pincode: Number(parcel.pickupPincode),
         destination_pincode: Number(parcel.deliveryPincode),
@@ -380,8 +378,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
       this.picksUpFrom(auth, parcel.pickupPincode),
     ]);
 
-    const row = Array.isArray(served) ? served.find((entry) => String(entry.code) === parcel.deliveryPincode) : null;
-    const unserviceable = !picksUp ? 'PICKUP' : !row?.services?.length ? 'DELIVERY' : null;
+    const unserviceable = !picksUp ? 'PICKUP' : !delivers ? 'DELIVERY' : null;
     if (unserviceable) {
       return { serviceable: false, unserviceable, amount: null, taxAmount: null, currency: RATE_CURRENCY };
     }
@@ -395,6 +392,21 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
       taxAmount: charge === null ? null : tax,
       currency: RATE_CURRENCY,
     };
+  }
+
+  // Reads whether Shadowfax collects from the pickup pincode and delivers to the other; its serviceability answer
+  // names no payment mode, so cash on delivery follows prepaid
+  async checkServiceability(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    route: ProviderServiceabilityRoute,
+  ): Promise<ProviderServiceability> {
+    const auth = this.auth(credentials, mode);
+    const [pickup, delivers] = await Promise.all([
+      this.tryReadServed(auth, PICKUP_SERVICE, route.pickupPincode),
+      this.tryReadServed(auth, VERIFY_SERVICE, route.deliveryPincode),
+    ]);
+    return { pickup, prepaid: delivers, cod: delivers };
   }
 
   // Reads each parcel's scans from Shadowfax's tracking API, one call per tracking number
@@ -521,20 +533,37 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
   // Asks whether Shadowfax collects from a seller at the pincode; a read that fails or cannot be read counts as yes
   private async picksUpFrom(auth: ShadowfaxAuth, pincode: string): Promise<boolean> {
     try {
-      const served = await this.http.get<ShadowfaxServiceabilityRow[]>(auth, '/v1/clients/serviceability/', {
-        service: PICKUP_SERVICE,
-        pincodes: pincode,
-        count: 1,
-      });
-      if (Array.isArray(served)) {
-        const row = served.find((entry) => String(entry.code) === pincode);
-        return Boolean(row?.services?.length);
-      }
+      const served = await this.readServed(auth, PICKUP_SERVICE, pincode);
+      if (served !== null) return served;
       this.logger.warn(`Pickup check of ${pincode} could not be read, so the pincode counts as served`);
     } catch (error) {
       this.logger.warn(`Pickup check of ${pincode} failed and counts as served :: ${describeFailure(error)}`);
     }
     return true;
+  }
+
+  // Reads whether Shadowfax serves the pincode on a leg; null when the read fails or cannot be read
+  private async tryReadServed(auth: ShadowfaxAuth, service: string, pincode: string): Promise<boolean | null> {
+    try {
+      const served = await this.readServed(auth, service, pincode);
+      if (served === null) this.logger.warn(`Serviceability (${service}) of ${pincode} could not be read`);
+      return served;
+    } catch (error) {
+      this.logger.warn(`Serviceability (${service}) of ${pincode} failed :: ${describeFailure(error)}`);
+      return null;
+    }
+  }
+
+  // Reads whether Shadowfax serves the pincode on a leg of the journey; null when the answer is not a list of pincodes
+  private async readServed(auth: ShadowfaxAuth, service: string, pincode: string): Promise<boolean | null> {
+    const served = await this.http.get<ShadowfaxServiceabilityRow[]>(auth, '/v1/clients/serviceability/', {
+      service,
+      pincodes: pincode,
+      count: 1,
+    });
+    if (!Array.isArray(served)) return null;
+    const row = served.find((entry) => String(entry.code) === pincode);
+    return Boolean(row?.services?.length);
   }
 
   // Reads the token out of the credential set core decrypted for this one call

@@ -1,7 +1,6 @@
 import { AppDomainModule } from '@domain/app/app.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { LogisticsProviderAccountDomainModule } from '@domain/logistics-provider-account/logistics-provider-account.module';
-import { LogisticsProviderAssignmentDomainModule } from '@domain/logistics-provider-assignment/logistics-provider-assignment.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
 import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
@@ -9,6 +8,7 @@ import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organizat
 import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
+import { LogisticsGatewayServicesModule } from '@/modules/logistics-gateway/logistics-gateway-services.module';
 import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
@@ -155,8 +155,8 @@ const services = [
     UserDomainModule,
     OrganizationDomainModule,
     PurchasingOrganizationDomainModule,
-    LogisticsProviderAssignmentDomainModule,
     LogisticsProviderAccountDomainModule,
+    LogisticsGatewayServicesModule,
   ],
   providers: [...services, ScopedNatsClientService],
   exports: services,

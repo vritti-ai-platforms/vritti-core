@@ -18,7 +18,7 @@ import { isLive } from '../lib/outcome.js';
 import { paymentDefaults } from '../lib/payment-defaults.js';
 import { openableGateways, VAP_CHECKOUT_PLUGINS } from '../lib/plugins.js';
 import { storesOfCheckout } from '../lib/stores.js';
-import type { PaymentFormData } from '../schemas/checkout.js';
+import { COD_CHOICE, type PaymentFormData } from '../schemas/checkout.js';
 import { CheckoutAlerts } from '../sections/CheckoutAlerts.js';
 import { GatewayHandoff } from '../sections/GatewayHandoff.js';
 import { MobilePayBar } from '../sections/MobilePayBar.js';
@@ -76,14 +76,20 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
     return openableGateways(props.togetherGateways);
   }, [sites, stores, props.togetherGateways]);
   const summaryStores = useMemo(() => storesOfCheckout(props.checkout, stores), [props.checkout, stores]);
+  // The gateway code, or COD_CHOICE, the payment form is on: what Pay or Place order acts on
+  const [choice, setChoice] = useState(
+    () => paymentDefaults(gateways, props.checkout.paymentIntent, props.checkout.cod).gatewayCode,
+  );
 
   // The browser's Back opens the leave dialog rather than leaving, while the checkout is live and nothing is under
   // way: never while the gateway opens (the browser is meant to leave, and a payment window uses Back to close), nor
   // once Cancel has started
   const leaveDialog = useDialogHandle();
   const paying = flow.pay.isPending || (flow.pay.isSuccess && flow.pay.data === 'leaving');
+  const placing = flow.placeCod.isPending || flow.placeCod.isSuccess;
   const cancelling = flow.cancel.isPending || flow.cancel.isSuccess;
-  const guarded = Boolean(flow.checkout && isLive(flow.checkout)) && stores.length > 0 && !paying && !cancelling;
+  const guarded =
+    Boolean(flow.checkout && isLive(flow.checkout)) && stores.length > 0 && !paying && !placing && !cancelling;
   useBackGuard(guarded, leaveDialog.open);
   // Back from the gateway's page can bring this page back exactly as it was left; read it afresh instead
   useReloadOnRestore();
@@ -114,6 +120,12 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
   const last = checkout.paymentIntent;
   const pay = (data: PaymentFormData) => {
     setReturned({});
+    if (data.gatewayCode === COD_CHOICE) {
+      flow.pay.reset();
+      flow.placeCod.mutate();
+      return;
+    }
+    flow.placeCod.reset();
     flow.pay.mutate(data);
   };
   const clearReturn = () => {
@@ -126,7 +138,7 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
     );
   };
   const timer = isLive(checkout) ? (
-    <ExpiryTimer expiresAt={checkout.expiresAt} paused={paying} onExpire={flow.discard} />
+    <ExpiryTimer expiresAt={checkout.expiresAt} paused={paying || placing} onExpire={flow.discard} />
   ) : null;
   const leave = (
     <LeaveCheckoutDialog
@@ -153,22 +165,34 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
     );
   }
 
-  const defaults = paymentDefaults(gateways, last);
-  const { gatewayCode } = defaults;
+  const { cod } = checkout;
+  const defaults = paymentDefaults(gateways, last, cod);
+  const isCod = choice === COD_CHOICE;
+  const gatewayCode = isCod ? '' : choice || defaults.gatewayCode;
   const hasAddress = Boolean(checkout.partyAddressId);
+  const heldAddress = addresses?.find((entry) => entry.id === checkout.partyAddressId);
+  const notDeliverable =
+    checkout.deliveryStatus === 'NOT_DELIVERABLE'
+      ? `We don't deliver to ${heldAddress?.postalCode || 'this address'} yet.`
+      : null;
   const hint = !hasAddress
     ? 'Add a delivery address to continue.'
-    : gateways.length === 0
-      ? 'Online payments are not set up for this order yet.'
-      : null;
+    : (notDeliverable ??
+      (gateways.length === 0 && !cod.enabled
+        ? 'Online payments are not set up for this order yet.'
+        : isCod && !cod.offered
+          ? (cod.unavailableReason ?? 'Cash on Delivery is not available for this order.')
+          : null));
   const label = gatewayCode ? gatewayName(gatewayCode) : 'the gateway';
+  const busy = paying || placing || cancelling;
   const actions = (
     <PaymentActions
       total={checkout.total}
       gatewayLabel={label}
-      paying={paying}
+      cod={isCod}
+      paying={paying || placing}
       cancelling={cancelling}
-      payDisabled={!hasAddress || gateways.length === 0}
+      payDisabled={hint !== null}
       onCancel={() => flow.cancel.mutate()}
     />
   );
@@ -189,15 +213,17 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
         <CheckoutAlerts
           cancelledAt={returned.outcome === 'cancelled' ? (last ? gatewayName(last.gatewayCode) : 'gateway') : null}
           onDismissCancelled={clearReturn}
-          error={flow.pay.error?.message ?? flow.cancel.error?.message ?? null}
+          error={flow.pay.error?.message ?? flow.placeCod.error?.message ?? flow.cancel.error?.message ?? null}
+          errorTitle={flow.placeCod.error && !flow.pay.error ? 'Order not placed' : undefined}
+          notDeliverable={notDeliverable}
           dismissed={flow.pay.isSuccess && flow.pay.data === 'dismissed'}
-          notPayableTogether={sites.length > 1 && gateways.length === 0}
+          notPayableTogether={sites.length > 1 && gateways.length === 0 && !cod.enabled}
         />
         <OrderDetails
           checkout={checkout}
           addresses={addresses}
           addUrl={paths.addresses}
-          disabled={paying || cancelling}
+          disabled={busy}
           onChanged={flow.replace}
         />
         <section>
@@ -208,9 +234,15 @@ export const PayScreen: FC<PayScreenProps> = (props) => {
           <div className={cn(paying && 'hidden')}>
             <PaymentForm
               gateways={gateways}
+              cod={
+                cod.enabled
+                  ? { offered: cod.offered, unavailableReason: cod.unavailableReason, total: checkout.total }
+                  : null
+              }
+              onChoiceChange={setChoice}
               gatewayLogos={props.gatewayLogos}
               defaultValues={defaults}
-              disabled={paying || cancelling}
+              disabled={busy}
               onPay={pay}
             />
           </div>

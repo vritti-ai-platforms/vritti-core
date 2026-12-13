@@ -37,6 +37,7 @@ export const checkoutStatusEnum = commerceSchema.enum('checkout_status', [
   'EXPIRED',
   'CANCELLED',
 ]);
+export const checkoutPaymentModeEnum = commerceSchema.enum('checkout_payment_mode', ['ONLINE', 'COD']);
 // Where the order stands with the seller: waiting, being packed, handed over, received, closed. A pause is the order's
 // on_hold flag, not a status, so lifting it leaves the order where it was
 export const orderStatusEnum = commerceSchema.enum('order_status', [
@@ -81,6 +82,7 @@ export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
 export type OrderShipmentStatus = (typeof orderShipmentStatusEnum.enumValues)[number];
 export type OrderPaymentStatus = (typeof orderPaymentStatusEnum.enumValues)[number];
 export type CheckoutStatus = (typeof checkoutStatusEnum.enumValues)[number];
+export type CheckoutPaymentMode = (typeof checkoutPaymentModeEnum.enumValues)[number];
 
 export const OrderSourceValues = {
   ONLINE: 'ONLINE' as const,
@@ -132,6 +134,11 @@ export const CheckoutStatusValues = {
   CONVERTED: 'CONVERTED' as const,
   EXPIRED: 'EXPIRED' as const,
   CANCELLED: 'CANCELLED' as const,
+};
+
+export const CheckoutPaymentModeValues = {
+  ONLINE: 'ONLINE' as const,
+  COD: 'COD' as const,
 };
 
 // SHIPPING is where a packed order waits for its courier: stock there is still on hand, held for the order

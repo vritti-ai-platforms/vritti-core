@@ -74,6 +74,7 @@ import { VerificationDomainModule } from './modules/domain/verification/verifica
 import { GiteaGatewayModule } from './modules/gitea-gateway/gitea-gateway.module';
 import { GiteaInternalModule } from './modules/gitea-gateway/internal/gitea-internal.module';
 import { LogisticsEventsModule } from './modules/logistics-gateway/events/logistics-events.module';
+import { LogisticsAppGatewayModule } from './modules/logistics-gateway/logistics-app-gateway.module';
 import { LogisticsWebhookModule } from './modules/logistics-gateway/webhooks/logistics-webhook.module';
 import { CheckoutCallbackModule } from './modules/payments-gateway/checkout-callback/checkout-callback.module';
 import { PaymentsAppGatewayModule } from './modules/payments-gateway/payments-app-gateway.module';
@@ -137,6 +138,7 @@ const graphqlBaseOptions = {
           CommunicationsAppGatewayModule,
           StructureAppGatewayModule,
           PaymentsAppGatewayModule,
+          LogisticsAppGatewayModule,
         ],
         autoSchemaFile: join(process.cwd(), 'src/schema.app.gql'),
         path: '/graphql',
@@ -464,6 +466,8 @@ const graphqlBaseOptions = {
     StructureAppGatewayModule,
     // Storefront payments surface — intents and cart checkout over the app GraphQL schema
     PaymentsAppGatewayModule,
+    // Storefront delivery checks over the app GraphQL schema
+    LogisticsAppGatewayModule,
     CatalogApiModule,
     UserPermissionsApiModule,
     MediaApiModule,

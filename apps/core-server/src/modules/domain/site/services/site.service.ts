@@ -4,12 +4,13 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import { type WorkspaceFeatureLocks } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
-import { type LegalEntity, type SiteMetadata, type SiteType, sites } from '@/db/schema';
+import { type LegalEntity, type Site, type SiteMetadata, type SiteType, sites } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
 import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
@@ -79,20 +80,17 @@ export class SiteDomainService {
 
   // Returns a flat list of sites for an organization
   async findByOrg(orgId: string): Promise<SiteDto[]> {
-    const sites = await this.siteRepository.findByOrg(orgId);
-    return sites.map(SiteDto.from);
+    return this.toDtos(await this.siteRepository.findByOrg(orgId));
   }
 
   // Returns an organization's sites among the given ids
   async findByIds(orgId: string, ids: string[]): Promise<SiteDto[]> {
-    const sites = await this.siteRepository.findByIds(orgId, ids);
-    return sites.map(SiteDto.from);
+    return this.toDtos(await this.siteRepository.findByIds(orgId, ids));
   }
 
   // Returns a legal entity's sites in their display order
   async findByLegalEntityOrdered(orgId: string, legalEntityId: string): Promise<SiteDto[]> {
-    const sites = await this.siteRepository.siblingsOrdered(orgId, legalEntityId);
-    return sites.map(SiteDto.from);
+    return this.toDtos(await this.siteRepository.siblingsOrdered(orgId, legalEntityId));
   }
 
   // A legal entity's sites for a data table: searched by name or code, sorted and paged, kept to the scope's sites
@@ -110,7 +108,7 @@ export class SiteDomainService {
       limit,
       offset,
     });
-    return { result: result.map(SiteDto.from), count };
+    return { result: await this.toDtos(result), count };
   }
 
   // Returns the sites an organization can sell from, each carrying its legal entity's currency
@@ -153,7 +151,8 @@ export class SiteDomainService {
   async findById(id: string): Promise<SiteDto> {
     const site = await this.siteRepository.findById(id);
     if (!site) throw new NotFoundException('Site not found.');
-    return SiteDto.from(site);
+    const [dto] = await this.toDtos([site]);
+    return dto;
   }
 
   // Updates a site after revalidating its links
@@ -194,6 +193,9 @@ export class SiteDomainService {
           ? await this.siteRepository.nextSortOrder(site.organizationId, effectiveLegalEntityId)
           : undefined;
 
+    const codMaxAmount =
+      dto.codMaxAmount == null ? dto.codMaxAmount : await this.codLimitOf(dto.codMaxAmount, effectiveLegalEntityId);
+
     await this.siteRepository.update(id, {
       ...(dto.name && { name: dto.name }),
       ...(code !== undefined && { code }),
@@ -205,6 +207,8 @@ export class SiteDomainService {
         registrationId: effectiveRegistrationId,
       }),
       ...(dto.metadata !== undefined && { metadata: dto.metadata as SiteMetadata }),
+      ...(dto.codEnabled !== undefined && { codEnabled: dto.codEnabled }),
+      ...(codMaxAmount !== undefined && { codMaxAmount }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),
       updatedAt: new Date(),
@@ -276,6 +280,38 @@ export class SiteDomainService {
     await this.purchasingOrgContextCache.invalidateAll();
     this.logger.log(`Deleted site "${site.name}" (${id})`);
     return { success: true, message: 'Site deleted successfully.' };
+  }
+
+  // Shapes sites for the API, reading a legal entity's currency only for a site that holds a COD limit
+  private async toDtos(rows: Site[]): Promise<SiteDto[]> {
+    const currencies = new Map<string, string>();
+    for (const row of rows) {
+      if (row.codMaxAmount === null || currencies.has(row.legalEntityId)) continue;
+      const legalEntity = await this.siteRepository.findLegalEntityById(row.legalEntityId);
+      if (legalEntity) currencies.set(row.legalEntityId, legalEntity.currencyCode);
+    }
+    return rows.map((row) => SiteDto.from(row, currencies.get(row.legalEntityId)));
+  }
+
+  // Converts a COD limit to minor units, refusing one that is not in the legal entity's currency or not above zero
+  private async codLimitOf(amount: CurrencyAmountDto, legalEntityId: string): Promise<bigint> {
+    const legalEntity = await this.siteRepository.findLegalEntityById(legalEntityId);
+    if (legalEntity && amount.currency !== legalEntity.currencyCode) {
+      throw new BadRequestException({
+        label: 'Currency Mismatch',
+        detail: `The cash on delivery limit must be in ${legalEntity.currencyCode}, the currency of the site's legal entity.`,
+        errors: [{ field: 'codMaxAmount', message: 'Wrong currency' }],
+      });
+    }
+    const minor = majorToMinor(amount.value, amount.currency as CurrencyCode, 'codMaxAmount');
+    if (minor <= 0n) {
+      throw new BadRequestException({
+        label: 'Invalid COD Limit',
+        detail: 'The cash on delivery limit must be more than zero. Clear it to take orders of any value.',
+        errors: [{ field: 'codMaxAmount', message: 'Must be above zero' }],
+      });
+    }
+    return minor;
   }
 
   // Resequences an LE's sites to close gaps

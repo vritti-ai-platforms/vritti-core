@@ -7,5 +7,6 @@ export {
   ChangeCheckoutContactDocument as CHANGE_CHECKOUT_CONTACT,
   CheckoutDocument as CHECKOUT_QUERY,
   CheckoutFieldsFragmentDoc as CheckoutFieldsFragment,
+  PlaceCodOrderDocument as PLACE_COD_ORDER,
   StartCheckoutDocument as START_CHECKOUT,
 } from '../gql/graphql.js';

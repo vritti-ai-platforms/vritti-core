@@ -2,7 +2,7 @@
 
 import { Button } from '@vritti/quantum-ui/Button';
 import type { Money } from '@vritti/vap-sdk';
-import { Lock } from 'lucide-react';
+import { Banknote, Lock } from 'lucide-react';
 import type { FC } from 'react';
 import { PAYMENT_FORM_ID } from '../forms/PaymentForm.js';
 import { useFormat } from '../lib/format-context.js';
@@ -11,6 +11,8 @@ interface PaymentActionsProps {
   total: Money | null;
   // The gateway's name, for Pay's accessible name
   gatewayLabel: string;
+  // Cash on delivery is chosen: the main button places the order instead of opening a gateway
+  cod?: boolean;
   paying: boolean;
   cancelling: boolean;
   // Pay cannot be pressed: no address, or no gateway
@@ -23,6 +25,7 @@ interface PaymentActionsProps {
 export const PaymentActions: FC<PaymentActionsProps> = ({
   total,
   gatewayLabel,
+  cod,
   paying,
   cancelling,
   payDisabled,
@@ -51,13 +54,17 @@ export const PaymentActions: FC<PaymentActionsProps> = ({
         className="h-14 w-full min-w-0 px-3"
         disabled={payDisabled || busy}
         isLoading={paying}
-        loadingText="Opening…"
-        aria-label={`Pay ${formatMoney(total)} with ${gatewayLabel}`}
+        loadingText={cod ? 'Placing…' : 'Opening…'}
+        aria-label={
+          cod
+            ? `Place order and pay ${formatMoney(total)} in cash on delivery`
+            : `Pay ${formatMoney(total)} with ${gatewayLabel}`
+        }
       >
         <span className="flex flex-col items-center leading-tight">
           <span className="flex items-center gap-1.5 font-semibold text-base">
-            <Lock className="size-4" aria-hidden />
-            Pay
+            {cod ? <Banknote className="size-4" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+            {cod ? 'Place order' : 'Pay'}
           </span>
           <span className="font-medium text-sm tabular-nums">{formatMoney(total)}</span>
         </span>

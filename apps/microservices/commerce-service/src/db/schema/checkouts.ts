@@ -11,7 +11,7 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { checkoutStatusEnum } from './enums';
+import { checkoutPaymentModeEnum, checkoutStatusEnum } from './enums';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { parties, partyAddresses } from './parties';
@@ -30,6 +30,7 @@ export const checkouts = commerceSchema.table(
       .notNull()
       .references(() => parties.id, { onDelete: 'cascade' }),
     status: checkoutStatusEnum('status').notNull().default('OPEN'),
+    paymentMode: checkoutPaymentModeEnum('payment_mode').notNull().default('ONLINE'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // Every line added up, in minor units — what the payment is opened for
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull(),
@@ -45,7 +46,8 @@ export const checkouts = commerceSchema.table(
     partyAddressId: uuid('party_address_id').references(() => partyAddresses.id, { onDelete: 'set null' }),
     // When the checkout's window closes, or closed — the status says which: while OPEN the deadline, which every
     // payment intent opened for it shares; EXPIRED the deadline that passed; CANCELLED the moment the shopper ended
-    // it; PAID and CONVERTED the moment the payment landed. One column instead of paid_at and cancelled_at
+    // it; PAID and CONVERTED the moment the payment landed, or the cash-on-delivery order was placed. One column instead
+    // of paid_at and cancelled_at
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     // The newer checkout that replaced this one when the party checked out an edited cart. A payment that still lands
     // on a replaced checkout is refused and refunded: the party moved on to the newer cart

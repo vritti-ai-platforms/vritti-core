@@ -76,6 +76,7 @@ export interface CartSitePayload {
   subtotal: { currency: string; value: string };
   itemCount: number;
   gateways: string[];
+  codEnabled: boolean;
 }
 
 // The party's cart across the organization's stores, and the gateways that pay for all of it in one payment
@@ -84,7 +85,7 @@ export interface CartPayload {
   sites: CartSitePayload[];
   subtotal: { currency: string; value: string };
   itemCount: number;
-  checkout: { gateways: string[] };
+  checkout: { gateways: string[]; codEnabled: boolean };
   gatewayLogos: { gatewayCode: string; logoUrl: string | null }[];
 }
 
@@ -262,7 +263,10 @@ export class CartsGatewayService {
       sites: cartSites,
       subtotal: sumSubtotals(cartSites, currencyCode),
       itemCount: cartSites.reduce((count, site) => count + site.itemCount, 0),
-      checkout: { gateways: commonGateways(payable) },
+      checkout: {
+        gateways: commonGateways(payable),
+        codEnabled: everyStoreTakesCod(cartSites),
+      },
       gatewayLogos: gatewayLogos(payable),
     };
   }
@@ -311,7 +315,22 @@ function toCartSite(site: AppSiteRow, cart: SiteCartResponse, gateways: PayableG
     subtotal: cart.subtotal,
     itemCount: cart.itemCount,
     gateways: gateways.map((gateway) => gateway.gatewayCode),
+    codEnabled: takesCod(site, cart),
   };
+}
+
+// Tells whether the store's COD switch is on and its cart subtotal is within the store's limit, in its own currency
+function takesCod(site: AppSiteRow, cart: SiteCartResponse): boolean {
+  if (!site.codEnabled) return false;
+  if (site.codMaxAmount === null) return true;
+  if (cart.subtotal.currency !== site.currencyCode) return false;
+  return majorToMinor(cart.subtotal.value, site.currencyCode as CurrencyCode) <= site.codMaxAmount;
+}
+
+// Tells whether every store the cart holds buyable lines at takes cash on delivery
+function everyStoreTakesCod(sites: CartSitePayload[]): boolean {
+  const withItems = sites.filter((site) => site.itemCount > 0);
+  return withItems.length > 0 && withItems.every((site) => site.codEnabled);
 }
 
 // Adds the stores' subtotals in minor units, so no decimal drift
