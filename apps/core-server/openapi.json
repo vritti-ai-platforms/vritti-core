@@ -70208,7 +70208,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "False once the variant appears on an order line"
+            "description": "False while a checkout still to become an order holds the variant"
           },
           "taxClassId": {
             "type": "string",
@@ -70886,7 +70886,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "False once the variant appears on an order line"
+            "description": "False while a checkout still to become an order holds the variant"
           },
           "taxClassId": {
             "type": "string",
@@ -71277,7 +71277,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "False once the variant appears on an order line"
+            "description": "False while a checkout still to become an order holds the variant"
           },
           "taxClassId": {
             "type": "string",

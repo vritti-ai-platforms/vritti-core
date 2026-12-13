@@ -1,6 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
@@ -14,9 +26,12 @@ import {
   type NewOrderItemQuantAllocation,
   type Order,
   type OrderItem,
+  type OrderItemComponent,
   type OrderItemQuantAllocation,
+  offeringBom,
   offerings,
   offeringVariants,
+  orderItemComponents,
   orderItemQuantAllocations,
   orderItems,
   orderNumberSeq,
@@ -134,10 +149,45 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   }
 
+  // Returns what every line of an order is made of, as copied when the order was placed
+  async findItemComponentsByOrderId(orderId: string): Promise<OrderItemComponent[]> {
+    return this.db
+      .select(getColumns(orderItemComponents))
+      .from(orderItemComponents)
+      .innerJoin(orderItems, eq(orderItems.id, orderItemComponents.orderItemId))
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(asc(orderItemComponents.sortOrder), asc(orderItemComponents.id));
+  }
+
   // Creates multiple order line items
   async createItems(data: NewOrderItem[]): Promise<OrderItem[]> {
     if (data.length === 0) return [];
     return this.db.insert(orderItems).values(data).returning() as Promise<OrderItem[]>;
+  }
+
+  // Copies each line's variant bill of materials as it stands now onto the line, so the line keeps what it is made of
+  // whatever later happens to the variant
+  async createItemComponents(orderItemIds: string[]): Promise<void> {
+    if (orderItemIds.length === 0) return;
+    await this.db.insert(orderItemComponents).select(
+      this.db
+        .select({
+          id: sql<string>`uuidv7()`.as('id'),
+          organizationId: orderItems.organizationId,
+          orderItemId: orderItems.id,
+          inventoryItemId: offeringBom.inventoryItemId,
+          uomId: offeringBom.uomId,
+          quantity: offeringBom.quantity,
+          inventoryItemName: inventoryItems.name,
+          inventoryItemSku: inventoryItems.sku,
+          sortOrder: offeringBom.sortOrder,
+          createdAt: sql<Date>`now()`.as('created_at'),
+        })
+        .from(orderItems)
+        .innerJoin(offeringBom, eq(offeringBom.variantId, orderItems.offeringVariantId))
+        .innerJoin(inventoryItems, eq(inventoryItems.id, offeringBom.inventoryItemId))
+        .where(inArray(orderItems.id, orderItemIds)),
+    );
   }
 
   // Sets how many of one line are packed to go

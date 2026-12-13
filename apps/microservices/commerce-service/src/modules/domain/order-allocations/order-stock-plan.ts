@@ -11,12 +11,13 @@ import {
   type OrderItem,
 } from '@/db/schema';
 
-// One bill-of-materials line of an ordered variant, with the factor that turns its unit into the item's stock unit
+// One component of an order line as copied when the order was placed, with the factor that turns its unit into the
+// item's stock unit
 export interface StockPlanComponent {
-  variantId: string;
+  orderItemId: string;
   inventoryItemId: string;
   quantity: number;
-  // Undefined when the bill's unit has no conversion to the item's stock unit
+  // Undefined when the component's unit has no conversion to the item's stock unit
   factor: Decimal | undefined;
 }
 
@@ -79,7 +80,7 @@ export function planOrderStock(
 
   return items.map((item) => {
     const needs = components
-      .filter((component) => component.variantId === item.offeringVariantId)
+      .filter((component) => component.orderItemId === item.id)
       .flatMap((component) => {
         if (component.factor === undefined) return [];
         const perUnit = new Decimal(component.quantity).times(component.factor);

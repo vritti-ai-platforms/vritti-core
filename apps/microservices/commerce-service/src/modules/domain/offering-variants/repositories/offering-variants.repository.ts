@@ -3,6 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } fr
 import {
   and,
   asc,
+  countDistinct,
   desc,
   eq,
   exists,
@@ -14,16 +15,20 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
+import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   attributesFacetSql,
   type CatalogChannelType,
+  CheckoutStatusValues,
   catalogChannels,
   catalogListingChannelExclusions,
   catalogListings,
   catalogs,
   channelSpecificity,
+  checkoutLines,
+  checkouts,
   dimensionsFacetSql,
   type FulfilmentType,
   FulfilmentTypeValues,
@@ -39,7 +44,6 @@ import {
   offeringVariantAttributeValues,
   offeringVariants,
   offeringVariantValues,
-  orderItems,
   ownedByWorkspaceExpression,
   posTerminals,
   taxClasses,
@@ -345,9 +349,21 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
         Boolean,
       ),
       canDelete: notExists(
-        this.db.select({ one: sql`1` }).from(orderItems).where(eq(orderItems.offeringVariantId, offeringVariants.id)),
+        this.db
+          .select({ one: sql`1` })
+          .from(checkoutLines)
+          .innerJoin(checkouts, eq(checkouts.id, checkoutLines.checkoutId))
+          .where(this.openCheckoutLineOf(offeringVariants.id)),
       ).mapWith(Boolean),
     };
+  }
+
+  // A line of a checkout still to become orders — open, or paid and not yet converted — for the variant
+  private openCheckoutLineOf(variantId: string | AnyPgColumn): SQL | undefined {
+    return and(
+      eq(checkoutLines.offeringVariantId, variantId),
+      inArray(checkouts.status, [CheckoutStatusValues.OPEN, CheckoutStatusValues.PAID]),
+    );
   }
 
   private tableJoins(): RepositoryJoin[] {
@@ -623,13 +639,14 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       .orderBy(asc(offeringBom.sortOrder));
   }
 
-  // How many order lines name this variant — the FK is NO ACTION, so any at all blocks a delete
-  async countOrderLines(variantId: string): Promise<number> {
+  // How many checkouts still to become orders hold this variant — their orders copy its bill of materials once paid
+  async countOpenCheckouts(variantId: string): Promise<number> {
     const [row] = await this.db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(orderItems)
-      .where(eq(orderItems.offeringVariantId, variantId));
-    return row?.n ?? 0;
+      .select({ count: countDistinct(checkoutLines.checkoutId) })
+      .from(checkoutLines)
+      .innerJoin(checkouts, eq(checkouts.id, checkoutLines.checkoutId))
+      .where(this.openCheckoutLineOf(variantId));
+    return row.count;
   }
 
   async countBomLines(variantId: string): Promise<number> {

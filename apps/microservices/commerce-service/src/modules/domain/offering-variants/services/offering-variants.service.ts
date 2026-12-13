@@ -532,12 +532,13 @@ export class OfferingVariantsDomainService {
   async delete(id: string): Promise<SuccessResponseDto> {
     const { variant } = await this.requireOwnedVariant(id);
 
-    // Values and bill-of-materials lines cascade, but order lines do not — a sold variant is history
-    const orderLines = await this.repository.countOrderLines(id);
-    if (orderLines > 0) {
+    // Order lines keep their own copy of the variant and its bill of materials, so only a checkout still to become
+    // orders holds a delete back
+    const openCheckouts = await this.repository.countOpenCheckouts(id);
+    if (openCheckouts > 0) {
       throw new ConflictException({
-        label: 'Variant Sold',
-        detail: `"${variant.code}" appears on ${pluralize('order line', orderLines, true)} and cannot be deleted. Unpublish it instead so it stops being available.`,
+        label: 'Variant In Checkout',
+        detail: `"${variant.code}" is in ${pluralize('checkout', openCheckouts, true)} still waiting to become an order. Try again once the shopper pays or the checkout expires.`,
       });
     }
 

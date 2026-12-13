@@ -6,7 +6,6 @@ import {
 } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { LocationsDomainRepository } from '@domain/locations/repositories/locations.repository';
-import { OfferingBomDomainRepository } from '@domain/offering-bom/repositories/offering-bom.repository';
 import { BEFORE_FULFILLMENT_STATUSES } from '@domain/orders/order-transitions';
 import { OrdersDomainRepository, type PickAllocationRow } from '@domain/orders/repositories/orders.repository';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
@@ -87,7 +86,7 @@ export type MaterialRestock = { to: 'origin' } | { to: 'location'; locationId: s
 const RESTOCK_ROLES: readonly LocationRole[] = [LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE];
 
 // The stock an order sets aside, from the moment it is placed until it leaves the store or is freed. It crosses what
-// was ordered, what each variant is made of and where that stock sits, so it is composed here rather than inside any
+// was ordered, what each line is made of and where that stock sits, so it is composed here rather than inside any
 // one of them. Every method runs in the caller's transaction, under the store the order belongs to
 @Injectable()
 export class OrderAllocationsDomainService {
@@ -96,7 +95,6 @@ export class OrderAllocationsDomainService {
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly ordersRepository: OrdersDomainRepository,
-    private readonly bomRepository: OfferingBomDomainRepository,
     private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly quantsService: InventoryItemQuantsDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
@@ -120,11 +118,11 @@ export class OrderAllocationsDomainService {
         .map((item) => ({ ...item, quantity: item.quantity - item.allocatedQuantity }));
       if (open.length === 0) return;
 
-      const bomLines = await this.bomRepository.findLines([...new Set(open.map((item) => item.offeringVariantId))]);
-      const inventoryItemIds = [...new Set(bomLines.map((line) => line.inventoryItemId))];
+      const components = await this.ordersRepository.findItemComponentsByOrderId(orderId);
+      const inventoryItemIds = [...new Set(components.map((component) => component.inventoryItemId))];
       const [factors, pickItems, quants] = await Promise.all([
         this.uomConversionsService.resolveFactors(
-          bomLines.map((line) => ({ inventoryItemId: line.inventoryItemId, uomId: line.uomId })),
+          components.map((component) => ({ inventoryItemId: component.inventoryItemId, uomId: component.uomId })),
         ),
         this.quantsRepository.findPickItems(inventoryItemIds),
         // Held for this transaction, so two orders placed at once cannot set the same stock aside
@@ -145,11 +143,11 @@ export class OrderAllocationsDomainService {
 
       const plan = planOrderStock(
         open,
-        bomLines.map((line) => ({
-          variantId: line.variantId,
-          inventoryItemId: line.inventoryItemId,
-          quantity: line.quantity,
-          factor: factors.get(line.inventoryItemId, line.uomId),
+        components.map((component) => ({
+          orderItemId: component.orderItemId,
+          inventoryItemId: component.inventoryItemId,
+          quantity: component.quantity,
+          factor: factors.get(component.inventoryItemId, component.uomId),
         })),
         pickItemById,
         stock,

@@ -333,8 +333,8 @@ export class OfferingsDomainService {
     return OfferingCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
-  // Deleting cascades into dimensions and variants, so it is blocked while any variant exists — a variant may already
-  // carry stock or sit on an order line.
+  // Deleting cascades into dimensions and variants, so it is blocked while any variant exists — each variant goes
+  // through its own delete rules first. Order and checkout lines keep their own copy and lose only the link
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.requireOwned(id);
     if (existing.variantCount > 0) {

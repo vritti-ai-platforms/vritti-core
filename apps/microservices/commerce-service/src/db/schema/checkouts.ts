@@ -87,12 +87,8 @@ export const checkoutLines = commerceSchema.table(
     // The store the line was added at and the legal entity paid for it — both live in core, so no foreign keys
     siteId: uuid('site_id').notNull(),
     legalEntityId: uuid('legal_entity_id').notNull(),
-    offeringId: uuid('offering_id')
-      .notNull()
-      .references(() => offerings.id),
-    offeringVariantId: uuid('offering_variant_id')
-      .notNull()
-      .references(() => offeringVariants.id),
+    offeringId: uuid('offering_id').references(() => offerings.id, { onDelete: 'set null' }),
+    offeringVariantId: uuid('offering_variant_id').references(() => offeringVariants.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 500 }).notNull(),
     code: varchar('code', { length: 200 }).notNull(),
     quantity: integer('quantity').notNull(),
@@ -103,6 +99,8 @@ export const checkoutLines = commerceSchema.table(
   (table) => [
     // Converting reads one store's lines at a time
     index('idx_checkout_lines_checkout_site').on(table.checkoutId, table.siteId),
+    index('idx_checkout_lines_variant').on(table.offeringVariantId),
+    index('idx_checkout_lines_offering').on(table.offeringId),
     orgIsolationPolicy(),
   ],
 );

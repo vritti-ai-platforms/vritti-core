@@ -2,7 +2,6 @@ import {
   InventoryItemQuantsDomainRepository,
   type PickQuantRow,
 } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
-import { OfferingBomDomainRepository } from '@domain/offering-bom/repositories/offering-bom.repository';
 import { inPickOrder, isSerialTracked } from '@domain/order-allocations/order-stock-plan';
 import {
   type MaterialSource,
@@ -25,27 +24,26 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { InventoryItemSerial } from '@/db/schema';
 
-// The pick list crosses what was ordered, what each variant is made of and where that stock sits, so it is composed
+// The pick list crosses what was ordered, what each line is made of and where that stock sits, so it is composed
 // here rather than inside any one domain
 @Injectable()
 export class OrdersPackingService {
   constructor(
     private readonly ordersRepository: OrdersDomainRepository,
     private readonly packagesService: OrderPackagesDomainService,
-    private readonly bomRepository: OfferingBomDomainRepository,
     private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
   // What to pick for the order and where. Each line's picks are the stock set aside for it — fixed when it was set
-  // aside, so the list does not shift under whoever packs. Beside them: the line's bill of materials with how much of
-  // each stock item it needs and every location holding that item now
+  // aside, so the list does not shift under whoever packs. Beside them: the line's components, as copied when the order
+  // was placed, with how much of each stock item it needs and every location holding that item now
   async pickList(orderId: string): Promise<OrderPickListDto> {
     const order = await this.ordersRepository.findById(orderId);
     if (!order) throw new NotFoundException('Order not found.');
 
     const items = await this.ordersRepository.findItemsByOrderId(orderId);
-    const bomLines = await this.bomRepository.findLines([...new Set(items.map((item) => item.offeringVariantId))]);
+    const components = await this.ordersRepository.findItemComponentsByOrderId(orderId);
     const allocations = await this.ordersRepository.findPickAllocations(orderId);
     // Material held for a package shows with its package, so only packaging added to the whole order is listed apart
     const packaging = allocations.filter((row) => !row.orderItemId && !row.orderPackageInventoryItemId);
@@ -60,10 +58,10 @@ export class OrdersPackingService {
       packedOf.set(packed.allocationId, (packedOf.get(packed.allocationId) ?? new Decimal(0)).plus(packed.quantity));
     }
     const toPick = (row: PickAllocationRow) => toPickDto(row, packedOf.get(row.id)?.toNumber() ?? 0);
-    const inventoryItemIds = [...new Set([...bomLines, ...packaging].map((row) => row.inventoryItemId))];
+    const inventoryItemIds = [...new Set([...components, ...packaging].map((row) => row.inventoryItemId))];
     const [factors, pickItems, quants] = await Promise.all([
       this.uomConversionsService.resolveFactors(
-        bomLines.map((line) => ({ inventoryItemId: line.inventoryItemId, uomId: line.uomId })),
+        components.map((component) => ({ inventoryItemId: component.inventoryItemId, uomId: component.uomId })),
       ),
       this.quantsRepository.findPickItems(inventoryItemIds),
       this.quantsRepository.findPickQuants(inventoryItemIds),
@@ -98,20 +96,20 @@ export class OrdersPackingService {
         quantity: item.quantity,
         allocatedQuantity: item.allocatedQuantity,
         picks: allocations.filter((row) => row.orderItemId === item.id).map(toPick),
-        components: bomLines
-          .filter((line) => line.variantId === item.offeringVariantId)
-          .map((line): OrderPickComponentDto => {
-            const factor = factors.get(line.inventoryItemId, line.uomId);
+        components: components
+          .filter((component) => component.orderItemId === item.id)
+          .map((component): OrderPickComponentDto => {
+            const factor = factors.get(component.inventoryItemId, component.uomId);
             return {
-              inventoryItemId: line.inventoryItemId,
-              name: line.inventoryItemName,
-              sku: line.inventoryItemSku ?? null,
+              inventoryItemId: component.inventoryItemId,
+              name: component.inventoryItemName,
+              sku: component.inventoryItemSku,
               requiredQuantity: factor
-                ? new Decimal(item.quantity).times(line.quantity).times(factor).toDecimalPlaces(3).toNumber()
+                ? new Decimal(item.quantity).times(component.quantity).times(factor).toDecimalPlaces(3).toNumber()
                 : null,
-              uomSymbol: pickItemById.get(line.inventoryItemId)?.uomSymbol ?? null,
-              weight: pickItemById.get(line.inventoryItemId)?.weight ?? null,
-              locations: locationsByItem.get(line.inventoryItemId) ?? [],
+              uomSymbol: pickItemById.get(component.inventoryItemId)?.uomSymbol ?? null,
+              weight: pickItemById.get(component.inventoryItemId)?.weight ?? null,
+              locations: locationsByItem.get(component.inventoryItemId) ?? [],
             };
           }),
       })),
