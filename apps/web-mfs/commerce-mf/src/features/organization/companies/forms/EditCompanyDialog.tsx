@@ -45,8 +45,8 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
       transformSubmit={(data) => ({
         id: company.id,
         data: {
-          displayName: company.isLegalEntity ? undefined : data.displayName,
-          legalName: data.legalName,
+          displayName: data.displayName,
+          legalName: company.isLegalEntity ? undefined : data.legalName,
           email: data.email,
           phone: data.phone,
           website: data.website,
@@ -67,14 +67,14 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
     >
       <div className="flex flex-col gap-6">
         <FormSection title="Company">
+          <TextField name="displayName" label="Name" placeholder="e.g. Acme Traders" />
           <TextField
-            name="displayName"
-            label="Name"
-            placeholder="e.g. Acme Traders"
+            name="legalName"
+            label="Legal Name"
+            placeholder="e.g. Acme Traders Pvt Ltd"
             disabled={company.isLegalEntity}
-            description={company.isLegalEntity ? 'The trade name comes from your legal entity.' : undefined}
+            description={company.isLegalEntity ? 'The legal name comes from your legal entity.' : undefined}
           />
-          <TextField name="legalName" label="Legal Name" placeholder="e.g. Acme Traders Pvt Ltd" />
           <ISOCountrySelector
             name="countryCode"
             label="Country"

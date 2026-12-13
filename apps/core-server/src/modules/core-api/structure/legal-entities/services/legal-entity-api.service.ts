@@ -1,12 +1,11 @@
-import { LegalEntityPartyOutcomeValues } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
 import { StructureOwnerValues } from '@commerce/structure-references/dto/request/find-structure-references.dto';
 import type { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
 import type { UpdateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/update-legal-entity-internal.dto';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
 import type { AssignmentWithNames } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
-import { Injectable } from '@nestjs/common';
-import { ConflictException } from '@vritti/api-sdk/exceptions';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, InternalServerErrorException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -14,11 +13,12 @@ import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/or
 import type { OrgStructureSelectQueryDto } from '../../dto/request/org-structure-select-query.dto';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
-import type { EnsureLegalEntityPartiesResponseDto } from '../dto/response/ensure-legal-entity-parties-response.dto';
 import type { LegalEntityResponseDto } from '../dto/response/legal-entity-response.dto';
 
 @Injectable()
 export class LegalEntityService {
+  private readonly logger = new Logger(LegalEntityService.name);
+
   constructor(
     private readonly legalEntityService: LegalEntityDomainService,
     private readonly userRoleService: UserRoleDomainService,
@@ -46,21 +46,31 @@ export class LegalEntityService {
     return this.legalEntityService.setFeatureLocks(id, dto.featureLocks ?? null);
   }
 
-  // Creates a legal entity and its party in commerce, which holds the legal name
+  // Creates a legal entity with its trade-name-holding party in one transaction, deleting the party if the commit fails
   async create(orgId: string, dto: CreateLegalEntityInternalDto): Promise<LegalEntityResponseDto> {
-    const legalEntity = await this.legalEntityService.create(orgId, dto);
-    await this.legalEntityPartiesService.ensure({
-      legalEntityId: legalEntity.id,
-      name: legalEntity.name,
-      countryCode: legalEntity.country,
-      legalName: dto.legalName,
-    });
-    return { ...legalEntity, legalName: dto.legalName };
+    let partyCreatedFor: string | undefined;
+    try {
+      const legalEntity = await this.legalEntityService.create(orgId, dto, async (inserted) => {
+        await this.legalEntityPartiesService.ensure({
+          legalEntityId: inserted.id,
+          name: inserted.name,
+          countryCode: inserted.country,
+          tradeName: dto.tradeName,
+        });
+        partyCreatedFor = inserted.id;
+      });
+      return { ...legalEntity, tradeName: dto.tradeName };
+    } catch (error) {
+      if (partyCreatedFor) {
+        await this.undoAfterFailedCommit(partyCreatedFor, (id) => this.legalEntityPartiesService.delete(id));
+      }
+      throw error;
+    }
   }
 
-  // Updates a legal entity and keeps its party's name, country and legal name in line; registrations live in commerce,
-  // so the half of the currency lock that counts them sits here
+  // Updates a legal entity and its party in one transaction, restoring the party if the commit fails
   async update(id: string, dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
+    // Registrations live in commerce, so the half of the currency lock that counts them sits here
     if (dto.currencyCode) {
       const registrations = await this.legalEntityPartiesService.listRegistrations(id);
       if (registrations.length > 0) {
@@ -70,37 +80,34 @@ export class LegalEntityService {
         });
       }
     }
-    const result = await this.legalEntityService.update(id, dto);
-    if (dto.name || dto.country || dto.legalName) {
-      const legalEntity = await this.legalEntityService.findById(id);
-      await this.legalEntityPartiesService.ensure({
-        legalEntityId: legalEntity.id,
-        name: legalEntity.name,
-        countryCode: legalEntity.country,
-        legalName: dto.legalName,
-      });
-    }
-    return result;
-  }
+    if (!dto.name && !dto.country && !dto.tradeName) return this.legalEntityService.update(id, dto);
 
-  // Ensures every legal entity of the organization has its party, reporting what each needed
-  async ensureParties(orgId: string): Promise<EnsureLegalEntityPartiesResponseDto> {
-    const legalEntities = await this.legalEntityService.listByOrg(orgId);
-    const ensured: EnsureLegalEntityPartiesResponseDto['legalEntities'] = [];
-    for (const legalEntity of legalEntities) {
-      const { partyId, outcome } = await this.legalEntityPartiesService.ensure({
-        legalEntityId: legalEntity.id,
-        name: legalEntity.name,
-        countryCode: legalEntity.country,
+    const previous = await this.legalEntityService.findById(id);
+    const previousTradeName = dto.tradeName ? await this.findTradeName(previous) : undefined;
+    let partyEnsured = false;
+    try {
+      return await this.legalEntityService.update(id, dto, async (legalEntity) => {
+        await this.legalEntityPartiesService.ensure({
+          legalEntityId: legalEntity.id,
+          name: legalEntity.name,
+          countryCode: legalEntity.country,
+          tradeName: dto.tradeName,
+        });
+        partyEnsured = true;
       });
-      ensured.push({ legalEntityId: legalEntity.id, name: legalEntity.name, partyId, outcome });
+    } catch (error) {
+      if (partyEnsured) {
+        await this.undoAfterFailedCommit(id, (legalEntityId) =>
+          this.legalEntityPartiesService.ensure({
+            legalEntityId,
+            name: previous.name,
+            countryCode: previous.country,
+            tradeName: previousTradeName,
+          }),
+        );
+      }
+      throw error;
     }
-    return {
-      legalEntities: ensured,
-      created: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.CREATED).length,
-      updated: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.UPDATED).length,
-      unchanged: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.UNCHANGED).length,
-    };
   }
 
   // Reorders a batch of sibling legal entities
@@ -108,7 +115,7 @@ export class LegalEntityService {
     return this.legalEntityService.reorder(orgId, ids);
   }
 
-  // Deletes a legal entity commerce holds nothing of but its own party, which goes with it
+  // Deletes a legal entity commerce holds nothing of but its own party, which goes with it in the same transaction
   async remove(id: string): Promise<SuccessResponseDto> {
     const legalEntity = await this.legalEntityService.findById(id);
     await this.structureReferencesService.assertNoRecords(
@@ -118,5 +125,30 @@ export class LegalEntityService {
       legalEntity.name,
     );
     return this.legalEntityService.remove(id, () => this.legalEntityPartiesService.delete(id));
+  }
+
+  // Returns the trade name the legal entity's party holds; a legal entity is never without its party
+  private async findTradeName(legalEntity: { id: string; name: string }): Promise<string> {
+    const tradeNames = await this.legalEntityPartiesService.listTradeNames();
+    const entry = tradeNames.find((tradeName) => tradeName.legalEntityId === legalEntity.id);
+    if (!entry) {
+      throw new InternalServerErrorException(`Legal entity "${legalEntity.name}" (${legalEntity.id}) has no party.`);
+    }
+    return entry.tradeName;
+  }
+
+  // Undoes a party change after a failed commit, logging a failed undo so the commit's own error reaches the caller
+  private async undoAfterFailedCommit(
+    legalEntityId: string,
+    undo: (legalEntityId: string) => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await undo(legalEntityId);
+    } catch (error) {
+      this.logger.error(
+        `Could not undo the party change of legal entity ${legalEntityId} after its transaction failed to commit`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 }

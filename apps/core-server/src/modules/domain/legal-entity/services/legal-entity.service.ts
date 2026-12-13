@@ -63,8 +63,12 @@ export class LegalEntityDomainService {
     return { success: true, message: 'Legal entity feature locks updated successfully.' };
   }
 
-  // Creates a legal entity after validation
-  async create(orgId: string, dto: CreateLegalEntityInternalDto): Promise<LegalEntityDto> {
+  // Creates a legal entity; afterInsert runs inside the insert's transaction, so its refusal leaves no legal entity
+  async create(
+    orgId: string,
+    dto: CreateLegalEntityInternalDto,
+    afterInsert: (legalEntity: LegalEntityDto) => Promise<unknown>,
+  ): Promise<LegalEntityDto> {
     const existing = await this.legalEntityRepository.findByOrgAndCode(orgId, dto.code);
     if (existing) {
       throw new ConflictException({
@@ -75,25 +79,36 @@ export class LegalEntityDomainService {
 
     if (dto.parentId) await this.assertParentInOrg(dto.parentId, orgId);
 
-    const legalEntity = await this.legalEntityRepository.create({
-      organizationId: orgId,
-      code: dto.code,
-      name: dto.name,
-      country: dto.country.toUpperCase(),
-      currencyCode: dto.currencyCode.toUpperCase(),
-      taxRegime: dto.taxRegime as TaxRegime,
-      taxId: dto.taxId ?? null,
-      ...(dto.fiscalYearStart !== undefined && { fiscalYearStart: dto.fiscalYearStart }),
-      parentId: dto.parentId ?? null,
-      sortOrder: dto.sortOrder ?? (await this.legalEntityRepository.nextSortOrder(orgId, dto.parentId ?? null)),
+    const sortOrder = dto.sortOrder ?? (await this.legalEntityRepository.nextSortOrder(orgId, dto.parentId ?? null));
+    const legalEntity = await this.legalEntityRepository.transaction(async () => {
+      const inserted = LegalEntityDto.from(
+        await this.legalEntityRepository.create({
+          organizationId: orgId,
+          code: dto.code,
+          name: dto.name,
+          country: dto.country.toUpperCase(),
+          currencyCode: dto.currencyCode.toUpperCase(),
+          taxRegime: dto.taxRegime as TaxRegime,
+          taxId: dto.taxId ?? null,
+          ...(dto.fiscalYearStart !== undefined && { fiscalYearStart: dto.fiscalYearStart }),
+          parentId: dto.parentId ?? null,
+          sortOrder,
+        }),
+      );
+      await afterInsert(inserted);
+      return inserted;
     });
 
     this.logger.log(`Created legal entity "${dto.name}" (${legalEntity.id}) for org ${orgId}`);
-    return LegalEntityDto.from(legalEntity);
+    return legalEntity;
   }
 
-  // Updates a legal entity after validation
-  async update(id: string, dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
+  // Updates a legal entity; afterUpdate runs inside the update's transaction, so its refusal leaves it unchanged
+  async update(
+    id: string,
+    dto: UpdateLegalEntityInternalDto,
+    afterUpdate?: (legalEntity: LegalEntityDto) => Promise<unknown>,
+  ): Promise<SuccessResponseDto> {
     const legalEntity = await this.legalEntityRepository.findById(id);
     if (!legalEntity) throw new NotFoundException('Legal entity not found.');
 
@@ -131,21 +146,23 @@ export class LegalEntityDomainService {
           ? await this.legalEntityRepository.nextSortOrder(legalEntity.organizationId, dto.parentId ?? null)
           : undefined;
 
-    await this.legalEntityRepository.update(id, {
-      ...(dto.code && { code: dto.code }),
-      ...(dto.name && { name: dto.name }),
-      ...(dto.country && { country: dto.country.toUpperCase() }),
-      ...(dto.currencyCode && { currencyCode: dto.currencyCode.toUpperCase() }),
-      ...(dto.taxRegime && { taxRegime: dto.taxRegime as TaxRegime }),
-      ...(dto.taxId !== undefined && { taxId: dto.taxId }),
-      ...(dto.fiscalYearStart !== undefined && { fiscalYearStart: dto.fiscalYearStart }),
-      ...(dto.parentId !== undefined && { parentId: dto.parentId }),
-      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),
-      updatedAt: new Date(),
+    await this.legalEntityRepository.transaction(async () => {
+      const updated = await this.legalEntityRepository.update(id, {
+        ...(dto.code && { code: dto.code }),
+        ...(dto.name && { name: dto.name }),
+        ...(dto.country && { country: dto.country.toUpperCase() }),
+        ...(dto.currencyCode && { currencyCode: dto.currencyCode.toUpperCase() }),
+        ...(dto.taxRegime && { taxRegime: dto.taxRegime as TaxRegime }),
+        ...(dto.taxId !== undefined && { taxId: dto.taxId }),
+        ...(dto.fiscalYearStart !== undefined && { fiscalYearStart: dto.fiscalYearStart }),
+        ...(dto.parentId !== undefined && { parentId: dto.parentId }),
+        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+        ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),
+        updatedAt: new Date(),
+      });
+      if (reparented) await this.compactSiblings(legalEntity.organizationId, oldParentId);
+      if (afterUpdate) await afterUpdate(LegalEntityDto.from(updated));
     });
-
-    if (reparented) await this.compactSiblings(legalEntity.organizationId, oldParentId);
 
     if (dto.name) await this.ownerNameCache.invalidate('le', id);
     if (dto.currencyCode) {
@@ -172,8 +189,8 @@ export class LegalEntityDomainService {
     return { success: true, message: 'Legal entity deactivated successfully.' };
   }
 
-  // Deletes a legal entity after reference checks, running beforeDelete once they pass
-  async remove(id: string, beforeDelete: () => Promise<unknown>): Promise<SuccessResponseDto> {
+  // Deletes a legal entity after reference checks; afterDelete runs inside the delete's transaction
+  async remove(id: string, afterDelete: () => Promise<unknown>): Promise<SuccessResponseDto> {
     const legalEntity = await this.legalEntityRepository.findById(id);
     if (!legalEntity) throw new NotFoundException('Legal entity not found.');
 
@@ -209,10 +226,11 @@ export class LegalEntityDomainService {
     }
 
     const { organizationId, parentId } = legalEntity;
-    await beforeDelete();
-    await this.legalEntityRepository.delete(id);
-
-    await this.compactSiblings(organizationId, parentId);
+    await this.legalEntityRepository.transaction(async () => {
+      await this.legalEntityRepository.delete(id);
+      await this.compactSiblings(organizationId, parentId);
+      await afterDelete();
+    });
 
     this.logger.log(`Deleted legal entity "${legalEntity.name}" (${id})`);
     this.eventEmitter.emit(

@@ -22,22 +22,22 @@ export class UpdateLegalEntityInternalDto {
   @IsNotEmpty()
   code?: string;
 
-  @ApiPropertyOptional({ description: 'Trade name of the legal entity', example: 'Acme Pharma' })
+  @ApiPropertyOptional({
+    description: 'Registered legal name of the legal entity',
+    example: 'Acme Pharma Private Limited',
+  })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
   name?: string;
 
-  @ApiPropertyOptional({
-    description: "Registered legal name, kept on the legal entity's commerce party",
-    example: 'Acme Pharma Private Limited',
-  })
+  @ApiPropertyOptional({ description: "Trade name, kept on the legal entity's commerce party", example: 'Acme Pharma' })
   @IsOptional()
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string;
+  tradeName?: string;
 
   @ApiPropertyOptional({ description: 'Country (ISO 3166-1 alpha-2)', example: 'IN' })
   @IsOptional()

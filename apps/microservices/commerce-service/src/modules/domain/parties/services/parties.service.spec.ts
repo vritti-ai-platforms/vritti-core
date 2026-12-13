@@ -33,12 +33,12 @@ function serviceWith(repository: Record<string, jest.Mock>) {
 }
 
 describe('PartiesDomainService legal entity party ensure', () => {
-  const ensure = { legalEntityId: 'le-1', name: 'Acme Retail', countryCode: 'IN' };
+  const ensure = { legalEntityId: 'le-1', name: 'Acme Retail Pvt Ltd', countryCode: 'IN' };
 
-  it('creates the party with its legal name when the legal entity has none', async () => {
+  it('creates the party with the legal entity name as its legal name and the trade name as its name', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'party-new' });
     const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(undefined), create });
-    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Pvt Ltd' })).resolves.toEqual({
+    await expect(service.ensureLegalEntityParty({ ...ensure, tradeName: 'Acme Retail' })).resolves.toEqual({
       partyId: 'party-new',
       outcome: LegalEntityPartyOutcomeValues.CREATED,
     });
@@ -51,11 +51,11 @@ describe('PartiesDomainService legal entity party ensure', () => {
     });
   });
 
-  it('refuses creating the party without a legal name', async () => {
+  it('refuses creating the party without a trade name', async () => {
     const create = jest.fn();
     const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(undefined), create });
     await expect(service.ensureLegalEntityParty(ensure)).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'Legal Name Required' }),
+      response: expect.objectContaining({ label: 'Trade Name Required' }),
     });
     expect(create).not.toHaveBeenCalled();
   });
@@ -68,7 +68,7 @@ describe('PartiesDomainService legal entity party ensure', () => {
       create,
       update,
     });
-    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Pvt Ltd' })).resolves.toEqual({
+    await expect(service.ensureLegalEntityParty({ ...ensure, tradeName: 'Acme Retail' })).resolves.toEqual({
       partyId: 'party-le',
       outcome: LegalEntityPartyOutcomeValues.UNCHANGED,
     });
@@ -80,29 +80,29 @@ describe('PartiesDomainService legal entity party ensure', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('changes only the legal name when that is all that differs', async () => {
+  it('follows a renamed legal entity with its legal name and keeps its trade name', async () => {
     const update = jest.fn();
     const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
-    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Limited' })).resolves.toEqual({
+    await expect(service.ensureLegalEntityParty({ ...ensure, name: 'Acme Retail Limited' })).resolves.toEqual({
+      partyId: 'party-le',
+      outcome: LegalEntityPartyOutcomeValues.UPDATED,
+    });
+    expect(update).toHaveBeenCalledWith('party-le', { legalName: 'Acme Retail Limited', countryCode: 'IN' });
+    expect(update.mock.calls[0][1]).not.toHaveProperty('displayName');
+  });
+
+  it('changes only the trade name when that is all that differs', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
+    await expect(service.ensureLegalEntityParty({ ...ensure, tradeName: 'Acme Stores' })).resolves.toEqual({
       partyId: 'party-le',
       outcome: LegalEntityPartyOutcomeValues.UPDATED,
     });
     expect(update).toHaveBeenCalledWith('party-le', {
-      displayName: 'Acme Retail',
+      legalName: 'Acme Retail Pvt Ltd',
       countryCode: 'IN',
-      legalName: 'Acme Retail Limited',
+      displayName: 'Acme Stores',
     });
-  });
-
-  it('renames the party and keeps its legal name when none is given', async () => {
-    const update = jest.fn();
-    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
-    await expect(service.ensureLegalEntityParty({ ...ensure, name: 'Acme Stores' })).resolves.toEqual({
-      partyId: 'party-le',
-      outcome: LegalEntityPartyOutcomeValues.UPDATED,
-    });
-    expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Stores', countryCode: 'IN' });
-    expect(update.mock.calls[0][1]).not.toHaveProperty('legalName');
   });
 });
 
@@ -117,12 +117,12 @@ describe('PartiesDomainService legal entity party guards', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it('refuses renaming a legal entity party or moving it to another country', async () => {
+  it("refuses changing a legal entity party's legal name or moving it to another country", async () => {
     const update = jest.fn();
     const service = serviceWith({ findById: jest.fn().mockResolvedValue(legalEntityParty), update });
-    await expect(service.update('party-le', { displayName: 'Other' })).rejects.toMatchObject({
+    await expect(service.update('party-le', { legalName: 'Other Pvt Ltd' })).rejects.toMatchObject({
       status: 400,
-      response: expect.objectContaining({ errors: [{ field: 'displayName', message: 'Set by the legal entity' }] }),
+      response: expect.objectContaining({ errors: [{ field: 'legalName', message: 'Set by the legal entity' }] }),
     });
     await expect(service.update('party-le', { countryCode: 'OM' })).rejects.toMatchObject({
       status: 400,
@@ -131,11 +131,11 @@ describe('PartiesDomainService legal entity party guards', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('lets a legal entity party keep its name while its other details change', async () => {
+  it('lets a legal entity party change its trade name while keeping its legal name', async () => {
     const update = jest.fn();
     const service = serviceWith({ findById: jest.fn().mockResolvedValue(legalEntityParty), update });
-    await service.update('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Limited' });
-    expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Limited' });
+    await service.update('party-le', { displayName: 'Acme Stores', legalName: 'Acme Retail Pvt Ltd' });
+    expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Stores', legalName: 'Acme Retail Pvt Ltd' });
   });
 
   it('still renames and deletes outside parties', async () => {

@@ -20,5 +20,5 @@ export class EnsureLegalEntityPartyDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string;
+  tradeName?: string;
 }

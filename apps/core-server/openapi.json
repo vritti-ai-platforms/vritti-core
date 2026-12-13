@@ -3710,7 +3710,7 @@
     },
     "/legal-entities/internal": {
       "post": {
-        "description": "Creates a new legal entity for an organization and its commerce party, which holds the legal name. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+        "description": "Creates a new legal entity for an organization and its commerce party, which holds the trade name. Requires Ed25519 signature headers (x-timestamp, x-signature).",
         "operationId": "LegalEntityController_create",
         "parameters": [
           {
@@ -4029,7 +4029,7 @@
     },
     "/legal-entities/internal/{id}": {
       "patch": {
-        "description": "Updates a legal entity trade name, legal name, code, country, currency, tax regime, fiscal year start, parent, or active status. The trade name, country and legal name are kept in line on its commerce party.",
+        "description": "Updates a legal entity legal name, trade name, code, country, currency, tax regime, fiscal year start, parent, or active status. The legal name, country and trade name are kept in line on its commerce party.",
         "operationId": "LegalEntityController_update",
         "parameters": [
           {
@@ -4153,60 +4153,6 @@
           }
         },
         "summary": "Delete legal entity",
-        "tags": [
-          "Legal Entities"
-        ]
-      }
-    },
-    "/legal-entities/internal/parties/ensure": {
-      "post": {
-        "description": "Creates the commerce party of each of the organization's legal entities that has none, and brings each existing party's name and country in line with its legal entity. Idempotent — run it once per organization after deploying the legal entity party, and again at any time. Requires Ed25519 signature headers (x-timestamp, x-signature).",
-        "operationId": "LegalEntityController_ensureParties",
-        "parameters": [
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "What each legal entity needed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnsureLegalEntityPartiesResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          }
-        },
-        "summary": "Ensure every legal entity's party",
         "tags": [
           "Legal Entities"
         ]
@@ -66652,11 +66598,10 @@
             "type": "string",
             "example": "2024-01-15T10:30:00Z"
           },
-          "legalName": {
-            "type": "object",
-            "description": "Registered legal name, kept on the legal entity's commerce party",
-            "example": "Acme Pharma Private Limited",
-            "nullable": true
+          "tradeName": {
+            "type": "string",
+            "description": "Trade name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma"
           }
         },
         "required": [
@@ -66671,7 +66616,8 @@
           "isActive",
           "sortOrder",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "tradeName"
         ]
       },
       "TaxRegistrationResponseDto": {
@@ -67013,13 +66959,13 @@
           },
           "name": {
             "type": "string",
-            "description": "Trade name of the legal entity",
-            "example": "Acme Pharma"
-          },
-          "legalName": {
-            "type": "string",
-            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "description": "Registered legal name of the legal entity",
             "example": "Acme Pharma Private Limited"
+          },
+          "tradeName": {
+            "type": "string",
+            "description": "Trade name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma"
           },
           "country": {
             "type": "string",
@@ -67066,7 +67012,7 @@
         "required": [
           "code",
           "name",
-          "legalName",
+          "tradeName",
           "country",
           "currencyCode",
           "taxRegime"
@@ -67139,10 +67085,10 @@
             "type": "string",
             "example": "2024-01-15T10:30:00Z"
           },
-          "legalName": {
+          "tradeName": {
             "type": "string",
-            "description": "Registered legal name, kept on the legal entity's commerce party",
-            "example": "Acme Pharma Private Limited"
+            "description": "Trade name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma"
           }
         },
         "required": [
@@ -67158,7 +67104,7 @@
           "sortOrder",
           "createdAt",
           "updatedAt",
-          "legalName"
+          "tradeName"
         ]
       },
       "OrgStructureSelectOptionDto": {
@@ -67229,13 +67175,13 @@
           },
           "name": {
             "type": "string",
-            "description": "Trade name of the legal entity",
-            "example": "Acme Pharma"
-          },
-          "legalName": {
-            "type": "string",
-            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "description": "Registered legal name of the legal entity",
             "example": "Acme Pharma Private Limited"
+          },
+          "tradeName": {
+            "type": "string",
+            "description": "Trade name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma"
           },
           "country": {
             "type": "string",
@@ -67281,66 +67227,6 @@
             "example": 0
           }
         }
-      },
-      "EnsuredLegalEntityPartyDto": {
-        "type": "object",
-        "properties": {
-          "legalEntityId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "example": "Acme Retail"
-          },
-          "partyId": {
-            "type": "string",
-            "description": "The legal entity's party in commerce"
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "CREATED",
-              "UPDATED",
-              "UNCHANGED"
-            ],
-            "example": "UNCHANGED"
-          }
-        },
-        "required": [
-          "legalEntityId",
-          "name",
-          "partyId",
-          "outcome"
-        ]
-      },
-      "EnsureLegalEntityPartiesResponseDto": {
-        "type": "object",
-        "properties": {
-          "legalEntities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EnsuredLegalEntityPartyDto"
-            }
-          },
-          "created": {
-            "type": "number",
-            "description": "Parties created by this run"
-          },
-          "updated": {
-            "type": "number",
-            "description": "Parties whose name or country was brought in line"
-          },
-          "unchanged": {
-            "type": "number",
-            "description": "Parties already in line"
-          }
-        },
-        "required": [
-          "legalEntities",
-          "created",
-          "updated",
-          "unchanged"
-        ]
       },
       "CreateSiteInternalDto": {
         "type": "object",

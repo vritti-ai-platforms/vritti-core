@@ -4,7 +4,7 @@ import { PurchasingOrganizationDomainService } from '@domain/purchasing-organiza
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { SiteGroupDomainService } from '@domain/site-group/services/site-group.service';
 import { Injectable } from '@nestjs/common';
-import { NotFoundException } from '@vritti/api-sdk/exceptions';
+import { InternalServerErrorException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureResponseDto } from '../../dto/response/structure-response.dto';
 
@@ -26,7 +26,7 @@ export class StructureService {
 
     const [
       legalEntities,
-      legalNames,
+      tradeNames,
       taxRegistrations,
       siteGroups,
       purchasingOrganizations,
@@ -34,7 +34,7 @@ export class StructureService {
       sites,
     ] = await Promise.all([
       this.legalEntityService.listByOrg(orgId),
-      this.legalEntityPartiesService.listLegalNames(),
+      this.legalEntityPartiesService.listTradeNames(),
       this.legalEntityPartiesService.listAllRegistrations(),
       this.siteGroupService.findByOrg(orgId),
       this.purchasingOrganizationService.findByOrg(orgId),
@@ -42,10 +42,18 @@ export class StructureService {
       this.siteService.findByOrg(orgId),
     ]);
 
-    const legalNameById = new Map(legalNames.map((entry) => [entry.legalEntityId, entry.legalName]));
+    const tradeNameById = new Map(tradeNames.map((entry) => [entry.legalEntityId, entry.tradeName]));
     return StructureResponseDto.from(
       organization,
-      legalEntities.map((legalEntity) => ({ ...legalEntity, legalName: legalNameById.get(legalEntity.id) ?? null })),
+      legalEntities.map((legalEntity) => {
+        const tradeName = tradeNameById.get(legalEntity.id);
+        if (tradeName === undefined) {
+          throw new InternalServerErrorException(
+            `Legal entity "${legalEntity.name}" (${legalEntity.id}) has no party.`,
+          );
+        }
+        return { ...legalEntity, tradeName };
+      }),
       taxRegistrations,
       siteGroups,
       purchasingOrganizations,

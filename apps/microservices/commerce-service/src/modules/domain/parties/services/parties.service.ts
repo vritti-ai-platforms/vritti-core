@@ -25,8 +25,8 @@ import {
 } from '@/db/schema';
 import { CompanyDto } from '../dto/entity/company.dto';
 import { CompanyCountsDto } from '../dto/entity/company-counts.dto';
-import { LegalEntityLegalNameDto } from '../dto/entity/legal-entity-legal-name.dto';
 import { LegalEntityTaxRegistrationDto } from '../dto/entity/legal-entity-tax-registration.dto';
+import { LegalEntityTradeNameDto } from '../dto/entity/legal-entity-trade-name.dto';
 import { PartyTaxRegistrationDto } from '../dto/entity/party-tax-registration.dto';
 import { PersonDto } from '../dto/entity/person.dto';
 import { PersonCountsDto } from '../dto/entity/person-counts.dto';
@@ -154,36 +154,36 @@ export class PartiesDomainService {
     };
   }
 
-  // Creates the party mirroring a legal entity, or brings its name and country, and its legal name when given, in line
-  // with the legal entity's
+  // Creates the party mirroring a legal entity, or brings its legal name and country, and its trade name when given, in
+  // line with the legal entity's
   async ensureLegalEntityParty(data: EnsureLegalEntityPartyDto): Promise<EnsuredLegalEntityParty> {
     const existing = await this.repository.findByLegalEntityId(data.legalEntityId);
     if (!existing) {
-      if (data.legalName === undefined) {
+      if (data.tradeName === undefined) {
         throw new BadRequestException({
-          label: 'Legal Name Required',
-          detail: `Legal entity ${data.legalEntityId} needs its legal name before its party can be created.`,
-          errors: [{ field: 'legalName', message: 'Legal name is required' }],
+          label: 'Trade Name Required',
+          detail: `Legal entity ${data.legalEntityId} needs its trade name before its party can be created.`,
+          errors: [{ field: 'tradeName', message: 'Trade name is required' }],
         });
       }
       const party = await this.repository.create({
         partyType: PartyTypeValues.COMPANY,
-        displayName: data.name,
-        legalName: data.legalName,
+        displayName: data.tradeName,
+        legalName: data.name,
         countryCode: data.countryCode,
         legalEntityId: data.legalEntityId,
       });
       this.logger.log(`Created the party of legal entity ${data.legalEntityId}: ${party.id}`);
       return { partyId: party.id, outcome: LegalEntityPartyOutcomeValues.CREATED };
     }
-    const legalNameKept = data.legalName === undefined || existing.legalName === data.legalName;
-    if (existing.displayName === data.name && existing.countryCode === data.countryCode && legalNameKept) {
+    const tradeNameKept = data.tradeName === undefined || existing.displayName === data.tradeName;
+    if (existing.legalName === data.name && existing.countryCode === data.countryCode && tradeNameKept) {
       return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UNCHANGED };
     }
     await this.repository.update(existing.id, {
-      displayName: data.name,
+      legalName: data.name,
       countryCode: data.countryCode,
-      ...(data.legalName !== undefined && { legalName: data.legalName }),
+      ...(data.tradeName !== undefined && { displayName: data.tradeName }),
     });
     this.logger.log(`Updated the party of legal entity ${data.legalEntityId} to "${data.name}" (${data.countryCode})`);
     return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UPDATED };
@@ -468,10 +468,10 @@ export class PartiesDomainService {
     return result.map(LegalEntityTaxRegistrationDto.from);
   }
 
-  // Lists the legal name of every legal entity's party, for the structure aggregate
-  async listLegalEntityLegalNames(): Promise<LegalEntityLegalNameDto[]> {
-    const rows = await this.repository.findLegalEntityLegalNames();
-    return rows.map(LegalEntityLegalNameDto.from);
+  // Lists the trade name of every legal entity's party, for the structure aggregate
+  async listLegalEntityTradeNames(): Promise<LegalEntityTradeNameDto[]> {
+    const rows = await this.repository.findLegalEntityTradeNames();
+    return rows.map(LegalEntityTradeNameDto.from);
   }
 
   // Returns paginated party options of the given type for select dropdowns
@@ -626,16 +626,16 @@ export class PartiesDomainService {
     return { entity, jurisdiction };
   }
 
-  // A legal entity's party mirrors the legal entity's name and country, which change only in the organization structure
+  // A legal entity's party mirrors its legal name and country, which change only in the organization structure
   private assertNotRenamingLegalEntity(existing: Party, data: UpdatePartyInput): void {
     if (!existing.legalEntityId) return;
-    const renamed = data.displayName !== undefined && data.displayName !== existing.displayName;
+    const renamed = data.legalName !== undefined && data.legalName !== existing.legalName;
     const moved = data.countryCode !== undefined && data.countryCode !== existing.countryCode;
     if (!renamed && !moved) return;
     throw new BadRequestException({
       label: 'Set By The Legal Entity',
-      detail: `The name and country of "${existing.displayName}" come from its legal entity. Change them in the organization structure.`,
-      errors: [{ field: renamed ? 'displayName' : 'countryCode', message: 'Set by the legal entity' }],
+      detail: `The legal name and country of "${existing.displayName}" come from its legal entity. Change them in the organization structure.`,
+      errors: [{ field: renamed ? 'legalName' : 'countryCode', message: 'Set by the legal entity' }],
     });
   }
 
