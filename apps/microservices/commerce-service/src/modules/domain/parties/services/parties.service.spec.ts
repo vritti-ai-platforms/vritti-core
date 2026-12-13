@@ -51,6 +51,15 @@ describe('PartiesDomainService legal entity party ensure', () => {
     });
   });
 
+  it('refuses creating the party without a legal name', async () => {
+    const create = jest.fn();
+    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(undefined), create });
+    await expect(service.ensureLegalEntityParty(ensure)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Legal Name Required' }),
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('changes nothing when the party already mirrors the legal entity', async () => {
     const create = jest.fn();
     const update = jest.fn();

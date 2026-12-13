@@ -71920,8 +71920,8 @@
             "description": "Human-readable display name"
           },
           "legalName": {
-            "type": "object",
-            "description": "Registered legal name"
+            "type": "string",
+            "description": "Registered legal name; it can be changed but not cleared"
           },
           "email": {
             "type": "object",
@@ -87684,7 +87684,7 @@
             "example": "Acme Corp"
           },
           "legalName": {
-            "type": "object",
+            "type": "string",
             "description": "Registered legal name",
             "example": "Acme Corporation Pvt Ltd"
           },
@@ -87716,6 +87716,7 @@
         },
         "required": [
           "displayName",
+          "legalName",
           "countryCode"
         ]
       },
