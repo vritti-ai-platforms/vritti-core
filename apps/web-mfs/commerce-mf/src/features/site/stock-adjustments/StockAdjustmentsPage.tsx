@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
@@ -77,6 +78,7 @@ export const StockAdjustmentsPage = () => {
                 id: 'view',
                 icon: Eye,
                 label: 'View',
+                permission: SITE_STOCK_ADJUSTMENTS.view,
                 onClick: () => navigate(buildSlug(row.original.code, row.original.id)),
               },
             ]}
@@ -109,6 +111,7 @@ export const StockAdjustmentsPage = () => {
 
       <DataTable
         table={stockAdjustmentsTable}
+        permission={SITE_STOCK_ADJUSTMENTS.view}
         searchConfig={{
           columns: [
             { id: 'code', label: 'Code' },
@@ -134,7 +137,7 @@ export const StockAdjustmentsPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <Button shortcut="n" size="sm" onClick={addDialog.open}>
+            <Button shortcut="n" size="sm" permission={SITE_STOCK_ADJUSTMENTS.add} onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               Add Adjustment
             </Button>
@@ -145,7 +148,7 @@ export const StockAdjustmentsPage = () => {
           title: 'No stock adjustments',
           description: 'Record your first stock adjustment to track inventory changes.',
           action: (
-            <Button onClick={addDialog.open}>
+            <Button permission={SITE_STOCK_ADJUSTMENTS.add} onClick={addDialog.open}>
               <Plus className="mr-2 size-4" />
               Add Adjustment
             </Button>

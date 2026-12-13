@@ -1,3 +1,4 @@
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
@@ -102,17 +103,6 @@ export const StockAdjustmentDetailPage = () => {
     });
   }, [id, confirm, publishMutation]);
 
-  const handleDelete = useCallback(() => {
-    if (!id) return;
-    void confirm({
-      title: 'Delete this draft?',
-      description: 'This draft adjustment and all its lots, lines and serials will be permanently removed.',
-      confirmLabel: 'Delete',
-      variant: 'destructive',
-      onConfirm: () => deleteMutation.mutateAsync(id, { onSuccess: () => navigate('..') }),
-    });
-  }, [id, confirm, deleteMutation, navigate]);
-
   const isDraft = adjustment.status === StockAdjustmentStatusValues.DRAFT;
   const typeConf = typeConfig[adjustment.type];
   const statusConf = statusConfig[adjustment.status];
@@ -129,6 +119,7 @@ export const StockAdjustmentDetailPage = () => {
               <Button
                 size="sm"
                 variant="outline"
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 startAdornment={<Pencil className="size-4" />}
                 onClick={editAdjustmentDialog.open}
               >
@@ -136,6 +127,7 @@ export const StockAdjustmentDetailPage = () => {
               </Button>
               <Button
                 size="sm"
+                permission={SITE_STOCK_ADJUSTMENTS.publish}
                 startAdornment={<CheckCircle className="size-4" />}
                 onClick={handlePublish}
                 isLoading={publishMutation.isPending}
@@ -154,6 +146,7 @@ export const StockAdjustmentDetailPage = () => {
           {
             value: 'overview',
             label: 'Overview',
+            permission: SITE_STOCK_ADJUSTMENTS.view,
             content: <OverviewTab adjustment={adjustment} typeLabel={typeConf.label} typeVariant={typeConf.variant} />,
           },
           {
@@ -161,6 +154,7 @@ export const StockAdjustmentDetailPage = () => {
             label: 'Breakdown',
             count: breakdownCount(adjustment.type, adjustment.inventoryItemTracking, counts),
             countLoading: countsLoading,
+            permission: SITE_STOCK_ADJUSTMENTS.view,
             content: <BreakdownTab adjustment={adjustment} isDraft={isDraft} />,
           },
         ]}
@@ -171,7 +165,14 @@ export const StockAdjustmentDetailPage = () => {
           title="Delete this draft adjustment"
           description="This action cannot be undone. The draft adjustment and all its lots, lines, and serials will be permanently removed."
           buttonText="Delete Draft"
-          onClick={handleDelete}
+          permission={SITE_STOCK_ADJUSTMENTS.delete}
+          confirm={{
+            title: 'Delete this draft?',
+            description: 'This draft adjustment and all its lots, lines and serials will be permanently removed.',
+            confirmLabel: 'Delete',
+            variant: 'destructive',
+          }}
+          onClick={() => deleteMutation.mutateAsync(adjustment.id, { onSuccess: () => navigate('..') })}
           isLoading={deleteMutation.isPending}
           disabled={deleteMutation.isPending}
         />

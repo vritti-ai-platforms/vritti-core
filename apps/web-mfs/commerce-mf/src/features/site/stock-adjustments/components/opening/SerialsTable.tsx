@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { SITE_STOCK_ADJUSTMENTS } from '@vritti/commerce-permissions/stock-adjustments';
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
@@ -105,6 +106,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
                       id: 'delete',
                       icon: Trash2,
                       label: 'Remove',
+                      permission: SITE_STOCK_ADJUSTMENTS.edit,
                       variant: 'destructive',
                       confirm: {
                         title: 'Remove this serial?',
@@ -215,6 +217,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
             <div className="flex items-center gap-2">
               <ScanBarcodeButton scanner={scanner} />
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="outline"
                 startAdornment={<Pencil className="size-4" />}
@@ -223,6 +226,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
                 Edit Line
               </Button>
               <Button
+                permission={SITE_STOCK_ADJUSTMENTS.edit}
                 size="sm"
                 variant="destructive"
                 startAdornment={<Trash2 className="size-4" />}
@@ -256,11 +260,13 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
 
         <DataTable
           table={stockAdjustmentLineItemsTable}
+          permission={SITE_STOCK_ADJUSTMENTS.view}
           mode="compact"
           searchConfig={{ columns: [{ id: 'serialNumber', label: 'Serial' }], searchAll: true }}
           filters={[<ValueFilter key="serialNumber" name="serialNumber" label="Serial" fieldType="string" />]}
           selectActions={(rows) => (
             <Button
+              permission={SITE_STOCK_ADJUSTMENTS.edit}
               size="sm"
               variant="destructive"
               startAdornment={<Trash2 className="size-4" />}
@@ -275,6 +281,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
               ? {
                   actions: (
                     <Button
+                      permission={SITE_STOCK_ADJUSTMENTS.edit}
                       shortcut="n"
                       size="sm"
                       startAdornment={<Plus className="size-4" />}
@@ -293,7 +300,11 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
             description: 'Add a serial to start filling this line.',
             action:
               isDraft && !line?.isBalanced ? (
-                <Button startAdornment={<Plus className="size-4" />} onClick={addSerialDialog.open}>
+                <Button
+                  permission={SITE_STOCK_ADJUSTMENTS.edit}
+                  startAdornment={<Plus className="size-4" />}
+                  onClick={addSerialDialog.open}
+                >
                   Add Serial
                 </Button>
               ) : undefined,
