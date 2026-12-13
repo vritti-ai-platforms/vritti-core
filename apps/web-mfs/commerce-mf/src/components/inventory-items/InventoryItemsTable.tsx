@@ -121,7 +121,30 @@ export const InventoryItemsTable = <TRow extends InventoryItemData>({
     <DataTable
       table={inventoryItemsTable}
       permission={permission}
-      contextBar={contextBar}
+      contextBar={
+        <>
+          {contextBar}
+          <SelectFilter
+            key="type"
+            name="type"
+            label="Type"
+            placeholder="All"
+            multiple
+            mode="context"
+            options={Object.entries(inventoryItemTypeConfig).map(([value, { label }]) => ({ label, value }))}
+          />
+          <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
+          <SelectFilter
+            key="tracking"
+            name="tracking"
+            label="Tracking"
+            placeholder="All"
+            multiple
+            mode="context"
+            options={Object.entries(inventoryTrackingConfig).map(([value, { label }]) => ({ label, value }))}
+          />
+        </>
+      }
       searchConfig={{
         columns: [
           { id: 'name', label: 'Name' },
@@ -129,25 +152,7 @@ export const InventoryItemsTable = <TRow extends InventoryItemData>({
         ],
         searchAll: true,
       }}
-      filters={[
-        ...extraFilters,
-        <SelectFilter
-          key="type"
-          name="type"
-          label="Type"
-          multiple
-          options={Object.entries(inventoryItemTypeConfig).map(([value, { label }]) => ({ label, value }))}
-        />,
-        <SelectFilter
-          key="tracking"
-          name="tracking"
-          label="Tracking"
-          multiple
-          options={Object.entries(inventoryTrackingConfig).map(([value, { label }]) => ({ label, value }))}
-        />,
-        <CategoryFilter key="categoryId" multiple />,
-        <UomFilter key="uomId" multiple />,
-      ]}
+      filters={[...extraFilters, <UomFilter key="uomId" multiple />]}
       toolbarActions={toolbarActions ? { actions: toolbarActions } : undefined}
       emptyStateConfig={
         emptyStateConfig ?? {
