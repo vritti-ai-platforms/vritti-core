@@ -1,10 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
   ORDER_ACTIONS,
+  ORDER_CHANNELS,
+  ORDER_EDIT_LOCKS,
   ORDER_PAYMENT_STATUSES,
   ORDER_SHIPMENT_STATUSES,
   ORDER_STATUSES,
   ORDER_STEPS,
+  type OrderEditLockValue,
 } from '../../order-statuses';
 import { OrderAddressDto } from '../request/order-address.dto';
 
@@ -14,6 +18,9 @@ export class OrderItemResponseDto {
 
   @ApiProperty({ description: 'Built when the order was placed — the offering’s name and the variant’s facets' })
   name: string;
+
+  @ApiPropertyOptional({ description: "The item's SKU or the variant's code, as copied onto the line", nullable: true })
+  code: string | null;
 
   @ApiProperty({ description: 'Quantity ordered' })
   quantity: number;
@@ -53,7 +60,7 @@ export class OrderResponseDto {
   @ApiProperty({ description: 'Order type', example: 'DINE_IN' })
   type: string;
 
-  @ApiProperty({ description: 'Order channel', example: 'WALK_IN' })
+  @ApiProperty({ description: 'Where the order came from', example: 'STAFF', enum: ORDER_CHANNELS })
   channel: string;
 
   @ApiPropertyOptional({ description: 'Sales channel ID used for catalog price resolution', nullable: true })
@@ -160,6 +167,23 @@ export class OrderDetailResponseDto extends OrderResponseDto {
 
   @ApiPropertyOptional({ description: 'The checkout the order was paid through', nullable: true })
   checkoutId: string | null;
+
+  @ApiProperty({ type: CurrencyAmountDto, description: 'What staff recorded as paid towards the order by hand' })
+  paidAmount: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description: "Why staff cannot change the order's items now; null while they can",
+    enum: ORDER_EDIT_LOCKS,
+    nullable: true,
+  })
+  itemsLock: OrderEditLockValue | null;
+
+  @ApiPropertyOptional({
+    description: "Why staff cannot change the order's delivery charge and discount now; null while they can",
+    enum: ORDER_EDIT_LOCKS,
+    nullable: true,
+  })
+  chargesLock: OrderEditLockValue | null;
 
   @ApiProperty({ description: 'Order line items', type: [OrderItemResponseDto] })
   items: OrderItemResponseDto[];

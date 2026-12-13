@@ -310,6 +310,11 @@ export class PartiesDomainService {
     await this.registrationsRepository.clearPrimary(partyId, keepId);
   }
 
+  // Returns a party by ID as stored, or undefined when there is none
+  findById(id: string): Promise<Party | undefined> {
+    return this.repository.findById(id);
+  }
+
   // Returns a company by ID with its primary address and main-line contact; a supplier reference blocks deletion
   async findCompanyById(id: string): Promise<CompanyDto> {
     const details = await this.repository.findByIdWithDetails(id);

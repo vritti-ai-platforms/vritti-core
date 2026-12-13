@@ -173,6 +173,11 @@ export class PartyCommunicationsDomainService {
     await this.repository.create({ partyId, channel, value: trimmed, isPrimary: true });
   }
 
+  // Returns a communication by ID as stored, or undefined when there is none
+  findById(id: string): Promise<PartyCommunication | undefined> {
+    return this.repository.findById(id);
+  }
+
   // Returns paginated communications of a party for the data table
   async findForTable(partyId: string, state: TableState): Promise<{ result: PartyCommunicationDto[]; count: number }> {
     const fieldMap = PartyCommunicationsDomainService.FIELD_MAP;

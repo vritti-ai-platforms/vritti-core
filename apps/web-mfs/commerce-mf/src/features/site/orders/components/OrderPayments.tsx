@@ -149,7 +149,7 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
   return (
     <DataTable
       table={paymentsTable}
-      mode="page"
+      mode="tab"
       permission={SITE_ORDERS.payments.view}
       emptyStateConfig={{
         icon: CreditCard,

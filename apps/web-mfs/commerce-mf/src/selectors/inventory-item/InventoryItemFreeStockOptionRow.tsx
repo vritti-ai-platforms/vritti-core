@@ -1,4 +1,5 @@
 import { cn } from '@vritti/quantum-ui/cn';
+import { StringCell } from '@vritti/quantum-ui/DataTable';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
 import { Typography } from '@vritti/quantum-ui/Typography';
@@ -6,7 +7,8 @@ import { Check } from 'lucide-react';
 import type React from 'react';
 import type { FreeStockInventoryItemOption } from './InventoryItemSelector';
 
-// An item picked to take from a site's stock: its name over how much of it is free there in its unit, or that none is
+// An item picked to take from a site's stock: its name and SKU over how much of it is free there in its unit, or that
+// none is
 export function InventoryItemFreeStockOptionRow({
   option,
   selected,
@@ -39,7 +41,12 @@ export function InventoryItemFreeStockOptionRow({
       onClick={option.disabled ? undefined : onSelect}
       onKeyDown={handleKeyDown}
     >
-      <span className="truncate font-medium">{option.label || '—'}</span>
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="truncate font-medium">{option.label}</span>
+        {option.description && (
+          <StringCell value={option.description} mono className="inline shrink-0 text-muted-foreground text-xs" />
+        )}
+      </span>
       {freeStock > 0 ? (
         <Typography variant="caption" intent="muted">
           <span className="font-mono tabular-nums">{fmt.number(freeStock).primary}</span> {uomSymbol} free

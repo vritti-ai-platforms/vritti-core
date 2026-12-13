@@ -11,3 +11,4 @@ export const ORDER_SHIPMENT_TRACKING_KEY = (id: string, shipmentId: string) =>
   [...ORDER_SHIPPING_KEY(id), 'shipments', shipmentId, 'tracking'] as const;
 export const ORDER_PACKAGE_MATERIAL_CANDIDATES_TABLE_KEY = (id: string, packageId: string) =>
   [...ORDER_KEY(id), 'packages', packageId, 'material-candidates'] as const;
+export const ORDER_MANUAL_PAYMENTS_KEY = (id: string) => [...ORDER_KEY(id), 'manual-payments'] as const;

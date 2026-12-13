@@ -1,106 +1,36 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { Type } from 'class-transformer';
-import {
-  IsArray,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  Min,
-  ValidateNested,
-} from 'class-validator';
-import { OrderAddressDto } from './order-address.dto';
-
-export class CreateOrderItemDto {
-  @ApiProperty({ description: 'Offering variant ID' })
-  @IsString()
-  @IsNotEmpty()
-  offeringVariantId: string;
-
-  @ApiProperty({ description: 'Quantity ordered', example: 2 })
-  @IsInt()
-  @Min(1)
-  quantity: number;
-
-  @Trim()
-  @ApiPropertyOptional({ description: 'Special instructions for this item' })
-  @IsOptional()
-  @IsString()
-  notes?: string | null;
-}
+import { IsIn, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
+import { STAFF_ORDER_TYPES, type StaffOrderTypeValue } from '../../order-statuses';
 
 export class CreateOrderDto {
-  @ApiProperty({ description: 'Order type', example: 'DINE_IN', enum: ['DINE_IN', 'TAKEAWAY', 'DELIVERY'] })
-  @IsString()
-  @IsNotEmpty()
-  type: string;
+  @ApiProperty({ description: 'Delivered to the customer, or picked up at the store', enum: STAFF_ORDER_TYPES })
+  @IsIn(STAFF_ORDER_TYPES)
+  type: StaffOrderTypeValue;
 
-  @ApiProperty({ description: 'Order channel', example: 'WALK_IN', enum: ['ONLINE', 'WALK_IN'] })
-  @IsString()
-  @IsNotEmpty()
-  channel: string;
-
-  @ApiPropertyOptional({ description: 'Sales channel ID used for catalog price resolution' })
-  @IsOptional()
+  @ApiProperty({ description: "The customer's person party; the order keeps their display name", format: 'uuid' })
   @IsUUID('7')
-  channelId?: string;
+  partyId: string;
 
-  @ApiPropertyOptional({ description: 'Customer ID (links the order to an existing customer record)' })
-  @IsOptional()
+  @ApiProperty({
+    description: "One of the customer's active phones; the order keeps its number",
+    format: 'uuid',
+  })
   @IsUUID('7')
-  customerId?: string;
+  partyCommunicationId: string;
+
+  @ApiPropertyOptional({
+    description:
+      "One of the customer's active addresses, with a 6-digit pincode; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
+    format: 'uuid',
+  })
+  @ValidateIf((dto: CreateOrderDto) => dto.type === 'DELIVERY' || dto.partyAddressId !== undefined)
+  @IsUUID('7')
+  partyAddressId?: string;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'Customer name' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  customerName?: string | null;
-
-  @Trim()
-  @ApiPropertyOptional({ description: 'Customer phone number' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  customerPhone?: string | null;
-
-  @ApiPropertyOptional({ description: 'Shipment address (required for DELIVERY type)', type: OrderAddressDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => OrderAddressDto)
-  shipmentAddress?: OrderAddressDto | null;
-
-  @Trim()
-  @ApiPropertyOptional({ description: 'Order notes' })
+  @ApiPropertyOptional({ description: 'Order notes', nullable: true })
   @IsOptional()
   @IsString()
   notes?: string | null;
-
-  @ApiPropertyOptional({ description: 'Service charge amount', example: 50 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  serviceCharge?: number;
-
-  @ApiPropertyOptional({ description: 'Delivery charge amount', example: 40 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  deliveryCharge?: number;
-
-  @ApiPropertyOptional({ description: 'Discount amount', example: 100 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  discountAmount?: number;
-
-  @ApiProperty({ description: 'Order line items', type: [CreateOrderItemDto] })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CreateOrderItemDto)
-  items: CreateOrderItemDto[];
 }

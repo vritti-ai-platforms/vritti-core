@@ -9,4 +9,7 @@ export class OrderCountsResponseDto {
     example: 1,
   })
   paymentCount: number;
+
+  @ApiProperty({ description: 'Payments staff recorded against the order by hand', example: 2 })
+  manualPaymentCount: number;
 }

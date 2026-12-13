@@ -9,7 +9,6 @@ import type { OrderPackageRow } from '@domain/order-packages/repositories/order-
 import { OrderPackagesDomainService } from '@domain/order-packages/services/order-packages.service';
 import type { OrderDto } from '@domain/orders/dto/entity/order.dto';
 import type { ChangeOrderAllocationDto } from '@domain/orders/dto/request/change-order-allocation.dto';
-import type { CreateOrderDto } from '@domain/orders/dto/request/create-order.dto';
 import type { DamagedOrderPickDto } from '@domain/orders/dto/request/damaged-order-pick.dto';
 import type { OrderMaterialReturnDto } from '@domain/orders/dto/request/order-material-return.dto';
 import type { OrderPackageLocationDto } from '@domain/orders/dto/request/order-package-location.dto';
@@ -25,7 +24,7 @@ interface ShippingAreas {
   areaByPackage: Map<string, string>;
 }
 
-// An order's changes that move stock: placing it sets stock aside, packing moves that stock to a shipping location,
+// An order's changes that move stock: starting to pack sets stock aside, packing moves that stock to a shipping location,
 // handing it over takes it out of stock, cancelling gives it up. Each change and its stock move share one transaction
 @Injectable()
 export class OrdersStockService {
@@ -36,16 +35,6 @@ export class OrdersStockService {
     private readonly packagesService: OrderPackagesDomainService,
     private readonly damageService: OrdersDamageService,
   ) {}
-
-  // Places the order and sets aside the stock it needs. An order the stock does not cover is still placed, with what
-  // there is held for it
-  async create(dto: CreateOrderDto, currencyCode: string): Promise<OrderDto> {
-    return this.database.runInTransaction(async () => {
-      const order = await this.ordersService.create(dto, currencyCode);
-      await this.allocationsService.allocate(order.id);
-      return order;
-    });
-  }
 
   // Moves the order's status. Starting to pack sets aside whatever stock the order still lacks, so the pick list shows
   // all there is. An order nobody ships has no packed step of its own: it is packed and taken out of stock as it is

@@ -119,6 +119,9 @@ export class SelectApiGatewayService {
       if (query.notAtSiteId) {
         await this.assertSiteInWorkspace(query.notAtSiteId, workspace, 'notAtSiteId');
       }
+      if (query.atSiteId) {
+        await this.assertSiteInWorkspace(query.atSiteId, workspace, 'atSiteId');
+      }
       if (query.stockAtSiteId) {
         await this.assertSiteInWorkspace(query.stockAtSiteId, workspace, 'stockAtSiteId');
       }

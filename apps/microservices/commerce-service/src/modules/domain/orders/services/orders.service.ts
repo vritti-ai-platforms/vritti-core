@@ -1,9 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import Decimal from '@vritti/api-sdk/decimal';
 import { and, desc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
+import { pluralize } from '@vritti/api-sdk/pluralize';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   inventoryItemLots,
   inventoryItemSerials,
@@ -11,10 +13,10 @@ import {
   locations,
   type NewOrder,
   type Order,
+  type OrderPaymentStatus,
   OrderPaymentStatusValues,
   type OrderShipmentStatus,
   OrderShipmentStatusValues,
-  type OrderSource,
   OrderSourceValues,
   type OrderStatus,
   OrderStatusValues,
@@ -22,14 +24,19 @@ import {
   OrderTypeValues,
   orderItems,
   orders,
-  variantLabel,
 } from '@/db/schema';
 import { OrderDetailDto, OrderDto, OrderItemDto } from '../dto/entity/order.dto';
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
-import type { CreateOrderDto, CreateOrderItemDto } from '../dto/request/create-order.dto';
+import type { AddOrderItemLineDto, AddOrderItemsDto } from '../dto/request/add-order-items.dto';
+import type { CreateOrderInput } from '../dto/request/create-order.dto';
 import type { CheckoutOrderInput, CodOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
+import type { RemoveOrderItemDto } from '../dto/request/remove-order-item.dto';
+import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.dto';
+import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
+import { type OrderEditLock, OrderEditLockValues, orderChargesLock, orderItemsLock } from '../order-editing';
 import { isOpenToStaff } from '../order-flow';
+import { lineAmounts, orderTotals } from '../order-totals';
 import {
   BEFORE_FULFILLMENT_STATUSES,
   CANCELLED_STATUSES,
@@ -45,6 +52,8 @@ import {
   notPackedLeftQuantity,
   notPackedWalkingOrder,
   OrdersDomainRepository,
+  type OrderWithState,
+  type SiteInventoryItem,
 } from '../repositories/orders.repository';
 
 @Injectable()
@@ -74,61 +83,46 @@ export class OrdersDomainService {
 
   constructor(private readonly repository: OrdersDomainRepository) {}
 
-  // Creates a new order with items, denormalizing catalog data and each variant's bill of materials. Priced in the
-  // store's currency, which the caller reads from the request's site context
-  async create(data: CreateOrderDto, currencyCode: string): Promise<OrderDto> {
+  // Opens an order staff take for a saved customer — by phone or message — with no items yet, nothing paid and nothing
+  // set aside, keeping the customer's name, phone and delivery address as they are now. Priced in the store's currency,
+  // which the caller reads from the request's site context
+  async create(
+    data: CreateOrderInput,
+    currencyCode: string,
+  ): Promise<CreateResponseDto<{ id: string; orderNumber: string }>> {
+    const shipment =
+      data.type === OrderTypeValues.DELIVERY
+        ? { shipmentAddress: data.shipmentAddress, shipmentPincode: data.shipmentAddress.pincode }
+        : { shipmentAddress: null, shipmentPincode: null };
+
     const orderNumber = await this.repository.generateOrderNumber();
-
-    // Build order items using the variant's own price
-    const { itemRows, subtotal, taxAmount } = await this.buildOrderItems(data.items);
-
-    const serviceCharge = new Decimal(data.serviceCharge ?? 0);
-    const deliveryCharge = new Decimal(data.deliveryCharge ?? 0);
-    const discountAmount = new Decimal(data.discountAmount ?? 0);
-    const totalAmount = subtotal.plus(taxAmount).plus(serviceCharge).plus(deliveryCharge).minus(discountAmount);
-
     const entity = await this.repository.create({
       orderNumber,
-      type: data.type as OrderType,
-      channel: data.channel as OrderSource,
-      shipmentStatus: initialShipmentStatus(data.type as OrderType),
-      // Staff place it without a payment recorded against it
-      paymentStatus: OrderPaymentStatusValues.COD,
-      customerId: data.customerId,
+      type: data.type,
+      channel: OrderSourceValues.STAFF,
+      status: OrderStatusValues.UNFULFILLED,
+      shipmentStatus: initialShipmentStatus(data.type),
+      paymentStatus: OrderPaymentStatusValues.UNPAID,
+      partyId: data.partyId,
       customerName: data.customerName,
       customerPhone: data.customerPhone,
-      // A plain copy: the validated input is a class instance
-      shipmentAddress: data.shipmentAddress ? { ...data.shipmentAddress } : null,
-      shipmentPincode: data.shipmentAddress?.pincode ?? null,
-      notes: data.notes,
+      ...shipment,
+      notes: data.notes ?? null,
       currencyCode,
-      subtotal: toMinorBigInt(subtotal),
-      taxAmount: toMinorBigInt(taxAmount),
-      serviceCharge: toMinorBigInt(serviceCharge),
-      deliveryCharge: toMinorBigInt(deliveryCharge),
-      discountAmount: toMinorBigInt(discountAmount),
-      totalAmount: toMinorBigInt(totalAmount),
+      subtotal: 0n,
+      taxAmount: 0n,
+      serviceCharge: 0n,
+      deliveryCharge: 0n,
+      discountAmount: 0n,
+      totalAmount: 0n,
     });
 
-    const items = await this.repository.createItems(
-      itemRows.map((item) => ({
-        orderId: entity.id,
-        offeringId: item.offeringId,
-        offeringVariantId: item.offeringVariantId,
-        name: item.name,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        taxRate: item.taxRate.toNumber(),
-        taxAmount: toMinorBigInt(item.taxAmount),
-        subtotal: toMinorBigInt(item.subtotal),
-        total: toMinorBigInt(item.total),
-        notes: item.notes ?? null,
-      })),
-    );
-    await this.repository.createItemComponents(items.map((item) => item.id));
-
-    this.logger.log(`Created order: ${entity.orderNumber} (${entity.id})`);
-    return OrderDto.from(entity);
+    this.logger.log(`Created staff order: ${entity.orderNumber} (${entity.id})`);
+    return {
+      success: true,
+      message: `Order ${entity.orderNumber} created.`,
+      data: { id: entity.id, orderNumber: entity.orderNumber },
+    };
   }
 
   // Opens an online order already paid for — what a converted checkout becomes at one store. The store's queue sees it
@@ -161,6 +155,82 @@ export class OrdersDomainService {
     return entity;
   }
 
+  // Adds inventory items the site carries to an order staff placed, each at the price staff set — all of them or none.
+  // Each line is made of its item itself, one stock unit per unit ordered, so allocation, picking and packing read it
+  // like any other line
+  async addItems(dto: AddOrderItemsDto): Promise<CreateResponseDto<{ id: string }[]>> {
+    const order = await this.requireItemsEditable(dto.id);
+    const inventoryItemIds = dto.items.map((line) => line.inventoryItemId);
+    const carried = await this.repository.findSiteInventoryItems(inventoryItemIds, order.siteId);
+    const onOrder = new Set(await this.repository.findInventoryItemIdsOnOrder(order.id, inventoryItemIds));
+    const itemsById = new Map(carried.map((item) => [item.id, item]));
+
+    // Every line is checked before anything is written, each refusal named by its place in the items sent
+    const seen = new Set<string>();
+    const refused: RefusedLine[] = [];
+    const accepted: { item: SiteInventoryItem; line: AddOrderItemLineDto; index: number }[] = [];
+    dto.items.forEach((line, index) => {
+      const field = `items.${index}.inventoryItemId`;
+      const item = itemsById.get(line.inventoryItemId);
+      const repeated = seen.has(line.inventoryItemId);
+      seen.add(line.inventoryItemId);
+      if (!item) {
+        refused.push({ field, message: 'Not carried at this site', onOrder: false });
+      } else if (repeated) {
+        refused.push({ field, message: 'Picked more than once', onOrder: false });
+      } else if (onOrder.has(item.id)) {
+        refused.push({ field, message: 'Already on the order', onOrder: true });
+      } else {
+        accepted.push({ item, line, index });
+      }
+    });
+    if (refused.length > 0) throw itemsRefused(refused, order);
+
+    const lines = accepted.map(({ item, line, index }) => ({
+      item,
+      quantity: line.quantity,
+      unitPrice: orderMinor(line.unitPrice, order.currencyCode, `items.${index}.unitPrice`),
+      taxRate: line.taxRate,
+    }));
+
+    return this.repository.transaction(async () => {
+      const created = await this.repository.createItems(
+        lines.map(({ item, quantity, unitPrice, taxRate }) => ({
+          orderId: order.id,
+          name: item.name,
+          code: item.sku,
+          quantity,
+          unitPrice,
+          taxRate,
+          ...lineAmounts(unitPrice, quantity, taxRate),
+        })),
+      );
+      // A line keeps its item's SKU as its code, unique in the organization, so each new line finds its item by it
+      const lineIdBySku = new Map(created.map((row) => [row.code, row.id]));
+      const lineIds = lines.flatMap(({ item }) => {
+        const lineId = lineIdBySku.get(item.sku);
+        return lineId ? [{ lineId, item }] : [];
+      });
+      await this.repository.createComponents(
+        lineIds.map(({ lineId, item }) => ({
+          orderItemId: lineId,
+          inventoryItemId: item.id,
+          uomId: item.uomId,
+          quantity: 1,
+          inventoryItemName: item.name,
+          inventoryItemSku: item.sku,
+        })),
+      );
+      await this.applyTotals(order);
+      this.logger.log(`Order ${order.orderNumber}: added ${pluralize('item', lines.length, true)}`);
+      return {
+        success: true,
+        message: `${pluralize('item', lines.length, true)} added to ${order.orderNumber}.`,
+        data: lineIds.map(({ lineId }) => ({ id: lineId })),
+      };
+    });
+  }
+
   // Moves the order to a status staff may set by hand. A paused order only takes a cancellation, and on a shipped
   // order the hand-over and the delivery are the courier's to report through the shipment status
   async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
@@ -172,6 +242,15 @@ export class OrdersDomainService {
         label: 'Status Change Not Allowed',
         detail: `An order that is ${existing.status} cannot be moved to ${status}.`,
       });
+    }
+    if (status === OrderStatusValues.PACKING_IN_PROGRESS) {
+      const items = await this.repository.findItemsByOrderId(existing.id);
+      if (items.length === 0) {
+        throw new BadRequestException({
+          label: 'No Items To Pack',
+          detail: `Add an item to ${existing.orderNumber} before packing it.`,
+        });
+      }
     }
     if (existing.shipmentStatus && COURIER_DRIVEN_STATUSES.includes(status)) {
       throw new BadRequestException({
@@ -241,6 +320,38 @@ export class OrdersDomainService {
     return OrderDto.from(entity);
   }
 
+  // Changes the quantity, price and tax rate of one line of an order staff placed, and the order's totals with it
+  async updateItem(dto: UpdateOrderItemDto): Promise<SuccessResponseDto> {
+    const order = await this.requireItemsEditable(dto.id);
+    const line = await this.requireItem(order.id, dto.itemId);
+    const unitPrice = orderMinor(dto.unitPrice, order.currencyCode, 'unitPrice');
+    const taxRate = dto.taxRate ?? 0;
+
+    await this.repository.transaction(async () => {
+      await this.repository.updateItem(line.id, {
+        quantity: dto.quantity,
+        unitPrice,
+        taxRate,
+        ...lineAmounts(unitPrice, dto.quantity, taxRate),
+      });
+      await this.applyTotals(order);
+    });
+    this.logger.log(`Order ${order.orderNumber}: line ${line.name} set to ${dto.quantity}`);
+    return { success: true, message: `"${line.name}" updated on ${order.orderNumber}.` };
+  }
+
+  // Sets the delivery charge and the discount of an order staff placed while it still waits, and its total with them
+  async updateCharges(dto: UpdateOrderChargesDto): Promise<SuccessResponseDto> {
+    const order = await this.requireOrderWithState(dto.id);
+    throwIfLocked(orderChargesLock(order), order);
+    const deliveryCharge = orderMinor(dto.deliveryCharge, order.currencyCode, 'deliveryCharge');
+    const discountAmount = orderMinor(dto.discountAmount, order.currencyCode, 'discountAmount');
+
+    await this.repository.transaction(() => this.applyTotals({ ...order, deliveryCharge, discountAmount }));
+    this.logger.log(`Order ${order.orderNumber}: delivery charge ${deliveryCharge}, discount ${discountAmount}`);
+    return { success: true, message: `Charges of ${order.orderNumber} updated.` };
+  }
+
   // Sets the shipment status to what the courier reports, whichever status the order's shipment stood on: a courier
   // may skip a step, and its word is taken as it comes. The first report that it has the parcel fulfils an order
   // still waiting in the store, and a delivery delivers it. Null when there is nothing to do: the status is not
@@ -298,6 +409,24 @@ export class OrdersDomainService {
     const entity = await this.repository.update(id, { onHold: false, holdReason: null });
     this.logger.log(`Order ${entity.orderNumber} hold lifted`);
     return OrderDto.from(entity);
+  }
+
+  // Sets where the order's money stands, as staff say: unpaid, partly or fully paid, or cash on delivery and its
+  // collection. An order whose gateway payment is being refunded keeps the status its refund gives it
+  async setPaymentStatus(id: string, paymentStatus: OrderPaymentStatus): Promise<SuccessResponseDto> {
+    const existing = await this.requireOrder(id);
+    if (REFUND_PAYMENT_STATUSES.includes(existing.paymentStatus)) {
+      throw new ConflictException({
+        label: 'Refund Under Way',
+        detail: `The payment of ${existing.orderNumber} is being refunded through the gateway, so its status follows the refund.`,
+      });
+    }
+    await this.repository.update(existing.id, { paymentStatus });
+    this.logger.log(`Order ${existing.orderNumber} payment ${existing.paymentStatus} -> ${paymentStatus}`);
+    return {
+      success: true,
+      message: `${existing.orderNumber} marked ${PAYMENT_STATUS_WORDS[paymentStatus]}.`,
+    };
   }
 
   // Inserts one store's order of a checkout with its lines as frozen and each line's bill of materials as it stands now,
@@ -390,9 +519,11 @@ export class OrdersDomainService {
     return patch;
   }
 
-  // What the customer having the goods writes: the moment, and the money collected at the door
+  // What the customer having the goods writes: the moment, and the money collected at the door. An order staff placed
+  // keeps the payment status staff set on it
   private deliveredPatch(order: Order): Partial<NewOrder> {
     const patch: Partial<NewOrder> = { deliveredAt: new Date() };
+    if (order.channel === OrderSourceValues.STAFF) return patch;
     if (order.paymentStatus === OrderPaymentStatusValues.COD) {
       patch.paymentStatus = OrderPaymentStatusValues.COD_PAID;
     } else if (order.paymentStatus === OrderPaymentStatusValues.PARTIALLY_PAID) {
@@ -401,13 +532,14 @@ export class OrdersDomainService {
     return patch;
   }
 
-  // Returns order detail with items
+  // Returns order detail with items, what was paid towards it by hand and whether staff may still change it
   async findById(id: string): Promise<OrderDetailDto> {
-    const entity = await this.repository.findById(id);
-    if (!entity) throw new NotFoundException('Order not found.');
-
+    const entity = await this.requireOrderWithState(id);
     const itemRows = await this.repository.findItemsByOrderId(id);
-    return OrderDetailDto.fromDetail(entity, itemRows.map(OrderItemDto.from));
+    return OrderDetailDto.fromDetail(entity, itemRows.map(OrderItemDto.from), {
+      itemsLock: orderItemsLock(entity),
+      chargesLock: orderChargesLock(entity),
+    });
   }
 
   // Returns paginated orders for the data table
@@ -450,78 +582,132 @@ export class OrdersDomainService {
     return OrderCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
-  // Builds denormalized order item rows using the variant's own price
-  private async buildOrderItems(items: CreateOrderItemDto[]): Promise<{
-    itemRows: {
-      offeringId: string;
-      offeringVariantId: string;
-      name: string;
-      quantity: number;
-      unitPrice: bigint;
-      taxRate: Decimal;
-      taxAmount: Decimal;
-      subtotal: Decimal;
-      total: Decimal;
-      notes: string | null;
-    }[];
-    subtotal: Decimal;
-    taxAmount: Decimal;
-  }> {
-    const itemRows: {
-      offeringId: string;
-      offeringVariantId: string;
-      name: string;
-      quantity: number;
-      unitPrice: bigint;
-      taxRate: Decimal;
-      taxAmount: Decimal;
-      subtotal: Decimal;
-      total: Decimal;
-      notes: string | null;
-    }[] = [];
-    let orderSubtotal = new Decimal(0);
-    let orderTaxAmount = new Decimal(0);
+  // Removes one line of an order staff placed, with what it is made of, and recomputes the order's totals
+  async removeItem(dto: RemoveOrderItemDto): Promise<SuccessResponseDto> {
+    const order = await this.requireItemsEditable(dto.id);
+    const line = await this.requireItem(order.id, dto.itemId);
 
-    for (const item of items) {
-      const variant = await this.repository.findVariantWithOffering(item.offeringVariantId);
-      if (!variant) {
-        throw new NotFoundException(`Variant ${item.offeringVariantId} not found.`);
-      }
+    await this.repository.transaction(async () => {
+      await this.repository.deleteItem(line.id);
+      await this.applyTotals(order);
+    });
+    this.logger.log(`Order ${order.orderNumber}: removed line ${line.name}`);
+    return { success: true, message: `"${line.name}" removed from ${order.orderNumber}.` };
+  }
 
-      // Orders carry no tax until the tax engine determines it from the item's tax class (tax-design.md §5)
-      const taxRate = new Decimal(0);
-      // TODO(pricing): offering_variants.price was removed with the catalog teardown — a variant's
-      const unitPrice = new Decimal(0);
+  private async requireOrderWithState(id: string): Promise<OrderWithState> {
+    const existing = await this.repository.findWithState(id);
+    if (!existing) throw new NotFoundException('Order not found.');
+    return existing;
+  }
 
-      const lineSubtotal = unitPrice.times(item.quantity);
-      const lineTax = lineSubtotal.times(taxRate).dividedBy(100);
-      const lineTotal = lineSubtotal.plus(lineTax);
+  // Loads an order whose items staff may still change, refusing one they may not
+  private async requireItemsEditable(id: string): Promise<OrderWithState> {
+    const order = await this.requireOrderWithState(id);
+    throwIfLocked(orderItemsLock(order), order);
+    return order;
+  }
 
-      itemRows.push({
-        offeringId: variant.offeringId,
-        offeringVariantId: item.offeringVariantId,
-        name: variantLabel(variant.offeringName, variant.dimensions),
-        quantity: item.quantity,
-        unitPrice: 0n,
-        taxRate,
-        taxAmount: lineTax,
-        subtotal: lineSubtotal,
-        total: lineTotal,
-        notes: item.notes ?? null,
+  private async requireItem(orderId: string, itemId: string) {
+    const line = await this.repository.findItem(orderId, itemId);
+    if (!line) throw new NotFoundException('Order item not found.');
+    return line;
+  }
+
+  // Totals the order again from its lines as they now stand and the charges given, refusing a discount larger than
+  // the order would come to
+  private async applyTotals(order: Pick<Order, 'id' | 'serviceCharge' | 'deliveryCharge' | 'discountAmount'>) {
+    const lines = await this.repository.findItemsByOrderId(order.id);
+    const totals = orderTotals(lines, order);
+    if (totals.totalAmount < 0n) {
+      throw new BadRequestException({
+        label: 'Discount Too Large',
+        detail: 'The discount is more than the order would come to. Lower the discount first.',
+        errors: [{ field: 'discountAmount', message: 'More than the order total' }],
       });
-
-      orderSubtotal = orderSubtotal.plus(lineSubtotal);
-      orderTaxAmount = orderTaxAmount.plus(lineTax);
     }
-
-    return { itemRows, subtotal: orderSubtotal, taxAmount: orderTaxAmount };
+    await this.repository.update(order.id, {
+      ...totals,
+      deliveryCharge: order.deliveryCharge,
+      discountAmount: order.discountAmount,
+    });
   }
 }
 
-function toMinorBigInt(value: Decimal): bigint {
-  return BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+// The payment statuses a gateway refund sets; staff do not change them by hand
+const REFUND_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = [
+  OrderPaymentStatusValues.REFUND_INITIATED,
+  OrderPaymentStatusValues.PARTIALLY_REFUNDED,
+  OrderPaymentStatusValues.REFUNDED,
+  OrderPaymentStatusValues.REFUND_FAILED,
+];
+
+const PAYMENT_STATUS_WORDS: Record<OrderPaymentStatus, string> = {
+  UNPAID: 'unpaid',
+  PAID: 'paid',
+  PARTIALLY_PAID: 'partially paid',
+  COD: 'cash on delivery',
+  COD_PAID: 'cash on delivery collected',
+  REFUND_INITIATED: 'refund initiated',
+  PARTIALLY_REFUNDED: 'partially refunded',
+  REFUNDED: 'refunded',
+  REFUND_FAILED: 'refund failed',
+};
+
+const EDIT_LOCK_DETAIL: Record<OrderEditLock, string> = {
+  [OrderEditLockValues.NOT_STAFF_ORDER]:
+    'Only an order taken by staff in VAP can be changed; this one came from its checkout.',
+  [OrderEditLockValues.NOT_UNFULFILLED]: 'Only an order that is still unfulfilled can be changed.',
+  [OrderEditLockValues.ON_HOLD]: 'This order is on hold. Lift the hold before changing it.',
+  [OrderEditLockValues.STOCK_SET_ASIDE]: 'Stock is already set aside or packed for this order, so its items are fixed.',
+};
+
+interface RefusedLine {
+  field: string;
+  message: string;
+  onOrder: boolean;
 }
 
+// Refuses items that cannot be added, each named by its place in the items sent: a conflict when every one is on the
+// order already, else a bad request
+function itemsRefused(
+  refused: RefusedLine[],
+  order: Pick<Order, 'orderNumber'>,
+): BadRequestException | ConflictException {
+  const errors = refused.map(({ field, message }) => ({ field, message }));
+  if (refused.every((line) => line.onOrder)) {
+    return new ConflictException({
+      label: 'Already On The Order',
+      detail: `Already on ${order.orderNumber}: ${pluralize('picked item', refused.length, true)}. Change the quantity of their lines instead; nothing was added.`,
+      errors,
+    });
+  }
+  return new BadRequestException({
+    label: 'Items Cannot Be Added',
+    detail: 'Only items this site carries can be added, each once and not already on the order. Nothing was added.',
+    errors,
+  });
+}
+
+// Refuses a change to an order staff may not change now, saying why
+function throwIfLocked(lock: OrderEditLock | null, order: Pick<Order, 'orderNumber'>): void {
+  if (!lock) return;
+  throw new ConflictException({ label: `${order.orderNumber} Cannot Change`, detail: EDIT_LOCK_DETAIL[lock] });
+}
+
+// An amount staff typed for the order, in minor units, refused when it is not in the order's currency
+function orderMinor(amount: CurrencyAmountDto, currencyCode: string, field: string): bigint {
+  if (amount.currency !== currencyCode) {
+    throw new BadRequestException({
+      label: 'Wrong Currency',
+      detail: `This order is priced in ${currencyCode}.`,
+      errors: [{ field, message: `Use ${currencyCode}` }],
+    });
+  }
+  return majorToMinor(amount.value, currencyCode as CurrencyCode, field);
+}
+
+// The address a delivery order goes to, with the city, state and pincode a courier needs
 // A delivery order starts with its shipment not yet handed to a courier; any other order has no shipment
 function initialShipmentStatus(type: OrderType): OrderShipmentStatus | null {
   return type === OrderTypeValues.DELIVERY ? OrderShipmentStatusValues.NOT_SHIPPED : null;

@@ -5,6 +5,9 @@ export const SITE_ORDERS = {
   edit: 'site.orders.edit',
   payments: {
     view: 'site.orders.payments.view',
+    add: 'site.orders.payments.add',
+    edit: 'site.orders.payments.edit',
+    delete: 'site.orders.payments.delete',
     refund: 'site.orders.payments.refund',
   },
   packages: {

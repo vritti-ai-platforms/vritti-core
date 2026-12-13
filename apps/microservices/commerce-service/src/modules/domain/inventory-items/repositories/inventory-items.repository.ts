@@ -48,6 +48,8 @@ import {
   LocationRoleValues,
   locations,
   needsOrderingSql,
+  orderItemComponents,
+  orderItems,
   orderPackageInventoryItems,
   orderPackages,
   type PurchasingGroupNames,
@@ -95,6 +97,10 @@ type TableRow = InventoryItem & InventoryItemNames;
 export type InventoryItemSelectFilters = {
   excludeOnSupplierId?: string;
   notAtSiteId?: string;
+  // Only the items this site carries, e.g. those staff can add to the site's order
+  atSiteId?: string;
+  // Leaves out the items a line of this order is made of already, e.g. those staff can still add to it
+  notOnOrderId?: string;
   quotableOnQuotationId?: string;
   // Only the items of one of these types, e.g. the packaging an order goes out in
   types?: InventoryItemType[];
@@ -894,11 +900,23 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // excludeOnSupplierId leaves out the items the supplier has in every unit they allow, notAtSiteId those the site
-  // carries, quotableOnQuotationId keeps those the quotation can take another line for
+  // carries, notOnOrderId those already on the order, quotableOnQuotationId keeps those the quotation can take another
+  // line for
   private itemConditions(filters: InventoryItemSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.quotableOnQuotationId) conditions.push(itemQuotable(filters.quotableOnQuotationId));
     if (filters.types?.length) conditions.push(inArray(inventoryItems.type, filters.types));
+    if (filters.atSiteId) conditions.push(carriedAtSitesSql([filters.atSiteId]));
+    if (filters.notOnOrderId) {
+      const onOrder = this.db
+        .select({ id: orderItemComponents.id })
+        .from(orderItemComponents)
+        .innerJoin(orderItems, eq(orderItems.id, orderItemComponents.orderItemId))
+        .where(
+          and(eq(orderItems.orderId, filters.notOnOrderId), eq(orderItemComponents.inventoryItemId, inventoryItems.id)),
+        );
+      conditions.push(notExists(onOrder));
+    }
     if (filters.notAtSiteId) {
       const atSite = this.db
         .select({ id: inventoryItemSites.id })

@@ -8,7 +8,7 @@ import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
-import { PartyFunctionTypeValues, partyAddresses } from '@/db/schema';
+import { type PartyAddress, PartyFunctionTypeValues, partyAddresses } from '@/db/schema';
 import { assertAddressComplete } from '../address-rules';
 import { PartyAddressDto } from '../dto/entity/party-address.dto';
 import { AddPartyAddressDto } from '../dto/request/add-party-address.dto';
@@ -110,6 +110,11 @@ export class PartyAddressesDomainService {
     }
     const created = await this.add(partyId, data);
     return created.data;
+  }
+
+  // Returns an address by ID as stored, or undefined when there is none
+  findById(id: string): Promise<PartyAddress | undefined> {
+    return this.repository.findById(id);
   }
 
   // Returns paginated addresses of a party for the data table

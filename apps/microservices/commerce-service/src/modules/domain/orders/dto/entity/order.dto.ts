@@ -1,5 +1,8 @@
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { Order, OrderAddress, OrderItem } from '@/db/schema';
+import type { OrderEditLock } from '../../order-editing';
 import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
+import type { OrderWithState } from '../../repositories/orders.repository';
 
 export class OrderItemDto {
   id: string;
@@ -108,9 +111,18 @@ export class OrderDetailDto extends OrderDto {
   paymentIntentId: string | null;
   // The checkout it was paid through, whose payments the order's payments tab lists
   checkoutId: string | null;
+  // What staff recorded as paid towards it by hand
+  paidAmount: CurrencyAmountDto;
+  // Why staff cannot change its items, or its delivery charge and discount, now; null while they can
+  itemsLock: OrderEditLock | null;
+  chargesLock: OrderEditLock | null;
   items: OrderItemDto[];
 
-  static fromDetail(entity: Order, items: OrderItemDto[]): OrderDetailDto {
+  static fromDetail(
+    entity: OrderWithState,
+    items: OrderItemDto[],
+    locks: { itemsLock: OrderEditLock | null; chargesLock: OrderEditLock | null },
+  ): OrderDetailDto {
     const dto = new OrderDetailDto();
     Object.assign(dto, OrderDto.from(entity));
     dto.shipmentAddress = entity.shipmentAddress ?? null;
@@ -124,6 +136,9 @@ export class OrderDetailDto extends OrderDto {
     dto.partyId = entity.partyId ?? null;
     dto.paymentIntentId = entity.paymentIntentId ?? null;
     dto.checkoutId = entity.checkoutId ?? null;
+    dto.paidAmount = CurrencyAmountDto.from(entity.paidAmount, entity.currencyCode);
+    dto.itemsLock = locks.itemsLock;
+    dto.chargesLock = locks.chargesLock;
     dto.items = items;
     return dto;
   }
