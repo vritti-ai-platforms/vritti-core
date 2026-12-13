@@ -1,6 +1,6 @@
 import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
-import { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
-import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import { CREATE_SITE_ITEM_DTOS } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
+import { REPLENISHMENT_DTOS } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { LegalEntityInventoryItemCountsResponseDto } from '@commerce/inventory-items/dto/response/legal-entity-inventory-item-counts-response.dto';
@@ -8,12 +8,13 @@ import { SiteItemTableResponseDto } from '@commerce/inventory-items/dto/response
 import { SupplierItemResponseDto } from '@commerce/suppliers/dto/response/supplier-item-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiDiscriminatedBody } from '@vritti/api-sdk/decorators';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 const ID = { name: 'id', description: 'Inventory item ID' };
 const SITE_ID = { name: 'siteId', description: "ID of one of the legal entity's sites" };
 const LEVELS_RULE =
-  "With REORDER_POINT the reorder point must be above 0, the maximum stock at least the reorder point and the safety stock (empty when left out) at most the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.";
+  "With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.";
 
 export function ApiFindSiteItemsTable() {
   return applyDecorators(
@@ -51,7 +52,7 @@ export function ApiAddToSite() {
     }),
     ApiParam(ID),
     ApiParam(SITE_ID),
-    ApiBody({ type: CreateLeSiteItemDto }),
+    ApiDiscriminatedBody('replenishment', CREATE_SITE_ITEM_DTOS),
     ApiResponse({ status: 201, description: 'Item added to the site.', type: InventoryItemSiteResponseDto }),
     ApiResponse({
       status: 400,
@@ -89,7 +90,7 @@ export function ApiUpdateReplenishment() {
     }),
     ApiParam(ID),
     ApiParam(SITE_ID),
-    ApiBody({ type: ReplenishmentDto }),
+    ApiDiscriminatedBody('replenishment', REPLENISHMENT_DTOS),
     ApiResponse({ status: 200, description: 'Replenishment updated.', type: SuccessResponseDto }),
     ApiResponse({
       status: 400,

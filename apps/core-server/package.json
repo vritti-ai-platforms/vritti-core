@@ -66,7 +66,7 @@
     "@nestjs/passport": "^12.0.1",
     "@nestjs/platform-fastify": "^12.4.0",
     "@nestjs/swagger": "^12.1.1",
-    "@vritti/api-sdk": "0.7.3",
+    "@vritti/api-sdk": "0.7.4",
     "@vritti/commerce-permissions": "workspace:*",
     "@vritti/communications-permissions": "workspace:*",
     "@vritti/gitea-permissions": "workspace:*",
@@ -130,7 +130,8 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",
-      "^@domain/(.*)$": "<rootDir>/modules/domain/$1"
+      "^@domain/(.*)$": "<rootDir>/modules/domain/$1",
+      "^@commerce/(.*)$": "<rootDir>/modules/commerce-gateway/domain/$1"
     },
     "transformIgnorePatterns": [
       "/node_modules/(?!\\.pnpm)(?!@nestjs)(?!@nats-io)(?!dinero\\.js)"

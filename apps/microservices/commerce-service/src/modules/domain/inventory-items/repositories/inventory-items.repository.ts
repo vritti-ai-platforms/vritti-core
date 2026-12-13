@@ -21,6 +21,7 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   categories,
+  currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
   hasSupplierItem,
@@ -134,6 +135,12 @@ export type PurchaseCandidateRow = TableRow &
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
   };
+
+export type SiteItemCandidateRow = Pick<InventoryItem, 'id' | 'name' | 'sku' | 'type'> & {
+  categoryName: string;
+  uomSymbol: string;
+  uomAllowDecimal: boolean;
+};
 
 export type PackageMaterialCandidateRow = {
   inventoryItemId: string;
@@ -658,6 +665,41 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       orderBy: scope.purchasingGroupIds
         ? [sql`${inArray(inventoryItemSites.purchasingGroupId, scope.purchasingGroupIds)} desc`, ...options.orderBy]
         : options.orderBy,
+      limit: options.limit,
+      offset: options.offset,
+    });
+  }
+
+  // Returns a page of the organization's items the request's site does not carry yet, each with its category and primary
+  // unit, filtered and ordered by already-built clauses
+  findSiteCandidates(options: {
+    where?: SQL;
+    orderBy: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: SiteItemCandidateRow[]; count: number }> {
+    const carriedHere = this.db
+      .select({ id: inventoryItemSites.id })
+      .from(inventoryItemSites)
+      .where(
+        and(eq(inventoryItemSites.inventoryItemId, inventoryItems.id), eq(inventoryItemSites.siteId, currentSiteId())),
+      );
+    return this.findAllAndCount<SiteItemCandidateRow>({
+      select: {
+        id: inventoryItems.id,
+        name: inventoryItems.name,
+        sku: inventoryItems.sku,
+        type: inventoryItems.type,
+        categoryName: categories.name,
+        uomSymbol: uom.symbol,
+        uomAllowDecimal: uom.allowDecimal,
+      },
+      joins: [
+        { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
+        { table: categories, on: eq(categories.id, inventoryItems.categoryId), type: 'inner' },
+      ],
+      where: and(notExists(carriedHere), options.where),
+      orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
     });

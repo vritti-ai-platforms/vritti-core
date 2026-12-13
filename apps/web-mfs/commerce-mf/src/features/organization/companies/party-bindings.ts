@@ -3,6 +3,7 @@ import type {
   AddressesBinding,
   BankAccountsBinding,
   CommunicationsBinding,
+  ContactsBinding,
   IdentifiersBinding,
   LicensesBinding,
   RegistrationsBinding,
@@ -12,15 +13,18 @@ import {
   COMPANY_ADDRESSES_TABLE_KEY,
   COMPANY_BANK_ACCOUNTS_TABLE_KEY,
   COMPANY_COMMUNICATIONS_TABLE_KEY,
+  COMPANY_CONTACTS_TABLE_KEY,
   COMPANY_IDENTIFIERS_TABLE_KEY,
   COMPANY_LICENSES_TABLE_KEY,
   COMPANY_REGISTRATIONS_TABLE_KEY,
   COMPANY_SOCIAL_PROFILES_TABLE_KEY,
   useAddCompanyAddress,
+  useAddCompanyContact,
   useAddCompanyIdentifier,
   useCompanyAddresses,
   useCompanyBankAccountsTable,
   useCompanyCommunicationsTable,
+  useCompanyContactsTable,
   useCompanyIdentifiers,
   useCompanyLicensesTable,
   useCompanyRegistrationsTable,
@@ -36,12 +40,14 @@ import {
   useDeleteCompanyRegistration,
   useDeleteCompanySocialProfile,
   useRemoveCompanyAddress,
+  useRemoveCompanyContact,
   useRemoveCompanyIdentifier,
   useSetCompanyBankAccountActive,
   useSetCompanyRegistrationActive,
   useUpdateCompanyAddress,
   useUpdateCompanyBankAccount,
   useUpdateCompanyCommunication,
+  useUpdateCompanyContact,
   useUpdateCompanyLicense,
   useUpdateCompanyRegistration,
   useUpdateCompanySocialProfile,
@@ -55,6 +61,7 @@ export const companyBindings: {
   licenses: LicensesBinding;
   bankAccounts: BankAccountsBinding;
   communications: CommunicationsBinding;
+  contacts: ContactsBinding;
   socialProfiles: SocialProfilesBinding;
 } = {
   identifiers: {
@@ -120,6 +127,16 @@ export const companyBindings: {
     useCreate: useCreateCompanyCommunication,
     useUpdate: useUpdateCompanyCommunication,
     useRemove: useDeleteCompanyCommunication,
+  },
+  contacts: {
+    permissions: ORG_COMPANIES.contacts,
+    slug: (id) => `commerce-org-company-${id}-contacts`,
+    queryKey: COMPANY_CONTACTS_TABLE_KEY,
+    emptyDescription: 'Link a person to this company as a contact to record who to reach and how.',
+    useList: useCompanyContactsTable,
+    useCreate: useAddCompanyContact,
+    useUpdate: useUpdateCompanyContact,
+    useRemove: useRemoveCompanyContact,
   },
   socialProfiles: {
     permissions: ORG_COMPANIES.socialProfiles,

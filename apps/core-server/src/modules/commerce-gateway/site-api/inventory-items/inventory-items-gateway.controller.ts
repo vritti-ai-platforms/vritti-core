@@ -4,8 +4,14 @@ import { BulkCreateSiteItemsDto } from '@commerce/inventory-item-sites/dto/reque
 import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
-import { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
-import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import {
+  CREATE_SITE_ITEM_DTOS,
+  type CreateSiteItemDto,
+} from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
+import {
+  REPLENISHMENT_DTOS,
+  type ReplenishmentDto,
+} from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import { UpdateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item-location.dto';
 import type { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import type { InventoryItemLocationResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-location-response.dto';
@@ -16,6 +22,7 @@ import type { SiteInventoryItemResponseDto } from '@commerce/inventory-item-site
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-stock-response.dto';
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
+import type { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import type { SiteStockTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
 import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
@@ -46,12 +53,14 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { DiscriminatedBody } from '@vritti/api-sdk/decorators';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
+  ApiAddToSite,
   ApiBulkAddToSite,
   ApiBulkBlock,
   ApiBulkRemoveFromSite,
@@ -63,6 +72,7 @@ import {
   ApiFindInventoryItemCounts,
   ApiFindSourcingRuleMoveDefaults,
   ApiFindSourcingRulesTable,
+  ApiGetCandidatesTable,
   ApiGetLedgerTable,
   ApiGetLotsTable,
   ApiGetPurchasingDataTable,
@@ -72,6 +82,7 @@ import {
   ApiPreviewSourcingRules,
   ApiPreviewSourcingRuleUpdate,
   ApiSetSitePurchasingData,
+  ApiUpdateReplenishment,
   ApiUpdateSourcingRule,
 } from './docs/inventory-items-gateway.docs';
 import { SiteInventoryItemsGatewayService } from './services/inventory-items-gateway.service';
@@ -90,22 +101,23 @@ export class SiteInventoryItemsGatewayController {
   @Post(':id/setup')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.add)
   @HttpCode(HttpStatus.CREATED)
+  @ApiAddToSite()
   addToSite(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: CreateSiteItemDto,
+    @DiscriminatedBody('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.addToSite(id, dto);
   }
 
-  // Adds the selected inventory items to the current site, each restocked manually and bought by the chosen purchasing
-  // group, else the organization's default; refused while it carries any
+  // Adds the picked inventory items to the current site, each with how it is restocked here, bought by the chosen
+  // purchasing group, else the organization's default; refused whole, naming each item that cannot be added
   @Post('setup/bulk')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiBulkAddToSite()
   bulkAddToSite(@Body() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/site/inventory-items/setup/bulk — ${dto.inventoryItemIds.length} selected`);
+    this.logger.log(`POST /commerce-api/site/inventory-items/setup/bulk — ${dto.items.length} selected`);
     return this.service.bulkAddToSite(dto);
   }
 
@@ -135,9 +147,10 @@ export class SiteInventoryItemsGatewayController {
   // Changes how the current site replenishes an inventory item
   @Patch(':id/setup')
   @RequirePermission(SITE_INVENTORY_ITEMS.setup.edit)
+  @ApiUpdateReplenishment()
   updateReplenishment(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: ReplenishmentDto,
+    @DiscriminatedBody('replenishment', REPLENISHMENT_DTOS) dto: ReplenishmentDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.updateReplenishment(id, dto);
@@ -260,6 +273,15 @@ export class SiteInventoryItemsGatewayController {
   getStockTable(@UserId() userId: string): Promise<SiteStockTableResponseDto> {
     this.logger.log('GET /commerce-api/site/inventory-items/stock-table');
     return this.service.findForStockTable(userId);
+  }
+
+  // Returns one page of the organization's inventory items the current site does not carry yet, to add from
+  @Get('candidates/table')
+  @RequirePermission(SITE_INVENTORY_ITEMS.view)
+  @ApiGetCandidatesTable()
+  getCandidatesTable(@UserId() userId: string): Promise<SiteItemCandidateTableResponseDto> {
+    this.logger.log('GET /commerce-api/site/inventory-items/candidates/table');
+    return this.service.findCandidatesForTable(userId);
   }
 
   // Returns the item's supplier items with their price, lead time and minimum order at the site in the purchasing org the

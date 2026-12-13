@@ -51,7 +51,12 @@ export class CompanyResponseDto {
   @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the company is based in' })
   countryCode: string;
 
-  @ApiProperty({ description: 'Whether hard-delete is allowed (false when a supplier references it)' })
+  @ApiProperty({ description: "Whether this is one of the organization's own legal entities" })
+  isLegalEntity: boolean;
+
+  @ApiProperty({
+    description: "Whether hard-delete is allowed (false when a supplier references it or it is a legal entity's own)",
+  })
   canDelete: boolean;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })

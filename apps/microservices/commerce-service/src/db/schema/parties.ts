@@ -16,6 +16,7 @@ import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scop
 import { commerceSchema } from './commerce-schema';
 import {
   messagingAppEnum,
+  partyBankAccountHolderTypeEnum,
   partyCommunicationChannelEnum,
   partyFunctionTypeEnum,
   partyIdentifierTypeEnum,
@@ -38,6 +39,7 @@ export const parties = commerceSchema.table(
     countryCode: varchar('country_code', { length: 2 }).notNull(),
     firstName: varchar('first_name', { length: 120 }),
     lastName: varchar('last_name', { length: 120 }),
+    legalEntityId: uuid('legal_entity_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -47,6 +49,10 @@ export const parties = commerceSchema.table(
   (table) => [
     index('idx_parties_org').on(table.organizationId),
     index('idx_parties_type').on(table.partyType),
+    uniqueIndex('uq_parties_org_legal_entity')
+      .on(table.organizationId, table.legalEntityId)
+      .where(sql`legal_entity_id IS NOT NULL`),
+    check('parties_legal_entity_company_chk', sql`legal_entity_id IS NULL OR party_type = 'COMPANY'`),
     orgIsolationPolicy(),
   ],
 );
@@ -255,6 +261,34 @@ export const partyBankAccounts = commerceSchema.table(
 
 export type PartyBankAccount = typeof partyBankAccounts.$inferSelect;
 export type NewPartyBankAccount = typeof partyBankAccounts.$inferInsert;
+
+export const partyBankAccountHolds = commerceSchema.table(
+  'party_bank_account_holds',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => partyBankAccounts.id, { onDelete: 'restrict' }),
+    holderType: partyBankAccountHolderTypeEnum('holder_type').notNull(),
+    holderId: uuid('holder_id').notNull(),
+    gatewayCode: varchar('gateway_code', { length: 100 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    unique('uq_party_bank_account_holds_holder').on(table.holderType, table.holderId),
+    check('party_bank_account_holds_gateway_chk', sql`(holder_type = 'PAYOUT_ACCOUNT') = (gateway_code IS NOT NULL)`),
+    index('idx_party_bank_account_holds_bank_account').on(table.bankAccountId),
+    orgIsolationPolicy(),
+  ],
+);
+
+export type PartyBankAccountHold = typeof partyBankAccountHolds.$inferSelect;
+export type NewPartyBankAccountHold = typeof partyBankAccountHolds.$inferInsert;
 
 export const partyCommunications = commerceSchema.table(
   'party_communications',

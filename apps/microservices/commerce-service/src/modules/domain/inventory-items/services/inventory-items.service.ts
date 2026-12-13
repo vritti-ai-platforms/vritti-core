@@ -41,6 +41,7 @@ import { OrgInventoryItemCountsDto } from '../dto/entity/org-inventory-item-coun
 import { PackageMaterialCandidateRowDto } from '../dto/entity/package-material-candidate-row.dto';
 import type { SiteStockTableItemDto } from '../dto/entity/scoped-inventory-item.dto';
 import { SiteInventoryItemCountsDto } from '../dto/entity/site-inventory-item-counts.dto';
+import { SiteItemCandidateRowDto } from '../dto/entity/site-item-candidate-row.dto';
 import type { CreateInventoryItemDto } from '../dto/request/create-inventory-item.dto';
 import type { UpdateInventoryItemDto } from '../dto/request/update-inventory-item.dto';
 import {
@@ -129,6 +130,12 @@ export class InventoryItemsDomainService {
       },
       type: 'string',
     },
+  };
+
+  // The site's Add Items table: its context bar's categories and its panel's item type
+  private static readonly SITE_CANDIDATE_FILTER_FIELD_MAP: FieldMap = {
+    categoryIds: { column: inventoryItems.categoryId, type: 'string' },
+    type: InventoryItemsDomainService.FILTER_FIELD_MAP.type,
   };
 
   constructor(private readonly repository: InventoryItemsDomainRepository) {}
@@ -327,6 +334,23 @@ export class InventoryItemsDomainService {
       limit,
       offset,
     });
+  }
+
+  // Returns a page of the organization's items the request's site does not carry yet, filtered by category and type,
+  // searched by name and SKU and ordered by name unless the table's state says otherwise
+  async findSiteCandidatesForTable(state: TableState): Promise<{ result: SiteItemCandidateRowDto[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, InventoryItemsDomainService.SEARCH_FIELD_MAP);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.repository.findSiteCandidates({
+      where: and(
+        FilterProcessor.buildWhere(state.filters, InventoryItemsDomainService.SITE_CANDIDATE_FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, InventoryItemsDomainService.SEARCH_FIELD_MAP),
+      ),
+      orderBy: [...(orderBy.length > 0 ? orderBy : [asc(inventoryItems.name)]), asc(inventoryItems.id)],
+      limit,
+      offset,
+    });
+    return { result: result.map((row) => SiteItemCandidateRowDto.from(row)), count };
   }
 
   // Returns a page of the packaging material a package of the order can take, each with its free stock at the site and

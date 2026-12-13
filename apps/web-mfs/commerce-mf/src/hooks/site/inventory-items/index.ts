@@ -1,4 +1,5 @@
 export {
+  INVENTORY_ITEM_CANDIDATES_TABLE_KEY,
   INVENTORY_ITEM_COUNTS_KEY,
   INVENTORY_ITEM_KEY,
   INVENTORY_ITEM_LEDGER_KEY,
@@ -19,6 +20,7 @@ export {
   useInventoryItemLotsTable,
   useInventoryItemQuantsTable,
 } from './useInventoryItem';
+export { useInventoryItemCandidatesTable } from './useInventoryItemCandidatesTable';
 export { useInventoryItemCounts } from './useInventoryItemCounts';
 export {
   useCreateInventoryItemLocation,

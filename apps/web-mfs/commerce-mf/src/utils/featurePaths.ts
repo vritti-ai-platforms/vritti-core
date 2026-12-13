@@ -1,5 +1,6 @@
 import { GOODS_RECEIPTS_FEATURE } from '@vritti/commerce-permissions/goods-receipts';
 import { INBOUND_DELIVERIES_FEATURE } from '@vritti/commerce-permissions/inbound-deliveries';
+import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { PURCHASE_ORDERS_FEATURE } from '@vritti/commerce-permissions/purchase-orders';
 import { PURCHASES_FEATURE } from '@vritti/commerce-permissions/purchases';
 import { QUOTATIONS_FEATURE } from '@vritti/commerce-permissions/quotations';
@@ -105,4 +106,9 @@ export function supplierPath(
 // A supplier invoice in the supplier invoices feature, or that feature with a query string
 export function supplierBillingPath(paths: FeaturePaths, inside?: string): string | undefined {
   return paths(SUPPLIER_BILLING_FEATURE, inside);
+}
+
+// The inventory items feature, or a path inside it
+export function inventoryItemsPath(paths: FeaturePaths, inside?: string): string | undefined {
+  return paths(SITE_INVENTORY_ITEMS.featureCode, inside);
 }

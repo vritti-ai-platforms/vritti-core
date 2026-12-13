@@ -32,6 +32,11 @@ export class BankAccountDomainRepository extends PrimaryBaseRepository<typeof ba
     });
   }
 
+  // Finds every bank account of the organization, oldest first, for the move into commerce
+  async findByOrg(orgId: string): Promise<BankAccount[]> {
+    return this.model.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: 'asc' } });
+  }
+
   // Finds the account that already holds this number at this branch for the legal entity
   async findDuplicate(
     legalEntityId: string,

@@ -1,4 +1,5 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -10,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { AddressesTab } from '@/components/party/tabs/addresses/AddressesTab';
 import { BankAccountsTab } from '@/components/party/tabs/bank-accounts/BankAccountsTab';
 import { CommunicationsTab } from '@/components/party/tabs/communications/CommunicationsTab';
+import { ContactsTab } from '@/components/party/tabs/contacts/ContactsTab';
 import { IdentifiersTab } from '@/components/party/tabs/identifiers/IdentifiersTab';
 import { LicensesTab } from '@/components/party/tabs/licenses/LicensesTab';
 import { RegistrationsTab } from '@/components/party/tabs/registrations/RegistrationsTab';
@@ -17,7 +19,6 @@ import { SocialProfilesTab } from '@/components/party/tabs/social-profiles/Socia
 import { useCompanyById, useCompanyCounts, useDeleteCompany } from '@/hooks/organization/companies';
 import { EditCompanyDialog } from './forms/EditCompanyDialog';
 import { companyBindings } from './party-bindings';
-import { ContactsTab } from './tabs/contacts/ContactsTab';
 import { OverviewTab } from './tabs/OverviewTab';
 
 export const CompanyDetailPage = () => {
@@ -33,6 +34,7 @@ export const CompanyDetailPage = () => {
       <PageHeader
         title={company.displayName}
         description={company.legalName ?? undefined}
+        titleSlot={company.isLegalEntity && <Badge variant="secondary">Legal entity</Badge>}
         actions={
           <Button
             variant="outline"
@@ -84,7 +86,7 @@ export const CompanyDetailPage = () => {
             count: counts?.contactCount,
             countLoading: countsLoading,
             permission: ORG_COMPANIES.contacts.view,
-            content: <ContactsTab companyId={company.id} />,
+            content: <ContactsTab partyId={company.id} binding={companyBindings.contacts} />,
           },
           {
             value: 'registrations',
@@ -133,10 +135,14 @@ export const CompanyDetailPage = () => {
           variant: 'destructive',
         }}
         onClick={() => deleteMutation.mutateAsync(company.id, { onSuccess: () => navigate('..') })}
-        disabled={!company.canDelete || deleteMutation.isPending}
+        disabled={company.isLegalEntity || !company.canDelete || deleteMutation.isPending}
         isLoading={deleteMutation.isPending}
-        warning="This company is linked to a supplier and cannot be deleted. Remove the supplier record first."
-        showWarning={!company.canDelete}
+        warning={
+          company.isLegalEntity
+            ? "This is your legal entity — it can't be deleted or deactivated."
+            : 'This company is linked to a supplier and cannot be deleted. Remove the supplier record first.'
+        }
+        showWarning={company.isLegalEntity || !company.canDelete}
       />
 
       <Dialog

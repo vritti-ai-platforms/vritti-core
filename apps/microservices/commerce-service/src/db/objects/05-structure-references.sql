@@ -40,6 +40,8 @@ BEGIN
       AND a.attnum > 0
       AND NOT a.attisdropped
       AND (a.attname = owner_column OR a.attname LIKE '%\_' || replace(owner_column, '_', '\_'))
+      -- a legal entity's own party mirrors it rather than holding its records; removing the legal entity removes it
+      AND NOT (c.relname = 'parties' AND a.attname = 'legal_entity_id')
       -- every structure-owned table carries the organization; one that doesn't isn't a workspace's
       AND EXISTS (
         SELECT 1 FROM pg_attribute o

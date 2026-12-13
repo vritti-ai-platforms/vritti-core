@@ -1,7 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { check, foreignKey, index, pgPolicy, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { check, index, pgPolicy, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { apps } from './apps';
-import { bankAccounts } from './bank-account';
 import { coreSchema } from './core-schema';
 import { paymentChannelEnum } from './enums';
 import { legalEntities } from './legal-entity';
@@ -30,12 +29,6 @@ export const payoutChannelBankAccounts = coreSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    // The bank account must be held by the scope's legal entity
-    foreignKey({
-      name: 'payout_channel_bank_accounts_bank_account_le_fkey',
-      columns: [table.bankAccountId, table.legalEntityId],
-      foreignColumns: [bankAccounts.id, bankAccounts.legalEntityId],
-    }).onDelete('restrict'),
     // Lets the scope's payout channels require, through one composite key, that they share its bank account
     unique('uq_payout_channel_bank_accounts_id_bank').on(table.id, table.bankAccountId),
     // One bank account per scope; a narrower scope overrides a wider one as a whole

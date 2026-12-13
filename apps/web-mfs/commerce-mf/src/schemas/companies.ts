@@ -171,6 +171,7 @@ export interface CompanyData {
   phone: string | null;
   website: string | null;
   countryCode: string;
+  isLegalEntity: boolean;
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;

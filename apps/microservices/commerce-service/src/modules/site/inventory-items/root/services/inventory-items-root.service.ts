@@ -10,6 +10,7 @@ import type { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/si
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
+import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
@@ -42,14 +43,14 @@ export class SiteInventoryItemsService {
     return { success: true, message: 'Item added to this site.', data: InventoryItemSiteDto.from(entity) };
   }
 
-  // Adds the selected items to the current site, each restocked manually until its levels are set and bought by the
-  // chosen purchasing group, else the organization's default; refused while it carries any
+  // Adds the picked items to the current site, each with how it is restocked here, bought by the chosen purchasing
+  // group, else the organization's default; refused whole, naming each item that cannot be added
   async bulkAddToSite(dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
-    this.logger.log(`bulkAddToSite — ${dto.inventoryItemIds.length} selected`);
+    this.logger.log(`bulkAddToSite — ${dto.items.length} selected`);
     const group = dto.purchasingGroupId
       ? await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId')
       : await this.purchasingGroupsService.findOrCreateDefault();
-    return this.siteItemsService.createMany({ inventoryItemIds: dto.inventoryItemIds }, group.id);
+    return this.siteItemsService.createMany(dto.items, group.id);
   }
 
   // Changes how the current site replenishes an item
@@ -110,6 +111,11 @@ export class SiteInventoryItemsService {
       })),
       count,
     };
+  }
+
+  // The organization's items the current site does not carry yet, to add from
+  findCandidatesForTable(state: TableState): Promise<{ result: SiteItemCandidateRowDto[]; count: number }> {
+    return this.inventoryItemsService.findSiteCandidatesForTable(state);
   }
 
   // Counts the rows each tab of the item's detail page lists at the current site

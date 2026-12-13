@@ -1,5 +1,5 @@
 import type { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
-import type { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
+import type { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
@@ -42,7 +42,7 @@ export class LeInventoryItemsGatewayService {
   addToSite(
     inventoryItemId: string,
     siteId: string,
-    dto: CreateLeSiteItemDto,
+    dto: CreateSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`le.inventoryItems.sites.create — inventoryItemId: ${inventoryItemId}, siteId: ${siteId}`);
     return this.nats.send('commerce', 'le.inventoryItems.sites.create', { inventoryItemId, siteId, ...dto });

@@ -4,46 +4,22 @@ import type {
   AssignedRole,
   AssignedSite,
   AssignedSiteGroup,
-  SiteType,
 } from '@services/permissions.service';
+import { SITE_TYPE_ACCENTS, SITE_TYPE_ICONS, SITE_TYPE_LABELS, type WorkspaceAccent } from '@utils/siteTypes';
 import { workspacePath } from '@utils/workspace';
 import { cn } from '@vritti/quantum-ui/cn';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
-import {
-  Building2,
-  ChevronRight,
-  Factory,
-  Landmark,
-  type LucideIcon,
-  Network,
-  ShoppingCart,
-  Store,
-  Warehouse,
-} from 'lucide-react';
+import { Building2, ChevronRight, Landmark, type LucideIcon, Network, ShoppingCart, Store } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { LAST_SITE_STORAGE_KEY, usePermissionContext } from '../providers/PermissionProvider';
 
-type Scope = 'site' | 'group' | 'purchasingOrg' | 'le' | 'org';
+type Scope = 'group' | 'purchasingOrg' | 'le' | 'org';
 
-interface ScopeAccent {
-  rail: string;
-  tile: string;
-  kind: string;
-  hover: string;
-  text: string;
-}
-
-const SCOPE_ACCENTS: Record<Scope, ScopeAccent> = {
-  site: {
-    rail: 'bg-success',
-    tile: 'bg-success/10 text-success-ink',
-    kind: 'bg-success/10 text-success-ink border-success/25',
-    hover: 'hover:border-success/40 hover:shadow-success/15',
-    text: 'text-success-ink',
-  },
+// Each kind of workspace that isn't a site in its own colour; a site is drawn in its type's (SITE_TYPE_ACCENTS)
+const SCOPE_ACCENTS: Record<Scope, WorkspaceAccent> = {
   group: {
     rail: 'bg-primary',
     tile: 'bg-primary/10 text-primary-ink',
@@ -52,11 +28,11 @@ const SCOPE_ACCENTS: Record<Scope, ScopeAccent> = {
     text: 'text-primary-ink',
   },
   purchasingOrg: {
-    rail: 'bg-info',
-    tile: 'bg-info/10 text-info-ink',
-    kind: 'bg-info/10 text-info-ink border-info/25',
-    hover: 'hover:border-info/40 hover:shadow-info/15',
-    text: 'text-info-ink',
+    rail: 'bg-group-cyan',
+    tile: 'bg-group-cyan/10 text-group-cyan',
+    kind: 'bg-group-cyan/10 text-group-cyan border-group-cyan/25',
+    hover: 'hover:border-group-cyan/40 hover:shadow-group-cyan/15',
+    text: 'text-group-cyan',
   },
   le: {
     rail: 'bg-warning',
@@ -72,18 +48,6 @@ const SCOPE_ACCENTS: Record<Scope, ScopeAccent> = {
     hover: 'hover:border-foreground/30 hover:shadow-foreground/10',
     text: 'text-foreground',
   },
-};
-
-const SITE_TYPE_ICONS: Record<SiteType, LucideIcon> = {
-  OUTLET: Store,
-  WAREHOUSE: Warehouse,
-  PRODUCTION: Factory,
-};
-
-const SITE_TYPE_LABELS: Record<SiteType, string> = {
-  OUTLET: 'Outlet',
-  WAREHOUSE: 'Warehouse',
-  PRODUCTION: 'Production',
 };
 
 function timeOfDayGreeting(): string {
@@ -161,7 +125,7 @@ const SectionHead = ({ label, count }: { label: string; count?: number }) => (
 );
 
 interface WorkspaceCardProps {
-  scope: Scope;
+  accent: WorkspaceAccent;
   icon: LucideIcon;
   watermark: LucideIcon;
   index: number;
@@ -169,8 +133,7 @@ interface WorkspaceCardProps {
   children: React.ReactNode;
 }
 
-const WorkspaceCard = ({ scope, icon: Icon, watermark: Watermark, index, onClick, children }: WorkspaceCardProps) => {
-  const accent = SCOPE_ACCENTS[scope];
+const WorkspaceCard = ({ accent, icon: Icon, watermark: Watermark, index, onClick, children }: WorkspaceCardProps) => {
   return (
     <button
       type="button"
@@ -411,6 +374,7 @@ export const WorkspaceSelectionPage = () => {
             .filter(Boolean)
             .join(' · ');
 
+  const LastSiteIcon = lastSite ? SITE_TYPE_ICONS[lastSite.type] : Store;
   const lastSiteRole = lastSite
     ? assignments.find((a) => a.targetType === 'SITE' && a.targetId === lastSite.id)?.roleName
     : undefined;
@@ -431,7 +395,7 @@ export const WorkspaceSelectionPage = () => {
             className="ws-reveal group mx-auto mb-8 flex w-full max-w-xl cursor-pointer items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/15"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
-              <Store className="size-4.5" />
+              <LastSiteIcon className="size-4.5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-mono text-xs font-semibold tracking-widest text-muted-foreground">
@@ -451,12 +415,13 @@ export const WorkspaceSelectionPage = () => {
             <SectionHead label="SITES" count={siteCards.length} />
             <div className={cn('grid gap-3.5', gridColumns(siteCards.length))}>
               {siteCards.map(({ assignment, site }, index) => {
-                const Icon = SITE_TYPE_ICONS[site.type] ?? Store;
+                const Icon = SITE_TYPE_ICONS[site.type];
+                const accent = SITE_TYPE_ACCENTS[site.type];
                 const entity = site.legalEntityId ? leById.get(site.legalEntityId) : undefined;
                 return (
                   <WorkspaceCard
                     key={`${assignment.roleCode}-${site.id}`}
-                    scope="site"
+                    accent={accent}
                     icon={Icon}
                     watermark={Icon}
                     index={index}
@@ -464,7 +429,7 @@ export const WorkspaceSelectionPage = () => {
                   >
                     <CardTitle name={site.name} code={site.code} />
                     <span className="mt-2 flex flex-wrap gap-1.5">
-                      <Chip className={SCOPE_ACCENTS.site.kind}>{SITE_TYPE_LABELS[site.type] ?? site.type}</Chip>
+                      <Chip className={accent.kind}>{SITE_TYPE_LABELS[site.type]}</Chip>
                       {entity && (
                         <Chip>
                           {entity.name} · {currencyLabel(site.currencyCode)}
@@ -502,7 +467,7 @@ export const WorkspaceSelectionPage = () => {
                 return (
                   <WorkspaceCard
                     key={`${assignment.roleCode}-${group.id}`}
-                    scope="group"
+                    accent={SCOPE_ACCENTS.group}
                     icon={Network}
                     watermark={Network}
                     index={index}
@@ -533,7 +498,7 @@ export const WorkspaceSelectionPage = () => {
               {purchasingOrgCards.map(({ assignment, purchasingOrg }, index) => (
                 <WorkspaceCard
                   key={`${assignment.roleCode}-${purchasingOrg.id}`}
-                  scope="purchasingOrg"
+                  accent={SCOPE_ACCENTS.purchasingOrg}
                   icon={ShoppingCart}
                   watermark={ShoppingCart}
                   index={index}
@@ -557,7 +522,7 @@ export const WorkspaceSelectionPage = () => {
               {leCards.map(({ assignment, entity }, index) => (
                 <WorkspaceCard
                   key={`${assignment.roleCode}-${entity.id}`}
-                  scope="le"
+                  accent={SCOPE_ACCENTS.le}
                   icon={Landmark}
                   watermark={Landmark}
                   index={index}

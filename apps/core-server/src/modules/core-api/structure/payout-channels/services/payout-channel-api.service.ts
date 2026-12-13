@@ -1,39 +1,36 @@
+import { BankAccountHolderTypeValues } from '@commerce/legal-entity-parties/dto/request/bank-account-hold';
+import type { LegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-account-response.dto';
 import { AppDomainRepository } from '@domain/app/repositories/app.repository';
-import { BankAccountDomainRepository } from '@domain/bank-account/repositories/bank-account.repository';
 import { LegalEntityDomainRepository } from '@domain/legal-entity/repositories/legal-entity.repository';
 import { PayoutAccountDomainService } from '@domain/payout-account/services/payout-account.service';
-import type { PayoutChannelDto } from '@domain/payout-channel/dto/entity/payout-channel.dto';
+import { PayoutChannelDto } from '@domain/payout-channel/dto/entity/payout-channel.dto';
 import type { CreatePayoutChannelDto } from '@domain/payout-channel/dto/request/create-payout-channel.dto';
 import type { SwitchPayoutChannelAccountDto } from '@domain/payout-channel/dto/request/switch-payout-channel-account.dto';
 import type { UpdatePayoutChannelDto } from '@domain/payout-channel/dto/request/update-payout-channel.dto';
+import type { PayoutChannelDetail } from '@domain/payout-channel/repositories/payout-channel-bank-account.repository';
 import { PayoutChannelDomainService } from '@domain/payout-channel/services/payout-channel.service';
 import { SiteDomainRepository } from '@domain/site/repositories/site.repository';
 import { Injectable } from '@nestjs/common';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type BankAccount, PaymentChannelTypeValues } from '@/db/schema';
+import { PaymentChannelTypeValues } from '@/db/schema';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 
 @Injectable()
 export class PayoutChannelService {
   constructor(
     private readonly payoutChannelService: PayoutChannelDomainService,
     private readonly payoutAccountService: PayoutAccountDomainService,
-    private readonly bankAccountRepository: BankAccountDomainRepository,
+    private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
     private readonly legalEntityRepository: LegalEntityDomainRepository,
     private readonly siteRepository: SiteDomainRepository,
     private readonly appRepository: AppDomainRepository,
   ) {}
 
-  // Lists a legal entity's payout channels; RLS hides another organization's legal entity, so it reads as missing
-  async list(legalEntityId: string): Promise<PayoutChannelDto[]> {
-    const legalEntity = await this.legalEntityRepository.findById(legalEntityId);
-    if (!legalEntity) throw new NotFoundException('Legal entity not found.');
-    return this.payoutChannelService.listForLegalEntity(legalEntityId);
-  }
-
-  // Gives a scope a bank account after checking the bank account, site and app
+  // Gives a scope a bank account after checking the bank account, site and app; commerce holds the bank account for the
+  // channel in the insert's transaction
   async create(orgId: string, dto: CreatePayoutChannelDto): Promise<CreateResponseDto<PayoutChannelDto>> {
-    const bankAccount = await this.requireBankAccount(dto.bankAccountId);
+    const bankAccount = await this.legalEntityPartiesService.findBankAccountForPayout(dto.bankAccountId);
     if (dto.siteId) await this.assertSiteInLegalEntity(bankAccount.legalEntityId, dto.siteId);
     if (dto.appId) await this.assertAppScope(orgId, dto);
     return this.payoutChannelService.create(
@@ -44,14 +41,15 @@ export class PayoutChannelService {
         appId: dto.appId ?? null,
         channel: dto.channel ?? null,
       },
-      bankAccount.id,
+      bankAccount,
+      (payoutChannelId) => this.holdForChannel(payoutChannelId, bankAccount),
     );
   }
 
-  // Moves a channel to another bank account of the same legal entity
+  // Moves a channel to another bank account of the same legal entity, moving its hold with it
   async update(id: string, dto: UpdatePayoutChannelDto): Promise<SuccessResponseDto> {
     const existing = await this.payoutChannelService.requireById(id);
-    const bankAccount = await this.requireBankAccount(dto.bankAccountId);
+    const bankAccount = await this.legalEntityPartiesService.findBankAccountForPayout(dto.bankAccountId);
     if (bankAccount.legalEntityId !== existing.legalEntityId) {
       throw new BadRequestException({
         label: 'Invalid Bank Account',
@@ -59,7 +57,9 @@ export class PayoutChannelService {
         errors: [{ field: 'bankAccountId', message: 'Belongs to another legal entity' }],
       });
     }
-    return this.payoutChannelService.changeBankAccount(existing, bankAccount.id);
+    return this.payoutChannelService.changeBankAccount(existing, bankAccount.id, () =>
+      this.holdForChannel(existing.id, bankAccount),
+    );
   }
 
   // Switches one of the channel's bank account's payout accounts on or off
@@ -82,23 +82,43 @@ export class PayoutChannelService {
     return this.payoutChannelService.switchAccount(existing, payoutAccountId, dto.switchedOn);
   }
 
-  // Removes a payout channel after the one guard read
-  async delete(id: string): Promise<SuccessResponseDto> {
-    const existing = await this.payoutChannelService.requireById(id);
-    return this.payoutChannelService.delete(existing);
+  // Lists a legal entity's payout channels; RLS hides another organization's legal entity, so it reads as missing
+  async list(legalEntityId: string): Promise<PayoutChannelDto[]> {
+    const legalEntity = await this.legalEntityRepository.findById(legalEntityId);
+    if (!legalEntity) throw new NotFoundException('Legal entity not found.');
+    const rows = await this.payoutChannelService.findByLegalEntity(legalEntityId);
+    return this.withBanks(rows);
   }
 
-  // Loads the bank account as a field error, since an unknown one is a bad reference rather than a missing page
-  private async requireBankAccount(bankAccountId: string): Promise<BankAccount> {
-    const bankAccount = await this.bankAccountRepository.findById(bankAccountId);
-    if (!bankAccount) {
-      throw new BadRequestException({
-        label: 'Invalid Bank Account',
-        detail: 'The bank account does not exist in this organization.',
-        errors: [{ field: 'bankAccountId', message: 'Unknown bank account' }],
-      });
-    }
-    return bankAccount;
+  // Removes a payout channel and its hold on the bank account after the one guard read
+  async delete(id: string): Promise<SuccessResponseDto> {
+    const existing = await this.payoutChannelService.requireById(id);
+    return this.payoutChannelService.delete(existing, () =>
+      this.legalEntityPartiesService.releaseHold(BankAccountHolderTypeValues.PAYOUT_CHANNEL, existing.id),
+    );
+  }
+
+  // Holds the bank account in commerce for a payout channel
+  private holdForChannel(payoutChannelId: string, bankAccount: LegalEntityBankAccountResponseDto): Promise<unknown> {
+    return this.legalEntityPartiesService.placeHold({
+      holderType: BankAccountHolderTypeValues.PAYOUT_CHANNEL,
+      holderId: payoutChannelId,
+      bankAccountId: bankAccount.id,
+      legalEntityId: bankAccount.legalEntityId,
+    });
+  }
+
+  // Shapes payout channels with their bank accounts, which commerce holds
+  private async withBanks(rows: PayoutChannelDetail[]): Promise<PayoutChannelDto[]> {
+    if (rows.length === 0) return [];
+    const ids = [...new Set(rows.map((row) => row.bankAccountId))];
+    const accounts = await this.legalEntityPartiesService.findBankAccountsByIds(ids);
+    const banks = new Map(accounts.map((account) => [account.id, account]));
+    return rows.map((row) => {
+      const bank = banks.get(row.bankAccountId);
+      if (!bank) throw new NotFoundException(`Bank account ${row.bankAccountId} is not in commerce yet.`);
+      return PayoutChannelDto.from(row, bank);
+    });
   }
 
   // Rejects a site that is missing, as RLS hides other organizations', or run by a different legal entity

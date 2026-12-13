@@ -1,11 +1,11 @@
 import { type QuantityUnit, toDisplayQuantity } from '@vritti/quantum-ui/QuantityField';
 import type React from 'react';
 import { useMemo } from 'react';
-import { type Control, useWatch } from 'react-hook-form';
+import { type Control, type FieldValues, useWatch } from 'react-hook-form';
 import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
 import type { InventoryItemUnitsData } from '@/schemas/inventory-item-uom-conversions';
 import type { SiteStockDisplay } from '@/schemas/inventory-items';
-import type { ReplenishmentFormData, ReplenishmentMethod } from '@/schemas/site-items';
+import type { ReplenishmentFormValues, ReplenishmentMethod } from '@/schemas/site-items';
 import { StockLevelBar } from './stock-level-bar/StockLevelBar';
 
 interface StockLevelsPreviewProps {
@@ -28,9 +28,9 @@ const StockLevelsPreview: React.FC<StockLevelsPreviewProps> = (props) => (
   </div>
 );
 
-interface StockLevelsFormPreviewProps<TForm extends ReplenishmentFormData> {
+interface StockLevelsFormPreviewProps<TForm extends ReplenishmentFormValues, TData extends FieldValues> {
   // The surrounding form's control; read directly, since the form context comes from quantum-ui's own react-hook-form
-  control: Control<TForm>;
+  control: Control<TForm, unknown, TData>;
   // The item whose units label the levels; until it is picked and its units load, they read in the primary unit
   inventoryItemId: string | undefined;
   onHand: number;
@@ -64,17 +64,21 @@ function previewDisplay(data: InventoryItemUnitsData, quantities: PreviewQuantit
 }
 
 // The replenishment being filled into a form, previewed against the stock on hand in the item's display unit
-export const StockLevelsFormPreview = <TForm extends ReplenishmentFormData>({
+export const StockLevelsFormPreview = <TForm extends ReplenishmentFormValues, TData extends FieldValues>({
   control,
   inventoryItemId,
   onHand,
   uomSymbol,
-}: StockLevelsFormPreviewProps<TForm>) => {
-  const [replenishment, safetyStock, reorderPoint, maxStock] = useWatch({
+}: StockLevelsFormPreviewProps<TForm, TData>) => {
+  const [replenishment, safetyLevel, reorderLevel, maxLevel] = useWatch({
     // Every form here extends the replenishment fields, and only those are read; Control itself is invariant
-    control: control as unknown as Control<ReplenishmentFormData>,
+    control: control as unknown as Control<ReplenishmentFormValues>,
     name: ['replenishment', 'safetyStock', 'reorderPoint', 'maxStock'],
   });
+  // A level not entered yet, left out or cleared, is drawn as none
+  const safetyStock = safetyLevel ?? null;
+  const reorderPoint = reorderLevel ?? null;
+  const maxStock = maxLevel ?? null;
   const { data } = useInventoryItemUnits(inventoryItemId);
   const display = useMemo(
     () => (data ? previewDisplay(data, { onHand, safetyStock, reorderPoint, maxStock }) : undefined),

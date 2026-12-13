@@ -9,8 +9,10 @@ import { StockLevelsFormPreview } from '@/components/inventory-items/StockLevels
 import { useAddToLeSite } from '@/hooks/legal-entity/inventory-items';
 import {
   type AddToLeSiteFormData,
+  type AddToLeSiteFormValues,
   buildAddToLeSiteSchema,
   ReplenishmentMethodValues,
+  replenishmentLevelBounds,
   replenishmentPayload,
 } from '@/schemas/site-items';
 import { PurchasingGroupSelector } from '@/selectors/purchasing-group';
@@ -37,22 +39,23 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const form = useForm<AddToLeSiteFormData>({
+  const form = useForm<AddToLeSiteFormValues, unknown, AddToLeSiteFormData>({
     resolver: (values, context, options) =>
-      zodResolver(buildAddToLeSiteSchema({ reorderPoint: values.reorderPoint, allowDecimal }))(
-        values,
-        context,
-        options,
-      ),
+      zodResolver(
+        buildAddToLeSiteSchema({ safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal }),
+      )(values, context, options),
     defaultValues: {
       siteId,
       replenishment: ReplenishmentMethodValues.REORDER_POINT,
-      safetyStock: null,
+      safetyStock: 0,
       reorderPoint: null,
       maxStock: null,
     },
   });
-  const replenishment = useWatch({ control: form.control, name: 'replenishment' });
+  const [replenishment, safetyStock, reorderPoint] = useWatch({
+    control: form.control,
+    name: ['replenishment', 'safetyStock', 'reorderPoint'],
+  });
 
   const addMutation = useAddToLeSite(inventoryItemId, { onSuccess });
 
@@ -88,6 +91,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
           inventoryItemId,
           replenishment,
           uomSymbol,
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

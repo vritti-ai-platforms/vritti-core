@@ -80,7 +80,7 @@ export interface UpdateUomData {
   allowDecimal?: boolean;
 }
 
-export type UomSelectSource = 'id' | 'name' | 'dimensionId';
+export type UomSelectSource = 'id' | 'name' | 'symbol' | 'dimensionId';
 
 export type UomSelectSort = 'name' | 'symbol';
 

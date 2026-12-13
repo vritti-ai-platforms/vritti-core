@@ -4,15 +4,20 @@ import { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/
 import { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
 import { BulkSetSiteItemsPurchasingGroupDto } from '@domain/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-site-items.dto';
-import { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
-import { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
+import {
+  CREATE_SITE_ITEM_DTOS,
+  type CreateSiteItemDto,
+} from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
+import { REPLENISHMENT_DTOS, type ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
+import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
+import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { SiteStockTableRowDto } from './dto/entity/site-stock-table-row.dto';
@@ -26,22 +31,26 @@ export class InventoryItemsRootController {
 
   // Adds an item to the current site with how it is replenished here
   @MessagePattern({ cmd: 'site.inventoryItems.setup.create' })
-  addToSite(@Payload() dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  addToSite(
+    @DiscriminatedPayload('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
+  ): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`site.inventoryItems.setup.create — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.addToSite(dto);
   }
 
-  // Adds the selected items to the current site, each restocked manually until its levels are set and bought by the
-  // chosen purchasing group, else the organization's default; refused while it carries any
+  // Adds the picked items to the current site, each with how it is restocked here, bought by the chosen purchasing
+  // group, else the organization's default; refused whole, naming each item that cannot be added
   @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkCreate' })
   bulkAddToSite(@Payload() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
-    this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.inventoryItemIds.length} selected`);
+    this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.items.length} selected`);
     return this.rootService.bulkAddToSite(dto);
   }
 
   // Changes how the current site replenishes an item
   @MessagePattern({ cmd: 'site.inventoryItems.setup.update' })
-  updateReplenishment(@Payload() dto: ReplenishmentDto): Promise<SuccessResponseDto> {
+  updateReplenishment(
+    @DiscriminatedPayload('replenishment', REPLENISHMENT_DTOS) dto: ReplenishmentDto,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.update — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.updateReplenishment(dto);
   }
@@ -96,6 +105,13 @@ export class InventoryItemsRootController {
   ): Promise<{ result: SiteStockTableRowDto[]; count: number }> {
     this.logger.log('inventoryItems.stockTable');
     return this.rootService.findForStockTable(state, leCurrencyCode as CurrencyCode);
+  }
+
+  // Returns one page of the organization's items the current site does not carry yet, to add from
+  @MessagePattern({ cmd: 'site.inventoryItems.candidatesTable' })
+  candidatesTable(@Payload() state: TableState): Promise<{ result: SiteItemCandidateRowDto[]; count: number }> {
+    this.logger.log('site.inventoryItems.candidatesTable');
+    return this.rootService.findCandidatesForTable(state);
   }
 
   // Counts the rows each tab of the item's detail page lists at the current site

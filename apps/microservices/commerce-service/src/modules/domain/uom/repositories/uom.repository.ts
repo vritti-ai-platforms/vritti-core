@@ -298,12 +298,14 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     };
   }
 
-  // What every unit picker lists by: the unit's id and name, grouped by dimension when asked
+  // What every unit picker lists by: the unit's id and its name or symbol, described by its name when asked, grouped by
+  // dimension when asked
   private unitSelect(page: SelectPageOptions) {
     return {
       ...page,
       value: { default: 'id', allowed: { id: uom.id } },
-      label: { default: 'name', allowed: { name: uom.name } },
+      label: { default: 'name', allowed: { name: uom.name, symbol: uom.symbol } },
+      description: { default: null, allowed: { name: uom.name } },
       groupId: {
         default: null,
         allowed: {

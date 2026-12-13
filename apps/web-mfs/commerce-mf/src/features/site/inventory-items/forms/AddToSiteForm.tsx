@@ -13,8 +13,10 @@ import { useSiteId } from '@/hooks/site/useSiteId';
 import type { SiteStockTableItemData } from '@/schemas/inventory-items';
 import {
   type AddToSiteFormData,
+  type AddToSiteFormValues,
   buildAddToSiteSchema,
   ReplenishmentMethodValues,
+  replenishmentLevelBounds,
   replenishmentPayload,
 } from '@/schemas/site-items';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
@@ -31,22 +33,26 @@ interface AddToSiteFormProps {
 export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, onCancel }) => {
   // The item's primary unit: the row's, or the picked option's once one is picked
   const [unit, setUnit] = useState(item && { uomSymbol: item.uomSymbol, allowDecimal: item.uomAllowDecimal });
-  const form = useForm<AddToSiteFormData>({
+  const form = useForm<AddToSiteFormValues, unknown, AddToSiteFormData>({
     resolver: (values, context, options) =>
       zodResolver(
-        buildAddToSiteSchema({ reorderPoint: values.reorderPoint, allowDecimal: unit?.allowDecimal ?? false }),
+        buildAddToSiteSchema({
+          safetyStock: values.safetyStock,
+          reorderPoint: values.reorderPoint,
+          allowDecimal: unit?.allowDecimal ?? false,
+        }),
       )(values, context, options),
     defaultValues: {
       inventoryItemId: item?.id,
       replenishment: ReplenishmentMethodValues.REORDER_POINT,
-      safetyStock: null,
+      safetyStock: 0,
       reorderPoint: null,
       maxStock: null,
     },
   });
-  const [replenishment, inventoryItemId] = useWatch({
+  const [replenishment, inventoryItemId, safetyStock, reorderPoint] = useWatch({
     control: form.control,
-    name: ['replenishment', 'inventoryItemId'],
+    name: ['replenishment', 'inventoryItemId', 'safetyStock', 'reorderPoint'],
   });
 
   const siteId = useSiteId();
@@ -94,6 +100,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             inventoryItemId,
             replenishment,
             uomSymbol: unit.uomSymbol,
+            bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal: unit.allowDecimal }),
             preview: (
               <StockLevelsFormPreview
                 control={form.control}

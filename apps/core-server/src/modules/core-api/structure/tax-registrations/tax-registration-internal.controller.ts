@@ -19,8 +19,8 @@ import { ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
-import { TaxRegistrationsGatewayService } from '@/modules/commerce-gateway/le-api/tax-registrations/services/tax-registrations-gateway.service';
 import { ApiTableByLegalEntityTaxRegistrationsInternal } from './docs/tax-registration-internal.docs';
+import { TaxRegistrationService } from './services/tax-registration-api.service';
 
 // The cloud-facing surface.
 @ApiTags('Internal - Tax Registrations')
@@ -29,7 +29,7 @@ import { ApiTableByLegalEntityTaxRegistrationsInternal } from './docs/tax-regist
 export class TaxRegistrationInternalController {
   private readonly logger = new Logger(TaxRegistrationInternalController.name);
 
-  constructor(private readonly service: TaxRegistrationsGatewayService) {}
+  constructor(private readonly service: TaxRegistrationService) {}
 
   // Cloud's data table for one legal entity: it holds the view state and sends it serialized, core resolves the page
   @Post('legal-entity/:legalEntityId/table')

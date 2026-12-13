@@ -15,10 +15,9 @@ import {
 const REGISTRATION_TYPES = ['GSTIN', 'VAT', 'TIN', 'OTHER'] as const;
 
 export class CreateTaxRegistrationDto {
-  @ApiPropertyOptional({ description: 'Cloud names the entity; VAP takes it from the workspace header' })
-  @IsOptional()
+  @ApiProperty({ description: 'The legal entity whose party holds the registration' })
   @IsUUID('7')
-  legalEntityId?: string;
+  legalEntityId: string;
 
   @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the registration is issued in', example: 'IN' })
   @IsISO31661Alpha2()

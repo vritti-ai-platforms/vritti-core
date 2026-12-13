@@ -15,7 +15,6 @@ import {
 import { COMPANY_ADDRESSES_TABLE_KEY } from './keys';
 
 interface UpdateCompanyAddressVars {
-  partyId: string;
   addressId: string;
   data: AddAddressPayload;
 }
@@ -50,13 +49,13 @@ export function useAddCompanyAddress(
 }
 
 export function useUpdateCompanyAddress(
-  _companyId: string,
+  companyId: string,
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, UpdateCompanyAddressVars>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
   return useMutation<SuccessResponse, AxiosError, UpdateCompanyAddressVars>({
     ...options,
-    mutationFn: (vars) => updateCompanyAddress(vars),
+    mutationFn: ({ addressId, data }) => updateCompanyAddress({ partyId: companyId, addressId, data }),
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.partyAddresses, Tables.partyFunctions]);
       options?.onSuccess?.(...args);

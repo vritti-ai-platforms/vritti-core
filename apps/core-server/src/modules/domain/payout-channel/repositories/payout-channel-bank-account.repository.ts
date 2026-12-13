@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  bankAccounts,
   type PaymentChannelType,
   type PaymentGatewayConfig,
   type PayoutAccount,
@@ -33,13 +32,8 @@ export interface PayoutChannelPaymentContext {
 }
 
 export type PayoutChannelDetail = PayoutChannelBankAccount & {
-  bank: { id: string; bankName: string; accountNumber: string };
   payoutAccountIds: string[];
 };
-
-const DETAIL_JOINS: RepositoryJoin[] = [
-  { table: bankAccounts, on: eq(bankAccounts.id, payoutChannelBankAccounts.bankAccountId), type: 'inner' },
-];
 
 @Injectable()
 // A scope's bank account — core.payout_channel_bank_accounts — with the payout accounts switched on for it
@@ -48,15 +42,10 @@ export class PayoutChannelBankAccountDomainRepository extends PrimaryBaseReposit
     super(database, payoutChannelBankAccounts);
   }
 
-  // The channel with its bank account and the payout accounts switched on for it, shared by every read
+  // The channel with the payout accounts switched on for it, shared by every read
   private selection() {
     return {
       ...getColumns(payoutChannelBankAccounts),
-      bank: {
-        id: bankAccounts.id,
-        bankName: bankAccounts.bankName,
-        accountNumber: bankAccounts.accountNumber,
-      },
       payoutAccountIds: sql<string[]>`coalesce((
         select array_agg(${payoutChannels.payoutAccountId} order by ${payoutChannels.createdAt})
         from ${payoutChannels}
@@ -69,15 +58,19 @@ export class PayoutChannelBankAccountDomainRepository extends PrimaryBaseReposit
   async findByLegalEntity(legalEntityId: string): Promise<PayoutChannelDetail[]> {
     return this.findAllWithSelect<PayoutChannelDetail>({
       select: this.selection(),
-      joins: DETAIL_JOINS,
       where: eq(payoutChannelBankAccounts.legalEntityId, legalEntityId),
       orderBy: [asc(payoutChannelBankAccounts.createdAt)],
     });
   }
 
-  // Returns one channel with its bank account and switched-on payout accounts
+  // Returns the channels paying into a bank account
+  async findByBankAccount(bankAccountId: string): Promise<PayoutChannelBankAccount[]> {
+    return this.model.findMany({ where: { bankAccountId } });
+  }
+
+  // Returns one channel with its switched-on payout accounts
   async findDetailById(id: string): Promise<PayoutChannelDetail | undefined> {
-    return this.findById<PayoutChannelDetail>(id, { select: this.selection(), joins: DETAIL_JOINS });
+    return this.findById<PayoutChannelDetail>(id, { select: this.selection() });
   }
 
   // Reports whether the scope already has a channel

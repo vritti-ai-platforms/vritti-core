@@ -1,24 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, getColumns, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import {
-  bankAccounts,
-  legalEntities,
-  type PayoutAccount,
-  paymentGatewayConfigs,
-  payoutAccounts,
-  payoutChannels,
-} from '@/db/schema';
+import { legalEntities, type PayoutAccount, paymentGatewayConfigs, payoutAccounts, payoutChannels } from '@/db/schema';
 
 export interface PayoutAccountHolder {
   legalEntityName: string;
-  bankName: string;
-  accountNumberLast4: string;
 }
 
 export type PayoutAccountDetail = PayoutAccount & {
   gateway: { id: string; kind: 'PLATFORM' | 'ORG'; gatewayCode: string };
-  bank: { id: string; bankName: string; accountNumber: string };
   payoutChannelCount: number;
 };
 
@@ -28,7 +18,6 @@ const DETAIL_JOINS: RepositoryJoin[] = [
     on: eq(paymentGatewayConfigs.id, payoutAccounts.paymentGatewayConfigId),
     type: 'inner',
   },
-  { table: bankAccounts, on: eq(bankAccounts.id, payoutAccounts.bankAccountId), type: 'inner' },
 ];
 
 @Injectable()
@@ -37,7 +26,7 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
     super(database, payoutAccounts);
   }
 
-  // The payout account with its gateway, bank and how many payout channels switch it on, shared by every read
+  // The payout account with its gateway and how many payout channels switch it on, shared by every read
   private selection() {
     return {
       ...getColumns(payoutAccounts),
@@ -45,11 +34,6 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
         id: paymentGatewayConfigs.id,
         kind: paymentGatewayConfigs.kind,
         gatewayCode: paymentGatewayConfigs.gatewayCode,
-      },
-      bank: {
-        id: bankAccounts.id,
-        bankName: bankAccounts.bankName,
-        accountNumber: bankAccounts.accountNumber,
       },
       payoutChannelCount: this.db.$count(payoutChannels, eq(payoutChannels.payoutAccountId, payoutAccounts.id)),
     };
@@ -82,12 +66,17 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
-  // Returns one payout account with its gateway, bank and payout channel count
+  // Returns one payout account with its gateway and payout channel count
   async findDetailById(id: string): Promise<PayoutAccountDetail | undefined> {
     return this.findById<PayoutAccountDetail>(id, { select: this.selection(), joins: DETAIL_JOINS });
   }
 
-  // Reports in one pass whether the bank account already uses the gateway, and which bank account holds the gateway
+  // Returns the payout accounts paying into a bank account
+  async findByBankAccount(bankAccountId: string): Promise<PayoutAccount[]> {
+    return this.model.findMany({ where: { bankAccountId } });
+  }
+
+  // Reports in one pass whether the bank account already uses the gateway, and which legal entity holds the gateway
   // account when another payout account already names it
   async findConflicts(
     candidate: Pick<PayoutAccount, 'bankAccountId' | 'paymentGatewayConfigId' | 'gatewayCode' | 'gatewayAccountId'>,
@@ -101,23 +90,15 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
       eq(payoutAccounts.bankAccountId, candidate.bankAccountId),
       eq(payoutAccounts.gatewayCode, candidate.gatewayCode),
     );
-    const holderOf = (column: SQL | typeof bankAccounts.bankName) =>
-      sql<string | null>`max(case when ${accountMatch} then ${column} end)`;
     const [row] = await this.db
       .select({
         gatewayCodeTaken: sql<boolean>`coalesce(bool_or(${gatewayMatch}), false)`,
-        legalEntityName: holderOf(sql`${legalEntities.name}`),
-        bankName: holderOf(bankAccounts.bankName),
-        accountNumberLast4: holderOf(sql`right(${bankAccounts.accountNumber}, 4)`),
+        legalEntityName: sql<string | null>`max(case when ${accountMatch} then ${legalEntities.name} end)`,
       })
       .from(payoutAccounts)
-      .innerJoin(bankAccounts, eq(bankAccounts.id, payoutAccounts.bankAccountId))
       .innerJoin(legalEntities, eq(legalEntities.id, payoutAccounts.legalEntityId))
       .where(and(or(accountMatch, gatewayMatch), excludeId ? ne(payoutAccounts.id, excludeId) : undefined));
-    const holder =
-      row?.bankName && row.legalEntityName && row.accountNumberLast4
-        ? { legalEntityName: row.legalEntityName, bankName: row.bankName, accountNumberLast4: row.accountNumberLast4 }
-        : null;
+    const holder = row?.legalEntityName ? { legalEntityName: row.legalEntityName } : null;
     return { gatewayCodeTaken: row?.gatewayCodeTaken ?? false, gatewayAccountHolder: holder };
   }
 }

@@ -51,7 +51,6 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
       mutation={updateMutation}
       onCancel={onCancel}
       transformSubmit={(data: AddAddressFormData) => ({
-        partyId,
         addressId: address.id,
         data: {
           ...data,

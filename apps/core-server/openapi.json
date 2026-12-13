@@ -4158,6 +4158,60 @@
         ]
       }
     },
+    "/legal-entities/internal/parties/ensure": {
+      "post": {
+        "description": "Creates the commerce party of each of the organization's legal entities that has none, and brings each existing party's name and country in line with its legal entity. Idempotent — run it once per organization after deploying the legal entity party, and again at any time. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+        "operationId": "LegalEntityController_ensureParties",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What each legal entity needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnsureLegalEntityPartiesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "Ensure every legal entity's party",
+        "tags": [
+          "Legal Entities"
+        ]
+      }
+    },
     "/legal-entities/internal/{id}/role-assignments": {
       "get": {
         "description": "Returns all role assignments directly targeting a legal entity with user and role names.",
@@ -7593,7 +7647,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/BankAccountDto"
+                    "$ref": "#/components/schemas/BankAccountResponseDto"
                   }
                 }
               }
@@ -7676,7 +7730,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccountDto"
+                  "$ref": "#/components/schemas/BankAccountResponseDto"
                 }
               }
             }
@@ -7914,7 +7968,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/BankAccountDto"
+                    "$ref": "#/components/schemas/BankAccountResponseDto"
                   }
                 }
               }
@@ -8000,6 +8054,60 @@
         ]
       }
     },
+    "/bank-accounts/internal/move-to-commerce": {
+      "post": {
+        "description": "Copies every core bank account of the organization onto its legal entity's party in commerce under the same id (holder → account name, IFSC → bank code, country and currency from the legal entity), then checks each copy — number and IFSC equal core's, every payout account and payout channel referencing it resolves to an active account of its legal entity — and holds it in commerce for those payouts. Idempotent: an account already in commerce is checked and held again, never copied twice. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+        "operationId": "BankAccountInternalController_moveToCommerce",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each account and how it checked out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveBankAccountsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "Move bank accounts into commerce",
+        "tags": [
+          "Structure - Bank Accounts (internal)"
+        ]
+      }
+    },
     "/bank-accounts/internal/{id}": {
       "get": {
         "description": "Returns a single bank account by ID.",
@@ -8058,7 +8166,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccountDto"
+                  "$ref": "#/components/schemas/BankAccountResponseDto"
                 }
               }
             }
@@ -16213,6 +16321,1302 @@
         ]
       }
     },
+    "/commerce-api/le/profile/contacts": {
+      "post": {
+        "description": "Links a person to the legal entity as a contact.",
+        "operationId": "LeProfileGatewayController_addContact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCompanyContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a contact",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/registrations": {
+      "post": {
+        "description": "Adds a GST/VAT registration to the legal entity; a GSTIN must name its state.",
+        "operationId": "LeProfileGatewayController_createRegistration",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a tax registration",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/identifiers": {
+      "post": {
+        "description": "Adds an identifier (PAN, CIN, …) to the legal entity.",
+        "operationId": "LeProfileGatewayController_addIdentifier",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCompanyIdentifierDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an identifier",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/addresses": {
+      "post": {
+        "description": "Adds an address to the legal entity.",
+        "operationId": "LeProfileGatewayController_addAddress",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCompanyAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an address",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/licenses": {
+      "post": {
+        "description": "Adds a license to the legal entity.",
+        "operationId": "LeProfileGatewayController_createLicense",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyLicenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a license",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/bank-accounts": {
+      "post": {
+        "description": "Adds a bank account to the legal entity.",
+        "operationId": "LeProfileGatewayController_createBankAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a bank account",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/communications": {
+      "post": {
+        "description": "Adds an email, phone or other channel to the legal entity.",
+        "operationId": "LeProfileGatewayController_createCommunication",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyCommunicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a communication",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/social-profiles": {
+      "post": {
+        "description": "Adds a social profile to the legal entity.",
+        "operationId": "LeProfileGatewayController_createSocialProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanySocialProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a social profile",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile": {
+      "patch": {
+        "description": "Updates the legal entity's business details. Its name and country come from the organization structure and cannot change here.",
+        "operationId": "LeProfileGatewayController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the profile",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "get": {
+        "description": "The legal entity's business-partner record, with its read-only name, code, country and currency from the organization structure.",
+        "operationId": "LeProfileGatewayController_find",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalEntityProfileResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the legal entity profile",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/contacts/{relationshipId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateContact",
+        "parameters": [
+          {
+            "name": "relationshipId",
+            "required": true,
+            "in": "path",
+            "description": "Contact link ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a contact",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_removeContact",
+        "parameters": [
+          {
+            "name": "relationshipId",
+            "required": true,
+            "in": "path",
+            "description": "Contact link ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a contact",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/registrations/{regId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateRegistration",
+        "parameters": [
+          {
+            "name": "regId",
+            "required": true,
+            "in": "path",
+            "description": "Tax registration ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a tax registration",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_deleteRegistration",
+        "parameters": [
+          {
+            "name": "regId",
+            "required": true,
+            "in": "path",
+            "description": "Tax registration ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a tax registration",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/addresses/{addressId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateAddress",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "description": "Address ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update an address",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_removeAddress",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "description": "Address ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an address",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/licenses/{licenseId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateLicense",
+        "parameters": [
+          {
+            "name": "licenseId",
+            "required": true,
+            "in": "path",
+            "description": "License ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyLicenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a license",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_deleteLicense",
+        "parameters": [
+          {
+            "name": "licenseId",
+            "required": true,
+            "in": "path",
+            "description": "License ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a license",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/bank-accounts/{accountId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateBankAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a bank account",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "description": "Refused while a payout pays into the account.",
+        "operationId": "LeProfileGatewayController_deleteBankAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a bank account",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/communications/{communicationId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateCommunication",
+        "parameters": [
+          {
+            "name": "communicationId",
+            "required": true,
+            "in": "path",
+            "description": "Communication ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyCommunicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a communication",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_deleteCommunication",
+        "parameters": [
+          {
+            "name": "communicationId",
+            "required": true,
+            "in": "path",
+            "description": "Communication ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a communication",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/social-profiles/{profileId}": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_updateSocialProfile",
+        "parameters": [
+          {
+            "name": "profileId",
+            "required": true,
+            "in": "path",
+            "description": "Social profile ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanySocialProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a social profile",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      },
+      "delete": {
+        "operationId": "LeProfileGatewayController_deleteSocialProfile",
+        "parameters": [
+          {
+            "name": "profileId",
+            "required": true,
+            "in": "path",
+            "description": "Social profile ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a social profile",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/bank-accounts/{accountId}/active": {
+      "patch": {
+        "description": "Refused while a payout pays into the account.",
+        "operationId": "LeProfileGatewayController_setBankAccountActive",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBankAccountActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or retire a bank account",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/registrations/{regId}/active": {
+      "patch": {
+        "operationId": "LeProfileGatewayController_setRegistrationActive",
+        "parameters": [
+          {
+            "name": "regId",
+            "required": true,
+            "in": "path",
+            "description": "Tax registration ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRegistrationActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or retire a tax registration",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/contacts/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listContacts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyContactTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Contacts table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/registrations/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listRegistrations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyRegistrationTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tax registrations table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/identifiers/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listIdentifiers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyIdentifierTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Identifiers table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/addresses/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listAddresses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyAddressTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Addresses table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/licenses/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listLicenses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyLicenseTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Licenses table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/bank-accounts/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listBankAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyBankAccountTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bank accounts table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/communications/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listCommunications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyCommunicationTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Communications table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/social-profiles/table": {
+      "get": {
+        "operationId": "LeProfileGatewayController_listSocialProfiles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartySocialProfileTableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Social profiles table",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/counts": {
+      "get": {
+        "description": "One count per tab of the legal entity's profile, so each tab can show how many rows it lists.",
+        "operationId": "LeProfileGatewayController_findCounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyCountsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count the profile's tab rows",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
+    "/commerce-api/le/profile/identifiers/{identifierId}": {
+      "delete": {
+        "operationId": "LeProfileGatewayController_removeIdentifier",
+        "parameters": [
+          {
+            "name": "identifierId",
+            "required": true,
+            "in": "path",
+            "description": "Identifier ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "A legal entity context is required."
+          },
+          "404": {
+            "description": "Not found on this legal entity."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an identifier",
+        "tags": [
+          "Commerce - Legal Entity Profile"
+        ]
+      }
+    },
     "/commerce-api/site/offerings": {
       "post": {
         "description": "Creates an offering owned by the calling workspace. It stays inactive until it has at least one variant.",
@@ -19218,7 +20622,7 @@
     },
     "/commerce-api/le/inventory-items/{id}/sites/{siteId}": {
       "post": {
-        "description": "Adds the item to one of the legal entity's sites with how the site replenishes it, which lets the site buy and stock it. With REORDER_POINT the reorder point must be above 0, the maximum stock at least the reorder point and the safety stock (empty when left out) at most the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
+        "description": "Adds the item to one of the legal entity's sites with how the site replenishes it, which lets the site buy and stock it. With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
         "operationId": "LeInventoryItemsGatewayController_addToSite",
         "parameters": [
           {
@@ -19241,7 +20645,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateLeSiteItemDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ManualCreateSiteItemDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReorderPointCreateSiteItemDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "replenishment",
+                  "mapping": {
+                    "MANUAL": "#/components/schemas/ManualCreateSiteItemDto",
+                    "REORDER_POINT": "#/components/schemas/ReorderPointCreateSiteItemDto"
+                  }
+                }
               }
             }
           }
@@ -19275,7 +20693,7 @@
         ]
       },
       "patch": {
-        "description": "Replaces the replenishment and levels of the item at one of the legal entity's sites. With REORDER_POINT the reorder point must be above 0, the maximum stock at least the reorder point and the safety stock (empty when left out) at most the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
+        "description": "Replaces the replenishment and levels of the item at one of the legal entity's sites. With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
         "operationId": "LeInventoryItemsGatewayController_updateReplenishment",
         "parameters": [
           {
@@ -19298,7 +20716,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplenishmentDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ManualReplenishmentDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReorderPointReplenishmentDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "replenishment",
+                  "mapping": {
+                    "MANUAL": "#/components/schemas/ManualReplenishmentDto",
+                    "REORDER_POINT": "#/components/schemas/ReorderPointReplenishmentDto"
+                  }
+                }
               }
             }
           }
@@ -22733,12 +24165,14 @@
     },
     "/commerce-api/site/inventory-items/{id}/setup": {
       "post": {
+        "description": "Adds the item to the current site with how the site replenishes it, which lets the site buy and stock it, bought by the chosen purchasing group, else the organization's default. With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
         "operationId": "SiteInventoryItemsGatewayController_addToSite",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Inventory item ID",
             "schema": {
               "type": "string"
             }
@@ -22749,14 +24183,41 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSiteItemDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ManualCreateSiteItemDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReorderPointCreateSiteItemDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "replenishment",
+                  "mapping": {
+                    "MANUAL": "#/components/schemas/ManualCreateSiteItemDto",
+                    "REORDER_POINT": "#/components/schemas/ReorderPointCreateSiteItemDto"
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Item added to the site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryItemSiteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, the levels are out of order or not whole numbers in a unit that cannot be split, or the purchasing group is inactive or does not exist."
+          },
+          "409": {
+            "description": "The site already carries the item."
           }
         },
         "security": [
@@ -22764,17 +24225,20 @@
             "bearer": []
           }
         ],
+        "summary": "Add an inventory item to the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
       },
       "patch": {
+        "description": "Replaces the replenishment and levels of the item at the current site. With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.",
         "operationId": "SiteInventoryItemsGatewayController_updateReplenishment",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Inventory item ID",
             "schema": {
               "type": "string"
             }
@@ -22785,14 +24249,41 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplenishmentDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ManualReplenishmentDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReorderPointReplenishmentDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "replenishment",
+                  "mapping": {
+                    "MANUAL": "#/components/schemas/ManualReplenishmentDto",
+                    "REORDER_POINT": "#/components/schemas/ReorderPointReplenishmentDto"
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Replenishment updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, or the levels are out of order or not whole numbers in a unit that cannot be split."
+          },
+          "404": {
+            "description": "The site does not carry the item."
           }
         },
         "security": [
@@ -22800,6 +24291,7 @@
             "bearer": []
           }
         ],
+        "summary": "Change how the site replenishes an inventory item",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -22859,7 +24351,7 @@
     },
     "/commerce-api/site/inventory-items/setup/bulk": {
       "post": {
-        "description": "Adds the selected items to the current site, each restocked manually until its levels are set and bought by the chosen purchasing group, else the organization's default. Refused whole while the site already carries any of them.",
+        "description": "Adds the picked items to the current site, each with how it is restocked there — MANUAL with no levels, or REORDER_POINT with a safety stock, a reorder point and a maximum under the same rules as adding one item — and bought by the chosen purchasing group, else the organization's default. Refused whole when any item is missing, already carried here or has invalid levels: the 409's errors name each such row as items.<inventoryItemId>.",
         "operationId": "SiteInventoryItemsGatewayController_bulkAddToSite",
         "parameters": [],
         "requestBody": {
@@ -22884,10 +24376,10 @@
             }
           },
           "400": {
-            "description": "The purchasing group is inactive or does not exist."
+            "description": "A row is malformed, an item is sent twice, or the purchasing group is inactive or does not exist."
           },
           "409": {
-            "description": "The site already carries a selected item."
+            "description": "An item is missing, already carried at the site or has invalid stock levels; nothing is added."
           }
         },
         "security": [
@@ -23629,6 +25121,34 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/candidates/table": {
+      "get": {
+        "description": "Returns one page of the organization's inventory items the current site does not carry yet, each with its category and primary unit, filtered by the saved Add Items table state (categories in the context bar, item type in the panel), searched by name or SKU and sorted by name unless the state says otherwise.",
+        "operationId": "SiteInventoryItemsGatewayController_getCandidatesTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Candidates retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteItemCandidateTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the items to add to the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -46468,213 +47988,6 @@
         ]
       }
     },
-    "/commerce-api/le/tax-registrations": {
-      "post": {
-        "description": "Registers the entity in a country and, optionally, one of its jurisdictions — a GSTIN must name a state; VAT, TIN and other numbers may be national. The jurisdiction must be in the same country. One registration per country and jurisdiction; the number is unique per organization. Marking it primary clears the flag on the others.",
-        "operationId": "TaxRegistrationsGatewayController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTaxRegistrationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Registration added."
-          },
-          "400": {
-            "description": "A GSTIN without a state, or a jurisdiction outside the registration country."
-          },
-          "409": {
-            "description": "The entity is already registered there, or the number is already registered."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add a tax registration",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      },
-      "get": {
-        "description": "The origin registrations tax resolution reads from when this entity is the supplier.",
-        "operationId": "TaxRegistrationsGatewayController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaxRegistrationResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Registrations of one legal entity",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      }
-    },
-    "/commerce-api/le/tax-registrations/{id}": {
-      "patch": {
-        "description": "The resulting country, jurisdiction and type are checked together. `jurisdictionId: null` makes the registration national.",
-        "operationId": "TaxRegistrationsGatewayController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Tax registration ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTaxRegistrationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Registration updated."
-          },
-          "400": {
-            "description": "A GSTIN without a state, or a jurisdiction outside the registration country."
-          },
-          "409": {
-            "description": "The entity is already registered there, or the number is already registered."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a tax registration",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      },
-      "get": {
-        "operationId": "TaxRegistrationsGatewayController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Tax registration ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxRegistrationResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Tax registration not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a tax registration",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      },
-      "delete": {
-        "operationId": "TaxRegistrationsGatewayController_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Tax registration ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Registration removed."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove a tax registration",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      }
-    },
-    "/commerce-api/le/tax-registrations/table": {
-      "get": {
-        "description": "Every tax registration held by legal entities in reach, with the country and, unless it is national, the jurisdiction each is issued in.",
-        "operationId": "TaxRegistrationsGatewayController_findForTable",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxRegistrationTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Tax registrations table",
-        "tags": [
-          "Commerce - Tax Registrations"
-        ]
-      }
-    },
     "/commerce-api/org/uom": {
       "post": {
         "operationId": "UomGatewayController_create",
@@ -65864,6 +67177,66 @@
           }
         }
       },
+      "EnsuredLegalEntityPartyDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Retail"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The legal entity's party in commerce"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "UPDATED",
+              "UNCHANGED"
+            ],
+            "example": "UNCHANGED"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "name",
+          "partyId",
+          "outcome"
+        ]
+      },
+      "EnsureLegalEntityPartiesResponseDto": {
+        "type": "object",
+        "properties": {
+          "legalEntities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnsuredLegalEntityPartyDto"
+            }
+          },
+          "created": {
+            "type": "number",
+            "description": "Parties created by this run"
+          },
+          "updated": {
+            "type": "number",
+            "description": "Parties whose name or country was brought in line"
+          },
+          "unchanged": {
+            "type": "number",
+            "description": "Parties already in line"
+          }
+        },
+        "required": [
+          "legalEntities",
+          "created",
+          "updated",
+          "unchanged"
+        ]
+      },
       "CreateSiteInternalDto": {
         "type": "object",
         "properties": {
@@ -66228,7 +67601,7 @@
         "properties": {
           "legalEntityId": {
             "type": "string",
-            "description": "Cloud names the entity; VAP takes it from the workspace header"
+            "description": "The legal entity whose party holds the registration"
           },
           "countryCode": {
             "type": "string",
@@ -66259,6 +67632,7 @@
           }
         },
         "required": [
+          "legalEntityId",
           "countryCode",
           "registrationNumber",
           "registrationType"
@@ -66393,7 +67767,7 @@
           }
         }
       },
-      "BankAccountDto": {
+      "BankAccountResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -66413,8 +67787,10 @@
             "example": "123456789012"
           },
           "ifscCode": {
-            "type": "string",
-            "example": "HDFC0001234"
+            "type": "object",
+            "description": "IFSC of the branch; empty for an account added on the legal entity profile without one",
+            "example": "HDFC0001234",
+            "nullable": true
           },
           "bankName": {
             "type": "string",
@@ -66439,7 +67815,6 @@
           "legalEntityId",
           "accountHolderName",
           "accountNumber",
-          "ifscCode",
           "bankName",
           "createdAt",
           "updatedAt"
@@ -66451,7 +67826,7 @@
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BankAccountDto"
+              "$ref": "#/components/schemas/BankAccountResponseDto"
             }
           },
           "count": {
@@ -66565,7 +67940,7 @@
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BankAccountDto"
+              "$ref": "#/components/schemas/BankAccountResponseDto"
             }
           },
           "count": {
@@ -66617,6 +67992,98 @@
           "accountNumber",
           "ifscCode",
           "bankName"
+        ]
+      },
+      "MovedBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "bankAccountId": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "EXISTING"
+            ],
+            "example": "CREATED"
+          },
+          "numberMatches": {
+            "type": "boolean",
+            "description": "Commerce's account number equals core's, ignoring spaces and case"
+          },
+          "ifscMatches": {
+            "type": "boolean",
+            "description": "Commerce's bank code equals core's IFSC, ignoring spaces and case"
+          },
+          "payoutAccounts": {
+            "type": "number",
+            "description": "Payout accounts paying into the bank account"
+          },
+          "payoutChannels": {
+            "type": "number",
+            "description": "Payout channels paying into the bank account"
+          },
+          "payoutsResolve": {
+            "type": "boolean",
+            "description": "Every payout reference resolves in commerce to an active account of its legal entity"
+          },
+          "holdsPlaced": {
+            "type": "number",
+            "description": "Payout holds placed on the account in commerce"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Number, IFSC and payout references all check out"
+          }
+        },
+        "required": [
+          "bankAccountId",
+          "legalEntityId",
+          "outcome",
+          "numberMatches",
+          "ifscMatches",
+          "payoutAccounts",
+          "payoutChannels",
+          "payoutsResolve",
+          "holdsPlaced",
+          "verified"
+        ]
+      },
+      "MoveBankAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "bankAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovedBankAccountDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number",
+            "description": "Accounts copied into commerce by this run"
+          },
+          "existing": {
+            "type": "number",
+            "description": "Accounts already in commerce"
+          },
+          "verified": {
+            "type": "number",
+            "description": "Accounts that checked out"
+          }
+        },
+        "required": [
+          "bankAccounts",
+          "total",
+          "created",
+          "existing",
+          "verified"
         ]
       },
       "PaymentGatewayConfigDto": {
@@ -69967,6 +71434,1752 @@
           "bomLineCount"
         ]
       },
+      "PartyFunctionAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "function": {
+            "type": "string",
+            "description": "Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address",
+            "enum": [
+              "REGISTERED",
+              "BILLING",
+              "SHIPPING",
+              "ACCOUNTS",
+              "LOGISTICS",
+              "ESCALATION"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this record is the primary target for the function"
+          }
+        },
+        "required": [
+          "function"
+        ]
+      },
+      "AddCompanyContactDto": {
+        "type": "object",
+        "properties": {
+          "childPartyId": {
+            "type": "string",
+            "description": "The person (PERSON party) to link to the company"
+          },
+          "jobTitle": {
+            "type": "object",
+            "description": "Job title of the person at the company"
+          },
+          "functions": {
+            "description": "Contact functions assigned to this person",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "childPartyId"
+        ]
+      },
+      "CreateCompanyRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the registration is issued in",
+            "example": "IN"
+          },
+          "jurisdictionId": {
+            "type": "object",
+            "description": "Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration",
+            "nullable": true
+          },
+          "registrationNumber": {
+            "type": "string",
+            "description": "Registration number",
+            "example": "22AAAAA0000A1Z5"
+          },
+          "registrationType": {
+            "type": "string",
+            "description": "Registration type",
+            "enum": [
+              "GSTIN",
+              "VAT",
+              "TIN",
+              "OTHER"
+            ]
+          },
+          "scheme": {
+            "type": "string",
+            "description": "How the party is registered — regular, composition scheme or SEZ unit",
+            "enum": [
+              "REGULAR",
+              "COMPOSITION",
+              "SEZ"
+            ],
+            "default": "REGULAR"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary registration"
+          }
+        },
+        "required": [
+          "countryCode",
+          "registrationNumber",
+          "registrationType"
+        ]
+      },
+      "AddCompanyIdentifierDto": {
+        "type": "object",
+        "properties": {
+          "idType": {
+            "type": "string",
+            "description": "Identifier type",
+            "enum": [
+              "PAN",
+              "AADHAAR",
+              "PASSPORT",
+              "DRIVING_LICENSE",
+              "VOTER_ID",
+              "CIVIL_ID",
+              "NATIONAL_ID",
+              "DUNS",
+              "LEI",
+              "CIN",
+              "TIN",
+              "EIN",
+              "UTR",
+              "ABN"
+            ]
+          },
+          "idValue": {
+            "type": "string",
+            "description": "Identifier value",
+            "example": "AAAAA0000A"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary identifier"
+          }
+        },
+        "required": [
+          "idType",
+          "idValue"
+        ]
+      },
+      "AddCompanyAddressDto": {
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string",
+            "description": "Address line 1",
+            "example": "221B Baker Street"
+          },
+          "line2": {
+            "type": "string",
+            "description": "Address line 2"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region, state, or province"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal or ZIP code"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code",
+            "example": "IN"
+          },
+          "functions": {
+            "description": "Address functions assigned to this address",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
+            }
+          }
+        },
+        "required": [
+          "line1",
+          "countryCode"
+        ]
+      },
+      "CreateCompanyLicenseDto": {
+        "type": "object",
+        "properties": {
+          "licenseType": {
+            "type": "string",
+            "description": "License type",
+            "enum": [
+              "DRUG",
+              "EXCISE",
+              "FSSAI",
+              "OTHER"
+            ]
+          },
+          "licenseNumber": {
+            "type": "string",
+            "description": "License number",
+            "example": "DL-20B-123456"
+          },
+          "region": {
+            "type": "object",
+            "description": "Region or state the license covers",
+            "nullable": true
+          },
+          "validTo": {
+            "type": "object",
+            "description": "License expiry date (ISO date)",
+            "nullable": true
+          },
+          "notes": {
+            "type": "object",
+            "description": "Additional notes",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the license is active",
+            "default": true
+          }
+        },
+        "required": [
+          "licenseType",
+          "licenseNumber"
+        ]
+      },
+      "CreateCompanyBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "accountName": {
+            "type": "string",
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR"
+          },
+          "accountNumber": {
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — from the bank country, required in IBAN countries",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
+            "example": "HDFC0001234",
+            "nullable": true
+          },
+          "swiftCode": {
+            "type": "object",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
+            "example": "HDFCINBBXXX",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "description": "Bank name",
+            "example": "HDFC Bank"
+          },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary account for the party"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the account is active",
+            "default": true
+          }
+        },
+        "required": [
+          "accountName",
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
+        ]
+      },
+      "PartyCommunicationAppDto": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "Messaging app reachable on this number",
+            "enum": [
+              "WHATSAPP",
+              "TELEGRAM",
+              "SIGNAL",
+              "IMO",
+              "VIBER",
+              "WECHAT"
+            ]
+          },
+          "handle": {
+            "type": "object",
+            "description": "App handle if it differs from the number (e.g. Telegram @username)",
+            "nullable": true
+          }
+        },
+        "required": [
+          "app"
+        ]
+      },
+      "CreateCompanyCommunicationDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Communication channel",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "WEB_APP"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "The email address or phone number",
+            "example": "priya@acme.in"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary value for its channel"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the communication is active",
+            "default": true
+          },
+          "apps": {
+            "description": "Messaging apps reachable on this number (phone only)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyCommunicationAppDto"
+            }
+          }
+        },
+        "required": [
+          "channel",
+          "value"
+        ]
+      },
+      "CreateCompanySocialProfileDto": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "Social platform",
+            "enum": [
+              "INSTAGRAM",
+              "FACEBOOK",
+              "LINKEDIN",
+              "X",
+              "YOUTUBE",
+              "TIKTOK",
+              "WEBSITE"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Profile URL or handle",
+            "example": "https://instagram.com/acmefoods"
+          }
+        },
+        "required": [
+          "platform",
+          "url"
+        ]
+      },
+      "CompanyAddressInputDto": {
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string",
+            "description": "Address line 1",
+            "example": "12 MG Road"
+          },
+          "line2": {
+            "type": "string",
+            "description": "Address line 2"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "region": {
+            "type": "string",
+            "description": "State / region"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal / ZIP code"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Country (ISO-2)",
+            "example": "IN"
+          }
+        },
+        "required": [
+          "line1",
+          "countryCode"
+        ]
+      },
+      "UpdateCompanyDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "description": "Human-readable display name"
+          },
+          "legalName": {
+            "type": "object",
+            "description": "Registered legal name"
+          },
+          "email": {
+            "type": "object",
+            "description": "Primary email address"
+          },
+          "phone": {
+            "type": "object",
+            "description": "Primary phone number"
+          },
+          "address": {
+            "description": "Primary (registered) address",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyAddressInputDto"
+              }
+            ]
+          },
+          "website": {
+            "type": "object",
+            "description": "Company website URL"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
+            "example": "IN"
+          }
+        }
+      },
+      "UpdateCompanyContactDto": {
+        "type": "object",
+        "properties": {
+          "jobTitle": {
+            "type": "object",
+            "description": "Job title of the person at the company"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the relationship is active"
+          },
+          "functions": {
+            "description": "Contact functions assigned to this person",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
+            }
+          }
+        }
+      },
+      "UpdateCompanyRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the registration is issued in",
+            "example": "IN"
+          },
+          "jurisdictionId": {
+            "type": "object",
+            "description": "Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)",
+            "nullable": true
+          },
+          "registrationNumber": {
+            "type": "string",
+            "description": "Registration number"
+          },
+          "registrationType": {
+            "type": "string",
+            "description": "Registration type",
+            "enum": [
+              "GSTIN",
+              "VAT",
+              "TIN",
+              "OTHER"
+            ]
+          },
+          "scheme": {
+            "type": "string",
+            "description": "How the party is registered — regular, composition scheme or SEZ unit",
+            "enum": [
+              "REGULAR",
+              "COMPOSITION",
+              "SEZ"
+            ],
+            "default": "REGULAR"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary registration"
+          }
+        }
+      },
+      "UpdateCompanyAddressDto": {
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string",
+            "description": "Address line 1",
+            "example": "221B Baker Street"
+          },
+          "line2": {
+            "type": "string",
+            "description": "Address line 2"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region, state, or province"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "Postal or ZIP code"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code",
+            "example": "IN"
+          },
+          "functions": {
+            "description": "Address functions assigned to this address",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
+            }
+          }
+        }
+      },
+      "UpdateCompanyLicenseDto": {
+        "type": "object",
+        "properties": {
+          "licenseType": {
+            "type": "string",
+            "description": "License type",
+            "enum": [
+              "DRUG",
+              "EXCISE",
+              "FSSAI",
+              "OTHER"
+            ]
+          },
+          "licenseNumber": {
+            "type": "string",
+            "description": "License number",
+            "example": "DL-20B-123456"
+          },
+          "region": {
+            "type": "object",
+            "description": "Region or state the license covers",
+            "nullable": true
+          },
+          "validTo": {
+            "type": "object",
+            "description": "License expiry date (ISO date)",
+            "nullable": true
+          },
+          "notes": {
+            "type": "object",
+            "description": "Additional notes",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the license is active"
+          }
+        }
+      },
+      "UpdateCompanyBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "accountName": {
+            "type": "string",
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR"
+          },
+          "accountNumber": {
+            "type": "string",
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN — from the bank country, required in IBAN countries",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
+            "example": "HDFC0001234",
+            "nullable": true
+          },
+          "swiftCode": {
+            "type": "object",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
+            "example": "HDFCINBBXXX",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "description": "Bank name",
+            "example": "HDFC Bank"
+          },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary account for the party"
+          }
+        },
+        "required": [
+          "accountName",
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
+        ]
+      },
+      "UpdateCompanyCommunicationDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The email address or phone number",
+            "example": "priya@acme.in"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary value for its channel"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the communication is active"
+          },
+          "apps": {
+            "description": "Full set of messaging apps reachable on this number (phone only)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyCommunicationAppDto"
+            }
+          }
+        }
+      },
+      "UpdateCompanySocialProfileDto": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "Social platform",
+            "enum": [
+              "INSTAGRAM",
+              "FACEBOOK",
+              "LINKEDIN",
+              "X",
+              "YOUTUBE",
+              "TIKTOK",
+              "WEBSITE"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Profile URL or handle",
+            "example": "https://instagram.com/acmefoods"
+          }
+        }
+      },
+      "SetBankAccountActiveDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Active accounts can be picked as a pay-to account; the primary must stay active"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "SetRegistrationActiveDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Active registrations can be picked for a supplier site enrollment; the primary must stay active"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "CompanyPrimaryAddressDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Address ID"
+          },
+          "line1": {
+            "type": "string",
+            "description": "Address line 1"
+          },
+          "line2": {
+            "type": "object",
+            "description": "Address line 2",
+            "nullable": true
+          },
+          "city": {
+            "type": "object",
+            "description": "City",
+            "nullable": true
+          },
+          "region": {
+            "type": "object",
+            "description": "State / region",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "object",
+            "description": "Postal / ZIP code",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Country (ISO-2)"
+          }
+        },
+        "required": [
+          "id",
+          "line1",
+          "countryCode"
+        ]
+      },
+      "LegalEntityProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Company (party) ID"
+          },
+          "partyType": {
+            "type": "string",
+            "description": "Party type",
+            "enum": [
+              "PERSON",
+              "COMPANY"
+            ],
+            "example": "COMPANY"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Human-readable display name"
+          },
+          "legalName": {
+            "type": "object",
+            "description": "Registered legal name",
+            "nullable": true
+          },
+          "email": {
+            "type": "object",
+            "description": "Primary email address",
+            "nullable": true
+          },
+          "phone": {
+            "type": "object",
+            "description": "Primary phone number",
+            "nullable": true
+          },
+          "primaryAddress": {
+            "description": "Primary address",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyPrimaryAddressDto"
+              }
+            ]
+          },
+          "website": {
+            "type": "object",
+            "description": "Company website URL",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country the company is based in"
+          },
+          "isLegalEntity": {
+            "type": "boolean",
+            "description": "Whether this is one of the organization's own legal entities"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Whether hard-delete is allowed (false when a supplier references it or it is a legal entity's own)"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "The legal entity this profile is"
+          },
+          "name": {
+            "type": "string",
+            "description": "The legal entity's name, kept in the organization structure",
+            "example": "Acme Retail"
+          },
+          "code": {
+            "type": "string",
+            "description": "The legal entity's code",
+            "example": "acme-retail"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "The legal entity's base currency",
+            "example": "INR"
+          }
+        },
+        "required": [
+          "id",
+          "partyType",
+          "displayName",
+          "countryCode",
+          "isLegalEntity",
+          "canDelete",
+          "createdAt",
+          "updatedAt",
+          "legalEntityId",
+          "name",
+          "code",
+          "currencyCode"
+        ]
+      },
+      "PartyFunctionResponseDto": {
+        "type": "object",
+        "properties": {
+          "function": {
+            "type": "string",
+            "description": "Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address",
+            "enum": [
+              "REGISTERED",
+              "BILLING",
+              "SHIPPING",
+              "ACCOUNTS",
+              "LOGISTICS",
+              "ESCALATION"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this record is the primary target for the function"
+          }
+        },
+        "required": [
+          "function",
+          "isPrimary"
+        ]
+      },
+      "CompanyContactResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Party relationship ID"
+          },
+          "parentPartyId": {
+            "type": "string",
+            "description": "The company (parent COMPANY party) ID"
+          },
+          "childPartyId": {
+            "type": "string",
+            "description": "The linked person (child PERSON party) ID"
+          },
+          "childName": {
+            "type": "object",
+            "description": "Display name of the linked person",
+            "nullable": true
+          },
+          "childEmail": {
+            "type": "object",
+            "description": "Primary email of the linked person",
+            "nullable": true
+          },
+          "childPhone": {
+            "type": "object",
+            "description": "Primary phone of the linked person",
+            "nullable": true
+          },
+          "jobTitle": {
+            "type": "object",
+            "description": "Job title of the person at the company",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the relationship is active"
+          },
+          "functions": {
+            "description": "Contact functions assigned to this person",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionResponseDto"
+            }
+          },
+          "orderingPurchasingOrgCount": {
+            "type": "number",
+            "description": "How many purchasing organizations' supplier terms pick this person as their order contact"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "parentPartyId",
+          "childPartyId",
+          "isActive",
+          "functions",
+          "orderingPurchasingOrgCount",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CompanyContactTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyContactResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "CompanyRegistrationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Tax registration ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The company (party) ID"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Uppercase ISO 3166-1 alpha-2 country",
+            "example": "IN"
+          },
+          "jurisdictionId": {
+            "type": "object",
+            "description": "Tax jurisdiction ID; null for a national registration",
+            "nullable": true
+          },
+          "jurisdictionName": {
+            "type": "object",
+            "description": "Tax jurisdiction name",
+            "nullable": true
+          },
+          "registrationNumber": {
+            "type": "string",
+            "description": "Registration number",
+            "example": "22AAAAA0000A1Z5"
+          },
+          "registrationType": {
+            "type": "string",
+            "description": "Registration type",
+            "enum": [
+              "GSTIN",
+              "VAT",
+              "TIN",
+              "OTHER"
+            ]
+          },
+          "scheme": {
+            "type": "string",
+            "description": "Registration scheme",
+            "enum": [
+              "REGULAR",
+              "COMPOSITION",
+              "SEZ"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary registration"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the registration is active"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "countryCode",
+          "registrationNumber",
+          "registrationType",
+          "scheme",
+          "isPrimary",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CompanyRegistrationTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyRegistrationResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartyIdentifierResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID the identifier belongs to"
+          },
+          "idType": {
+            "type": "string",
+            "description": "Identifier type",
+            "enum": [
+              "PAN",
+              "AADHAAR",
+              "PASSPORT",
+              "DRIVING_LICENSE",
+              "VOTER_ID",
+              "CIVIL_ID",
+              "NATIONAL_ID",
+              "DUNS",
+              "LEI",
+              "CIN",
+              "TIN",
+              "EIN",
+              "UTR",
+              "ABN"
+            ]
+          },
+          "idValue": {
+            "type": "string",
+            "description": "Identifier value"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary identifier"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the identifier is active"
+          },
+          "verifiedAt": {
+            "type": "object",
+            "description": "ISO timestamp of verification",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "idType",
+          "idValue",
+          "isPrimary",
+          "isActive",
+          "createdAt"
+        ]
+      },
+      "PartyIdentifierTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyIdentifierResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartyAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Address ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID the address belongs to"
+          },
+          "line1": {
+            "type": "string",
+            "description": "Address line 1"
+          },
+          "line2": {
+            "type": "object",
+            "description": "Address line 2",
+            "nullable": true
+          },
+          "city": {
+            "type": "object",
+            "description": "City",
+            "nullable": true
+          },
+          "region": {
+            "type": "object",
+            "description": "Region, state, or province",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "object",
+            "description": "Postal or ZIP code",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the address is active"
+          },
+          "functions": {
+            "description": "Address functions assigned to this address",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyFunctionResponseDto"
+            }
+          },
+          "orderingPurchasingOrgCount": {
+            "type": "number",
+            "description": "How many purchasing organizations' supplier terms pick this as their order address; always 0 for a person's address"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "line1",
+          "countryCode",
+          "isActive",
+          "functions",
+          "orderingPurchasingOrgCount",
+          "createdAt"
+        ]
+      },
+      "PartyAddressTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyAddressResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartyLicenseResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "License ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID"
+          },
+          "licenseType": {
+            "type": "string",
+            "description": "License type",
+            "enum": [
+              "DRUG",
+              "EXCISE",
+              "FSSAI",
+              "OTHER"
+            ]
+          },
+          "licenseNumber": {
+            "type": "string",
+            "description": "License number",
+            "example": "DL-20B-123456"
+          },
+          "region": {
+            "type": "object",
+            "description": "Region or state the license covers",
+            "nullable": true
+          },
+          "validTo": {
+            "type": "object",
+            "description": "License expiry date (ISO date)",
+            "nullable": true
+          },
+          "notes": {
+            "type": "object",
+            "description": "Additional notes",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the license is active"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "licenseType",
+          "licenseNumber",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PartyLicenseTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyLicenseResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartyBankAccountRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Bank account ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID"
+          },
+          "accountName": {
+            "type": "string",
+            "description": "Account holder name",
+            "example": "Acme Traders"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR"
+          },
+          "accountNumber": {
+            "type": "string",
+            "description": "Bank account number",
+            "example": "50100123456789"
+          },
+          "iban": {
+            "type": "object",
+            "description": "IBAN",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
+            "example": "HDFC0001234",
+            "nullable": true
+          },
+          "swiftCode": {
+            "type": "object",
+            "description": "SWIFT / BIC code",
+            "example": "HDFCINBBXXX",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "description": "Bank name",
+            "example": "HDFC Bank"
+          },
+          "branchName": {
+            "type": "object",
+            "description": "Branch name",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@upi",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary account for the party"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the account is active"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "requiredForPayment": {
+            "type": "array",
+            "description": "Fields that cannot be cleared because a legal entity pays this account by a preferred method that needs them (UPI needs the UPI ID)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "upiId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "accountName",
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName",
+          "isPrimary",
+          "isActive",
+          "createdAt",
+          "updatedAt",
+          "requiredForPayment"
+        ]
+      },
+      "PartyBankAccountTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyBankAccountRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartyCommunicationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Communication ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Communication channel",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "WEB_APP"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "The email address or phone number",
+            "example": "priya@acme.in"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary value for its channel"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the communication is active"
+          },
+          "apps": {
+            "description": "Messaging apps reachable on this number",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyCommunicationAppDto"
+            }
+          },
+          "orderingPurchasingOrgCount": {
+            "type": "number",
+            "description": "How many purchasing organizations' supplier terms pick this as their order email or phone, a company's or a contact person's"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "channel",
+          "value",
+          "isPrimary",
+          "isActive",
+          "apps",
+          "orderingPurchasingOrgCount",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PartyCommunicationTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyCommunicationResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "PartySocialProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Social profile ID"
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party ID"
+          },
+          "platform": {
+            "type": "string",
+            "description": "Social platform",
+            "enum": [
+              "INSTAGRAM",
+              "FACEBOOK",
+              "LINKEDIN",
+              "X",
+              "YOUTUBE",
+              "TIKTOK",
+              "WEBSITE"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Profile URL or handle",
+            "example": "https://instagram.com/acmefoods"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "platform",
+          "url",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PartySocialProfileTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartySocialProfileResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "CompanyCountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "addressCount": {
+            "type": "number",
+            "description": "Addresses recorded for the company",
+            "example": 2
+          },
+          "communicationCount": {
+            "type": "number",
+            "description": "Contactable communications (email, phone and the like) of the company",
+            "example": 3
+          },
+          "socialProfileCount": {
+            "type": "number",
+            "description": "Social and web profiles of the company",
+            "example": 1
+          },
+          "contactCount": {
+            "type": "number",
+            "description": "Contacts linked to the company",
+            "example": 4
+          },
+          "registrationCount": {
+            "type": "number",
+            "description": "Tax registrations of the company, inactive ones included",
+            "example": 2
+          },
+          "licenseCount": {
+            "type": "number",
+            "description": "Regulatory licenses of the company",
+            "example": 1
+          },
+          "bankAccountCount": {
+            "type": "number",
+            "description": "Bank accounts of the company",
+            "example": 1
+          },
+          "identifierCount": {
+            "type": "number",
+            "description": "Identifiers (CIN, LEI, DUNS and the like) of the company",
+            "example": 2
+          }
+        },
+        "required": [
+          "addressCount",
+          "communicationCount",
+          "socialProfileCount",
+          "contactCount",
+          "registrationCount",
+          "licenseCount",
+          "bankAccountCount",
+          "identifierCount"
+        ]
+      },
       "CreateCategoryDto": {
         "type": "object",
         "properties": {
@@ -70527,37 +73740,15 @@
           "state"
         ]
       },
-      "CreateLeSiteItemDto": {
+      "ManualCreateSiteItemDto": {
         "type": "object",
         "properties": {
           "replenishment": {
             "type": "string",
-            "description": "How the site restocks the item: MANUAL (bought when needed, no levels) or REORDER_POINT (bought when stock falls to the reorder point, up to the maximum)",
+            "description": "Bought when needed, with no stock levels",
             "enum": [
-              "MANUAL",
-              "REORDER_POINT"
+              "MANUAL"
             ]
-          },
-          "safetyStock": {
-            "type": "number",
-            "description": "With REORDER_POINT, stock kept back for demand spikes, in the item's primary unit; at most the reorder point",
-            "example": 10,
-            "minimum": 0,
-            "nullable": true
-          },
-          "reorderPoint": {
-            "type": "number",
-            "description": "With REORDER_POINT, the on-hand quantity at or below which the site reorders; above 0",
-            "example": 20,
-            "minimum": 0,
-            "nullable": true
-          },
-          "maxStock": {
-            "type": "number",
-            "description": "With REORDER_POINT, the most the site should hold; at least the reorder point",
-            "example": 100,
-            "minimum": 0,
-            "nullable": true
           },
           "purchasingGroupId": {
             "type": "string",
@@ -70567,6 +73758,47 @@
         },
         "required": [
           "replenishment"
+        ]
+      },
+      "ReorderPointCreateSiteItemDto": {
+        "type": "object",
+        "properties": {
+          "replenishment": {
+            "type": "string",
+            "description": "Bought when stock falls to the reorder point, up to the maximum",
+            "enum": [
+              "REORDER_POINT"
+            ]
+          },
+          "safetyStock": {
+            "type": "number",
+            "description": "Stock kept back for demand spikes, in the item's primary unit; from 0 up to the reorder point",
+            "example": 10,
+            "minimum": 0
+          },
+          "reorderPoint": {
+            "type": "number",
+            "description": "The on-hand quantity at or below which the site reorders, in the item's primary unit; above 0",
+            "example": 20,
+            "minimum": 0
+          },
+          "maxStock": {
+            "type": "number",
+            "description": "The most the site should hold, in the item's primary unit; above the reorder point",
+            "example": 100,
+            "minimum": 0
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "replenishment",
+          "safetyStock",
+          "reorderPoint",
+          "maxStock"
         ]
       },
       "InventoryItemSiteResponseDto": {
@@ -70750,41 +73982,55 @@
           "preferredSiteCount"
         ]
       },
-      "ReplenishmentDto": {
+      "ManualReplenishmentDto": {
         "type": "object",
         "properties": {
           "replenishment": {
             "type": "string",
-            "description": "How the site restocks the item: MANUAL (bought when needed, no levels) or REORDER_POINT (bought when stock falls to the reorder point, up to the maximum)",
+            "description": "Bought when needed, with no stock levels",
             "enum": [
-              "MANUAL",
+              "MANUAL"
+            ]
+          }
+        },
+        "required": [
+          "replenishment"
+        ]
+      },
+      "ReorderPointReplenishmentDto": {
+        "type": "object",
+        "properties": {
+          "replenishment": {
+            "type": "string",
+            "description": "Bought when stock falls to the reorder point, up to the maximum",
+            "enum": [
               "REORDER_POINT"
             ]
           },
           "safetyStock": {
             "type": "number",
-            "description": "With REORDER_POINT, stock kept back for demand spikes, in the item's primary unit; at most the reorder point",
+            "description": "Stock kept back for demand spikes, in the item's primary unit; from 0 up to the reorder point",
             "example": 10,
-            "minimum": 0,
-            "nullable": true
+            "minimum": 0
           },
           "reorderPoint": {
             "type": "number",
-            "description": "With REORDER_POINT, the on-hand quantity at or below which the site reorders; above 0",
+            "description": "The on-hand quantity at or below which the site reorders, in the item's primary unit; above 0",
             "example": 20,
-            "minimum": 0,
-            "nullable": true
+            "minimum": 0
           },
           "maxStock": {
             "type": "number",
-            "description": "With REORDER_POINT, the most the site should hold; at least the reorder point",
+            "description": "The most the site should hold, in the item's primary unit; above the reorder point",
             "example": 100,
-            "minimum": 0,
-            "nullable": true
+            "minimum": 0
           }
         },
         "required": [
-          "replenishment"
+          "replenishment",
+          "safetyStock",
+          "reorderPoint",
+          "maxStock"
         ]
       },
       "BlockSiteItemDto": {
@@ -73184,67 +76430,103 @@
           "lineCount"
         ]
       },
-      "CreateSiteItemDto": {
+      "ManualBulkSiteItemDto": {
         "type": "object",
         "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The inventory item to add",
+            "format": "uuid"
+          },
           "replenishment": {
             "type": "string",
-            "description": "How the site restocks the item: MANUAL (bought when needed, no levels) or REORDER_POINT (bought when stock falls to the reorder point, up to the maximum)",
+            "description": "Bought when needed, with no stock levels",
             "enum": [
-              "MANUAL",
+              "MANUAL"
+            ]
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "replenishment"
+        ]
+      },
+      "ReorderPointBulkSiteItemDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The inventory item to add",
+            "format": "uuid"
+          },
+          "replenishment": {
+            "type": "string",
+            "description": "Bought when stock falls to the reorder point, up to the maximum",
+            "enum": [
               "REORDER_POINT"
             ]
           },
           "safetyStock": {
             "type": "number",
-            "description": "With REORDER_POINT, stock kept back for demand spikes, in the item's primary unit; at most the reorder point",
+            "description": "Stock kept back for demand spikes, in the item's primary unit; from 0 up to the reorder point",
             "example": 10,
-            "minimum": 0,
-            "nullable": true
+            "minimum": 0
           },
           "reorderPoint": {
             "type": "number",
-            "description": "With REORDER_POINT, the on-hand quantity at or below which the site reorders; above 0",
+            "description": "The on-hand quantity at or below which the site reorders, in the item's primary unit; above 0",
             "example": 20,
-            "minimum": 0,
-            "nullable": true
+            "minimum": 0
           },
           "maxStock": {
             "type": "number",
-            "description": "With REORDER_POINT, the most the site should hold; at least the reorder point",
+            "description": "The most the site should hold, in the item's primary unit; above the reorder point",
             "example": 100,
-            "minimum": 0,
-            "nullable": true
-          },
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
-            "format": "uuid"
+            "minimum": 0
           }
         },
         "required": [
-          "replenishment"
+          "inventoryItemId",
+          "replenishment",
+          "safetyStock",
+          "reorderPoint",
+          "maxStock"
         ]
       },
       "BulkCreateSiteItemsDto": {
         "type": "object",
         "properties": {
-          "inventoryItemIds": {
-            "description": "Inventory item IDs the action applies to",
-            "maxItems": 500,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "purchasingGroupId": {
             "type": "string",
             "description": "The active purchasing group that buys the items at the site; the organization's default when omitted",
             "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "description": "Each item to add with how the site restocks it, each item once",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ManualBulkSiteItemDto"
+                },
+                {
+                  "$ref": "#/components/schemas/ReorderPointBulkSiteItemDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "replenishment",
+                "mapping": {
+                  "MANUAL": "#/components/schemas/ManualBulkSiteItemDto",
+                  "REORDER_POINT": "#/components/schemas/ReorderPointBulkSiteItemDto"
+                }
+              }
+            }
           }
         },
         "required": [
-          "inventoryItemIds"
+          "items"
         ]
       },
       "CreateInventoryItemLocationDto": {
@@ -73449,6 +76731,78 @@
         },
         "required": [
           "purchasingOrganizationId"
+        ]
+      },
+      "SiteItemCandidateRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Inventory item ID",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "RAW_MATERIAL",
+              "SEMI_FINISHED",
+              "FINISHED_GOOD",
+              "PACKAGING",
+              "CONSUMABLE"
+            ]
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "The item's primary unit, which stock levels are entered in"
+          },
+          "uomAllowDecimal": {
+            "type": "boolean",
+            "description": "Whether the item's primary unit can be counted in fractions"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "type",
+          "categoryName",
+          "uomSymbol",
+          "uomAllowDecimal"
+        ]
+      },
+      "SiteItemCandidateTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteItemCandidateRowDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "SupplierItemPurchasingDataRowResponseDto": {
@@ -83618,30 +86972,6 @@
           "idValue"
         ]
       },
-      "PartyFunctionAssignmentDto": {
-        "type": "object",
-        "properties": {
-          "function": {
-            "type": "string",
-            "description": "Party function: ACCOUNTS, LOGISTICS or ESCALATION for a contact; REGISTERED, BILLING or SHIPPING for an address",
-            "enum": [
-              "REGISTERED",
-              "BILLING",
-              "SHIPPING",
-              "ACCOUNTS",
-              "LOGISTICS",
-              "ESCALATION"
-            ]
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this record is the primary target for the function"
-          }
-        },
-        "required": [
-          "function"
-        ]
-      },
       "AddPersonAddressDto": {
         "type": "object",
         "properties": {
@@ -83856,31 +87186,6 @@
           "currencyCode",
           "accountNumber",
           "bankName"
-        ]
-      },
-      "PartyCommunicationAppDto": {
-        "type": "object",
-        "properties": {
-          "app": {
-            "type": "string",
-            "description": "Messaging app reachable on this number",
-            "enum": [
-              "WHATSAPP",
-              "TELEGRAM",
-              "SIGNAL",
-              "IMO",
-              "VIBER",
-              "WECHAT"
-            ]
-          },
-          "handle": {
-            "type": "object",
-            "description": "App handle if it differs from the number (e.g. Telegram @username)",
-            "nullable": true
-          }
-        },
-        "required": [
-          "app"
         ]
       },
       "CreatePersonCommunicationDto": {
@@ -84214,30 +87519,6 @@
           }
         }
       },
-      "SetBankAccountActiveDto": {
-        "type": "object",
-        "properties": {
-          "isActive": {
-            "type": "boolean",
-            "description": "Active accounts can be picked as a pay-to account; the primary must stay active"
-          }
-        },
-        "required": [
-          "isActive"
-        ]
-      },
-      "SetRegistrationActiveDto": {
-        "type": "object",
-        "properties": {
-          "isActive": {
-            "type": "boolean",
-            "description": "Active registrations can be picked for a supplier site enrollment; the primary must stay active"
-          }
-        },
-        "required": [
-          "isActive"
-        ]
-      },
       "PersonCountsResponseDto": {
         "type": "object",
         "properties": {
@@ -84350,41 +87631,6 @@
           "value"
         ]
       },
-      "CompanyAddressInputDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "12 MG Road"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "State / region"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal / ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "Country (ISO-2)",
-            "example": "IN"
-          }
-        },
-        "required": [
-          "line1",
-          "countryCode"
-        ]
-      },
       "CreateCompanyDto": {
         "type": "object",
         "properties": {
@@ -84427,696 +87673,6 @@
         "required": [
           "displayName",
           "countryCode"
-        ]
-      },
-      "AddCompanyContactDto": {
-        "type": "object",
-        "properties": {
-          "childPartyId": {
-            "type": "string",
-            "description": "The person (PERSON party) to link to the company"
-          },
-          "jobTitle": {
-            "type": "object",
-            "description": "Job title of the person at the company"
-          },
-          "functions": {
-            "description": "Contact functions assigned to this person",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        },
-        "required": [
-          "childPartyId"
-        ]
-      },
-      "CreateCompanyRegistrationDto": {
-        "type": "object",
-        "properties": {
-          "countryCode": {
-            "type": "string",
-            "description": "Uppercase ISO 3166-1 alpha-2 country the registration is issued in",
-            "example": "IN"
-          },
-          "jurisdictionId": {
-            "type": "object",
-            "description": "Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration",
-            "nullable": true
-          },
-          "registrationNumber": {
-            "type": "string",
-            "description": "Registration number",
-            "example": "22AAAAA0000A1Z5"
-          },
-          "registrationType": {
-            "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
-          },
-          "scheme": {
-            "type": "string",
-            "description": "How the party is registered — regular, composition scheme or SEZ unit",
-            "enum": [
-              "REGULAR",
-              "COMPOSITION",
-              "SEZ"
-            ],
-            "default": "REGULAR"
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary registration"
-          }
-        },
-        "required": [
-          "countryCode",
-          "registrationNumber",
-          "registrationType"
-        ]
-      },
-      "AddCompanyIdentifierDto": {
-        "type": "object",
-        "properties": {
-          "idType": {
-            "type": "string",
-            "description": "Identifier type",
-            "enum": [
-              "PAN",
-              "AADHAAR",
-              "PASSPORT",
-              "DRIVING_LICENSE",
-              "VOTER_ID",
-              "CIVIL_ID",
-              "NATIONAL_ID",
-              "DUNS",
-              "LEI",
-              "CIN",
-              "TIN",
-              "EIN",
-              "UTR",
-              "ABN"
-            ]
-          },
-          "idValue": {
-            "type": "string",
-            "description": "Identifier value",
-            "example": "AAAAA0000A"
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary identifier"
-          }
-        },
-        "required": [
-          "idType",
-          "idValue"
-        ]
-      },
-      "AddCompanyAddressDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
-          },
-          "functions": {
-            "description": "Address functions assigned to this address",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        },
-        "required": [
-          "line1",
-          "countryCode"
-        ]
-      },
-      "CreateCompanyLicenseDto": {
-        "type": "object",
-        "properties": {
-          "licenseType": {
-            "type": "string",
-            "description": "License type",
-            "enum": [
-              "DRUG",
-              "EXCISE",
-              "FSSAI",
-              "OTHER"
-            ]
-          },
-          "licenseNumber": {
-            "type": "string",
-            "description": "License number",
-            "example": "DL-20B-123456"
-          },
-          "region": {
-            "type": "object",
-            "description": "Region or state the license covers",
-            "nullable": true
-          },
-          "validTo": {
-            "type": "object",
-            "description": "License expiry date (ISO date)",
-            "nullable": true
-          },
-          "notes": {
-            "type": "object",
-            "description": "Additional notes",
-            "nullable": true
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the license is active",
-            "default": true
-          }
-        },
-        "required": [
-          "licenseType",
-          "licenseNumber"
-        ]
-      },
-      "CreateCompanyBankAccountDto": {
-        "type": "object",
-        "properties": {
-          "accountName": {
-            "type": "string",
-            "description": "Account holder name, as the bank holds it",
-            "example": "Acme Foods Pvt Ltd"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country of the bank",
-            "example": "IN"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "ISO 4217 currency the account holds",
-            "example": "INR"
-          },
-          "accountNumber": {
-            "type": "string",
-            "description": "Bank account number, in the bank country's format",
-            "example": "50100123456789"
-          },
-          "iban": {
-            "type": "object",
-            "description": "IBAN — from the bank country, required in IBAN countries",
-            "example": "GB82WEST12345698765432",
-            "nullable": true
-          },
-          "bankCode": {
-            "type": "object",
-            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
-            "example": "HDFC0001234",
-            "nullable": true
-          },
-          "swiftCode": {
-            "type": "object",
-            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
-            "example": "HDFCINBBXXX",
-            "nullable": true
-          },
-          "bankName": {
-            "type": "string",
-            "description": "Bank name",
-            "example": "HDFC Bank"
-          },
-          "branchName": {
-            "type": "object",
-            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
-            "example": "Banjara Hills",
-            "nullable": true
-          },
-          "upiId": {
-            "type": "object",
-            "description": "UPI ID",
-            "example": "acme@hdfcbank",
-            "nullable": true
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary account for the party"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the account is active",
-            "default": true
-          }
-        },
-        "required": [
-          "accountName",
-          "countryCode",
-          "currencyCode",
-          "accountNumber",
-          "bankName"
-        ]
-      },
-      "CreateCompanyCommunicationDto": {
-        "type": "object",
-        "properties": {
-          "channel": {
-            "type": "string",
-            "description": "Communication channel",
-            "enum": [
-              "EMAIL",
-              "PHONE",
-              "WEB_APP"
-            ]
-          },
-          "value": {
-            "type": "string",
-            "description": "The email address or phone number",
-            "example": "priya@acme.in"
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary value for its channel"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the communication is active",
-            "default": true
-          },
-          "apps": {
-            "description": "Messaging apps reachable on this number (phone only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyCommunicationAppDto"
-            }
-          }
-        },
-        "required": [
-          "channel",
-          "value"
-        ]
-      },
-      "CreateCompanySocialProfileDto": {
-        "type": "object",
-        "properties": {
-          "platform": {
-            "type": "string",
-            "description": "Social platform",
-            "enum": [
-              "INSTAGRAM",
-              "FACEBOOK",
-              "LINKEDIN",
-              "X",
-              "YOUTUBE",
-              "TIKTOK",
-              "WEBSITE"
-            ]
-          },
-          "url": {
-            "type": "string",
-            "description": "Profile URL or handle",
-            "example": "https://instagram.com/acmefoods"
-          }
-        },
-        "required": [
-          "platform",
-          "url"
-        ]
-      },
-      "UpdateCompanyDto": {
-        "type": "object",
-        "properties": {
-          "displayName": {
-            "type": "string",
-            "description": "Human-readable display name"
-          },
-          "legalName": {
-            "type": "object",
-            "description": "Registered legal name"
-          },
-          "email": {
-            "type": "object",
-            "description": "Primary email address"
-          },
-          "phone": {
-            "type": "object",
-            "description": "Primary phone number"
-          },
-          "address": {
-            "description": "Primary (registered) address",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CompanyAddressInputDto"
-              }
-            ]
-          },
-          "website": {
-            "type": "object",
-            "description": "Company website URL"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "Uppercase ISO 3166-1 alpha-2 country the party is based in",
-            "example": "IN"
-          }
-        }
-      },
-      "UpdateCompanyContactDto": {
-        "type": "object",
-        "properties": {
-          "jobTitle": {
-            "type": "object",
-            "description": "Job title of the person at the company"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the relationship is active"
-          },
-          "functions": {
-            "description": "Contact functions assigned to this person",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        }
-      },
-      "UpdateCompanyRegistrationDto": {
-        "type": "object",
-        "properties": {
-          "countryCode": {
-            "type": "string",
-            "description": "Uppercase ISO 3166-1 alpha-2 country the registration is issued in",
-            "example": "IN"
-          },
-          "jurisdictionId": {
-            "type": "object",
-            "description": "Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)",
-            "nullable": true
-          },
-          "registrationNumber": {
-            "type": "string",
-            "description": "Registration number"
-          },
-          "registrationType": {
-            "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
-          },
-          "scheme": {
-            "type": "string",
-            "description": "How the party is registered — regular, composition scheme or SEZ unit",
-            "enum": [
-              "REGULAR",
-              "COMPOSITION",
-              "SEZ"
-            ],
-            "default": "REGULAR"
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary registration"
-          }
-        }
-      },
-      "UpdateCompanyAddressDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
-          },
-          "functions": {
-            "description": "Address functions assigned to this address",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        }
-      },
-      "UpdateCompanyLicenseDto": {
-        "type": "object",
-        "properties": {
-          "licenseType": {
-            "type": "string",
-            "description": "License type",
-            "enum": [
-              "DRUG",
-              "EXCISE",
-              "FSSAI",
-              "OTHER"
-            ]
-          },
-          "licenseNumber": {
-            "type": "string",
-            "description": "License number",
-            "example": "DL-20B-123456"
-          },
-          "region": {
-            "type": "object",
-            "description": "Region or state the license covers",
-            "nullable": true
-          },
-          "validTo": {
-            "type": "object",
-            "description": "License expiry date (ISO date)",
-            "nullable": true
-          },
-          "notes": {
-            "type": "object",
-            "description": "Additional notes",
-            "nullable": true
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the license is active"
-          }
-        }
-      },
-      "UpdateCompanyBankAccountDto": {
-        "type": "object",
-        "properties": {
-          "accountName": {
-            "type": "string",
-            "description": "Account holder name, as the bank holds it",
-            "example": "Acme Foods Pvt Ltd"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country of the bank",
-            "example": "IN"
-          },
-          "currencyCode": {
-            "type": "string",
-            "description": "ISO 4217 currency the account holds",
-            "example": "INR"
-          },
-          "accountNumber": {
-            "type": "string",
-            "description": "Bank account number, in the bank country's format",
-            "example": "50100123456789"
-          },
-          "iban": {
-            "type": "object",
-            "description": "IBAN — from the bank country, required in IBAN countries",
-            "example": "GB82WEST12345698765432",
-            "nullable": true
-          },
-          "bankCode": {
-            "type": "object",
-            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
-            "example": "HDFC0001234",
-            "nullable": true
-          },
-          "swiftCode": {
-            "type": "object",
-            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
-            "example": "HDFCINBBXXX",
-            "nullable": true
-          },
-          "bankName": {
-            "type": "string",
-            "description": "Bank name",
-            "example": "HDFC Bank"
-          },
-          "branchName": {
-            "type": "object",
-            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
-            "example": "Banjara Hills",
-            "nullable": true
-          },
-          "upiId": {
-            "type": "object",
-            "description": "UPI ID",
-            "example": "acme@hdfcbank",
-            "nullable": true
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary account for the party"
-          }
-        },
-        "required": [
-          "accountName",
-          "countryCode",
-          "currencyCode",
-          "accountNumber",
-          "bankName"
-        ]
-      },
-      "UpdateCompanyCommunicationDto": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "description": "The email address or phone number",
-            "example": "priya@acme.in"
-          },
-          "isPrimary": {
-            "type": "boolean",
-            "description": "Whether this is the primary value for its channel"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the communication is active"
-          },
-          "apps": {
-            "description": "Full set of messaging apps reachable on this number (phone only)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyCommunicationAppDto"
-            }
-          }
-        }
-      },
-      "UpdateCompanySocialProfileDto": {
-        "type": "object",
-        "properties": {
-          "platform": {
-            "type": "string",
-            "description": "Social platform",
-            "enum": [
-              "INSTAGRAM",
-              "FACEBOOK",
-              "LINKEDIN",
-              "X",
-              "YOUTUBE",
-              "TIKTOK",
-              "WEBSITE"
-            ]
-          },
-          "url": {
-            "type": "string",
-            "description": "Profile URL or handle",
-            "example": "https://instagram.com/acmefoods"
-          }
-        }
-      },
-      "CompanyCountsResponseDto": {
-        "type": "object",
-        "properties": {
-          "addressCount": {
-            "type": "number",
-            "description": "Addresses recorded for the company",
-            "example": 2
-          },
-          "communicationCount": {
-            "type": "number",
-            "description": "Contactable communications (email, phone and the like) of the company",
-            "example": 3
-          },
-          "socialProfileCount": {
-            "type": "number",
-            "description": "Social and web profiles of the company",
-            "example": 1
-          },
-          "contactCount": {
-            "type": "number",
-            "description": "Contacts linked to the company",
-            "example": 4
-          },
-          "registrationCount": {
-            "type": "number",
-            "description": "Tax registrations of the company, inactive ones included",
-            "example": 2
-          },
-          "licenseCount": {
-            "type": "number",
-            "description": "Regulatory licenses of the company",
-            "example": 1
-          },
-          "bankAccountCount": {
-            "type": "number",
-            "description": "Bank accounts of the company",
-            "example": 1
-          },
-          "identifierCount": {
-            "type": "number",
-            "description": "Identifiers (CIN, LEI, DUNS and the like) of the company",
-            "example": 2
-          }
-        },
-        "required": [
-          "addressCount",
-          "communicationCount",
-          "socialProfileCount",
-          "contactCount",
-          "registrationCount",
-          "licenseCount",
-          "bankAccountCount",
-          "identifierCount"
         ]
       },
       "CreatePaymentTermDto": {
@@ -88614,32 +91170,6 @@
         },
         "required": [
           "isActive"
-        ]
-      },
-      "TaxRegistrationTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxRegistrationResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
         ]
       },
       "CreateUomDto": {

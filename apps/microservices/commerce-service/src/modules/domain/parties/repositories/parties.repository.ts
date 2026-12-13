@@ -79,6 +79,29 @@ export type PersonCounts = PartyCounts & {
   wishlistCount: number;
 };
 
+export const PartyDetailValues = {
+  ADDRESS: 'ADDRESS',
+  COMMUNICATION: 'COMMUNICATION',
+  CONTACT: 'CONTACT',
+  IDENTIFIER: 'IDENTIFIER',
+  LICENSE: 'LICENSE',
+  REGISTRATION: 'REGISTRATION',
+  BANK_ACCOUNT: 'BANK_ACCOUNT',
+  SOCIAL_PROFILE: 'SOCIAL_PROFILE',
+} as const;
+export type PartyDetail = (typeof PartyDetailValues)[keyof typeof PartyDetailValues];
+
+const PARTY_DETAIL_TABLES = {
+  ADDRESS: { table: partyAddresses, partyColumn: partyAddresses.partyId },
+  COMMUNICATION: { table: partyCommunications, partyColumn: partyCommunications.partyId },
+  CONTACT: { table: partyRelationships, partyColumn: partyRelationships.parentPartyId },
+  IDENTIFIER: { table: partyIdentifiers, partyColumn: partyIdentifiers.partyId },
+  LICENSE: { table: partyLicenses, partyColumn: partyLicenses.partyId },
+  REGISTRATION: { table: partyTaxRegistrations, partyColumn: partyTaxRegistrations.partyId },
+  BANK_ACCOUNT: { table: partyBankAccounts, partyColumn: partyBankAccounts.partyId },
+  SOCIAL_PROFILE: { table: partySocialProfiles, partyColumn: partySocialProfiles.partyId },
+} as const satisfies Record<PartyDetail, unknown>;
+
 @Injectable()
 export class PartiesDomainRepository extends PrimaryBaseRepository<typeof parties> {
   constructor(database: PrimaryDatabaseService) {
@@ -147,6 +170,17 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
       .where(eq(suppliers.partyId, partyId))
       .limit(1);
     return !!row;
+  }
+
+  // The party mirroring a legal entity of the organization, if it has one yet
+  async findByLegalEntityId(legalEntityId: string): Promise<Party | undefined> {
+    return this.model.findFirst({ where: { legalEntityId } });
+  }
+
+  // Whether a detail row (address, communication, contact, …) belongs to the party
+  async ownsDetail(partyId: string, detail: PartyDetail, detailId: string): Promise<boolean> {
+    const { table, partyColumn } = PARTY_DETAIL_TABLES[detail];
+    return this.db.$count(table, and(eq(table.id, detailId), eq(partyColumn, partyId))).then((count) => count > 0);
   }
 
   // Whether this party is a contact of any company (child in a party relationship).

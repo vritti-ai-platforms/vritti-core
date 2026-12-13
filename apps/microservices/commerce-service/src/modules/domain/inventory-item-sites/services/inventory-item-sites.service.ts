@@ -21,9 +21,14 @@ import { ItemSiteSourcingRowDto } from '../dto/entity/item-site-sourcing-row.dto
 import type { ItemStockBySiteDto, SiteItemStockDto } from '../dto/entity/item-site-stock.dto';
 import type { BlockSiteItemDto } from '../dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '../dto/request/bulk-block-site-items.dto';
+import type { BulkCreateSiteItemDto } from '../dto/request/bulk-create-site-items.dto';
 import type { BulkSiteItemsDto } from '../dto/request/bulk-site-items.dto';
 import type { CreateSiteItemDto } from '../dto/request/create-site-item.dto';
-import type { ReplenishmentDto } from '../dto/request/replenishment.dto';
+import type {
+  ManualReplenishmentDto,
+  ReorderPointReplenishmentDto,
+  ReplenishmentDto,
+} from '../dto/request/replenishment.dto';
 import type { SetSourcingRulesRequiredDto } from '../dto/request/set-sourcing-rules-required.dto';
 import type { SiteItemRefDto } from '../dto/request/site-item-ref.dto';
 import {
@@ -34,6 +39,12 @@ import {
 } from '../repositories/inventory-item-sites.repository';
 
 type Replenishment = Pick<InventoryItemSite, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
+
+type ReplenishmentLevels =
+  | Pick<ManualReplenishmentDto, 'replenishment'>
+  | Pick<ReorderPointReplenishmentDto, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
+
+type FieldError = { field: string; message: string };
 
 export type AssignedPurchasingGroup = Pick<PurchasingGroup, 'id' | 'name'>;
 
@@ -56,6 +67,12 @@ export class InventoryItemSitesDomainService {
     inventoryItemName: { column: inventoryItems.name, type: 'string' },
     sourcingRulesRequired: { column: inventoryItemSites.sourcingRulesRequired, type: 'boolean' },
     purchasingGroupId: { column: inventoryItemSites.purchasingGroupId, type: 'string' },
+  };
+
+  private static readonly LEVEL_LABELS: Record<string, string> = {
+    safetyStock: 'Safety stock',
+    reorderPoint: 'Reorder point',
+    maxStock: 'Maximum stock',
   };
 
   constructor(private readonly repository: InventoryItemSitesDomainRepository) {}
@@ -81,34 +98,51 @@ export class InventoryItemSitesDomainService {
     return entity;
   }
 
-  // Adds the given items to the site, each replenished manually until its levels are set and bought by the given
-  // purchasing group; refused whole while the site already carries any of them, so nothing it carries is touched
-  async createMany(dto: BulkSiteItemsDto, purchasingGroupId: string): Promise<SuccessResponseDto> {
-    const requested = [...new Set(dto.inventoryItemIds)];
-    const addable = await this.repository.findAddableItemIds(requested, dto.siteId);
-    const refused = requested.length - addable.length;
-    if (refused > 0) {
+  // Adds the given items to the request's site, each with how it is restocked there under the same rules as a single
+  // add and bought by the given purchasing group; refused whole, naming each item that is missing, already carried or
+  // has invalid levels, so nothing is written unless every item can be added
+  async createMany(items: BulkCreateSiteItemDto[], purchasingGroupId: string): Promise<SuccessResponseDto> {
+    const found = new Map(
+      (await this.repository.findItemsToAdd(items.map((item) => item.inventoryItemId))).map((row) => [
+        row.inventoryItemId,
+        row,
+      ]),
+    );
+    const errors: FieldError[] = [];
+    const rows = items.flatMap((item) => {
+      const field = `items.${item.inventoryItemId}`;
+      const target = found.get(item.inventoryItemId);
+      if (!target) {
+        errors.push({ field, message: 'Item not found' });
+        return [];
+      }
+      if (target.atSite) {
+        errors.push({ field, message: 'Already carried at this site' });
+        return [];
+      }
+      const levelErrors = this.replenishmentErrors(item, target.uomAllowDecimal);
+      if (levelErrors.length > 0) {
+        errors.push({ field, message: this.rowLevelMessage(levelErrors, target.uomSymbol) });
+        return [];
+      }
+      return [
+        {
+          inventoryItemId: item.inventoryItemId,
+          purchasingGroupId,
+          ...this.replenishmentOf(item, target.uomAllowDecimal),
+        },
+      ];
+    });
+    if (errors.length > 0) {
       throw new ConflictException({
-        label: 'Already Carried',
-        detail: `${pluralize('selected item', refused, true)} can't be added: the site already carries them or they no longer exist. Select only items it does not carry.`,
+        label: 'Items Need Attention',
+        detail: `${pluralize('selected item', errors.length, true)} cannot be added; fix or untick them and add again.`,
+        errors,
       });
     }
-    const created = await this.repository.createMany(
-      addable.map((inventoryItemId) => ({
-        inventoryItemId,
-        siteId: dto.siteId,
-        purchasingGroupId,
-        replenishment: ReplenishmentMethodValues.MANUAL,
-        safetyStock: null,
-        reorderPoint: null,
-        maxStock: null,
-      })),
-    );
+    const created = await this.repository.createMany(rows);
     this.logger.log(`Added ${created.length} inventory items to a site`);
-    return {
-      success: true,
-      message: `${pluralize('item', created.length, true)} added to the site, restocked manually.`,
-    };
+    return { success: true, message: `${pluralize('item', created.length, true)} added to the site.` };
   }
 
   // Changes how a site replenishes the item: the method and, for a reorder point, its levels
@@ -343,41 +377,25 @@ export class InventoryItemSitesDomainService {
     return this.repository.findByItem(inventoryItemId);
   }
 
-  // Works out what to store for a replenishment: a reorder point needs a reorder point above 0, a maximum at least that
-  // and a safety stock at most the reorder point, each a whole number when the item's unit cannot be split; manual
-  // replenishment keeps no levels; field messages name quantities as {{qty:<primary>}} and the primary unit as
-  // {{primaryUnit}} for the quantity field to show in the unit being entered
-  replenishmentOf(dto: ReplenishmentDto, allowsDecimal: boolean): Replenishment {
-    if (dto.replenishment === ReplenishmentMethodValues.MANUAL) {
-      return { replenishment: dto.replenishment, safetyStock: null, reorderPoint: null, maxStock: null };
+  // Works out what to store for a replenishment: a reorder point needs a safety stock from 0 up to the reorder point, a
+  // reorder point above 0 and a maximum above the reorder point, each a whole number when the item's unit cannot be
+  // split; manual replenishment keeps no levels; field messages name quantities as {{qty:<primary>}} and the primary
+  // unit as {{primaryUnit}} for the quantity field to show in the unit being entered
+  replenishmentOf(levels: ReplenishmentLevels, allowsDecimal: boolean): Replenishment {
+    if (levels.replenishment === ReplenishmentMethodValues.MANUAL) {
+      return { replenishment: levels.replenishment, safetyStock: null, reorderPoint: null, maxStock: null };
     }
-    const { reorderPoint, maxStock } = dto;
-    const safetyStock = dto.safetyStock ?? null;
-    const errors: { field: string; message: string }[] = [];
-    if (reorderPoint == null || reorderPoint <= 0) errors.push({ field: 'reorderPoint', message: 'Must be above 0' });
-    if (maxStock == null) errors.push({ field: 'maxStock', message: 'Maximum stock is required' });
-    else if (reorderPoint != null && maxStock < reorderPoint) {
-      errors.push({ field: 'maxStock', message: `Must be at least the reorder point ({{qty:${reorderPoint}}})` });
-    }
-    if (safetyStock != null && reorderPoint != null && safetyStock > reorderPoint) {
-      errors.push({ field: 'safetyStock', message: `Must be at most the reorder point ({{qty:${reorderPoint}}})` });
-    }
-    if (!allowsDecimal) {
-      const levels = { safetyStock, reorderPoint, maxStock };
-      for (const [field, level] of Object.entries(levels)) {
-        if (level != null && !Number.isInteger(level))
-          errors.push({ field, message: 'Must come to a whole number of {{primaryUnit}}' });
-      }
-    }
-    if (errors.length > 0 || reorderPoint == null || maxStock == null) {
+    const errors = this.replenishmentErrors(levels, allowsDecimal);
+    if (errors.length > 0) {
       throw new BadRequestException({
         label: 'Invalid Stock Levels',
         detail:
-          "A reorder point needs a reorder point above 0, a maximum stock at least the reorder point and a safety stock at most the reorder point, each a whole number when the item's unit cannot be split.",
+          "A reorder point needs a safety stock from 0 up to the reorder point, a reorder point above 0 and a maximum stock above the reorder point, each a whole number when the item's unit cannot be split.",
         errors,
       });
     }
-    return { replenishment: dto.replenishment, safetyStock, reorderPoint, maxStock };
+    const { replenishment, safetyStock, reorderPoint, maxStock } = levels;
+    return { replenishment, safetyStock, reorderPoint, maxStock };
   }
 
   // Stops a site carrying the item, removing its location settings there with it; refused while anything still holds
@@ -463,5 +481,39 @@ export class InventoryItemSitesDomainService {
   // Names documents by kind and number, e.g. open purchases "PUR-1", "PUR-2"
   private documentList(kind: string, numbers: string[]): string {
     return `${pluralize(kind, numbers.length)} ${numbers.map((number) => `"${number}"`).join(', ')}`;
+  }
+
+  // The level fields a reorder point leaves wrong, each with a message for its quantity field; none for manual
+  // replenishment
+  private replenishmentErrors(levels: ReplenishmentLevels, allowsDecimal: boolean): FieldError[] {
+    if (levels.replenishment === ReplenishmentMethodValues.MANUAL) return [];
+    const { safetyStock, reorderPoint, maxStock } = levels;
+    const errors: FieldError[] = [];
+    if (safetyStock > reorderPoint) {
+      errors.push({ field: 'safetyStock', message: `Must be at most the reorder point ({{qty:${reorderPoint}}})` });
+    }
+    if (reorderPoint <= 0) errors.push({ field: 'reorderPoint', message: 'Must be more than 0' });
+    if (maxStock < reorderPoint) {
+      errors.push({ field: 'maxStock', message: `Must be at least the reorder point ({{qty:${reorderPoint}}})` });
+    }
+    if (!allowsDecimal) {
+      for (const [field, level] of Object.entries({ safetyStock, reorderPoint, maxStock })) {
+        if (!Number.isInteger(level)) errors.push({ field, message: 'Must come to a whole number of {{primaryUnit}}' });
+      }
+    }
+    return errors;
+  }
+
+  // One message for a bulk row's level errors, each named by its level, quantities and the unit spelled out in the
+  // item's primary unit, e.g. "Maximum stock: Must be at least the reorder point (20 tab)"
+  private rowLevelMessage(errors: FieldError[], uomSymbol: string): string {
+    return errors
+      .map(({ field, message }) => {
+        const plain = message
+          .replace(/\{\{qty:([^}]+)\}\}/g, `$1 ${uomSymbol}`)
+          .replaceAll('{{primaryUnit}}', uomSymbol);
+        return `${InventoryItemSitesDomainService.LEVEL_LABELS[field]}: ${plain}`;
+      })
+      .join('; ');
   }
 }

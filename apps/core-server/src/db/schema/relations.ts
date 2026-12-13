@@ -87,7 +87,6 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.bankAccounts.legalEntityId,
       to: r.legalEntities.id,
     }),
-    payoutAccounts: r.many.payoutAccounts(),
   },
 
   // Payment gateway config relations
@@ -101,10 +100,6 @@ export const relations = defineRelations(schema, (r) => ({
 
   // Payout channel bank account relations — a scope's bank account
   payoutChannelBankAccounts: {
-    bankAccount: r.one.bankAccounts({
-      from: r.payoutChannelBankAccounts.bankAccountId,
-      to: r.bankAccounts.id,
-    }),
     payoutChannels: r.many.payoutChannels(),
   },
 
@@ -126,10 +121,6 @@ export const relations = defineRelations(schema, (r) => ({
     paymentGatewayConfig: r.one.paymentGatewayConfigs({
       from: r.payoutAccounts.paymentGatewayConfigId,
       to: r.paymentGatewayConfigs.id,
-    }),
-    bankAccount: r.one.bankAccounts({
-      from: r.payoutAccounts.bankAccountId,
-      to: r.bankAccounts.id,
     }),
   },
 
