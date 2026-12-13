@@ -28,12 +28,14 @@ export const CompaniesPage = () => {
         header: 'Name',
         enableSorting: true,
         cell: ({ row }) => (
-          <div className="flex items-center justify-center gap-2">
-            <StringCell value={row.original.displayName} />
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex items-center gap-2">
+              <StringCell value={row.original.displayName} />
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {countryFlag(row.original.countryCode)} {row.original.countryCode}
+              </span>
+            </div>
             {row.original.isLegalEntity && <Badge variant="secondary">Legal entity</Badge>}
-            <span className="text-xs text-muted-foreground">
-              {countryFlag(row.original.countryCode)} {row.original.countryCode}
-            </span>
           </div>
         ),
       },

@@ -19,7 +19,13 @@ import { ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
-import { ApiTableByLegalEntityTaxRegistrationsInternal } from './docs/tax-registration-internal.docs';
+import {
+  ApiCreateTaxRegistrationInternal,
+  ApiDeleteTaxRegistrationInternal,
+  ApiListTaxRegistrationsInternal,
+  ApiTableByLegalEntityTaxRegistrationsInternal,
+  ApiUpdateTaxRegistrationInternal,
+} from './docs/tax-registration-internal.docs';
 import { TaxRegistrationService } from './services/tax-registration-api.service';
 
 // The cloud-facing surface.
@@ -43,29 +49,46 @@ export class TaxRegistrationInternalController {
     return this.service.findForTablePage(legalEntityId, page);
   }
 
+  // Lists a legal entity's tax registrations
   @Get('legal-entity/:legalEntityId')
-  list(@Param('legalEntityId') legalEntityId: string): Promise<TaxRegistrationResponseDto[]> {
+  @ApiListTaxRegistrationsInternal()
+  list(@Param('legalEntityId', ParseUUIDPipe) legalEntityId: string): Promise<TaxRegistrationResponseDto[]> {
     this.logger.log(`GET /tax-registrations/internal/legal-entity/${legalEntityId}`);
     return this.service.listByLegalEntity(legalEntityId);
   }
 
-  @Post()
+  // Adds a tax registration to a legal entity
+  @Post('legal-entity/:legalEntityId')
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() dto: CreateTaxRegistrationDto): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
-    this.logger.log(`POST /tax-registrations/internal — ${dto.registrationNumber}`);
-    return this.service.create(dto);
+  @ApiCreateTaxRegistrationInternal()
+  create(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Body() dto: CreateTaxRegistrationDto,
+  ): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
+    this.logger.log(`POST /tax-registrations/internal/legal-entity/${legalEntityId} — ${dto.registrationNumber}`);
+    return this.service.create(legalEntityId, dto);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /tax-registrations/internal/${id}`);
-    return this.service.update(id, dto);
+  // Updates one of a legal entity's tax registrations; another legal entity's reads as missing
+  @Patch('legal-entity/:legalEntityId/:id')
+  @ApiUpdateTaxRegistrationInternal()
+  update(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateTaxRegistrationDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /tax-registrations/internal/legal-entity/${legalEntityId}/${id}`);
+    return this.service.update(legalEntityId, id, dto);
   }
 
-  // Scoped to the legal entity so cloud can only remove a registration that entity actually owns
+  // Removes one of a legal entity's tax registrations; another legal entity's reads as missing
   @Delete('legal-entity/:legalEntityId/:id')
   @HttpCode(HttpStatus.OK)
-  delete(@Param('legalEntityId') legalEntityId: string, @Param('id') id: string): Promise<SuccessResponseDto> {
+  @ApiDeleteTaxRegistrationInternal()
+  delete(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /tax-registrations/internal/legal-entity/${legalEntityId}/${id}`);
     return this.service.deleteForLegalEntity(legalEntityId, id);
   }

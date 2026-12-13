@@ -63,11 +63,6 @@ export class PayoutChannelBankAccountDomainRepository extends PrimaryBaseReposit
     });
   }
 
-  // Returns the channels paying into a bank account
-  async findByBankAccount(bankAccountId: string): Promise<PayoutChannelBankAccount[]> {
-    return this.model.findMany({ where: { bankAccountId } });
-  }
-
   // Returns one channel with its switched-on payout accounts
   async findDetailById(id: string): Promise<PayoutChannelDetail | undefined> {
     return this.findById<PayoutChannelDetail>(id, { select: this.selection() });

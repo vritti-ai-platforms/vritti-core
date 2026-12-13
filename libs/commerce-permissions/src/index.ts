@@ -16,6 +16,7 @@ export {
   ORG_DIMENSION_TEMPLATES,
   SITE_DIMENSION_TEMPLATES,
 } from './dimension-templates';
+export { LE_ENTITY_DETAILS } from './entity-details';
 export { GOODS_RECEIPTS_FEATURE, LE_GOODS_RECEIPTS, SITE_GOODS_RECEIPTS } from './goods-receipts';
 export { INBOUND_DELIVERIES_FEATURE, LE_INBOUND_DELIVERIES, SITE_INBOUND_DELIVERIES } from './inbound-deliveries';
 export {
@@ -29,7 +30,6 @@ export { ORG_PACKAGING_TYPES } from './packaging-types';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
-export { LE_PROFILE } from './profile';
 export {
   LE_PURCHASE_ORDERS,
   PO_PURCHASE_ORDERS,

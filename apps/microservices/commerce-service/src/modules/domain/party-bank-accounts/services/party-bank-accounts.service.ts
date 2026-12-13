@@ -7,6 +7,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { bankAccountGaps, normalizeBankAccountDetails } from '@vritti/platform/banking';
 import {
   type NewPartyBankAccount,
   type PartyBankAccount,
@@ -15,7 +16,6 @@ import {
   parties,
   partyBankAccounts,
 } from '@/db/schema';
-import { assertBankAccountDetails } from '../bank-account-rules';
 import { LegalEntityBankAccountDto } from '../dto/entity/legal-entity-bank-account.dto';
 import { PartyBankAccountDto } from '../dto/entity/party-bank-account.dto';
 import type { CreatePartyBankAccountFieldsDto } from '../dto/request/create-party-bank-account-fields.dto';
@@ -54,11 +54,6 @@ export class PartyBankAccountsDomainService {
   ): Promise<CreateResponseDto<PartyBankAccountDto>> {
     const entity = await this.insert(partyId, data, {});
     return { success: true, message: 'Bank account added successfully.', data: PartyBankAccountDto.from(entity) };
-  }
-
-  // Creates a bank account under an id chosen elsewhere — an account moved in from core keeps its id
-  createWithId(partyId: string, id: string, data: CreatePartyBankAccountFieldsDto): Promise<PartyBankAccount> {
-    return this.insert(partyId, data, { id });
   }
 
   // Replaces a bank account's details, enforcing at most one primary per party via clear-then-set; its status changes
@@ -133,18 +128,12 @@ export class PartyBankAccountsDomainService {
   }
 
   // Returns a legal entity party's account, limited to one legal entity when the caller names it
-  async findLegalEntityAccountById(id: string, legalEntityId?: string): Promise<LegalEntityBankAccountDto> {
+  async findLegalEntityAccountById(id: string, legalEntityId: string): Promise<LegalEntityBankAccountDto> {
     const row = await this.repository.findLegalEntityAccountById(id);
-    if (!row || (legalEntityId !== undefined && row.legalEntityId !== legalEntityId)) {
+    if (!row || row.legalEntityId !== legalEntityId) {
       throw new NotFoundException('Bank account not found.');
     }
     return LegalEntityBankAccountDto.from(row);
-  }
-
-  // Returns the party an account belongs to, if the account exists
-  async findPartyIdOf(id: string): Promise<string | undefined> {
-    const account = await this.repository.findById(id);
-    return account?.partyId;
   }
 
   // Returns paginated bank accounts of a party for the data table
@@ -286,20 +275,18 @@ export class PartyBankAccountsDomainService {
     });
   }
 
-  // Normalizes the account fields — account number and IBAN without spaces, upper-case like the bank code and SWIFT — and checks the account
-  // details fit the bank country
+  // Normalizes the account fields — account number and IBAN without spaces, upper-case like the bank code and SWIFT — and
+  // refuses details that don't fit the bank country, each on its own field
   private toFields(data: PartyBankAccountFieldsDto): Omit<NewPartyBankAccount, 'partyId' | 'isPrimary' | 'isActive'> {
-    const details = {
-      countryCode: data.countryCode,
-      accountNumber: data.accountNumber.replace(/\s+/g, '').toUpperCase(),
-      iban: data.iban ? data.iban.replace(/\s+/g, '').toUpperCase() : null,
-      bankCode: data.bankCode ? data.bankCode.toUpperCase() : null,
-      upiId: data.upiId ?? null,
-      bankName: data.bankName,
-      branchName: data.branchName ?? null,
-      swiftCode: data.swiftCode ? data.swiftCode.toUpperCase() : null,
-    };
-    assertBankAccountDetails(details);
+    const details = normalizeBankAccountDetails(data);
+    const gaps = bankAccountGaps(details);
+    if (gaps.length > 0) {
+      throw new BadRequestException({
+        label: 'Bank Details Invalid',
+        detail: `The bank details don't fit a bank in ${details.countryCode}.`,
+        errors: gaps,
+      });
+    }
     return { ...details, accountName: data.accountName, currencyCode: data.currencyCode };
   }
 

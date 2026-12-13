@@ -129,9 +129,9 @@
       "types": "./dist/quotations.d.ts",
       "default": "./dist/quotations.js"
     },
-    "./profile": {
-      "types": "./dist/profile.d.ts",
-      "default": "./dist/profile.js"
+    "./entity-details": {
+      "types": "./dist/entity-details.d.ts",
+      "default": "./dist/entity-details.js"
     }
   },
   "files": [

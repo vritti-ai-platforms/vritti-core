@@ -46,19 +46,44 @@ describe('LegalEntityService (legal entity parties)', () => {
     service = moduleRef.get(LegalEntityService);
   });
 
-  it('creates the party of a new legal entity', async () => {
-    await service.create(ORG_ID, { code: 'acme', name: 'Acme Retail', country: 'IN' } as never);
+  it('creates the party of a new legal entity with its legal name', async () => {
+    const created = await service.create(ORG_ID, {
+      code: 'acme',
+      name: 'Acme Retail',
+      legalName: 'Acme Retail Private Limited',
+      country: 'IN',
+    } as never);
 
-    expect(parties.ensure).toHaveBeenCalledWith(LE_ID, 'Acme Retail', 'IN');
+    expect(parties.ensure).toHaveBeenCalledWith({
+      legalEntityId: LE_ID,
+      name: 'Acme Retail',
+      countryCode: 'IN',
+      legalName: 'Acme Retail Private Limited',
+    });
+    expect(created).toMatchObject({ id: LE_ID, legalName: 'Acme Retail Private Limited' });
   });
 
-  it("renames the party with the legal entity's resulting name", async () => {
+  it("renames the party with the legal entity's resulting name and leaves its legal name", async () => {
     await service.update(LE_ID, { name: 'Acme Retail India' });
 
-    expect(parties.ensure).toHaveBeenCalledWith(LE_ID, 'Acme Retail India', 'IN');
+    expect(parties.ensure).toHaveBeenCalledWith({ legalEntityId: LE_ID, name: 'Acme Retail India', countryCode: 'IN' });
+    expect(parties.ensure.mock.calls[0][0].legalName).toBeUndefined();
   });
 
-  it('leaves the party alone when neither the name nor the country changes', async () => {
+  it('changes only the legal name on the party', async () => {
+    domain.findById.mockResolvedValue(LEGAL_ENTITY);
+
+    await service.update(LE_ID, { legalName: 'Acme Retail Limited' });
+
+    expect(parties.ensure).toHaveBeenCalledWith({
+      legalEntityId: LE_ID,
+      name: 'Acme Retail',
+      countryCode: 'IN',
+      legalName: 'Acme Retail Limited',
+    });
+  });
+
+  it('leaves the party alone when neither the name, the country nor the legal name changes', async () => {
     await service.update(LE_ID, { fiscalYearStart: 4 });
 
     expect(parties.ensure).not.toHaveBeenCalled();

@@ -3710,7 +3710,7 @@
     },
     "/legal-entities/internal": {
       "post": {
-        "description": "Creates a new legal entity for an organization. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+        "description": "Creates a new legal entity for an organization and its commerce party, which holds the legal name. Requires Ed25519 signature headers (x-timestamp, x-signature).",
         "operationId": "LegalEntityController_create",
         "parameters": [
           {
@@ -3748,7 +3748,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LegalEntityDto"
+                  "$ref": "#/components/schemas/LegalEntityResponseDto"
                 }
               }
             }
@@ -4029,7 +4029,7 @@
     },
     "/legal-entities/internal/{id}": {
       "patch": {
-        "description": "Updates a legal entity name, code, country, currency, tax regime, fiscal year start, parent, or active status.",
+        "description": "Updates a legal entity trade name, legal name, code, country, currency, tax regime, fiscal year start, parent, or active status. The trade name, country and legal name are kept in line on its commerce party.",
         "operationId": "LegalEntityController_update",
         "parameters": [
           {
@@ -7276,12 +7276,41 @@
     },
     "/tax-registrations/internal/legal-entity/{legalEntityId}": {
       "get": {
+        "description": "Lists every tax registration a legal entity's party holds. Requires Ed25519 signature headers.",
         "operationId": "TaxRegistrationInternalController_list",
         "parameters": [
           {
             "name": "legalEntityId",
             "required": true,
             "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7289,18 +7318,68 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tax registrations retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxRegistrationResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
           }
         },
+        "summary": "List legal entity tax registrations",
         "tags": [
           "Internal - Tax Registrations"
         ]
-      }
-    },
-    "/tax-registrations/internal": {
+      },
       "post": {
+        "description": "Adds a tax registration to a legal entity's party. Requires Ed25519 signature headers.",
         "operationId": "TaxRegistrationInternalController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7313,22 +7392,77 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Tax registration added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRegistrationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid registration details."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "409": {
+            "description": "The registration number is already held."
           }
         },
+        "summary": "Add a legal entity tax registration",
         "tags": [
           "Internal - Tax Registrations"
         ]
       }
     },
-    "/tax-registrations/internal/{id}": {
+    "/tax-registrations/internal/legal-entity/{legalEntityId}/{id}": {
       "patch": {
+        "description": "Updates one of a legal entity's tax registrations. Requires Ed25519 signature headers.",
         "operationId": "TaxRegistrationInternalController_update",
         "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Tax registration ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7346,22 +7480,39 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tax registration updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid registration details."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "The legal entity holds no such registration."
           }
         },
+        "summary": "Update a legal entity tax registration",
         "tags": [
           "Internal - Tax Registrations"
         ]
-      }
-    },
-    "/tax-registrations/internal/legal-entity/{legalEntityId}/{id}": {
+      },
       "delete": {
+        "description": "Removes one of a legal entity's tax registrations no site trades under. Requires Ed25519 signature headers.",
         "operationId": "TaxRegistrationInternalController_delete",
         "parameters": [
           {
             "name": "legalEntityId",
             "required": true,
             "in": "path",
+            "description": "Legal entity ID",
             "schema": {
               "type": "string"
             }
@@ -7370,6 +7521,34 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Tax registration ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7377,9 +7556,26 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tax registration removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "The legal entity holds no such registration."
+          },
+          "409": {
+            "description": "A site trades under this registration."
           }
         },
+        "summary": "Remove a legal entity tax registration",
         "tags": [
           "Internal - Tax Registrations"
         ]
@@ -7603,87 +7799,61 @@
         ]
       }
     },
-    "/bank-accounts/table": {
-      "get": {
-        "description": "The user's saved view of the bank accounts held by the legal entity in context (x-le-id).",
-        "operationId": "BankAccountController_findForTable",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankAccountsTableResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A legal entity context is required."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Bank accounts table",
-        "tags": [
-          "Structure - Bank Accounts"
-        ]
-      }
-    },
-    "/bank-accounts": {
-      "get": {
-        "description": "Every bank account held by the legal entity named by x-le-id, newest first.",
-        "operationId": "BankAccountController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BankAccountResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A legal entity context is required."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Bank accounts of the legal entity in context",
-        "tags": [
-          "Structure - Bank Accounts"
-        ]
-      },
+    "/bank-accounts/internal/legal-entity/{legalEntityId}": {
       "post": {
-        "description": "Adds a bank account to the legal entity in context. The account number is unique per legal entity and IFSC.",
-        "operationId": "BankAccountController_create",
-        "parameters": [],
+        "description": "Adds a bank account to a legal entity of the organization, in the shape of the Entity Details bank accounts. The fields follow the bank country's rules from @vritti/platform/banking: each country takes its own account number format and bank code (IFSC in IN, routing number in US, sort code in GB, BSB in AU, transit in CA), IBAN countries need a valid IBAN of the country, and a field the country doesn't use is refused. The account number and IBAN are unique per legal entity.",
+        "operationId": "BankAccountInternalController_create",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateLeBankAccountDto"
+                "$ref": "#/components/schemas/CreatePartyBankAccountFieldsDto"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Bank account added.",
+            "description": "Bank account created successfully.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7693,27 +7863,99 @@
             }
           },
           "400": {
-            "description": "Invalid input or no legal entity context."
+            "description": "Invalid input, details that don't fit the bank country (one error per field), or a legal entity outside the organization."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
           },
           "409": {
-            "description": "The legal entity already holds this account."
+            "description": "The legal entity already holds this account number or IBAN."
           }
         },
-        "security": [
+        "summary": "Create bank account",
+        "tags": [
+          "Structure - Bank Accounts (internal)"
+        ]
+      },
+      "get": {
+        "description": "Returns every bank account held by the legal entity, newest first.",
+        "operationId": "BankAccountInternalController_list",
+        "parameters": [
           {
-            "bearer": []
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
-        "summary": "Add a bank account",
+        "responses": {
+          "200": {
+            "description": "Bank accounts retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LegalEntityBankAccountResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "List bank accounts of a legal entity",
         "tags": [
-          "Structure - Bank Accounts"
+          "Structure - Bank Accounts (internal)"
         ]
       }
     },
-    "/bank-accounts/{id}": {
-      "get": {
-        "operationId": "BankAccountController_findById",
+    "/bank-accounts/internal/legal-entity/{legalEntityId}/{id}": {
+      "patch": {
+        "description": "Replaces a bank account's details; its status changes through the active route. The fields follow the bank country's rules from @vritti/platform/banking: each country takes its own account number format and bank code (IFSC in IN, routing number in US, sort code in GB, BSB in AU, transit in CA), IBAN countries need a valid IBAN of the country, and a field the country doesn't use is refused.",
+        "operationId": "BankAccountInternalController_update",
         "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -7722,41 +7964,30 @@
             "schema": {
               "type": "string"
             }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankAccountResponseDto"
-                }
-              }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           },
-          "404": {
-            "description": "Bank account not found."
-          }
-        },
-        "security": [
           {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a bank account",
-        "tags": [
-          "Structure - Bank Accounts"
-        ]
-      },
-      "patch": {
-        "operationId": "BankAccountController_update",
-        "parameters": [
-          {
-            "name": "id",
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
             "required": true,
-            "in": "path",
-            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -7767,14 +7998,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateBankAccountDto"
+                "$ref": "#/components/schemas/PartyBankAccountFieldsDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Bank account updated.",
+            "description": "Bank account updated successfully.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7783,26 +8014,37 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid input or details that don't fit the bank country."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
           "404": {
             "description": "Bank account not found."
           },
           "409": {
-            "description": "The legal entity already holds this account."
+            "description": "The legal entity already holds this account number or IBAN, an inactive account was made primary, or a legal entity could no longer pay it by its preferred method."
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a bank account",
+        "summary": "Update bank account",
         "tags": [
-          "Structure - Bank Accounts"
+          "Structure - Bank Accounts (internal)"
         ]
       },
-      "delete": {
-        "operationId": "BankAccountController_delete",
+      "get": {
+        "description": "Returns a single bank account by ID.",
+        "operationId": "BankAccountInternalController_findById",
         "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "required": true,
@@ -7811,11 +8053,111 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Bank account removed.",
+            "description": "Bank account retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalEntityBankAccountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Bank account not found."
+          }
+        },
+        "summary": "Get bank account",
+        "tags": [
+          "Structure - Bank Accounts (internal)"
+        ]
+      },
+      "delete": {
+        "description": "Deletes a bank account.",
+        "operationId": "BankAccountInternalController_delete",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bank account deleted successfully.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7824,21 +8166,107 @@
               }
             }
           },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
           "404": {
             "description": "Bank account not found."
           },
           "409": {
-            "description": "A payment gateway config or linked account still uses the account."
+            "description": "A payout pays into the account, or a legal entity pays it by a preferred method."
           }
         },
-        "security": [
+        "summary": "Delete bank account",
+        "tags": [
+          "Structure - Bank Accounts (internal)"
+        ]
+      }
+    },
+    "/bank-accounts/internal/legal-entity/{legalEntityId}/{id}/active": {
+      "patch": {
+        "description": "Activates or retires a bank account. The primary account and an account a payout pays into stay active.",
+        "operationId": "BankAccountInternalController_setActive",
+        "parameters": [
           {
-            "bearer": []
+            "name": "legalEntityId",
+            "required": true,
+            "in": "path",
+            "description": "Legal entity ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Bank account ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
-        "summary": "Remove a bank account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBankAccountActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bank account status updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Bank account not found."
+          },
+          "409": {
+            "description": "The account is the primary one or a payout pays into it."
+          }
+        },
+        "summary": "Activate or retire bank account",
         "tags": [
-          "Structure - Bank Accounts"
+          "Structure - Bank Accounts (internal)"
         ]
       }
     },
@@ -7900,7 +8328,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccountsPageResponseDto"
+                  "$ref": "#/components/schemas/LegalEntityBankAccountsPageResponseDto"
                 }
               }
             }
@@ -7913,436 +8341,6 @@
           }
         },
         "summary": "Legal entity bank accounts table",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      }
-    },
-    "/bank-accounts/internal/legal-entity/{legalEntityId}": {
-      "get": {
-        "description": "Returns every bank account held by the legal entity, newest first.",
-        "operationId": "BankAccountInternalController_list",
-        "parameters": [
-          {
-            "name": "legalEntityId",
-            "required": true,
-            "in": "path",
-            "description": "Legal entity ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bank accounts retrieved successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BankAccountResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          }
-        },
-        "summary": "List bank accounts of a legal entity",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      }
-    },
-    "/bank-accounts/internal": {
-      "post": {
-        "description": "Adds a bank account to a legal entity of the organization. The account number is unique per legal entity and IFSC.",
-        "operationId": "BankAccountInternalController_create",
-        "parameters": [
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBankAccountDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Bank account created successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data or legal entity outside the organization."
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          },
-          "409": {
-            "description": "The legal entity already holds this account."
-          }
-        },
-        "summary": "Create bank account",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      }
-    },
-    "/bank-accounts/internal/move-to-commerce": {
-      "post": {
-        "description": "Copies every core bank account of the organization onto its legal entity's party in commerce under the same id (holder → account name, IFSC → bank code, country and currency from the legal entity), then checks each copy — number and IFSC equal core's, every payout account and payout channel referencing it resolves to an active account of its legal entity — and holds it in commerce for those payouts. Idempotent: an account already in commerce is checked and held again, never copied twice. Requires Ed25519 signature headers (x-timestamp, x-signature).",
-        "operationId": "BankAccountInternalController_moveToCommerce",
-        "parameters": [
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Each account and how it checked out.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoveBankAccountsResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          }
-        },
-        "summary": "Move bank accounts into commerce",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      }
-    },
-    "/bank-accounts/internal/{id}": {
-      "get": {
-        "description": "Returns a single bank account by ID.",
-        "operationId": "BankAccountInternalController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Bank account ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "legalEntityId",
-            "required": false,
-            "in": "query",
-            "description": "Legal entity the bank account must belong to",
-            "schema": {
-              "example": "uuid-here",
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bank account retrieved successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankAccountResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          },
-          "404": {
-            "description": "Bank account not found."
-          }
-        },
-        "summary": "Get bank account",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      },
-      "patch": {
-        "description": "Updates the holder, number, IFSC, bank or branch of a bank account.",
-        "operationId": "BankAccountInternalController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Bank account ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "legalEntityId",
-            "required": false,
-            "in": "query",
-            "description": "Legal entity the bank account must belong to",
-            "schema": {
-              "example": "uuid-here",
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBankAccountDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Bank account updated successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          },
-          "404": {
-            "description": "Bank account not found."
-          },
-          "409": {
-            "description": "The legal entity already holds this account."
-          }
-        },
-        "summary": "Update bank account",
-        "tags": [
-          "Structure - Bank Accounts (internal)"
-        ]
-      },
-      "delete": {
-        "description": "Deletes a bank account.",
-        "operationId": "BankAccountInternalController_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Bank account ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "legalEntityId",
-            "required": false,
-            "in": "query",
-            "description": "Legal entity the bank account must belong to",
-            "schema": {
-              "example": "uuid-here",
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bank account deleted successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          },
-          "404": {
-            "description": "Bank account not found."
-          },
-          "409": {
-            "description": "A payment gateway config or linked account still uses the account."
-          }
-        },
-        "summary": "Delete bank account",
         "tags": [
           "Structure - Bank Accounts (internal)"
         ]
@@ -16321,10 +16319,10 @@
         ]
       }
     },
-    "/commerce-api/le/profile/contacts": {
+    "/commerce-api/le/entity-details/contacts": {
       "post": {
         "description": "Links a person to the legal entity as a contact.",
-        "operationId": "LeProfileGatewayController_addContact",
+        "operationId": "LeEntityDetailsGatewayController_addContact",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16351,14 +16349,14 @@
         ],
         "summary": "Add a contact",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/registrations": {
+    "/commerce-api/le/entity-details/registrations": {
       "post": {
         "description": "Adds a GST/VAT registration to the legal entity; a GSTIN must name its state.",
-        "operationId": "LeProfileGatewayController_createRegistration",
+        "operationId": "LeEntityDetailsGatewayController_createRegistration",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16385,14 +16383,14 @@
         ],
         "summary": "Add a tax registration",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/identifiers": {
+    "/commerce-api/le/entity-details/identifiers": {
       "post": {
         "description": "Adds an identifier (PAN, CIN, …) to the legal entity.",
-        "operationId": "LeProfileGatewayController_addIdentifier",
+        "operationId": "LeEntityDetailsGatewayController_addIdentifier",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16419,14 +16417,14 @@
         ],
         "summary": "Add an identifier",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/addresses": {
+    "/commerce-api/le/entity-details/addresses": {
       "post": {
         "description": "Adds an address to the legal entity.",
-        "operationId": "LeProfileGatewayController_addAddress",
+        "operationId": "LeEntityDetailsGatewayController_addAddress",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16453,14 +16451,14 @@
         ],
         "summary": "Add an address",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/licenses": {
+    "/commerce-api/le/entity-details/licenses": {
       "post": {
         "description": "Adds a license to the legal entity.",
-        "operationId": "LeProfileGatewayController_createLicense",
+        "operationId": "LeEntityDetailsGatewayController_createLicense",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16487,14 +16485,14 @@
         ],
         "summary": "Add a license",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/bank-accounts": {
+    "/commerce-api/le/entity-details/bank-accounts": {
       "post": {
         "description": "Adds a bank account to the legal entity.",
-        "operationId": "LeProfileGatewayController_createBankAccount",
+        "operationId": "LeEntityDetailsGatewayController_createBankAccount",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16521,14 +16519,14 @@
         ],
         "summary": "Add a bank account",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/communications": {
+    "/commerce-api/le/entity-details/communications": {
       "post": {
         "description": "Adds an email, phone or other channel to the legal entity.",
-        "operationId": "LeProfileGatewayController_createCommunication",
+        "operationId": "LeEntityDetailsGatewayController_createCommunication",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16555,14 +16553,14 @@
         ],
         "summary": "Add a communication",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/social-profiles": {
+    "/commerce-api/le/entity-details/social-profiles": {
       "post": {
         "description": "Adds a social profile to the legal entity.",
-        "operationId": "LeProfileGatewayController_createSocialProfile",
+        "operationId": "LeEntityDetailsGatewayController_createSocialProfile",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16589,14 +16587,14 @@
         ],
         "summary": "Add a social profile",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile": {
+    "/commerce-api/le/entity-details": {
       "patch": {
         "description": "Updates the legal entity's business details. Its name and country come from the organization structure and cannot change here.",
-        "operationId": "LeProfileGatewayController_update",
+        "operationId": "LeEntityDetailsGatewayController_update",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -16621,14 +16619,14 @@
             "bearer": []
           }
         ],
-        "summary": "Update the profile",
+        "summary": "Update the entity details",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "get": {
         "description": "The legal entity's business-partner record, with its read-only name, code, country and currency from the organization structure.",
-        "operationId": "LeProfileGatewayController_find",
+        "operationId": "LeEntityDetailsGatewayController_find",
         "parameters": [],
         "responses": {
           "200": {
@@ -16636,7 +16634,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LegalEntityProfileResponseDto"
+                  "$ref": "#/components/schemas/EntityDetailsResponseDto"
                 }
               }
             }
@@ -16650,15 +16648,15 @@
             "bearer": []
           }
         ],
-        "summary": "Get the legal entity profile",
+        "summary": "Get the entity details",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/contacts/{relationshipId}": {
+    "/commerce-api/le/entity-details/contacts/{relationshipId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateContact",
+        "operationId": "LeEntityDetailsGatewayController_updateContact",
         "parameters": [
           {
             "name": "relationshipId",
@@ -16698,11 +16696,11 @@
         ],
         "summary": "Update a contact",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_removeContact",
+        "operationId": "LeEntityDetailsGatewayController_removeContact",
         "parameters": [
           {
             "name": "relationshipId",
@@ -16732,13 +16730,13 @@
         ],
         "summary": "Remove a contact",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/registrations/{regId}": {
+    "/commerce-api/le/entity-details/registrations/{regId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateRegistration",
+        "operationId": "LeEntityDetailsGatewayController_updateRegistration",
         "parameters": [
           {
             "name": "regId",
@@ -16778,11 +16776,11 @@
         ],
         "summary": "Update a tax registration",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_deleteRegistration",
+        "operationId": "LeEntityDetailsGatewayController_deleteRegistration",
         "parameters": [
           {
             "name": "regId",
@@ -16812,13 +16810,13 @@
         ],
         "summary": "Remove a tax registration",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/addresses/{addressId}": {
+    "/commerce-api/le/entity-details/addresses/{addressId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateAddress",
+        "operationId": "LeEntityDetailsGatewayController_updateAddress",
         "parameters": [
           {
             "name": "addressId",
@@ -16858,11 +16856,11 @@
         ],
         "summary": "Update an address",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_removeAddress",
+        "operationId": "LeEntityDetailsGatewayController_removeAddress",
         "parameters": [
           {
             "name": "addressId",
@@ -16892,13 +16890,13 @@
         ],
         "summary": "Remove an address",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/licenses/{licenseId}": {
+    "/commerce-api/le/entity-details/licenses/{licenseId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateLicense",
+        "operationId": "LeEntityDetailsGatewayController_updateLicense",
         "parameters": [
           {
             "name": "licenseId",
@@ -16938,11 +16936,11 @@
         ],
         "summary": "Update a license",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_deleteLicense",
+        "operationId": "LeEntityDetailsGatewayController_deleteLicense",
         "parameters": [
           {
             "name": "licenseId",
@@ -16972,13 +16970,13 @@
         ],
         "summary": "Remove a license",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/bank-accounts/{accountId}": {
+    "/commerce-api/le/entity-details/bank-accounts/{accountId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateBankAccount",
+        "operationId": "LeEntityDetailsGatewayController_updateBankAccount",
         "parameters": [
           {
             "name": "accountId",
@@ -17018,12 +17016,12 @@
         ],
         "summary": "Update a bank account",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
         "description": "Refused while a payout pays into the account.",
-        "operationId": "LeProfileGatewayController_deleteBankAccount",
+        "operationId": "LeEntityDetailsGatewayController_deleteBankAccount",
         "parameters": [
           {
             "name": "accountId",
@@ -17053,13 +17051,13 @@
         ],
         "summary": "Remove a bank account",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/communications/{communicationId}": {
+    "/commerce-api/le/entity-details/communications/{communicationId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateCommunication",
+        "operationId": "LeEntityDetailsGatewayController_updateCommunication",
         "parameters": [
           {
             "name": "communicationId",
@@ -17099,11 +17097,11 @@
         ],
         "summary": "Update a communication",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_deleteCommunication",
+        "operationId": "LeEntityDetailsGatewayController_deleteCommunication",
         "parameters": [
           {
             "name": "communicationId",
@@ -17133,13 +17131,13 @@
         ],
         "summary": "Remove a communication",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/social-profiles/{profileId}": {
+    "/commerce-api/le/entity-details/social-profiles/{profileId}": {
       "patch": {
-        "operationId": "LeProfileGatewayController_updateSocialProfile",
+        "operationId": "LeEntityDetailsGatewayController_updateSocialProfile",
         "parameters": [
           {
             "name": "profileId",
@@ -17179,11 +17177,11 @@
         ],
         "summary": "Update a social profile",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       },
       "delete": {
-        "operationId": "LeProfileGatewayController_deleteSocialProfile",
+        "operationId": "LeEntityDetailsGatewayController_deleteSocialProfile",
         "parameters": [
           {
             "name": "profileId",
@@ -17213,14 +17211,14 @@
         ],
         "summary": "Remove a social profile",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/bank-accounts/{accountId}/active": {
+    "/commerce-api/le/entity-details/bank-accounts/{accountId}/active": {
       "patch": {
         "description": "Refused while a payout pays into the account.",
-        "operationId": "LeProfileGatewayController_setBankAccountActive",
+        "operationId": "LeEntityDetailsGatewayController_setBankAccountActive",
         "parameters": [
           {
             "name": "accountId",
@@ -17260,13 +17258,13 @@
         ],
         "summary": "Activate or retire a bank account",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/registrations/{regId}/active": {
+    "/commerce-api/le/entity-details/registrations/{regId}/active": {
       "patch": {
-        "operationId": "LeProfileGatewayController_setRegistrationActive",
+        "operationId": "LeEntityDetailsGatewayController_setRegistrationActive",
         "parameters": [
           {
             "name": "regId",
@@ -17306,13 +17304,13 @@
         ],
         "summary": "Activate or retire a tax registration",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/contacts/table": {
+    "/commerce-api/le/entity-details/contacts/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listContacts",
+        "operationId": "LeEntityDetailsGatewayController_listContacts",
         "parameters": [],
         "responses": {
           "200": {
@@ -17336,13 +17334,13 @@
         ],
         "summary": "Contacts table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/registrations/table": {
+    "/commerce-api/le/entity-details/registrations/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listRegistrations",
+        "operationId": "LeEntityDetailsGatewayController_listRegistrations",
         "parameters": [],
         "responses": {
           "200": {
@@ -17366,13 +17364,13 @@
         ],
         "summary": "Tax registrations table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/identifiers/table": {
+    "/commerce-api/le/entity-details/identifiers/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listIdentifiers",
+        "operationId": "LeEntityDetailsGatewayController_listIdentifiers",
         "parameters": [],
         "responses": {
           "200": {
@@ -17396,13 +17394,13 @@
         ],
         "summary": "Identifiers table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/addresses/table": {
+    "/commerce-api/le/entity-details/addresses/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listAddresses",
+        "operationId": "LeEntityDetailsGatewayController_listAddresses",
         "parameters": [],
         "responses": {
           "200": {
@@ -17426,13 +17424,13 @@
         ],
         "summary": "Addresses table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/licenses/table": {
+    "/commerce-api/le/entity-details/licenses/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listLicenses",
+        "operationId": "LeEntityDetailsGatewayController_listLicenses",
         "parameters": [],
         "responses": {
           "200": {
@@ -17456,13 +17454,13 @@
         ],
         "summary": "Licenses table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/bank-accounts/table": {
+    "/commerce-api/le/entity-details/bank-accounts/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listBankAccounts",
+        "operationId": "LeEntityDetailsGatewayController_listBankAccounts",
         "parameters": [],
         "responses": {
           "200": {
@@ -17486,13 +17484,13 @@
         ],
         "summary": "Bank accounts table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/communications/table": {
+    "/commerce-api/le/entity-details/communications/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listCommunications",
+        "operationId": "LeEntityDetailsGatewayController_listCommunications",
         "parameters": [],
         "responses": {
           "200": {
@@ -17516,13 +17514,13 @@
         ],
         "summary": "Communications table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/social-profiles/table": {
+    "/commerce-api/le/entity-details/social-profiles/table": {
       "get": {
-        "operationId": "LeProfileGatewayController_listSocialProfiles",
+        "operationId": "LeEntityDetailsGatewayController_listSocialProfiles",
         "parameters": [],
         "responses": {
           "200": {
@@ -17546,14 +17544,14 @@
         ],
         "summary": "Social profiles table",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/counts": {
+    "/commerce-api/le/entity-details/counts": {
       "get": {
-        "description": "One count per tab of the legal entity's profile, so each tab can show how many rows it lists.",
-        "operationId": "LeProfileGatewayController_findCounts",
+        "description": "One count per tab of Entity Details, so each tab can show how many rows it lists.",
+        "operationId": "LeEntityDetailsGatewayController_findCounts",
         "parameters": [],
         "responses": {
           "200": {
@@ -17575,15 +17573,15 @@
             "bearer": []
           }
         ],
-        "summary": "Count the profile's tab rows",
+        "summary": "Count the entity details tab rows",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
-    "/commerce-api/le/profile/identifiers/{identifierId}": {
+    "/commerce-api/le/entity-details/identifiers/{identifierId}": {
       "delete": {
-        "operationId": "LeProfileGatewayController_removeIdentifier",
+        "operationId": "LeEntityDetailsGatewayController_removeIdentifier",
         "parameters": [
           {
             "name": "identifierId",
@@ -17613,7 +17611,7 @@
         ],
         "summary": "Remove an identifier",
         "tags": [
-          "Commerce - Legal Entity Profile"
+          "Commerce - Entity Details"
         ]
       }
     },
@@ -66587,7 +66585,7 @@
           "code"
         ]
       },
-      "LegalEntityDto": {
+      "StructureLegalEntityDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -66653,6 +66651,12 @@
           "updatedAt": {
             "type": "string",
             "example": "2024-01-15T10:30:00Z"
+          },
+          "legalName": {
+            "type": "object",
+            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma Private Limited",
+            "nullable": true
           }
         },
         "required": [
@@ -66954,7 +66958,7 @@
           "legalEntities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/LegalEntityDto"
+              "$ref": "#/components/schemas/StructureLegalEntityDto"
             }
           },
           "taxRegistrations": {
@@ -67009,8 +67013,13 @@
           },
           "name": {
             "type": "string",
-            "description": "Legal entity name",
-            "example": "Acme Pharma Pvt Ltd"
+            "description": "Trade name of the legal entity",
+            "example": "Acme Pharma"
+          },
+          "legalName": {
+            "type": "string",
+            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma Private Limited"
           },
           "country": {
             "type": "string",
@@ -67057,9 +67066,99 @@
         "required": [
           "code",
           "name",
+          "legalName",
           "country",
           "currencyCode",
           "taxRegime"
+        ]
+      },
+      "LegalEntityResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-here"
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "uuid-here"
+          },
+          "code": {
+            "type": "string",
+            "example": "acme-india"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Pharma Pvt Ltd"
+          },
+          "country": {
+            "type": "string",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "example": "INR"
+          },
+          "taxRegime": {
+            "type": "string",
+            "enum": [
+              "GST",
+              "VAT",
+              "SALES_TAX",
+              "NONE"
+            ],
+            "example": "GST"
+          },
+          "taxId": {
+            "type": "object",
+            "example": "AAACA1234F",
+            "nullable": true
+          },
+          "fiscalYearStart": {
+            "type": "number",
+            "example": 4
+          },
+          "parentId": {
+            "type": "object",
+            "example": "uuid-here",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          },
+          "sortOrder": {
+            "type": "number",
+            "example": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          },
+          "legalName": {
+            "type": "string",
+            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma Private Limited"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "code",
+          "name",
+          "country",
+          "currencyCode",
+          "taxRegime",
+          "fiscalYearStart",
+          "isActive",
+          "sortOrder",
+          "createdAt",
+          "updatedAt",
+          "legalName"
         ]
       },
       "OrgStructureSelectOptionDto": {
@@ -67130,7 +67229,13 @@
           },
           "name": {
             "type": "string",
-            "example": "Acme Pharma Pvt Ltd"
+            "description": "Trade name of the legal entity",
+            "example": "Acme Pharma"
+          },
+          "legalName": {
+            "type": "string",
+            "description": "Registered legal name, kept on the legal entity's commerce party",
+            "example": "Acme Pharma Private Limited"
           },
           "country": {
             "type": "string",
@@ -67599,10 +67704,6 @@
       "CreateTaxRegistrationDto": {
         "type": "object",
         "properties": {
-          "legalEntityId": {
-            "type": "string",
-            "description": "The legal entity whose party holds the registration"
-          },
           "countryCode": {
             "type": "string",
             "description": "Uppercase ISO 3166-1 alpha-2 country the registration is issued in",
@@ -67632,7 +67733,6 @@
           }
         },
         "required": [
-          "legalEntityId",
           "countryCode",
           "registrationNumber",
           "registrationType"
@@ -67767,103 +67867,46 @@
           }
         }
       },
-      "BankAccountResponseDto": {
+      "CreatePartyBankAccountFieldsDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "accountName": {
             "type": "string",
-            "example": "uuid-here"
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
           },
-          "legalEntityId": {
+          "countryCode": {
             "type": "string",
-            "example": "uuid-here"
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
           },
-          "accountHolderName": {
+          "currencyCode": {
             "type": "string",
-            "example": "Acme Retail Pvt Ltd"
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR"
           },
           "accountNumber": {
             "type": "string",
-            "example": "123456789012"
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
-          "ifscCode": {
+          "iban": {
             "type": "object",
-            "description": "IFSC of the branch; empty for an account added on the legal entity profile without one",
+            "description": "IBAN — from the bank country, required in IBAN countries",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
             "example": "HDFC0001234",
             "nullable": true
           },
-          "bankName": {
-            "type": "string",
-            "example": "HDFC Bank"
-          },
-          "branchName": {
+          "swiftCode": {
             "type": "object",
-            "example": "MG Road, Bengaluru",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
+            "example": "HDFCINBBXXX",
             "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "example": "2024-01-15T10:30:00Z"
-          },
-          "updatedAt": {
-            "type": "string",
-            "example": "2024-01-15T10:30:00Z"
-          }
-        },
-        "required": [
-          "id",
-          "legalEntityId",
-          "accountHolderName",
-          "accountNumber",
-          "bankName",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "BankAccountsTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankAccountResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "CreateLeBankAccountDto": {
-        "type": "object",
-        "properties": {
-          "accountHolderName": {
-            "type": "string",
-            "description": "Name the account is held in",
-            "example": "Acme Retail Pvt Ltd"
-          },
-          "accountNumber": {
-            "type": "string",
-            "description": "Account number (5-30 letters or digits)",
-            "example": "123456789012"
-          },
-          "ifscCode": {
-            "type": "string",
-            "description": "IFSC code of the branch",
-            "example": "HDFC0001234"
           },
           "bankName": {
             "type": "string",
@@ -67872,14 +67915,31 @@
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
-            "example": "MG Road, Bengaluru"
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary account for the party"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the account is active",
+            "default": true
           }
         },
         "required": [
-          "accountHolderName",
+          "accountName",
+          "countryCode",
+          "currencyCode",
           "accountNumber",
-          "ifscCode",
           "bankName"
         ]
       },
@@ -67904,23 +67964,46 @@
           "data"
         ]
       },
-      "UpdateBankAccountDto": {
+      "PartyBankAccountFieldsDto": {
         "type": "object",
         "properties": {
-          "accountHolderName": {
+          "accountName": {
             "type": "string",
-            "description": "Name the account is held in",
-            "example": "Acme Retail Pvt Ltd"
+            "description": "Account holder name, as the bank holds it",
+            "example": "Acme Foods Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country of the bank",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "ISO 4217 currency the account holds",
+            "example": "INR"
           },
           "accountNumber": {
             "type": "string",
-            "description": "Account number (5-30 letters or digits)",
-            "example": "123456789012"
+            "description": "Bank account number, in the bank country's format",
+            "example": "50100123456789"
           },
-          "ifscCode": {
-            "type": "string",
-            "description": "IFSC code of the branch",
-            "example": "HDFC0001234"
+          "iban": {
+            "type": "object",
+            "description": "IBAN — from the bank country, required in IBAN countries",
+            "example": "GB82WEST12345698765432",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "The bank's national routing key: IFSC (IN), sort code (GB), ABA routing number (US), BSB (AU)",
+            "example": "HDFC0001234",
+            "nullable": true
+          },
+          "swiftCode": {
+            "type": "object",
+            "description": "SWIFT / BIC code of a bank in the bank country — required where no IBAN or national bank code routes payments",
+            "example": "HDFCINBBXXX",
+            "nullable": true
           },
           "bankName": {
             "type": "string",
@@ -67929,18 +68012,125 @@
           },
           "branchName": {
             "type": "object",
-            "description": "Branch name",
-            "example": "MG Road, Bengaluru"
+            "description": "Branch name — required where the bank code names a branch (IN, GB, AU, CA)",
+            "example": "Banjara Hills",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "description": "UPI ID",
+            "example": "acme@hdfcbank",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary account for the party"
           }
-        }
+        },
+        "required": [
+          "accountName",
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName"
+        ]
       },
-      "BankAccountsPageResponseDto": {
+      "SetBankAccountActiveDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "Active accounts can be picked as a pay-to account; the primary must stay active"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "LegalEntityBankAccountResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string",
+            "example": "Acme Retail Pvt Ltd"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "IN"
+          },
+          "currencyCode": {
+            "type": "string",
+            "example": "INR"
+          },
+          "accountNumber": {
+            "type": "string",
+            "example": "123456789012"
+          },
+          "iban": {
+            "type": "object",
+            "nullable": true
+          },
+          "bankCode": {
+            "type": "object",
+            "description": "IFSC (IN), sort code (GB), routing number (US)",
+            "nullable": true
+          },
+          "swiftCode": {
+            "type": "object",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "example": "HDFC Bank"
+          },
+          "branchName": {
+            "type": "object",
+            "nullable": true
+          },
+          "upiId": {
+            "type": "object",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "accountName",
+          "countryCode",
+          "currencyCode",
+          "accountNumber",
+          "bankName",
+          "isPrimary",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LegalEntityBankAccountsPageResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BankAccountResponseDto"
+              "$ref": "#/components/schemas/LegalEntityBankAccountResponseDto"
             }
           },
           "count": {
@@ -67950,140 +68140,6 @@
         "required": [
           "result",
           "count"
-        ]
-      },
-      "CreateBankAccountDto": {
-        "type": "object",
-        "properties": {
-          "legalEntityId": {
-            "type": "string",
-            "description": "Owning legal entity ID",
-            "example": "uuid-here"
-          },
-          "accountHolderName": {
-            "type": "string",
-            "description": "Name the account is held in",
-            "example": "Acme Retail Pvt Ltd"
-          },
-          "accountNumber": {
-            "type": "string",
-            "description": "Account number (5-30 letters or digits)",
-            "example": "123456789012"
-          },
-          "ifscCode": {
-            "type": "string",
-            "description": "IFSC code of the branch",
-            "example": "HDFC0001234"
-          },
-          "bankName": {
-            "type": "string",
-            "description": "Bank name",
-            "example": "HDFC Bank"
-          },
-          "branchName": {
-            "type": "object",
-            "description": "Branch name",
-            "example": "MG Road, Bengaluru"
-          }
-        },
-        "required": [
-          "legalEntityId",
-          "accountHolderName",
-          "accountNumber",
-          "ifscCode",
-          "bankName"
-        ]
-      },
-      "MovedBankAccountDto": {
-        "type": "object",
-        "properties": {
-          "bankAccountId": {
-            "type": "string"
-          },
-          "legalEntityId": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "CREATED",
-              "EXISTING"
-            ],
-            "example": "CREATED"
-          },
-          "numberMatches": {
-            "type": "boolean",
-            "description": "Commerce's account number equals core's, ignoring spaces and case"
-          },
-          "ifscMatches": {
-            "type": "boolean",
-            "description": "Commerce's bank code equals core's IFSC, ignoring spaces and case"
-          },
-          "payoutAccounts": {
-            "type": "number",
-            "description": "Payout accounts paying into the bank account"
-          },
-          "payoutChannels": {
-            "type": "number",
-            "description": "Payout channels paying into the bank account"
-          },
-          "payoutsResolve": {
-            "type": "boolean",
-            "description": "Every payout reference resolves in commerce to an active account of its legal entity"
-          },
-          "holdsPlaced": {
-            "type": "number",
-            "description": "Payout holds placed on the account in commerce"
-          },
-          "verified": {
-            "type": "boolean",
-            "description": "Number, IFSC and payout references all check out"
-          }
-        },
-        "required": [
-          "bankAccountId",
-          "legalEntityId",
-          "outcome",
-          "numberMatches",
-          "ifscMatches",
-          "payoutAccounts",
-          "payoutChannels",
-          "payoutsResolve",
-          "holdsPlaced",
-          "verified"
-        ]
-      },
-      "MoveBankAccountsResponseDto": {
-        "type": "object",
-        "properties": {
-          "bankAccounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MovedBankAccountDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          },
-          "created": {
-            "type": "number",
-            "description": "Accounts copied into commerce by this run"
-          },
-          "existing": {
-            "type": "number",
-            "description": "Accounts already in commerce"
-          },
-          "verified": {
-            "type": "number",
-            "description": "Accounts that checked out"
-          }
-        },
-        "required": [
-          "bankAccounts",
-          "total",
-          "created",
-          "existing",
-          "verified"
         ]
       },
       "PaymentGatewayConfigDto": {
@@ -72153,18 +72209,6 @@
           }
         }
       },
-      "SetBankAccountActiveDto": {
-        "type": "object",
-        "properties": {
-          "isActive": {
-            "type": "boolean",
-            "description": "Active accounts can be picked as a pay-to account; the primary must stay active"
-          }
-        },
-        "required": [
-          "isActive"
-        ]
-      },
       "SetRegistrationActiveDto": {
         "type": "object",
         "properties": {
@@ -72219,7 +72263,7 @@
           "countryCode"
         ]
       },
-      "LegalEntityProfileResponseDto": {
+      "EntityDetailsResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -72291,7 +72335,7 @@
           },
           "legalEntityId": {
             "type": "string",
-            "description": "The legal entity this profile is"
+            "description": "The legal entity these details belong to"
           },
           "name": {
             "type": "string",

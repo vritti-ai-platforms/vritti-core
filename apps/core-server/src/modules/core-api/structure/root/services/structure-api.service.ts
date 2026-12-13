@@ -24,19 +24,28 @@ export class StructureService {
     const organization = await this.organizationService.getById(orgId);
     if (!organization) throw new NotFoundException('Organization not found.');
 
-    const [legalEntities, taxRegistrations, siteGroups, purchasingOrganizations, purchasingOrganizationSites, sites] =
-      await Promise.all([
-        this.legalEntityService.listByOrg(orgId),
-        this.legalEntityPartiesService.listAllRegistrations(),
-        this.siteGroupService.findByOrg(orgId),
-        this.purchasingOrganizationService.findByOrg(orgId),
-        this.purchasingOrganizationService.findMembershipsByOrg(orgId),
-        this.siteService.findByOrg(orgId),
-      ]);
+    const [
+      legalEntities,
+      legalNames,
+      taxRegistrations,
+      siteGroups,
+      purchasingOrganizations,
+      purchasingOrganizationSites,
+      sites,
+    ] = await Promise.all([
+      this.legalEntityService.listByOrg(orgId),
+      this.legalEntityPartiesService.listLegalNames(),
+      this.legalEntityPartiesService.listAllRegistrations(),
+      this.siteGroupService.findByOrg(orgId),
+      this.purchasingOrganizationService.findByOrg(orgId),
+      this.purchasingOrganizationService.findMembershipsByOrg(orgId),
+      this.siteService.findByOrg(orgId),
+    ]);
 
+    const legalNameById = new Map(legalNames.map((entry) => [entry.legalEntityId, entry.legalName]));
     return StructureResponseDto.from(
       organization,
-      legalEntities,
+      legalEntities.map((legalEntity) => ({ ...legalEntity, legalName: legalNameById.get(legalEntity.id) ?? null })),
       taxRegistrations,
       siteGroups,
       purchasingOrganizations,

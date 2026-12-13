@@ -1,12 +1,8 @@
+import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
-import type {
-  CreatePartyBankAccountPayload,
-  PartyBankAccountPayload,
-  PartyBankAccountRow,
-  PartyBankAccountsTableResponse,
-} from '@/schemas/party-bank-accounts';
+import type { PartyBankAccountRow, PartyBankAccountsTableResponse } from '@/schemas/party-bank-accounts';
 import type {
   PartyCommunicationPayload,
   PartyCommunicationRow,
@@ -271,7 +267,7 @@ export function createPersonBankAccount({
   data,
 }: {
   personId: string;
-  data: CreatePartyBankAccountPayload;
+  data: CreateBankAccountPayload;
 }): Promise<PartyBankAccountRow> {
   return axios
     .post<CreateResponse<PartyBankAccountRow>>(`commerce-api/org/people/${personId}/bank-accounts`, data)
@@ -285,7 +281,7 @@ export function updatePersonBankAccount({
 }: {
   personId: string;
   bankAccountId: string;
-  data: PartyBankAccountPayload;
+  data: BankAccountPayload;
 }): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`commerce-api/org/people/${personId}/bank-accounts/${bankAccountId}`, data)

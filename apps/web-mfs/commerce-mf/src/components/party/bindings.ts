@@ -1,4 +1,5 @@
 import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
@@ -8,12 +9,7 @@ import type {
   UpdateCompanyContactPayload,
 } from '@/schemas/companies';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
-import type {
-  CreatePartyBankAccountPayload,
-  PartyBankAccountPayload,
-  PartyBankAccountRow,
-  PartyBankAccountsTableResponse,
-} from '@/schemas/party-bank-accounts';
+import type { PartyBankAccountRow, PartyBankAccountsTableResponse } from '@/schemas/party-bank-accounts';
 import type {
   PartyCommunicationPayload,
   PartyCommunicationRow,
@@ -88,8 +84,8 @@ export interface LicensesBinding extends BaseBinding {
 export interface BankAccountsBinding extends BaseBinding {
   permissions: BaseBinding['permissions'] & { toggle: string };
   useList: QueryHook<PartyBankAccountsTableResponse>;
-  useCreate: MutationHook<PartyBankAccountRow, CreatePartyBankAccountPayload>;
-  useUpdate: MutationHook<SuccessResponse, { bankAccountId: string; data: PartyBankAccountPayload }>;
+  useCreate: MutationHook<PartyBankAccountRow, CreateBankAccountPayload>;
+  useUpdate: MutationHook<SuccessResponse, { bankAccountId: string; data: BankAccountPayload }>;
   useSetActive: MutationHook<SuccessResponse, { bankAccountId: string; isActive: boolean }>;
   useRemove: MutationHook<SuccessResponse, string>;
 }

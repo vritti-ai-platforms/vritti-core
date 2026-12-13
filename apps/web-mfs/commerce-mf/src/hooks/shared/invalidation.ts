@@ -4,11 +4,11 @@ import { LE_CARTS_KEY } from '@/hooks/legal-entity/carts/keys';
 import { CATALOG_CHANNELS_KEY as LE_CATALOG_CHANNELS_KEY } from '@/hooks/legal-entity/catalog-channels/keys';
 import { CATALOGS_KEY as LE_CATALOGS_KEY } from '@/hooks/legal-entity/catalogs/keys';
 import { DIMENSION_TEMPLATES_KEY as LE_DIMENSION_TEMPLATES_KEY } from '@/hooks/legal-entity/dimension-templates/keys';
+import { LE_ENTITY_DETAILS_KEY } from '@/hooks/legal-entity/entity-details/keys';
 import { GOODS_RECEIPTS_KEY as LE_GOODS_RECEIPTS_KEY } from '@/hooks/legal-entity/goods-receipts/keys';
 import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/legal-entity/inbound-deliveries/keys';
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
 import { OFFERINGS_KEY as LE_OFFERINGS_KEY } from '@/hooks/legal-entity/offerings/keys';
-import { LE_PROFILE_KEY } from '@/hooks/legal-entity/profile/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
@@ -624,7 +624,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     TAX_JURISDICTIONS_KEY,
     SITE_CARTS_KEY,
@@ -635,23 +635,23 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
   ],
-  [Tables.partyAddresses]: [COMPANIES_KEY, LE_PROFILE_KEY, PEOPLE_KEY, PICKERS.partyAddresses],
+  [Tables.partyAddresses]: [COMPANIES_KEY, LE_ENTITY_DETAILS_KEY, PEOPLE_KEY, PICKERS.partyAddresses],
   [Tables.partyBankAccounts]: [
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PICKERS.partyBankAccounts,
   ],
-  [Tables.partyCommunicationApps]: [COMPANIES_KEY, LE_PROFILE_KEY, PEOPLE_KEY],
+  [Tables.partyCommunicationApps]: [COMPANIES_KEY, LE_ENTITY_DETAILS_KEY, PEOPLE_KEY],
   [Tables.partyCommunications]: [
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PICKERS.partyCommunications,
   ],
@@ -660,7 +660,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PICKERS.partyCommunications,
   ],
@@ -669,7 +669,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
   ],
   [Tables.partyLicenses]: [
@@ -677,7 +677,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
   ],
   [Tables.partyRelationships]: [
@@ -685,17 +685,17 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PICKERS.people,
   ],
-  [Tables.partySocialProfiles]: [COMPANIES_KEY, LE_PROFILE_KEY, PEOPLE_KEY],
+  [Tables.partySocialProfiles]: [COMPANIES_KEY, LE_ENTITY_DETAILS_KEY, PEOPLE_KEY],
   [Tables.partyTaxRegistrations]: [
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     TAX_JURISDICTIONS_KEY,
     PARTY_TAX_REGISTRATIONS_KEY,
@@ -926,7 +926,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PAYMENT_TERMS_KEY,
     PICKERS.receivableInboundDeliveries,
@@ -956,7 +956,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     COMPANIES_KEY,
-    LE_PROFILE_KEY,
+    LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     TAX_GROUPS_KEY,
     TAX_JURISDICTIONS_KEY,

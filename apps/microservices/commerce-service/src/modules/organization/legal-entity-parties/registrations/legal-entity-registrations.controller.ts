@@ -27,13 +27,6 @@ export class LegalEntityRegistrationsController {
     return this.service.update(dto);
   }
 
-  // Returns one legal entity party's tax registration
-  @MessagePattern({ cmd: 'org.legalEntityParties.registrations.findById' })
-  findById(@Payload() data: { id: string }): Promise<LegalEntityTaxRegistrationDto> {
-    this.logger.log(`legalEntityParties.registrations.findById — id: ${data.id}`);
-    return this.service.findById(data.id);
-  }
-
   // Returns a page of a legal entity's tax registrations from the page request cloud sends
   @MessagePattern({ cmd: 'org.legalEntityParties.registrations.table' })
   table(

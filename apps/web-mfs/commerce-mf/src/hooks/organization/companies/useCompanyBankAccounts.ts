@@ -1,16 +1,12 @@
 import type { UseMutationOptions } from '@tanstack/react-query';
 import { type UseQueryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
+import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type {
-  CreatePartyBankAccountPayload,
-  PartyBankAccountPayload,
-  PartyBankAccountRow,
-  PartyBankAccountsTableResponse,
-} from '@/schemas/party-bank-accounts';
+import type { PartyBankAccountRow, PartyBankAccountsTableResponse } from '@/schemas/party-bank-accounts';
 import {
   createCompanyBankAccount,
   deleteCompanyBankAccount,
@@ -36,10 +32,10 @@ export function useCompanyBankAccountsTable(
 
 export function useCreateCompanyBankAccount(
   companyId: string,
-  options?: Omit<UseMutationOptions<PartyBankAccountRow, AxiosError, CreatePartyBankAccountPayload>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<PartyBankAccountRow, AxiosError, CreateBankAccountPayload>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<PartyBankAccountRow, AxiosError, CreatePartyBankAccountPayload>({
+  return useMutation<PartyBankAccountRow, AxiosError, CreateBankAccountPayload>({
     ...options,
     mutationFn: (data) => createCompanyBankAccount({ companyId, data }),
     onSuccess: (...args) => {
@@ -51,7 +47,7 @@ export function useCreateCompanyBankAccount(
 
 interface UpdateBankAccountVars {
   bankAccountId: string;
-  data: PartyBankAccountPayload;
+  data: BankAccountPayload;
 }
 
 export function useUpdateCompanyBankAccount(

@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, desc, eq, exists, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  getColumns,
+  inArray,
+  isNotNull,
+  notExists,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
@@ -58,6 +69,11 @@ const websiteJoin = and(
 export interface PartyTableRow extends Party {
   email: string | null;
   phone: string | null;
+}
+
+export interface LegalEntityLegalNameRow {
+  legalEntityId: string;
+  legalName: string | null;
 }
 
 export type PartyCounts = {
@@ -175,6 +191,14 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
   // The party mirroring a legal entity of the organization, if it has one yet
   async findByLegalEntityId(legalEntityId: string): Promise<Party | undefined> {
     return this.model.findFirst({ where: { legalEntityId } });
+  }
+
+  // The legal name of every legal entity's party in the organization
+  async findLegalEntityLegalNames(): Promise<LegalEntityLegalNameRow[]> {
+    return this.db
+      .select({ legalEntityId: sql<string>`${parties.legalEntityId}`, legalName: parties.legalName })
+      .from(parties)
+      .where(isNotNull(parties.legalEntityId));
   }
 
   // Whether a detail row (address, communication, contact, …) belongs to the party

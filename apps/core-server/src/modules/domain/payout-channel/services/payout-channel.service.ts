@@ -40,11 +40,6 @@ export class PayoutChannelDomainService {
     return this.channelBankAccountRepository.findByLegalEntity(legalEntityId);
   }
 
-  // Lists the channels paying into a bank account
-  findByBankAccount(bankAccountId: string): Promise<PayoutChannelBankAccount[]> {
-    return this.channelBankAccountRepository.findByBankAccount(bankAccountId);
-  }
-
   // Loads the one row a write guards on; RLS hides other organizations' rows, so a miss is a 404
   async requireById(id: string): Promise<PayoutChannelDetail> {
     const row = await this.channelBankAccountRepository.findDetailById(id);

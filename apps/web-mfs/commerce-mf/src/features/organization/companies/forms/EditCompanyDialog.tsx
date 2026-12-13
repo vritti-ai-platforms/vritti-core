@@ -50,7 +50,7 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
           email: data.email,
           phone: data.phone,
           website: data.website,
-          countryCode: data.countryCode,
+          countryCode: company.isLegalEntity ? undefined : data.countryCode,
           address:
             data.line1 && data.addressCountryCode
               ? {
@@ -72,13 +72,16 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
             label="Name"
             placeholder="e.g. Acme Traders"
             disabled={company.isLegalEntity}
-            description={company.isLegalEntity ? 'Your legal entity keeps its own name.' : undefined}
+            description={company.isLegalEntity ? 'The trade name comes from your legal entity.' : undefined}
           />
           <TextField name="legalName" label="Legal Name" placeholder="e.g. Acme Traders Pvt Ltd" />
           <ISOCountrySelector
             name="countryCode"
             label="Country"
-            description="Where the company is based"
+            description={
+              company.isLegalEntity ? 'The country comes from your legal entity.' : 'Where the company is based'
+            }
+            disabled={company.isLegalEntity}
             clearable={false}
           />
         </FormSection>
