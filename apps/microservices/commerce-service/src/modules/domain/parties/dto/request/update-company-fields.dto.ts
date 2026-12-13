@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsISO31661Alpha2,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUppercase,
@@ -19,11 +20,12 @@ export class UpdateCompanyFieldsDto {
   @MaxLength(255)
   displayName?: string;
 
-  @Trim()
+  @Trim({ nullify: false })
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string | null;
+  legalName?: string;
 
   @Trim()
   @IsOptional()

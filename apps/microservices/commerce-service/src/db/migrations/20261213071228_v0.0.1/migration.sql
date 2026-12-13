@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."parties" ADD CONSTRAINT "parties_company_legal_name_chk" CHECK (party_type <> 'COMPANY' OR legal_name IS NOT NULL);

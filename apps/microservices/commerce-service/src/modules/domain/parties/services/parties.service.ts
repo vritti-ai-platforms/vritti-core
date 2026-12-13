@@ -159,6 +159,13 @@ export class PartiesDomainService {
   async ensureLegalEntityParty(data: EnsureLegalEntityPartyDto): Promise<EnsuredLegalEntityParty> {
     const existing = await this.repository.findByLegalEntityId(data.legalEntityId);
     if (!existing) {
+      if (data.legalName === undefined) {
+        throw new BadRequestException({
+          label: 'Legal Name Required',
+          detail: `Legal entity ${data.legalEntityId} needs its legal name before its party can be created.`,
+          errors: [{ field: 'legalName', message: 'Legal name is required' }],
+        });
+      }
       const party = await this.repository.create({
         partyType: PartyTypeValues.COMPANY,
         displayName: data.name,

@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsISO31661Alpha2,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUppercase,
@@ -21,12 +22,13 @@ export class UpdateCompanyDto {
   @MaxLength(255)
   displayName?: string;
 
-  @Trim()
-  @ApiPropertyOptional({ description: 'Registered legal name' })
+  @Trim({ nullify: false })
+  @ApiPropertyOptional({ description: 'Registered legal name; it can be changed but not cleared' })
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string | null;
+  legalName?: string;
 
   @Trim()
   @ApiPropertyOptional({ description: 'Primary email address' })

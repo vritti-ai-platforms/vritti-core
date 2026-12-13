@@ -21,12 +21,12 @@ export class CreateCompanyDto {
   @MaxLength(255)
   displayName: string;
 
-  @Trim()
-  @ApiPropertyOptional({ description: 'Registered legal name', example: 'Acme Corporation Pvt Ltd' })
-  @IsOptional()
+  @Trim({ nullify: false })
+  @ApiProperty({ description: 'Registered legal name', example: 'Acme Corporation Pvt Ltd' })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string | null;
+  legalName: string;
 
   @Trim()
   @ApiPropertyOptional({ description: 'Primary email address' })

@@ -53,6 +53,7 @@ export const parties = commerceSchema.table(
       .on(table.organizationId, table.legalEntityId)
       .where(sql`legal_entity_id IS NOT NULL`),
     check('parties_legal_entity_company_chk', sql`legal_entity_id IS NULL OR party_type = 'COMPANY'`),
+    check('parties_company_legal_name_chk', sql`party_type <> 'COMPANY' OR legal_name IS NOT NULL`),
     orgIsolationPolicy(),
   ],
 );

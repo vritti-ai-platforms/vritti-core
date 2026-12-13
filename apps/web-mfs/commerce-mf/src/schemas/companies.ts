@@ -41,7 +41,7 @@ export const CONTACT_FUNCTION_OPTIONS: PartyFunctionOption[] = CONTACT_FUNCTIONS
 export const createCompanySchema = z
   .object({
     displayName: z.string().min(1, 'Name is required').max(255, 'Name must be at most 255 characters'),
-    legalName: z.string().max(255).optional(),
+    legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).optional(),
     website: z.string().max(255).optional(),
@@ -68,7 +68,7 @@ export const createCompanySchema = z
 export const updateCompanySchema = z
   .object({
     displayName: z.string().min(1, 'Name is required').max(255).optional(),
-    legalName: z.string().max(255).nullable().optional(),
+    legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).nullable().optional(),
     website: z.string().max(255).nullable().optional(),
@@ -121,7 +121,7 @@ export interface CompanyAddressInput {
 
 export interface CreateCompanyPayload {
   displayName: string;
-  legalName?: string;
+  legalName: string;
   email?: string;
   phone?: string;
   website?: string;
@@ -131,7 +131,7 @@ export interface CreateCompanyPayload {
 
 export interface UpdateCompanyPayload {
   displayName?: string;
-  legalName?: string | null;
+  legalName?: string;
   email?: string;
   phone?: string | null;
   website?: string | null;

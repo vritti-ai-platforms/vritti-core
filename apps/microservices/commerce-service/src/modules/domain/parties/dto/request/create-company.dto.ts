@@ -19,11 +19,11 @@ export class CreateCompanyDto {
   @MaxLength(255)
   displayName: string;
 
-  @Trim()
-  @IsOptional()
+  @Trim({ nullify: false })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  legalName?: string | null;
+  legalName: string;
 
   @Trim()
   @IsOptional()
