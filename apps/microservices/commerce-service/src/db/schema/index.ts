@@ -42,6 +42,7 @@ export * from './offering-attributes';
 export * from './offering-dimensions';
 export * from './offering-variants';
 export * from './offerings';
+export * from './order-item-components';
 export * from './order-packages';
 export * from './orders';
 export * from './packaging-types';

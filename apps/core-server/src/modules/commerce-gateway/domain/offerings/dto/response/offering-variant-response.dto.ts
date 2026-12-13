@@ -59,7 +59,7 @@ export class OfferingVariantResponseDto {
   fulfilmentType: string;
   @ApiProperty({ description: 'Pinned to this variant, so an offering-level change no longer cascades to it' })
   isFulfilmentOverridden: boolean;
-  @ApiProperty({ description: 'False once the variant appears on an order line' })
+  @ApiProperty({ description: 'False while a checkout still to become an order holds the variant' })
   canDelete: boolean;
   @ApiProperty({ description: "Follows the offering's tax class unless overridden" })
   taxClassId: string;

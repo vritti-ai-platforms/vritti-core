@@ -24,8 +24,8 @@ export class OrderPickLocationDto {
 export class OrderPickComponentDto {
   inventoryItemId: string;
   name: string;
-  sku: string | null;
-  // How much the line needs in the item's stock unit; null when the bill's unit has no conversion to it
+  sku: string;
+  // How much the line needs in the item's stock unit; null when the component's unit has no conversion to it
   requiredQuantity: number | null;
   uomSymbol: string | null;
   // The weight of one stock unit in grams; null when the item has none

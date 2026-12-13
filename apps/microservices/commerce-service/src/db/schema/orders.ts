@@ -130,12 +130,8 @@ export const orderItems = commerceSchema.table(
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
-    offeringId: uuid('offering_id')
-      .notNull()
-      .references(() => offerings.id),
-    offeringVariantId: uuid('offering_variant_id')
-      .notNull()
-      .references(() => offeringVariants.id),
+    offeringId: uuid('offering_id').references(() => offerings.id, { onDelete: 'set null' }),
+    offeringVariantId: uuid('offering_variant_id').references(() => offeringVariants.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 500 }).notNull(),
     code: varchar('code', { length: 200 }),
     quantity: integer('quantity').notNull().default(1),
@@ -155,6 +151,7 @@ export const orderItems = commerceSchema.table(
   (table) => [
     index('idx_order_items_order').on(table.orderId),
     index('idx_order_items_variant').on(table.offeringVariantId),
+    index('idx_order_items_offering').on(table.offeringId),
   ],
 );
 

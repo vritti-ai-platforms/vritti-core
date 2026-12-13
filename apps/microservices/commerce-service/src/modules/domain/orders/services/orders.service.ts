@@ -74,8 +74,8 @@ export class OrdersDomainService {
 
   constructor(private readonly repository: OrdersDomainRepository) {}
 
-  // Creates a new order with items, denormalizing catalog data. Priced in the store's currency, which the caller
-  // reads from the request's site context
+  // Creates a new order with items, denormalizing catalog data and each variant's bill of materials. Priced in the
+  // store's currency, which the caller reads from the request's site context
   async create(data: CreateOrderDto, currencyCode: string): Promise<OrderDto> {
     const orderNumber = await this.repository.generateOrderNumber();
 
@@ -110,8 +110,7 @@ export class OrdersDomainService {
       totalAmount: toMinorBigInt(totalAmount),
     });
 
-    // Insert order items
-    await this.repository.createItems(
+    const items = await this.repository.createItems(
       itemRows.map((item) => ({
         orderId: entity.id,
         offeringId: item.offeringId,
@@ -126,6 +125,7 @@ export class OrdersDomainService {
         notes: item.notes ?? null,
       })),
     );
+    await this.repository.createItemComponents(items.map((item) => item.id));
 
     this.logger.log(`Created order: ${entity.orderNumber} (${entity.id})`);
     return OrderDto.from(entity);
@@ -300,7 +300,8 @@ export class OrdersDomainService {
     return OrderDto.from(entity);
   }
 
-  // Inserts one store's order of a checkout with its lines as frozen, numbered in the store's sequence
+  // Inserts one store's order of a checkout with its lines as frozen and each line's bill of materials as it stands now,
+  // numbered in the store's sequence
   private async createFromCheckout(
     input: CheckoutOrderInput,
     payment: Pick<NewOrder, 'paymentStatus' | 'paymentIntentId' | 'placedAt' | 'needsReview'>,
@@ -336,7 +337,7 @@ export class OrdersDomainService {
         needsReview: payment.needsReview,
       });
 
-      await this.repository.createItems(
+      const items = await this.repository.createItems(
         lines.map((line) => ({
           orderId: order.id,
           offeringId: line.offeringId,
@@ -351,6 +352,7 @@ export class OrdersDomainService {
           total: line.lineTotal,
         })),
       );
+      await this.repository.createItemComponents(items.map((item) => item.id));
       return order;
     });
   }

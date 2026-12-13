@@ -2,8 +2,8 @@ import type { OrderAddress, OrderType } from '@/db/schema';
 
 // One line of a paid order, priced as the checkout froze it
 export interface PaidOrderLine {
-  offeringId: string;
-  offeringVariantId: string;
+  offeringId: string | null;
+  offeringVariantId: string | null;
   name: string;
   code: string | null;
   quantity: number;
