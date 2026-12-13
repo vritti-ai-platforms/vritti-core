@@ -36,6 +36,7 @@ export type CartSite = {
   itemCount: number;
   // Gateway codes this store accepts, e.g. "razorpay"
   gateways: string[];
+  codEnabled: boolean;
 };
 
 export type Cart = {
@@ -51,6 +52,7 @@ export type Cart = {
     // Gateway codes that pay for every store in one payment. Empty when the stores share none, and the cart cannot
     // be checked out as one until a store's lines are removed
     gateways: string[];
+    codEnabled: boolean;
   };
   // Each gateway code above, once, with its logo as uploaded to the gateway catalog (null when none is)
   gatewayLogos: { gatewayCode: string; logoUrl: string | null }[];
@@ -65,6 +67,7 @@ export function toCart(raw: CartFieldsFragment): Cart {
     subtotal: { currency: site.subtotal.currency, value: site.subtotal.value },
     itemCount: site.itemCount,
     gateways: [...site.gateways],
+    codEnabled: site.codEnabled,
   }));
   return {
     currencyCode: raw.currencyCode,
@@ -72,7 +75,7 @@ export function toCart(raw: CartFieldsFragment): Cart {
     items: sites.flatMap((site) => site.items),
     subtotal: { currency: raw.subtotal.currency, value: raw.subtotal.value },
     itemCount: raw.itemCount,
-    checkout: { gateways: [...raw.checkout.gateways] },
+    checkout: { gateways: [...raw.checkout.gateways], codEnabled: raw.checkout.codEnabled },
     gatewayLogos: raw.gatewayLogos.map((entry) => ({ gatewayCode: entry.gatewayCode, logoUrl: entry.logoUrl ?? null })),
   };
 }

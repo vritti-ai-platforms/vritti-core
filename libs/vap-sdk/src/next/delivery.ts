@@ -1,4 +1,4 @@
-import type { PartyAddress } from '@vritti/vap-sdk';
+import type { DeliveryCheck, DeliveryStatus, PartyAddress } from '@vritti/vap-sdk';
 import { getCurrentParty } from './party.js';
 import { resolvePayload } from './payload-adapter.js';
 import { vapSdk } from './visitor-session.js';
@@ -22,5 +22,57 @@ export async function getDeliveryAddresses(): Promise<DeliveryAddresses | null> 
     return { current: addresses.find((address) => address.isDefault) ?? addresses[0] ?? null, addresses };
   } catch {
     return null;
+  }
+}
+
+export type DefaultAddressDeliveryCheck = { siteId: string; status: DeliveryStatus; codAvailable: boolean };
+
+export type DefaultAddressDelivery = {
+  pincode: string | null;
+  checks: DefaultAddressDeliveryCheck[];
+  failed: boolean;
+};
+
+const PINCODE = /^\d{6}$/;
+
+const MAX_SITES_PER_CHECK = 20;
+
+// Checks the signed-in party's default address against the given stores; a core failure answers every store UNKNOWN
+export async function checkDefaultAddressDelivery(siteIds: string[]): Promise<DefaultAddressDelivery> {
+  const unknown = (): DefaultAddressDeliveryCheck[] =>
+    siteIds.map((siteId) => ({ siteId, status: 'UNKNOWN', codAvailable: false }));
+
+  const party = await getCurrentParty();
+  if (!party?.partyId) return { pincode: null, checks: unknown(), failed: false };
+
+  let pincode: string | null = null;
+  try {
+    const payload = await resolvePayload();
+    const sdk = await vapSdk(payload, { partyId: party.partyId });
+    const addresses = await sdk.people.addresses();
+    const address = addresses.find((entry) => entry.isDefault) ?? addresses[0];
+    const postalCode = address?.postalCode?.trim() || null;
+    pincode = postalCode;
+    // Leaves a pincode core would refuse unchecked rather than failing the page
+    if (!postalCode || !PINCODE.test(postalCode) || siteIds.length === 0) {
+      return { pincode, checks: unknown(), failed: false };
+    }
+
+    const batches: string[][] = [];
+    for (let start = 0; start < siteIds.length; start += MAX_SITES_PER_CHECK) {
+      batches.push(siteIds.slice(start, start + MAX_SITES_PER_CHECK));
+    }
+    const answered = (await Promise.all(batches.map((batch) => sdk.delivery.check(postalCode, batch)))).flat();
+    const bySite = new Map<string, DeliveryCheck>(answered.map((check) => [check.siteId, check]));
+    return {
+      pincode,
+      checks: siteIds.map((siteId) => {
+        const check = bySite.get(siteId);
+        return { siteId, status: check?.status ?? 'UNKNOWN', codAvailable: check?.codAvailable ?? false };
+      }),
+      failed: false,
+    };
+  } catch {
+    return { pincode, checks: unknown(), failed: true };
   }
 }

@@ -6,6 +6,7 @@ export type {
   ConfirmPaymentActionState,
   PayCheckoutActionState,
   PaymentIntentActionState,
+  PlaceCodOrderActionState,
   StartCheckoutActionState,
 } from './payments-actions.js';
 export {
@@ -17,6 +18,7 @@ export {
   getCheckoutAction,
   getPaymentIntentAction,
   payCheckoutAction,
+  placeCodOrderAction,
   startCheckoutAction,
 } from './payments-actions.js';
 export type { PartyActionState } from './state.js';

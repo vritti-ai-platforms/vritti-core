@@ -66815,6 +66815,10 @@
           "isStandard"
         ]
       },
+      "CurrencyAmountDto": {
+        "type": "object",
+        "properties": {}
+      },
       "SiteDto": {
         "type": "object",
         "properties": {
@@ -66872,6 +66876,25 @@
             "type": "object",
             "nullable": true
           },
+          "codEnabled": {
+            "type": "boolean",
+            "description": "Whether the site takes cash on delivery orders",
+            "example": false
+          },
+          "codMaxAmount": {
+            "description": "The largest order the site takes cash on delivery for, in its legal entity's currency; null = no limit",
+            "example": {
+              "currency": "INR",
+              "value": "5000.00"
+            },
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "example": "2024-01-15T10:30:00Z"
@@ -66891,6 +66914,7 @@
           "sortOrder",
           "timezone",
           "legalEntityId",
+          "codEnabled",
           "createdAt",
           "updatedAt"
         ]
@@ -67359,6 +67383,25 @@
             "example": {
               "city": "Mysore"
             }
+          },
+          "codEnabled": {
+            "type": "boolean",
+            "description": "Whether the site takes cash on delivery orders",
+            "example": true
+          },
+          "codMaxAmount": {
+            "description": "The largest order the site takes cash on delivery for, in its legal entity's currency; null clears the limit",
+            "example": {
+              "currency": "INR",
+              "value": "5000.00"
+            },
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           },
           "isActive": {
             "type": "boolean",
@@ -73976,10 +74019,6 @@
         "required": [
           "reason"
         ]
-      },
-      "CurrencyAmountDto": {
-        "type": "object",
-        "properties": {}
       },
       "SiteStockLocationResponseDto": {
         "type": "object",

@@ -52,6 +52,11 @@ export class CartSite {
   // Gateway codes with a payout switched on for this store, e.g. razorpay
   @Field(() => [String], { description: 'Gateway codes this store accepts, e.g. razorpay.' })
   gateways: string[];
+
+  @Field(() => Boolean, {
+    description: 'Whether this store takes cash on delivery for a cart of this value. No courier is asked here.',
+  })
+  codEnabled: boolean;
 }
 
 // How the whole cart can be paid in one payment
@@ -63,6 +68,9 @@ export class CartCheckout {
     description: 'Gateway codes that pay for every store in one payment. Empty when the stores share none.',
   })
   gateways: string[];
+
+  @Field(() => Boolean, { description: 'Whether every store with items takes cash on delivery.' })
+  codEnabled: boolean;
 }
 
 // A gateway the cart can be paid through, and its logo as uploaded to the gateway catalog in Vritti Cloud

@@ -10,8 +10,7 @@ export interface PaidOrderLine {
   unitPrice: bigint;
 }
 
-// An order placed already paid — one store's share of a converted checkout
-export interface PaidOrderInput {
+export interface CheckoutOrderInput {
   partyId: string;
   currencyCode: string;
   type: OrderType;
@@ -21,9 +20,17 @@ export interface PaidOrderInput {
   notes: string | null;
   lines: PaidOrderLine[];
   checkoutId: string;
+}
+
+// An order placed already paid — one store's share of a converted checkout
+export interface PaidOrderInput extends CheckoutOrderInput {
   paymentIntentId: string;
   // When the money landed: the moment the order is placed in the store's queue
   paidAt: Date;
   // True when the checkout had been cancelled before its payment landed — the order is flagged for staff review
   needsReview: boolean;
+}
+
+export interface CodOrderInput extends CheckoutOrderInput {
+  placedAt: Date;
 }

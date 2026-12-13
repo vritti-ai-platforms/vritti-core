@@ -164,6 +164,11 @@ type CartSite {
 
   """Gateway codes this store accepts, e.g. razorpay."""
   gateways: [String!]!
+
+  """
+  Whether this store takes cash on delivery for a cart of this value. No courier is asked here.
+  """
+  codEnabled: Boolean!
 }
 
 type CartCheckout {
@@ -171,6 +176,9 @@ type CartCheckout {
   Gateway codes that pay for every store in one payment. Empty when the stores share none.
   """
   gateways: [String!]!
+
+  """Whether every store with items takes cash on delivery."""
+  codEnabled: Boolean!
 }
 
 type CartGatewayLogo {
@@ -485,6 +493,24 @@ enum AppSiteType {
   PRODUCTION
 }
 
+type DeliveryCheck {
+  siteId: ID!
+  pincode: String!
+  status: DeliveryStatus!
+
+  """Whether a courier of the store takes cash on delivery there."""
+  codAvailable: Boolean!
+}
+
+"""
+DELIVERABLE: a courier of the store delivers there. NOT_DELIVERABLE: none does. UNKNOWN: the couriers could not be asked; never blocks a shopper.
+"""
+enum DeliveryStatus {
+  DELIVERABLE
+  NOT_DELIVERABLE
+  UNKNOWN
+}
+
 type PaymentReference {
   type: String!
   id: String!
@@ -547,6 +573,19 @@ enum PaymentIntentStatus {
   REFUND_FAILED
 }
 
+type CheckoutCodOffer {
+  """Whether every store of the checkout takes cash on delivery."""
+  enabled: Boolean!
+
+  """Whether this checkout can be placed as a cash on delivery order now."""
+  offered: Boolean!
+
+  """
+  Why cash on delivery is enabled but not offered, worded for the shopper; null otherwise.
+  """
+  unavailableReason: String
+}
+
 type CheckoutStoreShare {
   siteId: ID!
   legalEntityId: ID!
@@ -570,6 +609,17 @@ type CheckoutCustomer {
 type Checkout {
   id: ID!
   status: CheckoutStatus!
+
+  """How the checkout is paid; ONLINE until it is placed as COD."""
+  paymentMode: CheckoutPaymentMode!
+
+  """
+  Whether every store delivers to the checkout’s address; the worst of its stores. UNKNOWN without an address, and once the checkout is no longer OPEN.
+  """
+  deliveryStatus: DeliveryStatus!
+
+  """Whether the checkout can be placed as a cash on delivery order."""
+  cod: CheckoutCodOffer!
   currencyCode: String!
   total: Money!
   sites: [CheckoutStoreShare!]!
@@ -598,7 +648,7 @@ type Checkout {
 }
 
 """
-OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists. EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it.
+OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists, paid or placed as cash on delivery. EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it.
 """
 enum CheckoutStatus {
   OPEN
@@ -608,7 +658,16 @@ enum CheckoutStatus {
   CANCELLED
 }
 
+"""
+ONLINE: paid through a gateway. COD: placed as a cash on delivery order, paid when it arrives.
+"""
+enum CheckoutPaymentMode {
+  ONLINE
+  COD
+}
+
 type Query {
+  deliveryChecks(input: DeliveryChecksInput!): [DeliveryCheck!]!
   paymentIntent(input: PaymentIntentRefInput!): PaymentIntent!
   activeCheckout: Checkout
   checkout(input: CheckoutRefInput!): Checkout!
@@ -634,6 +693,14 @@ type Query {
   siteCatalogListingByCode(code: String!, currencyCode: String!): CatalogListingDetail
   siteCatalogListingsByCodes(codes: [String!]!, currencyCode: String!, filters: [FilterInput!]): [CatalogListing!]!
   offeringVariants(search: String, excludeIds: [ID!], limit: Int, offset: Int): OfferingVariantOptions!
+}
+
+input DeliveryChecksInput {
+  """The six-digit pincode to deliver to."""
+  pincode: String!
+
+  """The stores to check, at most 20."""
+  siteIds: [ID!]!
 }
 
 input PaymentIntentRefInput {
@@ -674,6 +741,7 @@ type Mutation {
   confirmPayment(input: ConfirmPaymentInput!): PaymentIntent!
   cancelPaymentIntent(input: PaymentIntentRefInput!): PaymentIntent!
   startCheckout(input: CheckoutStartInput!): Checkout!
+  placeCodOrder(input: CheckoutRefInput!): Checkout!
   changeCheckoutAddress(input: CheckoutAddressInput!): Checkout!
   changeCheckoutContact(input: CheckoutContactInput!): Checkout!
   cancelCheckout(input: CheckoutRefInput!): Checkout!

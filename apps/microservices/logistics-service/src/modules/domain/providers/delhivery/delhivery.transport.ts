@@ -12,6 +12,8 @@ import {
   type ProviderEstimate,
   type ProviderEstimateInput,
   type ProviderLabel,
+  type ProviderServiceability,
+  type ProviderServiceabilityRoute,
   type ProviderShipmentUpdate,
   type ProviderTracking,
   type WebhookTestResult,
@@ -104,6 +106,8 @@ const TRACKING_PAGE = 'https://www.delhivery.com/track-v2/package/';
 interface DelhiveryPincodeResponse {
   delivery_codes?: { postal_code?: { pin?: number | string; pre_paid?: string; cod?: string; pickup?: string } }[];
 }
+
+type DelhiveryPincodeFlag = 'pre_paid' | 'cod' | 'pickup';
 
 // What the shipping charge read answers for one parcel, in rupees
 interface DelhiveryChargeRow {
@@ -501,7 +505,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     const auth = this.auth(credentials, mode);
     const isCod = parcel.paymentMode === 'COD';
     const [served, charges, picksUp] = await Promise.all([
-      this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', { filter_codes: parcel.deliveryPincode }),
+      this.readPincode(auth, parcel.deliveryPincode),
       this.http.get<DelhiveryChargeRow[]>(auth, '/api/kinko/v1/invoice/charges/.json', {
         md: 'S',
         ss: 'Delivered',
@@ -533,6 +537,24 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       amount: Math.round(total * 100),
       taxAmount: row.tax_data ? Math.round(tax * 100) : null,
       currency: RATE_CURRENCY,
+    };
+  }
+
+  // Reads the pickup flag of the pickup pincode and the prepaid and cash on delivery flags of the delivery pincode
+  async checkServiceability(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    route: ProviderServiceabilityRoute,
+  ): Promise<ProviderServiceability> {
+    const auth = this.auth(credentials, mode);
+    const [from, to] = await Promise.all([
+      this.tryReadPincode(auth, route.pickupPincode),
+      this.tryReadPincode(auth, route.deliveryPincode),
+    ]);
+    return {
+      pickup: pincodeFlag(from, 'pickup'),
+      prepaid: pincodeFlag(to, 'pre_paid'),
+      cod: pincodeFlag(to, 'cod'),
     };
   }
 
@@ -662,19 +684,30 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   // Asks whether Delhivery collects from the pincode; a read that fails or cannot be read counts as yes
   private async picksUpFrom(auth: DelhiveryAuth, pincode: string): Promise<boolean> {
     try {
-      const served = await this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', {
-        filter_codes: pincode,
-      });
-      const rows = isRecord(served) ? served.delivery_codes : null;
-      if (Array.isArray(rows) && rows.length === 0) return false;
-      const pickup = Array.isArray(rows) ? rows[0]?.postal_code?.pickup : null;
-      if (typeof pickup === 'string') return pickup.trim().toUpperCase() === 'Y';
+      const pickup = pincodeFlag(await this.readPincode(auth, pincode), 'pickup');
+      if (pickup !== null) return pickup;
       this.logger.warn(`Pickup check of ${pincode} could not be read, so the pincode counts as served`);
     } catch (error) {
       const reason = error instanceof HttpException ? error.message : 'unknown failure';
       this.logger.warn(`Pickup check of ${pincode} failed, so the pincode counts as served :: ${reason}`);
     }
     return true;
+  }
+
+  // Reads one pincode's serviceability answer; null when the read fails
+  private async tryReadPincode(auth: DelhiveryAuth, pincode: string): Promise<DelhiveryPincodeResponse | null> {
+    try {
+      return await this.readPincode(auth, pincode);
+    } catch (error) {
+      const reason = error instanceof HttpException ? error.message : 'unknown failure';
+      this.logger.warn(`Serviceability of ${pincode} failed :: ${reason}`);
+      return null;
+    }
+  }
+
+  // Reads what Delhivery serves at one pincode
+  private readPincode(auth: DelhiveryAuth, pincode: string): Promise<DelhiveryPincodeResponse> {
+    return this.http.get<DelhiveryPincodeResponse>(auth, '/c/api/pin-codes/json/', { filter_codes: pincode });
   }
 
   // Reads the token out of the credential set core decrypted for this one call
@@ -689,6 +722,17 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     }
     return { apiToken, mode };
   }
+}
+
+// Reads one Y/N flag of a pincode answer: false for a pincode Delhivery leaves out, null when it cannot be read
+function pincodeFlag(served: unknown, flag: DelhiveryPincodeFlag): boolean | null {
+  const rows = isRecord(served) ? served.delivery_codes : null;
+  if (!Array.isArray(rows)) return null;
+  if (rows.length === 0) return false;
+  const first: unknown = rows[0];
+  const postalCode = isRecord(first) && isRecord(first.postal_code) ? first.postal_code : null;
+  const value = postalCode?.[flag];
+  return typeof value === 'string' ? value.trim().toUpperCase() === 'Y' : null;
 }
 
 // The name the site is on record under at Delhivery: its own name with the end of its id, so two sites of one name

@@ -41,6 +41,13 @@ export interface LogisticsProviderTransport {
     mode: ProviderAccountMode,
     parcel: ProviderEstimateInput,
   ): Promise<ProviderEstimate>;
+  // Asks whether the provider collects from one pincode and delivers to another, prepaid and cash on delivery. Never
+  // throws for a provider that fails: a part it could not answer is null
+  checkServiceability(
+    credentials: Record<string, string>,
+    mode: ProviderAccountMode,
+    route: ProviderServiceabilityRoute,
+  ): Promise<ProviderServiceability>;
   // Reads where each parcel stands from the provider's tracking API
   trackShipment(
     credentials: Record<string, string>,
@@ -85,6 +92,17 @@ export interface ProviderEstimate {
   // The tax inside the charge; null when the provider does not say
   taxAmount: number | null;
   currency: string;
+}
+
+export interface ProviderServiceabilityRoute {
+  pickupPincode: string;
+  deliveryPincode: string;
+}
+
+export interface ProviderServiceability {
+  pickup: boolean | null;
+  prepaid: boolean | null;
+  cod: boolean | null;
 }
 
 // What a provider is asked to carry. Amounts are in minor units of the currency

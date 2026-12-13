@@ -1,9 +1,11 @@
+import { CheckProviderServiceabilityDto } from '@domain/providers/dto/request/check-provider-serviceability.dto';
 import { EstimateProviderChargeDto } from '@domain/providers/dto/request/estimate-provider-charge.dto';
 import { SendProviderWebhookTestDto } from '@domain/providers/dto/request/send-provider-webhook-test.dto';
 import { VerifyProviderCredentialsDto } from '@domain/providers/dto/request/verify-provider-credentials.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
+  type CheckProviderServiceabilityResult,
   type EstimateProviderChargeResult,
   type ProviderListResult,
   ProvidersService,
@@ -39,5 +41,13 @@ export class ProvidersController {
   async estimateCharge(@Payload() dto: EstimateProviderChargeDto): Promise<EstimateProviderChargeResult> {
     this.logger.log(`providers.estimateCharge — provider: ${dto.providerCode}, mode: ${dto.mode}`);
     return this.service.estimateCharge(dto);
+  }
+
+  @MessagePattern({ cmd: 'logistics.providers.checkServiceability' })
+  async checkServiceability(
+    @Payload() dto: CheckProviderServiceabilityDto,
+  ): Promise<CheckProviderServiceabilityResult> {
+    this.logger.log(`providers.checkServiceability — provider: ${dto.providerCode}, mode: ${dto.mode}`);
+    return this.service.checkServiceability(dto);
   }
 }

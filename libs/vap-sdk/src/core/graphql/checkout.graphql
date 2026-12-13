@@ -1,6 +1,13 @@
 fragment CheckoutFields on Checkout {
   id
   status
+  paymentMode
+  deliveryStatus
+  cod {
+    enabled
+    offered
+    unavailableReason
+  }
   currencyCode
   total {
     ...MoneyFields
@@ -32,6 +39,12 @@ fragment CheckoutFields on Checkout {
 
 mutation StartCheckout($input: CheckoutStartInput!) {
   startCheckout(input: $input) {
+    ...CheckoutFields
+  }
+}
+
+mutation PlaceCodOrder($input: CheckoutRefInput!) {
+  placeCodOrder(input: $input) {
     ...CheckoutFields
   }
 }

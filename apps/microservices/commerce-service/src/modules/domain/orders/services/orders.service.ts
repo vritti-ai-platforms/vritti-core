@@ -28,7 +28,7 @@ import { OrderDetailDto, OrderDto, OrderItemDto } from '../dto/entity/order.dto'
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { CreateOrderDto, CreateOrderItemDto } from '../dto/request/create-order.dto';
-import type { PaidOrderInput } from '../dto/request/paid-order-input.dto';
+import type { CheckoutOrderInput, CodOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
 import { isOpenToStaff } from '../order-flow';
 import {
   BEFORE_FULFILLMENT_STATUSES,
@@ -134,58 +134,29 @@ export class OrdersDomainService {
   // Opens an online order already paid for — what a converted checkout becomes at one store. The store's queue sees it
   // from the moment the money landed
   async createPaid(input: PaidOrderInput): Promise<Order> {
-    const lines = input.lines.map((line) => ({ ...line, lineTotal: line.unitPrice * BigInt(line.quantity) }));
-    const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
-
-    const entity = await this.repository.transaction(async () => {
-      const orderNumber = await this.repository.generateOrderNumber();
-      const order = await this.repository.create({
-        orderNumber,
-        type: input.type,
-        channel: OrderSourceValues.ONLINE,
-        status: OrderStatusValues.UNFULFILLED,
-        shipmentStatus: initialShipmentStatus(input.type),
-        paymentStatus: OrderPaymentStatusValues.PAID,
-        partyId: input.partyId,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-        shipmentAddress: input.shipmentAddress,
-        shipmentPincode: input.shipmentAddress?.pincode ?? null,
-        notes: input.notes,
-        checkoutId: input.checkoutId,
-        currencyCode: input.currencyCode,
-        subtotal,
-        taxAmount: 0n,
-        serviceCharge: 0n,
-        deliveryCharge: 0n,
-        discountAmount: 0n,
-        totalAmount: subtotal,
-        paymentIntentId: input.paymentIntentId,
-        // The store's queue orders by placement — a paid checkout becomes an order when the money lands
-        placedAt: input.paidAt,
-        needsReview: input.needsReview,
-      });
-
-      await this.repository.createItems(
-        lines.map((line) => ({
-          orderId: order.id,
-          offeringId: line.offeringId,
-          offeringVariantId: line.offeringVariantId,
-          name: line.name,
-          code: line.code,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice,
-          taxRate: 0,
-          taxAmount: 0n,
-          subtotal: line.lineTotal,
-          total: line.lineTotal,
-        })),
-      );
-      return order;
+    const entity = await this.createFromCheckout(input, {
+      paymentStatus: OrderPaymentStatusValues.PAID,
+      paymentIntentId: input.paymentIntentId,
+      // The store's queue orders by placement — a paid checkout becomes an order when the money lands
+      placedAt: input.paidAt,
+      needsReview: input.needsReview,
     });
-
     this.logger.log(
-      `Order ${entity.orderNumber} (${entity.id}) placed paid from checkout ${input.checkoutId} — ${subtotal} ${input.currencyCode}`,
+      `Order ${entity.orderNumber} (${entity.id}) placed paid from checkout ${input.checkoutId} — ${entity.subtotal} ${input.currencyCode}`,
+    );
+    return entity;
+  }
+
+  // Opens an online order to be paid in cash at delivery — one store's share of a checkout placed as cash on delivery
+  async createCod(input: CodOrderInput): Promise<Order> {
+    const entity = await this.createFromCheckout(input, {
+      paymentStatus: OrderPaymentStatusValues.COD,
+      paymentIntentId: null,
+      placedAt: input.placedAt,
+      needsReview: false,
+    });
+    this.logger.log(
+      `Order ${entity.orderNumber} (${entity.id}) placed as cash on delivery from checkout ${input.checkoutId} — ${entity.subtotal} ${input.currencyCode}`,
     );
     return entity;
   }
@@ -327,6 +298,61 @@ export class OrdersDomainService {
     const entity = await this.repository.update(id, { onHold: false, holdReason: null });
     this.logger.log(`Order ${entity.orderNumber} hold lifted`);
     return OrderDto.from(entity);
+  }
+
+  // Inserts one store's order of a checkout with its lines as frozen, numbered in the store's sequence
+  private async createFromCheckout(
+    input: CheckoutOrderInput,
+    payment: Pick<NewOrder, 'paymentStatus' | 'paymentIntentId' | 'placedAt' | 'needsReview'>,
+  ): Promise<Order> {
+    const lines = input.lines.map((line) => ({ ...line, lineTotal: line.unitPrice * BigInt(line.quantity) }));
+    const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
+
+    return this.repository.transaction(async () => {
+      const orderNumber = await this.repository.generateOrderNumber();
+      const order = await this.repository.create({
+        orderNumber,
+        type: input.type,
+        channel: OrderSourceValues.ONLINE,
+        status: OrderStatusValues.UNFULFILLED,
+        shipmentStatus: initialShipmentStatus(input.type),
+        paymentStatus: payment.paymentStatus,
+        partyId: input.partyId,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        shipmentAddress: input.shipmentAddress,
+        shipmentPincode: input.shipmentAddress?.pincode ?? null,
+        notes: input.notes,
+        checkoutId: input.checkoutId,
+        currencyCode: input.currencyCode,
+        subtotal,
+        taxAmount: 0n,
+        serviceCharge: 0n,
+        deliveryCharge: 0n,
+        discountAmount: 0n,
+        totalAmount: subtotal,
+        paymentIntentId: payment.paymentIntentId,
+        placedAt: payment.placedAt,
+        needsReview: payment.needsReview,
+      });
+
+      await this.repository.createItems(
+        lines.map((line) => ({
+          orderId: order.id,
+          offeringId: line.offeringId,
+          offeringVariantId: line.offeringVariantId,
+          name: line.name,
+          code: line.code,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          taxRate: 0,
+          taxAmount: 0n,
+          subtotal: line.lineTotal,
+          total: line.lineTotal,
+        })),
+      );
+      return order;
+    });
   }
 
   private async requireOrder(id: string): Promise<Order> {

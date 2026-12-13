@@ -1,8 +1,13 @@
+import type { CheckProviderServiceabilityDto } from '@domain/providers/dto/request/check-provider-serviceability.dto';
 import type { EstimateProviderChargeDto } from '@domain/providers/dto/request/estimate-provider-charge.dto';
 import type { SendProviderWebhookTestDto } from '@domain/providers/dto/request/send-provider-webhook-test.dto';
 import type { VerifyProviderCredentialsDto } from '@domain/providers/dto/request/verify-provider-credentials.dto';
 import { ProviderRegistry } from '@domain/providers/provider-registry';
-import type { ProviderDescriptor, ProviderEstimate } from '@domain/providers/provider-transport';
+import type {
+  ProviderDescriptor,
+  ProviderEstimate,
+  ProviderServiceability,
+} from '@domain/providers/provider-transport';
 import { Injectable, Logger } from '@nestjs/common';
 
 export interface ProviderListResult {
@@ -18,6 +23,8 @@ export interface SendProviderWebhookTestResult {
 }
 
 export type EstimateProviderChargeResult = ProviderEstimate;
+
+export type CheckProviderServiceabilityResult = ProviderServiceability;
 
 @Injectable()
 export class ProvidersService {
@@ -50,6 +57,14 @@ export class ProvidersService {
       deliveryPincode: dto.deliveryPincode,
       weightGrams: dto.weightGrams,
       paymentMode: dto.paymentMode,
+    });
+  }
+
+  // Asks the provider whether it carries a parcel between two pincodes; nothing is booked or persisted here
+  async checkServiceability(dto: CheckProviderServiceabilityDto): Promise<CheckProviderServiceabilityResult> {
+    return this.registry.resolve(dto.providerCode).checkServiceability(dto.credentials, dto.mode, {
+      pickupPincode: dto.pickupPincode,
+      deliveryPincode: dto.deliveryPincode,
     });
   }
 }

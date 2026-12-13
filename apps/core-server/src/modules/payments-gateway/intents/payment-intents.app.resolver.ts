@@ -91,6 +91,19 @@ export class PaymentIntentsAppResolver {
     return this.service.startCheckout({ orgId, appId, partyId }, input);
   }
 
+  // Places one of the party's open checkouts as a cash on delivery order, paid when it arrives
+  @Mutation(() => Checkout, { name: 'placeCodOrder' })
+  @RequirePermission(SITE_PAYMENTS.create)
+  placeCodOrder(
+    @OrgId() orgId: string,
+    @AppId() appId: string,
+    @PartyId() partyId: string,
+    @Args('input') input: CheckoutRefInput,
+  ): Promise<Checkout> {
+    this.logger.log('MUTATION placeCodOrder');
+    return this.service.placeCodOrder({ orgId, appId, partyId }, input.checkoutId);
+  }
+
   // Delivers one of the party's open checkouts to another of their saved addresses
   @Mutation(() => Checkout, { name: 'changeCheckoutAddress' })
   @RequirePermission(SITE_PAYMENTS.create)

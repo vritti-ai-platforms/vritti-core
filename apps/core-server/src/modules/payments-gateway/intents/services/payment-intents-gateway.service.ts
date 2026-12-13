@@ -8,6 +8,7 @@ import {
 import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-config/services/payment-gateway-config.service';
 import type { SwitchedOnPayoutAccount } from '@domain/payout-channel/repositories/payout-channel-bank-account.repository';
 import { PayoutChannelDomainService } from '@domain/payout-channel/services/payout-channel.service';
+import type { AppSiteRow } from '@domain/site/dto/entity/app-site.dto';
 import { SiteDomainRepository } from '@domain/site/repositories/site.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,6 +17,13 @@ import { type CurrencyCode, majorToMinor, minorToMajor } from '@vritti/api-sdk/m
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { isEmail } from 'class-validator';
 import type { PaymentChannelType, PayoutAccount } from '@/db/schema';
+import type {
+  DeliveryCheckResponseDto,
+  DeliveryStatusValue,
+} from '@/modules/logistics-gateway/delivery-check/dto/response/delivery-check-response.dto';
+import type { DeliveryStatus } from '@/modules/logistics-gateway/delivery-check/graphql/delivery-check.type';
+import { DeliveryCheckService } from '@/modules/logistics-gateway/delivery-check/services/delivery-check.service';
+import { pincodeOf } from '@/modules/logistics-gateway/pincode';
 import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
 import { COMMERCE_CHECKOUT_REFERENCE_TYPE } from '../../events/services/checkout-payment-handler.service';
 import { PaymentEventDispatcherService } from '../../events/services/payment-event-dispatcher.service';
@@ -36,7 +44,13 @@ import type {
   PaymentCustomerInput,
 } from '../graphql/payment-intent.input';
 import { PaymentChannel } from '../graphql/payment-intent.input';
-import type { Checkout, CheckoutStatus, PaymentIntent, PaymentIntentStatus } from '../graphql/payment-intent.type';
+import type {
+  Checkout,
+  CheckoutPaymentMode,
+  CheckoutStatus,
+  PaymentIntent,
+  PaymentIntentStatus,
+} from '../graphql/payment-intent.type';
 
 export interface PaymentCallerContext {
   orgId: string;
@@ -97,6 +111,17 @@ interface PaymentAllocation {
   netAmount: string;
 }
 
+interface CheckoutDelivery {
+  pincode: string | null;
+  deliveryStatus: DeliveryStatusValue;
+  cod: { enabled: boolean; offered: boolean; unavailableReason: string | null };
+}
+
+interface CheckoutStore {
+  share: CheckoutStoreShareResponseDto;
+  site: AppSiteRow | undefined;
+}
+
 interface ResolvedScope {
   legalEntityId: string;
   siteId?: string;
@@ -121,6 +146,7 @@ export class PaymentIntentsGatewayService {
     private readonly dispatcher: PaymentEventDispatcherService,
     private readonly appService: AppDomainService,
     private readonly siteRepository: SiteDomainRepository,
+    private readonly deliveryCheck: DeliveryCheckService,
     private readonly environment: ConfigService,
   ) {}
 
@@ -245,6 +271,8 @@ export class PaymentIntentsGatewayService {
       }
     }
 
+    if (input.addressId) await this.assertCartDeliverable(caller, partyId, input, sites);
+
     this.logger.log(`org.checkouts.start — party: ${partyId}, store: ${input.siteId ?? 'all'}`);
     const checkout = await this.nats.send<CheckoutStartedResponseDto>('commerce', 'org.checkouts.start', {
       appId: caller.appId,
@@ -262,7 +290,37 @@ export class PaymentIntentsGatewayService {
         if (AWAITING_SHOPPER.has(intent.status)) await this.cancelIntentQuietly(caller, intent.id);
       }
     }
-    return toCheckoutResult({ ...checkout, paidAt: null }, [], null);
+    // Read back as it stands: the same cart reaches the checkout already open for it, which keeps its own address
+    const started = await this.nats.send<CheckoutStatusResponseDto>('commerce', 'org.checkouts.get', {
+      checkoutId: checkout.checkoutId,
+      partyId,
+    });
+    return toCheckoutResult(started, null, await this.deliveryOf(caller, started));
+  }
+
+  // Places one of the party's open checkouts as a cash on delivery order: its payments still waiting on the shopper
+  // are cancelled, then commerce makes one unpaid order per store. One already placed answers as it is
+  async placeCodOrder(caller: PaymentCallerContext, checkoutId: string): Promise<Checkout> {
+    const partyId = this.requireCheckoutParty(caller);
+    const checkout = await this.nats.send<CheckoutStatusResponseDto>('commerce', 'org.checkouts.get', {
+      checkoutId,
+      partyId,
+    });
+    if (checkout.paymentMode === 'COD' && checkout.status === 'CONVERTED') return this.findCheckout(caller, checkoutId);
+    assertPayable(checkout);
+    const { cod } = await this.deliveryOf(caller, checkout);
+    if (!cod.offered) {
+      throw new BadRequestException({
+        label: 'Cash On Delivery Unavailable',
+        detail: cod.unavailableReason ?? COD_UNAVAILABLE,
+      });
+    }
+    // One way of paying per checkout: the earlier payments are checked with the gateway, then the ones still waiting end
+    await this.replaceEarlierPayments(caller, await this.checkoutIntents(caller, checkoutId), null, 'checkout');
+
+    this.logger.log(`org.checkouts.completeCod — checkout: ${checkoutId}`);
+    await this.nats.send('commerce', 'org.checkouts.completeCod', { checkoutId });
+    return this.findCheckout(caller, checkoutId);
   }
 
   // The party's open, live checkout, or null — for the storefront's "checkout in progress" card
@@ -354,6 +412,8 @@ export class PaymentIntentsGatewayService {
       partyId,
     });
     assertPayable(checkout);
+    const delivery = await this.deliveryOf(caller, checkout);
+    if (delivery.deliveryStatus === 'NOT_DELIVERABLE') throw deliveryUnavailable(delivery.pincode);
     // One active payment per checkout: the earlier ones are checked with the gateway, then the ones still waiting end
     await this.replaceEarlierPayments(
       caller,
@@ -484,7 +544,7 @@ export class PaymentIntentsGatewayService {
   private async replaceEarlierPayments(
     caller: PaymentCallerContext,
     earlier: PaymentIntentResponseDto[],
-    idempotencyKey: string,
+    idempotencyKey: string | null,
     subject: 'checkout' | null,
   ): Promise<void> {
     if (earlier.length === 0) return;
@@ -589,7 +649,98 @@ export class PaymentIntentsGatewayService {
     const intents = await this.checkoutIntents(caller, checkoutId);
     const paidBy = status.orders.find((order) => order.paymentIntentId)?.paymentIntentId;
     const intent = (paidBy ? intents.find((candidate) => candidate.id === paidBy) : undefined) ?? intents[0] ?? null;
-    return toCheckoutResult(status, status.orders, intent ? toPaymentIntent(intent, caller.orgId) : null);
+    return toCheckoutResult(
+      status,
+      intent ? toPaymentIntent(intent, caller.orgId) : null,
+      await this.deliveryOf(caller, status),
+    );
+  }
+
+  // Works out whether a checkout's stores deliver to its address and whether it can be placed as cash on delivery;
+  // the couriers are asked only for an open checkout
+  private async deliveryOf(
+    caller: PaymentCallerContext,
+    checkout: Pick<CheckoutStatusResponseDto, 'status' | 'partyAddressId' | 'sites' | 'currencyCode'>,
+  ): Promise<CheckoutDelivery> {
+    const sites = await this.siteRepository.findForAppByOrg(caller.orgId);
+    const stores: CheckoutStore[] = checkout.sites.map((share) => ({
+      share,
+      site: sites.find((site) => site.id === share.siteId),
+    }));
+    const enabled = stores.length > 0 && stores.every((store) => store.site?.codEnabled === true);
+    if (checkout.status !== 'OPEN') {
+      return { pincode: null, deliveryStatus: 'UNKNOWN', cod: { enabled, offered: false, unavailableReason: null } };
+    }
+
+    const pincode =
+      caller.partyId && checkout.partyAddressId
+        ? await this.addressPincode(caller.partyId, checkout.partyAddressId)
+        : null;
+    const checks = pincode
+      ? await this.deliveryCheck.findForOrg(
+          caller.orgId,
+          checkout.sites.map((share) => share.siteId),
+          pincode,
+        )
+      : [];
+    const deliveryStatus = worstStatus(checks);
+    if (!enabled) return { pincode, deliveryStatus, cod: { enabled, offered: false, unavailableReason: null } };
+    const unavailableReason = codRefusal(stores, checks, pincode, checkout.currencyCode);
+    return { pincode, deliveryStatus, cod: { enabled, offered: unavailableReason === null, unavailableReason } };
+  }
+
+  // Refuses to start a checkout to an address a store of the cart does not deliver to
+  private async assertCartDeliverable(
+    caller: PaymentCallerContext,
+    partyId: string,
+    input: CheckoutStartInput,
+    sites: AppSiteRow[],
+  ): Promise<void> {
+    const pincode = input.addressId ? await this.addressPincode(partyId, input.addressId) : null;
+    if (!pincode) return;
+    const siteIds = input.siteId
+      ? sites.filter((site) => site.id === input.siteId).map((site) => site.id)
+      : await this.cartSiteIds(caller, partyId, input.currencyCode, sites);
+    if (siteIds.length === 0) return;
+    const checks = await this.deliveryCheck.findForOrg(caller.orgId, siteIds, pincode);
+    if (worstStatus(checks) === 'NOT_DELIVERABLE') throw deliveryUnavailable(pincode);
+  }
+
+  // Returns the stores the party's cart holds buyable lines at
+  private async cartSiteIds(
+    caller: PaymentCallerContext,
+    partyId: string,
+    currencyCode: string,
+    sites: AppSiteRow[],
+  ): Promise<string[]> {
+    const carts = await this.nats.send<{ siteId: string; cart: { itemCount: number } }[]>(
+      'commerce',
+      'site.carts.findAtSites',
+      {
+        partyId,
+        currencyCode,
+        appId: caller.appId,
+        sites: sites.map((site) => ({ siteId: site.id, legalEntityId: site.legalEntityId, timezone: site.timezone })),
+      },
+    );
+    return carts.filter(({ cart }) => cart.itemCount > 0).map(({ siteId }) => siteId);
+  }
+
+  // Returns the pincode of one of the party's saved addresses, or null when it cannot be read
+  private async addressPincode(partyId: string, addressId: string): Promise<string | null> {
+    try {
+      const addresses = await this.nats.send<{ id: string; postalCode: string | null }[]>(
+        'commerce',
+        'org.people.addresses.list',
+        { personId: partyId },
+      );
+      return pincodeOf(addresses.find((address) => address.id === addressId)?.postalCode);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `org.people.addresses.list — party ${partyId} gave no address: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
   }
 
   // The payout account of every store in the checkout through the gateway the shopper picked, and the split legs
@@ -827,6 +978,55 @@ const AWAITING_SHOPPER = new Set(['CREATED', 'REQUIRES_ACTION']);
 // How long a checkout waits on a gateway's "was this order paid?" before treating the payment as unpaid
 const GATEWAY_CHECK_TIMEOUT_MS = 3000;
 
+const COD_UNAVAILABLE = 'Cash on Delivery is not available for this order.';
+
+// Builds the refusal for an address none of a store's couriers deliver to
+function deliveryUnavailable(pincode: string | null): BadRequestException {
+  return new BadRequestException({
+    label: 'Delivery Unavailable',
+    detail: `We don't deliver to ${pincode ?? 'this address'} yet.`,
+  });
+}
+
+// Returns the worst of the stores' delivery statuses; unknown when no store was checked
+function worstStatus(checks: DeliveryCheckResponseDto[]): DeliveryStatusValue {
+  if (checks.some((check) => check.status === 'NOT_DELIVERABLE')) return 'NOT_DELIVERABLE';
+  if (checks.length === 0 || checks.some((check) => check.status === 'UNKNOWN')) return 'UNKNOWN';
+  return 'DELIVERABLE';
+}
+
+// Returns why an open checkout whose stores all take cash on delivery cannot be placed that way, or null when it can
+function codRefusal(
+  stores: CheckoutStore[],
+  checks: DeliveryCheckResponseDto[],
+  pincode: string | null,
+  currencyCode: string,
+): string | null {
+  if (!pincode) return COD_UNAVAILABLE;
+  const carried = stores.every(({ share }) =>
+    checks.some((check) => check.siteId === share.siteId && check.status !== 'NOT_DELIVERABLE' && check.codAvailable),
+  );
+  if (!carried) return `Cash on Delivery is not available for ${pincode}.`;
+  for (const { share, site } of stores) {
+    if (!site || site.codMaxAmount === null) continue;
+    if (site.currencyCode !== currencyCode) return COD_UNAVAILABLE;
+    if (BigInt(share.subtotalMinor) > site.codMaxAmount) {
+      return `Cash on Delivery is available for orders up to ${formatAmount(site.codMaxAmount, currencyCode)}.`;
+    }
+  }
+  return null;
+}
+
+// Formats minor units for a shopper, e.g. ₹5,000
+function formatAmount(minor: bigint, currencyCode: string): string {
+  const major = minorToMajor(minor, currencyCode as CurrencyCode);
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: currencyCode,
+    trailingZeroDisplay: 'stripIfInteger',
+  }).format(major as Intl.StringNumericLiteral);
+}
+
 // Refuses to open a payment for a checkout that can no longer be paid
 function assertPayable(checkout: CheckoutStatusResponseDto): void {
   if (checkout.status === 'PAID' || checkout.status === 'CONVERTED') {
@@ -944,20 +1144,16 @@ function legsFor(allocations: PaymentAllocation[]): TransferLeg[] {
 
 // Shapes a commerce checkout for the storefront, with the payment opened for it when there is one
 function toCheckoutResult(
-  checkout: Pick<
-    CheckoutStartedResponseDto,
-    'checkoutId' | 'status' | 'currencyCode' | 'total' | 'sites' | 'expiresAt'
-  > & {
-    paidAt: string | null;
-    partyAddressId?: string | null;
-    customer?: { name: string | null; phone: string | null; email: string | null } | null;
-  },
-  orders: CheckoutStatusResponseDto['orders'],
+  checkout: CheckoutStatusResponseDto,
   paymentIntent: PaymentIntent | null,
+  delivery: CheckoutDelivery,
 ): Checkout {
   return {
     id: checkout.checkoutId,
     status: checkout.status as CheckoutStatus,
+    paymentMode: (checkout.paymentMode ?? 'ONLINE') as CheckoutPaymentMode,
+    deliveryStatus: delivery.deliveryStatus as DeliveryStatus,
+    cod: delivery.cod,
     currencyCode: checkout.currencyCode,
     total: checkout.total,
     sites: checkout.sites.map((share) => ({
@@ -976,7 +1172,11 @@ function toCheckoutResult(
       phone: checkout.customer?.phone ?? null,
       email: checkout.customer?.email ?? null,
     },
-    orders: orders.map((order) => ({ siteId: order.siteId, orderId: order.orderId, orderNumber: order.orderNumber })),
+    orders: checkout.orders.map((order) => ({
+      siteId: order.siteId,
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+    })),
     paymentIntent,
   };
 }

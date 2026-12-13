@@ -11,6 +11,10 @@ interface CheckoutAlertsProps {
   onDismissCancelled: () => void;
   // Pay, Cancel or Change refused, in the action's own words
   error: string | null;
+  // The heading over `error`; "Payment not started" when left out
+  errorTitle?: string;
+  // The checkout's address cannot be delivered to, in words
+  notDeliverable?: string | null;
   // The page was closed with the gateway window open
   dismissed: boolean;
   // Several stores with no gateway in common
@@ -22,6 +26,8 @@ export const CheckoutAlerts: FC<CheckoutAlertsProps> = ({
   cancelledAt,
   onDismissCancelled,
   error,
+  errorTitle,
+  notDeliverable,
   dismissed,
   notPayableTogether,
 }) => (
@@ -41,7 +47,8 @@ export const CheckoutAlerts: FC<CheckoutAlertsProps> = ({
     {dismissed ? (
       <Alert variant="info" title="Payment cancelled" description="Nothing was charged — you can pay again." />
     ) : null}
-    {error ? <Alert variant="destructive" title="Payment not started" description={error} /> : null}
+    {error ? <Alert variant="destructive" title={errorTitle ?? 'Payment not started'} description={error} /> : null}
+    {notDeliverable ? <Alert variant="destructive" title="Delivery unavailable" description={notDeliverable} /> : null}
     {notPayableTogether ? (
       <Alert
         variant="destructive"

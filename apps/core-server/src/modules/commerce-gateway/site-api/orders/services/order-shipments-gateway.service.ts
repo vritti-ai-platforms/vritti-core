@@ -17,16 +17,8 @@ import type {
   ShipmentAddressResponseDto,
   ShipmentEventResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
-import {
-  LogisticsProviderAccountStatusValues,
-  logisticsProviderAccountStatus,
-} from '@domain/logistics-provider-account/logistics-provider-account-status';
-import {
-  type LogisticsProviderAccountDetail,
-  LogisticsProviderAccountDomainRepository,
-} from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
+import type { LogisticsProviderAccountDetail } from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
 import { LogisticsProviderAccountDomainService } from '@domain/logistics-provider-account/services/logistics-provider-account.service';
-import { LogisticsProviderAssignmentDomainService } from '@domain/logistics-provider-assignment/services/logistics-provider-assignment.service';
 import type { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -34,6 +26,8 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { LogisticsPricingBasisValues } from '@/db/schema';
+import { SiteCourierAccountsService } from '@/modules/logistics-gateway/couriers/services/site-courier-accounts.service';
+import { pincodeOf } from '@/modules/logistics-gateway/pincode';
 
 const LABEL_FETCH_TIMEOUT_MS = 15_000;
 const LABEL_MAX_BYTES = 10 * 1024 * 1024;
@@ -107,8 +101,6 @@ interface EstimateRoute {
   paymentMode: string;
 }
 
-const PINCODE = /^\d{6}$/;
-
 const MINOR_UNITS = /^\d+$/;
 
 // The parts of a site's address a courier needs to collect from it
@@ -132,9 +124,8 @@ export class OrderShipmentsGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly siteService: SiteDomainService,
-    private readonly assignmentService: LogisticsProviderAssignmentDomainService,
+    private readonly courierAccounts: SiteCourierAccountsService,
     private readonly accountService: LogisticsProviderAccountDomainService,
-    private readonly accountRepository: LogisticsProviderAccountDomainRepository,
   ) {}
 
   // What the order page needs to book a courier: the couriers the site ships with, where the parcel is collected
@@ -395,15 +386,8 @@ export class OrderShipmentsGatewayService {
   }
 
   // Returns the verified accounts behind the site's couriers, in the order the site's settings list them
-  private async courierAccountsFor(site: SiteDto): Promise<LogisticsProviderAccountDetail[]> {
-    const assignments = await this.assignmentService.effectiveForSite(site.id, site.legalEntityId);
-    if (assignments.length === 0) return [];
-    const accounts = await this.accountRepository.findAllDetails();
-    return assignments.flatMap((assignment) => {
-      const account = accounts.find((candidate) => candidate.id === assignment.logisticsProviderAccountId);
-      if (!account) return [];
-      return logisticsProviderAccountStatus(account) === LogisticsProviderAccountStatusValues.ACTIVE ? [account] : [];
-    });
+  private courierAccountsFor(site: SiteDto): Promise<LogisticsProviderAccountDetail[]> {
+    return this.courierAccounts.findActiveForSite(site);
   }
 
   // Prices the order's sealed packages with one courier on the account's pricing basis; no price when it fails
@@ -603,12 +587,6 @@ function multiPackageRefusal(account: LogisticsProviderAccountDetail, isCod: boo
 // True when the order has a shipment booked or on its way
 function hasLiveShipment(shipments: OrderShipmentResponseDto[]): boolean {
   return shipments.some((shipment) => shipment.status !== SHIPMENT_CANCELLED);
-}
-
-// A six-digit pincode, or null when the value is not one
-function pincodeOf(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-  return PINCODE.test(trimmed) ? trimmed : null;
 }
 
 function isCountryCode(value: string | undefined): value is string {

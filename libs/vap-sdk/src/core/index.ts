@@ -30,15 +30,23 @@ export {
 export {
   CHECKOUT_REFERENCE_TYPE,
   type Checkout,
+  type CheckoutCodOffer,
   type CheckoutContactInput,
   type CheckoutCustomer,
   type CheckoutOperations,
+  type CheckoutPaymentMode,
   type CheckoutStartInput,
   type CheckoutStatus,
   type CheckoutStoreOrder,
   type CheckoutStoreShare,
   createCheckoutOperations,
 } from './domains/checkout.js';
+export {
+  createDeliveryOperations,
+  type DeliveryCheck,
+  type DeliveryOperations,
+  type DeliveryStatus,
+} from './domains/delivery.js';
 export {
   createOfferingsOperations,
   type OfferingsOperations,

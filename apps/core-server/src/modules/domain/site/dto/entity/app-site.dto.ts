@@ -9,4 +9,6 @@ export interface AppSiteRow {
   legalEntityId: string;
   currencyCode: string;
   sortOrder: number;
+  codEnabled: boolean;
+  codMaxAmount: bigint | null;
 }
