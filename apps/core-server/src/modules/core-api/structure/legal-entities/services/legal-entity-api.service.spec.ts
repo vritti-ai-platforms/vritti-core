@@ -8,29 +8,42 @@ import { LegalEntityService } from './legal-entity-api.service';
 
 const ORG_ID = '019a0000-0000-7000-8000-000000000001';
 const LE_ID = '019a0000-0000-7000-8000-000000000002';
-const LE_2_ID = '019a0000-0000-7000-8000-000000000007';
 
-const LEGAL_ENTITY = { id: LE_ID, organizationId: ORG_ID, name: 'Acme Retail', country: 'IN', currencyCode: 'INR' };
+const LEGAL_ENTITY = {
+  id: LE_ID,
+  organizationId: ORG_ID,
+  name: 'Acme Retail Private Limited',
+  country: 'IN',
+  currencyCode: 'INR',
+};
+
+const COMMIT_FAILED = new Error('could not serialize access');
 
 describe('LegalEntityService (legal entity parties)', () => {
   let service: LegalEntityService;
-  let domain: { create: jest.Mock; update: jest.Mock; findById: jest.Mock; listByOrg: jest.Mock; remove: jest.Mock };
-  let parties: { ensure: jest.Mock; listRegistrations: jest.Mock; delete: jest.Mock };
+  let domain: { create: jest.Mock; update: jest.Mock; findById: jest.Mock; remove: jest.Mock };
+  let parties: { ensure: jest.Mock; listRegistrations: jest.Mock; listTradeNames: jest.Mock; delete: jest.Mock };
 
   beforeEach(async () => {
     domain = {
-      create: jest.fn().mockResolvedValue(LEGAL_ENTITY),
-      update: jest.fn().mockResolvedValue({ success: true, message: 'Legal entity updated successfully.' }),
-      findById: jest.fn().mockResolvedValue({ ...LEGAL_ENTITY, name: 'Acme Retail India' }),
-      listByOrg: jest.fn(),
-      remove: jest.fn().mockImplementation(async (_id, beforeDelete) => {
-        await beforeDelete();
+      create: jest.fn().mockImplementation(async (_orgId, _dto, afterInsert) => {
+        await afterInsert(LEGAL_ENTITY);
+        return LEGAL_ENTITY;
+      }),
+      update: jest.fn().mockImplementation(async (_id, dto, afterUpdate) => {
+        if (afterUpdate) await afterUpdate({ ...LEGAL_ENTITY, ...dto });
+        return { success: true, message: 'Legal entity updated successfully.' };
+      }),
+      findById: jest.fn().mockResolvedValue(LEGAL_ENTITY),
+      remove: jest.fn().mockImplementation(async (_id, afterDelete) => {
+        await afterDelete();
         return { success: true, message: 'Legal entity deleted successfully.' };
       }),
     };
     parties = {
       ensure: jest.fn().mockResolvedValue({ partyId: 'party-1', outcome: 'CREATED' }),
       listRegistrations: jest.fn().mockResolvedValue([]),
+      listTradeNames: jest.fn().mockResolvedValue([{ legalEntityId: LE_ID, tradeName: 'Acme Retail' }]),
       delete: jest.fn().mockResolvedValue({ success: true }),
     };
 
@@ -46,72 +59,108 @@ describe('LegalEntityService (legal entity parties)', () => {
     service = moduleRef.get(LegalEntityService);
   });
 
-  it('creates the party of a new legal entity with its legal name', async () => {
-    const created = await service.create(ORG_ID, {
-      code: 'acme',
-      name: 'Acme Retail',
-      legalName: 'Acme Retail Private Limited',
-      country: 'IN',
-    } as never);
+  const CREATE_DTO = { code: 'acme', name: 'Acme Retail Private Limited', tradeName: 'Acme Retail', country: 'IN' };
+
+  it('creates the party of a new legal entity with its trade name inside the create', async () => {
+    const created = await service.create(ORG_ID, CREATE_DTO as never);
+
+    expect(domain.create).toHaveBeenCalledWith(ORG_ID, CREATE_DTO, expect.any(Function));
+    expect(parties.ensure).toHaveBeenCalledWith({
+      legalEntityId: LE_ID,
+      name: 'Acme Retail Private Limited',
+      countryCode: 'IN',
+      tradeName: 'Acme Retail',
+    });
+    expect(created).toMatchObject({ id: LE_ID, tradeName: 'Acme Retail' });
+  });
+
+  it('fails the create, leaving no party to remove, when commerce refuses the party', async () => {
+    const refused = new Error('Trade Name Required');
+    parties.ensure.mockRejectedValue(refused);
+
+    await expect(service.create(ORG_ID, CREATE_DTO as never)).rejects.toBe(refused);
+    expect(parties.delete).not.toHaveBeenCalled();
+  });
+
+  it('removes the party it made when the legal entity fails to commit', async () => {
+    domain.create.mockImplementation(async (_orgId, _dto, afterInsert) => {
+      await afterInsert(LEGAL_ENTITY);
+      throw COMMIT_FAILED;
+    });
+
+    await expect(service.create(ORG_ID, CREATE_DTO as never)).rejects.toBe(COMMIT_FAILED);
+    expect(parties.delete).toHaveBeenCalledWith(LE_ID);
+  });
+
+  it("still reports the commit's error when the party cannot be removed", async () => {
+    domain.create.mockImplementation(async (_orgId, _dto, afterInsert) => {
+      await afterInsert(LEGAL_ENTITY);
+      throw COMMIT_FAILED;
+    });
+    parties.delete.mockRejectedValue(new Error('commerce down'));
+
+    await expect(service.create(ORG_ID, CREATE_DTO as never)).rejects.toBe(COMMIT_FAILED);
+  });
+
+  it("gives the party the legal entity's resulting legal name and leaves its trade name", async () => {
+    await service.update(LE_ID, { name: 'Acme Retail Limited' });
 
     expect(parties.ensure).toHaveBeenCalledWith({
       legalEntityId: LE_ID,
-      name: 'Acme Retail',
+      name: 'Acme Retail Limited',
       countryCode: 'IN',
-      legalName: 'Acme Retail Private Limited',
+      tradeName: undefined,
     });
-    expect(created).toMatchObject({ id: LE_ID, legalName: 'Acme Retail Private Limited' });
+    expect(parties.listTradeNames).not.toHaveBeenCalled();
   });
 
-  it("renames the party with the legal entity's resulting name and leaves its legal name", async () => {
-    await service.update(LE_ID, { name: 'Acme Retail India' });
-
-    expect(parties.ensure).toHaveBeenCalledWith({ legalEntityId: LE_ID, name: 'Acme Retail India', countryCode: 'IN' });
-    expect(parties.ensure.mock.calls[0][0].legalName).toBeUndefined();
-  });
-
-  it('changes only the legal name on the party', async () => {
-    domain.findById.mockResolvedValue(LEGAL_ENTITY);
-
-    await service.update(LE_ID, { legalName: 'Acme Retail Limited' });
+  it('changes only the trade name on the party', async () => {
+    await service.update(LE_ID, { tradeName: 'Acme Stores' });
 
     expect(parties.ensure).toHaveBeenCalledWith({
       legalEntityId: LE_ID,
-      name: 'Acme Retail',
+      name: 'Acme Retail Private Limited',
       countryCode: 'IN',
-      legalName: 'Acme Retail Limited',
+      tradeName: 'Acme Stores',
     });
   });
 
-  it('leaves the party alone when neither the name, the country nor the legal name changes', async () => {
+  it('fails the update when commerce refuses the party, without touching it again', async () => {
+    const refused = new Error('commerce down');
+    parties.ensure.mockRejectedValue(refused);
+
+    await expect(service.update(LE_ID, { name: 'Acme Retail Limited' })).rejects.toBe(refused);
+    expect(parties.ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the party when the update fails to commit', async () => {
+    domain.update.mockImplementation(async (_id, dto, afterUpdate) => {
+      await afterUpdate({ ...LEGAL_ENTITY, ...dto });
+      throw COMMIT_FAILED;
+    });
+
+    await expect(service.update(LE_ID, { name: 'Acme Retail Limited', tradeName: 'Acme Stores' })).rejects.toBe(
+      COMMIT_FAILED,
+    );
+    expect(parties.ensure).toHaveBeenLastCalledWith({
+      legalEntityId: LE_ID,
+      name: 'Acme Retail Private Limited',
+      countryCode: 'IN',
+      tradeName: 'Acme Retail',
+    });
+  });
+
+  it('leaves the party alone when neither the legal name, the country nor the trade name changes', async () => {
     await service.update(LE_ID, { fiscalYearStart: 4 });
 
+    expect(domain.update).toHaveBeenCalledWith(LE_ID, { fiscalYearStart: 4 });
     expect(parties.ensure).not.toHaveBeenCalled();
   });
 
-  it('removes the party only once the legal entity passes its checks', async () => {
+  it('removes the party inside the delete once the legal entity passes its checks', async () => {
     await service.remove(LE_ID);
 
     expect(domain.remove).toHaveBeenCalledWith(LE_ID, expect.any(Function));
     expect(parties.delete).toHaveBeenCalledWith(LE_ID);
-  });
-
-  it('reports what each legal entity needed, and nothing on a second run', async () => {
-    domain.listByOrg.mockResolvedValue([LEGAL_ENTITY, { ...LEGAL_ENTITY, id: LE_2_ID, name: 'Acme Wholesale' }]);
-    parties.ensure
-      .mockResolvedValueOnce({ partyId: 'party-1', outcome: 'CREATED' })
-      .mockResolvedValueOnce({ partyId: 'party-2', outcome: 'UPDATED' })
-      .mockResolvedValueOnce({ partyId: 'party-1', outcome: 'UNCHANGED' })
-      .mockResolvedValueOnce({ partyId: 'party-2', outcome: 'UNCHANGED' });
-
-    const first = await service.ensureParties(ORG_ID);
-    const second = await service.ensureParties(ORG_ID);
-
-    expect(first).toMatchObject({ created: 1, updated: 1, unchanged: 0 });
-    expect(first.legalEntities).toEqual([
-      { legalEntityId: LE_ID, name: 'Acme Retail', partyId: 'party-1', outcome: 'CREATED' },
-      { legalEntityId: LE_2_ID, name: 'Acme Wholesale', partyId: 'party-2', outcome: 'UPDATED' },
-    ]);
-    expect(second).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
   });
 });

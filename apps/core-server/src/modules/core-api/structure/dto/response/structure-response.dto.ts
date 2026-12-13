@@ -4,7 +4,7 @@ import { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/e
 import { PurchasingOrganizationMembershipDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-membership.dto';
 import { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteGroupDto } from '@domain/site-group/dto/entity/site-group.dto';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class StructureOrganizationDto {
   @ApiProperty({ example: 'uuid-here' })
@@ -18,12 +18,8 @@ export class StructureOrganizationDto {
 }
 
 export class StructureLegalEntityDto extends LegalEntityDto {
-  @ApiPropertyOptional({
-    description: "Registered legal name, kept on the legal entity's commerce party",
-    example: 'Acme Pharma Private Limited',
-    nullable: true,
-  })
-  legalName: string | null;
+  @ApiProperty({ description: "Trade name, kept on the legal entity's commerce party", example: 'Acme Pharma' })
+  tradeName: string;
 }
 
 export class StructureResponseDto {

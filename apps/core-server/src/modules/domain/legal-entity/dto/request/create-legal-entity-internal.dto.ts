@@ -9,20 +9,17 @@ export class CreateLegalEntityInternalDto {
   @IsNotEmpty()
   code: string;
 
-  @ApiProperty({ description: 'Trade name of the legal entity', example: 'Acme Pharma' })
+  @ApiProperty({ description: 'Registered legal name of the legal entity', example: 'Acme Pharma Private Limited' })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({
-    description: "Registered legal name, kept on the legal entity's commerce party",
-    example: 'Acme Pharma Private Limited',
-  })
+  @ApiProperty({ description: "Trade name, kept on the legal entity's commerce party", example: 'Acme Pharma' })
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  legalName: string;
+  tradeName: string;
 
   @ApiProperty({ description: 'Country (ISO 3166-1 alpha-2)', example: 'IN' })
   @IsString()

@@ -6,7 +6,7 @@ import type { EnsureLegalEntityParty } from '@commerce/legal-entity-parties/dto/
 import type { EnsureLegalEntityPartyResponseDto } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
 import type { LegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-account-response.dto';
 import type { LegalEntityBankAccountsPageResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-accounts-page-response.dto';
-import type { LegalEntityLegalNameResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-legal-name-response.dto';
+import type { LegalEntityTradeNameResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-trade-name-response.dto';
 import type { CreatePartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/create-party-bank-account-fields.dto';
 import type { PartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/party-bank-account-fields.dto';
 import type { CreateTaxRegistrationDto } from '@commerce/tax-registrations/dto/request/create-tax-registration.dto';
@@ -62,7 +62,7 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.setActive', { id, isActive, legalEntityId });
   }
 
-  // Creates the legal entity's party, or brings its name, country and given legal name in line with the legal entity
+  // Creates the legal entity's party, or brings its legal name, country and given trade name in line with the entity
   ensure(party: EnsureLegalEntityParty): Promise<EnsureLegalEntityPartyResponseDto> {
     this.logger.log(`org.legalEntityParties.ensure — legalEntityId: ${party.legalEntityId}`);
     return this.nats.send('commerce', 'org.legalEntityParties.ensure', party);
@@ -121,10 +121,10 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.list', { legalEntityId });
   }
 
-  // Lists the legal name of every legal entity's party in the organization
-  listLegalNames(): Promise<LegalEntityLegalNameResponseDto[]> {
-    this.logger.log('org.legalEntityParties.listLegalNames');
-    return this.nats.send('commerce', 'org.legalEntityParties.listLegalNames', {});
+  // Lists the trade name of every legal entity's party in the organization
+  listTradeNames(): Promise<LegalEntityTradeNameResponseDto[]> {
+    this.logger.log('org.legalEntityParties.listTradeNames');
+    return this.nats.send('commerce', 'org.legalEntityParties.listTradeNames', {});
   }
 
   // Returns the legal entities' bank accounts among the given ids

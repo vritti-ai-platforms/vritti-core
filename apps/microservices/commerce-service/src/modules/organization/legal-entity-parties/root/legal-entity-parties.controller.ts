@@ -1,4 +1,4 @@
-import type { LegalEntityLegalNameDto } from '@domain/parties/dto/entity/legal-entity-legal-name.dto';
+import type { LegalEntityTradeNameDto } from '@domain/parties/dto/entity/legal-entity-trade-name.dto';
 import { EnsureLegalEntityPartyDto } from '@domain/parties/dto/request/ensure-legal-entity-party.dto';
 import { type EnsuredLegalEntityParty, PartiesDomainService } from '@domain/parties/services/parties.service';
 import { Controller, Logger } from '@nestjs/common';
@@ -11,19 +11,18 @@ export class LegalEntityPartiesController {
 
   constructor(private readonly service: PartiesDomainService) {}
 
-  // Creates a legal entity's party, or brings its name, country and given legal name in line with the legal entity's —
-  // core calls it after every legal entity create and edit of those, and for the backfill
+  // Creates a legal entity's party, or brings its legal name, country and given trade name in line, inside core's transaction
   @MessagePattern({ cmd: 'org.legalEntityParties.ensure' })
   ensure(@Payload() dto: EnsureLegalEntityPartyDto): Promise<EnsuredLegalEntityParty> {
     this.logger.log(`legalEntityParties.ensure — legalEntityId: ${dto.legalEntityId}`);
     return this.service.ensureLegalEntityParty(dto);
   }
 
-  // Lists the legal name of every legal entity's party, for core's structure aggregate
-  @MessagePattern({ cmd: 'org.legalEntityParties.listLegalNames' })
-  listLegalNames(): Promise<LegalEntityLegalNameDto[]> {
-    this.logger.log('legalEntityParties.listLegalNames');
-    return this.service.listLegalEntityLegalNames();
+  // Lists the trade name of every legal entity's party, for core's structure aggregate
+  @MessagePattern({ cmd: 'org.legalEntityParties.listTradeNames' })
+  listTradeNames(): Promise<LegalEntityTradeNameDto[]> {
+    this.logger.log('legalEntityParties.listTradeNames');
+    return this.service.listLegalEntityTradeNames();
   }
 
   // Removes the party of a legal entity core is removing

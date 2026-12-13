@@ -71,9 +71,9 @@ export interface PartyTableRow extends Party {
   phone: string | null;
 }
 
-export interface LegalEntityLegalNameRow {
+export interface LegalEntityTradeNameRow {
   legalEntityId: string;
-  legalName: string | null;
+  tradeName: string;
 }
 
 export type PartyCounts = {
@@ -193,10 +193,10 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
     return this.model.findFirst({ where: { legalEntityId } });
   }
 
-  // The legal name of every legal entity's party in the organization
-  async findLegalEntityLegalNames(): Promise<LegalEntityLegalNameRow[]> {
+  // The trade name of every legal entity's party in the organization
+  async findLegalEntityTradeNames(): Promise<LegalEntityTradeNameRow[]> {
     return this.db
-      .select({ legalEntityId: sql<string>`${parties.legalEntityId}`, legalName: parties.legalName })
+      .select({ legalEntityId: sql<string>`${parties.legalEntityId}`, tradeName: parties.displayName })
       .from(parties)
       .where(isNotNull(parties.legalEntityId));
   }
