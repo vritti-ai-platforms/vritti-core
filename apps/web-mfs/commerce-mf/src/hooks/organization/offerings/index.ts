@@ -3,6 +3,7 @@ export * from './options';
 export * from './useAddOfferingVariantBomLine';
 export * from './useAddOfferingVariantSuggestedComponent';
 export * from './useBulkClearOfferingVariantsTaxClass';
+export * from './useBulkDeleteOfferingVariants';
 export * from './useBulkSetOfferingVariantsAttribute';
 export * from './useBulkSetOfferingVariantsTaxClass';
 export * from './useClearOfferingVariantFulfilment';

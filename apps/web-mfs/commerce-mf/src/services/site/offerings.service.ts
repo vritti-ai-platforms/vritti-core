@@ -254,6 +254,17 @@ export function deleteVariant(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/variants/${id}`).then((r) => r.data);
 }
 
+// Deletes many variants of one offering in one call, refused whole while any of them cannot go
+export function bulkDeleteVariants({
+  offeringId,
+  ids,
+}: {
+  offeringId: string;
+  ids: string[];
+}): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${offeringId}/variants`, { data: { ids } }).then((r) => r.data);
+}
+
 // Links the item already carrying this variant's Code — the server resolves it, so nothing is named here
 export function addSuggestedComponent(variantId: string): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/variants/${variantId}/bom/suggested`).then((r) => r.data);

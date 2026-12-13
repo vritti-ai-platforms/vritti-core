@@ -10,7 +10,7 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
+import { useConfirm, useDataDialog, useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
@@ -40,6 +40,7 @@ import { BulkSetVariantsTaxClassDialog } from '../../forms/SetTaxClassDialog';
 import type {
   OfferingPermissions,
   UseBulkClearOfferingVariantsTaxClass,
+  UseBulkDeleteOfferingVariants,
   UseBulkSetOfferingVariantsAttribute,
   UseBulkSetOfferingVariantsTaxClass,
   UseCreateOfferingVariant,
@@ -60,6 +61,7 @@ interface VariantsTabProps {
   useOfferingAttributes: UseOfferingAttributes;
   useCreateOfferingVariant: UseCreateOfferingVariant;
   useDelete: UseDeleteOfferingVariant;
+  useBulkDelete: UseBulkDeleteOfferingVariants;
   useUpdate: UseUpdateOfferingVariant;
   useMarkActive: UseMarkOfferingVariantsActive;
   useMarkInactive: UseMarkOfferingVariantsInactive;
@@ -81,6 +83,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   useOfferingAttributes,
   useCreateOfferingVariant,
   useDelete,
+  useBulkDelete,
   useUpdate,
   useMarkActive,
   useMarkInactive,
@@ -109,7 +112,9 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   const { data: dimensions = [] } = useOfferingDimensions(offering.id);
   const { data: attributes = [] } = useOfferingAttributes(offering.id);
   const addDialog = useDialog();
+  const confirm = useConfirm();
   const deleteMutation = useDelete();
+  const bulkDeleteMutation = useBulkDelete();
   const setStatusMutation = useUpdate();
   const markActiveMutation = useMarkActive();
   const markInactiveMutation = useMarkInactive();
@@ -270,6 +275,8 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
         selectActions={(rows) => {
           const offeringOff = rows.length > 0 && !rows[0].original.isOfferingActive;
           const blocked = offeringOff ? rows.length : rows.filter((row) => !row.original.canMarkActive).length;
+          const ids = rows.map((row) => row.original.id);
+          const undeletable = rows.filter((row) => !row.original.canDelete).length;
           return (
             <>
               <Button
@@ -354,6 +361,27 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 }
               >
                 Remove Override
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                permission={permissions.variants.delete}
+                startAdornment={<Trash2 className="size-4" />}
+                isLoading={bulkDeleteMutation.isPending}
+                disabled={undeletable > 0}
+                disabledTip={`${pluralize('selected variant', undeletable, true)} can't be removed — a checkout still waiting to become an order holds them.`}
+                onClick={() => {
+                  void confirm({
+                    title: `Remove ${pluralize('variant', ids.length, true)}?`,
+                    description:
+                      'They and their bills of materials are permanently removed in one go. Orders already placed keep their own copy.',
+                    confirmLabel: 'Remove',
+                    variant: 'destructive',
+                    onConfirm: () => bulkDeleteMutation.mutateAsync({ offeringId: offering.id, ids }, resetSelection),
+                  });
+                }}
+              >
+                Remove
               </Button>
             </>
           );

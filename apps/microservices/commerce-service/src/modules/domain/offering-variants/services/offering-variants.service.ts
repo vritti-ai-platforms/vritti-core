@@ -29,6 +29,7 @@ import { OfferingVariantDto, type OfferingVariantTableRowDto } from '../dto/enti
 import { OfferingVariantCountsDto } from '../dto/entity/offering-variant-counts.dto';
 import type { VariantCombinationsDto } from '../dto/entity/variant-combination.dto';
 import type { BulkClearVariantsTaxClassDto } from '../dto/request/bulk-clear-variants-tax-class.dto';
+import type { BulkDeleteVariantsDto } from '../dto/request/bulk-delete-variants.dto';
 import type { BulkSetVariantsAttributeDto } from '../dto/request/bulk-set-variants-attribute.dto';
 import type { BulkSetVariantsStatusDto } from '../dto/request/bulk-set-variants-status.dto';
 import type { BulkSetVariantsTaxClassDto } from '../dto/request/bulk-set-variants-tax-class.dto';
@@ -545,10 +546,44 @@ export class OfferingVariantsDomainService {
     await this.repository.transaction(async () => {
       // offering_bom and offering_variant_values both cascade on the variant, so only the values need clearing here —
       // they carry no cascade of their own
-      await this.repository.deleteVariantValues(id);
+      await this.repository.deleteVariantValues([id]);
       await this.repository.delete(id);
     });
     return { success: true, message: `"${variant.code}" deleted.` };
+  }
+
+  // The batch form of delete — refused whole, naming each variant and why, while any selected one is no longer in the
+  // offering or a checkout still to become an order holds it
+  async bulkDelete(data: BulkDeleteVariantsDto): Promise<SuccessResponseDto> {
+    const offering = await this.requireOwnedOffering(data.offeringId);
+    const requested = [...new Set(data.ids)];
+    const variants = await this.repository.findManyForDelete(offering.id, requested);
+    const found = new Set(variants.map((variant) => variant.id));
+    const errors = [
+      ...requested
+        .filter((id) => !found.has(id))
+        .map((id) => ({ field: `ids.${id}`, message: `No longer a variant of "${offering.name}"` })),
+      ...variants
+        .filter((variant) => variant.openCheckouts > 0)
+        .map((variant) => ({
+          field: `ids.${variant.id}`,
+          message: `"${variant.code}" is in ${pluralize('checkout', variant.openCheckouts, true)} still waiting to become an order.`,
+        })),
+    ];
+    if (errors.length > 0) {
+      throw new ConflictException({
+        label: 'Variants Cannot Be Removed',
+        detail: `${pluralize('selected variant', errors.length, true)} can't be removed; untick them and remove the rest.`,
+        errors,
+      });
+    }
+
+    await this.repository.transaction(async () => {
+      await this.repository.deleteVariantValues(requested);
+      await this.repository.bulkDelete(requested);
+    });
+    this.logger.log(`Bulk deleted ${requested.length} variants of ${offering.code}`);
+    return { success: true, message: `${pluralize('variant', requested.length, true)} removed.` };
   }
 
   // A POS channel's targets are tills; every other type's are apps. So the kind never has to be sent — the

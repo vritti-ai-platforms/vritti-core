@@ -155,6 +155,7 @@ export type UseUpdateOfferingVariantBomLine = MutationHook<SuccessResponse, Upda
 export type UseDeleteOfferingVariantBomLine = MutationHook<SuccessResponse, DeleteBomLineData>;
 export type UseAddOfferingVariantSuggestedComponent = MutationHook<SuccessResponse, string>;
 export type UseDeleteOfferingVariant = MutationHook<SuccessResponse, string>;
+export type UseBulkDeleteOfferingVariants = MutationHook<SuccessResponse, { offeringId: string; ids: string[] }>;
 export type UseDeleteOffering = MutationHook<SuccessResponse, string>;
 
 export type UseOfferingChannels = (offeringId: string) => UseQueryResult<OfferingChannelTypeData[], AxiosError>;
