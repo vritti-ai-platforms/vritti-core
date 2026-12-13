@@ -1,5 +1,8 @@
-import { CreateBankAccountDto } from '@domain/bank-account/dto/request/create-bank-account.dto';
-import { UpdateBankAccountDto } from '@domain/bank-account/dto/request/update-bank-account.dto';
+import type { LegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-account-response.dto';
+import type { LegalEntityBankAccountsPageResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-accounts-page-response.dto';
+import { CreatePartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/create-party-bank-account-fields.dto';
+import { PartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/party-bank-account-fields.dto';
+import { SetBankAccountActiveDto } from '@commerce/party-bank-accounts/dto/request/set-bank-account-active.dto';
 import {
   Body,
   Controller,
@@ -12,7 +15,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
@@ -25,16 +27,12 @@ import {
   ApiFindForTableByLegalEntityBankAccountsInternal,
   ApiGetBankAccountInternal,
   ApiListBankAccountsInternal,
-  ApiMoveBankAccountsToCommerceInternal,
+  ApiSetBankAccountActiveInternal,
   ApiUpdateBankAccountInternal,
 } from './docs/bank-account-internal.docs';
-import { BankAccountScopeQueryDto } from './dto/request/bank-account-scope-query.dto';
-import type { BankAccountResponseDto } from './dto/response/bank-account-response.dto';
-import type { BankAccountsPageResponseDto } from './dto/response/bank-accounts-page-response.dto';
-import type { MoveBankAccountsResponseDto } from './dto/response/move-bank-accounts-response.dto';
 import { BankAccountService } from './services/bank-account-api.service';
 
-// The cloud-facing surface.
+// The cloud-facing surface: a legal entity's bank accounts in the shape Entity Details uses, forwarded to commerce
 @ApiTags('Structure - Bank Accounts (internal)')
 @Require(AuthType.Cloud)
 @Controller('bank-accounts/internal')
@@ -42,6 +40,54 @@ export class BankAccountInternalController {
   private readonly logger = new Logger(BankAccountInternalController.name);
 
   constructor(private readonly bankAccountService: BankAccountService) {}
+
+  // Adds a bank account to a legal entity of the organization
+  @Post('legal-entity/:legalEntityId')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateBankAccountInternal()
+  create(
+    @OrgId() orgId: string,
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Body() dto: CreatePartyBankAccountFieldsDto,
+  ): Promise<CreateResponseDto<LegalEntityBankAccountResponseDto>> {
+    this.logger.log(`POST /bank-accounts/internal/legal-entity/${legalEntityId} — org ${orgId}`);
+    return this.bankAccountService.create(orgId, legalEntityId, dto);
+  }
+
+  // Replaces a bank account's details
+  @Patch('legal-entity/:legalEntityId/:id')
+  @ApiUpdateBankAccountInternal()
+  update(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PartyBankAccountFieldsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /bank-accounts/internal/legal-entity/${legalEntityId}/${id}`);
+    return this.bankAccountService.update(legalEntityId, id, dto);
+  }
+
+  // Activates or retires a bank account
+  @Patch('legal-entity/:legalEntityId/:id/active')
+  @ApiSetBankAccountActiveInternal()
+  setActive(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetBankAccountActiveDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /bank-accounts/internal/legal-entity/${legalEntityId}/${id}/active`);
+    return this.bankAccountService.setActive(legalEntityId, id, dto.isActive);
+  }
+
+  // Returns a single bank account
+  @Get('legal-entity/:legalEntityId/:id')
+  @ApiGetBankAccountInternal()
+  findById(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<LegalEntityBankAccountResponseDto> {
+    this.logger.log(`GET /bank-accounts/internal/legal-entity/${legalEntityId}/${id}`);
+    return this.bankAccountService.findById(legalEntityId, id);
+  }
 
   // Resolves one table page of a legal entity's bank accounts from the page request cloud sends
   @Post('legal-entity/:legalEntityId/table')
@@ -51,7 +97,7 @@ export class BankAccountInternalController {
     @OrgId() orgId: string,
     @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
     @Body() page: InternalTablePageDto,
-  ): Promise<BankAccountsPageResponseDto> {
+  ): Promise<LegalEntityBankAccountsPageResponseDto> {
     this.logger.log(`POST /bank-accounts/internal/legal-entity/${legalEntityId}/table — org ${orgId}`);
     return this.bankAccountService.findForTablePage(legalEntityId, page);
   }
@@ -62,64 +108,20 @@ export class BankAccountInternalController {
   list(
     @OrgId() orgId: string,
     @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
-  ): Promise<BankAccountResponseDto[]> {
+  ): Promise<LegalEntityBankAccountResponseDto[]> {
     this.logger.log(`GET /bank-accounts/internal/legal-entity/${legalEntityId} — org ${orgId}`);
     return this.bankAccountService.listByLegalEntity(legalEntityId);
   }
 
-  // Creates a bank account for a legal entity of the organization
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiCreateBankAccountInternal()
-  create(
-    @OrgId() orgId: string,
-    @Body() dto: CreateBankAccountDto,
-  ): Promise<CreateResponseDto<BankAccountResponseDto>> {
-    this.logger.log(`POST /bank-accounts/internal — legal entity ${dto.legalEntityId} for org ${orgId}`);
-    return this.bankAccountService.create(orgId, dto);
-  }
-
-  // Copies every core bank account of the organization into commerce under the same id and reports each check
-  @Post('move-to-commerce')
-  @HttpCode(HttpStatus.OK)
-  @ApiMoveBankAccountsToCommerceInternal()
-  moveToCommerce(@OrgId() orgId: string): Promise<MoveBankAccountsResponseDto> {
-    this.logger.log(`POST /bank-accounts/internal/move-to-commerce — org ${orgId}`);
-    return this.bankAccountService.moveToCommerce(orgId);
-  }
-
-  // Returns a single bank account
-  @Get(':id')
-  @ApiGetBankAccountInternal()
-  findById(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() scope: BankAccountScopeQueryDto,
-  ): Promise<BankAccountResponseDto> {
-    this.logger.log(`GET /bank-accounts/internal/${id}`);
-    return this.bankAccountService.findById(id, scope);
-  }
-
-  // Updates a bank account
-  @Patch(':id')
-  @ApiUpdateBankAccountInternal()
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() scope: BankAccountScopeQueryDto,
-    @Body() dto: UpdateBankAccountDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /bank-accounts/internal/${id}`);
-    return this.bankAccountService.update(id, dto, scope);
-  }
-
   // Deletes a bank account
-  @Delete(':id')
+  @Delete('legal-entity/:legalEntityId/:id')
   @HttpCode(HttpStatus.OK)
   @ApiDeleteBankAccountInternal()
   delete(
+    @Param('legalEntityId', ParseUUIDPipe) legalEntityId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() scope: BankAccountScopeQueryDto,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /bank-accounts/internal/${id}`);
-    return this.bankAccountService.delete(id, scope);
+    this.logger.log(`DELETE /bank-accounts/internal/legal-entity/${legalEntityId}/${id}`);
+    return this.bankAccountService.delete(legalEntityId, id);
   }
 }

@@ -1,9 +1,9 @@
+import { PARTY_FUNCTION_TYPES } from '@commerce/party-functions/dto/request/party-function-assignment.dto';
 import { Logger } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
 import { AppTypeValues } from '@/db/schema';
-import { PARTY_FUNCTION_TYPES } from '@/modules/commerce-gateway/_shared/dto/party-function-assignment.dto';
 import type { PartyAddressResponseDto } from '@/modules/commerce-gateway/domain/party-addresses/dto/response/party-address-response.dto';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { AppId, OrgId, PartyId } from '@/security/decorators';

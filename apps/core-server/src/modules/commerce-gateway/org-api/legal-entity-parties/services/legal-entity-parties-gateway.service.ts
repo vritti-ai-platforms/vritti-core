@@ -2,14 +2,13 @@ import type {
   BankAccountHold,
   BankAccountHolderType,
 } from '@commerce/legal-entity-parties/dto/request/bank-account-hold';
-import type {
-  LegalEntityBankAccountChanges,
-  LegalEntityBankAccountFields,
-} from '@commerce/legal-entity-parties/dto/request/legal-entity-bank-account-fields';
+import type { EnsureLegalEntityParty } from '@commerce/legal-entity-parties/dto/request/ensure-legal-entity-party';
 import type { EnsureLegalEntityPartyResponseDto } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
-import type { ImportLegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/import-legal-entity-bank-account-response.dto';
 import type { LegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-account-response.dto';
 import type { LegalEntityBankAccountsPageResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-accounts-page-response.dto';
+import type { LegalEntityLegalNameResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-legal-name-response.dto';
+import type { CreatePartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/create-party-bank-account-fields.dto';
+import type { PartyBankAccountFieldsDto } from '@commerce/party-bank-accounts/dto/request/party-bank-account-fields.dto';
 import type { CreateTaxRegistrationDto } from '@commerce/tax-registrations/dto/request/create-tax-registration.dto';
 import type { UpdateTaxRegistrationDto } from '@commerce/tax-registrations/dto/request/update-tax-registration.dto';
 import type { TaxRegistrationResponseDto } from '@commerce/tax-registrations/dto/response/tax-registration-response.dto';
@@ -26,52 +25,47 @@ export class LegalEntityPartiesGatewayService {
   constructor(private readonly nats: NatsClientService) {}
 
   // Adds a tax registration to a legal entity's party
-  createRegistration(dto: CreateTaxRegistrationDto): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
+  createRegistration(
+    legalEntityId: string,
+    dto: CreateTaxRegistrationDto,
+  ): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
     this.logger.log(
-      `org.legalEntityParties.registrations.create — legalEntityId: ${dto.legalEntityId}, number: ${dto.registrationNumber}`,
+      `org.legalEntityParties.registrations.create — legalEntityId: ${legalEntityId}, number: ${dto.registrationNumber}`,
     );
-    return this.nats.send('commerce', 'org.legalEntityParties.registrations.create', dto);
+    return this.nats.send('commerce', 'org.legalEntityParties.registrations.create', { ...dto, legalEntityId });
   }
 
   // Adds a bank account to a legal entity's party
   createBankAccount(
     legalEntityId: string,
-    fields: LegalEntityBankAccountFields,
+    dto: CreatePartyBankAccountFieldsDto,
   ): Promise<CreateResponseDto<LegalEntityBankAccountResponseDto>> {
     this.logger.log(`org.legalEntityParties.bankAccounts.create — legalEntityId: ${legalEntityId}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.create', { legalEntityId, ...fields });
-  }
-
-  // Copies a bank account onto a legal entity's party under the same id, leaving one already there untouched
-  importBankAccount(
-    id: string,
-    legalEntityId: string,
-    fields: LegalEntityBankAccountFields,
-  ): Promise<ImportLegalEntityBankAccountResponseDto> {
-    this.logger.log(`org.legalEntityParties.bankAccounts.import — id: ${id}, legalEntityId: ${legalEntityId}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.import', { id, legalEntityId, ...fields });
+    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.create', { legalEntityId, ...dto });
   }
 
   // Updates a legal entity's tax registration, limited to the named legal entity when one is given
-  updateRegistration(id: string, dto: UpdateTaxRegistrationDto, legalEntityId?: string): Promise<SuccessResponseDto> {
+  updateRegistration(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.registrations.update — id: ${id}`);
     return this.nats.send('commerce', 'org.legalEntityParties.registrations.update', { id, legalEntityId, ...dto });
   }
 
-  // Changes the given fields of a legal entity's bank account, limited to the named legal entity when one is given
-  updateBankAccount(
-    id: string,
-    changes: LegalEntityBankAccountChanges,
-    legalEntityId?: string,
-  ): Promise<SuccessResponseDto> {
+  // Replaces a legal entity's bank account details, limited to the named legal entity when one is given
+  updateBankAccount(legalEntityId: string, id: string, dto: PartyBankAccountFieldsDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.update — id: ${id}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.update', { id, legalEntityId, ...changes });
+    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.update', { ...dto, id, legalEntityId });
   }
 
-  // Creates the legal entity's party, or brings its name and country in line with the legal entity
-  ensure(legalEntityId: string, name: string, countryCode: string): Promise<EnsureLegalEntityPartyResponseDto> {
-    this.logger.log(`org.legalEntityParties.ensure — legalEntityId: ${legalEntityId}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.ensure', { legalEntityId, name, countryCode });
+  // Activates or retires a legal entity's bank account, limited to the named legal entity when one is given
+  setBankAccountActive(legalEntityId: string, id: string, isActive: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.bankAccounts.setActive — id: ${id}, isActive: ${isActive}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.setActive', { id, isActive, legalEntityId });
+  }
+
+  // Creates the legal entity's party, or brings its name, country and given legal name in line with the legal entity
+  ensure(party: EnsureLegalEntityParty): Promise<EnsureLegalEntityPartyResponseDto> {
+    this.logger.log(`org.legalEntityParties.ensure — legalEntityId: ${party.legalEntityId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.ensure', party);
   }
 
   // Marks a bank account as paying out for a payout account or channel, moving the holder's earlier hold
@@ -88,14 +82,8 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.releaseHold', { holderType, holderId });
   }
 
-  // Returns a legal entity's tax registration
-  findRegistrationById(id: string): Promise<TaxRegistrationResponseDto> {
-    this.logger.log(`org.legalEntityParties.registrations.findById — id: ${id}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.registrations.findById', { id });
-  }
-
   // Returns a legal entity's bank account, limited to the named legal entity when one is given
-  findBankAccountById(id: string, legalEntityId?: string): Promise<LegalEntityBankAccountResponseDto> {
+  findBankAccountById(legalEntityId: string, id: string): Promise<LegalEntityBankAccountResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.findById — id: ${id}`);
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.findById', { id, legalEntityId });
   }
@@ -133,6 +121,12 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.list', { legalEntityId });
   }
 
+  // Lists the legal name of every legal entity's party in the organization
+  listLegalNames(): Promise<LegalEntityLegalNameResponseDto[]> {
+    this.logger.log('org.legalEntityParties.listLegalNames');
+    return this.nats.send('commerce', 'org.legalEntityParties.listLegalNames', {});
+  }
+
   // Returns the legal entities' bank accounts among the given ids
   findBankAccountsByIds(ids: string[]): Promise<LegalEntityBankAccountResponseDto[]> {
     this.logger.log(`org.legalEntityParties.bankAccounts.findByIds — ${ids.length} ids`);
@@ -158,7 +152,7 @@ export class LegalEntityPartiesGatewayService {
   }
 
   // Removes a legal entity's bank account, refused while a payout uses it
-  deleteBankAccount(id: string, legalEntityId?: string): Promise<SuccessResponseDto> {
+  deleteBankAccount(legalEntityId: string, id: string): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.delete — id: ${id}`);
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.delete', { id, legalEntityId });
   }

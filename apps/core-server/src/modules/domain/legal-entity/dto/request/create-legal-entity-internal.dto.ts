@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsCountry } from '@vritti/api-sdk/decorators';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { IsCountry, Trim } from '@vritti/api-sdk/decorators';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 import { TaxRegimeValues } from '@/db/schema';
 
 export class CreateLegalEntityInternalDto {
@@ -9,10 +9,20 @@ export class CreateLegalEntityInternalDto {
   @IsNotEmpty()
   code: string;
 
-  @ApiProperty({ description: 'Legal entity name', example: 'Acme Pharma Pvt Ltd' })
+  @ApiProperty({ description: 'Trade name of the legal entity', example: 'Acme Pharma' })
   @IsString()
   @IsNotEmpty()
   name: string;
+
+  @ApiProperty({
+    description: "Registered legal name, kept on the legal entity's commerce party",
+    example: 'Acme Pharma Private Limited',
+  })
+  @Trim({ nullify: false })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  legalName: string;
 
   @ApiProperty({ description: 'Country (ISO 3166-1 alpha-2)', example: 'IN' })
   @IsString()

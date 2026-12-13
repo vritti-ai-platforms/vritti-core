@@ -13,6 +13,7 @@ const legalEntityParty = {
   id: 'party-le',
   partyType: 'COMPANY',
   displayName: 'Acme Retail',
+  legalName: 'Acme Retail Pvt Ltd',
   countryCode: 'IN',
   legalEntityId: 'le-1',
   firstName: null,
@@ -34,16 +35,17 @@ function serviceWith(repository: Record<string, jest.Mock>) {
 describe('PartiesDomainService legal entity party ensure', () => {
   const ensure = { legalEntityId: 'le-1', name: 'Acme Retail', countryCode: 'IN' };
 
-  it('creates the party when the legal entity has none', async () => {
+  it('creates the party with its legal name when the legal entity has none', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'party-new' });
     const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(undefined), create });
-    await expect(service.ensureLegalEntityParty(ensure)).resolves.toEqual({
+    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Pvt Ltd' })).resolves.toEqual({
       partyId: 'party-new',
       outcome: LegalEntityPartyOutcomeValues.CREATED,
     });
     expect(create).toHaveBeenCalledWith({
       partyType: 'COMPANY',
       displayName: 'Acme Retail',
+      legalName: 'Acme Retail Pvt Ltd',
       countryCode: 'IN',
       legalEntityId: 'le-1',
     });
@@ -57,6 +59,10 @@ describe('PartiesDomainService legal entity party ensure', () => {
       create,
       update,
     });
+    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Pvt Ltd' })).resolves.toEqual({
+      partyId: 'party-le',
+      outcome: LegalEntityPartyOutcomeValues.UNCHANGED,
+    });
     await expect(service.ensureLegalEntityParty(ensure)).resolves.toEqual({
       partyId: 'party-le',
       outcome: LegalEntityPartyOutcomeValues.UNCHANGED,
@@ -65,7 +71,21 @@ describe('PartiesDomainService legal entity party ensure', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('renames the party when the legal entity was renamed', async () => {
+  it('changes only the legal name when that is all that differs', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
+    await expect(service.ensureLegalEntityParty({ ...ensure, legalName: 'Acme Retail Limited' })).resolves.toEqual({
+      partyId: 'party-le',
+      outcome: LegalEntityPartyOutcomeValues.UPDATED,
+    });
+    expect(update).toHaveBeenCalledWith('party-le', {
+      displayName: 'Acme Retail',
+      countryCode: 'IN',
+      legalName: 'Acme Retail Limited',
+    });
+  });
+
+  it('renames the party and keeps its legal name when none is given', async () => {
     const update = jest.fn();
     const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
     await expect(service.ensureLegalEntityParty({ ...ensure, name: 'Acme Stores' })).resolves.toEqual({
@@ -73,6 +93,7 @@ describe('PartiesDomainService legal entity party ensure', () => {
       outcome: LegalEntityPartyOutcomeValues.UPDATED,
     });
     expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Stores', countryCode: 'IN' });
+    expect(update.mock.calls[0][1]).not.toHaveProperty('legalName');
   });
 });
 
@@ -104,8 +125,8 @@ describe('PartiesDomainService legal entity party guards', () => {
   it('lets a legal entity party keep its name while its other details change', async () => {
     const update = jest.fn();
     const service = serviceWith({ findById: jest.fn().mockResolvedValue(legalEntityParty), update });
-    await service.update('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Pvt Ltd' });
-    expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Pvt Ltd' });
+    await service.update('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Limited' });
+    expect(update).toHaveBeenCalledWith('party-le', { displayName: 'Acme Retail', legalName: 'Acme Retail Limited' });
   });
 
   it('still renames and deletes outside parties', async () => {

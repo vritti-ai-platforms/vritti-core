@@ -71,11 +71,6 @@ export class PayoutAccountDomainRepository extends PrimaryBaseRepository<typeof 
     return this.findById<PayoutAccountDetail>(id, { select: this.selection(), joins: DETAIL_JOINS });
   }
 
-  // Returns the payout accounts paying into a bank account
-  async findByBankAccount(bankAccountId: string): Promise<PayoutAccount[]> {
-    return this.model.findMany({ where: { bankAccountId } });
-  }
-
   // Reports in one pass whether the bank account already uses the gateway, and which legal entity holds the gateway
   // account when another payout account already names it
   async findConflicts(

@@ -4,7 +4,7 @@ import { PurchasingOrganizationDto } from '@domain/purchasing-organization/dto/e
 import { PurchasingOrganizationMembershipDto } from '@domain/purchasing-organization/dto/entity/purchasing-organization-membership.dto';
 import { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteGroupDto } from '@domain/site-group/dto/entity/site-group.dto';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class StructureOrganizationDto {
   @ApiProperty({ example: 'uuid-here' })
@@ -17,12 +17,21 @@ export class StructureOrganizationDto {
   code: string;
 }
 
+export class StructureLegalEntityDto extends LegalEntityDto {
+  @ApiPropertyOptional({
+    description: "Registered legal name, kept on the legal entity's commerce party",
+    example: 'Acme Pharma Private Limited',
+    nullable: true,
+  })
+  legalName: string | null;
+}
+
 export class StructureResponseDto {
   @ApiProperty({ type: StructureOrganizationDto })
   organization: StructureOrganizationDto;
 
-  @ApiProperty({ type: [LegalEntityDto] })
-  legalEntities: LegalEntityDto[];
+  @ApiProperty({ type: [StructureLegalEntityDto] })
+  legalEntities: StructureLegalEntityDto[];
 
   @ApiProperty({ type: [TaxRegistrationResponseDto] })
   taxRegistrations: TaxRegistrationResponseDto[];
@@ -45,7 +54,7 @@ export class StructureResponseDto {
   // Creates an aggregate DTO from the organization and its structure lists
   static from(
     organization: { id: string; name: string; subdomain: string },
-    legalEntities: LegalEntityDto[],
+    legalEntities: StructureLegalEntityDto[],
     taxRegistrations: TaxRegistrationResponseDto[],
     siteGroups: SiteGroupDto[],
     purchasingOrganizations: PurchasingOrganizationDto[],

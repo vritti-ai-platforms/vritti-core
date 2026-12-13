@@ -1,4 +1,3 @@
-import { LegalEntityDto } from '@domain/legal-entity/dto/entity/legal-entity.dto';
 import { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
 import { ReorderLegalEntitiesInternalDto } from '@domain/legal-entity/dto/request/reorder-legal-entities-internal.dto';
 import { UpdateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/update-legal-entity-internal.dto';
@@ -9,6 +8,7 @@ import { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-
 import { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
 import { OrgStructureSelectResponseDto } from '../../dto/response/org-structure-select-response.dto';
 import { EnsureLegalEntityPartiesResponseDto } from '../dto/response/ensure-legal-entity-parties-response.dto';
+import { LegalEntityResponseDto } from '../dto/response/legal-entity-response.dto';
 
 export function ApiSelectLegalEntities() {
   return applyDecorators(
@@ -38,7 +38,7 @@ export function ApiCreateLegalEntity() {
     ApiOperation({
       summary: 'Create legal entity',
       description:
-        'Creates a new legal entity for an organization. Requires Ed25519 signature headers (x-timestamp, x-signature).',
+        'Creates a new legal entity for an organization and its commerce party, which holds the legal name. Requires Ed25519 signature headers (x-timestamp, x-signature).',
     }),
     ApiHeader({ name: 'x-timestamp', description: 'Unix seconds when the request was signed', required: true }),
     ApiHeader({
@@ -47,7 +47,7 @@ export function ApiCreateLegalEntity() {
       required: true,
     }),
     ApiBody({ type: CreateLegalEntityInternalDto }),
-    ApiResponse({ status: 201, description: 'Legal entity created successfully.', type: LegalEntityDto }),
+    ApiResponse({ status: 201, description: 'Legal entity created successfully.', type: LegalEntityResponseDto }),
     ApiResponse({ status: 400, description: 'Invalid input data or parent legal entity.' }),
     ApiResponse({ status: 409, description: 'Legal entity code already exists in the organization.' }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
@@ -59,7 +59,7 @@ export function ApiUpdateLegalEntity() {
     ApiOperation({
       summary: 'Update legal entity',
       description:
-        'Updates a legal entity name, code, country, currency, tax regime, fiscal year start, parent, or active status.',
+        'Updates a legal entity trade name, legal name, code, country, currency, tax regime, fiscal year start, parent, or active status. The trade name, country and legal name are kept in line on its commerce party.',
     }),
     ApiHeader({ name: 'x-timestamp', description: 'Unix seconds when the request was signed', required: true }),
     ApiHeader({

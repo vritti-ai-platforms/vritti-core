@@ -14,11 +14,11 @@ import { LeCartsModule } from './modules/legal-entity/carts/carts.module';
 import { LeCatalogChannelsModule } from './modules/legal-entity/catalog-channels/catalog-channels.module';
 import { LeCatalogsModule } from './modules/legal-entity/catalogs/catalogs.module';
 import { LeDimensionTemplatesModule } from './modules/legal-entity/dimension-templates/dimension-templates.module';
+import { LeEntityDetailsModule } from './modules/legal-entity/entity-details/entity-details.module';
 import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goods-receipts.module';
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
-import { LeProfileModule } from './modules/legal-entity/profile/profile.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
@@ -186,7 +186,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgOfferingsModule,
     OrgCostCategoriesModule,
     LeInventoryItemsModule,
-    LeProfileModule,
+    LeEntityDetailsModule,
     LeSuppliersModule,
     LeSupplierBillingModule,
     LePurchaseOrdersModule,

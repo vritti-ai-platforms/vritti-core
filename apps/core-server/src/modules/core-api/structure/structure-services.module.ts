@@ -1,5 +1,4 @@
 import { AppDomainModule } from '@domain/app/app.module';
-import { BankAccountDomainModule } from '@domain/bank-account/bank-account.module';
 import { CatalogDomainModule } from '@domain/catalog/catalog.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { LogisticsProviderAccountDomainModule } from '@domain/logistics-provider-account/logistics-provider-account.module';
@@ -50,7 +49,6 @@ const services = [
     CommerceGatewayServicesModule,
     PaymentsGatewayServicesModule,
     LogisticsGatewayServicesModule,
-    BankAccountDomainModule,
     PaymentGatewayConfigDomainModule,
     PayoutAccountDomainModule,
     PayoutChannelDomainModule,

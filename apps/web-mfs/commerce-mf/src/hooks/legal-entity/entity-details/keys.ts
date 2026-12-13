@@ -1,0 +1,9 @@
+export const LE_ENTITY_DETAILS_KEY = ['commerce', 'le', 'entity-details'] as const;
+export const LE_ENTITY_DETAILS_COUNTS_KEY = [...LE_ENTITY_DETAILS_KEY, 'counts'] as const;
+export const LE_ENTITY_DETAILS_ADDRESSES_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'addresses'] as const;
+export const LE_ENTITY_DETAILS_COMMUNICATIONS_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'communications'] as const;
+export const LE_ENTITY_DETAILS_CONTACTS_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'contacts'] as const;
+export const LE_ENTITY_DETAILS_IDENTIFIERS_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'identifiers'] as const;
+export const LE_ENTITY_DETAILS_LICENSES_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'licenses'] as const;
+export const LE_ENTITY_DETAILS_REGISTRATIONS_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'registrations'] as const;
+export const LE_ENTITY_DETAILS_BANK_ACCOUNTS_TABLE_KEY = [...LE_ENTITY_DETAILS_KEY, 'bank-accounts'] as const;

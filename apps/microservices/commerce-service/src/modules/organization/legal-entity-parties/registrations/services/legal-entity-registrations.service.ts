@@ -32,11 +32,6 @@ export class LegalEntityRegistrationsService {
     return { success: true, message: `"${data.registrationNumber ?? registration.registrationNumber}" updated.` };
   }
 
-  // Returns one legal entity party's registration
-  findById(id: string): Promise<LegalEntityTaxRegistrationDto> {
-    return this.partiesService.findLegalEntityRegistrationById(id);
-  }
-
   // Returns a page of a legal entity's registrations
   findForTable(
     legalEntityId: string,

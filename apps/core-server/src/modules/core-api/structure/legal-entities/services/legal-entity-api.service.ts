@@ -1,6 +1,5 @@
 import { LegalEntityPartyOutcomeValues } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
 import { StructureOwnerValues } from '@commerce/structure-references/dto/request/find-structure-references.dto';
-import type { LegalEntityDto } from '@domain/legal-entity/dto/entity/legal-entity.dto';
 import type { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
 import type { UpdateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/update-legal-entity-internal.dto';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
@@ -16,6 +15,7 @@ import type { OrgStructureSelectQueryDto } from '../../dto/request/org-structure
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
 import type { EnsureLegalEntityPartiesResponseDto } from '../dto/response/ensure-legal-entity-parties-response.dto';
+import type { LegalEntityResponseDto } from '../dto/response/legal-entity-response.dto';
 
 @Injectable()
 export class LegalEntityService {
@@ -46,15 +46,20 @@ export class LegalEntityService {
     return this.legalEntityService.setFeatureLocks(id, dto.featureLocks ?? null);
   }
 
-  // Creates a legal entity and its party in commerce
-  async create(orgId: string, dto: CreateLegalEntityInternalDto): Promise<LegalEntityDto> {
+  // Creates a legal entity and its party in commerce, which holds the legal name
+  async create(orgId: string, dto: CreateLegalEntityInternalDto): Promise<LegalEntityResponseDto> {
     const legalEntity = await this.legalEntityService.create(orgId, dto);
-    await this.legalEntityPartiesService.ensure(legalEntity.id, legalEntity.name, legalEntity.country);
-    return legalEntity;
+    await this.legalEntityPartiesService.ensure({
+      legalEntityId: legalEntity.id,
+      name: legalEntity.name,
+      countryCode: legalEntity.country,
+      legalName: dto.legalName,
+    });
+    return { ...legalEntity, legalName: dto.legalName };
   }
 
-  // Updates a legal entity and keeps its party's name and country in line; registrations live in commerce, so the half
-  // of the currency lock that counts them sits here
+  // Updates a legal entity and keeps its party's name, country and legal name in line; registrations live in commerce,
+  // so the half of the currency lock that counts them sits here
   async update(id: string, dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
     if (dto.currencyCode) {
       const registrations = await this.legalEntityPartiesService.listRegistrations(id);
@@ -66,9 +71,14 @@ export class LegalEntityService {
       }
     }
     const result = await this.legalEntityService.update(id, dto);
-    if (dto.name || dto.country) {
+    if (dto.name || dto.country || dto.legalName) {
       const legalEntity = await this.legalEntityService.findById(id);
-      await this.legalEntityPartiesService.ensure(legalEntity.id, legalEntity.name, legalEntity.country);
+      await this.legalEntityPartiesService.ensure({
+        legalEntityId: legalEntity.id,
+        name: legalEntity.name,
+        countryCode: legalEntity.country,
+        legalName: dto.legalName,
+      });
     }
     return result;
   }
@@ -78,11 +88,11 @@ export class LegalEntityService {
     const legalEntities = await this.legalEntityService.listByOrg(orgId);
     const ensured: EnsureLegalEntityPartiesResponseDto['legalEntities'] = [];
     for (const legalEntity of legalEntities) {
-      const { partyId, outcome } = await this.legalEntityPartiesService.ensure(
-        legalEntity.id,
-        legalEntity.name,
-        legalEntity.country,
-      );
+      const { partyId, outcome } = await this.legalEntityPartiesService.ensure({
+        legalEntityId: legalEntity.id,
+        name: legalEntity.name,
+        countryCode: legalEntity.country,
+      });
       ensured.push({ legalEntityId: legalEntity.id, name: legalEntity.name, partyId, outcome });
     }
     return {

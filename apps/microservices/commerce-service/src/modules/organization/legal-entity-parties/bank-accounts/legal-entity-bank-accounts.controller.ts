@@ -1,6 +1,5 @@
 import type { LegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/entity/legal-entity-bank-account.dto';
 import { CreateLegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/request/create-legal-entity-bank-account.dto';
-import { ImportLegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/request/import-legal-entity-bank-account.dto';
 import {
   PLACE_BANK_ACCOUNT_HOLD_DTOS,
   type PlaceBankAccountHoldDto,
@@ -12,10 +11,7 @@ import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import {
-  type ImportedLegalEntityBankAccount,
-  LegalEntityBankAccountsService,
-} from './services/legal-entity-bank-accounts.service';
+import { LegalEntityBankAccountsService } from './services/legal-entity-bank-accounts.service';
 
 @Controller()
 export class LegalEntityBankAccountsController {
@@ -30,18 +26,18 @@ export class LegalEntityBankAccountsController {
     return this.service.create(dto);
   }
 
-  // Brings a core bank account in under its own id
-  @MessagePattern({ cmd: 'org.legalEntityParties.bankAccounts.import' })
-  import(@Payload() dto: ImportLegalEntityBankAccountDto): Promise<ImportedLegalEntityBankAccount> {
-    this.logger.log(`legalEntityParties.bankAccounts.import — id: ${dto.id}, legalEntityId: ${dto.legalEntityId}`);
-    return this.service.import(dto);
-  }
-
-  // Changes some of a legal entity account's details
+  // Replaces a legal entity account's details
   @MessagePattern({ cmd: 'org.legalEntityParties.bankAccounts.update' })
   update(@Payload() dto: UpdateLegalEntityBankAccountDto): Promise<SuccessResponseDto> {
     this.logger.log(`legalEntityParties.bankAccounts.update — id: ${dto.id}`);
     return this.service.update(dto);
+  }
+
+  // Activates or retires a legal entity account
+  @MessagePattern({ cmd: 'org.legalEntityParties.bankAccounts.setActive' })
+  setActive(@Payload() data: { id: string; isActive: boolean; legalEntityId: string }): Promise<SuccessResponseDto> {
+    this.logger.log(`legalEntityParties.bankAccounts.setActive — id: ${data.id}, isActive: ${data.isActive}`);
+    return this.service.setActive(data.id, data.isActive, data.legalEntityId);
   }
 
   // Holds an account for a payout account or payout channel
@@ -64,7 +60,7 @@ export class LegalEntityBankAccountsController {
 
   // Returns a legal entity party's account
   @MessagePattern({ cmd: 'org.legalEntityParties.bankAccounts.findById' })
-  findById(@Payload() data: { id: string; legalEntityId?: string }): Promise<LegalEntityBankAccountDto> {
+  findById(@Payload() data: { id: string; legalEntityId: string }): Promise<LegalEntityBankAccountDto> {
     this.logger.log(`legalEntityParties.bankAccounts.findById — id: ${data.id}`);
     return this.service.findById(data.id, data.legalEntityId);
   }
@@ -101,7 +97,7 @@ export class LegalEntityBankAccountsController {
 
   // Removes a legal entity account no payout holds
   @MessagePattern({ cmd: 'org.legalEntityParties.bankAccounts.delete' })
-  delete(@Payload() data: { id: string; legalEntityId?: string }): Promise<SuccessResponseDto> {
+  delete(@Payload() data: { id: string; legalEntityId: string }): Promise<SuccessResponseDto> {
     this.logger.log(`legalEntityParties.bankAccounts.delete — id: ${data.id}`);
     return this.service.delete(data.id, data.legalEntityId);
   }

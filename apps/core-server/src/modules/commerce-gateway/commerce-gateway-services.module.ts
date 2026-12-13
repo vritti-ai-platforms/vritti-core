@@ -18,12 +18,12 @@ import { LeCartsGatewayService } from './le-api/carts/services/carts-gateway.ser
 import { LeCatalogChannelsGatewayService } from './le-api/catalog-channels/services/catalog-channels-gateway.service';
 import { LeCatalogsGatewayService } from './le-api/catalogs/services/catalogs-gateway.service';
 import { LeDimensionTemplatesGatewayService } from './le-api/dimension-templates/services/dimension-templates-gateway.service';
+import { LeEntityDetailsGatewayService } from './le-api/entity-details/services/entity-details-gateway.service';
 import { LeGoodsReceiptsGatewayService } from './le-api/goods-receipts/services/goods-receipts-gateway.service';
 import { LeInboundDeliveriesGatewayService } from './le-api/inbound-deliveries/services/inbound-deliveries-gateway.service';
 import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/services/inventory-item-prices-gateway.service';
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
-import { LeProfileGatewayService } from './le-api/profile/services/profile-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
@@ -122,7 +122,7 @@ const services = [
   PeopleGatewayService,
   CompaniesGatewayService,
   LegalEntityPartiesGatewayService,
-  LeProfileGatewayService,
+  LeEntityDetailsGatewayService,
   PaymentTermsGatewayService,
   OrgSuppliersGatewayService,
   OrgSupplierSettingsGatewayService,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { CommerceGatewayServicesModule } from '@/modules/commerce-gateway/commerce-gateway-services.module';
-import { BankAccountController } from './bank-accounts/bank-account.controller';
 import { BankAccountInternalController } from './bank-accounts/bank-account-internal.controller';
 import { LegalEntityController } from './legal-entities/legal-entity.controller';
 import { LogisticsProviderAccountInternalController } from './logistics-provider-accounts/logistics-provider-account-internal.controller';
@@ -27,7 +26,6 @@ import { TaxRegistrationInternalController } from './tax-registrations/tax-regis
     PurchasingOrganizationController,
     TaxRegistrationInternalController,
     TaxJurisdictionInternalController,
-    BankAccountController,
     BankAccountInternalController,
     PaymentGatewayConfigInternalController,
     PayoutAccountInternalController,

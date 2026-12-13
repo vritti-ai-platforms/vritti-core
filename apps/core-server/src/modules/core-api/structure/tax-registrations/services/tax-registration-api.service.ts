@@ -17,14 +17,14 @@ export class TaxRegistrationService {
     private readonly siteService: SiteDomainService,
   ) {}
 
-  // Adds a tax registration to the named legal entity's party
-  create(dto: CreateTaxRegistrationDto): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
-    return this.legalEntityPartiesService.createRegistration(dto);
+  // Adds a tax registration to a legal entity's party
+  create(legalEntityId: string, dto: CreateTaxRegistrationDto): Promise<CreateResponseDto<TaxRegistrationResponseDto>> {
+    return this.legalEntityPartiesService.createRegistration(legalEntityId, dto);
   }
 
-  // Updates a legal entity's tax registration
-  update(id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
-    return this.legalEntityPartiesService.updateRegistration(id, dto);
+  // Updates one of a legal entity's tax registrations
+  update(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
+    return this.legalEntityPartiesService.updateRegistration(legalEntityId, id, dto);
   }
 
   // Resolves one table page of a legal entity's tax registrations from the page request cloud sends

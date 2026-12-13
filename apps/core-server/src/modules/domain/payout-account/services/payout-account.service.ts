@@ -32,11 +32,6 @@ export class PayoutAccountDomainService {
     return this.payoutAccountRepository.findByLegalEntity(legalEntityId);
   }
 
-  // Lists the payout accounts paying into a bank account
-  findByBankAccount(bankAccountId: string): Promise<PayoutAccount[]> {
-    return this.payoutAccountRepository.findByBankAccount(bankAccountId);
-  }
-
   // Returns a page of a bank account's payout accounts for the data table
   async findForTable(
     bankAccountId: string,

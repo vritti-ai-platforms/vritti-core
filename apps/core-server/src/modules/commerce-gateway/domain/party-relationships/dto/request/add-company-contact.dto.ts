@@ -1,8 +1,8 @@
+import { PartyFunctionAssignmentDto } from '@commerce/party-functions/dto/request/party-function-assignment.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import { IsArray, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
-import { PartyFunctionAssignmentDto } from '@/modules/commerce-gateway/_shared/dto/party-function-assignment.dto';
 
 export class AddCompanyContactDto {
   @ApiProperty({ description: 'The person (PERSON party) to link to the company' })

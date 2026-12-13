@@ -1,4 +1,3 @@
-import { LegalEntityDto } from '@domain/legal-entity/dto/entity/legal-entity.dto';
 import { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
 import { ReorderLegalEntitiesInternalDto } from '@domain/legal-entity/dto/request/reorder-legal-entities-internal.dto';
 import { UpdateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/update-legal-entity-internal.dto';
@@ -37,6 +36,7 @@ import {
   ApiUpdateLegalEntity,
 } from './docs/legal-entity.docs';
 import type { EnsureLegalEntityPartiesResponseDto } from './dto/response/ensure-legal-entity-parties-response.dto';
+import type { LegalEntityResponseDto } from './dto/response/legal-entity-response.dto';
 import { LegalEntityService } from './services/legal-entity-api.service';
 
 @ApiTags('Legal Entities')
@@ -51,7 +51,7 @@ export class LegalEntityController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateLegalEntity()
-  async create(@OrgId() orgId: string, @Body() dto: CreateLegalEntityInternalDto): Promise<LegalEntityDto> {
+  async create(@OrgId() orgId: string, @Body() dto: CreateLegalEntityInternalDto): Promise<LegalEntityResponseDto> {
     this.logger.log(`POST /legal-entities/internal — "${dto.name}" for org ${orgId}`);
     return this.legalEntityApiService.create(orgId, dto);
   }
