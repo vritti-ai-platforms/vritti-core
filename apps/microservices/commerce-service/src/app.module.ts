@@ -18,10 +18,10 @@ import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goo
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
+import { LeProfileModule } from './modules/legal-entity/profile/profile.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
-import { LeTaxRegistrationsModule } from './modules/legal-entity/tax-registrations/tax-registrations.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
 import { OrgCatalogChannelsModule } from './modules/organization/catalog-channels/catalog-channels.module';
 import { OrgCatalogsModule } from './modules/organization/catalogs/catalogs.module';
@@ -31,6 +31,7 @@ import { OrgCompaniesModule } from './modules/organization/companies/companies.m
 import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
 import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
+import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
 import { OrgPackagingTypesModule } from './modules/organization/packaging-types/packaging-types.module';
 import { OrgPaymentTermsModule } from './modules/organization/payment-terms/payment-terms.module';
@@ -163,6 +164,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgPurchasingGroupsModule,
     OrgStructureReferencesModule,
     OrgCompaniesModule,
+    OrgLegalEntityPartiesModule,
     OrgPaymentTermsModule,
     OrgSuppliersModule,
     OrgStorageTypesModule,
@@ -184,7 +186,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgOfferingsModule,
     OrgCostCategoriesModule,
     LeInventoryItemsModule,
-    LeTaxRegistrationsModule,
+    LeProfileModule,
     LeSuppliersModule,
     LeSupplierBillingModule,
     LePurchaseOrdersModule,

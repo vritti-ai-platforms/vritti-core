@@ -5,13 +5,13 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
-import { SelectFilter } from '@vritti/quantum-ui/Select';
+import type { FilterResult } from '@vritti/quantum-ui/Select';
 import { Switch, SwitchFilter } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import { useItemUnits } from '@/components/inventory-items/useItemUnits';
@@ -23,6 +23,7 @@ import {
 } from '@/schemas/purchases';
 import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppliers';
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
+import { UomFilter } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
@@ -47,11 +48,6 @@ const NO_CURRENCIES: CurrencyCode[] = [];
 // The picker's "Supplies this item" filter, on
 const SUPPLIES_ITEM: FilterCondition = { field: 'onlySupplying', operator: 'equals', value: 'true' };
 const SUPPLIES_ITEM_ONLY = [SUPPLIES_ITEM];
-
-// The picker's Unit filter set to a unit
-function pricedIn(uomId: string): FilterCondition {
-  return { field: 'pricedUomId', operator: 'equals', value: uomId };
-}
 
 // What the selected supplier's option brings that the form does not keep: the currencies it trades in, its default first,
 // and the units it sells the item in
@@ -93,14 +89,10 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
 }) => {
   const { SupplierSelector } = binding;
 
-  // The supplier picker's state: its header filters — only suppliers set up for the item to start with (always so where
-  // the site's rules require it), and the unit it prices them in — and the supplier picked, whose units decide the
-  // form's rules and so are needed before the form is
-  const supplierPicker = useContextState<PricedSupplierPickerOption>({
-    initialContext: SUPPLIES_ITEM_ONLY,
-    defaultContext: item.sourcingRulesRequired ? SUPPLIES_ITEM_ONLY : undefined,
-    onChange: (field, condition) => handlePickerFilterChange(field, condition),
-  });
+  // The supplier picker's state: its "Supplies this item" filter, on to start with (and kept on by its disabled switch
+  // where the site's rules require it), and the supplier picked, whose units decide the form's rules and so are needed
+  // before the form is
+  const supplierPicker = useContextState<PricedSupplierPickerOption>({ defaultClearableContext: SUPPLIES_ITEM_ONLY });
   const onlySupplying = supplierPicker.contextValue('onlySupplying') === 'true';
   const selectedSupplier = useMemo(
     () => selectedSupplierOf(supplierPicker.selectedOption),
@@ -109,7 +101,6 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   const currencies = selectedSupplier?.currencies ?? NO_CURRENCIES;
 
   // Where the site's rules require supplier items, only the units the supplier sells the item in, waiting for one
-  const awaitingSupplier = item.sourcingRulesRequired && !selectedSupplier;
   const uomIds = item.sourcingRulesRequired ? selectedSupplier?.soldUomIds : undefined;
   // The item's units it may be bought in, which the form's rules and caps work with
   const units = useItemUnits(item.inventoryItemId, uomIds);
@@ -135,16 +126,8 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     scheme: { hasScheme, schemeBuyQty, schemeFreeQty },
   });
 
-  // The picker prices in the units the item can be ordered in, any of its units while it waits for a supplier
-  const pickerUnit = units.allowedUnits.find((unit) => unit.id === supplierPicker.contextValue('pricedUomId'));
-
-  // Keeps the picker pricing in the unit ordered in; while it waits for a supplier, in the item's display unit until
-  // another is browsed
-  useEffect(() => {
-    const pickerUomId = supplierPicker.contextValue('pricedUomId');
-    const nextUomId = awaitingSupplier ? (pickerUomId ?? units.displayUnitId) : uomId;
-    if (nextUomId && nextUomId !== pickerUomId) supplierPicker.setContext('pricedUomId', pricedIn(nextUomId));
-  }, [supplierPicker, awaitingSupplier, units.displayUnitId, uomId]);
+  // The picker prices suppliers in the unit ordered in
+  const pickerUnit = units.unitById(uomId);
 
   // Sets the free-goods scheme, or clears it with null
   const setScheme = (scheme: FreeGoodsScheme | null) => {
@@ -196,10 +179,9 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     if (hasScheme) setScheme(schemeInUnit({ buyQty: schemeBuyQty, freeQty: schemeFreeQty }, previousUnit, unit));
   };
 
-  // The picker's Unit filter orders in its unit too once a supplier is picked; before that it only browses
-  const handlePickerFilterChange = (field: string, condition: FilterCondition | null) => {
-    if (field !== 'pricedUomId' || !condition || awaitingSupplier) return;
-    const unit = units.unitById(String(condition.value));
+  // The picker's Unit filter is the unit ordered in: picking one there orders in it
+  const handlePickerUnitChange = (result: FilterResult | null) => {
+    const unit = result ? units.unitById(String(result.value)) : undefined;
     if (!unit || unit.id === uomId) return;
     form.setValue('uomId', unit.id, DIRTY);
     if (form.formState.isSubmitted) void form.trigger('primaryQty');
@@ -238,6 +220,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           mode="priced"
           context={supplierPicker}
           pricedItemId={item.inventoryItemId}
+          pricedUomId={uomId}
           pricedUomSymbol={pickerUnit?.symbol}
           description={
             onlySupplying
@@ -255,19 +238,18 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
                 disabled={item.sourcingRulesRequired}
                 disabledTip="This site buys this item only from suppliers the legal entity set it up for."
               />
-              <SelectFilter
-                name="pricedUomId"
-                label="Unit"
-                mode="context"
-                options={units.allowedUnits.map((unit) => ({
-                  value: unit.id,
-                  label: unit.symbol,
-                  description: unit.name,
-                }))}
-                clearable={false}
-                selectFirst
-                loading={units.loading}
-              />
+              {uomId && (
+                <UomFilter
+                  name="pricedUomId"
+                  label="Unit"
+                  inventoryItemId={item.inventoryItemId}
+                  supplierId={item.sourcingRulesRequired ? selectedSupplier?.id : undefined}
+                  fieldKeys={{ labelKey: 'symbol', descriptionKey: 'name' }}
+                  value={uomId}
+                  onChange={handlePickerUnitChange}
+                  clearable={false}
+                />
+              )}
             </div>
           }
           onOptionSelect={handleSupplierSelect}

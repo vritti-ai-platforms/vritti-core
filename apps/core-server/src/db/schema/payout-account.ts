@@ -9,7 +9,6 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import { bankAccounts } from './bank-account';
 import { coreSchema } from './core-schema';
 import { legalEntities } from './legal-entity';
 import { organizations } from './organizations';
@@ -45,12 +44,6 @@ export const payoutAccounts = coreSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    // The bank account must be held by the same legal entity the row pays
-    foreignKey({
-      name: 'payout_accounts_bank_account_le_fkey',
-      columns: [table.bankAccountId, table.legalEntityId],
-      foreignColumns: [bankAccounts.id, bankAccounts.legalEntityId],
-    }).onDelete('restrict'),
     // The config, and its gateway code with it, so the copy can never drift from the config
     foreignKey({
       name: 'payout_accounts_config_gateway_fkey',

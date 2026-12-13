@@ -1,12 +1,16 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
-import { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
-import { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
+import {
+  CREATE_SITE_ITEM_DTOS,
+  type CreateSiteItemDto,
+} from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
+import { REPLENISHMENT_DTOS, type ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
+import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
 import type { ItemStockBySiteViewDto } from './dto/entity/item-stock-by-site-view.dto';
@@ -20,14 +24,18 @@ export class LeInventoryItemSitesController {
 
   // Adds the item to one of the legal entity's sites with how it is replenished there
   @MessagePattern({ cmd: 'le.inventoryItems.sites.create' })
-  create(@Payload() dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  create(
+    @DiscriminatedPayload('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
+  ): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`le.inventoryItems.sites.create — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`);
     return this.service.create(dto);
   }
 
   // Changes how one of the legal entity's sites replenishes the item
   @MessagePattern({ cmd: 'le.inventoryItems.sites.update' })
-  update(@Payload() dto: ReplenishmentDto): Promise<SuccessResponseDto> {
+  update(
+    @DiscriminatedPayload('replenishment', REPLENISHMENT_DTOS) dto: ReplenishmentDto,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`le.inventoryItems.sites.update — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`);
     return this.service.update(dto);
   }

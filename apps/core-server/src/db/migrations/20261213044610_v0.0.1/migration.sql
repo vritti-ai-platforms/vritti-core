@@ -1,0 +1,2 @@
+ALTER TABLE "core"."payout_accounts" DROP CONSTRAINT "payout_accounts_bank_account_le_fkey";--> statement-breakpoint
+ALTER TABLE "core"."payout_channel_bank_accounts" DROP CONSTRAINT "payout_channel_bank_accounts_bank_account_le_fkey";

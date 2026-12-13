@@ -84,7 +84,6 @@ export * from './tax-components';
 export * from './tax-group-rates';
 export * from './tax-groups';
 export * from './tax-jurisdictions';
-export * from './tax-registrations';
 export * from './uom';
 export * from './uom-dimensions';
 export * from './wishlist';

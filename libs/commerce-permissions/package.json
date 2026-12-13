@@ -109,14 +109,6 @@
       "types": "./dist/tax-jurisdictions.d.ts",
       "default": "./dist/tax-jurisdictions.js"
     },
-    "./tax-registrations": {
-      "types": "./dist/tax-registrations.d.ts",
-      "default": "./dist/tax-registrations.js"
-    },
-    "./bank-accounts": {
-      "types": "./dist/bank-accounts.d.ts",
-      "default": "./dist/bank-accounts.js"
-    },
     "./tax-groups": {
       "types": "./dist/tax-groups.d.ts",
       "default": "./dist/tax-groups.js"
@@ -136,6 +128,10 @@
     "./quotations": {
       "types": "./dist/quotations.d.ts",
       "default": "./dist/quotations.js"
+    },
+    "./profile": {
+      "types": "./dist/profile.d.ts",
+      "default": "./dist/profile.js"
     }
   },
   "files": [

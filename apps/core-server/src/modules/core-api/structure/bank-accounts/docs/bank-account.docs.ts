@@ -1,10 +1,10 @@
-import { BankAccountDto } from '@domain/bank-account/dto/entity/bank-account.dto';
 import { UpdateBankAccountDto } from '@domain/bank-account/dto/request/update-bank-account.dto';
-import { BankAccountsTableResponseDto } from '@domain/bank-account/dto/response/bank-accounts-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { CreateLeBankAccountDto } from '../dto/request/create-le-bank-account.dto';
+import { BankAccountResponseDto } from '../dto/response/bank-account-response.dto';
+import { BankAccountsTableResponseDto } from '../dto/response/bank-accounts-table-response.dto';
 
 const ID = { name: 'id', description: 'Bank account ID' };
 
@@ -25,7 +25,7 @@ export function ApiListBankAccounts() {
       summary: 'Bank accounts of the legal entity in context',
       description: 'Every bank account held by the legal entity named by x-le-id, newest first.',
     }),
-    ApiResponse({ status: 200, type: [BankAccountDto] }),
+    ApiResponse({ status: 200, type: [BankAccountResponseDto] }),
     ApiResponse({ status: 400, description: 'A legal entity context is required.' }),
   );
 }
@@ -48,7 +48,7 @@ export function ApiGetBankAccount() {
   return applyDecorators(
     ApiOperation({ summary: 'Get a bank account' }),
     ApiParam(ID),
-    ApiResponse({ status: 200, type: BankAccountDto }),
+    ApiResponse({ status: 200, type: BankAccountResponseDto }),
     ApiResponse({ status: 404, description: 'Bank account not found.' }),
   );
 }

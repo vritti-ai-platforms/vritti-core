@@ -1,0 +1,9 @@
+export const LE_PROFILE_KEY = ['commerce', 'le', 'profile'] as const;
+export const LE_PROFILE_COUNTS_KEY = [...LE_PROFILE_KEY, 'counts'] as const;
+export const LE_PROFILE_ADDRESSES_TABLE_KEY = [...LE_PROFILE_KEY, 'addresses'] as const;
+export const LE_PROFILE_COMMUNICATIONS_TABLE_KEY = [...LE_PROFILE_KEY, 'communications'] as const;
+export const LE_PROFILE_CONTACTS_TABLE_KEY = [...LE_PROFILE_KEY, 'contacts'] as const;
+export const LE_PROFILE_IDENTIFIERS_TABLE_KEY = [...LE_PROFILE_KEY, 'identifiers'] as const;
+export const LE_PROFILE_LICENSES_TABLE_KEY = [...LE_PROFILE_KEY, 'licenses'] as const;
+export const LE_PROFILE_REGISTRATIONS_TABLE_KEY = [...LE_PROFILE_KEY, 'registrations'] as const;
+export const LE_PROFILE_BANK_ACCOUNTS_TABLE_KEY = [...LE_PROFILE_KEY, 'bank-accounts'] as const;

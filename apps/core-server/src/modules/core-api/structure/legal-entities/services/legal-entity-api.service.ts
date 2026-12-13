@@ -1,3 +1,4 @@
+import { LegalEntityPartyOutcomeValues } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
 import { StructureOwnerValues } from '@commerce/structure-references/dto/request/find-structure-references.dto';
 import type { LegalEntityDto } from '@domain/legal-entity/dto/entity/legal-entity.dto';
 import type { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
@@ -9,18 +10,19 @@ import { Injectable } from '@nestjs/common';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
-import { TaxRegistrationsGatewayService } from '@/modules/commerce-gateway/le-api/tax-registrations/services/tax-registrations-gateway.service';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
 import type { OrgStructureSelectQueryDto } from '../../dto/request/org-structure-select-query.dto';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
+import type { EnsureLegalEntityPartiesResponseDto } from '../dto/response/ensure-legal-entity-parties-response.dto';
 
 @Injectable()
 export class LegalEntityService {
   constructor(
     private readonly legalEntityService: LegalEntityDomainService,
     private readonly userRoleService: UserRoleDomainService,
-    private readonly taxRegistrationsService: TaxRegistrationsGatewayService,
+    private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
     private readonly structureReferencesService: StructureReferencesGatewayService,
   ) {}
 
@@ -44,15 +46,18 @@ export class LegalEntityService {
     return this.legalEntityService.setFeatureLocks(id, dto.featureLocks ?? null);
   }
 
-  // Creates a legal entity
+  // Creates a legal entity and its party in commerce
   async create(orgId: string, dto: CreateLegalEntityInternalDto): Promise<LegalEntityDto> {
-    return this.legalEntityService.create(orgId, dto);
+    const legalEntity = await this.legalEntityService.create(orgId, dto);
+    await this.legalEntityPartiesService.ensure(legalEntity.id, legalEntity.name, legalEntity.country);
+    return legalEntity;
   }
 
-  // Updates a legal entity Registrations live in commerce, so the half of the currency lock that counts them sits here
+  // Updates a legal entity and keeps its party's name and country in line; registrations live in commerce, so the half
+  // of the currency lock that counts them sits here
   async update(id: string, dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
     if (dto.currencyCode) {
-      const registrations = await this.taxRegistrationsService.listByLegalEntity(id);
+      const registrations = await this.legalEntityPartiesService.listRegistrations(id);
       if (registrations.length > 0) {
         throw new ConflictException({
           label: 'Currency Locked',
@@ -60,7 +65,32 @@ export class LegalEntityService {
         });
       }
     }
-    return this.legalEntityService.update(id, dto);
+    const result = await this.legalEntityService.update(id, dto);
+    if (dto.name || dto.country) {
+      const legalEntity = await this.legalEntityService.findById(id);
+      await this.legalEntityPartiesService.ensure(legalEntity.id, legalEntity.name, legalEntity.country);
+    }
+    return result;
+  }
+
+  // Ensures every legal entity of the organization has its party, reporting what each needed
+  async ensureParties(orgId: string): Promise<EnsureLegalEntityPartiesResponseDto> {
+    const legalEntities = await this.legalEntityService.listByOrg(orgId);
+    const ensured: EnsureLegalEntityPartiesResponseDto['legalEntities'] = [];
+    for (const legalEntity of legalEntities) {
+      const { partyId, outcome } = await this.legalEntityPartiesService.ensure(
+        legalEntity.id,
+        legalEntity.name,
+        legalEntity.country,
+      );
+      ensured.push({ legalEntityId: legalEntity.id, name: legalEntity.name, partyId, outcome });
+    }
+    return {
+      legalEntities: ensured,
+      created: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.CREATED).length,
+      updated: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.UPDATED).length,
+      unchanged: ensured.filter((entry) => entry.outcome === LegalEntityPartyOutcomeValues.UNCHANGED).length,
+    };
   }
 
   // Reorders a batch of sibling legal entities
@@ -68,7 +98,7 @@ export class LegalEntityService {
     return this.legalEntityService.reorder(orgId, ids);
   }
 
-  // Deletes a legal entity commerce holds nothing of
+  // Deletes a legal entity commerce holds nothing of but its own party, which goes with it
   async remove(id: string): Promise<SuccessResponseDto> {
     const legalEntity = await this.legalEntityService.findById(id);
     await this.structureReferencesService.assertNoRecords(
@@ -77,6 +107,6 @@ export class LegalEntityService {
       id,
       legalEntity.name,
     );
-    return this.legalEntityService.remove(id);
+    return this.legalEntityService.remove(id, () => this.legalEntityPartiesService.delete(id));
   }
 }

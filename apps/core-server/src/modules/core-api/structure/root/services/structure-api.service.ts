@@ -5,7 +5,7 @@ import { SiteDomainService } from '@domain/site/services/site.service';
 import { SiteGroupDomainService } from '@domain/site-group/services/site-group.service';
 import { Injectable } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import { TaxRegistrationsGatewayService } from '@/modules/commerce-gateway/le-api/tax-registrations/services/tax-registrations-gateway.service';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureResponseDto } from '../../dto/response/structure-response.dto';
 
 @Injectable()
@@ -16,7 +16,7 @@ export class StructureService {
     private readonly siteService: SiteDomainService,
     private readonly siteGroupService: SiteGroupDomainService,
     private readonly purchasingOrganizationService: PurchasingOrganizationDomainService,
-    private readonly taxRegistrationsService: TaxRegistrationsGatewayService,
+    private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
   ) {}
 
   // Returns the organization structure aggregate
@@ -27,7 +27,7 @@ export class StructureService {
     const [legalEntities, taxRegistrations, siteGroups, purchasingOrganizations, purchasingOrganizationSites, sites] =
       await Promise.all([
         this.legalEntityService.listByOrg(orgId),
-        this.taxRegistrationsService.listAll(),
+        this.legalEntityPartiesService.listAllRegistrations(),
         this.siteGroupService.findByOrg(orgId),
         this.purchasingOrganizationService.findByOrg(orgId),
         this.purchasingOrganizationService.findMembershipsByOrg(orgId),

@@ -8,6 +8,7 @@ import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
 import { OrgStructureSelectResponseDto } from '../../dto/response/org-structure-select-response.dto';
+import { EnsureLegalEntityPartiesResponseDto } from '../dto/response/ensure-legal-entity-parties-response.dto';
 
 export function ApiSelectLegalEntities() {
   return applyDecorators(
@@ -174,6 +175,29 @@ export function ApiListLegalEntityRoleAssignments() {
     }),
     ApiParam({ name: 'id', description: 'Legal entity ID' }),
     ApiResponse({ status: 200, description: 'Role assignments retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
+  );
+}
+
+export function ApiEnsureLegalEntityParties() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Ensure every legal entity's party",
+      description:
+        "Creates the commerce party of each of the organization's legal entities that has none, and brings each existing party's name and country in line with its legal entity. Idempotent — run it once per organization after deploying the legal entity party, and again at any time. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+    }),
+    ApiHeader({ name: 'x-timestamp', description: 'Unix seconds when the request was signed', required: true }),
+    ApiHeader({
+      name: 'x-signature',
+      description: 'Ed25519 signature of the canonical request (base64)',
+      required: true,
+    }),
+    ApiHeader({ name: 'x-org-id', description: 'Organization ID scoping the request', required: true }),
+    ApiResponse({
+      status: 200,
+      description: 'What each legal entity needed.',
+      type: EnsureLegalEntityPartiesResponseDto,
+    }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
   );
 }

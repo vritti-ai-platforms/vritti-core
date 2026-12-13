@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PaymentGatewayConfigKindValues } from '@/db/schema';
 import type { PayoutAccountDetail } from '../../repositories/payout-account.repository';
+import type { PayoutBank } from '../request/payout-bank';
 
 export class PayoutAccountGatewayDto {
   @ApiProperty({ example: 'uuid-here' })
@@ -53,17 +54,13 @@ export class PayoutAccountDto {
   @ApiProperty({ example: '2024-01-15T10:30:00Z' })
   updatedAt: string;
 
-  // Creates a DTO from a detailed row; the full account number never leaves core
-  static from(row: PayoutAccountDetail): PayoutAccountDto {
+  // Creates a DTO from a detailed row and its bank account; the full account number never leaves core
+  static from(row: PayoutAccountDetail, bank: PayoutBank): PayoutAccountDto {
     const dto = new PayoutAccountDto();
     dto.id = row.id;
     dto.legalEntityId = row.legalEntityId;
     dto.paymentGatewayConfig = { ...row.gateway };
-    dto.bankAccount = {
-      id: row.bank.id,
-      bankName: row.bank.bankName,
-      accountNumberLast4: row.bank.accountNumber.slice(-4),
-    };
+    dto.bankAccount = { id: bank.id, bankName: bank.bankName, accountNumberLast4: bank.accountNumber.slice(-4) };
     dto.gatewayAccountId = row.gatewayAccountId;
     dto.isMainAccount = row.isMainAccount;
     dto.createdAt = row.createdAt.toISOString();

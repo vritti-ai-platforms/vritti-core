@@ -31,7 +31,6 @@ import { INVENTORY_ITEM_SETUP_KEY } from './keys';
 type AddToSiteVariables = { inventoryItemId: string; data: AddToSitePayload };
 type ReplenishmentVariables = { inventoryItemId: string; data: ReplenishmentPayload };
 type BlockVariables = { inventoryItemId: string; data: BlockSiteItemFormData };
-type BulkAddToSiteVariables = { inventoryItemIds: string[]; data: BulkAddToSitePayload };
 type BulkBlockVariables = { inventoryItemIds: string[]; data: BlockSiteItemFormData };
 type BulkSetPurchasingGroupVariables = { inventoryItemIds: string[]; data: SetPurchasingGroupPayload };
 
@@ -54,15 +53,16 @@ export function useAddToSite(
   });
 }
 
-// Adds the selected items the current site does not carry yet and invalidates the table and how the site carries them
+// Adds items the current site does not carry yet, each with its replenishment, and invalidates the tables and how the
+// site carries them
 export function useBulkAddToSite(
-  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, BulkAddToSiteVariables>, 'mutationFn'>,
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, BulkAddToSitePayload>, 'mutationFn'>,
 ) {
   const queryClient = useQueryClient();
 
-  return useMutation<SuccessResponse, AxiosError, BulkAddToSiteVariables>({
+  return useMutation<SuccessResponse, AxiosError, BulkAddToSitePayload>({
     ...options,
-    mutationFn: ({ inventoryItemIds, data }) => bulkAddToSite(inventoryItemIds, data),
+    mutationFn: bulkAddToSite,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.inventoryItemSites]);
       options?.onSuccess?.(...args);

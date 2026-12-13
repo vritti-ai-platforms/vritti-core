@@ -28,6 +28,7 @@ import type { FeatureLocksResponseDto } from '../dto/response/feature-locks-resp
 import {
   ApiCreateLegalEntity,
   ApiDeleteLegalEntity,
+  ApiEnsureLegalEntityParties,
   ApiGetLegalEntityLocks,
   ApiListLegalEntityRoleAssignments,
   ApiReorderLegalEntities,
@@ -35,6 +36,7 @@ import {
   ApiSetLegalEntityLocks,
   ApiUpdateLegalEntity,
 } from './docs/legal-entity.docs';
+import type { EnsureLegalEntityPartiesResponseDto } from './dto/response/ensure-legal-entity-parties-response.dto';
 import { LegalEntityService } from './services/legal-entity-api.service';
 
 @ApiTags('Legal Entities')
@@ -78,6 +80,15 @@ export class LegalEntityController {
   async update(@Param('id') id: string, @Body() dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /legal-entities/internal/${id}`);
     return this.legalEntityApiService.update(id, dto);
+  }
+
+  // Ensures every legal entity of the organization has its commerce party
+  @Post('parties/ensure')
+  @HttpCode(HttpStatus.OK)
+  @ApiEnsureLegalEntityParties()
+  async ensureParties(@OrgId() orgId: string): Promise<EnsureLegalEntityPartiesResponseDto> {
+    this.logger.log(`POST /legal-entities/internal/parties/ensure — org ${orgId}`);
+    return this.legalEntityApiService.ensureParties(orgId);
   }
 
   // Lists role assignments targeting a legal entity

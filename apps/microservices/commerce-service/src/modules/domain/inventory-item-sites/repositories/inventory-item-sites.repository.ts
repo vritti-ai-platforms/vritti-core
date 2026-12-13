@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, getColumns, inArray, notExists, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   currentSiteId,
@@ -43,6 +43,13 @@ export type ItemPurchasingAtSite = {
   name: string;
   uomAllowDecimal: boolean;
   siteItemStatus: SiteItemStatus | null;
+};
+
+export type ItemToAdd = {
+  inventoryItemId: string;
+  uomSymbol: string;
+  uomAllowDecimal: boolean;
+  atSite: boolean;
 };
 
 export type SiteItemUsage = {
@@ -346,22 +353,22 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return rows.map((row) => row.inventoryItemId);
   }
 
-  // Returns the given items that exist and the named site, else the request's site, does not carry yet
-  async findAddableItemIds(inventoryItemIds: string[], siteId?: string): Promise<string[]> {
-    const carried = this.db
-      .select({ id: inventoryItemSites.id })
-      .from(inventoryItemSites)
-      .where(
-        and(
-          eq(inventoryItemSites.inventoryItemId, inventoryItems.id),
-          eq(inventoryItemSites.siteId, siteId ?? currentSiteId()),
-        ),
-      );
-    const rows = await this.db
-      .select({ id: inventoryItems.id })
+  // Returns the given items that exist, each with its primary unit and whether the request's site already carries it
+  findItemsToAdd(inventoryItemIds: string[]): Promise<ItemToAdd[]> {
+    return this.db
+      .select({
+        inventoryItemId: inventoryItems.id,
+        uomSymbol: uom.symbol,
+        uomAllowDecimal: uom.allowDecimal,
+        atSite: sql<boolean>`${inventoryItemSites.id} is not null`,
+      })
       .from(inventoryItems)
-      .where(and(inArray(inventoryItems.id, inventoryItemIds), notExists(carried)));
-    return rows.map((row) => row.id);
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
+      .leftJoin(
+        inventoryItemSites,
+        and(eq(inventoryItemSites.inventoryItemId, inventoryItems.id), eq(inventoryItemSites.siteId, currentSiteId())),
+      )
+      .where(inArray(inventoryItems.id, inventoryItemIds));
   }
 
   // Returns the given items the site carries that it buys only through its sourcing rules

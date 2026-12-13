@@ -1,11 +1,19 @@
 import { BulkBlockSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-block-site-items.dto';
-import { BulkCreateSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-create-site-items.dto';
+import {
+  BulkCreateSiteItemsDto,
+  ManualBulkSiteItemDto,
+  ReorderPointBulkSiteItemDto,
+} from '@commerce/inventory-item-sites/dto/request/bulk-create-site-items.dto';
 import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sites/dto/request/bulk-set-site-items-purchasing-group.dto';
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
+import { CREATE_SITE_ITEM_DTOS } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
+import { REPLENISHMENT_DTOS } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-lot-table-response.dto';
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
+import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
+import { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
 import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
 import { MoveSourcingRuleDto } from '@commerce/supplier-items/dto/request/move-sourcing-rule.dto';
@@ -18,8 +26,31 @@ import {
 } from '@commerce/supplier-items/dto/response/sourcing-rule-timeline-response.dto';
 import { SupplierItemPurchasingDataTableResponseDto } from '@commerce/supplier-items/dto/response/supplier-item-purchasing-data-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiDiscriminatedBody } from '@vritti/api-sdk/decorators';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
+
+const LEVELS_RULE =
+  "With REORDER_POINT the safety stock must be from 0 up to the reorder point, the reorder point above 0 and the maximum stock above the reorder point, each a whole number when the item's unit cannot be split; with MANUAL no levels are kept.";
+
+// Swagger decorator for POST :id/setup
+export function ApiAddToSite() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Add an inventory item to the site',
+      description: `Adds the item to the current site with how the site replenishes it, which lets the site buy and stock it, bought by the chosen purchasing group, else the organization's default. ${LEVELS_RULE}`,
+    }),
+    ApiParam({ name: 'id', description: 'Inventory item ID' }),
+    ApiDiscriminatedBody('replenishment', CREATE_SITE_ITEM_DTOS),
+    ApiResponse({ status: 201, description: 'Item added to the site.', type: InventoryItemSiteResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'Validation failed, the levels are out of order or not whole numbers in a unit that cannot be split, or the purchasing group is inactive or does not exist.',
+    }),
+    ApiResponse({ status: 409, description: 'The site already carries the item.' }),
+  );
+}
 
 // Swagger decorator for POST setup/bulk
 export function ApiBulkAddToSite() {
@@ -27,12 +58,38 @@ export function ApiBulkAddToSite() {
     ApiOperation({
       summary: 'Add inventory items to the site',
       description:
-        "Adds the selected items to the current site, each restocked manually until its levels are set and bought by the chosen purchasing group, else the organization's default. Refused whole while the site already carries any of them.",
+        "Adds the picked items to the current site, each with how it is restocked there — MANUAL with no levels, or REORDER_POINT with a safety stock, a reorder point and a maximum under the same rules as adding one item — and bought by the chosen purchasing group, else the organization's default. Refused whole when any item is missing, already carried here or has invalid levels: the 409's errors name each such row as items.<inventoryItemId>.",
     }),
+    ApiExtraModels(ManualBulkSiteItemDto, ReorderPointBulkSiteItemDto),
     ApiBody({ type: BulkCreateSiteItemsDto }),
     ApiResponse({ status: 201, description: 'Items added to the site.', type: SuccessResponseDto }),
-    ApiResponse({ status: 400, description: 'The purchasing group is inactive or does not exist.' }),
-    ApiResponse({ status: 409, description: 'The site already carries a selected item.' }),
+    ApiResponse({
+      status: 400,
+      description: 'A row is malformed, an item is sent twice, or the purchasing group is inactive or does not exist.',
+    }),
+    ApiResponse({
+      status: 409,
+      description: 'An item is missing, already carried at the site or has invalid stock levels; nothing is added.',
+    }),
+  );
+}
+
+// Swagger decorator for PATCH :id/setup
+export function ApiUpdateReplenishment() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Change how the site replenishes an inventory item',
+      description: `Replaces the replenishment and levels of the item at the current site. ${LEVELS_RULE}`,
+    }),
+    ApiParam({ name: 'id', description: 'Inventory item ID' }),
+    ApiDiscriminatedBody('replenishment', REPLENISHMENT_DTOS),
+    ApiResponse({ status: 200, description: 'Replenishment updated.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'Validation failed, or the levels are out of order or not whole numbers in a unit that cannot be split.',
+    }),
+    ApiResponse({ status: 404, description: 'The site does not carry the item.' }),
   );
 }
 
@@ -77,6 +134,18 @@ export function ApiBulkUnblock() {
     ApiResponse({ status: 200, description: 'Purchasing allowed.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'No items or more than 500.' }),
     ApiResponse({ status: 409, description: 'None of the selected items is blocked here.' }),
+  );
+}
+
+// Swagger decorator for GET candidates/table
+export function ApiGetCandidatesTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the items to add to the site',
+      description:
+        "Returns one page of the organization's inventory items the current site does not carry yet, each with its category and primary unit, filtered by the saved Add Items table state (categories in the context bar, item type in the panel), searched by name or SKU and sorted by name unless the state says otherwise.",
+    }),
+    ApiResponse({ status: 200, description: 'Candidates retrieved.', type: SiteItemCandidateTableResponseDto }),
   );
 }
 

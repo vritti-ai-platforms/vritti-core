@@ -10,10 +10,10 @@ import { LeInboundDeliveriesGatewayController } from './le-api/inbound-deliverie
 import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items/inventory-item-prices-gateway.controller';
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
 import { LeOfferingsGatewayController } from './le-api/offerings/offerings-gateway.controller';
+import { LeProfileGatewayController } from './le-api/profile/profile-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
-import { TaxRegistrationsGatewayController } from './le-api/tax-registrations/tax-registrations-gateway.controller';
 import { OrgAttributeTemplatesGatewayController } from './org-api/attribute-templates/attribute-templates-gateway.controller';
 import { CatalogChannelsGatewayController } from './org-api/catalog-channels/catalog-channels-gateway.controller';
 import { CatalogsGatewayController } from './org-api/catalogs/catalogs-gateway.controller';
@@ -74,6 +74,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
   controllers: [
     OrgOfferingsGatewayController,
     LeOfferingsGatewayController,
+    LeProfileGatewayController,
     SiteOfferingsGatewayController,
     CategoriesGatewayController,
     InventoryItemQuantsGatewayController,
@@ -125,7 +126,6 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     LeDimensionTemplatesGatewayController,
     SiteAttributeTemplatesGatewayController,
     SiteDimensionTemplatesGatewayController,
-    TaxRegistrationsGatewayController,
     UomGatewayController,
     SelectApiController,
   ],

@@ -44,8 +44,8 @@ export const inventoryItemSites = commerceSchema.table(
       'inventory_item_sites_replenishment_chk',
       sql`case ${table.replenishment}
         when ${ReplenishmentMethodValues.MANUAL} then ${table.safetyStock} is null and ${table.reorderPoint} is null and ${table.maxStock} is null
-        else ${table.reorderPoint} > 0 and ${table.maxStock} >= ${table.reorderPoint}
-          and (${table.safetyStock} is null or (${table.safetyStock} >= 0 and ${table.safetyStock} <= ${table.reorderPoint}))
+        else ${table.safetyStock} is not null and ${table.safetyStock} >= 0 and ${table.reorderPoint} > 0
+          and ${table.safetyStock} <= ${table.reorderPoint} and ${table.maxStock} >= ${table.reorderPoint}
       end`,
     ),
     check(
@@ -93,7 +93,7 @@ export function stockStatusSql(onHand: SQL): SQL<StockStatus | null> {
     when ${site.id} is null then null
     when ${onHand} <= 0 then ${StockStatusValues.OUT_OF_STOCK}
     when ${site.replenishment} = ${ReplenishmentMethodValues.MANUAL} then ${StockStatusValues.IN_STOCK}
-    when ${onHand} <= coalesce(${site.safetyStock}, 0) then ${StockStatusValues.BELOW_SAFETY_STOCK}
+    when ${onHand} <= ${site.safetyStock} then ${StockStatusValues.BELOW_SAFETY_STOCK}
     when ${onHand} <= ${site.reorderPoint} then ${StockStatusValues.REORDER}
     when ${onHand} > ${site.maxStock} then ${StockStatusValues.OVER_MAX}
     else ${StockStatusValues.HEALTHY}

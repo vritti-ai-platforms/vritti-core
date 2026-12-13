@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
+import { useFeaturePaths } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyFieldFilter } from '@vritti/quantum-ui/CurrencyField';
 import {
@@ -11,13 +12,14 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { filter } from '@vritti/quantum-ui/filter';
 import { useConfirm, useDataDialog, useDialog, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { Ban, CircleCheck, Eye, Package, PackagePlus, Pencil, Trash2, UsersRound } from 'lucide-react';
+import { Ban, CircleCheck, Eye, ListPlus, Package, PackagePlus, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
@@ -31,13 +33,15 @@ import {
 import {
   inventoryItemTypeOptions,
   type SiteStockTableItemData,
+  StockStatusFilterValues,
   stockStatusFilterOptions,
 } from '@/schemas/inventory-items';
-import { SiteItemStatusValues } from '@/schemas/site-items';
+import { ReplenishmentMethodValues, SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { LocationFilter } from '@/selectors/location';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { UomFilter } from '@/selectors/uom';
+import { inventoryItemsPath } from '@/utils/featurePaths';
 import { AddToSiteForm } from './forms/AddToSiteForm';
 import { BulkAddToSiteForm } from './forms/BulkAddToSiteForm';
 import { BulkBlockSiteItemsForm } from './forms/BulkBlockSiteItemsForm';
@@ -54,6 +58,7 @@ export const InventoryItemsPage = () => {
   const queryClient = useQueryClient();
   const inventoryItemsStockTableQuery = useInventoryItemsStockTable();
   const addDialog = useDialog();
+  const addItemsPath = inventoryItemsPath(useFeaturePaths(), 'add');
   const workspaceCurrency = useWorkspaceCurrency();
   // each bulk dialog opens for the items ticked then
   const bulkAddDialog = useDataDialog<string[]>();
@@ -183,6 +188,7 @@ export const InventoryItemsPage = () => {
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: INVENTORY_ITEMS_STOCK_TABLE_KEY }),
+    defaultClearableContext: [filter('stockStatus').isAnyOf([StockStatusFilterValues.AT_SITE])],
   });
   const { table } = inventoryItemsTable;
 
@@ -325,15 +331,28 @@ export const InventoryItemsPage = () => {
         }}
         toolbarActions={{
           actions: (
-            <Button
-              shortcut="n"
-              size="sm"
-              startAdornment={<PackagePlus className="size-4" />}
-              onClick={addDialog.open}
-              permission={SITE_INVENTORY_ITEMS.setup.add}
-            >
-              Add to Site
-            </Button>
+            <div className="flex items-center gap-2">
+              {addItemsPath && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  startAdornment={<ListPlus className="size-4" />}
+                  onClick={() => navigate(addItemsPath)}
+                  permission={SITE_INVENTORY_ITEMS.setup.add}
+                >
+                  Add Items
+                </Button>
+              )}
+              <Button
+                shortcut="n"
+                size="sm"
+                startAdornment={<PackagePlus className="size-4" />}
+                onClick={addDialog.open}
+                permission={SITE_INVENTORY_ITEMS.setup.add}
+              >
+                Add to Site
+              </Button>
+            </div>
           ),
         }}
         emptyStateConfig={{
@@ -361,7 +380,7 @@ export const InventoryItemsPage = () => {
         }
         render={(close, ids) => (
           <BulkAddToSiteForm
-            inventoryItemIds={ids}
+            items={ids.map((inventoryItemId) => ({ inventoryItemId, replenishment: ReplenishmentMethodValues.MANUAL }))}
             onSuccess={() => {
               close();
               table.resetRowSelection();

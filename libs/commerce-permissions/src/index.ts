@@ -5,7 +5,6 @@ export {
   ORG_ATTRIBUTE_TEMPLATES,
   SITE_ATTRIBUTE_TEMPLATES,
 } from './attribute-templates';
-export { LE_BANK_ACCOUNTS } from './bank-accounts';
 export { LE_CARTS, SITE_CARTS } from './carts';
 export { LE_CATALOG_CHANNELS, ORG_CATALOG_CHANNELS, SITE_CATALOG_CHANNELS } from './catalog-channels';
 export { LE_CATALOGS, ORG_CATALOGS, SITE_CATALOGS } from './catalogs';
@@ -30,6 +29,7 @@ export { ORG_PACKAGING_TYPES } from './packaging-types';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
+export { LE_PROFILE } from './profile';
 export {
   LE_PURCHASE_ORDERS,
   PO_PURCHASE_ORDERS,
@@ -46,5 +46,4 @@ export { ORG_TAX_CLASSES } from './tax-classes';
 export { ORG_TAX_COMPONENTS } from './tax-components';
 export { ORG_TAX_GROUPS } from './tax-groups';
 export { ORG_TAX_JURISDICTIONS } from './tax-jurisdictions';
-export { LE_TAX_REGISTRATIONS } from './tax-registrations';
 export { ORG_UOM } from './uom';

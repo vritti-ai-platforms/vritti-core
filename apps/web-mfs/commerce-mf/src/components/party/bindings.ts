@@ -1,6 +1,12 @@
 import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
+import type {
+  AddCompanyContactPayload,
+  CompanyContactRow,
+  CompanyContactsTableResponse,
+  UpdateCompanyContactPayload,
+} from '@/schemas/companies';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
 import type {
   CreatePartyBankAccountPayload,
@@ -60,7 +66,7 @@ export interface IdentifiersBinding extends BaseBinding {
 export interface AddressesBinding extends BaseBinding {
   useList: QueryHook<PartyAddressesTableResponse>;
   useCreate: MutationHook<PartyAddressRow, AddAddressPayload>;
-  useUpdate: MutationHook<SuccessResponse, { partyId: string; addressId: string; data: AddAddressPayload }>;
+  useUpdate: MutationHook<SuccessResponse, { addressId: string; data: AddAddressPayload }>;
   useRemove: MutationHook<SuccessResponse, string>;
 }
 
@@ -99,5 +105,13 @@ export interface SocialProfilesBinding extends BaseBinding {
   useList: QueryHook<PartySocialProfilesTableResponse>;
   useCreate: MutationHook<PartySocialProfileRow, PartySocialProfilePayload>;
   useUpdate: MutationHook<SuccessResponse, { profileId: string; data: PartySocialProfilePayload }>;
+  useRemove: MutationHook<SuccessResponse, string>;
+}
+
+export interface ContactsBinding extends BaseBinding {
+  permissions: BaseBinding['permissions'] & { edit: string };
+  useList: QueryHook<CompanyContactsTableResponse>;
+  useCreate: MutationHook<CompanyContactRow, AddCompanyContactPayload>;
+  useUpdate: MutationHook<SuccessResponse, { companyContactId: string; data: UpdateCompanyContactPayload }>;
   useRemove: MutationHook<SuccessResponse, string>;
 }

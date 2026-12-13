@@ -7,6 +7,7 @@ import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { PayoutChannelBankAccount } from '@/db/schema';
 import { PayoutChannelDto } from '../dto/entity/payout-channel.dto';
+import type { PayoutChannelBank } from '../dto/request/payout-channel-bank';
 import { PayoutChannelDomainRepository } from '../repositories/payout-channel.repository';
 import {
   PayoutChannelBankAccountDomainRepository,
@@ -35,9 +36,13 @@ export class PayoutChannelDomainService {
   ) {}
 
   // Lists every channel of a legal entity, its sites' included, oldest first
-  async listForLegalEntity(legalEntityId: string): Promise<PayoutChannelDto[]> {
-    const rows = await this.channelBankAccountRepository.findByLegalEntity(legalEntityId);
-    return rows.map((row) => PayoutChannelDto.from(row));
+  findByLegalEntity(legalEntityId: string): Promise<PayoutChannelDetail[]> {
+    return this.channelBankAccountRepository.findByLegalEntity(legalEntityId);
+  }
+
+  // Lists the channels paying into a bank account
+  findByBankAccount(bankAccountId: string): Promise<PayoutChannelBankAccount[]> {
+    return this.channelBankAccountRepository.findByBankAccount(bankAccountId);
   }
 
   // Loads the one row a write guards on; RLS hides other organizations' rows, so a miss is a 404
@@ -47,11 +52,13 @@ export class PayoutChannelDomainService {
     return row;
   }
 
-  // Gives a scope a bank account; its payout accounts start switched off until the user turns them on
+  // Gives a scope a bank account; its payout accounts start switched off until the user turns them on. holdBankAccount
+  // runs inside the insert's transaction, so a refused hold leaves nothing behind
   async create(
     orgId: string,
     scope: PayoutChannelScope,
-    bankAccountId: string,
+    bank: PayoutChannelBank,
+    holdBankAccount: (payoutChannelId: string) => Promise<unknown>,
   ): Promise<CreateResponseDto<PayoutChannelDto>> {
     const { scopeTaken } = await this.channelBankAccountRepository.findConflicts(scope);
     if (scopeTaken) {
@@ -62,18 +69,32 @@ export class PayoutChannelDomainService {
       });
     }
 
-    const created = await this.channelBankAccountRepository.create({ organizationId: orgId, bankAccountId, ...scope });
+    const created = await this.channelBankAccountRepository.transaction(async () => {
+      const inserted = await this.channelBankAccountRepository.create({
+        organizationId: orgId,
+        bankAccountId: bank.id,
+        ...scope,
+      });
+      await holdBankAccount(inserted.id);
+      return inserted;
+    });
     const row = await this.requireById(created.id);
 
-    this.logger.log(`Created payout channel ${row.id} on bank account ${bankAccountId}`);
-    return { success: true, message: 'Bank account added successfully.', data: PayoutChannelDto.from(row) };
+    this.logger.log(`Created payout channel ${row.id} on bank account ${bank.id}`);
+    return { success: true, message: 'Bank account added successfully.', data: PayoutChannelDto.from(row, bank) };
   }
 
-  // Moves the guarded channel to another bank account, its new payout accounts switched off
-  async changeBankAccount(existing: PayoutChannelDetail, bankAccountId: string): Promise<SuccessResponseDto> {
+  // Moves the guarded channel to another bank account, its new payout accounts switched off; holdBankAccount moves the
+  // hold inside the same transaction
+  async changeBankAccount(
+    existing: PayoutChannelDetail,
+    bankAccountId: string,
+    holdBankAccount: () => Promise<unknown>,
+  ): Promise<SuccessResponseDto> {
     await this.channelBankAccountRepository.transaction(async () => {
       await this.channelRepository.switchOffAll(existing.id);
       await this.channelBankAccountRepository.update(existing.id, { bankAccountId });
+      await holdBankAccount();
     });
 
     this.logger.log(`Moved payout channel ${existing.id} to bank account ${bankAccountId}`);
@@ -101,9 +122,12 @@ export class PayoutChannelDomainService {
     return { success: true, message: `Payout account switched ${switchedOn ? 'on' : 'off'}.` };
   }
 
-  // Removes the guarded channel; payments it covered fall back to the next wider scope, or stop
-  async delete(existing: PayoutChannelDetail): Promise<SuccessResponseDto> {
-    await this.channelBankAccountRepository.delete(existing.id);
+  // Removes the guarded channel and its hold; payments it covered fall back to the next wider scope, or stop
+  async delete(existing: PayoutChannelDetail, releaseHold: () => Promise<unknown>): Promise<SuccessResponseDto> {
+    await this.channelBankAccountRepository.transaction(async () => {
+      await this.channelBankAccountRepository.delete(existing.id);
+      await releaseHold();
+    });
 
     this.logger.log(`Deleted payout channel ${existing.id}`);
     return { success: true, message: 'Bank account removed successfully.' };

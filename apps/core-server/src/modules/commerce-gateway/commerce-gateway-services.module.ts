@@ -23,10 +23,10 @@ import { LeInboundDeliveriesGatewayService } from './le-api/inbound-deliveries/s
 import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/services/inventory-item-prices-gateway.service';
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
+import { LeProfileGatewayService } from './le-api/profile/services/profile-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
-import { TaxRegistrationsGatewayService } from './le-api/tax-registrations/services/tax-registrations-gateway.service';
 import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templates/services/attribute-templates-gateway.service';
 import { CatalogChannelsGatewayService } from './org-api/catalog-channels/services/catalog-channels-gateway.service';
 import { CatalogsGatewayService } from './org-api/catalogs/services/catalogs-gateway.service';
@@ -35,6 +35,7 @@ import { CompaniesGatewayService } from './org-api/companies/services/companies-
 import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
 import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
+import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
 import { PackagingTypesGatewayService } from './org-api/packaging-types/services/packaging-types-gateway.service';
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
@@ -120,6 +121,8 @@ const services = [
   OrgInventoryItemsGatewayService,
   PeopleGatewayService,
   CompaniesGatewayService,
+  LegalEntityPartiesGatewayService,
+  LeProfileGatewayService,
   PaymentTermsGatewayService,
   OrgSuppliersGatewayService,
   OrgSupplierSettingsGatewayService,
@@ -137,7 +140,6 @@ const services = [
   SiteAttributeTemplatesGatewayService,
   SiteDimensionTemplatesGatewayService,
   TaxGroupsGatewayService,
-  TaxRegistrationsGatewayService,
   UomGatewayService,
   SelectApiGatewayService,
 ];

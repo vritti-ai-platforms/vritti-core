@@ -1,6 +1,12 @@
 import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/block-site-item.dto';
-import { CreateLeSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-le-site-item.dto';
-import { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import {
+  CREATE_SITE_ITEM_DTOS,
+  type CreateSiteItemDto,
+} from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
+import {
+  REPLENISHMENT_DTOS,
+  type ReplenishmentDto,
+} from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
@@ -26,6 +32,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { DiscriminatedBody } from '@vritti/api-sdk/decorators';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { SessionTypeValues } from '@/db/schema';
@@ -59,7 +66,7 @@ export class LeInventoryItemsGatewayController {
   @ApiAddToSite()
   addToSite(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
-    @Body() dto: CreateLeSiteItemDto,
+    @DiscriminatedBody('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
   ): Promise<CreateResponseDto<InventoryItemSiteResponseDto>> {
     this.logger.log(`POST /commerce-api/le/inventory-items/${id}/sites/${siteId}`);
     return this.service.addToSite(id, siteId, dto);
@@ -83,7 +90,7 @@ export class LeInventoryItemsGatewayController {
   @ApiUpdateReplenishment()
   updateReplenishment(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
-    @Body() dto: ReplenishmentDto,
+    @DiscriminatedBody('replenishment', REPLENISHMENT_DTOS) dto: ReplenishmentDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/inventory-items/${id}/sites/${siteId}`);
     return this.service.updateReplenishment(id, siteId, dto);

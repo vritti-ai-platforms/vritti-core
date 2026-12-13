@@ -1,5 +1,6 @@
 export const INVENTORY_ITEMS_KEY = ['commerce', 'inventory-items'] as const;
 export const INVENTORY_ITEMS_STOCK_TABLE_KEY = ['commerce', 'inventory-items', 'stock-table'] as const;
+export const INVENTORY_ITEM_CANDIDATES_TABLE_KEY = ['commerce', 'inventory-items', 'candidates-table'] as const;
 export const INVENTORY_ITEM_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId] as const;
 export const INVENTORY_ITEM_COUNTS_KEY = (inventoryItemId: string) =>

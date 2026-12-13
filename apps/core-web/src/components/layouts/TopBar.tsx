@@ -1,3 +1,4 @@
+import { SITE_TYPE_ACCENTS, SITE_TYPE_ICONS } from '@utils/siteTypes';
 import { Breadcrumb } from '@vritti/quantum-ui/Breadcrumb';
 import { Button } from '@vritti/quantum-ui/Button';
 import { cn } from '@vritti/quantum-ui/cn';
@@ -6,7 +7,6 @@ import {
   Bell,
   Building2,
   ChevronRight,
-  Factory,
   Home,
   Landmark,
   type LucideIcon,
@@ -14,7 +14,6 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
-  Warehouse,
 } from 'lucide-react';
 import { type ComponentType, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -39,10 +38,10 @@ import { VariantSwitcher } from './switchers/VariantSwitcher';
 import { WhatsappAccountSwitcher } from './switchers/WhatsappAccountSwitcher';
 import { UserMenu } from './UserMenu';
 
-const KIND_TILES: Record<WorkspaceKind, string> = {
-  site: 'bg-success/10 text-success-ink',
+// Each kind of workspace that isn't a site in its own colour, as cloud-web draws them; a site takes its type's
+const KIND_TILES: Record<Exclude<WorkspaceKind, 'site'>, string> = {
   group: 'bg-primary/10 text-primary-ink',
-  purchasingOrg: 'bg-info/10 text-info-ink',
+  purchasingOrg: 'bg-group-cyan/10 text-group-cyan',
   le: 'bg-warning/10 text-warning-ink',
   org: 'bg-foreground/10 text-foreground',
 };
@@ -71,36 +70,36 @@ const DETAIL_SWITCHERS: Record<string, ComponentType<{ segment: string; basePath
   'tax-groups': TaxGroupSwitcher,
 };
 
-const SITE_TYPE_ICONS: Record<string, LucideIcon> = {
-  OUTLET: Store,
-  WAREHOUSE: Warehouse,
-  PRODUCTION: Factory,
-};
-
 export const TopBar = () => {
   const logoImg = useLogo();
   const { org } = useAuth();
   const orgLogo = useOrgLogo();
   const { workspace, sites, legalEntities, siteGroups, purchasingOrganizations } = usePermissionContext();
 
-  // Resolves the active workspace's display name + icon from the assigned structure
-  const resolveWorkspace = (): { name: string; icon: LucideIcon } | null => {
+  // Resolves the active workspace's display name, icon and tile colours from the assigned structure; a site takes its
+  // type's
+  const resolveWorkspace = (): { name: string; icon: LucideIcon; tile: string } | null => {
     if (!workspace) return null;
-    if (workspace.kind === 'org') return { name: org?.name ?? 'Organization', icon: KIND_ICONS.org };
+    if (workspace.kind === 'org')
+      return { name: org?.name ?? 'Organization', icon: KIND_ICONS.org, tile: KIND_TILES.org };
     if (workspace.kind === 'site') {
       const site = sites.find((s) => s.id === workspace.id);
-      return site ? { name: site.name, icon: SITE_TYPE_ICONS[site.type] ?? Store } : null;
+      return site
+        ? { name: site.name, icon: SITE_TYPE_ICONS[site.type], tile: SITE_TYPE_ACCENTS[site.type].tile }
+        : null;
     }
     if (workspace.kind === 'group') {
       const group = siteGroups.find((g) => g.id === workspace.id);
-      return group ? { name: group.name, icon: KIND_ICONS.group } : null;
+      return group ? { name: group.name, icon: KIND_ICONS.group, tile: KIND_TILES.group } : null;
     }
     if (workspace.kind === 'purchasingOrg') {
       const purchasingOrg = purchasingOrganizations.find((po) => po.id === workspace.id);
-      return purchasingOrg ? { name: purchasingOrg.name, icon: KIND_ICONS.purchasingOrg } : null;
+      return purchasingOrg
+        ? { name: purchasingOrg.name, icon: KIND_ICONS.purchasingOrg, tile: KIND_TILES.purchasingOrg }
+        : null;
     }
     const entity = legalEntities.find((le) => le.id === workspace.id);
-    return entity ? { name: entity.name, icon: KIND_ICONS.le } : null;
+    return entity ? { name: entity.name, icon: KIND_ICONS.le, tile: KIND_TILES.le } : null;
   };
 
   const identity = resolveWorkspace();
@@ -133,9 +132,7 @@ export const TopBar = () => {
         {workspace.kind === 'org' && orgLogo ? (
           <img src={orgLogo} alt={identity.name} className="size-8 rounded-lg object-contain shrink-0" />
         ) : (
-          <span
-            className={cn('flex items-center justify-center size-8 rounded-lg shrink-0', KIND_TILES[workspace.kind])}
-          >
+          <span className={cn('flex items-center justify-center size-8 rounded-lg shrink-0', identity.tile)}>
             <Icon className="size-4" />
           </span>
         )}

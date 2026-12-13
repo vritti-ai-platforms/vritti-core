@@ -25,17 +25,19 @@ export type UomFilterProps<TKeys extends string = never, TClearable extends bool
   UomFilterSort
 > &
   (
-    | { inventoryItemId: string; dimensionId?: never; kind?: never }
-    | { inventoryItemId?: never; dimensionId?: string; kind?: UomKind }
+    | { inventoryItemId: string; supplierId?: string; dimensionId?: never; kind?: never }
+    | { inventoryItemId?: never; supplierId?: never; dimensionId?: string; kind?: UomKind }
   );
 
 const DEFAULTS: SelectorDefaults<UomSelectFields, NoAdditionalKeys, UomSelectSource, UomFilterSort> = {
   fieldKeys: { valueKey: 'id', labelKey: 'name' },
 };
 
-// Filters by unit of measure: one item's units when given the item, else units of a dimension or kind
+// Filters by unit of measure: one item's units when given the item (those a supplier sells it in when given the
+// supplier too), else units of a dimension or kind
 export function UomFilter<TKeys extends string = never, TClearable extends boolean = true>({
   inventoryItemId,
+  supplierId,
   dimensionId,
   kind,
   fieldKeys,
@@ -50,13 +52,15 @@ export function UomFilter<TKeys extends string = never, TClearable extends boole
       {...props}
       optionsEndpoint="commerce-api/select-api/uom"
       params={
-        inventoryItemId
-          ? { mode: UomPickerModeValues.ITEM_UNITS, inventoryItemId }
-          : {
-              mode: UomPickerModeValues.UNITS,
-              ...(dimensionId ? { dimensionId } : {}),
-              ...(kind ? { kind } : {}),
-            }
+        inventoryItemId && supplierId
+          ? { mode: UomPickerModeValues.SUPPLIER_UNITS, inventoryItemId, supplierId }
+          : inventoryItemId
+            ? { mode: UomPickerModeValues.ITEM_UNITS, inventoryItemId }
+            : {
+                mode: UomPickerModeValues.UNITS,
+                ...(dimensionId ? { dimensionId } : {}),
+                ...(kind ? { kind } : {}),
+              }
       }
     />
   );

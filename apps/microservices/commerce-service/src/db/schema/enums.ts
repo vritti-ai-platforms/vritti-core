@@ -706,6 +706,16 @@ export const taxRegistrationSchemeEnum = commerceSchema.enum('tax_registration_s
   'SEZ',
 ]);
 export type TaxRegistrationScheme = (typeof taxRegistrationSchemeEnum.enumValues)[number];
+
+export const partyBankAccountHolderTypeEnum = commerceSchema.enum('party_bank_account_holder_type', [
+  'PAYOUT_ACCOUNT',
+  'PAYOUT_CHANNEL',
+]);
+export type PartyBankAccountHolderType = (typeof partyBankAccountHolderTypeEnum.enumValues)[number];
+export const PartyBankAccountHolderTypeValues = {
+  PAYOUT_ACCOUNT: 'PAYOUT_ACCOUNT',
+  PAYOUT_CHANNEL: 'PAYOUT_CHANNEL',
+} as const satisfies Record<PartyBankAccountHolderType, PartyBankAccountHolderType>;
 export const TaxRegistrationSchemeValues = {
   REGULAR: 'REGULAR',
   COMPOSITION: 'COMPOSITION',

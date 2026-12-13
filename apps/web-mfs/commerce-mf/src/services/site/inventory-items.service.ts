@@ -16,6 +16,7 @@ import type {
   BulkAddToSitePayload,
   InventoryItemSiteData,
   ReplenishmentPayload,
+  SiteItemCandidatesTableResponse,
 } from '@/schemas/site-items';
 import type {
   DeleteSitePurchasingDataPayload,
@@ -41,9 +42,14 @@ export function addToSite(
     .then((r) => r.data);
 }
 
-// Adds the selected items the current site does not carry yet, each restocked manually
-export function bulkAddToSite(inventoryItemIds: string[], data: BulkAddToSitePayload): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/setup/bulk`, { inventoryItemIds, ...data }).then((r) => r.data);
+// Fetches one page of the organization's items the current site does not carry yet
+export function getInventoryItemCandidatesTable(): Promise<SiteItemCandidatesTableResponse> {
+  return axios.get<SiteItemCandidatesTableResponse>(`${BASE}/candidates/table`).then((r) => r.data);
+}
+
+// Adds items the current site does not carry yet, each with how the site replenishes it; refused whole when any is
+export function bulkAddToSite(data: BulkAddToSitePayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/setup/bulk`, data).then((r) => r.data);
 }
 
 // Changes how the current site replenishes an item

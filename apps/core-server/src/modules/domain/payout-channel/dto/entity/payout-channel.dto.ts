@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { type PaymentChannelType, PaymentChannelTypeValues } from '@/db/schema';
 import type { PayoutChannelDetail } from '../../repositories/payout-channel-bank-account.repository';
+import type { PayoutChannelBank } from '../request/payout-channel-bank';
 
 export class PayoutChannelBankDto {
   @ApiProperty({ example: 'uuid-here' })
@@ -45,19 +46,15 @@ export class PayoutChannelDto {
   @ApiProperty({ example: '2024-01-15T10:30:00Z' })
   updatedAt: string;
 
-  // The full account number never leaves core
-  static from(row: PayoutChannelDetail): PayoutChannelDto {
+  // Creates a DTO from a channel and its bank account; the full account number never leaves core
+  static from(row: PayoutChannelDetail, bank: PayoutChannelBank): PayoutChannelDto {
     const dto = new PayoutChannelDto();
     dto.id = row.id;
     dto.legalEntityId = row.legalEntityId;
     dto.siteId = row.siteId;
     dto.appId = row.appId;
     dto.channel = row.channel;
-    dto.bankAccount = {
-      id: row.bank.id,
-      bankName: row.bank.bankName,
-      accountNumberLast4: row.bank.accountNumber.slice(-4),
-    };
+    dto.bankAccount = { id: bank.id, bankName: bank.bankName, accountNumberLast4: bank.accountNumber.slice(-4) };
     dto.payoutAccountIds = row.payoutAccountIds;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();

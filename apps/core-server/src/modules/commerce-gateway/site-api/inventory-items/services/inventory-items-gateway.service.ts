@@ -22,6 +22,7 @@ import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-site
 import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-stock-response.dto';
 import type { SiteInventoryItemUomConversionResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-uom-conversion-response.dto';
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
+import type { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import type {
   SiteStockTableResponseDto,
   SiteStockTableRowDto,
@@ -73,14 +74,11 @@ export class SiteInventoryItemsGatewayService {
     return this.nats.send('commerce', 'site.inventoryItems.setup.create', { inventoryItemId, ...dto });
   }
 
-  // Adds the selected inventory items to the current site, each restocked manually and bought by the chosen purchasing
-  // group, else the organization's default; refused while it carries any
+  // Adds the picked inventory items to the current site, each with how it is restocked here, bought by the chosen
+  // purchasing group, else the organization's default; refused whole, naming each item that cannot be added
   bulkAddToSite(dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
-    this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.inventoryItemIds.length} selected`);
-    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkCreate', {
-      inventoryItemIds: dto.inventoryItemIds,
-      purchasingGroupId: dto.purchasingGroupId,
-    });
+    this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.items.length} selected`);
+    return this.nats.send('commerce', 'site.inventoryItems.setup.bulkCreate', dto);
   }
 
   // Creates an item-location config; returns the created entity so the client inserts it into the cached feed.
@@ -205,6 +203,22 @@ export class SiteInventoryItemsGatewayService {
       state,
     );
 
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns one page of the organization's inventory items the current site does not carry yet, with server-stored table
+  // state
+  async findCandidatesForTable(userId: string): Promise<SiteItemCandidateTableResponseDto> {
+    this.logger.log('site.inventoryItems.candidatesTable');
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-site-inventory-items-add',
+    );
+    const { result, count } = await this.nats.send<Omit<SiteItemCandidateTableResponseDto, 'state' | 'activeViewId'>>(
+      'commerce',
+      'site.inventoryItems.candidatesTable',
+      state,
+    );
     return { result, count, state, activeViewId };
   }
 

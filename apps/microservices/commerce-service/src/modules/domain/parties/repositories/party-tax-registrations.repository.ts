@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, inArray, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, inArray, isNotNull, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   type PartyTaxRegistration,
+  parties,
   partyTaxRegistrations,
   type TaxJurisdiction,
   type TaxRegistrationType,
@@ -14,6 +15,12 @@ import {
 
 export type PartyTaxRegistrationDetail = PartyTaxRegistration & {
   jurisdictionName: string | null;
+};
+
+export type LegalEntityTaxRegistrationRow = PartyTaxRegistration & {
+  legalEntityId: string;
+  jurisdictionName: string | null;
+  jurisdictionCode: string | null;
 };
 
 export interface PartyRegistrationPlacement {
@@ -42,6 +49,36 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
       joins: this.leftJoins(),
       ...options,
     });
+  }
+
+  // Returns paginated registrations of legal entity parties with their legal entity and jurisdiction
+  findLegalEntityRegistrations(options: {
+    where?: SQL;
+    orderBy: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: LegalEntityTaxRegistrationRow[]; count: number }> {
+    return this.findAllAndCount<LegalEntityTaxRegistrationRow>({
+      select: this.legalEntitySelection(),
+      joins: this.legalEntityJoins(),
+      ...options,
+    });
+  }
+
+  // Loads one registration of a legal entity party, or undefined when it is another party's or out of reach
+  findLegalEntityRegistrationById(id: string): Promise<LegalEntityTaxRegistrationRow | undefined> {
+    return this.findById<LegalEntityTaxRegistrationRow>(id, {
+      select: this.legalEntitySelection(),
+      joins: this.legalEntityJoins(),
+    });
+  }
+
+  // Clears the primary flag on a party's other registrations, so at most one stays primary
+  async clearPrimary(partyId: string, exceptId: string): Promise<void> {
+    await this.db
+      .update(partyTaxRegistrations)
+      .set({ isPrimary: false })
+      .where(and(eq(partyTaxRegistrations.partyId, partyId), ne(partyTaxRegistrations.id, exceptId)));
   }
 
   // Reports which unique keys a party registration would collide on, in one pass: a party holds one registration per
@@ -149,6 +186,28 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
       ...getColumns(partyTaxRegistrations),
       jurisdictionName: taxJurisdictions.name,
     };
+  }
+
+  // Selects a registration with its party's legal entity and its jurisdiction's name and code
+  private legalEntitySelection() {
+    return {
+      ...getColumns(partyTaxRegistrations),
+      legalEntityId: sql<string>`${parties.legalEntityId}`,
+      jurisdictionName: taxJurisdictions.name,
+      jurisdictionCode: taxJurisdictions.code,
+    };
+  }
+
+  // Joins the party — only a legal entity's — and the jurisdiction, which a national registration does not name
+  private legalEntityJoins() {
+    return [
+      {
+        table: parties,
+        on: and(eq(parties.id, partyTaxRegistrations.partyId), isNotNull(parties.legalEntityId)),
+        type: 'inner' as const,
+      },
+      ...this.leftJoins(),
+    ];
   }
 
   // Joins the jurisdiction, which a national registration does not name

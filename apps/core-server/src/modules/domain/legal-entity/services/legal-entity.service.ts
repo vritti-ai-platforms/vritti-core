@@ -172,8 +172,8 @@ export class LegalEntityDomainService {
     return { success: true, message: 'Legal entity deactivated successfully.' };
   }
 
-  // Deletes a legal entity after reference checks
-  async remove(id: string): Promise<SuccessResponseDto> {
+  // Deletes a legal entity after reference checks, running beforeDelete once they pass
+  async remove(id: string, beforeDelete: () => Promise<unknown>): Promise<SuccessResponseDto> {
     const legalEntity = await this.legalEntityRepository.findById(id);
     if (!legalEntity) throw new NotFoundException('Legal entity not found.');
 
@@ -200,7 +200,6 @@ export class LegalEntityDomainService {
       dependents.payoutChannelBankAccounts > 0
         ? pluralize('payout channel bank account', dependents.payoutChannelBankAccounts, true)
         : null,
-      dependents.bankAccounts > 0 ? pluralize('bank account', dependents.bankAccounts, true) : null,
     ].filter((item): item is string => item !== null);
     if (blocking.length > 0) {
       throw new ConflictException({
@@ -210,6 +209,7 @@ export class LegalEntityDomainService {
     }
 
     const { organizationId, parentId } = legalEntity;
+    await beforeDelete();
     await this.legalEntityRepository.delete(id);
 
     await this.compactSiblings(organizationId, parentId);

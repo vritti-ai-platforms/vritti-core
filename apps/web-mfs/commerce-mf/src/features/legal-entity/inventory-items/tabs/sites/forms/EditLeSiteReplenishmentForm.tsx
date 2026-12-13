@@ -10,8 +10,9 @@ import { useUpdateLeSiteReplenishment } from '@/hooks/legal-entity/inventory-ite
 import {
   buildReplenishmentSchema,
   type ReplenishmentFormData,
+  type ReplenishmentFormValues,
   ReplenishmentMethodValues,
-  replenishmentPayload,
+  replenishmentLevelBounds,
   type SiteItemRowData,
 } from '@/schemas/site-items';
 
@@ -34,21 +35,22 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
   onSuccess,
   onCancel,
 }) => {
-  const form = useForm<ReplenishmentFormData>({
+  const form = useForm<ReplenishmentFormValues, unknown, ReplenishmentFormData>({
     resolver: (values, context, options) =>
-      zodResolver(buildReplenishmentSchema({ reorderPoint: values.reorderPoint, allowDecimal }))(
-        values,
-        context,
-        options,
-      ),
+      zodResolver(
+        buildReplenishmentSchema({ safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal }),
+      )(values, context, options),
     defaultValues: {
       replenishment: row.replenishment ?? ReplenishmentMethodValues.REORDER_POINT,
-      safetyStock: row.safetyStock,
+      safetyStock: row.safetyStock ?? 0,
       reorderPoint: row.reorderPoint,
       maxStock: row.maxStock,
     },
   });
-  const replenishment = useWatch({ control: form.control, name: 'replenishment' });
+  const [replenishment, safetyStock, reorderPoint] = useWatch({
+    control: form.control,
+    name: ['replenishment', 'safetyStock', 'reorderPoint'],
+  });
 
   const updateMutation = useUpdateLeSiteReplenishment(inventoryItemId, { onSuccess });
 
@@ -57,13 +59,14 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ siteId: row.siteId, data: replenishmentPayload(data) })}
+      transformSubmit={(data) => ({ siteId: row.siteId, data })}
     >
       <div className="flex flex-col gap-6">
         {replenishmentSections({
           inventoryItemId,
           replenishment,
           uomSymbol,
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

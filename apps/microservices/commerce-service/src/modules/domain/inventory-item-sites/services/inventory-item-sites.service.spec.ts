@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { InventoryItemSite } from '@/db/schema';
-import type { ReplenishmentDto } from '../dto/request/replenishment.dto';
+import type { ManualBulkSiteItemDto } from '../dto/request/bulk-create-site-items.dto';
+import type { ReorderPointReplenishmentDto } from '../dto/request/replenishment.dto';
 import {
   InventoryItemSitesDomainRepository,
+  type ItemToAdd,
   type SiteItemCounts,
   type SiteItemUsage,
 } from '../repositories/inventory-item-sites.repository';
@@ -19,7 +21,7 @@ function guards(counts: SiteItemCounts) {
   }) as InventoryItemSitesDomainRepository;
 }
 
-const reorder = (overrides: Partial<ReplenishmentDto> = {}): ReplenishmentDto => ({
+const reorder = (overrides: Partial<ReorderPointReplenishmentDto> = {}): ReorderPointReplenishmentDto => ({
   inventoryItemId: 'item-1',
   replenishment: 'REORDER_POINT',
   safetyStock: 10,
@@ -60,8 +62,19 @@ describe('InventoryItemSitesDomainRepository guards', () => {
 describe('InventoryItemSitesDomainService.replenishmentOf', () => {
   const service = new InventoryItemSitesDomainService({} as InventoryItemSitesDomainRepository);
 
+  // The field errors a refused replenishment names
+  function refusal(levels: ReorderPointReplenishmentDto, allowsDecimal = true) {
+    try {
+      service.replenishmentOf(levels, allowsDecimal);
+    } catch (error) {
+      expect(error).toBeInstanceOf(BadRequestException);
+      return (error as BadRequestException).getResponse();
+    }
+    throw new Error('Expected the levels to be refused');
+  }
+
   it('keeps no levels for manual replenishment', () => {
-    expect(service.replenishmentOf(reorder({ replenishment: 'MANUAL' }), true)).toEqual({
+    expect(service.replenishmentOf({ replenishment: 'MANUAL' }, true)).toEqual({
       replenishment: 'MANUAL',
       safetyStock: null,
       reorderPoint: null,
@@ -69,25 +82,50 @@ describe('InventoryItemSitesDomainService.replenishmentOf', () => {
     });
   });
 
-  it('keeps stacked levels for a reorder point, an empty safety stock as null', () => {
-    expect(service.replenishmentOf(reorder({ safetyStock: undefined }), true)).toEqual({
+  it('keeps the given levels for a reorder point, a safety stock of 0 as 0', () => {
+    expect(service.replenishmentOf(reorder(), true)).toEqual({
       replenishment: 'REORDER_POINT',
-      safetyStock: null,
+      safetyStock: 10,
       reorderPoint: 20,
       maxStock: 60,
     });
+    expect(service.replenishmentOf(reorder({ safetyStock: 0 }), true)).toMatchObject({ safetyStock: 0 });
   });
 
-  it('refuses fractional levels in a unit that cannot be split, and keeps them in one that can', () => {
-    expect(() => service.replenishmentOf(reorder({ reorderPoint: 20.5 }), false)).toThrow(BadRequestException);
-    expect(service.replenishmentOf(reorder({ reorderPoint: 20.5 }), true)).toMatchObject({ reorderPoint: 20.5 });
+  it('accepts a safety stock equal to the reorder point', () => {
+    expect(service.replenishmentOf(reorder({ safetyStock: 20 }), true)).toMatchObject({ safetyStock: 20 });
   });
 
-  it('refuses a reorder point of 0, a maximum below it and a safety stock above it', () => {
-    expect(() => service.replenishmentOf(reorder({ reorderPoint: 0 }), true)).toThrow(BadRequestException);
-    expect(() => service.replenishmentOf(reorder({ maxStock: 15 }), true)).toThrow(BadRequestException);
-    expect(() => service.replenishmentOf(reorder({ safetyStock: 25 }), true)).toThrow(BadRequestException);
-    expect(() => service.replenishmentOf(reorder({ maxStock: null }), true)).toThrow(BadRequestException);
+  it('refuses a safety stock above the reorder point', () => {
+    expect(refusal(reorder({ safetyStock: 25 }))).toMatchObject({
+      errors: [{ field: 'safetyStock', message: 'Must be at most the reorder point ({{qty:20}})' }],
+    });
+  });
+
+  it('refuses a reorder point of 0', () => {
+    expect(refusal(reorder({ safetyStock: 0, reorderPoint: 0 }))).toMatchObject({
+      errors: [{ field: 'reorderPoint', message: 'Must be more than 0' }],
+    });
+  });
+
+  it('refuses a maximum below the reorder point, and takes one equal to it', () => {
+    const belowReorder = { field: 'maxStock', message: 'Must be at least the reorder point ({{qty:20}})' };
+    expect(refusal(reorder({ maxStock: 15 }))).toMatchObject({ errors: [belowReorder] });
+    expect(service.replenishmentOf(reorder({ maxStock: 20 }), true)).toMatchObject({ maxStock: 20 });
+  });
+
+  it('refuses fractional levels in a unit that cannot be split, and keeps them to 3 places in one that can', () => {
+    expect(refusal(reorder({ safetyStock: 0.5, reorderPoint: 20.5, maxStock: 60.25 }), false)).toMatchObject({
+      errors: [
+        { field: 'safetyStock', message: 'Must come to a whole number of {{primaryUnit}}' },
+        { field: 'reorderPoint', message: 'Must come to a whole number of {{primaryUnit}}' },
+        { field: 'maxStock', message: 'Must come to a whole number of {{primaryUnit}}' },
+      ],
+    });
+    expect(service.replenishmentOf(reorder({ safetyStock: 0.125, reorderPoint: 20.5 }), true)).toMatchObject({
+      safetyStock: 0.125,
+      reorderPoint: 20.5,
+    });
   });
 });
 
@@ -184,10 +222,12 @@ describe('InventoryItemSitesDomainService.delete', () => {
 });
 
 describe('InventoryItemSitesDomainService bulk actions', () => {
-  // A service over a repository that reports the given items as addable and unblocks the given number of rows
-  function serviceWith({ addable = [] as string[], blocked = 0, unblocked = 0 }) {
+  const tablet = { uomSymbol: 'tab', uomAllowDecimal: false, atSite: false };
+
+  // A service over a repository that finds the given items to add and blocks or unblocks the given number of rows
+  function serviceWith({ found = [] as ItemToAdd[], blocked = 0, unblocked = 0 }) {
     const repository = {
-      findAddableItemIds: jest.fn().mockResolvedValue(addable),
+      findItemsToAdd: jest.fn().mockResolvedValue(found),
       createMany: jest.fn().mockImplementation((rows: unknown[]) => Promise.resolve(rows)),
       blockMany: jest.fn().mockResolvedValue(blocked),
       unblockMany: jest.fn().mockResolvedValue(unblocked),
@@ -198,26 +238,132 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
     };
   }
 
-  it('adds every selected item, each restocked manually by the default purchasing group', async () => {
-    const { service, repository } = serviceWith({ addable: ['a', 'b'] });
-    await expect(service.createMany({ inventoryItemIds: ['a', 'b', 'a'] }, 'group-default')).resolves.toEqual({
-      success: true,
-      message: '2 items added to the site, restocked manually.',
+  const manual = (inventoryItemId: string): ManualBulkSiteItemDto => ({ inventoryItemId, replenishment: 'MANUAL' });
+
+  it('adds every picked item with its own replenishment, by the given purchasing group', async () => {
+    const { service, repository } = serviceWith({
+      found: [
+        { ...tablet, inventoryItemId: 'a' },
+        { ...tablet, inventoryItemId: 'b', uomAllowDecimal: true },
+      ],
     });
-    expect(repository.findAddableItemIds).toHaveBeenCalledWith(['a', 'b'], undefined);
+    await expect(
+      service.createMany(
+        [
+          manual('a'),
+          { inventoryItemId: 'b', replenishment: 'REORDER_POINT', safetyStock: 0, reorderPoint: 2.5, maxStock: 10 },
+        ],
+        'group-default',
+      ),
+    ).resolves.toEqual({ success: true, message: '2 items added to the site.' });
+    expect(repository.findItemsToAdd).toHaveBeenCalledWith(['a', 'b']);
     expect(repository.createMany).toHaveBeenCalledWith([
-      expect.objectContaining({ inventoryItemId: 'a', purchasingGroupId: 'group-default', replenishment: 'MANUAL' }),
-      expect.objectContaining({ inventoryItemId: 'b', purchasingGroupId: 'group-default', replenishment: 'MANUAL' }),
+      {
+        inventoryItemId: 'a',
+        purchasingGroupId: 'group-default',
+        replenishment: 'MANUAL',
+        safetyStock: null,
+        reorderPoint: null,
+        maxStock: null,
+      },
+      {
+        inventoryItemId: 'b',
+        purchasingGroupId: 'group-default',
+        replenishment: 'REORDER_POINT',
+        safetyStock: 0,
+        reorderPoint: 2.5,
+        maxStock: 10,
+      },
     ]);
   });
 
-  it('writes nothing while the site already carries any selected item', async () => {
-    const { service, repository } = serviceWith({ addable: ['b'] });
-    await expect(service.createMany({ inventoryItemIds: ['a', 'b'] }, 'group-default')).rejects.toMatchObject({
+  it('writes nothing while any picked item is missing or already carried, naming each by its field', async () => {
+    const { service, repository } = serviceWith({
+      found: [
+        { ...tablet, inventoryItemId: 'a', atSite: true },
+        { ...tablet, inventoryItemId: 'b' },
+      ],
+    });
+    await expect(service.createMany([manual('a'), manual('b'), manual('c')], 'group-default')).rejects.toMatchObject({
       response: expect.objectContaining({
-        label: 'Already Carried',
-        detail:
-          "1 selected item can't be added: the site already carries them or they no longer exist. Select only items it does not carry.",
+        label: 'Items Need Attention',
+        detail: '2 selected items cannot be added; fix or untick them and add again.',
+        errors: [
+          { field: 'items.a', message: 'Already carried at this site' },
+          { field: 'items.c', message: 'Item not found' },
+        ],
+      }),
+    });
+    expect(repository.createMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a row whose levels break the single-add rules, naming each level in the primary unit', async () => {
+    const { service, repository } = serviceWith({
+      found: [
+        { ...tablet, inventoryItemId: 'a' },
+        { ...tablet, inventoryItemId: 'b' },
+      ],
+    });
+    await expect(
+      service.createMany(
+        [
+          manual('a'),
+          { inventoryItemId: 'b', replenishment: 'REORDER_POINT', safetyStock: 25, reorderPoint: 20, maxStock: 15 },
+        ],
+        'group-default',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [
+          {
+            field: 'items.b',
+            message:
+              'Safety stock: Must be at most the reorder point (20 tab); Maximum stock: Must be at least the reorder point (20 tab)',
+          },
+        ],
+      }),
+    });
+    expect(repository.createMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses fractional levels for an item whose primary unit cannot be split', async () => {
+    const { service, repository } = serviceWith({ found: [{ ...tablet, inventoryItemId: 'a' }] });
+    await expect(
+      service.createMany(
+        [{ inventoryItemId: 'a', replenishment: 'REORDER_POINT', safetyStock: 0, reorderPoint: 10.5, maxStock: 20 }],
+        'group-default',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [{ field: 'items.a', message: 'Reorder point: Must come to a whole number of tab' }],
+      }),
+    });
+    expect(repository.createMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reorder point of 0 and a maximum below the reorder point, and takes levels equal to it', async () => {
+    const { service, repository } = serviceWith({
+      found: [
+        { ...tablet, inventoryItemId: 'a' },
+        { ...tablet, inventoryItemId: 'b' },
+        { ...tablet, inventoryItemId: 'c' },
+      ],
+    });
+    await expect(
+      service.createMany(
+        [
+          { inventoryItemId: 'a', replenishment: 'REORDER_POINT', safetyStock: 0, reorderPoint: 0, maxStock: 10 },
+          { inventoryItemId: 'b', replenishment: 'REORDER_POINT', safetyStock: 5, reorderPoint: 10, maxStock: 9 },
+          { inventoryItemId: 'c', replenishment: 'REORDER_POINT', safetyStock: 10, reorderPoint: 10, maxStock: 10 },
+        ],
+        'group-default',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [
+          { field: 'items.a', message: 'Reorder point: Must be more than 0' },
+          { field: 'items.b', message: 'Maximum stock: Must be at least the reorder point (10 tab)' },
+        ],
       }),
     });
     expect(repository.createMany).not.toHaveBeenCalled();

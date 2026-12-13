@@ -2,12 +2,20 @@ import { FormSection } from '@vritti/quantum-ui/Form';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import type React from 'react';
 import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityField';
-import { type ReplenishmentMethod, ReplenishmentMethodValues, replenishmentOptions } from '@/schemas/site-items';
+import {
+  type CandidateLevel,
+  type LevelBounds,
+  type ReplenishmentMethod,
+  ReplenishmentMethodValues,
+  replenishmentOptions,
+} from '@/schemas/site-items';
 
 interface ReplenishmentSectionsOptions {
   inventoryItemId: string | undefined;
   replenishment: ReplenishmentMethod;
   uomSymbol: string;
+  // Each level's bounds from the levels entered, read after its value
+  bounds: Record<CandidateLevel, LevelBounds>;
   // The stock bar previewing the levels being typed, drawn above them
   preview: React.ReactNode;
 }
@@ -18,6 +26,7 @@ export function replenishmentSections({
   inventoryItemId,
   replenishment,
   uomSymbol,
+  bounds,
   preview,
 }: ReplenishmentSectionsOptions) {
   return (
@@ -28,7 +37,7 @@ export function replenishmentSections({
       {replenishment === ReplenishmentMethodValues.REORDER_POINT && (
         <FormSection
           title="Stock Levels"
-          description={`Typed in any of the item's units and kept in ${uomSymbol}, its primary unit. Safety stock is optional.`}
+          description={`Typed in any of the item's units and kept in ${uomSymbol}, its primary unit.`}
           contentClassName="flex flex-col gap-4"
         >
           {preview}
@@ -38,7 +47,9 @@ export function replenishmentSections({
               label="Safety Stock"
               inventoryItemId={inventoryItemId}
               nullable
-              placeholder="0"
+              min={bounds.safetyStock.min}
+              minExclusive={bounds.safetyStock.minExclusive}
+              max={bounds.safetyStock.max}
               description="Kept back for demand spikes"
             />
             <ItemQuantityField
@@ -46,6 +57,8 @@ export function replenishmentSections({
               label="Reorder Point"
               inventoryItemId={inventoryItemId}
               nullable
+              min={bounds.reorderPoint.min}
+              minExclusive={bounds.reorderPoint.minExclusive}
               description="Reorder when stock falls to this"
             />
             <ItemQuantityField
@@ -53,6 +66,8 @@ export function replenishmentSections({
               label="Maximum Stock"
               inventoryItemId={inventoryItemId}
               nullable
+              min={bounds.maxStock.min}
+              minExclusive={bounds.maxStock.minExclusive}
               description="The most the site should hold"
             />
           </div>

@@ -1,11 +1,12 @@
-import { BankAccountDto } from '@domain/bank-account/dto/entity/bank-account.dto';
 import { CreateBankAccountDto } from '@domain/bank-account/dto/request/create-bank-account.dto';
 import { UpdateBankAccountDto } from '@domain/bank-account/dto/request/update-bank-account.dto';
-import { BankAccountsPageResponseDto } from '@domain/bank-account/dto/response/bank-accounts-page-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
+import { BankAccountResponseDto } from '../dto/response/bank-account-response.dto';
+import { BankAccountsPageResponseDto } from '../dto/response/bank-accounts-page-response.dto';
+import { MoveBankAccountsResponseDto } from '../dto/response/move-bank-accounts-response.dto';
 
 const ID = { name: 'id', description: 'Bank account ID' };
 
@@ -47,7 +48,7 @@ export function ApiListBankAccountsInternal() {
     }),
     ...SIGNATURE_HEADERS,
     ApiParam({ name: 'legalEntityId', description: 'Legal entity ID' }),
-    ApiResponse({ status: 200, description: 'Bank accounts retrieved successfully.', type: [BankAccountDto] }),
+    ApiResponse({ status: 200, description: 'Bank accounts retrieved successfully.', type: [BankAccountResponseDto] }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
   );
 }
@@ -73,7 +74,7 @@ export function ApiGetBankAccountInternal() {
     ApiOperation({ summary: 'Get bank account', description: 'Returns a single bank account by ID.' }),
     ...SIGNATURE_HEADERS,
     ApiParam(ID),
-    ApiResponse({ status: 200, description: 'Bank account retrieved successfully.', type: BankAccountDto }),
+    ApiResponse({ status: 200, description: 'Bank account retrieved successfully.', type: BankAccountResponseDto }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
     ApiResponse({ status: 404, description: 'Bank account not found.' }),
   );
@@ -104,5 +105,22 @@ export function ApiDeleteBankAccountInternal() {
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
     ApiResponse({ status: 404, description: 'Bank account not found.' }),
     ApiResponse({ status: 409, description: 'A payment gateway config or linked account still uses the account.' }),
+  );
+}
+
+export function ApiMoveBankAccountsToCommerceInternal() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Move bank accounts into commerce',
+      description:
+        "Copies every core bank account of the organization onto its legal entity's party in commerce under the same id (holder → account name, IFSC → bank code, country and currency from the legal entity), then checks each copy — number and IFSC equal core's, every payout account and payout channel referencing it resolves to an active account of its legal entity — and holds it in commerce for those payouts. Idempotent: an account already in commerce is checked and held again, never copied twice. Requires Ed25519 signature headers (x-timestamp, x-signature).",
+    }),
+    ...SIGNATURE_HEADERS,
+    ApiResponse({
+      status: 200,
+      description: 'Each account and how it checked out.',
+      type: MoveBankAccountsResponseDto,
+    }),
+    ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
   );
 }

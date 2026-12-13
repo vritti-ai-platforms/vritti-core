@@ -1,8 +1,8 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { PRIMARY_UNIT_PLACEHOLDER, quantityPlaceholder } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodNumericField } from '@vritti/quantum-ui/zod';
-import type { SiteStockDisplay, SiteStockLocationData, StockStatus } from './inventory-items';
+import { type NumericFieldOptions, z, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { InventoryItemType, SiteStockDisplay, SiteStockLocationData, StockStatus } from './inventory-items';
 
 // Whether a site may buy an item it carries; a blocked item still receives, moves and sells the stock it has
 export const SiteItemStatusValues = {
@@ -76,70 +76,135 @@ export interface SiteItemRowData {
 
 export type SiteItemsTableResponse = TableResponse<SiteItemRowData>;
 
+export interface SiteItemCandidateRow {
+  id: string;
+  name: string;
+  sku: string;
+  type: InventoryItemType;
+  categoryName: string;
+  uomSymbol: string;
+  uomAllowDecimal: boolean;
+}
+
+export type SiteItemCandidatesTableResponse = TableResponse<SiteItemCandidateRow>;
+
+// The levels entered so far, which bound one another, and whether the item's primary unit can be split
 export interface ReplenishmentBounds {
-  reorderPoint: number | null;
+  safetyStock?: number | null;
+  reorderPoint?: number | null;
   allowDecimal: boolean;
+}
+
+export interface LevelBounds {
+  min?: number;
+  // The level must be above `min` rather than at least it
+  minExclusive?: boolean;
+  max?: number;
 }
 
 const WHOLE_PRIMARY_UNIT = `Must come to a whole number of ${PRIMARY_UNIT_PLACEHOLDER}`;
 
-// The replenishment fields, every level nullable so an empty input stays controlled: the safety stock at most the
-// reorder point and the maximum stock at least it once one is entered, each a whole number in a unit that cannot be split
-function replenishmentFields({ reorderPoint, allowDecimal }: ReplenishmentBounds) {
-  const bound = reorderPoint !== null && Number.isFinite(reorderPoint) && reorderPoint > 0 ? reorderPoint : undefined;
-  const integer = !allowDecimal;
-  return z.object({
-    replenishment: z.enum(ReplenishmentMethodValues),
-    safetyStock: zodNumericField({
-      min: 0,
-      max: bound,
-      maxMessage: `Must be at most the reorder point (${bound === undefined ? '' : quantityPlaceholder(bound)})`,
-      integer,
-      integerMessage: WHOLE_PRIMARY_UNIT,
-      nullable: true,
-    }),
-    reorderPoint: zodNumericField({ positive: true, integer, integerMessage: WHOLE_PRIMARY_UNIT, nullable: true }),
-    maxStock: zodNumericField({
-      positive: true,
-      min: bound,
-      minMessage: `Must be at least the reorder point (${bound === undefined ? '' : quantityPlaceholder(bound)})`,
-      integer,
-      integerMessage: WHOLE_PRIMARY_UNIT,
-      nullable: true,
-    }),
-  });
+// An entered level above 0, the only kind that bounds the others
+function enteredLevel(qty: number | null | undefined): number | undefined {
+  return typeof qty === 'number' && Number.isFinite(qty) && qty > 0 ? qty : undefined;
 }
 
-type ReplenishmentFields = z.infer<ReturnType<typeof replenishmentFields>>;
-
-// A reorder point needs a reorder point and a maximum stock; manual replenishment keeps no levels, so nothing is checked
-function checkReplenishment(fields: ReplenishmentFields, ctx: z.RefinementCtx) {
-  if (fields.replenishment === ReplenishmentMethodValues.MANUAL) return;
-  if (fields.reorderPoint === null) {
-    ctx.addIssue({ code: 'custom', path: ['reorderPoint'], message: 'Reorder point is required' });
-  }
-  if (fields.maxStock === null) {
-    ctx.addIssue({ code: 'custom', path: ['maxStock'], message: 'Maximum stock is required' });
-  }
+// The bounds each level keeps, in the primary unit: the safety stock from 0 up to the reorder point, the reorder point
+// at least the safety stock and above 0, and the maximum stock at least the reorder point (above 0 until there is one). QuantityField shows these and
+// the schema checks the same ones
+export function replenishmentLevelBounds({
+  safetyStock,
+  reorderPoint,
+}: ReplenishmentBounds): Record<CandidateLevel, LevelBounds> {
+  const safety = enteredLevel(safetyStock);
+  const reorder = enteredLevel(reorderPoint);
+  return {
+    safetyStock: { min: 0, max: reorder },
+    reorderPoint: safety === undefined ? { min: 0, minExclusive: true } : { min: safety },
+    maxStock: reorder === undefined ? { min: 0, minExclusive: true } : { min: reorder },
+  };
 }
 
-// How the current site replenishes an item it carries, bounded by the reorder point entered
+// Each level's rules: the bounds above with a message naming the level they come from, each a whole number in a unit
+// that cannot be split
+function levelRules(bounds: ReplenishmentBounds) {
+  const safety = enteredLevel(bounds.safetyStock);
+  const reorder = enteredLevel(bounds.reorderPoint);
+  const limits = replenishmentLevelBounds(bounds);
+  const whole = { integer: !bounds.allowDecimal, integerMessage: WHOLE_PRIMARY_UNIT };
+  return {
+    safetyStock: {
+      ...whole,
+      ...limits.safetyStock,
+      maxMessage:
+        reorder === undefined ? undefined : `Must be at most the reorder point (${quantityPlaceholder(reorder)})`,
+    },
+    reorderPoint: {
+      ...whole,
+      ...limits.reorderPoint,
+      minMessage:
+        safety === undefined
+          ? 'Must be more than 0'
+          : `Must be at least the safety stock (${quantityPlaceholder(safety)})`,
+    },
+    maxStock: {
+      ...whole,
+      ...limits.maxStock,
+      minMessage:
+        reorder === undefined
+          ? 'Must be more than 0'
+          : `Must be at least the reorder point (${quantityPlaceholder(reorder)})`,
+    },
+  } satisfies Record<CandidateLevel, NumericFieldOptions>;
+}
+
+// A level a reorder point keeps: checked against its rules once entered, and its required message while empty — left
+// out (an Add Items row before it is typed) or null (a cleared form input) alike
+function requiredLevel(rules: NumericFieldOptions, required: string) {
+  return zodNumericField({ ...rules, nullable: true })
+    .optional()
+    .transform((qty, ctx) => {
+      if (qty !== null && qty !== undefined) return qty;
+      ctx.addIssue({ code: 'custom', message: required });
+      return z.NEVER;
+    });
+}
+
+// How a site replenishes an item, as its inputs hold it (an empty level null, so the input stays controlled) and read as
+// what is sent: manual keeps no levels, so any typed before switching are dropped unchecked; a reorder point needs all
+// three, bounded by one another. Each Add Items row is checked with it too
 export function buildReplenishmentSchema(bounds: ReplenishmentBounds) {
-  return replenishmentFields(bounds).superRefine(checkReplenishment);
+  const rules = levelRules(bounds);
+  return z.discriminatedUnion('replenishment', [
+    z
+      .object({
+        replenishment: z.literal(ReplenishmentMethodValues.MANUAL),
+        safetyStock: zodNumericField({ nullable: true }).optional(),
+        reorderPoint: zodNumericField({ nullable: true }).optional(),
+        maxStock: zodNumericField({ nullable: true }).optional(),
+      })
+      .transform(({ replenishment }) => ({ replenishment })),
+    z.object({
+      replenishment: z.literal(ReplenishmentMethodValues.REORDER_POINT),
+      safetyStock: requiredLevel(rules.safetyStock, 'Safety stock is required'),
+      reorderPoint: requiredLevel(rules.reorderPoint, 'Reorder point is required'),
+      maxStock: requiredLevel(rules.maxStock, 'Maximum stock is required'),
+    }),
+  ]);
 }
 
 // Adds an item picked from those the current site does not carry
 export function buildAddToSiteSchema(bounds: ReplenishmentBounds) {
-  return replenishmentFields(bounds)
-    .extend({ inventoryItemId: z.uuid('Inventory item is required'), purchasingGroupId: z.uuid().nullish() })
-    .superRefine(checkReplenishment);
+  return z
+    .object({ inventoryItemId: z.uuid('Inventory item is required'), purchasingGroupId: z.uuid().nullish() })
+    .and(buildReplenishmentSchema(bounds));
 }
 
 // Adds the item to a site picked from those of the legal entity that do not carry it
 export function buildAddToLeSiteSchema(bounds: ReplenishmentBounds) {
-  return replenishmentFields(bounds)
-    .extend({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish() })
-    .superRefine(checkReplenishment);
+  return z
+    .object({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish() })
+    .and(buildReplenishmentSchema(bounds));
 }
 
 // Why the site stops buying the item
@@ -151,29 +216,51 @@ export const bulkAddToSiteSchema = z.object({
   purchasingGroupId: z.uuid().nullish(),
 });
 
-export type ReplenishmentFormData = z.infer<ReturnType<typeof buildReplenishmentSchema>>;
-export type AddToSiteFormData = z.infer<ReturnType<typeof buildAddToSiteSchema>>;
-export type AddToLeSiteFormData = z.infer<ReturnType<typeof buildAddToLeSiteSchema>>;
+export type ReplenishmentFormValues = z.input<ReturnType<typeof buildReplenishmentSchema>>;
+export type ReplenishmentFormData = z.output<ReturnType<typeof buildReplenishmentSchema>>;
+export type AddToSiteFormValues = z.input<ReturnType<typeof buildAddToSiteSchema>>;
+export type AddToSiteFormData = z.output<ReturnType<typeof buildAddToSiteSchema>>;
+export type AddToLeSiteFormValues = z.input<ReturnType<typeof buildAddToLeSiteSchema>>;
+export type AddToLeSiteFormData = z.output<ReturnType<typeof buildAddToLeSiteSchema>>;
 export type BlockSiteItemFormData = z.infer<typeof blockSiteItemSchema>;
 export type BulkAddToSiteFormData = z.infer<typeof bulkAddToSiteSchema>;
 
-export type ReplenishmentPayload = ReplenishmentFields;
+export type ReplenishmentPayload =
+  | { replenishment: typeof ReplenishmentMethodValues.MANUAL }
+  | {
+      replenishment: typeof ReplenishmentMethodValues.REORDER_POINT;
+      safetyStock: number;
+      reorderPoint: number;
+      maxStock: number;
+    };
 
 export type AddToSitePayload = ReplenishmentPayload & { purchasingGroupId?: string };
 
+export type BulkAddToSiteItem = { inventoryItemId: string } & ReplenishmentPayload;
+
 export interface BulkAddToSitePayload {
   purchasingGroupId?: string;
+  items: BulkAddToSiteItem[];
 }
 
-// The levels sent for the form's method: manual replenishment sends none
-export function replenishmentPayload(fields: ReplenishmentFields): ReplenishmentPayload {
-  if (fields.replenishment === ReplenishmentMethodValues.MANUAL) {
-    return { replenishment: fields.replenishment, safetyStock: null, reorderPoint: null, maxStock: null };
-  }
+export interface CandidateReplenishment {
+  replenishment: ReplenishmentMethod;
+  safetyStock?: number;
+  reorderPoint?: number;
+  maxStock?: number;
+}
+
+export const CANDIDATE_LEVELS = ['safetyStock', 'reorderPoint', 'maxStock'] as const;
+
+export type CandidateLevel = (typeof CANDIDATE_LEVELS)[number];
+
+// The replenishment alone out of a form's data, as the API takes it
+export function replenishmentPayload(data: ReplenishmentPayload): ReplenishmentPayload {
+  if (data.replenishment === ReplenishmentMethodValues.MANUAL) return { replenishment: data.replenishment };
   return {
-    replenishment: fields.replenishment,
-    safetyStock: fields.safetyStock,
-    reorderPoint: fields.reorderPoint,
-    maxStock: fields.maxStock,
+    replenishment: data.replenishment,
+    safetyStock: data.safetyStock,
+    reorderPoint: data.reorderPoint,
+    maxStock: data.maxStock,
   };
 }

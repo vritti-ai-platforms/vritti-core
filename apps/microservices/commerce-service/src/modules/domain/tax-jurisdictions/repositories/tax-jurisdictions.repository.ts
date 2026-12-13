@@ -10,7 +10,6 @@ import {
   TaxJurisdictionLevelValues,
   taxGroupRates,
   taxJurisdictions,
-  taxRegistrations,
 } from '@/db/schema';
 
 export type TaxJurisdictionDetail = TaxJurisdiction & {
@@ -302,9 +301,6 @@ export class TaxJurisdictionsDomainRepository extends PrimaryBaseRepository<type
       parentName: parent.name,
       hasChildren: sql<boolean>`${exists(this.db.select(one).from(child).where(eq(child.parentId, taxJurisdictions.id)))}`,
       isReferenced: sql<boolean>`${or(
-        exists(
-          this.db.select(one).from(taxRegistrations).where(eq(taxRegistrations.jurisdictionId, taxJurisdictions.id)),
-        ),
         exists(
           this.db
             .select(one)

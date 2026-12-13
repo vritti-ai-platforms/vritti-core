@@ -11,8 +11,9 @@ import type { SiteStockTableItemData } from '@/schemas/inventory-items';
 import {
   buildReplenishmentSchema,
   type ReplenishmentFormData,
+  type ReplenishmentFormValues,
   ReplenishmentMethodValues,
-  replenishmentPayload,
+  replenishmentLevelBounds,
 } from '@/schemas/site-items';
 
 interface EditReplenishmentFormProps {
@@ -23,21 +24,26 @@ interface EditReplenishmentFormProps {
 
 // Changes how the current site replenishes the item
 export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ item, onSuccess, onCancel }) => {
-  const form = useForm<ReplenishmentFormData>({
+  const form = useForm<ReplenishmentFormValues, unknown, ReplenishmentFormData>({
     resolver: (values, context, options) =>
-      zodResolver(buildReplenishmentSchema({ reorderPoint: values.reorderPoint, allowDecimal: item.uomAllowDecimal }))(
-        values,
-        context,
-        options,
-      ),
+      zodResolver(
+        buildReplenishmentSchema({
+          safetyStock: values.safetyStock,
+          reorderPoint: values.reorderPoint,
+          allowDecimal: item.uomAllowDecimal,
+        }),
+      )(values, context, options),
     defaultValues: {
       replenishment: item.replenishment ?? ReplenishmentMethodValues.REORDER_POINT,
-      safetyStock: item.safetyStock,
+      safetyStock: item.safetyStock ?? 0,
       reorderPoint: item.reorderPoint,
       maxStock: item.maxStock,
     },
   });
-  const replenishment = useWatch({ control: form.control, name: 'replenishment' });
+  const [replenishment, safetyStock, reorderPoint] = useWatch({
+    control: form.control,
+    name: ['replenishment', 'safetyStock', 'reorderPoint'],
+  });
 
   const updateMutation = useUpdateReplenishment({ onSuccess });
 
@@ -46,13 +52,14 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ inventoryItemId: item.id, data: replenishmentPayload(data) })}
+      transformSubmit={(data) => ({ inventoryItemId: item.id, data })}
     >
       <div className="flex flex-col gap-6">
         {replenishmentSections({
           inventoryItemId: item.id,
           replenishment,
           uomSymbol: item.uomSymbol,
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal: item.uomAllowDecimal }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

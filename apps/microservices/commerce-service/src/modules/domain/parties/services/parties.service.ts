@@ -2,10 +2,10 @@ import { PartyCommunicationsDomainService } from '@domain/party-communications/s
 import { PartySocialProfilesDomainService } from '@domain/party-social-profiles/services/party-social-profiles.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
-import { type TableState } from '@vritti/api-sdk/data-table';
+import { type TablePageRequest, type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { and, asc, desc, eq, isNotNull } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type SelectModeQueryOf,
@@ -16,17 +16,21 @@ import {
 import {
   type Party,
   PartyCommunicationChannelValues,
+  type PartyTaxRegistration,
   type PartyType,
   PartyTypeValues,
   parties,
   partyTaxRegistrations,
+  type TaxJurisdiction,
 } from '@/db/schema';
 import { CompanyDto } from '../dto/entity/company.dto';
 import { CompanyCountsDto } from '../dto/entity/company-counts.dto';
+import { LegalEntityTaxRegistrationDto } from '../dto/entity/legal-entity-tax-registration.dto';
 import { PartyTaxRegistrationDto } from '../dto/entity/party-tax-registration.dto';
 import { PersonDto } from '../dto/entity/person.dto';
 import { PersonCountsDto } from '../dto/entity/person-counts.dto';
-import type { CreateCompanyRegistrationDto } from '../dto/request/create-company-registration.dto';
+import type { CreatePartyRegistrationDto } from '../dto/request/create-party-registration.dto';
+import type { EnsureLegalEntityPartyDto } from '../dto/request/ensure-legal-entity-party.dto';
 import {
   PARTY_SELECT_MODES,
   PartySelectModeValues,
@@ -34,7 +38,13 @@ import {
   PersonSelectModeValues,
 } from '../dto/request/parties-select-query.dto';
 import type { UpdateCompanyRegistrationDto } from '../dto/request/update-company-registration.dto';
-import { emailComm, PartiesDomainRepository, phoneComm } from '../repositories/parties.repository';
+import {
+  emailComm,
+  PartiesDomainRepository,
+  type PartyDetail,
+  PartyDetailValues,
+  phoneComm,
+} from '../repositories/parties.repository';
 import { PartyTaxRegistrationsDomainRepository } from '../repositories/party-tax-registrations.repository';
 
 export interface CreatePartyInput {
@@ -59,6 +69,30 @@ export interface UpdatePartyInput {
   firstName?: string | null;
   lastName?: string | null;
 }
+
+export const LegalEntityPartyOutcomeValues = {
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+  UNCHANGED: 'UNCHANGED',
+} as const;
+export type LegalEntityPartyOutcome =
+  (typeof LegalEntityPartyOutcomeValues)[keyof typeof LegalEntityPartyOutcomeValues];
+
+export interface EnsuredLegalEntityParty {
+  partyId: string;
+  outcome: LegalEntityPartyOutcome;
+}
+
+const DETAIL_NAMES: Record<PartyDetail, string> = {
+  [PartyDetailValues.ADDRESS]: 'Address',
+  [PartyDetailValues.COMMUNICATION]: 'Communication',
+  [PartyDetailValues.CONTACT]: 'Contact',
+  [PartyDetailValues.IDENTIFIER]: 'Identifier',
+  [PartyDetailValues.LICENSE]: 'License',
+  [PartyDetailValues.REGISTRATION]: 'Tax registration',
+  [PartyDetailValues.BANK_ACCOUNT]: 'Bank account',
+  [PartyDetailValues.SOCIAL_PROFILE]: 'Social profile',
+};
 
 interface CreatedParty {
   party: Party;
@@ -119,41 +153,34 @@ export class PartiesDomainService {
     };
   }
 
+  // Creates the party mirroring a legal entity, or brings its name and country in line with the legal entity's
+  async ensureLegalEntityParty(data: EnsureLegalEntityPartyDto): Promise<EnsuredLegalEntityParty> {
+    const existing = await this.repository.findByLegalEntityId(data.legalEntityId);
+    if (!existing) {
+      const party = await this.repository.create({
+        partyType: PartyTypeValues.COMPANY,
+        displayName: data.name,
+        countryCode: data.countryCode,
+        legalEntityId: data.legalEntityId,
+      });
+      this.logger.log(`Created the party of legal entity ${data.legalEntityId}: ${party.id}`);
+      return { partyId: party.id, outcome: LegalEntityPartyOutcomeValues.CREATED };
+    }
+    if (existing.displayName === data.name && existing.countryCode === data.countryCode) {
+      return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UNCHANGED };
+    }
+    await this.repository.update(existing.id, { displayName: data.name, countryCode: data.countryCode });
+    this.logger.log(`Updated the party of legal entity ${data.legalEntityId} to "${data.name}" (${data.countryCode})`);
+    return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UPDATED };
+  }
+
   // Creates a tax registration for a party in a country and, optionally, one of its jurisdictions; a GSTIN must name a
   // state
   async createRegistration(
     partyId: string,
-    data: Omit<CreateCompanyRegistrationDto, 'companyId'>,
+    data: CreatePartyRegistrationDto,
   ): Promise<CreateResponseDto<PartyTaxRegistrationDto>> {
-    await this.requireById(partyId);
-
-    const isPrimary = data.isPrimary ?? false;
-    const isActive = data.isActive ?? true;
-    if (isPrimary && !isActive) {
-      throw new ConflictException({
-        label: 'Invalid State',
-        detail: 'A primary registration must be active — an inactive registration cannot be the primary.',
-      });
-    }
-
-    const registration = {
-      partyId,
-      countryCode: data.countryCode,
-      jurisdictionId: data.jurisdictionId ?? null,
-      registrationNumber: data.registrationNumber,
-      registrationType: data.registrationType,
-    };
-    const jurisdiction = await this.repository.findRegistrationJurisdictionOrThrow(registration);
-    await this.registrationsRepository.assertNoConflicts(registration, jurisdiction);
-
-    const entity = await this.registrationsRepository.create({
-      ...registration,
-      scheme: data.scheme,
-      isPrimary,
-      isActive,
-    });
-
-    this.logger.log(`Created tax registration for party ${partyId}`);
+    const { entity, jurisdiction } = await this.addRegistration(partyId, data);
     return {
       success: true,
       message: 'Tax registration created successfully.',
@@ -161,9 +188,30 @@ export class PartiesDomainService {
     };
   }
 
+  // Creates a registration on a legal entity's party, returned in the organization structure's shape
+  async createLegalEntityRegistration(
+    partyId: string,
+    legalEntityId: string,
+    data: CreatePartyRegistrationDto,
+  ): Promise<CreateResponseDto<LegalEntityTaxRegistrationDto>> {
+    const { entity, jurisdiction } = await this.addRegistration(partyId, data);
+    if (entity.isPrimary) await this.registrationsRepository.clearPrimary(partyId, entity.id);
+    return {
+      success: true,
+      message: `"${entity.registrationNumber}" added.`,
+      data: LegalEntityTaxRegistrationDto.from({
+        ...entity,
+        legalEntityId,
+        jurisdictionName: jurisdiction?.name ?? null,
+        jurisdictionCode: jurisdiction?.code ?? null,
+      }),
+    };
+  }
+
   // Updates a party's editable fields, upserting its primary EMAIL/PHONE communications
   async update(id: string, data: UpdatePartyInput): Promise<SuccessResponseDto> {
     const existing = await this.requireById(id);
+    this.assertNotRenamingLegalEntity(existing, data);
 
     const { email, phone, website, ...rest } = data;
     const payload: Partial<Party> = { ...rest };
@@ -242,11 +290,16 @@ export class PartiesDomainService {
     };
   }
 
+  // Leaves the given registration the party's only primary one
+  async clearOtherPrimaryRegistrations(partyId: string, keepId: string): Promise<void> {
+    await this.registrationsRepository.clearPrimary(partyId, keepId);
+  }
+
   // Returns a company by ID with its primary address and main-line contact; a supplier reference blocks deletion
   async findCompanyById(id: string): Promise<CompanyDto> {
     const details = await this.repository.findByIdWithDetails(id);
     if (!details) throw new NotFoundException('Company not found.');
-    const canDelete = !details.referencedBySupplier;
+    const canDelete = !details.referencedBySupplier && !details.party.legalEntityId;
     return CompanyDto.from(
       details.party,
       { email: details.email, phone: details.phone, website: details.website },
@@ -268,6 +321,15 @@ export class PartiesDomainService {
     );
   }
 
+  // Returns a legal entity party's registration, limited to one legal entity when the caller names it
+  async findLegalEntityRegistrationById(id: string, legalEntityId?: string): Promise<LegalEntityTaxRegistrationDto> {
+    const row = await this.registrationsRepository.findLegalEntityRegistrationById(id);
+    if (!row || (legalEntityId !== undefined && row.legalEntityId !== legalEntityId)) {
+      throw new NotFoundException('Tax registration not found.');
+    }
+    return LegalEntityTaxRegistrationDto.from(row);
+  }
+
   // Returns paginated COMPANY parties with their main lines for the companies data table
   async findCompaniesForTable(state: TableState): Promise<{ result: CompanyDto[]; count: number }> {
     const fieldMap = PartiesDomainService.FIELD_MAP;
@@ -283,7 +345,12 @@ export class PartiesDomainService {
       limit,
       offset,
     });
-    return { result: result.map((row) => CompanyDto.from(row, { email: row.email, phone: row.phone })), count };
+    return {
+      result: result.map((row) =>
+        CompanyDto.from(row, { email: row.email, phone: row.phone }, null, row.legalEntityId === null),
+      ),
+      count,
+    };
   }
 
   // Returns paginated PERSON parties with their main lines for the people data table
@@ -326,6 +393,30 @@ export class PartiesDomainService {
     return { result: result.map((row) => PartyTaxRegistrationDto.from(row, row.jurisdictionName)), count };
   }
 
+  // Returns a page of one legal entity's registrations, for the organization structure
+  async findLegalEntityRegistrationsForTable(
+    legalEntityId: string,
+    page: TablePageRequest,
+  ): Promise<{ result: LegalEntityTaxRegistrationDto[]; count: number }> {
+    const fieldMap = PartiesDomainService.REGISTRATION_FIELD_MAP;
+    const orderBy = FilterProcessor.buildOrderBy(page.sort, fieldMap);
+    const { limit = 20, offset = 0 } = page.pagination;
+    const { result, count } = await this.registrationsRepository.findLegalEntityRegistrations({
+      where: and(
+        eq(parties.legalEntityId, legalEntityId),
+        FilterProcessor.buildWhere(page.filters, fieldMap),
+        FilterProcessor.buildSearch(page.search, PartiesDomainService.REGISTRATION_SEARCH_FIELD_MAP),
+      ),
+      orderBy:
+        orderBy.length > 0
+          ? orderBy
+          : [asc(partyTaxRegistrations.countryCode), asc(partyTaxRegistrations.registrationNumber)],
+      limit,
+      offset,
+    });
+    return { result: result.map(LegalEntityTaxRegistrationDto.from), count };
+  }
+
   // Counts a company's addresses, communications, people, registrations and other tab rows, one per detail-page tab
   async findCompanyCounts(id: string): Promise<CompanyCountsDto> {
     return CompanyCountsDto.from(await this.repository.findCompanyCountsOrThrow(id));
@@ -334,6 +425,32 @@ export class PartiesDomainService {
   // Counts a person's addresses, communications, companies, wishlist and other tab rows, one per detail-page tab
   async findPersonCounts(id: string): Promise<PersonCountsDto> {
     return PersonCountsDto.from(await this.repository.findPersonCountsOrThrow(id));
+  }
+
+  // Returns the id of the party mirroring a legal entity, which every legal entity gets when it is created
+  async requireLegalEntityPartyId(legalEntityId: string): Promise<string> {
+    if (!legalEntityId) throw new BadRequestException('A legal entity workspace is required.');
+    const party = await this.repository.findByLegalEntityId(legalEntityId);
+    if (!party) throw new NotFoundException("This legal entity's business details aren't set up yet.");
+    return party.id;
+  }
+
+  // Refuses a detail row of another party, as a 404 so it reads the same as a missing one
+  async assertOwnsDetail(partyId: string, detail: PartyDetail, detailId: string): Promise<void> {
+    if (!(await this.repository.ownsDetail(partyId, detail, detailId))) {
+      throw new NotFoundException(`${DETAIL_NAMES[detail]} not found.`);
+    }
+  }
+
+  // Lists the registrations of one legal entity's party, or of every legal entity's party in the organization
+  async listLegalEntityRegistrations(legalEntityId?: string): Promise<LegalEntityTaxRegistrationDto[]> {
+    const { result } = await this.registrationsRepository.findLegalEntityRegistrations({
+      where: legalEntityId ? eq(parties.legalEntityId, legalEntityId) : isNotNull(parties.legalEntityId),
+      orderBy: [asc(partyTaxRegistrations.countryCode), asc(partyTaxRegistrations.registrationNumber)],
+      limit: 500,
+      offset: 0,
+    });
+    return result.map(LegalEntityTaxRegistrationDto.from);
   }
 
   // Returns paginated party options of the given type for select dropdowns
@@ -371,6 +488,12 @@ export class PartiesDomainService {
   // Deletes a party by ID.
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.requireById(id);
+    if (existing.legalEntityId) {
+      throw new ConflictException({
+        label: 'Your Legal Entity',
+        detail: `"${existing.displayName}" is one of your legal entities, so it stays as long as the legal entity does.`,
+      });
+    }
     if (await this.repository.isReferencedBySupplier(id)) {
       throw new ConflictException({
         label: 'In Use',
@@ -395,6 +518,21 @@ export class PartiesDomainService {
     await this.registrationsRepository.delete(id);
     this.logger.log(`Deleted tax registration: ${id}`);
     return { success: true, message: 'Tax registration deleted successfully.' };
+  }
+
+  // Removes the party of a legal entity being removed; refused while a supplier record stands on it
+  async deleteLegalEntityParty(legalEntityId: string): Promise<SuccessResponseDto> {
+    const party = await this.repository.findByLegalEntityId(legalEntityId);
+    if (!party) return { success: true, message: 'The legal entity has no business details to remove.' };
+    if (await this.repository.isReferencedBySupplier(party.id)) {
+      throw new ConflictException({
+        label: 'Legal Entity Is A Supplier',
+        detail: `"${party.displayName}" is set up as a supplier. Remove that supplier record before removing the legal entity.`,
+      });
+    }
+    await this.repository.delete(party.id);
+    this.logger.log(`Deleted the party of legal entity ${legalEntityId}: ${party.id}`);
+    return { success: true, message: `The business details of "${party.displayName}" were removed.` };
   }
 
   // Creates a party plus its primary EMAIL/PHONE communications when supplied
@@ -428,6 +566,56 @@ export class PartiesDomainService {
 
     this.logger.log(`Created party: ${party.displayName} (${party.partyType})`);
     return { party, email, phone, website };
+  }
+
+  // Checks and stores a party's registration, returning it with the jurisdiction it names
+  private async addRegistration(
+    partyId: string,
+    data: CreatePartyRegistrationDto,
+  ): Promise<{ entity: PartyTaxRegistration; jurisdiction: TaxJurisdiction | null }> {
+    await this.requireById(partyId);
+
+    const isPrimary = data.isPrimary ?? false;
+    const isActive = data.isActive ?? true;
+    if (isPrimary && !isActive) {
+      throw new ConflictException({
+        label: 'Invalid State',
+        detail: 'A primary registration must be active — an inactive registration cannot be the primary.',
+      });
+    }
+
+    const registration = {
+      partyId,
+      countryCode: data.countryCode,
+      jurisdictionId: data.jurisdictionId ?? null,
+      registrationNumber: data.registrationNumber,
+      registrationType: data.registrationType,
+    };
+    const jurisdiction = await this.repository.findRegistrationJurisdictionOrThrow(registration);
+    await this.registrationsRepository.assertNoConflicts(registration, jurisdiction);
+
+    const entity = await this.registrationsRepository.create({
+      ...registration,
+      scheme: data.scheme,
+      isPrimary,
+      isActive,
+    });
+
+    this.logger.log(`Created tax registration for party ${partyId}`);
+    return { entity, jurisdiction };
+  }
+
+  // A legal entity's party mirrors the legal entity's name and country, which change only in the organization structure
+  private assertNotRenamingLegalEntity(existing: Party, data: UpdatePartyInput): void {
+    if (!existing.legalEntityId) return;
+    const renamed = data.displayName !== undefined && data.displayName !== existing.displayName;
+    const moved = data.countryCode !== undefined && data.countryCode !== existing.countryCode;
+    if (!renamed && !moved) return;
+    throw new BadRequestException({
+      label: 'Set By The Legal Entity',
+      detail: `The name and country of "${existing.displayName}" come from its legal entity. Change them in the organization structure.`,
+      errors: [{ field: renamed ? 'displayName' : 'countryCode', message: 'Set by the legal entity' }],
+    });
   }
 
   // Loads a party by ID, throwing if not found

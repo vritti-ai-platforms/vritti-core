@@ -8,8 +8,8 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { type PayoutAccount, paymentGatewayConfigs, payoutAccounts } from '@/db/schema';
 import { PayoutAccountDto } from '../dto/entity/payout-account.dto';
 import type { CreatePayoutAccountDto } from '../dto/request/create-payout-account.dto';
+import type { PayoutBank } from '../dto/request/payout-bank';
 import type { UpdatePayoutAccountDto } from '../dto/request/update-payout-account.dto';
-import type { PayoutAccountsPageResponseDto } from '../dto/response/payout-accounts-page-response.dto';
 import { type PayoutAccountDetail, PayoutAccountDomainRepository } from '../repositories/payout-account.repository';
 
 @Injectable()
@@ -28,13 +28,20 @@ export class PayoutAccountDomainService {
   constructor(private readonly payoutAccountRepository: PayoutAccountDomainRepository) {}
 
   // Lists every payout account of a legal entity for the payout channel picker
-  async listForLegalEntity(legalEntityId: string): Promise<PayoutAccountDto[]> {
-    const rows = await this.payoutAccountRepository.findByLegalEntity(legalEntityId);
-    return rows.map((row) => PayoutAccountDto.from(row));
+  findByLegalEntity(legalEntityId: string): Promise<PayoutAccountDetail[]> {
+    return this.payoutAccountRepository.findByLegalEntity(legalEntityId);
+  }
+
+  // Lists the payout accounts paying into a bank account
+  findByBankAccount(bankAccountId: string): Promise<PayoutAccount[]> {
+    return this.payoutAccountRepository.findByBankAccount(bankAccountId);
   }
 
   // Returns a page of a bank account's payout accounts for the data table
-  async findForTable(bankAccountId: string, page: TablePageRequest): Promise<PayoutAccountsPageResponseDto> {
+  async findForTable(
+    bankAccountId: string,
+    page: TablePageRequest,
+  ): Promise<{ result: PayoutAccountDetail[]; count: number }> {
     const { filters, search, sort, pagination } = page;
     const fieldMap = PayoutAccountDomainService.FIELD_MAP;
     const { result, count } = await this.payoutAccountRepository.findForTable({
@@ -49,7 +56,7 @@ export class PayoutAccountDomainService {
     });
 
     this.logger.log(`Fetched payout accounts table for bank account ${bankAccountId} (${count} results)`);
-    return { result: result.map((row) => PayoutAccountDto.from(row)), count };
+    return { result, count };
   }
 
   // Loads the one row a write guards on; RLS hides other organizations' rows, so a miss is a 404
@@ -59,12 +66,14 @@ export class PayoutAccountDomainService {
     return row;
   }
 
-  // Stores a checked payout account of the bank account's legal entity, with its config's gateway code
+  // Stores a checked payout account of the bank account's legal entity, with its config's gateway code; holdBankAccount
+  // runs inside the insert's transaction, so a refused hold leaves nothing behind
   async create(
     orgId: string,
-    target: { legalEntityId: string; gatewayCode: string },
+    target: { legalEntityId: string; gatewayCode: string; bank: PayoutBank },
     dto: CreatePayoutAccountDto,
     isMainAccount: boolean,
+    holdBankAccount: (payoutAccountId: string) => Promise<unknown>,
   ): Promise<CreateResponseDto<PayoutAccountDto>> {
     const candidate = {
       bankAccountId: dto.bankAccountId,
@@ -73,16 +82,24 @@ export class PayoutAccountDomainService {
       gatewayAccountId: dto.gatewayAccountId,
     };
     await this.assertNoConflicts(candidate);
-    const created = await this.payoutAccountRepository.create({
-      organizationId: orgId,
-      legalEntityId: target.legalEntityId,
-      ...candidate,
-      isMainAccount,
+    const created = await this.payoutAccountRepository.transaction(async () => {
+      const inserted = await this.payoutAccountRepository.create({
+        organizationId: orgId,
+        legalEntityId: target.legalEntityId,
+        ...candidate,
+        isMainAccount,
+      });
+      await holdBankAccount(inserted.id);
+      return inserted;
     });
     const row = await this.requireById(created.id);
 
     this.logger.log(`Created payout account ${row.id} on bank account ${row.bankAccountId}`);
-    return { success: true, message: 'Payout account added successfully.', data: PayoutAccountDto.from(row) };
+    return {
+      success: true,
+      message: 'Payout account added successfully.',
+      data: PayoutAccountDto.from(row, target.bank),
+    };
   }
 
   // Changes the guarded row's gateway account id, with the main-account flag the caller worked out again
@@ -103,8 +120,9 @@ export class PayoutAccountDomainService {
     return { success: true, message: 'Payout account updated successfully.' };
   }
 
-  // Removes the guarded row, refused while any payout channel has it switched on
-  async delete(existing: PayoutAccountDetail): Promise<SuccessResponseDto> {
+  // Removes the guarded row, refused while any payout channel has it switched on; releaseHold runs inside the delete's
+  // transaction, so the row stays when the hold can't be released
+  async delete(existing: PayoutAccountDetail, releaseHold: () => Promise<unknown>): Promise<SuccessResponseDto> {
     if (existing.payoutChannelCount > 0) {
       const count = existing.payoutChannelCount;
       throw new ConflictException({
@@ -112,7 +130,10 @@ export class PayoutAccountDomainService {
         detail: `This payout account is switched on in ${pluralize('payout', count, true)}. Switch it off in the Payouts tab first.`,
       });
     }
-    await this.payoutAccountRepository.delete(existing.id);
+    await this.payoutAccountRepository.transaction(async () => {
+      await this.payoutAccountRepository.delete(existing.id);
+      await releaseHold();
+    });
 
     this.logger.log(`Deleted payout account ${existing.id}`);
     return { success: true, message: 'Payout account removed successfully.' };
@@ -135,11 +156,11 @@ export class PayoutAccountDomainService {
       });
     }
     if (gatewayAccountHolder) {
-      const bank = `${gatewayAccountHolder.bankName} ••${gatewayAccountHolder.accountNumberLast4}`;
+      const { legalEntityName } = gatewayAccountHolder;
       throw new ConflictException({
         label: 'Gateway Account In Use',
-        detail: `This account id is added on another bank account: ${bank} of ${gatewayAccountHolder.legalEntityName}.`,
-        errors: [{ field: 'gatewayAccountId', message: `Added on ${bank} (${gatewayAccountHolder.legalEntityName})` }],
+        detail: `This account id is added on another bank account of ${legalEntityName}.`,
+        errors: [{ field: 'gatewayAccountId', message: `Added on another bank account (${legalEntityName})` }],
       });
     }
   }

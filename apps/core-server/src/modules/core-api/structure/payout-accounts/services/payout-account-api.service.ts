@@ -1,17 +1,20 @@
-import { BankAccountDomainRepository } from '@domain/bank-account/repositories/bank-account.repository';
+import { BankAccountHolderTypeValues } from '@commerce/legal-entity-parties/dto/request/bank-account-hold';
 import type { PaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/entity/payment-gateway-config.dto';
 import { looksUpPayoutAccount } from '@domain/payment-gateway-config/gateway-credential-fields';
 import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-config/services/payment-gateway-config.service';
-import type { PayoutAccountDto } from '@domain/payout-account/dto/entity/payout-account.dto';
+import { PayoutAccountDto } from '@domain/payout-account/dto/entity/payout-account.dto';
 import type { CreatePayoutAccountDto } from '@domain/payout-account/dto/request/create-payout-account.dto';
+import type { PayoutBank } from '@domain/payout-account/dto/request/payout-bank';
 import type { UpdatePayoutAccountDto } from '@domain/payout-account/dto/request/update-payout-account.dto';
 import type { PayoutAccountsPageResponseDto } from '@domain/payout-account/dto/response/payout-accounts-page-response.dto';
+import type { PayoutAccountDetail } from '@domain/payout-account/repositories/payout-account.repository';
 import { PayoutAccountDomainService } from '@domain/payout-account/services/payout-account.service';
 import { Injectable } from '@nestjs/common';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PaymentGatewayConfigKindValues } from '@/db/schema';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { PaymentGatewaysGatewayService } from '@/modules/payments-gateway/gateways/services/payment-gateways-gateway.service';
 
 @Injectable()
@@ -20,23 +23,13 @@ export class PayoutAccountService {
     private readonly payoutAccountService: PayoutAccountDomainService,
     private readonly gatewayConfigService: PaymentGatewayConfigDomainService,
     private readonly paymentGatewaysGatewayService: PaymentGatewaysGatewayService,
-    private readonly bankAccountRepository: BankAccountDomainRepository,
+    private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
   ) {}
-
-  // Lists every payout account of a legal entity for the payout channel picker
-  async list(legalEntityId: string): Promise<PayoutAccountDto[]> {
-    return this.payoutAccountService.listForLegalEntity(legalEntityId);
-  }
-
-  // Resolves a table page from the page request cloud sends
-  async findForTablePage(bankAccountId: string, page: TablePageRequest): Promise<PayoutAccountsPageResponseDto> {
-    return this.payoutAccountService.findForTable(bankAccountId, page);
-  }
 
   // Adds a payout account to a bank account after checking the bank and gateway and classifying the account. A gateway
   // that cannot look an account up (Easebuzz) stores it as entered; a wrong one fails when a payment is split to it
   async create(orgId: string, dto: CreatePayoutAccountDto): Promise<CreateResponseDto<PayoutAccountDto>> {
-    const bankAccount = await this.requireBankAccount(dto.bankAccountId);
+    const bankAccount = await this.legalEntityPartiesService.findBankAccountForPayout(dto.bankAccountId);
     const config = await this.requireGatewayConfig(dto.paymentGatewayConfigId);
     const isMainAccount = await this.classifyAccount(config, dto.gatewayAccountId);
     if (!isMainAccount && looksUpPayoutAccount(config.gatewayCode)) {
@@ -44,9 +37,17 @@ export class PayoutAccountService {
     }
     return this.payoutAccountService.create(
       orgId,
-      { legalEntityId: bankAccount.legalEntityId, gatewayCode: config.gatewayCode },
+      { legalEntityId: bankAccount.legalEntityId, gatewayCode: config.gatewayCode, bank: bankAccount },
       dto,
       isMainAccount,
+      (payoutAccountId) =>
+        this.legalEntityPartiesService.placeHold({
+          holderType: BankAccountHolderTypeValues.PAYOUT_ACCOUNT,
+          holderId: payoutAccountId,
+          bankAccountId: bankAccount.id,
+          legalEntityId: bankAccount.legalEntityId,
+          gatewayCode: config.gatewayCode,
+        }),
     );
   }
 
@@ -64,10 +65,44 @@ export class PayoutAccountService {
     return this.payoutAccountService.update(existing, dto, isMainAccount);
   }
 
-  // Removes a payout account; the guard read carries how many payout channels still use it
+  // Lists every payout account of a legal entity for the payout channel picker
+  async list(legalEntityId: string): Promise<PayoutAccountDto[]> {
+    return this.withBanks(await this.payoutAccountService.findByLegalEntity(legalEntityId));
+  }
+
+  // Resolves a table page from the page request cloud sends
+  async findForTablePage(bankAccountId: string, page: TablePageRequest): Promise<PayoutAccountsPageResponseDto> {
+    const { result, count } = await this.payoutAccountService.findForTable(bankAccountId, page);
+    return { result: await this.withBanks(result), count };
+  }
+
+  // Removes a payout account and releases its hold on the bank account; the guard read carries how many payout
+  // channels still use it
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.payoutAccountService.requireById(id);
-    return this.payoutAccountService.delete(existing);
+    return this.payoutAccountService.delete(existing, () =>
+      this.legalEntityPartiesService.releaseHold(BankAccountHolderTypeValues.PAYOUT_ACCOUNT, existing.id),
+    );
+  }
+
+  // Shapes payout accounts with their bank accounts, which commerce holds
+  private async withBanks(rows: PayoutAccountDetail[]): Promise<PayoutAccountDto[]> {
+    const banks = await this.findBanks(rows.map((row) => row.bankAccountId));
+    return rows.map((row) => PayoutAccountDto.from(row, this.bankOf(banks, row.bankAccountId)));
+  }
+
+  // Loads the bank accounts with the given ids from commerce, by id
+  private async findBanks(ids: string[]): Promise<Map<string, PayoutBank>> {
+    if (ids.length === 0) return new Map();
+    const accounts = await this.legalEntityPartiesService.findBankAccountsByIds([...new Set(ids)]);
+    return new Map(accounts.map((account) => [account.id, account]));
+  }
+
+  // A payout's bank account always lives in commerce once the bank accounts are moved there
+  private bankOf(banks: Map<string, PayoutBank>, bankAccountId: string): PayoutBank {
+    const bank = banks.get(bankAccountId);
+    if (!bank) throw new NotFoundException(`Bank account ${bankAccountId} is not in commerce yet.`);
+    return bank;
   }
 
   // Decides whether the share stays in the gateway's main account or is transferred to a linked one
@@ -119,13 +154,6 @@ export class PayoutAccountService {
         errors: [{ field: 'gatewayAccountId', message: `Needs action at ${gateway}` }],
       });
     }
-  }
-
-  // Loads the bank account; RLS hides another organization's, so it reads the same as a missing one
-  private async requireBankAccount(bankAccountId: string) {
-    const bankAccount = await this.bankAccountRepository.findById(bankAccountId);
-    if (!bankAccount) throw new NotFoundException('Bank account not found.');
-    return bankAccount;
   }
 
   // Loads the gateway as a field error, since an unknown one is a bad reference rather than a missing page

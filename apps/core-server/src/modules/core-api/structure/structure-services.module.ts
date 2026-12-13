@@ -27,6 +27,7 @@ import { PurchasingOrganizationService } from './purchasing-organizations/servic
 import { StructureService } from './root/services/structure-api.service';
 import { SiteGroupService } from './site-groups/services/site-group-api.service';
 import { SiteService } from './sites/services/site-api.service';
+import { TaxRegistrationService } from './tax-registrations/services/tax-registration-api.service';
 
 const services = [
   StructureService,
@@ -34,6 +35,7 @@ const services = [
   SiteService,
   SiteGroupService,
   PurchasingOrganizationService,
+  TaxRegistrationService,
   BankAccountService,
   PaymentGatewayConfigService,
   PayoutAccountService,
