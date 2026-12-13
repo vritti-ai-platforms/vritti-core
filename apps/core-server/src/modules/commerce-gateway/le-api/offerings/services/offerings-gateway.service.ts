@@ -1,5 +1,6 @@
 import type { AddBomLineDto, UpdateBomLineDto } from '@commerce/offerings/dto/request/bom-line.dto';
 import type { BulkClearVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-clear-variants-tax-class.dto';
+import type { BulkDeleteVariantsDto } from '@commerce/offerings/dto/request/bulk-delete-variants.dto';
 import type { BulkSetOfferingStatusDto } from '@commerce/offerings/dto/request/bulk-set-offering-status.dto';
 import type { BulkSetVariantsAttributeDto } from '@commerce/offerings/dto/request/bulk-set-variants-attribute.dto';
 import type { BulkSetVariantsStatusDto } from '@commerce/offerings/dto/request/bulk-set-variants-status.dto';
@@ -516,6 +517,12 @@ export class LeOfferingsGatewayService {
   async deleteVariant(variantId: string): Promise<SuccessResponseDto> {
     this.logger.log(`offerings.variants.delete — id: ${variantId}`);
     return this.nats.send('commerce', 'le.offerings.variants.delete', { id: variantId });
+  }
+
+  // Deletes many variants of one offering, refused whole while any selected one cannot go
+  async bulkDeleteVariants(offeringId: string, dto: BulkDeleteVariantsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`offerings.variants.bulkDelete — offeringId: ${offeringId}, count: ${dto.ids.length}`);
+    return this.nats.send('commerce', 'le.offerings.variants.bulkDelete', { offeringId, ...dto });
   }
 
   // Walks pages until a short one arrives, since one NATS reply is capped at 1 MB

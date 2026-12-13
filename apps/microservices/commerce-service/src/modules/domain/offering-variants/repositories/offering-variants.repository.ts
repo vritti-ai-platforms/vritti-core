@@ -82,6 +82,12 @@ export interface VariantOptionRow {
 
 export type VariantWithBomCount = OfferingVariant & { bomLineCount: number };
 
+export interface VariantDeleteCheck {
+  id: string;
+  code: string;
+  openCheckouts: number;
+}
+
 export type OfferingVariantCounts = {
   bomLineCount: number;
 };
@@ -567,6 +573,24 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       .where(and(eq(offeringVariants.offeringId, offeringId), inArray(offeringVariants.id, ids)));
   }
 
+  // The given variants of one offering, each with how many checkouts still to become orders hold it — ids from another
+  // offering simply do not come back
+  async findManyForDelete(offeringId: string, ids: string[]): Promise<VariantDeleteCheck[]> {
+    const openCheckouts = this.db
+      .select({ count: countDistinct(checkoutLines.checkoutId) })
+      .from(checkoutLines)
+      .innerJoin(checkouts, eq(checkouts.id, checkoutLines.checkoutId))
+      .where(this.openCheckoutLineOf(offeringVariants.id));
+    return this.db
+      .select({
+        id: offeringVariants.id,
+        code: offeringVariants.code,
+        openCheckouts: sql<number>`(${openCheckouts})`.mapWith(Number),
+      })
+      .from(offeringVariants)
+      .where(and(eq(offeringVariants.offeringId, offeringId), inArray(offeringVariants.id, ids)));
+  }
+
   // Reads only the columns the export file carries, skipping everything selection() derives
   async findForExport(offeringId: string, page: { limit: number; offset: number }): Promise<ExportVariantRow[]> {
     return this.db
@@ -657,8 +681,14 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     return row?.n ?? 0;
   }
 
-  async deleteVariantValues(variantId: string): Promise<void> {
-    await this.db.delete(offeringVariantValues).where(eq(offeringVariantValues.variantId, variantId));
+  // Clears the combination values of the given variants, which carry no cascade of their own
+  async deleteVariantValues(variantIds: string[]): Promise<void> {
+    await this.db.delete(offeringVariantValues).where(inArray(offeringVariantValues.variantId, variantIds));
+  }
+
+  // Deletes the given variants at once; the caller has already checked each one may go
+  async bulkDelete(ids: string[]): Promise<void> {
+    await this.db.delete(offeringVariants).where(inArray(offeringVariants.id, ids));
   }
 
   async insertVariantAttributeValues(

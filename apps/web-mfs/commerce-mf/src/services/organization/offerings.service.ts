@@ -256,6 +256,17 @@ export function deleteVariant(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/variants/${id}`).then((r) => r.data);
 }
 
+// Deletes many variants of one offering in one call, refused whole while any of them cannot go
+export function bulkDeleteVariants({
+  offeringId,
+  ids,
+}: {
+  offeringId: string;
+  ids: string[];
+}): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${offeringId}/variants`, { data: { ids } }).then((r) => r.data);
+}
+
 // Creates the inventory item this variant resolves to and links it as the variant's component.
 export function createInventoryItem({
   variantId,

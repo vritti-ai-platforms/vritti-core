@@ -4,6 +4,7 @@ import type {
   UseAddOfferingVariantBomLine,
   UseAddOfferingVariantSuggestedComponent,
   UseBulkClearOfferingVariantsTaxClass,
+  UseBulkDeleteOfferingVariants,
   UseBulkSetOfferingVariantsAttribute,
   UseBulkSetOfferingVariantsTaxClass,
   UseClearOfferingVariantFulfilment,
@@ -109,6 +110,7 @@ export interface OfferingsBinding {
   useBulkClearOfferingVariantsTaxClass: UseBulkClearOfferingVariantsTaxClass;
   useBulkSetOfferingVariantsTaxClass: UseBulkSetOfferingVariantsTaxClass;
   useDeleteOfferingVariant: UseDeleteOfferingVariant;
+  useBulkDeleteOfferingVariants: UseBulkDeleteOfferingVariants;
   useSetOfferingVariantTaxClass: UseSetOfferingVariantTaxClass;
   useClearOfferingVariantTaxClass: UseClearOfferingVariantTaxClass;
   useSetOfferingVariantFulfilment: UseSetOfferingVariantFulfilment;

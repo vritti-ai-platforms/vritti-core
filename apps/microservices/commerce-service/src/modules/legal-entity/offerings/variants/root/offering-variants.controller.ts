@@ -6,6 +6,7 @@ import type {
 import type { OfferingVariantCountsDto } from '@domain/offering-variants/dto/entity/offering-variant-counts.dto';
 import type { VariantCombinationsDto } from '@domain/offering-variants/dto/entity/variant-combination.dto';
 import type { BulkClearVariantsTaxClassDto } from '@domain/offering-variants/dto/request/bulk-clear-variants-tax-class.dto';
+import { BulkDeleteVariantsDto } from '@domain/offering-variants/dto/request/bulk-delete-variants.dto';
 import { BulkSetVariantsAttributeDto } from '@domain/offering-variants/dto/request/bulk-set-variants-attribute.dto';
 import { BulkSetVariantsStatusDto } from '@domain/offering-variants/dto/request/bulk-set-variants-status.dto';
 import type { BulkSetVariantsTaxClassDto } from '@domain/offering-variants/dto/request/bulk-set-variants-tax-class.dto';
@@ -205,5 +206,12 @@ export class LeOfferingVariantsController {
   delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
     this.logger.log(`offerings.variants.delete — id: ${data.id}`);
     return this.service.delete(data.id);
+  }
+
+  // Deletes many variants at once; refused whole, naming each, while any selected one cannot go
+  @MessagePattern({ cmd: 'le.offerings.variants.bulkDelete' })
+  bulkDelete(@Payload() dto: BulkDeleteVariantsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`offerings.variants.bulkDelete — offeringId: ${dto.offeringId}, count: ${dto.ids.length}`);
+    return this.service.bulkDelete(dto);
   }
 }

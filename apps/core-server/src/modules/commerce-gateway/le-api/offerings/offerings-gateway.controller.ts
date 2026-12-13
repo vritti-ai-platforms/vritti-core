@@ -2,6 +2,7 @@ import {
   ApiAddBomLine,
   ApiAddSuggestedComponent,
   ApiBulkClearVariantsTaxClass,
+  ApiBulkDeleteVariants,
   ApiBulkSetOfferingStatus,
   ApiBulkSetVariantsAttribute,
   ApiBulkSetVariantsStatus,
@@ -54,6 +55,7 @@ import {
 } from '@commerce/offerings/docs/offerings-gateway.docs';
 import { AddBomLineDto, UpdateBomLineDto } from '@commerce/offerings/dto/request/bom-line.dto';
 import { BulkClearVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-clear-variants-tax-class.dto';
+import { BulkDeleteVariantsDto } from '@commerce/offerings/dto/request/bulk-delete-variants.dto';
 import { BulkSetOfferingStatusDto } from '@commerce/offerings/dto/request/bulk-set-offering-status.dto';
 import { BulkSetVariantsAttributeDto } from '@commerce/offerings/dto/request/bulk-set-variants-attribute.dto';
 import { BulkSetVariantsStatusDto } from '@commerce/offerings/dto/request/bulk-set-variants-status.dto';
@@ -664,6 +666,15 @@ export class LeOfferingsGatewayController {
   deleteVariant(@Param('variantId') variantId: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/le/offerings/variants/${variantId}`);
     return this.service.deleteVariant(variantId);
+  }
+
+  // Deletes many variants of one offering — one call, so a refusal leaves every variant in place
+  @Delete(':id/variants')
+  @RequirePermission(LE_OFFERINGS.variants.delete)
+  @ApiBulkDeleteVariants()
+  bulkDeleteVariants(@Param('id') id: string, @Body() dto: BulkDeleteVariantsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/le/offerings/${id}/variants — ${dto.ids.length} selected`);
+    return this.service.bulkDeleteVariants(id, dto);
   }
 
   // Builds the workbook and streams it — shared by both export routes

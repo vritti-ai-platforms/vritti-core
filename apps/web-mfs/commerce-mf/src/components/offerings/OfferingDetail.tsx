@@ -141,6 +141,7 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
                 useOfferingAttributes={binding.useOfferingAttributes}
                 useCreateOfferingVariant={binding.useCreateOfferingVariant}
                 useDelete={binding.useDeleteOfferingVariant}
+                useBulkDelete={binding.useBulkDeleteOfferingVariants}
                 useUpdate={binding.useUpdateOfferingVariant}
                 useMarkActive={binding.useMarkOfferingVariantsActive}
                 useMarkInactive={binding.useMarkOfferingVariantsInactive}

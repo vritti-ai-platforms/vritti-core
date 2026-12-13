@@ -1,7 +1,8 @@
 import { CreatedVariantInventoryItemResponseDto } from '@commerce/offerings/dto/response/created-variant-inventory-item-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { BulkDeleteVariantsDto } from '../dto/request/bulk-delete-variants.dto';
 import { OfferingAttributeResponseDto } from '../dto/response/offering-attribute-response.dto';
 import {
   ChannelVariantPagesTableResponseDto,
@@ -435,6 +436,25 @@ export function ApiDeleteOfferingVariant() {
     ApiParam({ name: 'variantId', description: 'Variant identifier' }),
     ApiResponse({ status: 200, description: 'Variant deleted.' }),
     ApiResponse(NOT_OWNED),
+  );
+}
+
+export function ApiBulkDeleteVariants() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Delete many variants',
+      description:
+        'Deletes the selected variants of one offering. Refused whole, naming each variant, while one is no longer in the offering or a checkout still to become an order holds it. Order lines keep their own copy, so a variant that was ordered can still go.',
+    }),
+    ApiParam(ID),
+    ApiBody({ type: BulkDeleteVariantsDto }),
+    ApiResponse({ status: 200, description: 'Variants deleted.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 409,
+      description: 'A selected variant is no longer in the offering or is held by a checkout.',
+    }),
+    ApiResponse(NOT_OWNED),
+    ApiResponse(NOT_FOUND),
   );
 }
 
