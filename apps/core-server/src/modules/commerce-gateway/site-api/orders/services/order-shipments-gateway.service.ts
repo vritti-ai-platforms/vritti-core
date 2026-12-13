@@ -25,12 +25,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
+import { degrees, PDFDocument } from 'pdf-lib';
 import { LogisticsPricingBasisValues } from '@/db/schema';
 import { SiteCourierAccountsService } from '@/modules/logistics-gateway/couriers/services/site-courier-accounts.service';
 import { pincodeOf } from '@/modules/logistics-gateway/pincode';
 
 const LABEL_FETCH_TIMEOUT_MS = 15_000;
 const LABEL_MAX_BYTES = 10 * 1024 * 1024;
+// 3.94 × 5.91 in, the thermal label every package label prints on, in PDF points
+const LABEL_PAGE_SIZE: [number, number] = [3.94 * 72, 5.91 * 72];
 
 type LogisticsShipmentEvent = Omit<ShipmentEventResponseDto, 'packageSequence'> & { packageSequence?: number | null };
 
@@ -351,7 +354,38 @@ export class OrderShipmentsGatewayService {
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length === 0 || buffer.length > LABEL_MAX_BYTES) throw unavailable;
-    return { buffer, filename: `label-${label.awbNumber}.pdf` };
+    return { buffer: await this.fitToLabelPage(buffer, shipmentId), filename: `label-${label.awbNumber}.pdf` };
+  }
+
+  // Redraws each page of a courier's label on a 3.94 × 5.91 in page, turned upright and scaled to fit; a file that is not
+  // a readable PDF is passed on as the courier sent it
+  private async fitToLabelPage(buffer: Buffer, shipmentId: string): Promise<Buffer> {
+    try {
+      const source = await PDFDocument.load(buffer);
+      const fitted = await PDFDocument.create();
+      const [pageWidth, pageHeight] = LABEL_PAGE_SIZE;
+      for (const page of await fitted.embedPages(source.getPages())) {
+        const landscape = page.width > page.height;
+        const width = landscape ? page.height : page.width;
+        const height = landscape ? page.width : page.height;
+        const scale = Math.min(pageWidth / width, pageHeight / height);
+        const x = (pageWidth - width * scale) / 2;
+        const y = (pageHeight - height * scale) / 2;
+        fitted.addPage(LABEL_PAGE_SIZE).drawPage(page, {
+          x: landscape ? x + width * scale : x,
+          y,
+          xScale: scale,
+          yScale: scale,
+          rotate: degrees(landscape ? 90 : 0),
+        });
+      }
+      return Buffer.from(await fitted.save());
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Label file of shipment ${shipmentId} could not be resized: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return buffer;
+    }
   }
 
   // Keeps the order's status in step with its booking: ready for pickup once a courier is booked, back to shipment

@@ -643,9 +643,14 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     ];
   }
 
-  // Reads the PDF link of one waybill's packing slip; null when Delhivery's answer carries none
+  // Reads the PDF link of one waybill's packing slip, laid out for a 4R thermal label; null when Delhivery's answer
+  // carries none
   private async fetchLabelUrl(auth: DelhiveryAuth, awbNumber: string): Promise<string | null> {
-    const answer = await this.http.get<unknown>(auth, '/api/p/packing_slip', { wbns: awbNumber, pdf: 'true' });
+    const answer = await this.http.get<unknown>(auth, '/api/p/packing_slip', {
+      wbns: awbNumber,
+      pdf: 'true',
+      pdf_size: '4R',
+    });
     const packages = isRecord(answer) && Array.isArray(answer.packages) ? answer.packages : [];
     for (const entry of packages) {
       const link = isRecord(entry) ? readText(entry, 'pdf_download_link') : null;
