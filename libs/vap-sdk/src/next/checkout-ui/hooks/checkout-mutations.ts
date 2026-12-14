@@ -10,7 +10,6 @@ import {
   changeCheckoutContactAction,
   confirmPaymentAction,
   payCheckoutAction,
-  placeCodOrderAction,
 } from '../../payments-actions.js';
 import type { CheckoutPaths } from '../types.js';
 
@@ -96,20 +95,6 @@ export function usePayCheckout(
         );
       }
     },
-  });
-}
-
-// Places the checkout as a cash on delivery order, then opens the result page on it
-export function usePlaceCodOrder(checkoutId: string, paths: CheckoutPaths) {
-  const router = useRouter();
-  return useMutation({
-    mutationFn: async () => {
-      const result = await placeCodOrderAction({ checkoutId, checkoutPath: paths.checkout });
-      if (!result.checkout) throw new Error(result.error ?? 'The order could not be placed. Try again.');
-      return result.checkout;
-    },
-    // Stays successful ("Placing…") until the result page replaces this one
-    onSuccess: () => router.push(`${paths.result}?checkout=${encodeURIComponent(checkoutId)}`),
   });
 }
 

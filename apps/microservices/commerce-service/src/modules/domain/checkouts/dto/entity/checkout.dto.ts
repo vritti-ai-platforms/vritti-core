@@ -1,13 +1,6 @@
 import type { CheckoutCustomerDto } from '@domain/orders/dto/entity/order-checkout.dto';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import {
-  type Checkout,
-  type CheckoutLine,
-  type CheckoutPaymentMode,
-  CheckoutPaymentModeValues,
-  type CheckoutStatus,
-  CheckoutStatusValues,
-} from '@/db/schema';
+import { type Checkout, type CheckoutLine, type CheckoutStatus, CheckoutStatusValues } from '@/db/schema';
 
 // One store's share of a checkout — what its payout leg is sized from
 export class CheckoutSiteShareDto {
@@ -37,7 +30,6 @@ export class CheckoutSiteShareDto {
 export class CheckoutStartedDto {
   checkoutId: string;
   status: CheckoutStatus;
-  paymentMode: CheckoutPaymentMode;
   currencyCode: string;
   total: CurrencyAmountDto;
   // The same total in minor units, as a string so the payment intent is created for the exact amount
@@ -58,7 +50,6 @@ export class CheckoutStartedDto {
     const dto = new CheckoutStartedDto();
     dto.checkoutId = entity.id;
     dto.status = entity.status;
-    dto.paymentMode = entity.paymentMode;
     dto.currencyCode = entity.currencyCode;
     dto.total = CurrencyAmountDto.from(entity.totalAmount, entity.currencyCode);
     dto.totalMinor = entity.totalAmount.toString();
@@ -75,7 +66,7 @@ export class CheckoutOrderRefDto {
   siteId: string;
   orderId: string;
   orderNumber: string;
-  // The payment intent that paid it; none for a cash-on-delivery order
+  // The payment intent that paid it
   paymentIntentId: string | null;
 }
 
@@ -83,14 +74,13 @@ export class CheckoutOrderRefDto {
 export class CheckoutStatusDto {
   checkoutId: string;
   status: CheckoutStatus;
-  paymentMode: CheckoutPaymentMode;
   currencyCode: string;
   total: CurrencyAmountDto;
   totalMinor: string;
   // When the window closes (OPEN), or closed: the deadline that passed (EXPIRED), the moment it was ended (CANCELLED)
   // or the moment it was paid (PAID, CONVERTED)
   expiresAt: string;
-  // The same moment, named: set once the checkout is paid, never for one placed as cash on delivery
+  // The same moment, named: set once the checkout is paid
   paidAt: string | null;
   customer: CheckoutCustomerDto;
   // The party's saved address the orders are delivered to
@@ -102,12 +92,11 @@ export class CheckoutStatusDto {
     const dto = new CheckoutStatusDto();
     dto.checkoutId = entity.id;
     dto.status = entity.status;
-    dto.paymentMode = entity.paymentMode;
     dto.currencyCode = entity.currencyCode;
     dto.total = CurrencyAmountDto.from(entity.totalAmount, entity.currencyCode);
     dto.totalMinor = entity.totalAmount.toString();
     dto.expiresAt = entity.expiresAt.toISOString();
-    dto.paidAt = isPaid(entity) ? entity.expiresAt.toISOString() : null;
+    dto.paidAt = isPaid(entity.status) ? entity.expiresAt.toISOString() : null;
     dto.customer = { name: entity.customerName, phone: entity.customerPhone, email: entity.customerEmail };
     dto.partyAddressId = entity.partyAddressId;
     dto.sites = CheckoutSiteShareDto.fromLines(lines);
@@ -116,8 +105,7 @@ export class CheckoutStatusDto {
   }
 }
 
-// A checkout the money has landed for, whether or not its orders are made yet — never one placed as cash on delivery
-function isPaid(entity: Checkout): boolean {
-  if (entity.paymentMode === CheckoutPaymentModeValues.COD) return false;
-  return entity.status === CheckoutStatusValues.PAID || entity.status === CheckoutStatusValues.CONVERTED;
+// A checkout the money has landed for, whether or not its orders are made yet
+function isPaid(status: CheckoutStatus): boolean {
+  return status === CheckoutStatusValues.PAID || status === CheckoutStatusValues.CONVERTED;
 }

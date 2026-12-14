@@ -7,7 +7,6 @@ import {
   CHANGE_CHECKOUT_ADDRESS,
   CHANGE_CHECKOUT_CONTACT,
   CHECKOUT_QUERY,
-  PLACE_COD_ORDER,
   START_CHECKOUT,
 } from '../graphql/checkout.js';
 import { requireData, run } from '../transport/errors.js';
@@ -22,10 +21,6 @@ export const CHECKOUT_REFERENCE_TYPE = 'commerce.checkout';
 // OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists.
 // EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it
 export type CheckoutStatus = 'OPEN' | 'PAID' | 'CONVERTED' | 'EXPIRED' | 'CANCELLED';
-
-export type CheckoutPaymentMode = 'ONLINE' | 'COD';
-
-export type CheckoutCodOffer = { enabled: boolean; offered: boolean; unavailableReason: string | null };
 
 // One store's share of a checkout
 export type CheckoutStoreShare = { siteId: string; legalEntityId: string; subtotal: Money };
@@ -49,9 +44,7 @@ export type CheckoutContactInput = {
 export type Checkout = {
   id: string;
   status: CheckoutStatus;
-  paymentMode: CheckoutPaymentMode;
   deliveryStatus: DeliveryStatus;
-  cod: CheckoutCodOffer;
   currencyCode: string;
   total: Money;
   sites: CheckoutStoreShare[];
@@ -80,13 +73,7 @@ export function toCheckout(raw: CheckoutFieldsFragment, coreOrigin?: string): Ch
   return {
     id: raw.id,
     status: raw.status,
-    paymentMode: raw.paymentMode,
     deliveryStatus: raw.deliveryStatus,
-    cod: {
-      enabled: raw.cod.enabled,
-      offered: raw.cod.offered,
-      unavailableReason: raw.cod.unavailableReason ?? null,
-    },
     currencyCode: raw.currencyCode,
     total: { currency: raw.total.currency, value: raw.total.value },
     sites: raw.sites.map((share) => ({
@@ -172,20 +159,6 @@ export function createCheckoutOperations(
             context: { requestContext: contextForScope(context, 'site') },
           })
           .then((r) => toCheckout(requireData(r.data).changeCheckoutAddress, coreOrigin)),
-      );
-    },
-
-    // Places one of the party's open checkouts as a cash on delivery order, answering it converted with its orders
-    async placeCod(checkoutId: string): Promise<Checkout> {
-      requireParty();
-      return run(() =>
-        client
-          .mutate({
-            mutation: PLACE_COD_ORDER,
-            variables: { input: { checkoutId } },
-            context: { requestContext: contextForScope(context, 'site') },
-          })
-          .then((r) => toCheckout(requireData(r.data).placeCodOrder, coreOrigin)),
       );
     },
 

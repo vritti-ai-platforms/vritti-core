@@ -22,6 +22,7 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
   return {
     id: 'order-1',
     organizationId: 'org-1',
+    legalEntityId: 'le-1',
     siteId: 'site-1',
     orderNumber: 'ORD-00001',
     type: OrderTypeValues.TAKEAWAY,

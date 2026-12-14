@@ -11,7 +11,6 @@ export interface TileOption {
   // Read out for a tile whose content is a picture
   ariaLabel?: string;
   className?: string;
-  disabled?: boolean;
 }
 
 interface TileRadioProps {
@@ -46,17 +45,14 @@ export const TileRadio: FC<TileRadioProps> = ({
     <div className={cn('grid gap-3', className)}>
       {options.map((option) => {
         const checked = option.value === value;
-        const unavailable = disabled || option.disabled;
         return (
           <label
             key={option.value}
             className={cn(
               'relative flex cursor-pointer rounded-xl border bg-card p-4 transition-colors',
               'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
-              checked
-                ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                : cn('border-border', !unavailable && 'hover:bg-muted/60'),
-              unavailable && 'cursor-not-allowed opacity-60',
+              checked ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/60',
+              disabled && 'cursor-not-allowed opacity-60',
               tileClassName,
               option.className,
             )}
@@ -67,7 +63,7 @@ export const TileRadio: FC<TileRadioProps> = ({
               value={option.value}
               checked={checked}
               onChange={() => onChange(option.value)}
-              disabled={unavailable}
+              disabled={disabled}
               aria-label={option.ariaLabel}
               className="sr-only"
             />

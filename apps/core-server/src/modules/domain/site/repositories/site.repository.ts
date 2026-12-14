@@ -109,8 +109,6 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
           legalEntityId: sites.legalEntityId,
           currencyCode: legalEntities.currencyCode,
           sortOrder: sites.sortOrder,
-          codEnabled: sites.codEnabled,
-          codMaxAmount: sites.codMaxAmount,
         })
         .from(sites)
         .innerJoin(legalEntities, eq(legalEntities.id, sites.legalEntityId))

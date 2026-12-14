@@ -5,7 +5,6 @@ import {
   ChangeCheckoutContactDto,
   CheckoutRefDto,
   CompleteCheckoutDto,
-  CompleteCodCheckoutDto,
   ExpireStaleCheckoutsDto,
   FindOpenCheckoutDto,
   StartCheckoutDto,
@@ -41,13 +40,6 @@ export class CheckoutsController {
   complete(@Payload() dto: CompleteCheckoutDto): Promise<CheckoutStatusDto> {
     this.logger.log(`org.checkouts.complete — checkout: ${dto.checkoutId}, intent: ${dto.paymentIntentId}`);
     return this.service.complete(dto);
-  }
-
-  // Places an open checkout as cash on delivery and makes one unpaid order per store
-  @MessagePattern({ cmd: 'org.checkouts.completeCod' })
-  completeCod(@Payload() dto: CompleteCodCheckoutDto): Promise<CheckoutStatusDto> {
-    this.logger.log(`org.checkouts.completeCod — checkout: ${dto.checkoutId}`);
-    return this.service.completeCod(dto);
   }
 
   // Abandons an unpaid checkout

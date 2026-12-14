@@ -30,7 +30,7 @@ import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { AddOrderItemLineDto, AddOrderItemsDto } from '../dto/request/add-order-items.dto';
 import type { CreateOrderInput } from '../dto/request/create-order.dto';
-import type { CheckoutOrderInput, CodOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
+import type { CheckoutOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
 import type { RemoveOrderItemDto } from '../dto/request/remove-order-item.dto';
 import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.dto';
 import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
@@ -137,20 +137,6 @@ export class OrdersDomainService {
     });
     this.logger.log(
       `Order ${entity.orderNumber} (${entity.id}) placed paid from checkout ${input.checkoutId} — ${entity.subtotal} ${input.currencyCode}`,
-    );
-    return entity;
-  }
-
-  // Opens an online order to be paid in cash at delivery — one store's share of a checkout placed as cash on delivery
-  async createCod(input: CodOrderInput): Promise<Order> {
-    const entity = await this.createFromCheckout(input, {
-      paymentStatus: OrderPaymentStatusValues.COD,
-      paymentIntentId: null,
-      placedAt: input.placedAt,
-      needsReview: false,
-    });
-    this.logger.log(
-      `Order ${entity.orderNumber} (${entity.id}) placed as cash on delivery from checkout ${input.checkoutId} — ${entity.subtotal} ${input.currencyCode}`,
     );
     return entity;
   }

@@ -32,14 +32,12 @@ fragment CartFields on Cart {
       ...MoneyFields
     }
     gateways
-    codEnabled
     items {
       ...CartItemFields
     }
   }
   checkout {
     gateways
-    codEnabled
   }
   gatewayLogos {
     gatewayCode
