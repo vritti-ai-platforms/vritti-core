@@ -7,14 +7,18 @@ import {
   index,
   integer,
   jsonb,
-  pgPolicy,
   text,
   timestamp,
   unique,
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import { organizationIdColumn, orgIsolationPolicy, siteIdColumn } from '@vritti/workspace-scope';
+import {
+  organizationIdColumn,
+  orgIsolationPolicy,
+  siteDocumentColumns,
+  siteDocumentPolicies,
+} from '@vritti/workspace-scope';
 import { checkouts } from './checkouts';
 import { commerceSchema } from './commerce-schema';
 import { customers } from './customers';
@@ -53,7 +57,7 @@ export const orders = commerceSchema.table(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    siteId: siteIdColumn().notNull(),
+    ...siteDocumentColumns(),
     orderNumber: varchar('order_number', { length: 50 }).notNull(),
     type: orderTypeEnum('type').notNull(),
     channel: orderSourceEnum('channel').notNull(),
@@ -99,23 +103,7 @@ export const orders = commerceSchema.table(
     index('idx_orders_site').on(table.organizationId, table.siteId),
     index('idx_orders_status').on(table.status),
     index('idx_orders_checkout').on(table.checkoutId),
-    orgIsolationPolicy(),
-    pgPolicy('site_read', {
-      for: 'select',
-      using: sql`site_id = (select current_setting('app.site_id', true)::uuid)`,
-    }),
-    pgPolicy('site_write', {
-      for: 'insert',
-      withCheck: sql`site_id = (select current_setting('app.site_id', true)::uuid)`,
-    }),
-    pgPolicy('site_update', {
-      for: 'update',
-      using: sql`site_id = (select current_setting('app.site_id', true)::uuid)`,
-    }),
-    pgPolicy('site_delete', {
-      for: 'delete',
-      using: sql`site_id = (select current_setting('app.site_id', true)::uuid)`,
-    }),
+    ...siteDocumentPolicies(),
   ],
 );
 
