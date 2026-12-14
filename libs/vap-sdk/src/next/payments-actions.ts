@@ -33,11 +33,6 @@ export type PayCheckoutActionState = {
   launch?: PaymentCheckout | null;
 };
 
-export type PlaceCodOrderActionState = {
-  error?: string;
-  checkout?: Checkout;
-};
-
 export type CheckoutStatusActionState = {
   error?: string;
   checkout?: Checkout;
@@ -159,28 +154,6 @@ export async function payCheckoutAction(input: {
     });
     return { paymentIntentId: intent.id, status: intent.status, launch: intent.checkout };
   });
-}
-
-// Places one of the signed-in party's open checkouts as a cash on delivery order and answers it with its orders, or why
-// core refused it
-export async function placeCodOrderAction(input: {
-  checkoutId: string;
-  checkoutPath?: string;
-}): Promise<PlaceCodOrderActionState> {
-  const checkoutPath = localPath(input?.checkoutPath ?? '') ?? '/checkout';
-  const party = await requireParty(checkoutPath);
-  if (!UUID.test(input?.checkoutId ?? '')) {
-    return { error: 'This order could not be placed. Reload the page and try again.' };
-  }
-
-  const payload = await resolvePayload();
-  const result = await withPartyErrors<PlaceCodOrderActionState>(payload, async () => ({
-    checkout: await (await vapSdk(payload, { partyId: party.partyId })).checkout.placeCod(input.checkoutId),
-  }));
-
-  // The cart was emptied into the orders, and the header's count renders on every page.
-  if (result.checkout) revalidatePath('/', 'layout');
-  return result;
 }
 
 // `url` with ?checkout=<id>, keeping whatever query it already has

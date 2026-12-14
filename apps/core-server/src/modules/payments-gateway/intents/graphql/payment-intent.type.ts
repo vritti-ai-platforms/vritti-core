@@ -117,33 +117,8 @@ export enum CheckoutStatus {
 registerEnumType(CheckoutStatus, {
   name: 'CheckoutStatus',
   description:
-    'OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists, paid or placed as cash on delivery. EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it.',
+    'OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists. EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it.',
 });
-
-export enum CheckoutPaymentMode {
-  ONLINE = 'ONLINE',
-  COD = 'COD',
-}
-
-registerEnumType(CheckoutPaymentMode, {
-  name: 'CheckoutPaymentMode',
-  description: 'ONLINE: paid through a gateway. COD: placed as a cash on delivery order, paid when it arrives.',
-});
-
-@ObjectType()
-export class CheckoutCodOffer {
-  @Field(() => Boolean, { description: 'Whether every store of the checkout takes cash on delivery.' })
-  enabled: boolean;
-
-  @Field(() => Boolean, { description: 'Whether this checkout can be placed as a cash on delivery order now.' })
-  offered: boolean;
-
-  @Field(() => String, {
-    nullable: true,
-    description: 'Why cash on delivery is enabled but not offered, worded for the shopper; null otherwise.',
-  })
-  unavailableReason: string | null;
-}
 
 // One store's share of a checkout
 @ObjectType()
@@ -195,17 +170,11 @@ export class Checkout {
   @Field(() => CheckoutStatus)
   status: CheckoutStatus;
 
-  @Field(() => CheckoutPaymentMode, { description: 'How the checkout is paid; ONLINE until it is placed as COD.' })
-  paymentMode: CheckoutPaymentMode;
-
   @Field(() => DeliveryStatus, {
     description:
       'Whether every store delivers to the checkout’s address; the worst of its stores. UNKNOWN without an address, and once the checkout is no longer OPEN.',
   })
   deliveryStatus: DeliveryStatus;
-
-  @Field(() => CheckoutCodOffer, { description: 'Whether the checkout can be placed as a cash on delivery order.' })
-  cod: CheckoutCodOffer;
 
   @Field(() => String)
   currencyCode: string;

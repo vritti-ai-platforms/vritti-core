@@ -30,7 +30,3 @@ export interface PaidOrderInput extends CheckoutOrderInput {
   // True when the checkout had been cancelled before its payment landed — the order is flagged for staff review
   needsReview: boolean;
 }
-
-export interface CodOrderInput extends CheckoutOrderInput {
-  placedAt: Date;
-}

@@ -99,11 +99,6 @@ export class CompleteCheckoutDto {
   paidAt: string;
 }
 
-export class CompleteCodCheckoutDto {
-  @IsUUID()
-  checkoutId: string;
-}
-
 export class CancelCheckoutDto {
   @IsUUID()
   checkoutId: string;

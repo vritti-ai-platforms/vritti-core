@@ -33,16 +33,9 @@ export const changeContactSchema = z.object({
 export type ChangeContactFormInput = z.input<typeof changeContactSchema>;
 export type ChangeContactFormData = z.output<typeof changeContactSchema>;
 
-export const COD_CHOICE = 'cash-on-delivery';
-
-// The payment form: a gateway this page can open and one of its methods, or cash on delivery with no method
-export const paymentSchema = z
-  .object({
-    gatewayCode: z.string().min(1, 'Choose how to pay.'),
-    paymentMethod: z.string(),
-  })
-  .refine((data) => data.gatewayCode === COD_CHOICE || data.paymentMethod.length > 0, {
-    path: ['paymentMethod'],
-    message: 'Choose a payment method.',
-  });
+// The payment form: a gateway this page can open, and one of its methods
+export const paymentSchema = z.object({
+  gatewayCode: z.string().min(1, 'Choose how to pay.'),
+  paymentMethod: z.string().min(1, 'Choose a payment method.'),
+});
 export type PaymentFormData = z.infer<typeof paymentSchema>;

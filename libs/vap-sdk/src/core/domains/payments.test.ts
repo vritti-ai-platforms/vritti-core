@@ -164,9 +164,7 @@ describe('checkout.start', () => {
     __typename: 'Checkout',
     id: 'chk_1',
     status: 'OPEN',
-    paymentMode: 'ONLINE',
     deliveryStatus: 'UNKNOWN',
-    cod: { __typename: 'CheckoutCodOffer', enabled: false, offered: false, unavailableReason: null },
     currencyCode: 'INR',
     total: { __typename: 'Money', currency: 'INR', value: '499.00' },
     sites: [

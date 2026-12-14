@@ -17,7 +17,6 @@ export {
   useChangeCheckoutAddress,
   useChangeCheckoutContact,
   usePayCheckout,
-  usePlaceCodOrder,
 } from './hooks/checkout-mutations.js';
 export { useBackGuard, useReloadOnRestore } from './hooks/use-back-guard.js';
 export { useCheckoutStatus } from './hooks/use-checkout-status.js';
@@ -36,7 +35,6 @@ export {
   type ChangeAddressFormData,
   type ChangeContactFormData,
   type ChangeContactFormInput,
-  COD_CHOICE,
   changeAddressSchema,
   changeContactSchema,
   type PaymentFormData,

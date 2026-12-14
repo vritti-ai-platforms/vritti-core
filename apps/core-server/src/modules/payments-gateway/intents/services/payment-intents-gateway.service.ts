@@ -44,13 +44,7 @@ import type {
   PaymentCustomerInput,
 } from '../graphql/payment-intent.input';
 import { PaymentChannel } from '../graphql/payment-intent.input';
-import type {
-  Checkout,
-  CheckoutPaymentMode,
-  CheckoutStatus,
-  PaymentIntent,
-  PaymentIntentStatus,
-} from '../graphql/payment-intent.type';
+import type { Checkout, CheckoutStatus, PaymentIntent, PaymentIntentStatus } from '../graphql/payment-intent.type';
 
 export interface PaymentCallerContext {
   orgId: string;
@@ -114,12 +108,6 @@ interface PaymentAllocation {
 interface CheckoutDelivery {
   pincode: string | null;
   deliveryStatus: DeliveryStatusValue;
-  cod: { enabled: boolean; offered: boolean; unavailableReason: string | null };
-}
-
-interface CheckoutStore {
-  share: CheckoutStoreShareResponseDto;
-  site: AppSiteRow | undefined;
 }
 
 interface ResolvedScope {
@@ -296,31 +284,6 @@ export class PaymentIntentsGatewayService {
       partyId,
     });
     return toCheckoutResult(started, null, await this.deliveryOf(caller, started));
-  }
-
-  // Places one of the party's open checkouts as a cash on delivery order: its payments still waiting on the shopper
-  // are cancelled, then commerce makes one unpaid order per store. One already placed answers as it is
-  async placeCodOrder(caller: PaymentCallerContext, checkoutId: string): Promise<Checkout> {
-    const partyId = this.requireCheckoutParty(caller);
-    const checkout = await this.nats.send<CheckoutStatusResponseDto>('commerce', 'org.checkouts.get', {
-      checkoutId,
-      partyId,
-    });
-    if (checkout.paymentMode === 'COD' && checkout.status === 'CONVERTED') return this.findCheckout(caller, checkoutId);
-    assertPayable(checkout);
-    const { cod } = await this.deliveryOf(caller, checkout);
-    if (!cod.offered) {
-      throw new BadRequestException({
-        label: 'Cash On Delivery Unavailable',
-        detail: cod.unavailableReason ?? COD_UNAVAILABLE,
-      });
-    }
-    // One way of paying per checkout: the earlier payments are checked with the gateway, then the ones still waiting end
-    await this.replaceEarlierPayments(caller, await this.checkoutIntents(caller, checkoutId), null, 'checkout');
-
-    this.logger.log(`org.checkouts.completeCod — checkout: ${checkoutId}`);
-    await this.nats.send('commerce', 'org.checkouts.completeCod', { checkoutId });
-    return this.findCheckout(caller, checkoutId);
   }
 
   // The party's open, live checkout, or null — for the storefront's "checkout in progress" card
@@ -544,7 +507,7 @@ export class PaymentIntentsGatewayService {
   private async replaceEarlierPayments(
     caller: PaymentCallerContext,
     earlier: PaymentIntentResponseDto[],
-    idempotencyKey: string | null,
+    idempotencyKey: string,
     subject: 'checkout' | null,
   ): Promise<void> {
     if (earlier.length === 0) return;
@@ -656,21 +619,12 @@ export class PaymentIntentsGatewayService {
     );
   }
 
-  // Works out whether a checkout's stores deliver to its address and whether it can be placed as cash on delivery;
-  // the couriers are asked only for an open checkout
+  // Works out whether a checkout's stores deliver to its address; the couriers are asked only for an open checkout
   private async deliveryOf(
     caller: PaymentCallerContext,
-    checkout: Pick<CheckoutStatusResponseDto, 'status' | 'partyAddressId' | 'sites' | 'currencyCode'>,
+    checkout: Pick<CheckoutStatusResponseDto, 'status' | 'partyAddressId' | 'sites'>,
   ): Promise<CheckoutDelivery> {
-    const sites = await this.siteRepository.findForAppByOrg(caller.orgId);
-    const stores: CheckoutStore[] = checkout.sites.map((share) => ({
-      share,
-      site: sites.find((site) => site.id === share.siteId),
-    }));
-    const enabled = stores.length > 0 && stores.every((store) => store.site?.codEnabled === true);
-    if (checkout.status !== 'OPEN') {
-      return { pincode: null, deliveryStatus: 'UNKNOWN', cod: { enabled, offered: false, unavailableReason: null } };
-    }
+    if (checkout.status !== 'OPEN') return { pincode: null, deliveryStatus: 'UNKNOWN' };
 
     const pincode =
       caller.partyId && checkout.partyAddressId
@@ -683,10 +637,7 @@ export class PaymentIntentsGatewayService {
           pincode,
         )
       : [];
-    const deliveryStatus = worstStatus(checks);
-    if (!enabled) return { pincode, deliveryStatus, cod: { enabled, offered: false, unavailableReason: null } };
-    const unavailableReason = codRefusal(stores, checks, pincode, checkout.currencyCode);
-    return { pincode, deliveryStatus, cod: { enabled, offered: unavailableReason === null, unavailableReason } };
+    return { pincode, deliveryStatus: worstStatus(checks) };
   }
 
   // Refuses to start a checkout to an address a store of the cart does not deliver to
@@ -978,8 +929,6 @@ const AWAITING_SHOPPER = new Set(['CREATED', 'REQUIRES_ACTION']);
 // How long a checkout waits on a gateway's "was this order paid?" before treating the payment as unpaid
 const GATEWAY_CHECK_TIMEOUT_MS = 3000;
 
-const COD_UNAVAILABLE = 'Cash on Delivery is not available for this order.';
-
 // Builds the refusal for an address none of a store's couriers deliver to
 function deliveryUnavailable(pincode: string | null): BadRequestException {
   return new BadRequestException({
@@ -993,38 +942,6 @@ function worstStatus(checks: DeliveryCheckResponseDto[]): DeliveryStatusValue {
   if (checks.some((check) => check.status === 'NOT_DELIVERABLE')) return 'NOT_DELIVERABLE';
   if (checks.length === 0 || checks.some((check) => check.status === 'UNKNOWN')) return 'UNKNOWN';
   return 'DELIVERABLE';
-}
-
-// Returns why an open checkout whose stores all take cash on delivery cannot be placed that way, or null when it can
-function codRefusal(
-  stores: CheckoutStore[],
-  checks: DeliveryCheckResponseDto[],
-  pincode: string | null,
-  currencyCode: string,
-): string | null {
-  if (!pincode) return COD_UNAVAILABLE;
-  const carried = stores.every(({ share }) =>
-    checks.some((check) => check.siteId === share.siteId && check.status !== 'NOT_DELIVERABLE' && check.codAvailable),
-  );
-  if (!carried) return `Cash on Delivery is not available for ${pincode}.`;
-  for (const { share, site } of stores) {
-    if (!site || site.codMaxAmount === null) continue;
-    if (site.currencyCode !== currencyCode) return COD_UNAVAILABLE;
-    if (BigInt(share.subtotalMinor) > site.codMaxAmount) {
-      return `Cash on Delivery is available for orders up to ${formatAmount(site.codMaxAmount, currencyCode)}.`;
-    }
-  }
-  return null;
-}
-
-// Formats minor units for a shopper, e.g. ₹5,000
-function formatAmount(minor: bigint, currencyCode: string): string {
-  const major = minorToMajor(minor, currencyCode as CurrencyCode);
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: currencyCode,
-    trailingZeroDisplay: 'stripIfInteger',
-  }).format(major as Intl.StringNumericLiteral);
 }
 
 // Refuses to open a payment for a checkout that can no longer be paid
@@ -1151,9 +1068,7 @@ function toCheckoutResult(
   return {
     id: checkout.checkoutId,
     status: checkout.status as CheckoutStatus,
-    paymentMode: (checkout.paymentMode ?? 'ONLINE') as CheckoutPaymentMode,
     deliveryStatus: delivery.deliveryStatus as DeliveryStatus,
-    cod: delivery.cod,
     currencyCode: checkout.currencyCode,
     total: checkout.total,
     sites: checkout.sites.map((share) => ({

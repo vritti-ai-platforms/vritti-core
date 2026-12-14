@@ -18,7 +18,7 @@ interface PaidCardProps {
   justPaid: boolean;
 }
 
-// Paid, or placed as cash on delivery: the amount, how it is paid, and one order per store
+// Paid: the amount, how it was paid, and one order per store
 export const PaidCard: FC<PaidCardProps> = ({ checkout, storeNames, brandName, justPaid }) => {
   const { formatMoney, formatPaidAt } = useFormat();
   const payment = checkout.paymentIntent;
@@ -26,24 +26,17 @@ export const PaidCard: FC<PaidCardProps> = ({ checkout, storeNames, brandName, j
     ? [gatewayName(payment.gatewayCode), methodTitle(payment.method)].filter(Boolean).join(' · ')
     : null;
   const paidAt = checkout.paidAt ?? payment?.paidAt ?? null;
-  const cod = checkout.paymentMode === 'COD';
   return (
     <CardShell
       tone="success"
       icon={<Check className="size-8" strokeWidth={3} aria-hidden />}
-      title={cod ? 'Order placed' : justPaid ? 'Payment received' : 'Already paid'}
-      footer={<TrustRow gatewayLabel={payment && !cod ? gatewayName(payment.gatewayCode) : null} centered />}
+      title={justPaid ? 'Payment received' : 'Already paid'}
+      footer={<TrustRow gatewayLabel={payment ? gatewayName(payment.gatewayCode) : null} centered />}
     >
-      {cod ? (
-        <p className="mt-3 font-medium">Pay {formatMoney(checkout.total)} in cash on delivery.</p>
-      ) : (
-        <>
-          <div className="mt-2 font-semibold text-[32px] tabular-nums">{formatMoney(checkout.total)}</div>
-          <div className="mt-1 text-muted-foreground text-sm">
-            {[via ? `Paid via ${via}` : null, paidAt ? formatPaidAt(paidAt) : null].filter(Boolean).join(' · ')}
-          </div>
-        </>
-      )}
+      <div className="mt-2 font-semibold text-[32px] tabular-nums">{formatMoney(checkout.total)}</div>
+      <div className="mt-1 text-muted-foreground text-sm">
+        {[via ? `Paid via ${via}` : null, paidAt ? formatPaidAt(paidAt) : null].filter(Boolean).join(' · ')}
+      </div>
       <div className="-mx-6 mt-6 border-t text-left">
         <div className="px-6 pt-4 pb-1 font-medium text-muted-foreground text-xs">
           Your orders{checkout.sites.length > 1 ? ' · one per store' : ''}

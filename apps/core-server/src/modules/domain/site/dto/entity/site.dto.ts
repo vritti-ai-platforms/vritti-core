@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { Site, SiteMetadata, SiteType } from '@/db/schema';
 
 export class SiteDto {
@@ -39,26 +38,14 @@ export class SiteDto {
   @ApiPropertyOptional({ nullable: true })
   metadata: SiteMetadata | null;
 
-  @ApiProperty({ description: 'Whether the site takes cash on delivery orders', example: false })
-  codEnabled: boolean;
-
-  @ApiPropertyOptional({
-    description:
-      "The largest order the site takes cash on delivery for, in its legal entity's currency; null = no limit",
-    type: CurrencyAmountDto,
-    example: { currency: 'INR', value: '5000.00' },
-    nullable: true,
-  })
-  codMaxAmount: CurrencyAmountDto | null;
-
   @ApiProperty({ example: '2024-01-15T10:30:00Z' })
   createdAt: string;
 
   @ApiProperty({ example: '2024-01-15T10:30:00Z' })
   updatedAt: string;
 
-  // Creates a DTO from a Site entity, its COD limit in the legal entity's currency
-  static from(site: Site, currencyCode?: string): SiteDto {
+  // Creates a DTO from a Site entity
+  static from(site: Site): SiteDto {
     const dto = new SiteDto();
     dto.id = site.id;
     dto.organizationId = site.organizationId;
@@ -72,8 +59,6 @@ export class SiteDto {
     dto.legalEntityId = site.legalEntityId;
     dto.registrationId = site.registrationId ?? null;
     dto.metadata = site.metadata ?? null;
-    dto.codEnabled = site.codEnabled;
-    dto.codMaxAmount = currencyCode ? CurrencyAmountDto.from(site.codMaxAmount, currencyCode) : null;
     dto.createdAt = site.createdAt.toISOString();
     dto.updatedAt = site.updatedAt.toISOString();
     return dto;

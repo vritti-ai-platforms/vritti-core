@@ -1,5 +1,4 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import {
   IsBoolean,
   IsEnum,
@@ -71,22 +70,6 @@ export class UpdateSiteInternalDto {
   @IsOptional()
   @IsObject()
   metadata?: Record<string, unknown>;
-
-  @ApiPropertyOptional({ description: 'Whether the site takes cash on delivery orders', example: true })
-  @IsOptional()
-  @IsBoolean()
-  codEnabled?: boolean;
-
-  @ApiPropertyOptional({
-    description:
-      "The largest order the site takes cash on delivery for, in its legal entity's currency; null clears the limit",
-    type: CurrencyAmountDto,
-    example: { currency: 'INR', value: '5000.00' },
-    nullable: true,
-  })
-  @IsOptional()
-  @IsCurrency()
-  codMaxAmount?: CurrencyAmountDto | null;
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()

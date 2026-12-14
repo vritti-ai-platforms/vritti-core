@@ -18,7 +18,6 @@ import { WorkspaceRoleValues } from '@vritti/platform/tenancy';
 import {
   type Checkout,
   type CheckoutLine,
-  CheckoutPaymentModeValues,
   CheckoutStatusValues,
   type Order,
   type OrderAddress,
@@ -32,7 +31,6 @@ import type {
   ChangeCheckoutAddressDto,
   ChangeCheckoutContactDto,
   CompleteCheckoutDto,
-  CompleteCodCheckoutDto,
   FindOpenCheckoutDto,
   StartCheckoutDto,
 } from '../dto/request/checkout-request.dto';
@@ -202,14 +200,6 @@ export class CheckoutsDomainService {
     return status;
   }
 
-  // Places an open checkout as cash on delivery: one unpaid order per store in one transaction, then sets stock aside
-  // for those orders. Idempotent per checkout
-  async completeCod(dto: CompleteCodCheckoutDto): Promise<CheckoutStatusDto> {
-    const status = await this.convertCod(dto);
-    await this.allocateOrders(status);
-    return status;
-  }
-
   // Sets stock aside for each of the checkout's orders, under its own store and in its own transaction: the payment is
   // already recorded, and a stock problem must not undo it. An order left without stock here has it set aside when
   // staff start packing it
@@ -241,16 +231,6 @@ export class CheckoutsDomainService {
       if (checkout.status === CheckoutStatusValues.CONVERTED || checkout.status === CheckoutStatusValues.PAID) {
         const lines = await this.repository.findLines(checkout.id);
         if (lines[0]) await this.enterStore(lines[0].siteId, lines[0].legalEntityId);
-        // Placed as cash on delivery: no payment intent paid it, so any payment landing now is refused, and core refunds it
-        if (checkout.paymentMode === CheckoutPaymentModeValues.COD) {
-          this.logger.error(
-            `complete REFUSED — checkout ${checkout.id} was placed as cash on delivery; intent ${dto.paymentIntentId} paid it late`,
-          );
-          throw new ConflictException({
-            label: 'Placed As Cash On Delivery',
-            detail: 'This checkout was already placed as a cash on delivery order. Refund the payment.',
-          });
-        }
         const paidBy = await this.repository.findPaidPaymentIntentIds(checkout.id);
         if (paidBy.includes(dto.paymentIntentId)) {
           return CheckoutStatusDto.from(checkout, lines, await this.repository.findOrders(checkout.id));
@@ -322,61 +302,6 @@ export class CheckoutsDomainService {
       } else {
         this.logger.log(`Checkout ${checkout.id} converted — ${orders.length} order(s), intent ${dto.paymentIntentId}`);
       }
-      return CheckoutStatusDto.from(converted, lines, orders);
-    });
-  }
-
-  // Converts under the checkout's row lock, the guard the paid path uses: a second call, or a payment landing at the
-  // same moment, waits and then sees the checkout already converted
-  private async convertCod(dto: CompleteCodCheckoutDto): Promise<CheckoutStatusDto> {
-    return this.database.runInTransaction(async () => {
-      const checkout = await this.repository.findByIdForUpdate(dto.checkoutId);
-      if (!checkout) throw new NotFoundException('Checkout not found.');
-
-      if (checkout.status === CheckoutStatusValues.CONVERTED || checkout.status === CheckoutStatusValues.PAID) {
-        // A repeat of a checkout placed as cash on delivery answers as before
-        if (checkout.paymentMode === CheckoutPaymentModeValues.COD) {
-          const lines = await this.repository.findLines(checkout.id);
-          if (lines[0]) await this.enterStore(lines[0].siteId, lines[0].legalEntityId);
-          return CheckoutStatusDto.from(checkout, lines, await this.repository.findOrders(checkout.id));
-        }
-        this.logger.error(`completeCod REFUSED — checkout ${checkout.id} is already paid online`);
-        throw new ConflictException({
-          label: 'Already Paid',
-          detail: 'This checkout was already paid online. Its orders are placed.',
-        });
-      }
-
-      if (checkout.replacedByCheckoutId) {
-        this.logger.error(
-          `completeCod REFUSED — checkout ${checkout.id} was replaced by ${checkout.replacedByCheckoutId}`,
-        );
-        throw new ConflictException({
-          label: 'Checkout Replaced',
-          detail: 'This checkout was replaced by a newer one. Place the order from the newer checkout.',
-        });
-      }
-
-      const placedAt = new Date();
-      if (checkout.status !== CheckoutStatusValues.OPEN || checkout.expiresAt.getTime() <= placedAt.getTime()) {
-        throw new ConflictException({
-          label: 'Checkout Closed',
-          detail: 'This checkout can no longer be placed. Check out again from your cart.',
-        });
-      }
-
-      const lines = await this.repository.findLines(checkout.id);
-      const orders = await this.createStoreOrders(checkout, lines, null, (input) =>
-        this.ordersService.createCod({ ...input, placedAt }),
-      );
-
-      // The window closed when the order was placed; no payment landed, so the checkout is never PAID
-      const converted = await this.repository.update(checkout.id, {
-        status: CheckoutStatusValues.CONVERTED,
-        paymentMode: CheckoutPaymentModeValues.COD,
-        expiresAt: placedAt,
-      });
-      this.logger.log(`Checkout ${checkout.id} converted as cash on delivery — ${orders.length} order(s)`);
       return CheckoutStatusDto.from(converted, lines, orders);
     });
   }

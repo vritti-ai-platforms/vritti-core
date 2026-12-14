@@ -2,8 +2,6 @@ import type { PaymentMoneyResponseDto } from './payment-intent-response.dto';
 
 export type CheckoutStatusValue = 'OPEN' | 'PAID' | 'CONVERTED' | 'EXPIRED' | 'CANCELLED';
 
-export type CheckoutPaymentModeValue = 'ONLINE' | 'COD';
-
 // One store's share of a checkout — what its payout leg is sized from
 export interface CheckoutStoreShareResponseDto {
   siteId: string;
@@ -33,11 +31,10 @@ export interface CheckoutStartedResponseDto {
   reused: boolean;
 }
 
-// What commerce answers `org.checkouts.get`, `complete`, `completeCod` and `cancel` with
+// What commerce answers `org.checkouts.get`, `complete` and `cancel` with
 export interface CheckoutStatusResponseDto {
   checkoutId: string;
   status: CheckoutStatusValue;
-  paymentMode: CheckoutPaymentModeValue;
   currencyCode: string;
   total: PaymentMoneyResponseDto;
   totalMinor: string;

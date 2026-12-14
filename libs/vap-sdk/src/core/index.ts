@@ -30,11 +30,9 @@ export {
 export {
   CHECKOUT_REFERENCE_TYPE,
   type Checkout,
-  type CheckoutCodOffer,
   type CheckoutContactInput,
   type CheckoutCustomer,
   type CheckoutOperations,
-  type CheckoutPaymentMode,
   type CheckoutStartInput,
   type CheckoutStatus,
   type CheckoutStoreOrder,
