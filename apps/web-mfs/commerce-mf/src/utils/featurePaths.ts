@@ -4,6 +4,8 @@ import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-ite
 import { PURCHASE_ORDERS_FEATURE } from '@vritti/commerce-permissions/purchase-orders';
 import { PURCHASES_FEATURE } from '@vritti/commerce-permissions/purchases';
 import { QUOTATIONS_FEATURE } from '@vritti/commerce-permissions/quotations';
+import { SALES_INVOICES_FEATURE } from '@vritti/commerce-permissions/sales-invoices';
+import { STOCK_TRANSFERS_FEATURE } from '@vritti/commerce-permissions/stock-transfers';
 import { SUPPLIER_BILLING_FEATURE } from '@vritti/commerce-permissions/supplier-billing';
 import { SUPPLIERS_FEATURE } from '@vritti/commerce-permissions/suppliers';
 import type { useFeaturePaths } from '@vritti/platform-ui';
@@ -111,4 +113,20 @@ export function supplierBillingPath(paths: FeaturePaths, inside?: string): strin
 // The inventory items feature, or a path inside it
 export function inventoryItemsPath(paths: FeaturePaths, inside?: string): string | undefined {
   return paths(SITE_INVENTORY_ITEMS.featureCode, inside);
+}
+
+// A stock transfer's page; a transfer only known by its id opens by it
+export function stockTransferPath(
+  paths: FeaturePaths,
+  transfer: { id: string; transferNumber?: string },
+): string | undefined {
+  return paths(STOCK_TRANSFERS_FEATURE, recordPath(transfer.transferNumber, transfer.id));
+}
+
+// A sales invoice's page; an invoice only known by its id opens by it
+export function salesInvoicePath(
+  paths: FeaturePaths,
+  invoice: { id: string; invoiceNumber?: string },
+): string | undefined {
+  return paths(SALES_INVOICES_FEATURE, recordPath(invoice.invoiceNumber, invoice.id));
 }

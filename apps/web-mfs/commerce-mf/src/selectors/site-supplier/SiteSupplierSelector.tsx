@@ -13,7 +13,8 @@ import {
   SupplierPriceOptionRow,
 } from '@/selectors/supplier/SupplierPriceOptionRow';
 
-const ADDITIONAL_KEYS = 'code,currencyCode,currencyCodes,paymentTermId,isActive,purchasingBlocked' as const;
+const ADDITIONAL_KEYS =
+  'code,currencyCode,currencyCodes,paymentTermId,isActive,purchasingBlocked,supplyingSite' as const;
 
 const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const;
 
@@ -40,7 +41,11 @@ export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable e
       TClearable,
       SiteSupplierSelectSort
     > &
-      SiteSupplierInputs & { mode?: typeof SupplierPickerModeValues.PLAIN })
+      SiteSupplierInputs & {
+        mode?: typeof SupplierPickerModeValues.PLAIN;
+        // Only our other sites that supply this one by stock transfer
+        internalOnly?: boolean;
+      })
   | (SelectorProps<
       PricedSiteSupplierSelectFields,
       TKeys,
@@ -56,10 +61,11 @@ export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable e
         pricedUomSymbol?: string;
       });
 
-// Currencies, then whether it supplies the picker's item there, then a purchasing block
+// The site of ours it is, then currencies, then whether it supplies the picker's item there, then a purchasing block
 function describeSupplier(value: string, option: SiteSupplierOption, supplies = false): string {
-  const { currencyCodes, purchasingBlocked } = option.additionals;
+  const { currencyCodes, purchasingBlocked, supplyingSite } = option.additionals;
   return [
+    supplyingSite ? `Internal · ${supplyingSite.name}` : '',
     currencyCodes.join(', ') || value,
     supplies ? 'Supplies this item' : '',
     purchasingBlocked ? 'Purchasing blocked' : '',
@@ -123,8 +129,8 @@ function pricedDefaults(
 
 // The suppliers of a purchasing org serving the session site, with their terms there; form pickers offer only active
 // ones, and nothing is listed until the purchasing org is given. In priced mode each option shows what the supplier
-// charges for the item in the picker's unit at the site. A site's picker always lists them for the session site, so the
-// siteId a shared component passes is not sent
+// charges for the item in the picker's unit at the site; internalOnly lists only our other sites that supply this one. A
+// site's picker always lists them for the session site, so the siteId a shared component passes is not sent
 export function SiteSupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SiteSupplierSelectorProps<TKeys, TClearable>,
 ) {
@@ -164,7 +170,16 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       />
     );
   }
-  const { mode, activeOnly = true, forPurchaseId, siteId, purchasingOrganizationId, fieldKeys, ...rest } = props;
+  const {
+    mode,
+    activeOnly = true,
+    forPurchaseId,
+    siteId,
+    purchasingOrganizationId,
+    internalOnly,
+    fieldKeys,
+    ...rest
+  } = props;
   return (
     <Select<
       SiteSupplierSelectFields,
@@ -182,6 +197,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       params={{
         mode: SupplierPickerModeValues.PLAIN,
         ...siteParams({ activeOnly, forPurchaseId, purchasingOrganizationId }),
+        ...(internalOnly ? { internalOnly: true } : {}),
       }}
     />
   );

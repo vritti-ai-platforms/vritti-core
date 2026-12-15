@@ -19,7 +19,7 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { PurchaseStatusValues } from '@/db/schema';
+import { PurchaseStatusValues, transfersStock } from '@/db/schema';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import {
   type DraftOrderRef,
@@ -167,7 +167,9 @@ export class PurchasesItemListService {
         snapshotOf.get(`${allocation.supplierId}|${allocation.siteId}`),
       );
       if (supplierProblem) problems.push(`${allocation.supplierName}: ${supplierProblem}`);
-      else if (!this.orderingService.ordersFirst(allocation.purchaseType)) {
+      else if (allocation.purchaseType !== null && transfersStock(allocation.purchaseType)) {
+        problems.push(`${allocation.supplierName}: Stock transfers come in the next step`);
+      } else if (!this.orderingService.ordersFirst(allocation.purchaseType)) {
         problems.push(`${allocation.supplierName} is received directly, not ordered`);
       }
       if (allocation.purchasingBlockedReason !== null) problems.push('Purchasing blocked at its site');

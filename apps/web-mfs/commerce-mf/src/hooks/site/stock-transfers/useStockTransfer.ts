@@ -1,17 +1,15 @@
-import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { usePrefetchQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AxiosError } from 'axios';
-import type { StockTransferData } from '@/schemas/stock-transfers';
+import type { StockTransferDetail } from '@/schemas/stock-transfers';
 import { getStockTransfer } from '@/services/site/stock-transfers.service';
 import { STOCK_TRANSFER_KEY } from './keys';
+import { stockTransferActionsQuery } from './useStockTransferActions';
 
-export function useStockTransfer(
-  id: string | null,
-  options?: Omit<UseQueryOptions<StockTransferData, AxiosError>, 'queryKey' | 'queryFn' | 'enabled'>,
-) {
-  return useQuery<StockTransferData, AxiosError>({
-    queryKey: STOCK_TRANSFER_KEY(id ?? ''),
-    queryFn: () => getStockTransfer(id as string),
-    enabled: !!id,
-    ...options,
+// Fetches a transfer and starts loading its actions alongside so its buttons never wait on them
+export function useStockTransfer(id: string) {
+  usePrefetchQuery(stockTransferActionsQuery(id));
+  return useSuspenseQuery<StockTransferDetail, AxiosError>({
+    queryKey: STOCK_TRANSFER_KEY(id),
+    queryFn: () => getStockTransfer(id),
   });
 }

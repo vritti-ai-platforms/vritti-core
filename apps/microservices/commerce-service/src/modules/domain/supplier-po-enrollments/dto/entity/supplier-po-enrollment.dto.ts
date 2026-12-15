@@ -7,6 +7,7 @@ export class SupplierPoEnrollmentDto {
   supplierId: string;
   purchasingOrganizationId: string;
   supplierCode: string;
+  supplyingSiteId: string | null;
   partyId: string;
   partyName: string;
   partyType: PartyType;
@@ -14,8 +15,8 @@ export class SupplierPoEnrollmentDto {
   supplierPurchasingBlocked: boolean;
   currencyCode: string;
   currencyCodes: string[];
-  paymentTermId: string;
-  paymentTermName: string;
+  paymentTermId: string | null;
+  paymentTermName: string | null;
   purchaseType: PurchaseType;
   approvalEnabled: boolean;
   approverUserIds: string[];
@@ -51,6 +52,7 @@ export class SupplierPoEnrollmentDto {
     dto.supplierId = row.supplierId;
     dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.supplierCode = row.supplierCode;
+    dto.supplyingSiteId = row.supplyingSiteId;
     dto.partyId = row.partyId;
     dto.partyName = row.partyName;
     dto.partyType = row.partyType;

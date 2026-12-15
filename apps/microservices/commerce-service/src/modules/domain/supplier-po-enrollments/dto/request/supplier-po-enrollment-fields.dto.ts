@@ -25,8 +25,9 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsCurrencyCode({ each: true })
   currencyCodes: string[];
 
+  @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('7')
-  paymentTermId: string;
+  paymentTermId?: string | null;
 
   @IsIn(Object.values(PurchaseTypeValues))
   purchaseType: PurchaseType;
@@ -96,4 +97,8 @@ export class SupplierPoEnrollmentFieldsDto {
 
   @IsBoolean()
   confirmationRequired: boolean;
+
+  @IsOptional()
+  @IsCurrencyCode()
+  supplyingCurrencyCode?: string;
 }

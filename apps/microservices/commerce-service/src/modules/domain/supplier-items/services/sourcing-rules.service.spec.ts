@@ -15,7 +15,7 @@ const SITE = 'site-1';
 type Seed = { id: string; supplierId: string; rule: SourcingRule; sortKey: string | null; from?: string; to?: string };
 
 // A repository that keeps the item's rules at the site in memory and applies writes to them
-function setup(seed: Seed[], options: { selling?: string[]; notOrderable?: string[] } = {}) {
+function setup(seed: Seed[], options: { selling?: string[]; notOrderable?: string[]; siteItself?: string } = {}) {
   let next = 0;
   const rows: InventoryItemSourcingRule[] = seed.map((rule) => ({
     id: rule.id,
@@ -51,6 +51,9 @@ function setup(seed: Seed[], options: { selling?: string[]; notOrderable?: strin
     findOfItemsAtSite: jest.fn(async () => rows.map((row) => ({ ...row }))),
     findSuppliersSellingItem: jest.fn(async (_item: string, ids: string[]) =>
       ids.filter((id) => (options.selling ?? ids).includes(id)),
+    ),
+    isSiteAmong: jest.fn(async (_site: string, ids: string[]) =>
+      options.siteItself === undefined ? false : ids.includes(options.siteItself),
     ),
     findNotOrderableAtSite: jest.fn(async (ids: string[]) =>
       suppliers
@@ -177,6 +180,13 @@ describe('SourcingRulesDomainService.create', () => {
         SITE,
       ),
     ).rejects.toThrow();
+  });
+  it("refuses the site's own internal supplier: a site never supplies itself", async () => {
+    const { service, repository } = setup(twoAllowed, { siteItself: 'C' });
+    await expect(
+      service.create({ inventoryItemId: ITEM, supplierIds: ['C'], rule: 'ALLOWED' }, SITE),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: "A Site Doesn't Supply Itself" }) });
+    expect(repository.insertRules).not.toHaveBeenCalled();
   });
 });
 

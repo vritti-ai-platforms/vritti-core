@@ -50,13 +50,30 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
   const supplierPicker = useContextState<LeSupplierOption>({});
-  const termsSections = useBuyingTermsSections(form, { partyId: supplierPicker.selectedOption?.additionals.partyId });
+  const termsSections = useBuyingTermsSections(form, {
+    partyId: supplierPicker.selectedOption?.additionals.partyId,
+    isInternal: !!supplierPicker.selectedOption?.additionals.supplyingSite,
+  });
   // Whom and where orders go to belong to the supplier, so another supplier starts them over
   const resetOrderContact = () => {
     form.resetField('orderPersonId');
     form.resetField('orderEmailCommunicationId');
     form.resetField('orderPhoneCommunicationId');
     form.resetField('orderAddressId');
+  };
+
+  // A site of ours is bought from by stock transfer in its legal entity's currency, with no payment term; any other
+  // supplier starts on the default purchase type
+  const handleSupplierSelect = (option: LeSupplierOption) => {
+    if (!option.additionals.supplyingSite) {
+      if (form.getValues('purchaseType') === PurchaseTypeValues.STOCK_TRANSFER) form.resetField('purchaseType');
+      return;
+    }
+    const { currencyCode } = option.additionals;
+    form.setValue('purchaseType', PurchaseTypeValues.STOCK_TRANSFER, { shouldDirty: true });
+    form.setValue('currencyCodes', [currencyCode], { shouldDirty: true });
+    form.setValue('currencyCode', currencyCode, { shouldDirty: true });
+    form.resetField('paymentTermId');
   };
 
   return (
@@ -73,7 +90,13 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       })}
     >
       <FormSection title="Supplier" contentClassName="block">
-        <SupplierSelector name="supplierId" label="Supplier" context={supplierPicker} onChange={resetOrderContact} />
+        <SupplierSelector
+          name="supplierId"
+          label="Supplier"
+          context={supplierPicker}
+          onChange={resetOrderContact}
+          onOptionSelect={handleSupplierSelect}
+        />
       </FormSection>
       {termsSections}
       <FormSection title="Status">
@@ -109,7 +132,11 @@ export const EditBuyingTermsForm: React.FC<EditBuyingTermsFormProps> = ({ terms,
     defaultValues: buyingTermsFormValues(terms),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form, { partyId: terms.partyId, partyType: terms.partyType }, terms);
+  const termsSections = useBuyingTermsSections(
+    form,
+    { partyId: terms.partyId, partyType: terms.partyType, isInternal: !!terms.supplyingSite },
+    terms,
+  );
 
   return (
     <Form

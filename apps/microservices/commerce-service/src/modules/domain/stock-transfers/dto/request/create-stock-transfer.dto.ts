@@ -1,33 +1,18 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { Trim } from '@vritti/api-sdk/decorators';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateStockTransferDto {
+  // An internal supplier: the site of ours the stock comes from
   @IsUUID('7')
-  @IsNotEmpty()
-  inventoryItemId: string;
+  supplierId: string;
 
+  // A purchasing organization serving the site, in which the internal supplier is enrolled
   @IsUUID('7')
-  @IsNotEmpty()
-  fromSiteId: string;
+  purchasingOrganizationId: string;
 
-  @IsUUID('7')
-  @IsNotEmpty()
-  toSiteId: string;
-
-  @IsUUID('7')
-  fromLocationId: string;
-
-  @IsUUID('7')
-  toLocationId: string;
-
-  @IsNumber()
-  @Min(0)
-  quantity: number;
-
-  @IsOptional()
-  @IsUUID('7')
-  requestedBy?: string;
-
+  @Trim()
   @IsOptional()
   @IsString()
-  notes?: string;
+  @MaxLength(2000)
+  notes?: string | null;
 }

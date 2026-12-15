@@ -1,17 +1,19 @@
+import type { SupplyingSiteDto } from '@domain/suppliers/dto/entity/supplying-site.dto';
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNotNull, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   blockedForEvery,
   hasSourcingRule,
-  hasSupplierItem,
   isPreferredSupplierAt,
+  otherThanSite,
   parties,
   paymentTermNames,
+  supplierOfferedUomIds,
   supplierPoEnrollments,
-  supplierSoldUoms,
   suppliers,
+  suppliesItem,
 } from '@/db/schema';
 
 export type SiteSupplierSelectFilters = {
@@ -21,6 +23,7 @@ export type SiteSupplierSelectFilters = {
   onlySupplying?: boolean;
   sourcingRuleSiteId?: string;
   onlySourced?: boolean;
+  internalOnly?: boolean;
 };
 
 @Injectable()
@@ -60,16 +63,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
         allowed: {
           ...this.siteSupplierFields(filters),
           isPreferred,
-          soldUomIds: {
-            value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
-            join: {
-              table: supplierSoldUoms,
-              on: and(
-                eq(supplierSoldUoms.soldSupplierId, suppliers.id),
-                eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
-              ),
-            },
-          },
+          soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
           itemPrice: computedAdditional<object | null>(),
         },
       },
@@ -119,12 +113,17 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
       purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or ${supplierPoEnrollments.purchasingBlocked}`,
       isActive: sql<boolean>`${suppliers.isActive} and ${supplierPoEnrollments.isActive}`,
       suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
+      supplyingSiteId: suppliers.supplyingSiteId,
+      supplyingSite: computedAdditional<SupplyingSiteDto | null>({ needs: ['supplyingSiteId'] }),
     };
   }
 
-  // Builds the picker's conditions: active only, supplying the items, and what the site's rules allow
+  // Builds the picker's conditions: active only, internal only, supplying the items, not the site itself, and what the
+  // site's rules allow
   private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
+    if (filters.sourcingRuleSiteId) conditions.push(otherThanSite(filters.sourcingRuleSiteId));
+    if (filters.internalOnly) conditions.push(isNotNull(suppliers.supplyingSiteId));
     if (filters.activeOnly) {
       conditions.push(eq(suppliers.isActive, true), eq(supplierPoEnrollments.isActive, true));
     }
@@ -138,10 +137,10 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     return conditions;
   }
 
-  // Whether the supplier was set up for any of the picker's items
+  // Whether the supplier offers any of the picker's items
   private suppliesAnyItem(filters: SiteSupplierSelectFilters): SQL | undefined {
     return filters.supplyingInventoryItemIds?.length
-      ? hasSupplierItem(suppliers.id, filters.supplyingInventoryItemIds)
+      ? suppliesItem(suppliers.id, filters.supplyingInventoryItemIds)
       : undefined;
   }
 }

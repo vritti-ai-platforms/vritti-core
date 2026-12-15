@@ -1,16 +1,19 @@
+import { type PurchaseType, PurchaseTypeValues } from '@commerce/purchases/constants/purchase.constants';
 import type { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
+import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames'>;
+type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames' | 'supplyingSite'>;
 
 @Injectable()
 export class PoSuppliersGatewayService {
@@ -20,21 +23,32 @@ export class PoSuppliersGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly userService: UserDomainService,
+    private readonly ownerNames: OwnerNameService,
+    private readonly legalEntityService: LegalEntityDomainService,
   ) {}
 
   // Enrolls a supplier in the session purchasing organization with its buying terms
-  create(
+  async create(
     supplierId: string,
     dto: CreateSupplierPoEnrollmentDto,
+    orgId: string,
   ): Promise<CreateResponseDto<CreatedSupplierPoEnrollmentResponseDto>> {
     this.logger.log(`po.suppliers.create — supplierId: ${supplierId}`);
-    return this.nats.send('commerce', 'po.suppliers.create', { ...dto, supplierId });
+    return this.nats.send('commerce', 'po.suppliers.create', {
+      ...dto,
+      supplierId,
+      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+    });
   }
 
   // Replaces a supplier's buying terms in the purchasing organization
-  update(supplierId: string, dto: UpdateSupplierPoEnrollmentDto): Promise<SuccessResponseDto> {
+  async update(supplierId: string, dto: UpdateSupplierPoEnrollmentDto, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.update — supplierId: ${supplierId}`);
-    return this.nats.send('commerce', 'po.suppliers.update', { ...dto, supplierId });
+    return this.nats.send('commerce', 'po.suppliers.update', {
+      ...dto,
+      supplierId,
+      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+    });
   }
 
   // Blocks or unblocks buying from a supplier in the purchasing organization
@@ -55,7 +69,8 @@ export class PoSuppliersGatewayService {
     const record = await this.nats.send<UnnamedPurchasingOrgRecord>('commerce', 'po.suppliers.findById', {
       supplierId,
     });
-    return { ...record, approverNames: await this.approverNames(orgId, record.approverUserIds) };
+    const [named] = await this.ownerNames.withSupplyingSites(orgId, [record]);
+    return { ...named, approverNames: await this.approverNames(orgId, record.approverUserIds) };
   }
 
   // Returns the suppliers enrolled in the purchasing organization, with server-stored table state
@@ -67,12 +82,15 @@ export class PoSuppliersGatewayService {
       'po.suppliers.table',
       state,
     );
-    const names = await this.userService.findNamesByIds(
-      orgId,
-      result.flatMap((row) => row.approverUserIds),
-    );
+    const [named, names] = await Promise.all([
+      this.ownerNames.withSupplyingSites(orgId, result),
+      this.userService.findNamesByIds(
+        orgId,
+        result.flatMap((row) => row.approverUserIds),
+      ),
+    ]);
     return {
-      result: result.map((row) => ({
+      result: named.map((row) => ({
         ...row,
         approverNames: row.approverUserIds.flatMap((id) => names.get(id) ?? []),
       })),
@@ -92,6 +110,24 @@ export class PoSuppliersGatewayService {
   delete(supplierId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.delete — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'po.suppliers.delete', { supplierId });
+  }
+
+  // The currency an internal supplier transfers in — its site's legal entity's — for terms set to a stock transfer, so
+  // commerce-service can hold them to it; nothing for any other purchase type or an outside supplier
+  private async supplyingCurrencyOf(
+    supplierId: string,
+    purchaseType: PurchaseType,
+    orgId: string,
+  ): Promise<{ supplyingCurrencyCode?: string }> {
+    if (purchaseType !== PurchaseTypeValues.STOCK_TRANSFER) return {};
+    const { legalEntityId } = await this.nats.send<{ legalEntityId: string | null }>(
+      'commerce',
+      'po.suppliers.findSupplyingLegalEntity',
+      { supplierId },
+    );
+    if (legalEntityId === null) return {};
+    const legalEntity = await this.legalEntityService.findInOrgOrThrow(orgId, legalEntityId);
+    return { supplyingCurrencyCode: legalEntity.currencyCode };
   }
 
   // Names the given approvers in their order

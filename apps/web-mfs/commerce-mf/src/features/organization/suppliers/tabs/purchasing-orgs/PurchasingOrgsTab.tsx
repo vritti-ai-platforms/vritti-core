@@ -8,7 +8,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Building2, Pencil, Plus } from 'lucide-react';
 import { useMemo } from 'react';
-import type { BuyingTermsParty } from '@/components/suppliers/useBuyingTermsSections';
+import type { BuyingTermsSupplier } from '@/components/suppliers/useBuyingTermsSections';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   ORG_SUPPLIER_PO_ENROLLMENTS_TABLE_KEY,
@@ -23,11 +23,11 @@ import { EnrollInPurchasingOrgForm } from './forms/EnrollInPurchasingOrgForm';
 
 interface PurchasingOrgsTabProps {
   supplierId: string;
-  party: BuyingTermsParty;
+  supplier: BuyingTermsSupplier;
 }
 
 // Shows the supplier's purchasing-org enrollments, with the organization's and the purchasing org's status combined
-export const PurchasingOrgsTab = ({ supplierId, party }: PurchasingOrgsTabProps) => {
+export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabProps) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const { data: purchaseTypes, typeOf } = usePurchaseTypes();
@@ -253,7 +253,7 @@ export const PurchasingOrgsTab = ({ supplierId, party }: PurchasingOrgsTabProps)
         description="Enroll the supplier in a purchasing organization with the terms it buys on there."
         className="max-w-3xl"
         content={(close) => (
-          <EnrollInPurchasingOrgForm supplierId={supplierId} party={party} onSuccess={close} onCancel={close} />
+          <EnrollInPurchasingOrgForm supplierId={supplierId} supplier={supplier} onSuccess={close} onCancel={close} />
         )}
       />
     </>

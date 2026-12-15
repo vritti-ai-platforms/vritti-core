@@ -11,6 +11,7 @@ import { type WorkspaceFeatureLocks } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
 import { type LegalEntity, type SiteMetadata, type SiteType, sites } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
+import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
@@ -39,6 +40,7 @@ export class SiteDomainService {
     private readonly catalogService: CatalogDomainService,
     private readonly ownerNameCache: OwnerNameCacheService,
     private readonly purchasingOrgContextCache: PurchasingOrgContextCacheService,
+    private readonly siteTaxContext: SiteTaxContextService,
   ) {}
 
   // Creates a site after validating its links
@@ -123,9 +125,14 @@ export class SiteDomainService {
     return this.siteRepository.countByRegistration(registrationId);
   }
 
-  // Returns an organization's active sites as select options, optionally within one legal entity
-  findForSelect(orgId: string, query: SelectOptionsQueryDto & { legalEntityId?: string }): Promise<SelectQueryResult> {
-    return this.siteRepository.findForOrgSelectOptions(orgId, query);
+  // Returns an organization's active sites as select options, optionally within one legal entity and without the
+  // excluded ones
+  findForSelect(
+    orgId: string,
+    query: SelectOptionsQueryDto & { legalEntityId?: string },
+    scope: Pick<SiteIdScope, 'excludeSiteIds'> = {},
+  ): Promise<SelectQueryResult> {
+    return this.siteRepository.findForOrgSelectOptions(orgId, query, scope);
   }
 
   // Returns a legal entity's active sites as select options, kept to the scope's sites and without its excluded ones;
@@ -216,6 +223,7 @@ export class SiteDomainService {
     await this.purchasingOrgContextCache.invalidateAll();
     if (dto.name) await this.ownerNameCache.invalidate('site', id);
     if (code !== undefined) await this.ownerNameCache.invalidate('siteCode', id);
+    await this.siteTaxContext.invalidate(id);
     this.eventEmitter.emit(AUTH_STATUS_EVENTS.SITE_UPDATED, new SiteUpdatedEvent(id));
 
     this.logger.log(`Updated site ${id}`);

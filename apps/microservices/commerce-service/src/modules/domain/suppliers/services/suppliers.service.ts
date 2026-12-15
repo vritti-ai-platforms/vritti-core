@@ -1,17 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, asc, sql } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { and, asc, not } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { parties, type Supplier, supplierItems, suppliers } from '@/db/schema';
+import { parties, type Supplier, supplierKindIn, suppliers, suppliesItem } from '@/db/schema';
 import { SupplierDetailDto, SupplierDto } from '../dto/entity/supplier.dto';
 import { SupplierCountsDto } from '../dto/entity/supplier-counts.dto';
 import type { CreateSupplierDto } from '../dto/request/create-supplier.dto';
 import type { UpdateSupplierDto } from '../dto/request/update-supplier.dto';
 import {
+  type InternalSupplier,
   type SupplierSelectFilters,
   SuppliersDomainRepository,
   type SupplierWithParty,
@@ -34,10 +35,17 @@ export class SuppliersDomainService {
     postingBlocked: { column: suppliers.postingBlocked, type: 'boolean' },
     isActive: { column: suppliers.isActive, type: 'boolean' },
     inventoryItemId: {
-      expression: (value, operator) =>
-        operator === FilterOperators.NOT_EQUALS
-          ? sql`NOT EXISTS (SELECT 1 FROM ${supplierItems} WHERE ${supplierItems.supplierId} = ${suppliers.id} AND ${supplierItems.inventoryItemId} = ${String(value)})`
-          : sql`EXISTS (SELECT 1 FROM ${supplierItems} WHERE ${supplierItems.supplierId} = ${suppliers.id} AND ${supplierItems.inventoryItemId} = ${String(value)})`,
+      expression: (value, operator) => {
+        const supplies = suppliesItem(suppliers.id, String(value));
+        return operator === FilterOperators.NOT_EQUALS ? not(supplies) : supplies;
+      },
+      type: 'string',
+    },
+    kind: {
+      multiExpression: (values, operator) => {
+        const matches = supplierKindIn(values);
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
+      },
       type: 'string',
     },
   };
@@ -63,6 +71,34 @@ export class SuppliersDomainService {
       message: `Supplier "${entity.code}" created.`,
       data: { id: entity.id, code: entity.code },
     };
+  }
+
+  // Creates the internal supplier of one of our sites: its party is the site's legal entity's and its code the site's
+  async createInternal(data: { siteId: string; code: string; partyId: string }): Promise<Supplier> {
+    if (await this.repository.isSiteSupplier(data.siteId)) {
+      throw new ConflictException({
+        label: 'Already an Internal Supplier',
+        detail: 'This site already supplies the others as an internal supplier.',
+        errors: [{ field: 'siteId', message: 'Already an internal supplier' }],
+      });
+    }
+    if (await this.repository.isCodeTaken(data.code)) {
+      throw new ConflictException({
+        label: 'Code Taken',
+        detail: `Another supplier already has the site's code "${data.code}"; change that supplier's code first.`,
+        errors: [{ field: 'siteId', message: "Another supplier has the site's code" }],
+      });
+    }
+    const entity = await this.repository.create({
+      partyId: data.partyId,
+      code: data.code,
+      supplyingSiteId: data.siteId,
+      purchasingBlocked: false,
+      postingBlocked: false,
+      isActive: true,
+    });
+    this.logger.log(`Created internal supplier: ${entity.code} (site ${data.siteId})`);
+    return entity;
   }
 
   // Updates a supplier's code and notes
@@ -176,6 +212,72 @@ export class SuppliersDomainService {
     const supplier = await this.repository.findByIdWithParty(id);
     if (!supplier) throw new NotFoundException('Supplier not found.');
     return supplier;
+  }
+
+  // Loads an internal supplier with its site and that site's legal entity, or nothing for an outside supplier
+  findInternal(id: string): Promise<InternalSupplier | undefined> {
+    return this.repository.findInternal(id);
+  }
+
+  // Returns the legal entity of the site an internal supplier supplies from, or null for an outside supplier
+  async findSupplyingLegalEntity(id: string): Promise<{ legalEntityId: string | null }> {
+    await this.findByIdOrThrow(id);
+    const internal = await this.repository.findInternal(id);
+    return { legalEntityId: internal ? internal.legalEntityId : null };
+  }
+
+  // Rejects an internal supplier that cannot supply the item to the site: the site itself, a site of another legal
+  // entity, or one that does not carry the item in the unit
+  async assertInternalSupplies(
+    internal: InternalSupplier,
+    to: { siteId: string; legalEntityId: string; inventoryItemId: string; uomId: string },
+    field: string,
+  ): Promise<void> {
+    if (internal.siteId === to.siteId) {
+      throw new BadRequestException({
+        label: "A Site Doesn't Supply Itself",
+        detail: "This supplier is the item's own site; pick another supplier or another site of ours.",
+        errors: [{ field, message: 'The site itself' }],
+      });
+    }
+    if (internal.legalEntityId !== to.legalEntityId) {
+      throw new BadRequestException({
+        label: 'Transfers Between Legal Entities',
+        detail: "Transfers between legal entities aren't set up yet.",
+        errors: [{ field, message: 'Another legal entity' }],
+      });
+    }
+    const offered = await this.repository.findOfferedUomIds(internal.id, to.inventoryItemId);
+    if (offered === null) {
+      throw new BadRequestException({
+        label: "Site Doesn't Carry the Item",
+        detail: 'The supplying site does not carry this item, or has blocked it.',
+        errors: [{ field, message: "Doesn't carry this item" }],
+      });
+    }
+    if (!offered.includes(to.uomId)) {
+      throw new BadRequestException({
+        label: 'Unit Not Offered',
+        detail: 'The supplying site transfers this item only in the units the item can use exactly.',
+        errors: [{ field: 'uomId', message: 'Not offered in this unit' }],
+      });
+    }
+  }
+
+  // Returns the sites that already are internal suppliers
+  findSupplyingSiteIds(): Promise<string[]> {
+    return this.repository.findSupplyingSiteIds();
+  }
+
+  // Rejects an internal supplier where only an outside supplier fits: it supplies by stock transfer, so it has no
+  // supplier items, prices or quotations
+  async assertExternal(id: string, what: string): Promise<void> {
+    if (!(await this.repository.findInternal(id))) return;
+    throw new BadRequestException({
+      label: 'Internal Supplier',
+      detail: `This supplier is one of our sites; it supplies every item its site carries by stock transfer, so it has no ${what}.`,
+      errors: [{ field: 'supplierId', message: 'One of our sites' }],
+    });
   }
 
   // Deletes a supplier that nothing references

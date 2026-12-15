@@ -58,7 +58,6 @@ export type SiteItemUsage = {
   openPurchaseOrderNumbers: string[];
   draftAdjustmentCodes: string[];
   draftReceiptNumbers: string[];
-  incomingTransferCount: number;
 };
 
 export type SiteItemUsageRow = SiteItemUsage & { inventoryItemId: string; name: string };

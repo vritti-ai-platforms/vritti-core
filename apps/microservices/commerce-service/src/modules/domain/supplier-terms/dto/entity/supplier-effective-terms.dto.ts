@@ -18,7 +18,7 @@ export class SupplierEffectiveTermsDto {
   paymentBlocked: boolean;
   currencyCode: string;
   currencyCodes: string[];
-  paymentTermId: string;
+  paymentTermId: string | null;
   purchaseType: PurchaseType;
   approvalEnabled: boolean;
   approverUserIds: string[];

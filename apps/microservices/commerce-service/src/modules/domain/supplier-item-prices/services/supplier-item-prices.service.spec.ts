@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { type PurchaseType, PurchaseTypeValues } from '@/db/schema/enums';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
 import type { PriceTimelineLineRow, PriceTimelineRepository } from '../repositories/price-timeline.repository';
@@ -123,7 +124,10 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
     validFrom: '2026-12-01',
   } as AddSupplierItemPriceDto;
 
-  function setup(options: { currencies?: { currencyCode: string; currencyCodes: string[] } } = {}) {
+  function setup(
+    options: { currencies?: { currencyCode: string; currencyCodes: string[] }; purchaseType?: PurchaseType } = {},
+  ) {
+    const currencies = 'currencies' in options ? options.currencies : { currencyCode: 'INR', currencyCodes: ['INR'] };
     const create = jest.fn((row: Record<string, unknown>) =>
       Promise.resolve({ id: 'price-new', createdAt: new Date('2026-11-30T00:00:00Z'), ...row }),
     );
@@ -132,7 +136,7 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
       findOrderCurrencies: jest
         .fn()
         .mockResolvedValue(
-          'currencies' in options ? options.currencies : { currencyCode: 'INR', currencyCodes: ['INR'] },
+          currencies && { ...currencies, purchaseType: options.purchaseType ?? PurchaseTypeValues.STANDARD },
         ),
       hasPriceOnOrAfter: jest.fn().mockResolvedValue(false),
       closeOpenPrice: jest.fn(),
@@ -196,6 +200,14 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
     await expect(service.addPrice(dto, forAllSites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Currency Not Accepted' }),
     });
+  });
+
+  it('rejects pricing an internal supplier, which supplies by stock transfer', async () => {
+    const { service, create } = setup({ purchaseType: PurchaseTypeValues.STOCK_TRANSFER });
+    await expect(service.addPrice(dto, forAllSites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Internal Supplier' }),
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

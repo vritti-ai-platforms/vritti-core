@@ -4,8 +4,8 @@ import { CacheService } from '@vritti/api-sdk/cache';
 const TTL_SECONDS = 5 * 60;
 const PREFIX = 'owner:name';
 
-// A site's code is cached beside its name: rows that name a site often show both
-export type OwnerKind = 'org' | 'le' | 'purchasingOrg' | 'site' | 'siteCode';
+// A site's or purchasing organization's code is cached beside its name: rows that name one often show both
+export type OwnerKind = 'org' | 'le' | 'purchasingOrg' | 'purchasingOrgCode' | 'site' | 'siteCode';
 
 @Injectable()
 export class OwnerNameCacheService {

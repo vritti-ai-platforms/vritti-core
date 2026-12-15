@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
@@ -13,10 +13,12 @@ import {
   parties,
   paymentTerms,
   purchaseTypeLabel,
+  supplierKindIn,
   supplierPoEnrollmentActive,
   supplierPoEnrollmentPurchasingBlocked,
   supplierPoEnrollments,
   suppliers,
+  transfersStock,
 } from '@/db/schema';
 import { SupplierPoEnrollmentDto } from '../dto/entity/supplier-po-enrollment.dto';
 import { SupplierPoEnrollmentCountsDto } from '../dto/entity/supplier-po-enrollment-counts.dto';
@@ -72,6 +74,13 @@ export class SupplierPoEnrollmentsDomainService {
       expression: (value) => eq(supplierPoEnrollmentPurchasingBlocked, value === 'true'),
     },
     isActive: { type: 'boolean', expression: (value) => eq(supplierPoEnrollmentActive, value === 'true') },
+    kind: {
+      multiExpression: (values, operator) => {
+        const matches = supplierKindIn(values);
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
+      },
+      type: 'string',
+    },
   };
 
   // A supplier's records across the organization's purchasing orgs: the purchasing org itself is filtered by id (its name
@@ -106,7 +115,8 @@ export class SupplierPoEnrollmentsDomainService {
     purchasingOrganizationId?: string,
   ): Promise<CreateResponseDto<{ id: string }>> {
     const { supplierId, purchasingBlocked, isActive, ...fields } = dto;
-    if (!(await this.repository.supplierExists(supplierId))) throw new NotFoundException('Supplier not found.');
+    const supplier = await this.repository.findSupplier(supplierId);
+    if (!supplier) throw new NotFoundException('Supplier not found.');
     if (await this.repository.findBySupplier(supplierId, purchasingOrganizationId)) {
       throw new ConflictException({
         label: 'Already Enrolled',
@@ -119,6 +129,8 @@ export class SupplierPoEnrollmentsDomainService {
       });
     }
     SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
+    SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, supplier.supplyingSiteId);
+    if (supplier.supplyingSiteId !== null) SupplierPoEnrollmentsDomainService.assertTransferCurrency(fields);
     const entity = await this.repository.create({
       supplierId,
       ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
@@ -150,6 +162,8 @@ export class SupplierPoEnrollmentsDomainService {
     if (fields.purchaseType !== record.purchaseType) {
       SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
     }
+    SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, record.supplyingSiteId);
+    if (record.supplyingSiteId !== null) SupplierPoEnrollmentsDomainService.assertTransferCurrency(fields);
     await this.repository.update(record.id, {
       ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
       ...ordering,
@@ -294,6 +308,69 @@ export class SupplierPoEnrollmentsDomainService {
     });
   }
 
+  // Rejects a purchase type that does not fit the supplier: one of our sites supplies only by stock transfer, and only
+  // one of our sites does
+  private static assertPurchaseTypeFitsSupplier(purchaseType: PurchaseType, supplyingSiteId: string | null): void {
+    if (supplyingSiteId !== null && !transfersStock(purchaseType)) {
+      throw new BadRequestException({
+        label: 'Internal Supplier Transfers Stock',
+        detail: 'This supplier is one of our sites, so it supplies only by stock transfer.',
+        errors: [{ field: 'purchaseType', message: 'Must be Stock Transfer' }],
+      });
+    }
+    if (supplyingSiteId === null && transfersStock(purchaseType)) {
+      throw new BadRequestException({
+        label: 'Stock Transfer Needs an Internal Supplier',
+        detail: 'Only one of our sites supplies by stock transfer; pick another purchase type for this supplier.',
+        errors: [{ field: 'purchaseType', message: 'Only for internal suppliers' }],
+      });
+    }
+  }
+
+  // Rejects an internal supplier's terms in any currency but its site's legal entity's, the only one it transfers in
+  private static assertTransferCurrency(fields: SupplierPoEnrollmentFieldsDto): void {
+    const { supplyingCurrencyCode } = fields;
+    if (supplyingCurrencyCode === undefined) {
+      throw new BadRequestException({
+        label: 'Legal Entity Currency Unknown',
+        detail: "The currency of the supplying site's legal entity could not be found; try again.",
+      });
+    }
+    if (fields.currencyCode !== supplyingCurrencyCode) {
+      throw new BadRequestException({
+        label: 'Legal Entity Currency Only',
+        detail: `This supplier is one of our sites; it transfers in its legal entity's currency (${supplyingCurrencyCode}).`,
+        errors: [{ field: 'currencyCode', message: `Must be ${supplyingCurrencyCode}` }],
+      });
+    }
+    if (fields.currencyCodes.some((code) => code !== supplyingCurrencyCode)) {
+      throw new BadRequestException({
+        label: 'Legal Entity Currency Only',
+        detail: `This supplier is one of our sites; it transfers only in its legal entity's currency (${supplyingCurrencyCode}).`,
+        errors: [{ field: 'currencyCodes', message: `Only ${supplyingCurrencyCode}` }],
+      });
+    }
+  }
+
+  // Returns the payment term of the buying terms: none for a stock transfer, required for every other purchase type
+  private static paymentTermOf(fields: SupplierPoEnrollmentFieldsDto): string | null {
+    const paymentTermId = fields.paymentTermId ?? null;
+    if (transfersStock(fields.purchaseType)) {
+      if (paymentTermId === null) return null;
+      throw new BadRequestException({
+        label: 'No Payment Term on Stock Transfers',
+        detail: 'A stock transfer between our sites is not paid for, so it takes no payment term.',
+        errors: [{ field: 'paymentTermId', message: 'Leave empty for a stock transfer' }],
+      });
+    }
+    if (paymentTermId !== null) return paymentTermId;
+    throw new BadRequestException({
+      label: 'Payment Term Required',
+      detail: 'Pick the payment term the supplier is paid on in this purchasing organization.',
+      errors: [{ field: 'paymentTermId', message: 'Pick a payment term' }],
+    });
+  }
+
   // Validates the buying terms and turns them into columns, amounts in minor units of the record's currency
   private static toTermValues(fields: SupplierPoEnrollmentFieldsDto): TermValues {
     const currencyCodes = [...new Set(fields.currencyCodes)];
@@ -317,7 +394,7 @@ export class SupplierPoEnrollmentsDomainService {
     return {
       currencyCode: fields.currencyCode,
       currencyCodes,
-      paymentTermId: fields.paymentTermId,
+      paymentTermId: SupplierPoEnrollmentsDomainService.paymentTermOf(fields),
       purchaseType: fields.purchaseType,
       approvalEnabled: fields.approvalEnabled,
       approverUserIds,

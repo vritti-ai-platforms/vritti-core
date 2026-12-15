@@ -30,6 +30,7 @@ import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.m
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
 import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
 import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
+import { OrgEWayBillThresholdsModule } from './modules/organization/e-way-bill-thresholds/e-way-bill-thresholds.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
@@ -69,6 +70,7 @@ import { SiteOrdersModule } from './modules/site/orders/orders.module';
 import { SitePosTerminalsModule } from './modules/site/pos-terminals/pos-terminals.module';
 import { SitePurchaseOrdersModule } from './modules/site/purchase-orders/purchase-orders.module';
 import { SitePurchasesModule } from './modules/site/purchases/purchases.module';
+import { SiteSalesInvoicesModule } from './modules/site/sales-invoices/sales-invoices.module';
 import { SiteStockAdjustmentsModule } from './modules/site/stock-adjustments/stock-adjustments.module';
 import { SiteStockTransfersModule } from './modules/site/stock-transfers/stock-transfers.module';
 import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
@@ -169,6 +171,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgSuppliersModule,
     OrgStorageTypesModule,
     OrgPackagingTypesModule,
+    OrgEWayBillThresholdsModule,
     OrgTaxClassesModule,
     OrgTaxComponentsModule,
     OrgTaxGroupsModule,
@@ -212,6 +215,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     SiteLocationsModule,
     SiteLocationQuantsModule,
     SiteStockAdjustmentsModule,
+    SiteSalesInvoicesModule,
     SiteStockTransfersModule,
     SitePosTerminalsModule,
     SiteCustomersModule,

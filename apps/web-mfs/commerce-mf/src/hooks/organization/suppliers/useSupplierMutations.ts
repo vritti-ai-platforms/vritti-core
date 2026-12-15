@@ -20,6 +20,7 @@ import type {
 import type {
   BulkSetSupplierActiveVars,
   CreatedSupplier,
+  CreateInternalSupplierPayload,
   CreateSupplierPayload,
   SetSupplierActiveVars,
   SetSupplierPostingBlockedVars,
@@ -28,6 +29,7 @@ import type {
 } from '@/schemas/suppliers';
 import {
   bulkSetSupplierActive,
+  createInternalSupplier,
   createSupplier,
   createSupplierLeEnrollment,
   createSupplierPoEnrollment,
@@ -67,6 +69,13 @@ function useSupplierCommand<TData, TVars>(
 // Creates a supplier of the organization
 export function useCreateSupplier(options?: Options<CreateResponse<CreatedSupplier>, CreateSupplierPayload>) {
   return useSupplierCommand(createSupplier, [Tables.suppliers], options);
+}
+
+// Makes a site of ours a supplier enrolled in purchasing organizations; every supplier list and picker refreshes
+export function useCreateInternalSupplier(
+  options?: Options<CreateResponse<CreatedSupplier>, CreateInternalSupplierPayload>,
+) {
+  return useSupplierCommand(createInternalSupplier, [Tables.suppliers, Tables.supplierPoEnrollments], options);
 }
 
 // Enrolls a supplier in a purchasing organization of the org; its Purchasing Orgs tab and counts refresh

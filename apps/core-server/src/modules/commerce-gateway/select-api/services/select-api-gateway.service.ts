@@ -20,6 +20,7 @@ import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import type { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import type { PurchaseTypesSelectQueryDto } from '@commerce/supplier-po-enrollments/dto/request/purchase-types-select-query.dto';
 import type { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import type { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
@@ -30,7 +31,13 @@ import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import type { SelectModeQueryOf, SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
+import {
+  requestsAdditional,
+  type SelectModeQueryOf,
+  type SelectOptionsQueryDto,
+  type SelectQueryResult,
+} from '@vritti/api-sdk/select';
+import { OwnerNameService } from '@/owner-names/owner-name.service';
 import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import type { INVENTORY_ITEM_MRP_SELECT_MODES } from '../dto/inventory-item-mrps-select-query.dto';
 import type { OfferingVariantsSelectQueryDto } from '../dto/offering-variants-select-query.dto';
@@ -51,6 +58,7 @@ export class SelectApiGatewayService {
     private readonly nats: NatsClientService,
     private readonly siteService: SiteDomainService,
     private readonly purchasingOrgContext: PurchasingOrgContextResolverService,
+    private readonly ownerNames: OwnerNameService,
   ) {}
 
   // Returns category options for select dropdowns
@@ -203,9 +211,13 @@ export class SelectApiGatewayService {
   }
 
   // Returns the options of the suppliers enrolled at the site for select dropdowns
-  selectSiteSuppliers(query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
+  async selectSiteSuppliers(
+    query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
+    orgId: string,
+  ): Promise<SelectQueryResult> {
     this.logger.log(`site.suppliers.select — ${query.mode}`);
-    return this.nats.send<SelectQueryResult>('commerce', 'site.suppliers.select', query);
+    const result = await this.nats.send<SelectQueryResult>('commerce', 'site.suppliers.select', query);
+    return this.withSupplyingSites(orgId, query, result);
   }
 
   // Returns payment term options for select dropdowns
@@ -215,8 +227,8 @@ export class SelectApiGatewayService {
   }
 
   // Returns the purchase types a supplier may be set to, each with its flow's steps
-  selectPurchaseTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.purchaseTypes');
+  selectPurchaseTypes(query: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.purchaseTypes — internalSupplier: ${query.internalSupplier === true}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.purchaseTypes', query);
   }
 
@@ -313,9 +325,13 @@ export class SelectApiGatewayService {
   }
 
   // Returns supplier options, narrowed to the suppliers enrolled at one of the legal entity's sites when one is named
-  selectSuppliers(query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
+  async selectSuppliers(
+    query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+    orgId: string,
+  ): Promise<SelectQueryResult> {
     this.logger.log(`select.suppliers — ${query.mode}`);
-    return this.nats.send<SelectQueryResult>('commerce', 'select.suppliers', query);
+    const result = await this.nats.send<SelectQueryResult>('commerce', 'select.suppliers', query);
+    return this.withSupplyingSites(orgId, query, result);
   }
 
   // Returns location options, narrowed to one of the legal entity's sites when one is named
@@ -368,5 +384,26 @@ export class SelectApiGatewayService {
         errors: [{ field, message: 'Not one of your sites' }],
       });
     }
+  }
+
+  // Fills each supplier option's supplyingSite additional — an internal supplier's site, named, or null — when the
+  // caller asked for it; commerce-service returns the site's id beside it
+  private async withSupplyingSites(
+    orgId: string,
+    query: { additionalKeys?: string | string[] },
+    result: SelectQueryResult,
+  ): Promise<SelectQueryResult> {
+    if (!requestsAdditional(query, 'supplyingSite')) return result;
+    const named = await this.ownerNames.withSupplyingSites(
+      orgId,
+      result.options.map((option) => ({ supplyingSiteId: option.additionals?.supplyingSiteId as string | null })),
+    );
+    return {
+      ...result,
+      options: result.options.map((option, index) => ({
+        ...option,
+        additionals: { ...option.additionals, supplyingSite: named[index].supplyingSite },
+      })),
+    };
   }
 }

@@ -1,9 +1,18 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { IsArray, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+
+export const SiteSelectModeValues = {
+  WORKSPACE: 'workspace',
+  ORGANIZATION: 'organization',
+} as const;
 
 export class SiteSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SiteSelectModeValues.WORKSPACE] })
+  @Equals(SiteSelectModeValues.WORKSPACE)
+  mode: typeof SiteSelectModeValues.WORKSPACE;
+
   @ApiPropertyOptional({
     type: [String],
     description: 'Only these sites (comma-separated or repeated); every site of the workspace when omitted',
@@ -21,3 +30,24 @@ export class SiteSelectQueryDto extends SelectOptionsQueryDto {
   @IsUUID('7')
   notCarrying?: string;
 }
+
+export class OrganizationSiteSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SiteSelectModeValues.ORGANIZATION] })
+  @Equals(SiteSelectModeValues.ORGANIZATION)
+  mode: typeof SiteSelectModeValues.ORGANIZATION;
+
+  @ApiPropertyOptional({
+    description:
+      'When true, leaves out the sites that already are internal suppliers — the ones that can still become one',
+    example: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  notInternalSupplier?: boolean;
+}
+
+export const SITE_SELECT_MODES = {
+  [SiteSelectModeValues.WORKSPACE]: SiteSelectQueryDto,
+  [SiteSelectModeValues.ORGANIZATION]: OrganizationSiteSelectQueryDto,
+} as const;

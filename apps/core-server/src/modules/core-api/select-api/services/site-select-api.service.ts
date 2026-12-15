@@ -1,14 +1,23 @@
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import type { SelectQueryResult } from '@vritti/api-sdk/select';
+import type { SelectModeQueryOf, SelectQueryResult } from '@vritti/api-sdk/select';
 import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
-import type { SiteSelectQueryDto } from '../dto/site-select-query.dto';
+import {
+  type OrganizationSiteSelectQueryDto,
+  SITE_SELECT_MODES,
+  SiteSelectModeValues,
+  type SiteSelectQueryDto,
+} from '../dto/site-select-query.dto';
 
 export interface SiteSelectWorkspace {
+  orgId: string;
   legalEntityId?: string;
   purchasingOrganizationId?: string;
+  siteId?: string;
 }
+
+const NO_OPTIONS: SelectQueryResult = { options: [], hasMore: false, totalCount: 0 };
 
 @Injectable()
 export class SiteSelectApiService {
@@ -20,10 +29,27 @@ export class SiteSelectApiService {
     private readonly nats: NatsClientService,
   ) {}
 
+  // Site options in the request's mode: workspace lists the session workspace's active sites, organization every active
+  // site of the organization (only in the organization workspace)
+  findForSelect(
+    workspace: SiteSelectWorkspace,
+    query: SelectModeQueryOf<typeof SITE_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case SiteSelectModeValues.ORGANIZATION:
+        return this.findForOrganizationSelect(workspace, query);
+      default:
+        return this.findForWorkspaceSelect(workspace, query);
+    }
+  }
+
   // The workspace's active sites as select options — a purchasing organization's sites, else the legal entity's — kept
   // to the asked ids, or in a legal entity to the sites that do not carry an item yet (commerce-service resolves which do)
-  async findForSelect(workspace: SiteSelectWorkspace, query: SiteSelectQueryDto): Promise<SelectQueryResult> {
-    const { ids, notCarrying, ...select } = query;
+  private async findForWorkspaceSelect(
+    workspace: SiteSelectWorkspace,
+    query: SiteSelectQueryDto,
+  ): Promise<SelectQueryResult> {
+    const { ids, notCarrying, mode: _mode, ...select } = query;
     if (workspace.purchasingOrganizationId) {
       const ownSiteIds = (await this.purchasingOrgContext.resolveSiteContexts(workspace.purchasingOrganizationId)).map(
         (site) => site.siteId,
@@ -44,5 +70,19 @@ export class SiteSelectApiService {
       });
     }
     return this.siteService.findForLegalEntitySelect(workspace.legalEntityId, select, { siteIds: ids });
+  }
+
+  // The organization's active sites as select options, in the organization workspace only, leaving out on request the
+  // sites that already are internal suppliers (commerce-service knows which)
+  private async findForOrganizationSelect(
+    workspace: SiteSelectWorkspace,
+    query: OrganizationSiteSelectQueryDto,
+  ): Promise<SelectQueryResult> {
+    if (workspace.legalEntityId || workspace.purchasingOrganizationId || workspace.siteId) return NO_OPTIONS;
+    const { notInternalSupplier, mode: _mode, ...select } = query;
+    if (!notInternalSupplier) return this.siteService.findForSelect(workspace.orgId, select);
+    this.logger.log('org.suppliers.findSupplyingSiteIds');
+    const supplyingSiteIds = await this.nats.send<string[]>('commerce', 'org.suppliers.findSupplyingSiteIds', {});
+    return this.siteService.findForSelect(workspace.orgId, select, { excludeSiteIds: supplyingSiteIds });
   }
 }

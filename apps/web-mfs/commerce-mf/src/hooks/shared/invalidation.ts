@@ -19,6 +19,7 @@ import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
 import { DIMENSION_TEMPLATES_KEY as ORG_DIMENSION_TEMPLATES_KEY } from '@/hooks/organization/dimension-templates/keys';
+import { E_WAY_BILL_THRESHOLDS_KEY } from '@/hooks/organization/e-way-bill-thresholds/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
 import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
@@ -53,6 +54,7 @@ import { ORDERS_KEY } from '@/hooks/site/orders/keys';
 import { POS_TERMINALS_KEY } from '@/hooks/site/pos-terminals/keys';
 import { PURCHASE_ORDERS_KEY as SITE_PURCHASE_ORDERS_KEY } from '@/hooks/site/purchase-orders/keys';
 import { PURCHASES_KEY as SITE_PURCHASES_KEY } from '@/hooks/site/purchases/keys';
+import { SALES_INVOICES_KEY } from '@/hooks/site/sales-invoices/keys';
 import { STOCK_ADJUSTMENTS_KEY } from '@/hooks/site/stock-adjustments/keys';
 import { STOCK_TRANSFERS_KEY } from '@/hooks/site/stock-transfers/keys';
 
@@ -75,6 +77,7 @@ export const Tables = {
   dimensionTemplateValues: 'dimensionTemplateValues',
   dimensionTemplates: 'dimensionTemplates',
   documentCounters: 'documentCounters',
+  eWayBillThresholds: 'eWayBillThresholds',
   goodsReceiptItems: 'goodsReceiptItems',
   goodsReceiptLineItems: 'goodsReceiptLineItems',
   goodsReceiptLines: 'goodsReceiptLines',
@@ -136,11 +139,18 @@ export const Tables = {
   purchases: 'purchases',
   purchasingGroups: 'purchasingGroups',
   purchasingOrgSupplierSettings: 'purchasingOrgSupplierSettings',
+  salesInvoiceLines: 'salesInvoiceLines',
+  salesInvoices: 'salesInvoices',
   sitePurchasingSettings: 'sitePurchasingSettings',
   stockAdjustmentLineItems: 'stockAdjustmentLineItems',
   stockAdjustmentLines: 'stockAdjustmentLines',
   stockAdjustmentLots: 'stockAdjustmentLots',
   stockAdjustments: 'stockAdjustments',
+  stockTransferIssueLines: 'stockTransferIssueLines',
+  stockTransferIssues: 'stockTransferIssues',
+  stockTransferItems: 'stockTransferItems',
+  stockTransferReceiptLines: 'stockTransferReceiptLines',
+  stockTransferReceipts: 'stockTransferReceipts',
   stockTransfers: 'stockTransfers',
   storageTypes: 'storageTypes',
   supplierEnrollments: 'supplierEnrollments',
@@ -347,6 +357,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.dimensionTemplates,
   ],
   [Tables.documentCounters]: [],
+  [Tables.eWayBillThresholds]: [E_WAY_BILL_THRESHOLDS_KEY, STOCK_TRANSFERS_KEY],
   [Tables.goodsReceiptItems]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -434,6 +445,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
+    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     PICKERS.inventoryItemLots,
     PICKERS.inventoryItemQuants,
@@ -465,6 +477,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
+    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     PICKERS.inventoryItemQuants,
     PICKERS.inventoryItems,
@@ -552,6 +565,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
+    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     STORAGE_TYPES_KEY,
     POS_TERMINALS_KEY,
@@ -776,6 +790,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.purchasingGroups,
   ],
   [Tables.purchasingOrgSupplierSettings]: [ORG_SUPPLIERS_KEY],
+  [Tables.salesInvoiceLines]: [SALES_INVOICES_KEY],
+  [Tables.salesInvoices]: [SALES_INVOICES_KEY, STOCK_TRANSFERS_KEY],
   [Tables.purchases]: [
     PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
@@ -807,12 +823,12 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     STOCK_ADJUSTMENTS_KEY,
   ],
-  [Tables.stockTransfers]: [
-    ORG_INVENTORY_ITEMS_KEY,
-    LE_INVENTORY_ITEMS_KEY,
-    SITE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
-  ],
+  [Tables.stockTransferIssueLines]: [STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
+  [Tables.stockTransferIssues]: [STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
+  [Tables.stockTransferItems]: [SITE_INVENTORY_ITEMS_KEY, STOCK_TRANSFERS_KEY],
+  [Tables.stockTransferReceiptLines]: [STOCK_TRANSFERS_KEY],
+  [Tables.stockTransferReceipts]: [STOCK_TRANSFERS_KEY],
+  [Tables.stockTransfers]: [SITE_INVENTORY_ITEMS_KEY, STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
   [Tables.storageTypes]: [ORG_INVENTORY_ITEMS_KEY, LOCATIONS_KEY, STORAGE_TYPES_KEY, PICKERS.storageTypes],
   [Tables.supplierEnrollments]: [
     SITE_PURCHASES_KEY,
@@ -933,6 +949,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PAYMENT_TERMS_KEY,
+    STOCK_TRANSFERS_KEY,
     PICKERS.receivableInboundDeliveries,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,

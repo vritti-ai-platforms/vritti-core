@@ -1,0 +1,80 @@
+import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { type AnyPgColumn, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
+import { type StockTransferReceiptLineType, StockTransferReceiptLineTypeValues } from './enums';
+import { stockTransferIssueLines } from './stock-transfer-issue-lines';
+import { stockTransferItems } from './stock-transfer-items';
+import { stockTransferReceiptLines } from './stock-transfer-receipt-lines';
+
+const qb = new QueryBuilder();
+
+// Every quantity below is in the item's stock unit, 0 where nothing is there yet
+
+// How much of a transfer item is issued
+export function itemIssuedStockQty(transferItemId: AnyPgColumn): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferIssueLines.stockQty})` })
+    .from(stockTransferIssueLines)
+    .where(eq(stockTransferIssueLines.stockTransferItemId, transferItemId))}), 0)`.mapWith(Number);
+}
+
+// How much of a transfer item's issued stock is received, or written off
+export function itemSettledStockQty(transferItemId: AnyPgColumn, lineType: StockTransferReceiptLineType): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferReceiptLines.stockQty})` })
+    .from(stockTransferReceiptLines)
+    .innerJoin(stockTransferIssueLines, eq(stockTransferIssueLines.id, stockTransferReceiptLines.issueLineId))
+    .where(
+      and(
+        eq(stockTransferIssueLines.stockTransferItemId, transferItemId),
+        eq(stockTransferReceiptLines.lineType, lineType),
+      ),
+    )}), 0)`.mapWith(Number);
+}
+
+// How much of an issue line is received or written off, either way
+export function issueLineSettledStockQty(issueLineId: AnyPgColumn): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferReceiptLines.stockQty})` })
+    .from(stockTransferReceiptLines)
+    .where(eq(stockTransferReceiptLines.issueLineId, issueLineId))}), 0)`.mapWith(Number);
+}
+
+// How much of a transfer's items is requested, and how much of that is cancelled
+export function transferItemsStockQty(transferId: AnyPgColumn, column: 'stockQty' | 'cancelledStockQty'): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferItems[column]})` })
+    .from(stockTransferItems)
+    .where(eq(stockTransferItems.stockTransferId, transferId))}), 0)`.mapWith(Number);
+}
+
+// How much of a transfer's items is issued
+export function transferIssuedStockQty(transferId: AnyPgColumn): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferIssueLines.stockQty})` })
+    .from(stockTransferIssueLines)
+    .innerJoin(stockTransferItems, eq(stockTransferItems.id, stockTransferIssueLines.stockTransferItemId))
+    .where(eq(stockTransferItems.stockTransferId, transferId))}), 0)`.mapWith(Number);
+}
+
+// How much of a transfer's issued stock is received, or written off
+export function transferSettledStockQty(transferId: AnyPgColumn, lineType: StockTransferReceiptLineType): SQL<number> {
+  return sql<number>`coalesce((${qb
+    .select({ total: sql`sum(${stockTransferReceiptLines.stockQty})` })
+    .from(stockTransferReceiptLines)
+    .innerJoin(stockTransferIssueLines, eq(stockTransferIssueLines.id, stockTransferReceiptLines.issueLineId))
+    .innerJoin(stockTransferItems, eq(stockTransferItems.id, stockTransferIssueLines.stockTransferItemId))
+    .where(
+      and(eq(stockTransferItems.stockTransferId, transferId), eq(stockTransferReceiptLines.lineType, lineType)),
+    )}), 0)`.mapWith(Number);
+}
+
+// A transfer's progress, summed over its items in their stock units
+export function transferProgress(transferId: AnyPgColumn) {
+  return {
+    requestedQty: transferItemsStockQty(transferId, 'stockQty'),
+    cancelledQty: transferItemsStockQty(transferId, 'cancelledStockQty'),
+    issuedQty: transferIssuedStockQty(transferId),
+    receivedQty: transferSettledStockQty(transferId, StockTransferReceiptLineTypeValues.RECEIVED),
+    writtenOffQty: transferSettledStockQty(transferId, StockTransferReceiptLineTypeValues.WRITTEN_OFF),
+  };
+}

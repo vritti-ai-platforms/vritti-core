@@ -19,7 +19,7 @@ import {
 } from './docs/select-api.docs';
 import { LEGAL_ENTITY_SELECT_MODES } from './dto/legal-entity-select-query.dto';
 import { PURCHASING_ORGANIZATION_SELECT_MODES } from './dto/purchasing-organization-select-query.dto';
-import { SiteSelectQueryDto } from './dto/site-select-query.dto';
+import { SITE_SELECT_MODES } from './dto/site-select-query.dto';
 import { LegalEntitySelectApiService } from './services/legal-entity-select-api.service';
 import { PurchasingOrgSelectApiService } from './services/purchasing-org-select-api.service';
 import { SiteSelectApiService } from './services/site-select-api.service';
@@ -46,17 +46,21 @@ export class CoreSelectApiController {
     return this.appService.findForSelect(orgId, query);
   }
 
-  // Returns the session workspace's active sites for select dropdowns — a purchasing organization's, else the legal
-  // entity's — optionally only the given ones; outside both there are none
+  // Returns active sites for select dropdowns in the request's mode: workspace (the default) the session workspace's — a
+  // purchasing organization's, else the legal entity's — optionally only the given ones; organization every site of the
+  // organization, in the organization workspace
   @Get('sites')
   @ApiSelectSites()
+  @ApiSelectModes(SITE_SELECT_MODES)
   selectSites(
+    @OrgId() orgId: string,
     @LegalEntityId() legalEntityId: string | undefined,
     @PurchasingOrgId() purchasingOrganizationId: string | undefined,
-    @Query() query: SiteSelectQueryDto,
+    @SiteId() siteId: string | undefined,
+    @SelectModeQuery(SITE_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
-    this.logger.log(`GET /select-api/sites (search=${query.search ?? 'none'})`);
-    return this.siteSelectApiService.findForSelect({ legalEntityId, purchasingOrganizationId }, query);
+    this.logger.log(`GET /select-api/sites — ${query.mode} (search=${query.search ?? 'none'})`);
+    return this.siteSelectApiService.findForSelect({ orgId, legalEntityId, purchasingOrganizationId, siteId }, query);
   }
 
   // Returns the organization's legal entities as select options, in the request's mode

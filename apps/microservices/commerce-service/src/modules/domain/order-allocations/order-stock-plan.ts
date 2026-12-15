@@ -28,6 +28,13 @@ export interface StockTake {
   quantity: number;
 }
 
+// One quant offered for a stock transfer, with what it holds free and how much of it the plan takes
+export interface StockPick {
+  quant: PickQuantRow;
+  available: Decimal;
+  take: Decimal;
+}
+
 export interface StockPlanLine {
   itemId: string;
   // How many of the ordered quantity the stock at the site covers
@@ -52,6 +59,24 @@ export function inPickOrder(quants: PickQuantRow[], strategy: InventoryPickStrat
   });
 }
 
+// What a quant holds beyond what is reserved, never below nothing
+export function freeQuantity(quant: Pick<PickQuantRow, 'quantity' | 'reservedQuantity'>): Decimal {
+  return Decimal.max(0, new Decimal(quant.quantity).minus(quant.reservedQuantity));
+}
+
+// Takes the item's free stock earliest expiry first until the quantity is met, offering every quant with stock free; the
+// quantity may be more than the stock holds, the plan then taking all of it
+export function planFefoPicks(quants: PickQuantRow[], quantity: Decimal): StockPick[] {
+  let left = quantity;
+  return inPickOrder(quants, InventoryPickStrategyValues.FEFO).flatMap((quant) => {
+    const available = freeQuantity(quant);
+    if (available.lessThanOrEqualTo(0)) return [];
+    const take = Decimal.max(0, Decimal.min(left, available));
+    left = left.minus(take);
+    return [{ quant, available, take }];
+  });
+}
+
 // Works out, line by line, how many of each ordered quantity the site's stock covers and which quants give it. A line
 // is sent whole units at a time: as many as its scarcest component allows. Earlier lines take stock first. A component
 // is left out — the line is not held back by it and nothing is taken — when its unit has no conversion, or when its
@@ -71,7 +96,7 @@ export function planOrderStock(
       inventoryItemId,
       inPickOrder(own, pickItem.pickStrategy).map((quant) => ({
         quantId: quant.quantId,
-        available: Decimal.max(0, new Decimal(quant.quantity).minus(quant.reservedQuantity)),
+        available: freeQuantity(quant),
       })),
     );
   }

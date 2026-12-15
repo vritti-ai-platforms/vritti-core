@@ -1,14 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, exists, getColumns, inArray, ne, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  getColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   blockedForEvery,
   hasSourcingRule,
-  hasSupplierItem,
   isPreferredSupplierAt,
+  otherThanSite,
   type PartyIdentifierType,
   type PartyType,
   parties,
@@ -21,14 +33,16 @@ import {
   supplierItemPrices,
   supplierItems,
   supplierLeEnrollments,
+  supplierOfferedUomIds,
   supplierPoEnrollmentField,
   supplierPoEnrollments,
   supplierQuotations,
-  supplierSoldUoms,
   suppliers,
+  suppliesItem,
   TaxIdIdentifierTypes,
   TaxRegistrationTypeValues,
 } from '@/db/schema';
+import type { SupplyingSiteDto } from '../dto/entity/supplying-site.dto';
 
 // One field of the party's tax ID — the primary active identifier of a tax-ID type — or null when it has none on record
 const partyTaxIdField = <T>(column: AnyPgColumn) =>
@@ -64,6 +78,8 @@ export type SupplierDetailRow = SupplierWithParty & {
   legalEntityCount: number;
   itemCount: number;
 };
+
+export type InternalSupplier = { id: string; code: string; siteId: string; legalEntityId: string };
 
 export type SupplierCounts = {
   itemCount: number;
@@ -108,16 +124,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         allowed: {
           ...this.supplierFields(filters),
           isPreferred,
-          soldUomIds: {
-            value: sql<string[] | null>`${supplierSoldUoms.soldUomIds}`,
-            join: {
-              table: supplierSoldUoms,
-              on: and(
-                eq(supplierSoldUoms.soldSupplierId, suppliers.id),
-                eq(supplierSoldUoms.soldInventoryItemId, filters.pricedItemId),
-              ) as SQL,
-            },
-          },
+          soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
           itemPrice: computedAdditional<object | null>(),
         },
       },
@@ -173,14 +180,18 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         },
       },
       suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
+      supplyingSiteId: suppliers.supplyingSiteId,
+      supplyingSite: computedAdditional<SupplyingSiteDto | null>({ needs: ['supplyingSiteId'] }),
     };
   }
 
-  // Builds the picker's conditions: active, supplying the items, orderable at the site, allowed by its rules
+  // Builds the picker's conditions: active, supplying the items, orderable at the site and not the site itself, allowed
+  // by its rules
   private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
     if (filters.enrolledAtSiteId) {
+      conditions.push(otherThanSite(filters.enrolledAtSiteId));
       conditions.push(
         exists(
           this.db
@@ -196,21 +207,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         ),
       );
     }
-    if (filters.inventoryItemId) {
-      conditions.push(
-        exists(
-          this.db
-            .select({ one: sql`1` })
-            .from(supplierItems)
-            .where(
-              and(
-                eq(supplierItems.supplierId, suppliers.id),
-                eq(supplierItems.inventoryItemId, filters.inventoryItemId),
-              ),
-            ),
-        ),
-      );
-    }
+    if (filters.inventoryItemId) conditions.push(suppliesItem(suppliers.id, filters.inventoryItemId));
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);
     const itemIds = filters.supplyingInventoryItemIds ?? [];
@@ -221,10 +218,10 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return conditions;
   }
 
-  // Whether the supplier was set up for any of the picker's items, at a site only
+  // Whether the supplier offers any of the picker's items, at a site only
   private suppliesAnyItem(filters: SupplierSelectFilters): SQL | undefined {
     return filters.supplyingInventoryItemIds?.length && filters.enrolledAtSiteId
-      ? hasSupplierItem(suppliers.id, filters.supplyingInventoryItemIds)
+      ? suppliesItem(suppliers.id, filters.supplyingInventoryItemIds)
       : undefined;
   }
 
@@ -293,9 +290,49 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return counts;
   }
 
-  // Whether the party is already a supplier of the caller's organization
+  // Whether the party is already an outside supplier of the caller's organization
   isPartySupplier(partyId: string): Promise<boolean> {
-    return this.exists(eq(suppliers.partyId, partyId));
+    return this.exists(and(eq(suppliers.partyId, partyId), isNull(suppliers.supplyingSiteId)) as SQL);
+  }
+
+  // Whether the site already is an internal supplier of the caller's organization
+  isSiteSupplier(siteId: string): Promise<boolean> {
+    return this.exists(eq(suppliers.supplyingSiteId, siteId));
+  }
+
+  // Loads an internal supplier with its site and that site's legal entity (its party's), or nothing for an outside one
+  async findInternal(id: string): Promise<InternalSupplier | undefined> {
+    const [row] = await this.db
+      .select({
+        id: suppliers.id,
+        code: suppliers.code,
+        siteId: sql<string>`${suppliers.supplyingSiteId}`,
+        legalEntityId: sql<string>`${parties.legalEntityId}`,
+      })
+      .from(suppliers)
+      .innerJoin(parties, eq(parties.id, suppliers.partyId))
+      .where(and(eq(suppliers.id, id), isNotNull(suppliers.supplyingSiteId), isNotNull(parties.legalEntityId)))
+      .limit(1);
+    return row;
+  }
+
+  // Returns the units the supplier offers the item in, or null when it does not offer the item
+  async findOfferedUomIds(id: string, inventoryItemId: string): Promise<string[] | null> {
+    const [row] = await this.db
+      .select({ uomIds: supplierOfferedUomIds(suppliers.id, inventoryItemId) })
+      .from(suppliers)
+      .where(eq(suppliers.id, id))
+      .limit(1);
+    return row ? row.uomIds : null;
+  }
+
+  // Returns the sites that are internal suppliers of the caller's organization
+  async findSupplyingSiteIds(): Promise<string[]> {
+    const rows = await this.db
+      .select({ siteId: sql<string>`${suppliers.supplyingSiteId}` })
+      .from(suppliers)
+      .where(isNotNull(suppliers.supplyingSiteId));
+    return rows.map((row) => row.siteId);
   }
 
   // Whether another supplier of the caller's organization already has the code

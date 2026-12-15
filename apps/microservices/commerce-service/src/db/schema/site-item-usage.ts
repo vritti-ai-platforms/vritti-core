@@ -1,11 +1,6 @@
-import { and, eq, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
-import {
-  GoodsReceiptStatusValues,
-  PurchaseStatusValues,
-  StockAdjustmentStatusValues,
-  StockTransferStatusValues,
-} from './enums';
+import { GoodsReceiptStatusValues, PurchaseStatusValues, StockAdjustmentStatusValues } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
 import { inventoryItemQuants } from './inventory-item-quants';
@@ -18,11 +13,10 @@ import {
 } from './purchase-orders';
 import { purchases } from './purchases';
 import { stockAdjustments } from './stock-adjustments';
-import { stockTransfers } from './stock-transfers';
 
 // What still holds an item at a site, read for the given item and site: the stock on hand there, the open purchases
 // buying it for the site, the POs with quantity of it still to come there, the draft stock adjustments and goods
-// receipts naming it, and the stock transfers of it still on their way in
+// receipts naming it
 export function siteItemUsageSql(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
   const qb = new QueryBuilder();
   return {
@@ -78,16 +72,6 @@ export function siteItemUsageSql(inventoryItemId: AnyPgColumn, siteId: AnyPgColu
           eq(goodsReceiptItems.inventoryItemId, inventoryItemId),
         ),
       )}), '{}')`,
-    incomingTransferCount: sql<number>`(${qb
-      .select({ count: sql`count(*)` })
-      .from(stockTransfers)
-      .where(
-        and(
-          eq(stockTransfers.toSiteId, siteId),
-          inArray(stockTransfers.status, [StockTransferStatusValues.REQUESTED, StockTransferStatusValues.IN_TRANSIT]),
-          eq(stockTransfers.inventoryItemId, inventoryItemId),
-        ),
-      )})`.mapWith(Number),
   };
 }
 
@@ -99,6 +83,5 @@ export function siteItemRemovableSql(usage: SiteItemUsageSql): SQL<boolean> {
     and cardinality(${usage.openPurchaseNumbers}) = 0
     and cardinality(${usage.openPurchaseOrderNumbers}) = 0
     and cardinality(${usage.draftAdjustmentCodes}) = 0
-    and cardinality(${usage.draftReceiptNumbers}) = 0
-    and ${usage.incomingTransferCount} = 0)`;
+    and cardinality(${usage.draftReceiptNumbers}) = 0)`;
 }

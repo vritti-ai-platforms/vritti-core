@@ -1,0 +1,77 @@
+import { PDFDocument } from 'pdf-lib';
+import type { SalesInvoiceDetailResponseDto } from '../dto/response/sales-invoice-detail-response.dto';
+import { SalesInvoiceDocumentsService } from './sales-invoice-documents.service';
+
+const inr = (value: string) => ({ currency: 'INR' as const, value });
+
+const tax = (code: string, name: string, rate: string, taxable: string, amount: string) => ({
+  taxComponentId: `comp-${code}`,
+  componentCode: code,
+  componentName: name,
+  rate,
+  taxableValue: inr(taxable),
+  taxAmount: inr(amount),
+});
+
+const invoice = (lineCount: number): SalesInvoiceDetailResponseDto => ({
+  id: 'invoice-1',
+  legalEntityId: 'le-1',
+  sellerSite: { id: 'site-wh', name: 'Kukatpally Warehouse', code: 'kkp-wh' },
+  buyerLegalEntityId: 'le-1',
+  buyerSite: { id: 'site-blr', name: 'Indiranagar', code: 'blr-1' },
+  documentType: 'INVOICE',
+  sourceType: 'STOCK_TRANSFER_ISSUE',
+  sourceId: 'issue-1',
+  invoiceNumber: 'ST/26-27/00001',
+  invoiceDate: '2026-12-15',
+  sellerRegistrationId: 'reg-ts',
+  sellerGstin: '36AAZFP5239K1ZD',
+  sellerLegalName: 'PVS Pharma LLP',
+  sellerAddress: { address: '12 KPHB Road', city: 'Hyderabad', state: 'Telangana', pincode: '500072' },
+  buyerRegistrationId: 'reg-ka',
+  buyerGstin: '29AAZFP5239K1ZB',
+  buyerLegalName: 'PVS Pharma LLP',
+  buyerAddress: null,
+  placeOfSupply: { id: 'juris-ka', name: 'Karnataka', regionCode: '29' },
+  currencyCode: 'INR',
+  subtotal: inr('100.00'),
+  taxAmount: inr('5.00'),
+  totalAmount: inr('105.00'),
+  irn: null,
+  ackNumber: null,
+  ackDate: null,
+  createdBy: null,
+  createdAt: '2026-12-15T10:00:00.000Z',
+  lines: Array.from({ length: lineCount }, (_, index) => ({
+    id: `line-${index + 1}`,
+    lineNumber: index + 1,
+    inventoryItemId: 'item-1',
+    itemName: 'Dolo 650 Tablet with a rather long product name that has to be shortened',
+    itemSku: 'dolo-650',
+    hsnCode: index % 2 === 0 ? '30049099' : null,
+    uomId: 'uom-strip',
+    uomSymbol: 'strip',
+    unitQty: '3',
+    stockQty: '30',
+    unitPrice: inr('33.33'),
+    taxableValue: inr('100.00'),
+    taxAmount: inr('5.00'),
+    lineTotal: inr('105.00'),
+    taxClassId: 'class-medicines',
+    taxes: [tax('igst', 'IGST', '5', '100.00', '5.00')],
+  })),
+  taxSummary: [tax('igst', 'IGST', '5', '100.00', '5.00')],
+});
+
+describe('SalesInvoiceDocumentsService', () => {
+  it('renders a one-page tax invoice named after its number', async () => {
+    const { buffer, filename } = await new SalesInvoiceDocumentsService().renderPdf(invoice(2));
+    expect(filename).toBe('ST-26-27-00001.pdf');
+    expect((await PDFDocument.load(buffer)).getPageCount()).toBe(1);
+  });
+
+  it('continues the lines on further pages', async () => {
+    const { buffer } = await new SalesInvoiceDocumentsService().renderPdf(invoice(60));
+    expect((await PDFDocument.load(buffer)).getPageCount()).toBeGreaterThan(1);
+  });
+});

@@ -1,6 +1,5 @@
-import { and, eq, exists, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   codeCheck,
@@ -8,7 +7,6 @@ import {
   index,
   integer,
   pgPolicy,
-  QueryBuilder,
   timestamp,
   unique,
   uniqueIndex,
@@ -31,6 +29,7 @@ export const suppliers = commerceSchema.table(
       .notNull()
       .references(() => parties.id),
     code: varchar('code', { length: 100 }).notNull(),
+    supplyingSiteId: uuid('supplying_site_id'),
     notes: varchar('notes', { length: 500 }),
     purchasingBlocked: boolean('purchasing_blocked').notNull().default(false),
     postingBlocked: boolean('posting_blocked').notNull().default(false),
@@ -44,7 +43,12 @@ export const suppliers = commerceSchema.table(
   (table) => [
     uniqueIndex('uq_suppliers_org_code').on(table.organizationId, table.code),
     codeCheck('suppliers_code_chk', table.code),
-    uniqueIndex('uq_suppliers_org_party').on(table.organizationId, table.partyId),
+    uniqueIndex('uq_suppliers_org_party')
+      .on(table.organizationId, table.partyId)
+      .where(sql`${table.supplyingSiteId} IS NULL`),
+    uniqueIndex('uq_suppliers_org_supplying_site')
+      .on(table.organizationId, table.supplyingSiteId)
+      .where(sql`${table.supplyingSiteId} IS NOT NULL`),
     unique('uq_suppliers_id_party').on(table.id, table.partyId),
     index('idx_suppliers_party').on(table.partyId),
     orgIsolationPolicy(),
@@ -53,6 +57,20 @@ export const suppliers = commerceSchema.table(
 
 export type Supplier = typeof suppliers.$inferSelect;
 export type NewSupplier = typeof suppliers.$inferInsert;
+
+export const SupplierKindValues = {
+  EXTERNAL: 'EXTERNAL',
+  INTERNAL: 'INTERNAL',
+} as const;
+export type SupplierKind = (typeof SupplierKindValues)[keyof typeof SupplierKindValues];
+
+// Whether the supplier is of one of the kinds: internal when it supplies from one of our sites, external otherwise
+export function supplierKindIn(kinds: string[]): SQL {
+  return inArray(
+    sql`CASE WHEN ${suppliers.supplyingSiteId} IS NULL THEN ${SupplierKindValues.EXTERNAL} ELSE ${SupplierKindValues.INTERNAL} END`,
+    kinds,
+  );
+}
 
 export const supplierItems = commerceSchema.table(
   'supplier_items',
@@ -93,36 +111,3 @@ export const supplierItems = commerceSchema.table(
 
 export type SupplierItem = typeof supplierItems.$inferSelect;
 export type NewSupplierItem = typeof supplierItems.$inferInsert;
-
-// Whether the organization has set the item, or any of the items, up as one of the supplier's items, in any unit — what a
-// site whose rules require supplier items buys it by
-export function hasSupplierItem(
-  supplierId: AnyPgColumn | string,
-  inventoryItemId: AnyPgColumn | string | string[],
-): SQL {
-  return exists(
-    new QueryBuilder()
-      .select({ one: sql`1` })
-      .from(supplierItems)
-      .where(
-        and(
-          eq(supplierItems.supplierId, supplierId),
-          Array.isArray(inventoryItemId)
-            ? inArray(supplierItems.inventoryItemId, inventoryItemId)
-            : eq(supplierItems.inventoryItemId, inventoryItemId),
-        ),
-      ),
-  );
-}
-
-// The units each supplier sells each item in, as the organization set them up, to join beside a supplier on an item and
-// read through a select's additionalKeys as soldUomIds
-export const supplierSoldUoms = new QueryBuilder()
-  .select({
-    soldSupplierId: sql<string>`${supplierItems.supplierId}`.as('sold_supplier_id'),
-    soldInventoryItemId: sql<string>`${supplierItems.inventoryItemId}`.as('sold_inventory_item_id'),
-    soldUomIds: sql<string[]>`array_agg(${supplierItems.uomId}::text)`.as('sold_uom_ids'),
-  })
-  .from(supplierItems)
-  .groupBy(supplierItems.supplierId, supplierItems.inventoryItemId)
-  .as('supplier_sold_uoms');

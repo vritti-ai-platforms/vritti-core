@@ -1,6 +1,6 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
-import type { SupplierPartyType } from './suppliers';
+import type { SupplierPartyType, SupplyingSite } from './suppliers';
 
 export interface SupplierLeEnrollment {
   id: string;
@@ -9,6 +9,8 @@ export interface SupplierLeEnrollment {
   partyId: string;
   partyName: string;
   partyType: SupplierPartyType;
+  supplyingSiteId: string | null;
+  supplyingSite: SupplyingSite | null;
   legalEntityId: string;
   defaultPaymentTermId: string;
   defaultPaymentTermName: string;

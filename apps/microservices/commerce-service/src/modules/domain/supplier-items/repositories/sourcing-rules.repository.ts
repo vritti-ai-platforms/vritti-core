@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { TimelineDays } from '@vritti/api-sdk/conditions';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, gte, inArray, isNull, lte, not, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, not, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type InventoryItemSourcingRule,
   inventoryItemSourcingRules,
+  inventoryItems,
   type NewInventoryItemSourcingRule,
   orderableAtRequestSite,
   parties,
   SourcingRuleValues,
   supplierItems,
   suppliers,
+  suppliesItem,
 } from '@/db/schema';
 
 export type SourcingRuleEntryRow = Pick<
@@ -21,7 +23,7 @@ export type SourcingRuleEntryRow = Pick<
 export type AllowedSourcingRow = Pick<
   InventoryItemSourcingRule,
   'inventoryItemId' | 'supplierId' | 'sortKey' | 'validFrom' | 'validTo'
-> & { supplierItemId: string; uomId: string };
+> & { supplierItemId: string | null; uomId: string };
 
 // Matches the supplier items a joined sourcing rule covers: its supplier's, of its item, in every unit
 export function supplierItemsOfRule(): SQL {
@@ -98,13 +100,24 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
       );
   }
 
-  // Returns the given suppliers that sell the item: those with a supplier item for it
+  // Returns the given suppliers that sell the item: an outside supplier with a supplier item for it, an internal one
+  // whose site carries it
   async findSuppliersSellingItem(inventoryItemId: string, supplierIds: string[]): Promise<string[]> {
     const rows = await this.db
-      .selectDistinct({ supplierId: supplierItems.supplierId })
-      .from(supplierItems)
-      .where(and(eq(supplierItems.inventoryItemId, inventoryItemId), inArray(supplierItems.supplierId, supplierIds)));
+      .select({ supplierId: suppliers.id })
+      .from(suppliers)
+      .where(and(inArray(suppliers.id, supplierIds), suppliesItem(suppliers.id, inventoryItemId)));
     return rows.map((row) => row.supplierId);
+  }
+
+  // Whether one of the given suppliers is the site itself, as an internal supplier
+  isSiteAmong(siteId: string, supplierIds: string[]): Promise<boolean> {
+    return this.db
+      .select({ id: suppliers.id })
+      .from(suppliers)
+      .where(and(inArray(suppliers.id, supplierIds), eq(suppliers.supplyingSiteId, siteId)))
+      .limit(1)
+      .then((rows) => rows.length > 0);
   }
 
   // Names the given suppliers that no purchasing org serving the request's site can buy from
@@ -136,8 +149,9 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
       );
   }
 
-  // Returns the allowed rules for the items at a site with their order keys, each with its supplier's oldest supplier
-  // item for the item — the unit an order through it defaults to; the caller picks the first in force on a day
+  // Returns the allowed rules for the items at a site with their order keys, each of a supplier that sells the item:
+  // an outside supplier with its oldest supplier item for the item — the unit an order through it defaults to — an
+  // internal one (no supplier item) in the item's stock unit; the caller picks the first in force on a day
   findAllowedAtSite(siteId: string, inventoryItemIds: string[]): Promise<AllowedSourcingRow[]> {
     return this.db
       .selectDistinctOn([inventoryItemSourcingRules.id], {
@@ -145,17 +159,19 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
         supplierId: inventoryItemSourcingRules.supplierId,
         sortKey: inventoryItemSourcingRules.sortKey,
         supplierItemId: supplierItems.id,
-        uomId: supplierItems.uomId,
+        uomId: sql<string>`coalesce(${supplierItems.uomId}, ${inventoryItems.uomId})`,
         validFrom: inventoryItemSourcingRules.validFrom,
         validTo: inventoryItemSourcingRules.validTo,
       })
       .from(inventoryItemSourcingRules)
-      .innerJoin(supplierItems, supplierItemsOfRule())
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemSourcingRules.inventoryItemId))
+      .leftJoin(supplierItems, supplierItemsOfRule())
       .where(
         and(
           eq(inventoryItemSourcingRules.siteId, siteId),
           inArray(inventoryItemSourcingRules.inventoryItemId, inventoryItemIds),
           eq(inventoryItemSourcingRules.rule, SourcingRuleValues.ALLOWED),
+          suppliesItem(inventoryItemSourcingRules.supplierId, inventoryItemSourcingRules.inventoryItemId),
         ),
       )
       .orderBy(inventoryItemSourcingRules.id, asc(supplierItems.createdAt));

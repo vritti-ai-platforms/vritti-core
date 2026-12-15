@@ -460,11 +460,6 @@ export class InventoryItemSitesDomainService {
     if (usage.draftReceiptNumbers.length > 0) {
       blockers.push(`It is on ${this.documentList('draft goods receipt', usage.draftReceiptNumbers)}.`);
     }
-    if (usage.incomingTransferCount > 0) {
-      blockers.push(
-        `It has ${pluralize('stock transfer', usage.incomingTransferCount, true)} still to be received here.`,
-      );
-    }
     return blockers;
   }
 

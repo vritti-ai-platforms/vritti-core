@@ -326,7 +326,7 @@ describe('SupplierTermsDomainService ordering picks', () => {
 describe('SupplierTermsDomainService purchase types', () => {
   it('offers the available types with their flow steps', () => {
     const { service } = setup();
-    const { options, hasMore } = service.findPurchaseTypesForSelect({});
+    const { options, hasMore } = service.findPurchaseTypesForSelect({}, false);
     expect(hasMore).toBe(false);
     expect(options.map((option) => option.value)).toEqual([
       'DIRECT_PURCHASE',
@@ -342,9 +342,16 @@ describe('SupplierTermsDomainService purchase types', () => {
     });
   });
 
+  it('offers an internal supplier only a stock transfer', () => {
+    const { service } = setup();
+    expect(service.findPurchaseTypesForSelect({}, true).options.map((option) => option.value)).toEqual([
+      'STOCK_TRANSFER',
+    ]);
+  });
+
   it('resolves a type not available yet when asked for by value', () => {
     const { service } = setup();
-    const { options } = service.findPurchaseTypesForSelect({ values: 'PREPAID' });
+    const { options } = service.findPurchaseTypesForSelect({ values: 'PREPAID' }, false);
     expect(options).toEqual([
       expect.objectContaining({ value: 'PREPAID', additionals: expect.objectContaining({ available: false }) }),
     ]);
@@ -352,9 +359,8 @@ describe('SupplierTermsDomainService purchase types', () => {
 
   it('filters by label', () => {
     const { service } = setup();
-    expect(service.findPurchaseTypesForSelect({ search: 'direct' }).options.map((option) => option.value)).toEqual([
-      'DIRECT_PURCHASE',
-      'DIRECT_RECEIPT',
-    ]);
+    expect(
+      service.findPurchaseTypesForSelect({ search: 'direct' }, false).options.map((option) => option.value),
+    ).toEqual(['DIRECT_PURCHASE', 'DIRECT_RECEIPT']);
   });
 });

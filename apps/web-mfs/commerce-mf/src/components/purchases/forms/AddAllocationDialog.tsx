@@ -52,10 +52,11 @@ const SUPPLIES_ITEM: FilterCondition = { field: 'onlySupplying', operator: 'equa
 const SUPPLIES_ITEM_ONLY = [SUPPLIES_ITEM];
 
 // What the selected supplier's option brings that the form does not keep: the currencies it trades in, its default first,
-// and the units it sells the item in
+// whether it is a site of ours (which supplies by stock transfer, unpriced) and the units it sells or offers the item in
 interface SelectedSupplier {
   id: string;
   currencies: CurrencyCode[];
+  isInternal: boolean;
   soldUomIds: string[];
 }
 
@@ -65,6 +66,7 @@ function selectedSupplierOf(option: PricedSupplierPickerOption | null): Selected
   return {
     id: String(option.value),
     currencies: currenciesDefaultFirst(option.additionals),
+    isInternal: !!option.additionals.supplyingSite,
     soldUomIds: option.additionals.soldUomIds ?? [],
   };
 }
@@ -81,7 +83,8 @@ function priceScheme(price: SupplierItemPrice): FreeGoodsScheme | null {
 }
 
 // Allocates part of an unreleased item to a supplier in an ordering unit, no more than the item still needs save rounding up
-// to a whole unit; the price may be left empty for a direct purchase, where the supplier invoice sets it
+// to a whole unit; the price may be left empty for a direct purchase, where the supplier invoice sets it, and a site of
+// ours supplies by stock transfer with no price or scheme
 export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   binding,
   purchase,
@@ -101,9 +104,11 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     [supplierPicker.selectedOption],
   );
   const currencies = selectedSupplier?.currencies ?? NO_CURRENCIES;
-
-  // Where the site's rules require supplier items, only the units the supplier sells the item in, waiting for one
-  const uomIds = item.sourcingRulesRequired ? selectedSupplier?.soldUomIds : undefined;
+  const isInternal = selectedSupplier?.isInternal === true;
+  // Where the site's rules require supplier items, only the units an external supplier sells the item in, waiting for
+  // one; a site of ours always offers its own units of the item
+  const supplierUnitsOnly = item.sourcingRulesRequired && !isInternal;
+  const uomIds = supplierUnitsOnly || isInternal ? selectedSupplier?.soldUomIds : undefined;
   // The item's units it may be bought in, which the form's rules and caps work with
   const units = useItemUnits(item.inventoryItemId, uomIds);
   const form = useForm<AddPurchaseAllocationFormData>({
@@ -157,11 +162,16 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   };
 
   // A new supplier starts afresh with its price and scheme in the unit it prices the item in (its currencies and units
-  // come through the picker's state); where the site's rules require supplier items, one with no price orders in its
-  // own units instead. The preferred supplier the form starts on comes through here too, as the picker loads it
+  // come through the picker's state); where the site's rules require supplier items, an external one with no price
+  // orders in its own units instead. A site of ours is unpriced and keeps the unit while it offers it. The preferred
+  // supplier the form starts on comes through here too, as the picker loads it
   const handleSupplierSelect = (option: PricedSupplierPickerOption | null) => {
     form.resetField('unitPrice');
     setScheme(null);
+    if (option?.additionals.supplyingSite) {
+      if (!option.additionals.soldUomIds?.includes(form.getValues('uomId'))) form.resetField('uomId');
+      return;
+    }
     const price = supplierItemPrice(option);
     if (price) {
       form.setValue('uomId', price.uomId, DIRTY);
@@ -174,6 +184,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   // The picker priced the picked supplier again under new filters: its price fills an empty price when it is per the
   // unit ordered in
   const handleSupplierRepriced = (option: PricedSupplierPickerOption | null) => {
+    if (option?.additionals.supplyingSite) return;
     const price = supplierItemPrice(option);
     if (!price || price.uomId !== form.getValues('uomId') || form.getValues('unitPrice')?.value) return;
     fillFromPrice(price);
@@ -225,9 +236,9 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         supplierId: data.supplierId,
         uomId: data.uomId,
         primaryQty: data.primaryQty,
-        unitPrice: enteredPrice(data),
-        schemeBuyQty: data.hasScheme ? data.schemeBuyQty : undefined,
-        schemeFreeQty: data.hasScheme ? data.schemeFreeQty : undefined,
+        unitPrice: isInternal ? undefined : enteredPrice(data),
+        schemeBuyQty: data.hasScheme && !isInternal ? data.schemeBuyQty : undefined,
+        schemeFreeQty: data.hasScheme && !isInternal ? data.schemeFreeQty : undefined,
         orderDate: data.orderDate || undefined,
       })}
     >
@@ -276,7 +287,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
                   name="pricedUomId"
                   label="Unit"
                   inventoryItemId={item.inventoryItemId}
-                  supplierId={item.sourcingRulesRequired ? selectedSupplier?.id : undefined}
+                  supplierId={supplierUnitsOnly ? selectedSupplier?.id : undefined}
                   fieldKeys={{ labelKey: 'symbol', descriptionKey: 'name' }}
                   value={uomId}
                   onChange={handlePickerUnitChange}
@@ -289,30 +300,35 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           onSelectionRefresh={handleSupplierRepriced}
         />
       </FormSection>
-      <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="sm:col-span-3">
-          <Switch name="hasScheme" label="Free goods scheme" description="Supplier ships bonus units on this item." />
-        </div>
-        {hasScheme && (
-          <>
-            <TextField
-              name="schemeBuyQty"
-              label="Buy"
-              type="number"
-              integer
-              positive
-              placeholder="e.g. 9"
-              description={caps.anchor ? `In ${caps.anchor.symbol}` : undefined}
-            />
-            <TextField name="schemeFreeQty" label="Get Free" type="number" integer positive placeholder="e.g. 1" />
-            <FreeQtyPreview
-              value={computeFreeQty(caps.uomQty, schemeBuyQty, schemeFreeQty, hasScheme)}
-              uomSymbol={caps.anchor?.symbol}
-            />
-          </>
-        )}
-      </FormSection>
-      <FormSection title="Quantity & Price" contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+      {!isInternal && (
+        <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <Switch name="hasScheme" label="Free goods scheme" description="Supplier ships bonus units on this item." />
+          </div>
+          {hasScheme && (
+            <>
+              <TextField
+                name="schemeBuyQty"
+                label="Buy"
+                type="number"
+                integer
+                positive
+                placeholder="e.g. 9"
+                description={caps.anchor ? `In ${caps.anchor.symbol}` : undefined}
+              />
+              <TextField name="schemeFreeQty" label="Get Free" type="number" integer positive placeholder="e.g. 1" />
+              <FreeQtyPreview
+                value={computeFreeQty(caps.uomQty, schemeBuyQty, schemeFreeQty, hasScheme)}
+                uomSymbol={caps.anchor?.symbol}
+              />
+            </>
+          )}
+        </FormSection>
+      )}
+      <FormSection
+        title={isInternal ? 'Quantity' : 'Quantity & Price'}
+        contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"
+      >
         <AllocationQuantityField
           name="primaryQty"
           label="Quantity"
@@ -323,13 +339,15 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           caps={caps}
           onUnitChange={handleUnitChange}
         />
-        <CurrencyField
-          name="unitPrice"
-          label="Unit Price"
-          currencies={currencies}
-          defaultCurrencyCode={currencies[0]}
-          description={caps.anchor ? `Per ${caps.anchor.symbol}` : undefined}
-        />
+        {!isInternal && (
+          <CurrencyField
+            name="unitPrice"
+            label="Unit Price"
+            currencies={currencies}
+            defaultCurrencyCode={currencies[0]}
+            description={caps.anchor ? `Per ${caps.anchor.symbol}` : undefined}
+          />
+        )}
       </FormSection>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

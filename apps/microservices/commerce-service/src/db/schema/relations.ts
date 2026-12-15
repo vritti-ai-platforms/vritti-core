@@ -166,7 +166,6 @@ export const relations = defineRelations(schema, (r) => ({
     inventoryItemLots: r.many.inventoryItemLots(),
     inventoryItemLedger: r.many.inventoryItemLedger(),
     stockAdjustments: r.many.stockAdjustments(),
-    stockTransfers: r.many.stockTransfers(),
     inventoryItemLocations: r.many.inventoryItemLocations(),
     inventoryItemSites: r.many.inventoryItemSites(),
     inventoryItemMrps: r.many.inventoryItemMrps(),
@@ -498,12 +497,6 @@ export const relations = defineRelations(schema, (r) => ({
     }),
     inventoryItem: r.one.inventoryItems({
       from: r.inventoryItemSerials.inventoryItemId,
-      to: r.inventoryItems.id,
-    }),
-  },
-  stockTransfers: {
-    inventoryItem: r.one.inventoryItems({
-      from: r.stockTransfers.inventoryItemId,
       to: r.inventoryItems.id,
     }),
   },

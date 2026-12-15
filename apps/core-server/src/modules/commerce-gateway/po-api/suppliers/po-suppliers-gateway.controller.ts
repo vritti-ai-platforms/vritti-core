@@ -56,9 +56,10 @@ export class PoSuppliersGatewayController {
   create(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Body() dto: CreateSupplierPoEnrollmentDto,
+    @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedSupplierPoEnrollmentResponseDto>> {
     this.logger.log(`POST /commerce-api/po/suppliers/${supplierId}`);
-    return this.service.create(supplierId, dto);
+    return this.service.create(supplierId, dto, orgId);
   }
 
   // Replaces a supplier's buying terms in the purchasing organization
@@ -68,9 +69,10 @@ export class PoSuppliersGatewayController {
   update(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Body() dto: UpdateSupplierPoEnrollmentDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/suppliers/${supplierId}`);
-    return this.service.update(supplierId, dto);
+    return this.service.update(supplierId, dto, orgId);
   }
 
   // Blocks or unblocks buying from a supplier in the purchasing organization

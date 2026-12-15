@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import type { SupplierPickerModeValues, SupplierSelectFields } from '@/schemas/suppliers';
 import type { PricedSupplierKeys, PricedSupplierOption, SupplierOption } from './SupplierPriceOptionRow';
 
-type SharedSupplierKeys = 'currencyCode,currencyCodes,purchasingBlocked';
+type SharedSupplierKeys = 'currencyCode,currencyCodes,purchasingBlocked,supplyingSite';
 
 type PickerSelectProps<TKeys extends string, TClearable extends boolean> = DistributiveOmit<
   SelectorProps<SupplierSelectFields, never, never, TKeys, TClearable>,

@@ -167,10 +167,11 @@ export class PurchaseOrderingService {
     const groups = this.groupForDrafts(allocations);
     const joined: DraftOrderRef[] = [];
     for (const group of groups) {
-      const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
-        group.key.supplierId,
-        group.key.siteId,
-        { purchasingOrganizationId: group.purchasingOrganizationId, legalEntityId: site.legalEntityId },
+      const enrollment = this.supplierTermsService.requireOrderingTerms(
+        await this.supplierTermsService.findBySupplierAndSiteOrThrow(group.key.supplierId, group.key.siteId, {
+          purchasingOrganizationId: group.purchasingOrganizationId,
+          legalEntityId: site.legalEntityId,
+        }),
       );
       const terms = await this.supplierItemsService.findTermsAtSite(
         group.key.supplierId,
@@ -196,9 +197,11 @@ export class PurchaseOrderingService {
   // received quantity on a line of its item, unit, price and scheme, then records what it ordered when the site updates
   // supplier items from its orders, in the caller's transaction
   async createDirectOrder(order: DirectOrder): Promise<CreatedDirectOrder> {
-    const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(order.supplierId, order.siteId, {
-      purchasingOrganizationId: order.purchasingOrganizationId,
-    });
+    const enrollment = this.supplierTermsService.requireOrderingTerms(
+      await this.supplierTermsService.findBySupplierAndSiteOrThrow(order.supplierId, order.siteId, {
+        purchasingOrganizationId: order.purchasingOrganizationId,
+      }),
+    );
     const po = await this.purchaseOrdersService.createForPurchase({
       siteId: order.siteId,
       purchasingOrganizationId: order.purchasingOrganizationId,

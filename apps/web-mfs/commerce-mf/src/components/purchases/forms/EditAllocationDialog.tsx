@@ -40,7 +40,8 @@ interface EditAllocationDialogProps {
 }
 
 // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising it no further than the
-// item still needs beyond its other allocations save rounding up to a whole unit
+// item still needs beyond its other allocations save rounding up to a whole unit; an allocation to a site of ours is a
+// stock transfer, with no price or scheme
 export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   binding,
   purchase,
@@ -54,11 +55,12 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
     .minus(allocation.primaryUomQty)
     .minus(allocation.freePrimaryQty)
     .toNumber();
-  // Where the site's rules require supplier items, only the units the supplier sells the item in, and the one the
-  // allocation is in though it no longer sells it so
+  const isInternal = !!allocation.supplyingSite;
+  // Where the site's rules require supplier items, or the supplier is a site of ours, only the units it sells or offers
+  // the item in, and the one the allocation is in though it no longer does
   const uomIds = useMemo(
-    () => (item.sourcingRulesRequired ? [...allocation.soldUomIds, allocation.uomId] : undefined),
-    [item.sourcingRulesRequired, allocation.soldUomIds, allocation.uomId],
+    () => (item.sourcingRulesRequired || isInternal ? [...allocation.soldUomIds, allocation.uomId] : undefined),
+    [item.sourcingRulesRequired, isInternal, allocation.soldUomIds, allocation.uomId],
   );
   // The item's units it may be bought in, which the form's rules and caps work with
   const units = useItemUnits(item.inventoryItemId, uomIds);
@@ -123,8 +125,8 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           allocationId: allocation.id,
           primaryQty: data.primaryQty,
           ...(data.uomId !== allocation.uomId ? { uomId: data.uomId } : {}),
-          ...(isPriceChanged(unitPrice, allocation) ? { unitPrice } : {}),
-          ...(isSchemeChanged ? { schemeBuyQty, schemeFreeQty } : {}),
+          ...(!isInternal && isPriceChanged(unitPrice, allocation) ? { unitPrice } : {}),
+          ...(!isInternal && isSchemeChanged ? { schemeBuyQty, schemeFreeQty } : {}),
           ...(orderDate !== allocation.orderDate ? { orderDate } : {}),
         };
       }}
@@ -137,46 +139,51 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
         freePrimaryQty={caps.freePrimaryQty}
         unitId={uomId}
       />
-      <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="sm:col-span-3">
-          <Switch
-            name="hasScheme"
-            label="Free goods scheme"
-            disabled={purchase.quotationsRequired}
-            description={
-              purchase.quotationsRequired ? 'Set by the quotation' : 'Supplier ships bonus units on this item.'
-            }
-          />
-        </div>
-        {hasScheme && (
-          <>
-            <TextField
-              name="schemeBuyQty"
-              label="Buy"
-              description={caps.anchor ? `In ${caps.anchor.symbol}` : undefined}
-              type="number"
-              integer
-              positive
-              placeholder="e.g. 9"
+      {!isInternal && (
+        <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <Switch
+              name="hasScheme"
+              label="Free goods scheme"
               disabled={purchase.quotationsRequired}
+              description={
+                purchase.quotationsRequired ? 'Set by the quotation' : 'Supplier ships bonus units on this item.'
+              }
             />
-            <TextField
-              name="schemeFreeQty"
-              label="Get Free"
-              type="number"
-              integer
-              positive
-              placeholder="e.g. 1"
-              disabled={purchase.quotationsRequired}
-            />
-            <FreeQtyPreview
-              value={computeFreeQty(caps.uomQty, schemeBuyQty, schemeFreeQty, hasScheme)}
-              uomSymbol={caps.anchor?.symbol}
-            />
-          </>
-        )}
-      </FormSection>
-      <FormSection title="Quantity & Price" contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          </div>
+          {hasScheme && (
+            <>
+              <TextField
+                name="schemeBuyQty"
+                label="Buy"
+                description={caps.anchor ? `In ${caps.anchor.symbol}` : undefined}
+                type="number"
+                integer
+                positive
+                placeholder="e.g. 9"
+                disabled={purchase.quotationsRequired}
+              />
+              <TextField
+                name="schemeFreeQty"
+                label="Get Free"
+                type="number"
+                integer
+                positive
+                placeholder="e.g. 1"
+                disabled={purchase.quotationsRequired}
+              />
+              <FreeQtyPreview
+                value={computeFreeQty(caps.uomQty, schemeBuyQty, schemeFreeQty, hasScheme)}
+                uomSymbol={caps.anchor?.symbol}
+              />
+            </>
+          )}
+        </FormSection>
+      )}
+      <FormSection
+        title={isInternal ? 'Quantity' : 'Quantity & Price'}
+        contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"
+      >
         <AllocationQuantityField
           name="primaryQty"
           label="Quantity"
@@ -186,15 +193,21 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           caps={caps}
           onUnitChange={handleUnitChange}
         />
-        <CurrencyField
-          name="unitPrice"
-          label="Unit Price (optional)"
-          currencyCode={allocation.unitPrice.currency}
-          disabled={purchase.quotationsRequired}
-          description={
-            purchase.quotationsRequired ? 'Set by the quotation' : caps.anchor ? `Per ${caps.anchor.symbol}` : undefined
-          }
-        />
+        {!isInternal && (
+          <CurrencyField
+            name="unitPrice"
+            label="Unit Price (optional)"
+            currencyCode={allocation.unitPrice.currency}
+            disabled={purchase.quotationsRequired}
+            description={
+              purchase.quotationsRequired
+                ? 'Set by the quotation'
+                : caps.anchor
+                  ? `Per ${caps.anchor.symbol}`
+                  : undefined
+            }
+          />
+        )}
         <DatePicker name="orderDate" label="Order Date" maxDate={latestOrderDate} clearable />
       </FormSection>
       <DialogActions>

@@ -137,7 +137,6 @@ describe('InventoryItemSitesDomainService.delete', () => {
     openPurchaseOrderNumbers: [],
     draftAdjustmentCodes: [],
     draftReceiptNumbers: [],
-    incomingTransferCount: 0,
   };
 
   // A service over a repository that finds the site item and reports the given usage of it
@@ -204,17 +203,15 @@ describe('InventoryItemSitesDomainService.delete', () => {
     expect(repository.deleteAtSite).not.toHaveBeenCalled();
   });
 
-  it('refuses while a draft document or an incoming transfer could still bring stock of it', async () => {
+  it('refuses while a draft document could still bring stock of it', async () => {
     const { service, repository } = serviceWith({
       draftAdjustmentCodes: ['ADJ-7'],
       draftReceiptNumbers: ['GR-3', 'GR-4'],
-      incomingTransferCount: 1,
     });
     await expect(service.delete({ inventoryItemId: 'item-1' })).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Item Still in Use at Site',
-        detail:
-          'It is on draft stock adjustment "ADJ-7". It is on draft goods receipts "GR-3", "GR-4". It has 1 stock transfer still to be received here.',
+        detail: 'It is on draft stock adjustment "ADJ-7". It is on draft goods receipts "GR-3", "GR-4".',
       }),
     });
     expect(repository.deleteAtSite).not.toHaveBeenCalled();

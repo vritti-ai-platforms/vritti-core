@@ -1,2 +1,2 @@
 export { SiteFilter, type SiteFilterProps } from './SiteFilter';
-export { SiteSelector, type SiteSelectorProps } from './SiteSelector';
+export { type SitePickerOption, SiteSelector, type SiteSelectorProps } from './SiteSelector';

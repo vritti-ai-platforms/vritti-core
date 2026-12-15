@@ -6,7 +6,12 @@ import {
   PurchaseTypeValues,
 } from '@/schemas/purchases';
 
-const DIRECT_TYPES: PurchaseType[] = [PurchaseTypeValues.DIRECT_PURCHASE, PurchaseTypeValues.DIRECT_RECEIPT];
+// The purchase types that never go on a purchase order: received directly, or a stock transfer from a site of ours
+const NOT_ON_PO_TYPES: PurchaseType[] = [
+  PurchaseTypeValues.DIRECT_PURCHASE,
+  PurchaseTypeValues.DIRECT_RECEIPT,
+  PurchaseTypeValues.STOCK_TRANSFER,
+];
 
 // Whether a row's item may be released: allocated in full and not released yet
 export function isReleasable(row: PurchaseItemListRow): boolean {
@@ -18,7 +23,7 @@ export function isOrderable(row: PurchaseItemListRow): boolean {
   return (
     row.state === PurchaseAllocationStateValues.READY &&
     row.purchaseType !== null &&
-    !DIRECT_TYPES.includes(row.purchaseType)
+    !NOT_ON_PO_TYPES.includes(row.purchaseType)
   );
 }
 

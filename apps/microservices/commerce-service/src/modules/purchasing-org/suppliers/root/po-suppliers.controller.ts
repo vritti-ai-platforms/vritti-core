@@ -58,6 +58,13 @@ export class PoSuppliersController {
     return this.service.findForTable(state);
   }
 
+  // Returns the legal entity of the site an internal supplier supplies from, or null for an outside supplier
+  @MessagePattern({ cmd: 'po.suppliers.findSupplyingLegalEntity' })
+  findSupplyingLegalEntity(@Payload() data: { supplierId: string }): Promise<{ legalEntityId: string | null }> {
+    this.logger.log(`po.suppliers.findSupplyingLegalEntity — supplierId: ${data.supplierId}`);
+    return this.service.findSupplyingLegalEntity(data.supplierId);
+  }
+
   // Counts a supplier's items, prices, sourcing rules and quotations in the caller's purchasing org, one per tab
   @MessagePattern({ cmd: 'po.suppliers.findCounts' })
   findCounts(@Payload() data: { supplierId: string }): Promise<SupplierPoEnrollmentCountsDto> {

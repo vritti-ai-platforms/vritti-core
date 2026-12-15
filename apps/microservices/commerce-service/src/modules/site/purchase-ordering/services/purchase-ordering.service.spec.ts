@@ -14,7 +14,7 @@ import type { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-o
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
-import type { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
@@ -104,6 +104,7 @@ function setup() {
     findByLineIds: jest.fn().mockResolvedValue([]),
   };
   const supplierTermsService = {
+    requireOrderingTerms: SupplierTermsDomainService.prototype.requireOrderingTerms,
     findBySupplierAndSiteOrThrow: jest.fn().mockResolvedValue({
       paymentTermId: 'term-1',
       purchaseType: 'STANDARD',

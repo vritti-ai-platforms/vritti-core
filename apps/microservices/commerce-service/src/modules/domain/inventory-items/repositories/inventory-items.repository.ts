@@ -8,7 +8,6 @@ import {
   gt,
   inArray,
   isNotNull,
-  ne,
   notExists,
   notInArray,
   or,
@@ -24,7 +23,6 @@ import {
   currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
-  hasSupplierItem,
   type InventoryItem,
   type InventoryItemType,
   InventoryItemTypeValues,
@@ -77,9 +75,10 @@ import {
   stockAdjustments,
   stockStatusReadsOnOrder,
   stockStatusSql,
-  stockTransfers,
+  stockTransferItems,
   supplierItemPrices,
   supplierItems,
+  suppliesItem,
   taxClasses,
   uom,
 } from '@/db/schema';
@@ -159,7 +158,8 @@ export type PackageMaterialCandidateRow = {
 };
 
 // An item's stock free to take at the site of the package joined beside it: what its quants there hold beyond what is
-// reserved, stock waiting in a shipping location left out as findFreeStockAtSite leaves it; 0 where the site holds none
+// reserved, stock waiting in a shipping location or in transit left out as findFreeStockAtSite leaves it; 0 where the
+// site holds none
 export const packageMaterialFreeStock = sql<number>`coalesce((${new QueryBuilder()
   .select({ free: sql`sum(${inventoryItemQuants.quantity} - ${inventoryItemQuants.reservedQuantity})` })
   .from(inventoryItemQuants)
@@ -169,7 +169,7 @@ export const packageMaterialFreeStock = sql<number>`coalesce((${new QueryBuilder
       eq(inventoryItemQuants.siteId, orderPackages.siteId),
       eq(inventoryItemQuants.inventoryItemId, inventoryItems.id),
       gt(inventoryItemQuants.quantity, 0),
-      ne(locations.locationRole, LocationRoleValues.SHIPPING),
+      notInArray(locations.locationRole, [LocationRoleValues.SHIPPING, LocationRoleValues.TRANSIT]),
     ),
   )}), 0)`
   .mapWith(Number)
@@ -319,11 +319,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
-  // A site's inventory item options for a supplier: the site's fields, whether the legal entity set the item up as the
-  // supplier's and whether the site buys it only from suppliers set up for it, leaving out the others where the site's
+  // A site's inventory item options for a supplier: the site's fields, whether the supplier offers the item (a supplier
+  // item, or its site carrying it for an internal supplier) and whether the site buys it only from suppliers set up for it, leaving out the others where the site's
   // rules require them — every item while the site's own rule is on, else the ones it ties to it
   findForSupplierSiteSelectOptions(page: SelectPageOptions, filters: SupplierSiteInventoryItemSelectFilters) {
-    const supplied = hasSupplierItem(filters.supplierId, inventoryItems.id);
+    const supplied = suppliesItem(filters.supplierId, inventoryItems.id);
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: this.siteJoins(filters),
@@ -778,9 +778,9 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         .from(stockAdjustments)
         .where(inArray(stockAdjustments.inventoryItemId, ids)),
       this.db
-        .select({ id: stockTransfers.inventoryItemId })
-        .from(stockTransfers)
-        .where(inArray(stockTransfers.inventoryItemId, ids)),
+        .select({ id: stockTransferItems.inventoryItemId })
+        .from(stockTransferItems)
+        .where(inArray(stockTransferItems.inventoryItemId, ids)),
       this.db
         .select({ id: purchaseOrderItems.inventoryItemId })
         .from(purchaseOrderItems)
@@ -824,20 +824,20 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // Counts non-cascading references for a specific inventory item
   async countReferences(id: string): Promise<{
     stockAdjustments: number;
-    stockTransfers: number;
+    stockTransferItems: number;
     purchaseOrderItems: number;
     packagingTypeItems: number;
   }> {
     const [row] = await this.db
       .select({
         stockAdjustments: this.db.$count(stockAdjustments, eq(stockAdjustments.inventoryItemId, id)),
-        stockTransfers: this.db.$count(stockTransfers, eq(stockTransfers.inventoryItemId, id)),
+        stockTransferItems: this.db.$count(stockTransferItems, eq(stockTransferItems.inventoryItemId, id)),
         purchaseOrderItems: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.inventoryItemId, id)),
         packagingTypeItems: this.db.$count(packagingTypeItems, eq(packagingTypeItems.inventoryItemId, id)),
       })
       .from(inventoryItems)
       .where(eq(inventoryItems.id, id));
-    return row ?? { stockAdjustments: 0, stockTransfers: 0, purchaseOrderItems: 0, packagingTypeItems: 0 };
+    return row ?? { stockAdjustments: 0, stockTransferItems: 0, purchaseOrderItems: 0, packagingTypeItems: 0 };
   }
 
   // Returns the symbols of the item's units whose conversions would not come exactly to the given primary unit: to 3

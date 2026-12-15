@@ -8,6 +8,7 @@ import {
   inventoryItemSourcingRules,
   inventoryItems,
   orderableAtRequestSite,
+  otherThanSite,
   parties,
   type SourcingRule,
   SourcingRuleValues,
@@ -15,6 +16,7 @@ import {
   sourcingRuleInForce,
   supplierItems,
   suppliers,
+  suppliesItem,
   uom,
 } from '@/db/schema';
 
@@ -50,13 +52,8 @@ export type SourcingTimelineRow = {
 
 export type SourcingStanding = ReturnType<SourcingTimelineRepository['standingOn']>;
 
-// The supplier sells the item: it has a supplier item for it
-const sells = exists(
-  new QueryBuilder()
-    .select({ one: sql`1` })
-    .from(supplierItems)
-    .where(and(eq(supplierItems.supplierId, suppliers.id), eq(supplierItems.inventoryItemId, inventoryItems.id))),
-);
+// The supplier offers the item: an outside supplier's supplier item, an internal supplier's site carrying it
+const sells = suppliesItem(suppliers.id, inventoryItems.id);
 
 // The units the supplier sells the item in, in the order it added them
 const unitSymbols = new QueryBuilder()
@@ -149,8 +146,12 @@ export class SourcingTimelineRepository extends PrimaryBaseRepository<typeof inv
     );
     const onTimeline =
       'inventoryItemId' in of
-        ? and(eq(inventoryItems.id, of.inventoryItemId), or(sells, hasRule))
-        : and(eq(suppliers.id, of.supplierId), or(and(sells, isNotNull(inventoryItemSites.id)), hasRule));
+        ? and(eq(inventoryItems.id, of.inventoryItemId), otherThanSite(siteId), or(sells, hasRule))
+        : and(
+            eq(suppliers.id, of.supplierId),
+            otherThanSite(siteId),
+            or(and(sells, isNotNull(inventoryItemSites.id)), hasRule),
+          );
     return this.findAllAndCount<SourcingTimelineRow>({
       select: {
         supplierId: suppliers.id,

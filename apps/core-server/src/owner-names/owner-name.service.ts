@@ -19,6 +19,12 @@ export interface SiteRef {
   code: string;
 }
 
+export interface PurchasingOrgRef {
+  id: string;
+  name: string;
+  code: string;
+}
+
 @Injectable()
 export class OwnerNameService {
   constructor(
@@ -98,19 +104,38 @@ export class OwnerNameService {
 
   // Fills the given field of each row with its site's id, name and code, or null for a row with no site; a site that no
   // longer exists is an error
-  async withOptionalSiteRefs<T extends { siteId: string | null }, K extends string>(
+  withOptionalSiteRefs<T extends { siteId: string | null }, K extends string>(
     orgId: string,
     rows: T[],
     field: K,
   ): Promise<(T & Record<K, SiteRef | null>)[]> {
-    const siteIds = [...new Set(rows.flatMap((row) => (row.siteId ? [row.siteId] : [])))];
-    const sites = await this.siteNamesAndCodes(orgId, siteIds);
+    return this.withOptionalSiteRefsOf(orgId, rows, 'siteId', field);
+  }
+
+  // Fills the given field of each row with the id, name and code of the site its id field names; a site that no longer
+  // exists is an error
+  async withSiteRefs<I extends string, T extends Record<I, string>, K extends string>(
+    orgId: string,
+    rows: T[],
+    idField: I,
+    field: K,
+  ): Promise<(T & Record<K, SiteRef>)[]> {
+    const sites = await this.siteNamesAndCodes(orgId, [...new Set(rows.map((row) => row[idField]))]);
     return rows.map((row) => {
-      if (!row.siteId) return { ...row, [field]: null } as T & Record<K, SiteRef | null>;
-      const site = sites.get(row.siteId);
-      if (!site) throw new NotFoundException(`Site ${row.siteId} was not found.`);
-      return { ...row, [field]: { id: row.siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef | null>;
+      const siteId = row[idField];
+      const site = sites.get(siteId);
+      if (!site) throw new NotFoundException(`Site ${siteId} was not found.`);
+      return { ...row, [field]: { id: siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef>;
     });
+  }
+
+  // Fills each row's supplying site — the site an internal supplier supplies from — with its id, name and code, or null
+  // for an outside supplier; a site that no longer exists is an error
+  withSupplyingSites<T extends { supplyingSiteId: string | null }>(
+    orgId: string,
+    rows: T[],
+  ): Promise<(T & { supplyingSite: SiteRef | null })[]> {
+    return this.withOptionalSiteRefsOf(orgId, rows, 'supplyingSiteId', 'supplyingSite');
   }
 
   // Fills each row's purchasing organization name; one that no longer exists is an error
@@ -175,6 +200,29 @@ export class OwnerNameService {
     return name;
   }
 
+  // Returns one purchasing organization's id, name and code, cached; one that no longer exists is an error
+  async requirePurchasingOrgRef(orgId: string, purchasingOrgId: string): Promise<PurchasingOrgRef> {
+    const [names, codes] = await Promise.all([
+      this.cache.getMany('purchasingOrg', [purchasingOrgId]),
+      this.cache.getMany('purchasingOrgCode', [purchasingOrgId]),
+    ]);
+    if (names.missing.length > 0 || codes.missing.length > 0) {
+      const [purchasingOrg] = await this.purchasingOrganizationRepository.findByIds(orgId, [purchasingOrgId]);
+      if (!purchasingOrg) throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
+      await Promise.all([
+        this.cache.setMany('purchasingOrg', [{ id: purchasingOrg.id, name: purchasingOrg.name }]),
+        this.cache.setMany('purchasingOrgCode', [{ id: purchasingOrg.id, name: purchasingOrg.code }]),
+      ]);
+      return { id: purchasingOrg.id, name: purchasingOrg.name, code: purchasingOrg.code };
+    }
+    const name = names.names.get(purchasingOrgId);
+    const code = codes.names.get(purchasingOrgId);
+    if (name === undefined || code === undefined) {
+      throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
+    }
+    return { id: purchasingOrgId, name, code };
+  }
+
   // Names every site of a row by its id fields (e.g. a transfer's from and to sites); a site that no longer exists is an
   // error
   async requireSiteNames(orgId: string, siteIds: string[]): Promise<Map<string, string>> {
@@ -183,6 +231,25 @@ export class OwnerNameService {
     const missing = unique.find((siteId) => !sites.has(siteId));
     if (missing) throw new NotFoundException(`Site ${missing} was not found.`);
     return new Map([...sites].map(([siteId, site]) => [siteId, site.name]));
+  }
+
+  // Fills the given field of each row with the id, name and code of the site its id field names, or null when it names
+  // none; a site that no longer exists is an error
+  private async withOptionalSiteRefsOf<I extends string, T extends Record<I, string | null>, K extends string>(
+    orgId: string,
+    rows: T[],
+    idField: I,
+    field: K,
+  ): Promise<(T & Record<K, SiteRef | null>)[]> {
+    const siteIds = [...new Set(rows.flatMap((row) => (row[idField] ? [row[idField]] : [])))];
+    const sites = await this.siteNamesAndCodes(orgId, siteIds);
+    return rows.map((row) => {
+      const siteId = row[idField];
+      if (!siteId) return { ...row, [field]: null } as T & Record<K, SiteRef | null>;
+      const site = sites.get(siteId);
+      if (!site) throw new NotFoundException(`Site ${siteId} was not found.`);
+      return { ...row, [field]: { id: siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef | null>;
+    });
   }
 
   // Reads the names and codes of the given sites from the cache, fetching and caching whatever it lacks; a site that no

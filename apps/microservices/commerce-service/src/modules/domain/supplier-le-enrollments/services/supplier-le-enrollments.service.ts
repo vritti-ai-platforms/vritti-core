@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -12,6 +12,7 @@ import {
   type Supplier,
   type SupplierLeEnrollment,
   supplierEnrolledInAnyOf,
+  supplierKindIn,
   supplierLeEnrollmentActive,
   supplierLeEnrollmentPaymentBlocked,
   supplierLeEnrollmentPostingBlocked,
@@ -61,6 +62,13 @@ export class SupplierLeEnrollmentsDomainService {
     purchasingOrganizationId: {
       type: 'string',
       multiExpression: (ids) => supplierEnrolledInAnyOf(supplierLeEnrollments.supplierId, ids.map(String)),
+    },
+    kind: {
+      multiExpression: (values, operator) => {
+        const matches = supplierKindIn(values);
+        return operator === FilterOperators.IS_NOT_ANY_OF ? not(matches) : matches;
+      },
+      type: 'string',
     },
   };
 

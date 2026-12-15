@@ -1,47 +1,68 @@
-import type { DisplayUnitRatios, StockTransfer } from '@/db/schema';
+import type { StockTransferStatus } from '@/db/schema';
+import type { StockTransferRow } from '../../repositories/stock-transfers.repository';
+import { StockTransferProgressDto } from './stock-transfer-progress.dto';
+
+export const StockTransferStatusLabels: Record<StockTransferStatus, string> = {
+  DRAFT: 'Draft',
+  REQUESTED: 'Requested',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+export type StockTransferRegistrationDto = { id: string; registrationNumber: string };
 
 export class StockTransferDto {
   id: string;
-  inventoryItemId: string;
-  fromSiteId: string;
-  toSiteId: string;
-  quantity: number;
-  status: string;
-  requestedBy: string | null;
-  receivedBy: string | null;
+  transferNumber: string;
+  status: StockTransferStatus;
+  siteId: string;
+  legalEntityId: string;
+  supplyingSiteId: string;
+  supplyingLegalEntityId: string;
+  supplier: { id: string; name: string; code: string };
+  purchasingOrganizationId: string;
+  purchasingGroupId: string | null;
   notes: string | null;
-  createdAt: string;
-  updatedAt: string;
+  supplyingRegistration: StockTransferRegistrationDto | null;
+  receivingRegistration: StockTransferRegistrationDto | null;
+  itemCount: number;
+  progress: StockTransferProgressDto;
+  requestedAt: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  cancelReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 
-  static from(entity: StockTransfer): StockTransferDto {
+  // Shapes a transfer with both sites, its supplier, registrations and progress
+  static from(row: StockTransferRow): StockTransferDto {
     const dto = new StockTransferDto();
-    dto.id = entity.id;
-    dto.inventoryItemId = entity.inventoryItemId;
-    dto.fromSiteId = entity.fromSiteId;
-    dto.toSiteId = entity.toSiteId;
-    dto.quantity = entity.quantity;
-    dto.status = entity.status;
-    dto.requestedBy = entity.requestedBy ?? null;
-    dto.receivedBy = entity.receivedBy ?? null;
-    dto.notes = entity.notes ?? null;
-    dto.createdAt = entity.createdAt.toISOString();
-    dto.updatedAt = entity.updatedAt.toISOString();
+    dto.id = row.id;
+    dto.transferNumber = row.transferNumber;
+    dto.status = row.status;
+    dto.siteId = row.siteId;
+    dto.legalEntityId = row.legalEntityId;
+    dto.supplyingSiteId = row.supplyingSiteId;
+    dto.supplyingLegalEntityId = row.supplyingLegalEntityId;
+    dto.supplier = { id: row.supplierId, name: row.supplierName, code: row.supplierCode };
+    dto.purchasingOrganizationId = row.purchasingOrganizationId;
+    dto.purchasingGroupId = row.purchasingGroupId;
+    dto.notes = row.notes;
+    dto.supplyingRegistration = registrationOf(row.supplyingRegistrationId, row.supplyingRegistrationNumber);
+    dto.receivingRegistration = registrationOf(row.receivingRegistrationId, row.receivingRegistrationNumber);
+    dto.itemCount = row.itemCount;
+    dto.progress = StockTransferProgressDto.from(row.progress);
+    dto.requestedAt = row.requestedAt;
+    dto.completedAt = row.completedAt;
+    dto.cancelledAt = row.cancelledAt;
+    dto.cancelReason = row.cancelReason;
+    dto.createdAt = row.createdAt;
+    dto.updatedAt = row.updatedAt;
     return dto;
   }
 }
 
-// A stock transfer as its table lists it, with the item's name and the figures for its display unit
-export class StockTransferRowDto extends StockTransferDto {
-  inventoryItemName: string;
-  displayUnitRatios: DisplayUnitRatios;
-
-  // Maps a table row read with the item's name and display-unit figures
-  static fromRow(
-    row: StockTransfer & { inventoryItemName: string; displayUnitRatios: DisplayUnitRatios },
-  ): StockTransferRowDto {
-    const dto = Object.assign(new StockTransferRowDto(), StockTransferDto.from(row));
-    dto.inventoryItemName = row.inventoryItemName;
-    dto.displayUnitRatios = row.displayUnitRatios;
-    return dto;
-  }
+// A snapshotted registration with its number, or none when the site had none
+function registrationOf(id: string | null, registrationNumber: string | null): StockTransferRegistrationDto | null {
+  return id && registrationNumber ? { id, registrationNumber } : null;
 }

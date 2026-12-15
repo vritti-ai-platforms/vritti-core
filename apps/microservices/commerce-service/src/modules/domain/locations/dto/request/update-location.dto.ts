@@ -1,6 +1,7 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import { type LocationRole, LocationRoleValues } from '@/db/schema';
+import type { LocationRole } from '@/db/schema';
+import { MANUAL_LOCATION_ROLES } from './create-location.dto';
 
 export class UpdateLocationDto {
   @Trim({ nullify: false })
@@ -37,7 +38,7 @@ export class UpdateLocationDto {
   managerId?: string;
 
   @IsOptional()
-  @IsIn(Object.values(LocationRoleValues))
+  @IsIn(MANUAL_LOCATION_ROLES)
   locationRole?: LocationRole;
 
   @IsOptional()

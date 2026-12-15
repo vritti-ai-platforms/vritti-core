@@ -11,6 +11,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import {
   useDeleteSupplierLeEnrollment,
   useSetSupplierLeEnrollmentActive,
@@ -39,6 +40,7 @@ export const SupplierDetailPage = () => {
         description={supplier.supplierCode}
         titleSlot={
           <div className="flex flex-wrap items-center gap-2">
+            {supplier.supplyingSite && <InternalSupplierBadge site={supplier.supplyingSite} />}
             <StatusSwitch
               size="md"
               checked={supplier.isActive}

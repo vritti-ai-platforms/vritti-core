@@ -3,6 +3,7 @@ import type { AddSupplierItemDto } from '@domain/supplier-items/dto/request/add-
 import type { UpdateSupplierItemDto } from '@domain/supplier-items/dto/request/update-supplier-item.dto';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierItemDto } from '@domain/suppliers/dto/entity/supplier.dto';
+import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -14,14 +15,16 @@ export class OrgSupplierItemsService {
   constructor(
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly inventoryItemsService: InventoryItemsDomainService,
+    private readonly suppliersService: SuppliersDomainService,
   ) {}
 
-  // Adds an item to a supplier, its unit checked against the item's allowed units
+  // Adds an item to an outside supplier, its unit checked against the item's allowed units
   async addItem(
     supplierId: string,
     dto: Omit<AddSupplierItemDto, 'supplierId'>,
   ): Promise<CreateResponseDto<SupplierItemDto>> {
     this.logger.log(`addItem — supplierId=${supplierId}, itemId=${dto.inventoryItemId}, uomId=${dto.uomId}`);
+    await this.suppliersService.assertExternal(supplierId, 'supplier items');
     const inventoryItemName = await this.assertUomAllowed(dto.inventoryItemId, dto.uomId);
     return this.supplierItemsService.addItem(supplierId, dto, inventoryItemName);
   }
