@@ -276,6 +276,8 @@ export class OrderShipmentsGatewayService {
       ...(dto.pickupDate ? { pickupDate: dto.pickupDate } : {}),
       ...(dto.pickupTime ? { pickupTime: dto.pickupTime } : {}),
       ...(dto.pickupEmail ? { pickupEmail: dto.pickupEmail } : {}),
+      ...(dto.pickupType ? { pickupType: dto.pickupType } : {}),
+      ...(dto.returnType ? { returnType: dto.returnType } : {}),
       pickupAddress: pickup.address,
       deliveryAddress,
       // An undelivered parcel goes back where it came from

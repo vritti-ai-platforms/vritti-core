@@ -1,4 +1,10 @@
-import { ProviderAccountModeValues } from '@domain/providers/provider-transport';
+import {
+  ProviderAccountModeValues,
+  type ShipmentPickupType,
+  ShipmentPickupTypeValues,
+  type ShipmentReturnType,
+  ShipmentReturnTypeValues,
+} from '@domain/providers/provider-transport';
 import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
@@ -226,6 +232,15 @@ export class CreateShipmentDto {
   @IsEmail()
   @MaxLength(255)
   pickupEmail?: string;
+
+  // Who hands the parcel over and where an undelivered one goes back; only a provider that offers the choice reads them
+  @IsOptional()
+  @IsIn(ShipmentPickupTypeValues)
+  pickupType?: ShipmentPickupType;
+
+  @IsOptional()
+  @IsIn(ShipmentReturnTypeValues)
+  returnType?: ShipmentReturnType;
 }
 
 export class CancelShipmentDto {

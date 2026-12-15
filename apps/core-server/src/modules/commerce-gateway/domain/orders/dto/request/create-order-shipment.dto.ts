@@ -1,7 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEmail, IsOptional, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { OrderAddressDto } from './order-address.dto';
+
+const SHIPMENT_PICKUP_TYPES = ['SELLER', 'WAREHOUSE'] as const;
+const SHIPMENT_RETURN_TYPES = ['SELLER', 'ORIGIN'] as const;
 
 export class CreateOrderShipmentDto {
   @ApiProperty({ description: 'The courier account to book with, one of those enabled for the site' })
@@ -37,4 +40,21 @@ export class CreateOrderShipmentDto {
   @IsEmail()
   @MaxLength(255)
   pickupEmail?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Who hands the parcel to the courier: the store or a warehouse, for a courier that offers the choice (Shadowfax)',
+    enum: SHIPMENT_PICKUP_TYPES,
+  })
+  @IsOptional()
+  @IsIn(SHIPMENT_PICKUP_TYPES)
+  pickupType?: (typeof SHIPMENT_PICKUP_TYPES)[number];
+
+  @ApiPropertyOptional({
+    description: 'Where an undelivered parcel goes back: the store or the origin warehouse (Shadowfax)',
+    enum: SHIPMENT_RETURN_TYPES,
+  })
+  @IsOptional()
+  @IsIn(SHIPMENT_RETURN_TYPES)
+  returnType?: (typeof SHIPMENT_RETURN_TYPES)[number];
 }
