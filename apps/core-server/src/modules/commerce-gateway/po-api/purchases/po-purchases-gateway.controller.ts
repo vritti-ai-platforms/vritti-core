@@ -437,13 +437,13 @@ export class PoPurchasesGatewayController {
     return this.service.setItemPurchasingGroupOnAllSites(id, dto);
   }
 
-  // Returns one purchase
+  // Returns one purchase, the site that raised it named
   @Get(':id')
   @RequirePermission(PO_PURCHASES.view)
   @ApiFindById()
-  findById(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseResponseDto> {
+  findById(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<PurchaseResponseDto> {
     this.logger.log(`GET /commerce-api/po/purchases/${id}`);
-    return this.service.findById(id);
+    return this.service.findById(id, orgId);
   }
 
   // Returns one purchase item as its own page shows it, its site named
@@ -459,13 +459,13 @@ export class PoPurchasesGatewayController {
     return this.service.findItemById(id, itemId, orgId);
   }
 
-  // Returns the purchasing organization's purchases for the data table
+  // Returns the purchasing organization's purchases for the data table, each one a site raised naming that site
   @Get('table')
   @RequirePermission(PO_PURCHASES.view)
   @ApiGetTable()
-  getTable(@UserId() userId: string): Promise<PurchaseTableResponseDto> {
+  getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<PurchaseTableResponseDto> {
     this.logger.log('GET /commerce-api/po/purchases/table');
-    return this.service.findForTable(userId);
+    return this.service.findForTable(userId, orgId);
   }
 
   // Returns one page of the item list: every allocation of the items on the purchasing organization's Open purchases, an

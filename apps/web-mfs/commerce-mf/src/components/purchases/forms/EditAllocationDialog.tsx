@@ -22,14 +22,14 @@ import {
   type UpdatePurchaseAllocationFormData,
 } from '@/schemas/purchases';
 import { computeFreeQty } from '@/utils/freeQty';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
 import { allocationCaps, allocationLimit, schemeInUnit } from './allocationCaps';
 import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface EditAllocationDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   item: Pick<PurchaseItem, 'inventoryItemId' | 'siteId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
     sourcingRulesRequired: boolean;
@@ -80,7 +80,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
     },
   });
   const latestOrderDate = useLatestOrderDate(item.siteId);
-  const updateMutation = binding.useUpdateAllocation({ onSuccess });
+  const updateMutation = binding.processing.useUpdateAllocation({ onSuccess });
   const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty] = useWatch({
     control: form.control,
     name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty'],

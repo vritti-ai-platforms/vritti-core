@@ -2,14 +2,10 @@ import { useFeaturePaths } from '@vritti/platform-ui';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  PurchaseActionValues,
-  type PurchaseDetail,
-  type PurchaseItemView,
-  purchaseStatusConfig,
-} from '@/schemas/purchases';
+import { PurchaseActionValues, type PurchaseDetail, type PurchaseItemView } from '@/schemas/purchases';
 import { purchasePath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from '../bindings';
+import { isProcessing, type PurchasesBinding } from '../bindings';
+import { purchaseChangeTip } from '../purchaseState';
 
 interface PurchaseItemDangerZoneProps {
   binding: PurchasesBinding;
@@ -24,7 +20,12 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
   const itemsPath = purchasePath(useFeaturePaths(), purchase, 'items');
   const removeMutation = binding.useRemoveItem();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const blocker = removeBlocker(actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS), purchase, item);
+  const blocker = removeBlocker(
+    binding,
+    actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS),
+    purchase,
+    item,
+  );
 
   return (
     <DangerZone
@@ -47,14 +48,24 @@ export const PurchaseItemDangerZone: React.FC<PurchaseItemDangerZoneProps> = ({ 
       disabled={blocker !== null}
       warning={blocker ?? undefined}
       showWarning={blocker !== null}
-      permission={binding.permissions.edit}
+      permission={binding.itemPermissions.remove}
     />
   );
 };
 
-// Why the item can't be removed, or null when it can
-function removeBlocker(canEditItems: boolean, purchase: PurchaseDetail, item: PurchaseItemView): string | null {
-  if (!canEditItems) return `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
-  if (item.allocatedPrimaryQty > 0) return 'Part of it is allocated; remove its allocations first.';
+// Why the item can't be removed, or null when it can: the workspace that buys it removes its allocations first, a site
+// can't once the purchasing organization starts buying it
+function removeBlocker(
+  binding: PurchasesBinding,
+  canEditItems: boolean,
+  purchase: PurchaseDetail,
+  item: PurchaseItemView,
+): string | null {
+  if (!canEditItems) return purchaseChangeTip(binding, purchase);
+  if (item.allocatedPrimaryQty > 0) {
+    return isProcessing(binding)
+      ? 'Part of it is allocated; remove its allocations first.'
+      : 'The purchasing organization has started buying it; only it can change it now.';
+  }
   return null;
 }

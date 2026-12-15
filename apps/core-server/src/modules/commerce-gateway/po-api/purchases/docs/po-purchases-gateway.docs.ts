@@ -65,7 +65,8 @@ export function ApiGetTable() {
   return applyDecorators(
     ApiOperation({
       summary: 'List purchases',
-      description: "Returns a page of the purchasing organization's purchases using the user's saved table state.",
+      description:
+        "Returns a page of the purchasing organization's purchases using the user's saved table state, each one a site raised naming that site (`raisedBySite`). The `raisedBySiteId` filter takes site IDs and keeps the purchases those sites raised.",
     }),
     ApiResponse({ status: 200, description: 'Purchases retrieved.', type: PurchaseTableResponseDto }),
   );
@@ -89,7 +90,7 @@ export function ApiFindById() {
     ApiOperation({
       summary: 'Get a purchase',
       description:
-        'Returns the purchase with its purchasing organization and group. Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.',
+        'Returns the purchase with its purchasing organization and group, and the site that raised it (`raisedBySite`, null when the purchasing organization raised it). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Purchase retrieved.', type: PurchaseResponseDto }),

@@ -4,6 +4,9 @@ export const PURCHASES_FEATURE = 'purchases';
 export const SITE_PURCHASES = {
   featureCode: PURCHASES_FEATURE,
   view: 'site.purchases.view',
+  add: 'site.purchases.add',
+  edit: 'site.purchases.edit',
+  delete: 'site.purchases.delete',
   // Receives the purchasing organization's released items at the site, directly or with their invoice
   receive: 'site.purchases.receive',
   invoice: 'site.purchases.invoice',

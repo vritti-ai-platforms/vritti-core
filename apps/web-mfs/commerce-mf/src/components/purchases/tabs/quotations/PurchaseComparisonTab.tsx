@@ -12,7 +12,7 @@ import {
   purchaseStatusConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 import { PurchaseCoverage } from '../../PurchaseCoverage';
 import { coveragePercent } from '../../purchaseState';
 import { PurchaseItemAllocations } from '../items/PurchaseItemAllocations';
@@ -20,17 +20,17 @@ import { PurchaseItemQuotes } from '../items/PurchaseItemQuotes';
 import { usePurchaseItemBucketOptions } from '../items/usePurchaseItemBucketOptions';
 
 interface PurchaseComparisonTabProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
 }
 
 // The purchase's items a page at a time with their quotes side by side per primary unit, the best highlighted, and
 // the allocations sourcing them; a posted quote is taken as an allocation in one click
 export const PurchaseComparisonTab: React.FC<PurchaseComparisonTabProps> = ({ binding, purchase }) => {
-  const { permissions } = binding;
+  const { permissions } = binding.processing;
   const fmt = useFormatters();
   const queryClient = useQueryClient();
-  const comparisonQuery = binding.usePurchaseItemComparison(purchase.id);
+  const comparisonQuery = binding.processing.usePurchaseItemComparison(purchase.id);
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
@@ -101,7 +101,8 @@ export const PurchaseComparisonTab: React.FC<PurchaseComparisonTabProps> = ({ bi
     query: comparisonQuery,
     enableRowSelection: false,
     enableSorting: false,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.purchaseTableKeys.comparison(purchase.id) }),
+    onStatePush: () =>
+      queryClient.invalidateQueries({ queryKey: binding.processing.purchaseTableKeys.comparison(purchase.id) }),
   });
 
   return (

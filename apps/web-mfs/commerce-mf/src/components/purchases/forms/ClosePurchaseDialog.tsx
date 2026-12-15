@@ -6,10 +6,10 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { type PurchaseCloseReasonFormData, type PurchaseDetail, purchaseCloseReasonSchema } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface ClosePurchaseDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   onSuccess: () => void;
   onCancel: () => void;
@@ -21,7 +21,7 @@ export const ClosePurchaseDialog: React.FC<ClosePurchaseDialogProps> = ({ bindin
     resolver: zodResolver(purchaseCloseReasonSchema),
     defaultValues: { reason: '' },
   });
-  const closeMutation = binding.useClose({ onSuccess });
+  const closeMutation = binding.processing.useClose({ onSuccess });
 
   return (
     <Form

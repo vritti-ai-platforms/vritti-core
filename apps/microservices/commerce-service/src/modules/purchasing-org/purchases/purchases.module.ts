@@ -82,5 +82,6 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
     // Suppliers
     PurchasesSuppliersService,
   ],
+  exports: [PurchasesService, PurchasesItemsService, PurchasesAllocationsService, PurchasesSuppliersService],
 })
 export class PoPurchasesModule {}

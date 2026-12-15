@@ -205,10 +205,18 @@ export interface PurchaseBlockers {
   delete: string | null;
 }
 
+// The site that raised a purchase; a purchase the purchasing organization raised has none
+export interface PurchaseRaisedBySite {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface PurchaseTableRow {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
+  raisedBySite: PurchaseRaisedBySite | null;
   summary: PurchaseSummary | null;
   itemCount: number;
   progress: PurchaseProgress;
@@ -233,6 +241,7 @@ export interface PurchaseData {
   purchaseNumber: string;
   status: PurchaseStatus;
   purchasingOrganizationId: string;
+  raisedBySite: PurchaseRaisedBySite | null;
   // The desk that owns the purchase and the default for its items; null for none
   quotationsRequired: boolean;
   minQuotations: number;
@@ -450,8 +459,9 @@ export interface BulkRemovePurchaseItemsPayload {
 
 export interface BulkAddPurchaseItemsPayload {
   id: string;
-  // The site the items are needed at, and the desk they go to (else each site item's, else the purchase's)
-  siteId: string;
+  // The site the items are needed at, and the desk they go to (else each site item's, else the purchase's); a site's
+  // own purchase names neither, its items are for that site
+  siteId?: string;
   purchasingGroupId?: string;
   // Each picked item with its quantity, in the item's primary unit
   items: { inventoryItemId: string; primaryQty: number }[];
@@ -746,6 +756,23 @@ export interface CreatePurchasePayload {
   minQuotations?: number;
 }
 
+// A purchase a site raises for itself, bought by one of the purchasing organizations serving it
+export interface CreateSitePurchasePayload {
+  purchasingOrganizationId: string;
+  notes?: string;
+}
+
+export const SitePurchaseViewValues = {
+  RAISED_HERE: 'RAISED_HERE',
+  FOR_THIS_SITE: 'FOR_THIS_SITE',
+} as const;
+export type SitePurchaseView = (typeof SitePurchaseViewValues)[keyof typeof SitePurchaseViewValues];
+
+export const sitePurchaseViewConfig: Record<SitePurchaseView, { label: string }> = {
+  RAISED_HERE: { label: 'Raised here' },
+  FOR_THIS_SITE: { label: 'For this site' },
+};
+
 export interface ChangePurchaseNotesPayload {
   id: string;
   notes: string | null;
@@ -780,7 +807,8 @@ export interface PurchaseItemRef {
 export interface AddPurchaseItemPayload {
   id: string;
   inventoryItemId: string;
-  siteId: string;
+  // Named by a purchasing organization; a site's own purchase is for that site
+  siteId?: string;
   purchasingGroupId?: string;
   primaryQty: number;
   neededBy?: string;
@@ -947,6 +975,13 @@ export const createPurchaseSchema = z.object(purchaseShape);
 
 export type CreatePurchaseFormData = z.infer<typeof createPurchaseSchema>;
 
+export const createSitePurchaseSchema = z.object({
+  purchasingOrganizationId: z.uuid('Purchasing org is required'),
+  notes: purchaseShape.notes,
+});
+
+export type CreateSitePurchaseFormData = z.infer<typeof createSitePurchaseSchema>;
+
 export const purchaseNotesSchema = z.object({ notes: purchaseShape.notes });
 
 export type PurchaseNotesFormData = z.infer<typeof purchaseNotesSchema>;
@@ -981,10 +1016,17 @@ const purchaseItemShape = {
   notes: z.string(),
 };
 
-// The add-item form; an item whose primary unit cannot be split needs a whole number of it, whatever unit it is typed in
-export function buildAddPurchaseItemSchema({ allowDecimal }: { allowDecimal: boolean }) {
+// The add-item form; an item whose primary unit cannot be split needs a whole number of it, whatever unit it is typed in.
+// A purchasing organization picks the site; a site's own purchase is for that site
+export function buildAddPurchaseItemSchema({
+  allowDecimal,
+  requiresSite,
+}: {
+  allowDecimal: boolean;
+  requiresSite: boolean;
+}) {
   return z.object({
-    siteId: z.uuid('Site is required'),
+    siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
     inventoryItemId: z.uuid('Item is required'),
     ...purchaseItemShape,
     primaryQty: zodNumericField({

@@ -58,12 +58,12 @@ const routes: RouteObject[] = [
   {
     // The static `items` segment outranks the purchase's `:tab?`
     path: ':purchaseSlug/items/:itemSlug',
-    element: gated(PO_PURCHASES.view, <PurchaseItemPage />, <PurchaseItemDetailSkeleton />),
+    element: gated(PO_PURCHASES.view, <PurchaseItemPage />, <PurchaseItemDetailSkeleton buys />),
   },
   {
     // `:tab?` lets Tabs own the active tab in the URL — deep links and back/forward work
     path: ':purchaseSlug/:tab?',
-    element: gated(PO_PURCHASES.view, <PurchaseDetailPage />, <PurchaseDetailSkeleton />),
+    element: gated(PO_PURCHASES.view, <PurchaseDetailPage />, <PurchaseDetailSkeleton buys />),
   },
 ];
 

@@ -9,10 +9,10 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { CreatedPurchase } from '@/schemas/purchases';
 import { type CreatePurchaseFormData, createPurchaseSchema } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface CreatePurchaseDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   onSuccess: (purchase: CreatedPurchase) => void;
   onCancel: () => void;
 }
@@ -23,7 +23,7 @@ export const CreatePurchaseDialog: React.FC<CreatePurchaseDialogProps> = ({ bind
     resolver: zodResolver(createPurchaseSchema),
     defaultValues: { notes: '', quotationsRequired: false, minQuotations: 1 },
   });
-  const createMutation = binding.useCreate({ onSuccess: (response) => onSuccess(response.data) });
+  const createMutation = binding.processing.useCreate({ onSuccess: (response) => onSuccess(response.data) });
   const quotationsRequired = useWatch({ control: form.control, name: 'quotationsRequired' });
 
   return (

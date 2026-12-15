@@ -24,6 +24,7 @@ export const purchases = commerceSchema.table(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
     purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
+    siteId: uuid('site_id'),
     purchaseNumber: varchar('purchase_number', { length: 50 }).notNull(),
     quotationsRequired: boolean('quotations_required').notNull().default(false),
     minQuotations: smallint('min_quotations').notNull().default(1),
@@ -44,6 +45,7 @@ export const purchases = commerceSchema.table(
     unique('uq_purchases_org_purchase_number').on(table.organizationId, table.purchaseNumber),
     index('idx_purchases_purchasing_org').on(table.organizationId, table.purchasingOrganizationId),
     index('idx_purchases_status').on(table.organizationId, table.status),
+    index('idx_purchases_site').on(table.siteId),
     index('idx_purchases_purchasing_org_open')
       .on(table.organizationId, table.purchasingOrganizationId)
       .where(
@@ -54,7 +56,7 @@ export const purchases = commerceSchema.table(
       'purchases_closed_chk',
       sql`${table.status}::text <> ${sql.raw(`'${PurchaseStatusValues.CLOSED}'`)} or ${table.receivingClosedAt} is not null`,
     ),
-    ...purchasingOrgOwnedPolicies({ servedUpdates: true }),
+    ...purchasingOrgOwnedPolicies({ siteRows: true, siteWrites: true, servedUpdates: true }),
   ],
 );
 

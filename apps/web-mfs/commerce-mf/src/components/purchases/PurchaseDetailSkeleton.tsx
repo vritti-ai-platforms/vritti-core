@@ -5,21 +5,21 @@ import { PageHeaderSkeleton } from '@vritti/quantum-ui/PageHeader';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { useParams } from 'react-router-dom';
 
-const TABS = [
+const PROCESSING_TABS = [
   { value: 'overview', width: 'w-20' },
   { value: 'items', width: 'w-20' },
-  { value: 'suppliers', width: 'w-24' },
   { value: 'quotations', width: 'w-28' },
   { value: 'comparison', width: 'w-24' },
   { value: 'documents', width: 'w-24' },
 ];
+const REQUEST_TABS = PROCESSING_TABS.filter(({ value }) => value !== 'quotations' && value !== 'comparison');
 const KPI_COUNT = 4;
 const LIST_ROWS = 4;
 
 // The purchase's tab strip with the opened tab selected
-const PurchaseTabStripSkeleton = ({ active }: { active: string }) => (
+const PurchaseTabStripSkeleton = ({ active, buys }: { active: string; buys: boolean }) => (
   <div className="inline-flex h-9 w-fit items-center gap-0.5 rounded-lg bg-muted p-0.5">
-    {TABS.map(({ value, width }) => (
+    {(buys ? PROCESSING_TABS : REQUEST_TABS).map(({ value, width }) => (
       <Skeleton key={value} className={`h-7 rounded-md ${width} ${value === active ? 'bg-background' : ''}`} />
     ))}
   </div>
@@ -72,18 +72,23 @@ const PurchaseOverviewSkeleton = () => (
   </div>
 );
 
+interface PurchaseDetailSkeletonProps {
+  // The workspace buys the purchase: its quotation tabs, and a Delete danger zone beside Cancel
+  buys: boolean;
+}
+
 // The purchase detail while it loads: header, tab strip and the opened tab — the overview cards, or a tab's table
-export const PurchaseDetailSkeleton = () => {
+export const PurchaseDetailSkeleton = ({ buys }: PurchaseDetailSkeletonProps) => {
   const { tab = 'overview' } = useParams();
   return (
     <div className="flex flex-col gap-6">
       <PageHeaderSkeleton showDescription showActions />
       <div className="flex flex-col gap-2">
-        <PurchaseTabStripSkeleton active={tab} />
+        <PurchaseTabStripSkeleton active={tab} buys={buys} />
         {tab === 'overview' ? <PurchaseOverviewSkeleton /> : <DataTableSkeleton mode="tab" columns={5} />}
       </div>
       <DangerZoneSkeleton />
-      <DangerZoneSkeleton />
+      {buys && <DangerZoneSkeleton />}
     </div>
   );
 };

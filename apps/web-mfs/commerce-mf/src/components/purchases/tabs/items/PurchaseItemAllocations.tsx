@@ -5,12 +5,12 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import type { PurchaseDetail, PurchaseItemTableRow, PurchaseSourcingAllocation } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 import { EditAllocationDialog } from '../../forms/EditAllocationDialog';
 import { allocationLockTip, allocationState } from '../../purchaseState';
 
 interface PurchaseItemAllocationsProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   item: Pick<
     PurchaseItemTableRow,
@@ -36,7 +36,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
   readOnly,
 }) => {
   const fmt = useFormatters();
-  const removeMutation = binding.useRemoveAllocation();
+  const removeMutation = binding.processing.useRemoveAllocation();
   const lockTip = allocationLockTip(purchase);
   if (allocations.length === 0) {
     return (

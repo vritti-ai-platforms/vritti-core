@@ -16,6 +16,13 @@ export const PurchaseActionValues = {
 
 export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof PurchaseActionValues];
 
+export const SitePurchaseViewValues = {
+  RAISED_HERE: 'RAISED_HERE',
+  FOR_THIS_SITE: 'FOR_THIS_SITE',
+} as const;
+
+export type SitePurchaseView = (typeof SitePurchaseViewValues)[keyof typeof SitePurchaseViewValues];
+
 export const PurchaseStatusLabels: Record<PurchaseStatus, string> = {
   OPEN: 'Open',
   CLOSED: 'Closed',
@@ -28,6 +35,7 @@ export class PurchaseDto {
   purchaseNumber: string;
   status: PurchaseStatus;
   purchasingOrganizationId: string;
+  siteId: string | null;
   quotationsRequired: boolean;
   minQuotations: number;
   notes: string | null;
@@ -45,6 +53,7 @@ export class PurchaseDto {
     dto.purchaseNumber = row.purchaseNumber;
     dto.status = row.status;
     dto.purchasingOrganizationId = row.purchasingOrganizationId;
+    dto.siteId = row.siteId;
     dto.quotationsRequired = row.quotationsRequired;
     dto.minQuotations = row.minQuotations;
     dto.notes = row.notes;

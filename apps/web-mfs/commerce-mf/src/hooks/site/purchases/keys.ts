@@ -1,8 +1,10 @@
 import type { DirectReceiptOpenLinesParams } from '@/schemas/direct-receipts';
+import type { SitePurchaseView } from '@/schemas/purchases';
 import type { ReceiveWithInvoiceOpenLinesParams } from '@/schemas/receive-with-invoices';
 
 export const PURCHASES_KEY = ['commerce', 'purchases'] as const;
 export const PURCHASES_TABLE_KEY = [...PURCHASES_KEY, 'table'] as const;
+export const PURCHASES_VIEW_TABLE_KEY = (view: SitePurchaseView) => [...PURCHASES_TABLE_KEY, view] as const;
 export const PURCHASE_ITEM_LIST_TABLE_KEY = [...PURCHASES_KEY, 'item-list', 'table'] as const;
 export const PURCHASE_SETTINGS_KEY = [...PURCHASES_KEY, 'settings'] as const;
 export const PURCHASE_KEY = (id: string) => [...PURCHASES_KEY, id] as const;

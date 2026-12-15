@@ -118,7 +118,7 @@ const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ binding
   return (
     <Button
       size="sm"
-      permission={binding.permissions.edit}
+      permission={binding.itemPermissions.add}
       startAdornment={<ListPlus className="size-4" />}
       isLoading={isPending}
       disabled={addTip !== ''}
@@ -137,24 +137,24 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
   const queryClient = useQueryClient();
   const purchaseSlug = useSlugParams('purchaseSlug');
   const { data: purchase } = binding.usePurchase(purchaseSlug.id);
-  const query = binding.usePurchaseItemCandidatesTable(purchase.id);
+  const query = binding.addItems.useTable(purchase.id);
   const bulkAddMutation = binding.useBulkAddItems();
   const quantities = useCandidateQuantitiesStore();
 
   const candidatesTable = useDataTable({
     columns: COLUMNS,
-    slug: binding.itemCandidatesTableSlug,
+    slug: binding.addItems.tableSlug,
     label: 'item',
     query,
     enableRowSelection: (row) => row.original.siteItemStatus === SiteItemStatusValues.ACTIVE,
     enableSorting: true,
     enableMultiSort: false,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemCandidatesTableKey(purchase.id) }),
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.addItems.tableKey(purchase.id) }),
   });
   const { selection } = candidatesTable;
-  // The site picked in the table context: the one whose items and stock levels the table lists, and where each item
-  // added is needed
-  const siteId = candidatesTable.contextValue('site');
+  // A purchasing organization picks the site in the table context: the one whose items and stock levels the table
+  // lists, and where each item added is needed; a site's own purchase lists the site's items
+  const siteId = binding.spansSites ? candidatesTable.contextValue('site') : undefined;
   const itemsPath = purchasePath(featurePaths, purchase, 'items');
 
   // Sends every selected item (from whichever page it was picked on) with its quantity — the button is enabled only
@@ -164,9 +164,9 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
       const primaryQty = quantityOf(quantities.getState(), row);
       return primaryQty === null ? [] : [{ inventoryItemId: row.id, primaryQty }];
     });
-    if (!siteId) return;
+    if (binding.spansSites && !siteId) return;
     bulkAddMutation.mutate(
-      { id: purchase.id, siteId, items },
+      { id: purchase.id, ...(binding.spansSites ? { siteId } : {}), items },
       {
         onSuccess: () => {
           selection.clear();
@@ -181,7 +181,11 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Add Items"
-        description={`${purchase.purchaseNumber} — pick a site, then the items it carries that the purchase doesn't hold for it yet, with their quantities`}
+        description={
+          binding.spansSites
+            ? `${purchase.purchaseNumber} — pick a site, then the items it carries that the purchase doesn't hold for it yet, with their quantities`
+            : `${purchase.purchaseNumber} — the items the site carries that the purchase doesn't hold yet, with their quantities`
+        }
         actions={
           <Button variant="outline" size="sm" onClick={() => itemsPath && navigate(itemsPath)}>
             Cancel
@@ -190,10 +194,12 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
       />
       <DataTable
         table={candidatesTable}
-        permission={binding.permissions.edit}
+        permission={binding.itemPermissions.add}
         contextBar={
           <>
-            <SiteFilter key="site" name="site" label="Site" mode="context" clearable={false} selectFirst />
+            {binding.spansSites && (
+              <SiteFilter key="site" name="site" label="Site" mode="context" clearable={false} selectFirst />
+            )}
             <SelectFilter
               key="stockStatus"
               name="stockStatus"
@@ -226,10 +232,11 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
         }}
         emptyStateConfig={{
           icon: PackageSearch,
-          title: siteId ? 'Nothing to add' : 'No sites',
-          description: siteId
-            ? 'Every item this site carries at these stock levels is already on the purchase for it.'
-            : 'Add a site to this purchasing organization to buy items for it.',
+          title: binding.spansSites && !siteId ? 'No sites' : 'Nothing to add',
+          description:
+            binding.spansSites && !siteId
+              ? 'Add a site to this purchasing organization to buy items for it.'
+              : 'Every item this site carries at these stock levels is already on the purchase for it.',
         }}
       />
     </div>

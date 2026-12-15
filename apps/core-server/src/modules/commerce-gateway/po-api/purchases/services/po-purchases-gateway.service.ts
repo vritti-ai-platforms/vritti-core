@@ -69,12 +69,17 @@ import {
   type PurchaseSupplierSummaryResponseDto,
 } from '@commerce/purchases/dto/response/purchase-supplier-response.dto';
 import { type PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
+import { type PurchaseTableRowResponseDto } from '@commerce/purchases/dto/response/purchase-table-row-response.dto';
 import { type RequestedPurchaseQuotationResponseDto } from '@commerce/purchases/dto/response/requested-purchase-quotation-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
+
+type UnnamedPurchase = Omit<PurchaseResponseDto, 'raisedBySite'>;
+
+type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'raisedBySite'>;
 
 type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
 
@@ -289,10 +294,12 @@ export class PoPurchasesGatewayService {
     });
   }
 
-  // Returns one purchase
-  findById(id: string): Promise<PurchaseResponseDto> {
+  // Returns one purchase, the site that raised it named
+  async findById(id: string, orgId: string): Promise<PurchaseResponseDto> {
     this.logger.log(`po.purchases.findById — id: ${id}`);
-    return this.nats.send('commerce', 'po.purchases.findById', { id });
+    const purchase = await this.nats.send<UnnamedPurchase>('commerce', 'po.purchases.findById', { id });
+    const [named] = await this.ownerNames.withOptionalSiteRefs(orgId, [purchase], 'raisedBySite');
+    return named;
   }
 
   // Returns one purchase item as its own page shows it, its site named
@@ -303,16 +310,21 @@ export class PoPurchasesGatewayService {
     return named;
   }
 
-  // Returns the purchasing organization's purchases for the data table
-  async findForTable(userId: string): Promise<PurchaseTableResponseDto> {
+  // Returns the purchasing organization's purchases for the data table, each one a site raised naming that site
+  async findForTable(userId: string, orgId: string): Promise<PurchaseTableResponseDto> {
     this.logger.log('po.purchases.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-purchases');
-    const { result, count } = await this.nats.send<Omit<PurchaseTableResponseDto, 'state' | 'activeViewId'>>(
+    const { result, count } = await this.nats.send<{ result: UnnamedPurchaseRow[]; count: number }>(
       'commerce',
       'po.purchases.table',
       state,
     );
-    return { result, count, state, activeViewId };
+    return {
+      result: await this.ownerNames.withOptionalSiteRefs(orgId, result, 'raisedBySite'),
+      count,
+      state,
+      activeViewId,
+    };
   }
 
   // Returns one page of the item list with server-stored table state, each row's site named

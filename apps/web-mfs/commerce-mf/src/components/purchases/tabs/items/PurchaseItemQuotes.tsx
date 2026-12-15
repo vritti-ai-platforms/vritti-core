@@ -4,10 +4,10 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import type React from 'react';
 import type { PurchaseDetail, PurchaseItemQuote } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 
 interface PurchaseItemQuotesProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   // Cheapest per primary unit first within each currency, as the server sends them
   quotes: PurchaseItemQuote[];
@@ -41,7 +41,7 @@ export const PurchaseItemQuotes: React.FC<PurchaseItemQuotesProps> = ({
   align = 'center',
 }) => {
   const fmt = useFormatters();
-  const allocateMutation = binding.useAddAllocationsFromQuotation();
+  const allocateMutation = binding.processing.useAddAllocationsFromQuotation();
   const best = bestQuoteIds(quotes);
   const justify = align === 'center' ? 'justify-center' : 'justify-start';
   if (quotes.length === 0) {
@@ -61,7 +61,7 @@ export const PurchaseItemQuotes: React.FC<PurchaseItemQuotesProps> = ({
               {fmt.currency(quote.line.unitPricePerPrimary).primary}
             </Typography>
           ) : (
-            <Badge variant="outline">{binding.quotations.draftLabel}</Badge>
+            <Badge variant="outline">{binding.processing.quotations.draftLabel}</Badge>
           )}
           <Typography variant="caption" intent="muted">
             {quote.supplierName}

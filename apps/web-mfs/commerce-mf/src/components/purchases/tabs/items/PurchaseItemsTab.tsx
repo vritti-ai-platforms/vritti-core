@@ -6,6 +6,7 @@ import {
   DataTable,
   DateCell,
   getSelectionColumn,
+  type RowAction,
   RowActions,
   StringCell,
   useDataTable,
@@ -34,11 +35,11 @@ import {
 import { CategoryFilter } from '@/selectors/category';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { purchasePath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from '../../bindings';
+import { isProcessing, type ProcessingPurchasesBinding, type PurchasesBinding } from '../../bindings';
 import { AddAllocationDialog } from '../../forms/AddAllocationDialog';
 import { AddPurchaseItemDialog } from '../../forms/AddPurchaseItemDialog';
 import { EditPurchaseItemDialog } from '../../forms/EditPurchaseItemDialog';
-import { allocationLockTip, PURCHASE_PROGRESS } from '../../purchaseState';
+import { allocationLockTip, PURCHASE_PROGRESS, purchaseChangeTip } from '../../purchaseState';
 import { PurchaseItemProblems } from './PurchaseItemProblems';
 import { PurchaseItemProgress } from './PurchaseItemProgress';
 import { ReleaseItemsDialog } from './ReleaseItemsDialog';
@@ -50,6 +51,22 @@ interface PurchaseItemsTabProps {
   purchase: PurchaseDetail;
 }
 
+interface ProcessingItemsTabProps {
+  binding: ProcessingPurchasesBinding;
+  purchase: PurchaseDetail;
+}
+
+type PickedItems = { items: PurchaseItemTableRow[]; clear: () => void };
+
+interface ProcessingSelectActionsProps extends ProcessingItemsTabProps {
+  rows: PurchaseItemTableRow[];
+  ids: string[];
+  clear: () => void;
+  otherGroupTip: string | undefined;
+  onRelease: (picked: PickedItems) => void;
+  onSetOrderDate: (picked: PickedItems) => void;
+}
+
 // Whether an item may be released: not released yet and allocated in full
 function isReleasable(item: PurchaseItemTableRow): boolean {
   return item.releasedAt === null && item.allocatedPrimaryQty >= item.primaryQty;
@@ -57,40 +74,138 @@ function isReleasable(item: PurchaseItemTableRow): boolean {
 
 const OTHER_GROUP_TIP = 'Another purchasing group buys this item; only its buyers can change it.';
 
+const BUYING_STARTED_TIP = 'The purchasing organization has started buying it; only it can change it now.';
+
 // The tip of a bulk action some of whose picked items it can't take, or nothing when it takes them all
 function ineligibleTip(rows: PurchaseItemTableRow[], eligible: (item: PurchaseItemTableRow) => boolean, why: string) {
   const ineligible = rows.filter((item) => !eligible(item)).length;
   return ineligible > 0 ? `${pluralize('picked item', ineligible, true)} ${why}; untick them first.` : undefined;
 }
 
-// The purchase's items a page at a time, narrowed to how far they have got: each with its progress, the suppliers it
-// is allocated to and how many have quoted it; items are added, edited and allocated while the purchase is open, and
-// picked ones released for ordering once fully allocated (or taken back while nothing of them is past a draft PO)
+// The bulk actions only the workspace that buys the purchase has: taking released items back, setting their order
+// date, allocating them to their preferred suppliers and releasing them
+const ProcessingSelectActions: React.FC<ProcessingSelectActionsProps> = ({
+  binding,
+  purchase,
+  rows,
+  ids,
+  clear,
+  otherGroupTip,
+  onRelease,
+  onSetOrderDate,
+}) => {
+  const { permissions } = binding;
+  const confirm = useConfirm();
+  const unreleaseMutation = binding.processing.useUnreleaseItems();
+  const preferredMutation = binding.processing.useAddAllocationsFromPreferred();
+  const { data: actions } = binding.usePurchaseActions(purchase.id);
+  const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+  const canEditItems = actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
+  const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
+  const canRelease = actions.availableActions.includes(PurchaseActionValues.RELEASE_ITEMS);
+  const isOpen = purchase.status === PurchaseStatusValues.OPEN;
+
+  const orderDateTip = canEditItems ? otherGroupTip : closedTip;
+  const releaseTip = canRelease
+    ? (otherGroupTip ?? ineligibleTip(rows, isReleasable, 'are released already or not fully allocated'))
+    : (actions.blockers.release ?? closedTip);
+  const preferredTip = !canAllocate
+    ? closedTip
+    : purchase.quotationsRequired
+      ? 'This purchase allocates from quotations.'
+      : (otherGroupTip ?? ineligibleTip(rows, (item) => item.releasedAt === null, 'are released already'));
+  const unreleaseTip = isOpen
+    ? (otherGroupTip ?? ineligibleTip(rows, (item) => item.releasedAt !== null, 'are not released'))
+    : closedTip;
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        permission={permissions.edit}
+        startAdornment={<Undo2 className="size-4" />}
+        isLoading={unreleaseMutation.isPending}
+        disabled={unreleaseTip !== undefined}
+        disabledTip={unreleaseTip}
+        onClick={() => {
+          void confirm({
+            title: `Unrelease ${pluralize('item', ids.length, true)}?`,
+            description:
+              'They come off their draft purchase orders and go back to allocating; items already on a sent purchase order stay released.',
+            confirmLabel: 'Unrelease',
+            onConfirm: () => unreleaseMutation.mutateAsync({ id: purchase.id, itemIds: ids }, { onSuccess: clear }),
+          });
+        }}
+      >
+        Unrelease
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        permission={permissions.edit}
+        startAdornment={<CalendarDays className="size-4" />}
+        disabled={orderDateTip !== undefined}
+        disabledTip={orderDateTip}
+        onClick={() => onSetOrderDate({ items: rows, clear })}
+      >
+        Set Order Date
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        permission={permissions.edit}
+        startAdornment={<Star className="size-4" />}
+        isLoading={preferredMutation.isPending}
+        disabled={preferredTip !== undefined}
+        disabledTip={preferredTip}
+        onClick={() => preferredMutation.mutate({ id: purchase.id, purchaseItemIds: ids }, { onSuccess: clear })}
+      >
+        Allocate to Preferred
+      </Button>
+      <Button
+        size="sm"
+        permission={permissions.edit}
+        startAdornment={<Send className="size-4" />}
+        disabled={releaseTip !== undefined}
+        disabledTip={releaseTip}
+        onClick={() => onRelease({ items: rows, clear })}
+      >
+        Release
+      </Button>
+    </>
+  );
+};
+
+// The purchase's items a page at a time, narrowed to how far they have got: each with its progress and the suppliers
+// it is allocated to. Items are added, edited and removed while the purchase is open — at a site, on a purchase it
+// raised and while the purchasing organization hasn't started buying them. The workspace that buys the purchase also
+// allocates items, sees how many suppliers have quoted each, and releases picked ones for ordering once fully allocated
+// (or takes them back while nothing of them is past a draft PO)
 export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, purchase }) => {
   const { permissions } = binding;
+  const bucketOptions = usePurchaseItemBucketOptions(binding, purchase.id);
+  const processing = isProcessing(binding) ? binding : null;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
   const addDialog = useDialog();
   // opens for the items ticked then, and clears their selection once they are released
-  const releaseDialog = useDataDialog<{ items: PurchaseItemTableRow[]; clear: () => void }>();
-  const orderDateDialog = useDataDialog<{ items: PurchaseItemTableRow[]; clear: () => void }>();
+  const releaseDialog = useDataDialog<PickedItems>();
+  const orderDateDialog = useDataDialog<PickedItems>();
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
   const bulkRemoveMutation = binding.useBulkRemoveItems();
-  const unreleaseMutation = binding.useUnreleaseItems();
-  const preferredMutation = binding.useAddAllocationsFromPreferred();
   const confirm = useConfirm();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const availableActions = actions.availableActions;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+  const changeTip = purchaseChangeTip(binding, purchase);
   const canEditItems = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
   const canAllocate = availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
-  const canRelease = availableActions.includes(PurchaseActionValues.RELEASE_ITEMS);
-  const releaseBlocker = actions.blockers.release ?? closedTip;
   const isOpen = purchase.status === PurchaseStatusValues.OPEN;
+  const addItemsPath = purchasePath(featurePaths, purchase, 'items/add');
 
-  const bucketOptions = usePurchaseItemBucketOptions(binding, purchase.id);
   const [bySupplier, setBySupplier] = useState(true);
 
   const columns = useMemo<ColumnDef<PurchaseItemTableRow>[]>(
@@ -108,7 +223,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
               {row.original.problems.length > 0 && <PurchaseItemProblems problems={row.original.problems} />}
             </span>
             <StringCell value={row.original.inventoryItemCode} mono className="text-xs text-muted-foreground" />
-            {purchase.quotationsRequired && (
+            {processing && purchase.quotationsRequired && (
               <Typography
                 variant="caption"
                 align="center"
@@ -142,12 +257,16 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         enableSorting: true,
         cell: ({ row }) => <DateCell value={row.original.neededBy} />,
       },
-      {
-        accessorKey: 'defaultOrderDate',
-        header: 'Order Date',
-        enableSorting: false,
-        cell: ({ row }) => <DateCell value={row.original.defaultOrderDate} />,
-      },
+      ...(processing
+        ? [
+            {
+              accessorKey: 'defaultOrderDate',
+              header: 'Order Date',
+              enableSorting: false,
+              cell: ({ row }) => <DateCell value={row.original.defaultOrderDate} />,
+            } satisfies ColumnDef<PurchaseItemTableRow>,
+          ]
+        : []),
       {
         id: 'actions',
         header: '',
@@ -155,27 +274,15 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         cell: ({ row }) => {
           const item = row.original;
           const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
-          const isOtherGroup = !item.isCallersGroup;
+          // The purchasing organization's buyers each work their own group's items; a site changes its items until
+          // they are being bought
+          const isOtherGroup = processing !== null && !item.isCallersGroup;
+          const buyingStarted = processing === null && (item.allocatedPrimaryQty > 0 || item.releasedAt !== null);
           const blocked = item.problems.find(
             (problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED,
           );
-          return (
-            <RowActions
-              actions={[
-                {
-                  id: 'view',
-                  icon: Eye,
-                  label: 'View',
-                  permission: permissions.view,
-                  onClick: () => {
-                    const itemPath = purchasePath(
-                      featurePaths,
-                      purchase,
-                      `items/${buildSlug(item.inventoryItemName, item.id)}`,
-                    );
-                    if (itemPath) navigate(itemPath);
-                  },
-                },
+          const allocate: RowAction[] = processing
+            ? [
                 {
                   id: 'allocate',
                   icon: Plus,
@@ -200,7 +307,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                     className: 'max-w-2xl',
                     content: (close) => (
                       <AddAllocationDialog
-                        binding={binding}
+                        binding={processing}
                         purchase={purchase}
                         item={item}
                         onSuccess={close}
@@ -209,13 +316,33 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                     ),
                   },
                 },
+              ]
+            : [];
+          return (
+            <RowActions
+              actions={[
+                {
+                  id: 'view',
+                  icon: Eye,
+                  label: 'View',
+                  permission: permissions.view,
+                  onClick: () => {
+                    const itemPath = purchasePath(
+                      featurePaths,
+                      purchase,
+                      `items/${buildSlug(item.inventoryItemName, item.id)}`,
+                    );
+                    if (itemPath) navigate(itemPath);
+                  },
+                },
+                ...allocate,
                 {
                   id: 'edit',
                   icon: Pencil,
                   label: 'Edit',
-                  permission: permissions.edit,
-                  disabled: isOtherGroup || !canEditItems,
-                  disabledTip: isOtherGroup ? OTHER_GROUP_TIP : closedTip,
+                  permission: binding.itemPermissions.edit,
+                  disabled: isOtherGroup || !canEditItems || buyingStarted,
+                  disabledTip: isOtherGroup ? OTHER_GROUP_TIP : canEditItems ? BUYING_STARTED_TIP : changeTip,
                   dialog: {
                     title: 'Edit Item',
                     description: `Change how much ${item.inventoryItemName} the purchase needs.`,
@@ -235,13 +362,15 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   icon: Trash2,
                   label: 'Remove',
                   variant: 'destructive',
-                  permission: permissions.edit,
+                  permission: binding.itemPermissions.remove,
                   disabled: isOtherGroup || !canEditItems || item.allocatedPrimaryQty > 0,
                   disabledTip: isOtherGroup
                     ? OTHER_GROUP_TIP
                     : canEditItems
-                      ? 'Part of it is allocated; remove its allocations first.'
-                      : closedTip,
+                      ? processing
+                        ? 'Part of it is allocated; remove its allocations first.'
+                        : BUYING_STARTED_TIP
+                      : changeTip,
                   confirm: {
                     title: `Remove "${item.inventoryItemName}"?`,
                     description: `${item.inventoryItemName} is removed from the purchase.`,
@@ -258,12 +387,14 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
     ],
     [
       binding,
+      processing,
       purchase,
       permissions,
       bySupplier,
       canAllocate,
       canEditItems,
       closedTip,
+      changeTip,
       navigate,
       featurePaths,
       removeMutation.mutateAsync,
@@ -275,8 +406,8 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
     slug: binding.purchaseTableSlug(purchase.id, 'items'),
     label: 'item',
     query: itemsQuery,
-    // Any item of an open purchase; each bulk action says which picked items it can't take
-    enableRowSelection: () => isOpen,
+    // Any item of a purchase the workspace can change; each bulk action says which picked items it can't take
+    enableRowSelection: () => isOpen && (processing !== null || canEditItems),
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.purchaseTableKeys.items(purchase.id) }),
@@ -285,11 +416,11 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const addAction = (
     <Button
       size="sm"
-      permission={permissions.edit}
+      permission={binding.itemPermissions.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
       disabled={!canEditItems}
-      disabledTip={closedTip}
+      disabledTip={changeTip}
     >
       Add Item
     </Button>
@@ -304,7 +435,9 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         contextBar={
           <>
             <SelectFilter key="bucket" name="bucket" label="Progress" options={bucketOptions} mode="context" />
-            <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+            {processing && (
+              <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+            )}
           </>
         }
         searchConfig={{
@@ -330,55 +463,42 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 inactiveLabel="Combined"
                 tone="info"
               />
-              <Button
-                shortcut="n"
-                size="sm"
-                variant="outline"
-                permission={permissions.edit}
-                startAdornment={<ListPlus className="size-4" />}
-                onClick={() => {
-                  const addPath = purchasePath(featurePaths, purchase, 'items/add');
-                  if (addPath) navigate(addPath);
-                }}
-                disabled={!canEditItems}
-                disabledTip={closedTip}
-              >
-                Add Items
-              </Button>
+              {addItemsPath && (
+                <Button
+                  shortcut="n"
+                  size="sm"
+                  variant="outline"
+                  permission={binding.itemPermissions.add}
+                  startAdornment={<ListPlus className="size-4" />}
+                  onClick={() => navigate(addItemsPath)}
+                  disabled={!canEditItems}
+                  disabledTip={changeTip}
+                >
+                  Add Items
+                </Button>
+              )}
               {addAction}
             </div>
           ),
         }}
         selectActions={(_rows, selection) => {
-          const otherGroupTip = ineligibleTip(
-            selection.rows,
-            (item) => item.isCallersGroup,
-            'are bought by another purchasing group',
-          );
+          const otherGroupTip = processing
+            ? ineligibleTip(selection.rows, (item) => item.isCallersGroup, 'are bought by another purchasing group')
+            : undefined;
           const removeTip = canEditItems
             ? (otherGroupTip ??
-              ineligibleTip(selection.rows, (item) => item.allocatedPrimaryQty === 0, 'have allocations'))
-            : closedTip;
-          const orderDateTip = canEditItems ? otherGroupTip : closedTip;
-          const releaseTip = canRelease
-            ? (otherGroupTip ??
-              ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated'))
-            : releaseBlocker;
-          const preferredTip = !canAllocate
-            ? closedTip
-            : purchase.quotationsRequired
-              ? 'This purchase allocates from quotations.'
-              : (otherGroupTip ??
-                ineligibleTip(selection.rows, (item) => item.releasedAt === null, 'are released already'));
-          const unreleaseTip = isOpen
-            ? (otherGroupTip ?? ineligibleTip(selection.rows, (item) => item.releasedAt !== null, 'are not released'))
-            : closedTip;
+              ineligibleTip(
+                selection.rows,
+                (item) => item.allocatedPrimaryQty === 0,
+                processing ? 'have allocations' : 'are being bought',
+              ))
+            : changeTip;
           return (
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
                 variant="destructive"
-                permission={permissions.edit}
+                permission={binding.itemPermissions.remove}
                 startAdornment={<Trash2 className="size-4" />}
                 isLoading={bulkRemoveMutation.isPending}
                 disabled={removeTip !== undefined}
@@ -399,75 +519,27 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
               >
                 Remove
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                permission={permissions.edit}
-                startAdornment={<Undo2 className="size-4" />}
-                isLoading={unreleaseMutation.isPending}
-                disabled={unreleaseTip !== undefined}
-                disabledTip={unreleaseTip}
-                onClick={() => {
-                  void confirm({
-                    title: `Unrelease ${pluralize('item', selection.ids.length, true)}?`,
-                    description:
-                      'They come off their draft purchase orders and go back to allocating; items already on a sent purchase order stay released.',
-                    confirmLabel: 'Unrelease',
-                    onConfirm: () =>
-                      unreleaseMutation.mutateAsync(
-                        { id: purchase.id, itemIds: selection.ids },
-                        { onSuccess: () => selection.clear() },
-                      ),
-                  });
-                }}
-              >
-                Unrelease
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                permission={permissions.edit}
-                startAdornment={<CalendarDays className="size-4" />}
-                disabled={orderDateTip !== undefined}
-                disabledTip={orderDateTip}
-                onClick={() => orderDateDialog.open({ items: selection.rows, clear: selection.clear })}
-              >
-                Set Order Date
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                permission={permissions.edit}
-                startAdornment={<Star className="size-4" />}
-                isLoading={preferredMutation.isPending}
-                disabled={preferredTip !== undefined}
-                disabledTip={preferredTip}
-                onClick={() =>
-                  preferredMutation.mutate(
-                    { id: purchase.id, purchaseItemIds: selection.ids },
-                    { onSuccess: () => selection.clear() },
-                  )
-                }
-              >
-                Allocate to Preferred
-              </Button>
-              <Button
-                size="sm"
-                permission={permissions.edit}
-                startAdornment={<Send className="size-4" />}
-                disabled={releaseTip !== undefined}
-                disabledTip={releaseTip}
-                onClick={() => releaseDialog.open({ items: selection.rows, clear: selection.clear })}
-              >
-                Release
-              </Button>
+              {processing && (
+                <ProcessingSelectActions
+                  binding={processing}
+                  purchase={purchase}
+                  rows={selection.rows}
+                  ids={selection.ids}
+                  clear={selection.clear}
+                  otherGroupTip={otherGroupTip}
+                  onRelease={releaseDialog.open}
+                  onSetOrderDate={orderDateDialog.open}
+                />
+              )}
             </div>
           );
         }}
         emptyStateConfig={{
           icon: ListPlus,
           title: 'No items',
-          description: "Add what the site needs, in each item's primary unit, then allocate it to suppliers.",
+          description: processing
+            ? "Add what the site needs, in each item's primary unit, then allocate it to suppliers."
+            : "Add what the site needs, in each item's primary unit; the purchasing organization buys it.",
           action: addAction,
         }}
       />
@@ -481,43 +553,47 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
           <AddPurchaseItemDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
         )}
       />
-      <Dialog
-        handle={orderDateDialog}
-        icon={CalendarDays}
-        title="Set Order Date"
-        description="The day the supplier was ordered, for the ticked items; prices are looked up on it. New allocations take it, and allocations not released yet that were on the old date move to it and are priced again."
-        render={(close, picked) => (
-          <SetOrderDateDialog
-            binding={binding}
-            purchase={purchase}
-            items={picked.items}
-            onSuccess={() => {
-              picked.clear();
-              close();
-            }}
-            onCancel={close}
+      {processing && (
+        <>
+          <Dialog
+            handle={orderDateDialog}
+            icon={CalendarDays}
+            title="Set Order Date"
+            description="The day the supplier was ordered, for the ticked items; prices are looked up on it. New allocations take it, and allocations not released yet that were on the old date move to it and are priced again."
+            render={(close, picked) => (
+              <SetOrderDateDialog
+                binding={processing}
+                purchase={purchase}
+                items={picked.items}
+                onSuccess={() => {
+                  picked.clear();
+                  close();
+                }}
+                onCancel={close}
+              />
+            )}
           />
-        )}
-      />
-      <Dialog
-        handle={releaseDialog}
-        className="max-w-2xl"
-        icon={Send}
-        title="Release Items"
-        description="Released items join their suppliers' draft purchase orders at the site, one per supplier and currency; review and send the drafts from Purchase Orders."
-        render={(close, releasing) => (
-          <ReleaseItemsDialog
-            binding={binding}
-            purchase={purchase}
-            items={releasing.items}
-            onSuccess={() => {
-              releasing.clear();
-              close();
-            }}
-            onCancel={close}
+          <Dialog
+            handle={releaseDialog}
+            className="max-w-2xl"
+            icon={Send}
+            title="Release Items"
+            description="Released items join their suppliers' draft purchase orders at the site, one per supplier and currency; review and send the drafts from Purchase Orders."
+            render={(close, releasing) => (
+              <ReleaseItemsDialog
+                binding={processing}
+                purchase={purchase}
+                items={releasing.items}
+                onSuccess={() => {
+                  releasing.clear();
+                  close();
+                }}
+                onCancel={close}
+              />
+            )}
           />
-        )}
-      />
+        </>
+      )}
     </>
   );
 };

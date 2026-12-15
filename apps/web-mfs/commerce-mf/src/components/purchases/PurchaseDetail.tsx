@@ -12,7 +12,8 @@ interface PurchaseDetailProps {
   binding: PurchasesBinding;
 }
 
-// `…/purchases/<number~id>/<tab>` — a purchase's header with its progress, status and actions, then its tabs
+// `…/purchases/<number~id>/<tab>` — a purchase's header with when and by whom it was raised, its progress, status and
+// actions, then its tabs and its danger zone
 export const PurchaseDetail: React.FC<PurchaseDetailProps> = ({ binding }) => {
   const fmt = useFormatters();
   const { id } = useSlugParams('purchaseSlug');
@@ -31,7 +32,9 @@ export const PurchaseDetail: React.FC<PurchaseDetailProps> = ({ binding }) => {
             />
           </div>
         }
-        description={`Created ${fmt.date(purchase.createdAt).primary}`}
+        description={`Created ${fmt.date(purchase.createdAt).primary} · Raised by ${
+          purchase.raisedBySite ? purchase.raisedBySite.name : 'the purchasing organization'
+        }`}
         actions={<PurchaseDetailActions binding={binding} purchase={purchase} />}
       />
 

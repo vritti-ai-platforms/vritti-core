@@ -130,6 +130,17 @@ export class PurchasesDomainRepository extends PrimaryBaseRepository<typeof purc
     });
   }
 
+  // Whether any item of the purchase is allocated to a supplier
+  async hasAllocations(purchaseId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ one: sql`1` })
+      .from(purchaseItemAllocations)
+      .innerJoin(purchaseItems, eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId))
+      .where(eq(purchaseItems.purchaseId, purchaseId))
+      .limit(1);
+    return row !== undefined;
+  }
+
   // Sums in one query how far a purchase's items have got, in primary units: what is still to allocate, how many items are
   // released, what its allocations hold beyond their schedule lines, what is on draft POs or waiting for approval, open on
   // sent POs, received, invoiced, received and not invoiced and on its way, and whether a draft receipt or invoice is open

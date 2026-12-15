@@ -18,14 +18,14 @@ import {
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 const RATE_REQUIRED_LABEL = 'Exchange Rate Required';
 
 type FieldError = { field: string; message: string };
 
 interface ListedItemsActionDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   rows: PurchaseItemListRow[];
   onSuccess: () => void;
   onCancel: () => void;
@@ -124,7 +124,7 @@ export const ReleaseListedItemsDialog: React.FC<ListedItemsActionDialogProps> = 
   onCancel,
 }) => {
   const { form, onError, fieldMapping, refusalAlert, rateFields } = useListedActionErrors(rows, 'itemIds');
-  const releaseMutation = binding.itemList.useRelease({ onSuccess, onError });
+  const releaseMutation = binding.processing.itemList.useRelease({ onSuccess, onError });
   const itemIds = uniq(rows.map((row) => row.purchaseItemId));
   const purchaseCount = uniq(rows.map((row) => row.purchaseId)).length;
 
@@ -162,7 +162,7 @@ export const OrderListedItemsDialog: React.FC<ListedItemsActionDialogProps> = ({
   onCancel,
 }) => {
   const { form, onError, fieldMapping, refusalAlert, rateFields } = useListedActionErrors(rows, 'allocationIds');
-  const orderMutation = binding.itemList.useOrder({ onSuccess, onError });
+  const orderMutation = binding.processing.itemList.useOrder({ onSuccess, onError });
   const allocationIds = rows.flatMap((row) => (row.allocationId ? [row.allocationId] : []));
   const supplierCount = uniq(rows.map((row) => row.supplierId)).length;
 

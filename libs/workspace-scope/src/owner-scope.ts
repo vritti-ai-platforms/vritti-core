@@ -2,12 +2,15 @@ import { getColumnTable, getTableName, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, getTableConfig, type PgTable, pgPolicy } from '@vritti/api-sdk/drizzle-pg-core';
 import { anyOf, columnNames, orFalse, qualifiedName } from './building-blocks';
 import { orgIsolationPolicy } from './policies';
+import { ownSiteRowsCondition } from './read-conditions';
 import { SITE_GUC } from './settings';
+import { workspaceReadPolicies } from './workspace-condition';
 import {
   legalEntityWriteSql,
   legalEntityWritesSitesSql,
   ownedByThisWorkspaceSql,
   purchasingOrgSiteDocumentGroupSql,
+  purchasingOrgWithSiteWritesSql,
   purchasingOrgWriteSql,
   siteDocumentWithLegalEntityRowsWriteSql,
   siteDocumentWithPurchasingOrgWriteSql,
@@ -22,6 +25,7 @@ const OWNER_WRITE_CONDITIONS = {
   siteDocumentWithPurchasingOrgGrouped: siteDocumentWithPurchasingOrgWriteSql({ purchasingGroups: true }),
   legalEntityWritesSites: legalEntityWritesSitesSql,
   purchasingOrg: purchasingOrgWriteSql(),
+  purchasingOrgWithSiteWrites: purchasingOrgWithSiteWritesSql,
 } as const;
 
 // Picks an owner table's write condition from its columns: the LE-only one without site_id, the full pair otherwise
@@ -68,7 +72,8 @@ const linkedAtThisSiteSql = <TLink extends PgTable>(childFk: AnyPgColumn, link: 
   return orFalse([linked, ...(link.unlessFlagged ?? []).map(notFlaggedAtThisSiteSql)].join(' and '));
 };
 
-// Guards a table without workspace columns: it reads what its parent reads and writes only under an owner it owns
+// Guards a table without workspace columns: it reads what its parent reads and writes only under an owner it owns.
+// With ownSiteRows a site reads and writes only the rows whose own site_id is its site, whatever its parent shows it
 export const scopeFromOwnerPolicies = <
   const TTables extends readonly PgTable[],
   TLink extends PgTable = PgTable,
@@ -80,6 +85,7 @@ export const scopeFromOwnerPolicies = <
   siteInsertsThrough?: SiteInsertLink<TLink>;
   purchasingGroups?: boolean;
   parentPurchasingGroups?: boolean;
+  ownSiteRows?: boolean;
 }) => {
   const fk = options.fk.name;
   const owner = qualifiedName(options.owner);
@@ -102,14 +108,16 @@ export const scopeFromOwnerPolicies = <
   const forParentCallerGroups = options.parentPurchasingGroups
     ? ` and (${purchasingOrgSiteDocumentGroupSql(alias(0))})`
     : '';
+  const ownSite = options.ownSiteRows ? ownSiteRowsCondition() : undefined;
+  const forOwnSite = ownSite ? ` and ${orFalse(ownSite.sql)}` : '';
   const ownerWrite = options.ownerIs
     ? orFalse(OWNER_WRITE_CONDITIONS[options.ownerIs]('o'))
     : ownerWriteSqlFor(options.owner, 'o');
 
   // Reading needs only the parent, whose own policies already hide what this workspace cannot see; writing must reach
   // the owner and test ownership there, or a workspace could change what it merely sees
-  const readable = sql.raw(`exists (select 1 from ${parent} where ${parentMatch})`);
-  const ownedSql = `exists (select 1 from ${parent}${joinsToOwner} where ${parentMatch} and ${ownerWrite}${forParentCallerGroups})${forCallerGroups}`;
+  const readableSql = `exists (select 1 from ${parent} where ${parentMatch})`;
+  const ownedSql = `exists (select 1 from ${parent}${joinsToOwner} where ${parentMatch} and ${ownerWrite}${forParentCallerGroups})${forCallerGroups}${forOwnSite}`;
   const owned = sql.raw(ownedSql);
   const insertable = options.siteInsertsThrough
     ? sql.raw(anyOf(ownedSql, linkedAtThisSiteSql(options.fk, options.siteInsertsThrough)))
@@ -117,7 +125,9 @@ export const scopeFromOwnerPolicies = <
 
   return [
     orgIsolationPolicy(),
-    pgPolicy('reach_read', { as: 'restrictive', for: 'select', using: readable }),
+    ...(ownSite
+      ? workspaceReadPolicies('reach_read', `${readableSql}${forOwnSite}`, ownSite)
+      : [pgPolicy('reach_read', { as: 'restrictive', for: 'select', using: sql.raw(readableSql) })]),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: insertable }),
     pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: owned }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: owned }),

@@ -35,14 +35,14 @@ import { CategoryFilter } from '@/selectors/category';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
 import { newDirectReceiptPath, purchasePath, purchasesPath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 import { allocationState } from '../purchaseState';
 import { OrderListedItemsDialog, ReleaseListedItemsDialog } from './ListedItemsActionDialog';
 import { ineligibleTip, isDirectlyReceivable, isOrderable, isReleasable } from './purchaseItemListRows';
 import { SetItemSitePurchasingGroupForm } from './SetItemSitePurchasingGroupForm';
 
 interface PurchaseItemListViewProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
 }
 
 // The stages the list narrows to; quotations are a purchase's own matter, so it has no "needs quotations" stage
@@ -69,7 +69,7 @@ function done(close: () => void, picked: PickedRows) {
 // purchase orders, or received directly from one supplier
 export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ binding }) => {
   const { permissions, SupplierFilter } = binding;
-  const { purchasingGroup } = binding.itemList;
+  const { purchasingGroup } = binding.processing.itemList;
   const fmt = useFormatters();
   const { typeOf } = usePurchaseTypes();
   const navigate = useNavigate();
@@ -78,7 +78,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
   // each opens for the rows picked then, and clears their selection once it is done
   const releaseDialog = useDataDialog<PickedRows>();
   const orderDialog = useDataDialog<PickedRows>();
-  const itemListTableQuery = binding.itemList.useTable();
+  const itemListTableQuery = binding.processing.itemList.useTable();
 
   const columns = useMemo<ColumnDef<PurchaseItemListRow>[]>(
     () => [
@@ -256,14 +256,14 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
 
   const itemListTable = useDataTable({
     columns,
-    slug: binding.itemList.tableSlug,
+    slug: binding.processing.itemList.tableSlug,
     label: 'row',
     query: itemListTableQuery,
     enableRowSelection: true,
     enableSorting: true,
     enableMultiSort: false,
     defaultContext: [filter('bucket').equals(PurchaseItemBucketValues.READY)],
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.itemList.tableKey }),
+    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.processing.itemList.tableKey }),
   });
 
   return (
@@ -330,7 +330,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.receive}
+                permission={binding.processing.permissions.receive}
                 startAdornment={<Truck className="size-4" />}
                 disabled={receiptTip !== undefined}
                 disabledTip={receiptTip}

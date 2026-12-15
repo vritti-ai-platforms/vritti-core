@@ -3,12 +3,13 @@ import { DangerZoneSkeleton } from '@vritti/quantum-ui/DangerZone';
 import { PageHeaderSkeleton } from '@vritti/quantum-ui/PageHeader';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 
-const TABS = [
+const PROCESSING_TABS = [
   { value: 'overview', width: 'w-24' },
   { value: 'allocations', width: 'w-28' },
   { value: 'quotes', width: 'w-20' },
   { value: 'documents', width: 'w-28' },
 ];
+const REQUEST_TABS = PROCESSING_TABS.filter(({ value }) => value !== 'quotes');
 const STAT_COUNT = 6;
 const FIELD_COUNT = 6;
 
@@ -52,15 +53,20 @@ const ProgressCardSkeleton = () => (
   </CardSkeleton>
 );
 
+interface PurchaseItemDetailSkeletonProps {
+  // The workspace buys the purchase: its quotes tab
+  buys: boolean;
+}
+
 // The purchase item page while it loads: header, the tab strip with the overview open, its progress, site stock and
 // item cards, and the danger zone below
-export const PurchaseItemDetailSkeleton = () => {
+export const PurchaseItemDetailSkeleton = ({ buys }: PurchaseItemDetailSkeletonProps) => {
   return (
     <div className="flex flex-col gap-6">
       <PageHeaderSkeleton showDescription showActions />
       <div className="flex flex-col gap-2">
         <div className="inline-flex h-9 w-fit items-center gap-0.5 rounded-lg bg-muted p-0.5">
-          {TABS.map(({ value, width }) => (
+          {(buys ? PROCESSING_TABS : REQUEST_TABS).map(({ value, width }) => (
             <Skeleton
               key={value}
               className={`h-7 rounded-md ${width} ${value === 'overview' ? 'bg-background' : ''}`}

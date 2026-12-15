@@ -6,10 +6,10 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { type PurchaseDetail, type PurchaseReasonFormData, purchaseReasonSchema } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface DisablePurchaseQuotationsDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   onSuccess: () => void;
   onCancel: () => void;
@@ -26,7 +26,7 @@ export const DisablePurchaseQuotationsDialog: React.FC<DisablePurchaseQuotations
     resolver: zodResolver(purchaseReasonSchema),
     defaultValues: { reason: '' },
   });
-  const disableMutation = binding.useDisableQuotations({ onSuccess });
+  const disableMutation = binding.processing.useDisableQuotations({ onSuccess });
 
   return (
     <Form

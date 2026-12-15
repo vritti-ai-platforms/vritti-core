@@ -1,6 +1,6 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
-import type { PurchasesBinding } from '@/components/purchases/bindings';
+import type { ProcessingPurchasesBinding } from '@/components/purchases/bindings';
 import {
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
   PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
@@ -61,88 +61,98 @@ import {
 import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
 import { purchaseOrdersPath } from '@/utils/featurePaths';
 
-// The purchasing organization's purchases: each item is for one of its sites; a quotation it requests is its own draft,
-// priced and posted in Quotations
-export const binding: PurchasesBinding = {
+// The purchasing organization's purchases: each item is for one of its sites; it buys them — raised by itself or by a
+// site — allocating, quoting and releasing their items; a quotation it requests is its own draft, priced and posted in
+// Quotations
+export const binding = {
   permissions: PO_PURCHASES,
+  itemPermissions: { add: PO_PURCHASES.edit, edit: PO_PURCHASES.edit, remove: PO_PURCHASES.edit },
   spansSites: true,
-  SupplierSelector,
   SupplierFilter,
-  quotations: { draftLabel: 'Draft' },
   // Invoices are the legal entity's; the purchasing organization reads them from its purchase orders
   invoicePath: (paths, invoice) => purchaseOrdersPath(paths, `?invoice=${invoice.id}`),
-  mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
 
   tableKey: PURCHASES_TABLE_KEY,
   tableSlug: 'commerce-po-purchases',
   purchaseTableSlug: (id, table) => `commerce-po-purchase-${id}-${table}`,
-  purchaseTableKeys: {
-    items: PURCHASE_ITEMS_TABLE_KEY,
-    comparison: PURCHASE_ITEM_COMPARISON_KEY,
-    quotations: PURCHASE_QUOTATIONS_TABLE_KEY,
-  },
-  itemCandidatesTableSlug: 'commerce-po-purchase-add-items',
-  itemCandidatesTableKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
+  purchaseTableKeys: { items: PURCHASE_ITEMS_TABLE_KEY },
   purchaseItemTableSlug: (id, itemId, table) => `commerce-po-purchase-${id}-item-${itemId}-${table}`,
   purchaseItemTableKeys: {
     allocations: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
-    quotes: PURCHASE_ITEM_QUOTES_TABLE_KEY,
     documents: PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
   },
 
-  useTable: usePurchasesTable,
   usePurchase,
   usePurchaseActions,
   usePurchaseCounts,
   usePurchaseProgress,
-  usePurchaseItemCandidatesTable,
   usePurchaseItemsTable,
-  usePurchaseItemFacets,
   usePurchaseItem,
+  usePurchaseItemAllocationsTable,
+  usePurchaseItemDocumentsTable,
+  usePurchaseItemFacets,
   usePurchaseItemCounts,
   usePurchaseItemProgress,
   usePurchaseItemSiteStock,
-  usePurchaseItemAllocationsTable,
-  usePurchaseItemQuotesTable,
-  usePurchaseItemDocumentsTable,
-  usePurchaseItemComparison,
-  usePurchaseQuotationsTable,
   usePurchaseSuppliers,
-  usePurchaseReleasePreview,
   usePurchaseDocuments,
 
-  useCreate: useCreatePurchase,
   useChangeNotes: useChangePurchaseNotes,
-  useEnableQuotations: useEnablePurchaseQuotations,
-  useDisableQuotations: useDisablePurchaseQuotations,
-  useChangeMinQuotations: useChangePurchaseMinQuotations,
-  useClose: useClosePurchase,
   useCancel: useCancelPurchase,
-  useDelete: useDeletePurchase,
-
   useAddItem: useAddPurchaseItem,
   useBulkAddItems: useBulkAddPurchaseItems,
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
   useBulkRemoveItems: useBulkRemovePurchaseItems,
-  useSetItemsDefaultOrderDate: useSetPurchaseItemsDefaultOrderDate,
 
-  useRequestQuotation: useRequestPurchaseQuotation,
-
-  useAddAllocation: useAddPurchaseAllocation,
-  useAddAllocationsFromPreferred: useAddPurchaseAllocationsFromPreferred,
-  useAddAllocationsFromQuotation: useAddPurchaseAllocationsFromQuotation,
-  useUpdateAllocation: useUpdatePurchaseAllocation,
-  useRemoveAllocation: useRemovePurchaseAllocation,
-  useReleaseItems: useReleasePurchaseItems,
-  useUnreleaseItems: useUnreleasePurchaseItems,
-
-  itemList: {
-    tableSlug: 'commerce-po-purchase-items',
-    tableKey: PURCHASE_ITEM_LIST_TABLE_KEY,
-    useTable: usePurchaseItemListTable,
-    useRelease: useReleaseListedPurchaseItems,
-    useOrder: useOrderListedPurchaseItems,
-    purchasingGroup: { permission: PO_PURCHASES.settings.edit, useSet: useSetItemSitePurchasingGroup },
+  addItems: {
+    tableSlug: 'commerce-po-purchase-add-items',
+    tableKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
+    useTable: usePurchaseItemCandidatesTable,
   },
-};
+
+  processing: {
+    permissions: PO_PURCHASES,
+    SupplierSelector,
+    quotations: { draftLabel: 'Draft' },
+    mrpEditPermission: SITE_INVENTORY_ITEMS.mrp.edit,
+
+    purchaseTableKeys: {
+      comparison: PURCHASE_ITEM_COMPARISON_KEY,
+      quotations: PURCHASE_QUOTATIONS_TABLE_KEY,
+    },
+    purchaseItemTableKeys: { quotes: PURCHASE_ITEM_QUOTES_TABLE_KEY },
+
+    useTable: usePurchasesTable,
+    usePurchaseItemQuotesTable,
+    usePurchaseItemComparison,
+    usePurchaseQuotationsTable,
+    usePurchaseReleasePreview,
+
+    useCreate: useCreatePurchase,
+    useEnableQuotations: useEnablePurchaseQuotations,
+    useDisableQuotations: useDisablePurchaseQuotations,
+    useChangeMinQuotations: useChangePurchaseMinQuotations,
+    useClose: useClosePurchase,
+    useDelete: useDeletePurchase,
+
+    useSetItemsDefaultOrderDate: useSetPurchaseItemsDefaultOrderDate,
+    useRequestQuotation: useRequestPurchaseQuotation,
+    useAddAllocation: useAddPurchaseAllocation,
+    useAddAllocationsFromPreferred: useAddPurchaseAllocationsFromPreferred,
+    useAddAllocationsFromQuotation: useAddPurchaseAllocationsFromQuotation,
+    useUpdateAllocation: useUpdatePurchaseAllocation,
+    useRemoveAllocation: useRemovePurchaseAllocation,
+    useReleaseItems: useReleasePurchaseItems,
+    useUnreleaseItems: useUnreleasePurchaseItems,
+
+    itemList: {
+      tableSlug: 'commerce-po-purchase-items',
+      tableKey: PURCHASE_ITEM_LIST_TABLE_KEY,
+      useTable: usePurchaseItemListTable,
+      useRelease: useReleaseListedPurchaseItems,
+      useOrder: useOrderListedPurchaseItems,
+      purchasingGroup: { permission: PO_PURCHASES.settings.edit, useSet: useSetItemSitePurchasingGroup },
+    },
+  },
+} satisfies ProcessingPurchasesBinding;

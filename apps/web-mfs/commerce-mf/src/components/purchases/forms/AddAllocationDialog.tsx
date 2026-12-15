@@ -26,14 +26,14 @@ import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppli
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
 import { UomFilter } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
 import { allocationCaps, allocationLimit, type FreeGoodsScheme, schemeInUnit } from './allocationCaps';
 import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface AddAllocationDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId' | 'defaultOrderDate'> & {
     allocatedPrimaryQty: number;
@@ -89,7 +89,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const { SupplierSelector } = binding;
+  const { SupplierSelector } = binding.processing;
 
   // The supplier picker's state: its "Supplies this item" filter, on to start with (and kept on by its disabled switch
   // where the site's rules require it), and the supplier picked, whose units decide the form's rules and so are needed
@@ -120,7 +120,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     },
   });
   const latestOrderDate = useLatestOrderDate(item.siteId);
-  const addMutation = binding.useAddAllocation({ onSuccess });
+  const addMutation = binding.processing.useAddAllocation({ onSuccess });
   const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty, orderDate] = useWatch({
     control: form.control,
     name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty', 'orderDate'],

@@ -1,6 +1,8 @@
 import type { SupplierBillingPath } from '@/components/supplier-billing/types';
 import type {
-  PurchasePermissions,
+  PurchaseItemPermissions,
+  PurchaseProcessingPermissions,
+  PurchaseRequestPermissions,
   PurchaseSupplierFilter,
   PurchaseSupplierSelector,
   ReceivingPermissions,
@@ -98,70 +100,43 @@ export interface PurchaseItemListBinding {
 export type PurchaseDetailTable = 'items' | 'comparison' | 'quotations';
 export type PurchaseItemTable = 'allocations' | 'quotes' | 'documents';
 
-export interface PurchasesBinding {
-  permissions: PurchasePermissions;
-  // A purchasing organization buys for several sites: each item names its site
-  spansSites: boolean;
+// The Add Items page: the items the purchase's site carries that it does not hold yet, with their saved-state slug,
+// matching the gateway's, and one purchase's query key
+export interface PurchaseAddItemsBinding {
+  tableSlug: string;
+  tableKey: (id: string) => readonly unknown[];
+  useTable: UsePurchaseItemCandidatesTable;
+}
+
+// What the workspace that buys a purchase does with it: its own list and purchases, sourcing items through allocations
+// and quotations, releasing them for ordering, order dates, closing and deleting purchases, and the reads behind them
+// only it has
+export interface PurchaseProcessingBinding {
+  permissions: PurchaseProcessingPermissions;
   SupplierSelector: PurchaseSupplierSelector;
-  SupplierFilter: PurchaseSupplierFilter;
   quotations: PurchaseQuotationsBinding;
-  // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Billing at the LE
-  invoicePath: SupplierBillingPath;
   mrpEditPermission: string;
 
-  tableKey: readonly unknown[];
-  tableSlug: string;
-  // The saved-state slug of one purchase's table, matching the gateway's: items, comparison or quotations
-  purchaseTableSlug: (id: string, table: PurchaseDetailTable) => string;
-  // The query keys of one purchase's tables, refreshed when their saved state changes
-  purchaseTableKeys: Record<PurchaseDetailTable, (id: string) => readonly unknown[]>;
-  // The saved-state slug of one purchase item's table, matching the gateway's: allocations, quotes or documents
-  purchaseItemTableSlug: (id: string, itemId: string, table: PurchaseItemTable) => string;
-  // The query keys of one purchase item's tables, refreshed when their saved state changes
-  purchaseItemTableKeys: Record<PurchaseItemTable, (id: string, itemId: string) => readonly unknown[]>;
-  // The Add Items table: its saved-state slug, matching the gateway's, and one purchase's query key
-  itemCandidatesTableSlug: string;
-  itemCandidatesTableKey: (id: string) => readonly unknown[];
+  // The query keys of one purchase's quotation tables, refreshed when their saved state changes
+  purchaseTableKeys: Record<'comparison' | 'quotations', (id: string) => readonly unknown[]>;
+  // The query key of one purchase item's quotes, refreshed when its saved state changes
+  purchaseItemTableKeys: Record<'quotes', (id: string, itemId: string) => readonly unknown[]>;
 
   useTable: UsePurchasesTable;
-  usePurchase: UsePurchase;
-  usePurchaseCounts: UsePurchaseCounts;
-  usePurchaseProgress: UsePurchaseProgress;
-  usePurchaseActions: UsePurchaseActions;
-  usePurchaseItemsTable: UsePurchaseItemsTable;
-  usePurchaseItemCandidatesTable: UsePurchaseItemCandidatesTable;
-  usePurchaseItemFacets: UsePurchaseItemFacets;
-  usePurchaseItem: UsePurchaseItem;
-  usePurchaseItemCounts: UsePurchaseItemCounts;
-  usePurchaseItemProgress: UsePurchaseItemProgress;
-  usePurchaseItemSiteStock: UsePurchaseItemSiteStock;
-  usePurchaseItemAllocationsTable: UsePurchaseItemAllocationsTable;
   usePurchaseItemQuotesTable: UsePurchaseItemQuotesTable;
-  usePurchaseItemDocumentsTable: UsePurchaseItemDocumentsTable;
   usePurchaseItemComparison: UsePurchaseItemComparison;
   usePurchaseQuotationsTable: UsePurchaseQuotationsTable;
-  usePurchaseSuppliers: UsePurchaseSuppliers;
   usePurchaseReleasePreview: UsePurchaseReleasePreview;
-  usePurchaseDocuments: UsePurchaseDocuments;
 
   useCreate: UseCreatePurchase;
-  useChangeNotes: UseChangePurchaseNotes;
   useEnableQuotations: UseEnablePurchaseQuotations;
   useDisableQuotations: UseDisablePurchaseQuotations;
   useChangeMinQuotations: UseChangePurchaseMinQuotations;
   useClose: UseClosePurchase;
-  useCancel: UseCancelPurchase;
   useDelete: UseDeletePurchase;
 
-  useAddItem: UseAddPurchaseItem;
-  useBulkAddItems: UseBulkAddPurchaseItems;
-  useUpdateItem: UseUpdatePurchaseItem;
-  useRemoveItem: UseRemovePurchaseItem;
-  useBulkRemoveItems: UseBulkRemovePurchaseItems;
   useSetItemsDefaultOrderDate: UseSetPurchaseItemsDefaultOrderDate;
-
   useRequestQuotation: UseRequestPurchaseQuotation;
-
   useAddAllocation: UseAddPurchaseAllocation;
   useAddAllocationsFromPreferred: UseAddPurchaseAllocationsFromPreferred;
   useAddAllocationsFromQuotation: UseAddPurchaseAllocationsFromQuotation;
@@ -171,6 +146,64 @@ export interface PurchasesBinding {
   useUnreleaseItems: UseUnreleasePurchaseItems;
 
   itemList: PurchaseItemListBinding;
+}
+
+// A purchase as every workspace that raises one sees it: what it needs and how far it has got — each item, supplier and
+// document — its items added, changed and removed while nothing of them is bought, its notes and cancelling it; the
+// workspace that buys it adds `processing`
+export interface PurchasesBinding {
+  permissions: PurchaseRequestPermissions;
+  itemPermissions: PurchaseItemPermissions;
+  // A purchasing organization buys for several sites: each item names its site; a site's items are for itself
+  spansSites: boolean;
+  SupplierFilter: PurchaseSupplierFilter;
+  // Where an invoice opens, from the workspace root: under its supplier at a site, in Supplier Billing at the LE
+  invoicePath: SupplierBillingPath;
+
+  tableKey: readonly unknown[];
+  tableSlug: string;
+  // The saved-state slug of one purchase's table, matching the gateway's: items, comparison or quotations
+  purchaseTableSlug: (id: string, table: PurchaseDetailTable) => string;
+  // The query key of one purchase's items, refreshed when its saved state changes
+  purchaseTableKeys: Record<'items', (id: string) => readonly unknown[]>;
+  // The saved-state slug of one purchase item's table, matching the gateway's: allocations, quotes or documents
+  purchaseItemTableSlug: (id: string, itemId: string, table: PurchaseItemTable) => string;
+  // The query keys of one purchase item's allocations and documents, refreshed when their saved state changes
+  purchaseItemTableKeys: Record<'allocations' | 'documents', (id: string, itemId: string) => readonly unknown[]>;
+
+  usePurchase: UsePurchase;
+  usePurchaseCounts: UsePurchaseCounts;
+  usePurchaseProgress: UsePurchaseProgress;
+  usePurchaseActions: UsePurchaseActions;
+  usePurchaseItemsTable: UsePurchaseItemsTable;
+  usePurchaseItem: UsePurchaseItem;
+  usePurchaseItemAllocationsTable: UsePurchaseItemAllocationsTable;
+  usePurchaseItemDocumentsTable: UsePurchaseItemDocumentsTable;
+  usePurchaseItemFacets: UsePurchaseItemFacets;
+  usePurchaseItemCounts: UsePurchaseItemCounts;
+  usePurchaseItemProgress: UsePurchaseItemProgress;
+  usePurchaseItemSiteStock: UsePurchaseItemSiteStock;
+  usePurchaseSuppliers: UsePurchaseSuppliers;
+  usePurchaseDocuments: UsePurchaseDocuments;
+
+  useChangeNotes: UseChangePurchaseNotes;
+  useCancel: UseCancelPurchase;
+  useAddItem: UseAddPurchaseItem;
+  useBulkAddItems: UseBulkAddPurchaseItems;
+  useUpdateItem: UseUpdatePurchaseItem;
+  useRemoveItem: UseRemovePurchaseItem;
+  useBulkRemoveItems: UseBulkRemovePurchaseItems;
+
+  addItems: PurchaseAddItemsBinding;
+  processing?: PurchaseProcessingBinding;
+}
+
+// The binding of the workspace that buys its purchases
+export type ProcessingPurchasesBinding = PurchasesBinding & { processing: PurchaseProcessingBinding };
+
+// Whether the workspace buys its purchases, not only raises them
+export function isProcessing(binding: PurchasesBinding): binding is ProcessingPurchasesBinding {
+  return binding.processing !== undefined;
 }
 
 // What a site receives against released purchase items: goods received directly, goods that come with their invoice,

@@ -19,7 +19,7 @@ import { Pencil, Plus, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { PurchaseDetail, PurchaseItemAllocationRow, PurchaseItemView } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import { isProcessing, type ProcessingPurchasesBinding, type PurchasesBinding } from '../bindings';
 import { AddAllocationDialog } from '../forms/AddAllocationDialog';
 import { EditAllocationDialog } from '../forms/EditAllocationDialog';
 import { allocationLockTip, allocationState } from '../purchaseState';
@@ -32,6 +32,103 @@ interface PurchaseItemAllocationsTabProps {
   allocateTip: string;
 }
 
+interface AllocationRowActionsProps {
+  binding: ProcessingPurchasesBinding;
+  purchase: PurchaseDetail;
+  item: PurchaseItemView;
+  allocation: PurchaseItemAllocationRow;
+}
+
+interface AllocateActionProps {
+  binding: ProcessingPurchasesBinding;
+  purchase: PurchaseDetail;
+  item: PurchaseItemView;
+  canAllocate: boolean;
+  allocateTip: string;
+}
+
+// Editing or removing an allocation while its item is not released
+const AllocationRowActions: React.FC<AllocationRowActionsProps> = ({ binding, purchase, item, allocation }) => {
+  const removeMutation = binding.processing.useRemoveAllocation();
+  const lockTip = allocationLockTip(purchase);
+  return (
+    <RowActions
+      actions={[
+        {
+          id: 'edit',
+          icon: Pencil,
+          label: 'Edit',
+          permission: binding.permissions.edit,
+          disabled: !allocation.isEditable,
+          disabledTip: lockTip,
+          dialog: {
+            title: 'Edit Allocation',
+            description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
+            className: 'max-w-2xl',
+            content: (close) => (
+              <EditAllocationDialog
+                binding={binding}
+                purchase={purchase}
+                item={item}
+                allocation={allocation}
+                onSuccess={close}
+                onCancel={close}
+              />
+            ),
+          },
+        },
+        {
+          id: 'remove',
+          icon: Trash2,
+          label: 'Remove',
+          variant: 'destructive',
+          permission: binding.permissions.edit,
+          disabled: !allocation.isEditable,
+          disabledTip: lockTip,
+          confirm: {
+            title: `Remove ${allocation.supplierName}'s allocation?`,
+            description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,
+            confirmLabel: 'Remove',
+            variant: 'destructive',
+          },
+          onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
+        },
+      ]}
+    />
+  );
+};
+
+// Allocates part of the item to another supplier, with its dialog
+const AllocateAction: React.FC<AllocateActionProps> = ({ binding, purchase, item, canAllocate, allocateTip }) => {
+  const allocateDialog = useDialog();
+  const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
+  return (
+    <>
+      <Button
+        shortcut="n"
+        size="sm"
+        permission={binding.permissions.edit}
+        startAdornment={<Plus className="size-4" />}
+        onClick={allocateDialog.open}
+        disabled={!canAllocate || isFullyAllocated}
+        disabledTip={canAllocate ? 'The whole quantity is allocated.' : allocateTip}
+      >
+        Allocate
+      </Button>
+      <Dialog
+        handle={allocateDialog}
+        className="max-w-2xl"
+        icon={Plus}
+        title="Allocate to Supplier"
+        description={`Source part of ${item.inventoryItemName} from a supplier enrolled at the site.`}
+        content={(close) => (
+          <AddAllocationDialog binding={binding} purchase={purchase} item={item} onSuccess={close} onCancel={close} />
+        )}
+      />
+    </>
+  );
+};
+
 // A primary quantity of an allocation's item in the unit the allocation is ordered in, so a row reads in one unit
 function inAllocationUnit(allocation: PurchaseItemAllocationRow, primaryQty: number): number {
   if (allocation.primaryUomQty === 0) return primaryQty;
@@ -42,7 +139,8 @@ function inAllocationUnit(allocation: PurchaseItemAllocationRow, primaryQty: num
 // item is not released and the site has not blocked buying it: the supplier and where its allocation stands, then the
 // allocation — its unit named once, the quantity, scheme, free goods and price in it — and its progress in that unit: the
 // POs it is on and what of it is ordered, received and invoiced; editable until the item is released, even once the site
-// blocks buying the item, so its quantity can still come down
+// blocks buying the item, so its quantity can still come down. Only the workspace that buys the purchase allocates; a
+// site reads them
 export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProps> = ({
   binding,
   purchase,
@@ -54,10 +152,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
   const fmt = useFormatters();
   const queryClient = useQueryClient();
   const allocationsQuery = binding.usePurchaseItemAllocationsTable(purchase.id, item.id);
-  const removeMutation = binding.useRemoveAllocation();
-  const allocateDialog = useDialog();
-  const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
-  const lockTip = allocationLockTip(purchase);
+  const processing = isProcessing(binding) ? binding : null;
 
   const columns = useMemo<ColumnDef<PurchaseItemAllocationRow>[]>(
     () => [
@@ -198,61 +293,20 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
           },
         ],
       },
-      {
-        id: 'actions',
-        header: '',
-        enableHiding: false,
-        cell: ({ row }) => {
-          const allocation = row.original;
-          return (
-            <RowActions
-              actions={[
-                {
-                  id: 'edit',
-                  icon: Pencil,
-                  label: 'Edit',
-                  permission: permissions.edit,
-                  disabled: !allocation.isEditable,
-                  disabledTip: lockTip,
-                  dialog: {
-                    title: 'Edit Allocation',
-                    description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
-                    className: 'max-w-2xl',
-                    content: (close) => (
-                      <EditAllocationDialog
-                        binding={binding}
-                        purchase={purchase}
-                        item={item}
-                        allocation={allocation}
-                        onSuccess={close}
-                        onCancel={close}
-                      />
-                    ),
-                  },
-                },
-                {
-                  id: 'remove',
-                  icon: Trash2,
-                  label: 'Remove',
-                  variant: 'destructive',
-                  permission: permissions.edit,
-                  disabled: !allocation.isEditable,
-                  disabledTip: lockTip,
-                  confirm: {
-                    title: `Remove ${allocation.supplierName}'s allocation?`,
-                    description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,
-                    confirmLabel: 'Remove',
-                    variant: 'destructive',
-                  },
-                  onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
-                },
-              ]}
-            />
-          );
-        },
-      },
+      ...(processing
+        ? [
+            {
+              id: 'actions',
+              header: '',
+              enableHiding: false,
+              cell: ({ row }) => (
+                <AllocationRowActions binding={processing} purchase={purchase} item={item} allocation={row.original} />
+              ),
+            } satisfies ColumnDef<PurchaseItemAllocationRow>,
+          ]
+        : []),
     ],
-    [binding, purchase, item, fmt, permissions.edit, lockTip, removeMutation.mutateAsync],
+    [processing, purchase, item, fmt],
   );
 
   const allocationsTable = useDataTable({
@@ -267,45 +321,31 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
       queryClient.invalidateQueries({ queryKey: binding.purchaseItemTableKeys.allocations(purchase.id, item.id) }),
   });
 
-  const allocateAction = (
-    <Button
-      shortcut="n"
-      size="sm"
-      permission={permissions.edit}
-      startAdornment={<Plus className="size-4" />}
-      onClick={allocateDialog.open}
-      disabled={!canAllocate || isFullyAllocated}
-      disabledTip={canAllocate ? 'The whole quantity is allocated.' : allocateTip}
-    >
-      Allocate
-    </Button>
-  );
+  const allocateAction = processing ? (
+    <AllocateAction
+      binding={processing}
+      purchase={purchase}
+      item={item}
+      canAllocate={canAllocate}
+      allocateTip={allocateTip}
+    />
+  ) : undefined;
 
   return (
-    <>
-      <DataTable
-        table={allocationsTable}
-        mode="tab"
-        permission={permissions.view}
-        filters={[<binding.SupplierFilter key="supplierId" />]}
-        toolbarActions={{ actions: allocateAction }}
-        emptyStateConfig={{
-          icon: Truck,
-          title: 'Not allocated',
-          description: "Allocate the item to suppliers enrolled at the site, each in that supplier's unit.",
-          action: allocateAction,
-        }}
-      />
-      <Dialog
-        handle={allocateDialog}
-        className="max-w-2xl"
-        icon={Plus}
-        title="Allocate to Supplier"
-        description={`Source part of ${item.inventoryItemName} from a supplier enrolled at the site.`}
-        content={(close) => (
-          <AddAllocationDialog binding={binding} purchase={purchase} item={item} onSuccess={close} onCancel={close} />
-        )}
-      />
-    </>
+    <DataTable
+      table={allocationsTable}
+      mode="tab"
+      permission={permissions.view}
+      filters={[<binding.SupplierFilter key="supplierId" />]}
+      toolbarActions={allocateAction && { actions: allocateAction }}
+      emptyStateConfig={{
+        icon: Truck,
+        title: 'Not allocated',
+        description: processing
+          ? "Allocate the item to suppliers enrolled at the site, each in that supplier's unit."
+          : 'The purchasing organization allocates the item to its suppliers.',
+        action: allocateAction,
+      }}
+    />
   );
 };

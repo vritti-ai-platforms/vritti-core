@@ -30,6 +30,9 @@ export const PURCHASE_ACTIONS = [
 ] as const;
 export type PurchaseAction = (typeof PURCHASE_ACTIONS)[number];
 
+export const SITE_PURCHASE_VIEWS = ['RAISED_HERE', 'FOR_THIS_SITE'] as const;
+export type SitePurchaseView = (typeof SITE_PURCHASE_VIEWS)[number];
+
 export const PURCHASE_ITEM_PROBLEM_CODES = ['PURCHASING_BLOCKED'] as const;
 export type PurchaseItemProblemCode = (typeof PURCHASE_ITEM_PROBLEM_CODES)[number];
 

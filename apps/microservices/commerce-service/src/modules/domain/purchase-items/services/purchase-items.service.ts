@@ -3,7 +3,7 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, ForbiddenException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, ForbiddenException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   allocationRowBucketCondition,
@@ -33,7 +33,7 @@ import {
   type QuotingScope,
 } from '../repositories/purchase-items.repository';
 
-export type ItemsPurchase = Pick<Purchase, 'id' | 'purchaseNumber' | 'status'>;
+export type ItemsPurchase = Pick<Purchase, 'id' | 'purchaseNumber' | 'status' | 'siteId'>;
 
 export interface PurchaseItemLine {
   inventoryItemId: string;
@@ -74,9 +74,11 @@ export class PurchaseItemsDomainService {
   constructor(private readonly repository: PurchaseItemsDomainRepository) {}
 
   // Adds an item the purchase does not have yet for the site to its items, for the purchasing group the caller resolved,
-  // needed by the purchase's date unless it names its own, with the default order date its allocations take
+  // needed by the purchase's date unless it names its own, with the default order date its allocations take; a site's
+  // purchase takes items for that site alone
   async add(purchase: ItemsPurchase, fields: PurchaseItemFieldsDto, purchasingGroupId: string): Promise<PurchaseItem> {
     this.isPurchaseOpen(purchase);
+    this.assertSiteOfPurchase(purchase, fields.siteId, 'siteId');
     const existing = await this.repository.findForInventoryItem(purchase.id, fields.siteId, fields.inventoryItemId);
     if (existing) {
       throw new ConflictException({
@@ -102,9 +104,10 @@ export class PurchaseItemsDomainService {
   }
 
   // Adds many items for one site to an open purchase in one insert, each a line of its own; refused whole, naming each
-  // item, while the purchase already holds any of them for the site
+  // item, while the purchase already holds any of them for the site, and for any other site on a site's purchase
   async addMany(purchase: ItemsPurchase, siteId: string, lines: PurchaseItemLine[]): Promise<PurchaseItem[]> {
     this.isPurchaseOpen(purchase);
+    this.assertSiteOfPurchase(purchase, siteId, 'siteId');
     const held = new Set(
       await this.repository.findOnPurchaseItemIds(
         purchase.id,
@@ -194,6 +197,25 @@ export class PurchaseItemsDomainService {
     throw new ForbiddenException({
       label: 'Another Desk’s Items',
       detail: `Another purchasing group buys ${others.map((item) => item.inventoryItemName).join(', ')}; only its buyers can change these lines.`,
+    });
+  }
+
+  // Rejects changing items the purchasing organization has started buying — released for ordering or allocated to a
+  // supplier — naming each so the table can flag them; what a site may still change on its own purchase
+  assertNotSourced(items: PurchaseItemRow[]): void {
+    const sourced = items.filter((item) => item.releasedAt !== null || new Decimal(item.allocatedPrimaryQty).gt(0));
+    if (sourced.length === 0) return;
+    const [first] = sourced;
+    throw new ConflictException({
+      label: 'Being Bought',
+      detail:
+        sourced.length === 1
+          ? `${first.inventoryItemName} is ${first.releasedAt !== null ? 'released for ordering' : 'allocated to a supplier'}; only the purchasing organization changes it now.`
+          : `${pluralize('selected item', sourced.length, true)} are released or allocated; only the purchasing organization changes them now.`,
+      errors: sourced.map((item) => ({
+        field: `itemIds.${item.id}`,
+        message: item.releasedAt !== null ? 'Released for ordering' : 'Allocated to a supplier',
+      })),
     });
   }
 
@@ -385,6 +407,17 @@ export class PurchaseItemsDomainService {
       items.map((item) => item.id),
     );
     this.logger.log(`Removed ${items.length} items from purchase ${purchase.purchaseNumber}`);
+  }
+
+  // Rejects an item for another site than the one that raised the purchase (400); a purchase no site raised takes items
+  // for any of the purchasing organization's sites
+  private assertSiteOfPurchase(purchase: ItemsPurchase, siteId: string, field: string): void {
+    if (purchase.siteId === null || purchase.siteId === siteId) return;
+    throw new BadRequestException({
+      label: 'Wrong Site',
+      detail: `"${purchase.purchaseNumber}" was raised by a site and holds items for that site only.`,
+      errors: [{ field, message: 'Not the site that raised it' }],
+    });
   }
 
   // Rejects an items change unless the purchase is open (409)

@@ -12,11 +12,11 @@ import {
   type SetPurchaseItemsOrderDateFormData,
   setPurchaseItemsOrderDateSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 import { useLatestOrderDate } from '../../forms/useLatestOrderDate';
 
 interface SetOrderDateDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   items: Pick<PurchaseItemTableRow, 'id' | 'defaultOrderDate'>[];
   onSuccess: () => void;
@@ -37,7 +37,7 @@ export const SetOrderDateDialog: React.FC<SetOrderDateDialogProps> = ({
   });
   const defaultOrderDate = useWatch({ control: form.control, name: 'defaultOrderDate' });
   const latestOrderDate = useLatestOrderDate();
-  const setMutation = binding.useSetItemsDefaultOrderDate({ onSuccess });
+  const setMutation = binding.processing.useSetItemsDefaultOrderDate({ onSuccess });
 
   return (
     <Form

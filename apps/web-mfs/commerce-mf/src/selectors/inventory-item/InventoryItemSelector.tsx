@@ -91,7 +91,8 @@ export type InventoryItemSelectorProps<TKeys extends string = never, TClearable 
       InventoryItemSelectSort
     > & {
       mode: typeof InventoryItemPickerModeValues.AT_SITE;
-      siteId: string;
+      // Lists nothing until the site is known
+      siteId: string | undefined;
       notOnPurchaseId?: string;
       stockAtSiteId?: undefined;
     })
@@ -240,8 +241,8 @@ export function InventoryItemSelector<TKeys extends string = never, TClearable e
         context={siteFilters}
         {...selectorProps(siteDefaults(!!notOnPurchaseId), fieldKeys)}
         {...rest}
-        optionsEndpoint="commerce-api/select-api/inventory-items"
-        params={{ mode, atSiteId: siteId, ...(notOnPurchaseId ? { notOnPurchaseId } : {}) }}
+        optionsEndpoint={siteId ? 'commerce-api/select-api/inventory-items' : undefined}
+        params={siteId ? { mode, atSiteId: siteId, ...(notOnPurchaseId ? { notOnPurchaseId } : {}) } : undefined}
       />
     );
   }
