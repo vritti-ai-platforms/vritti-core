@@ -13,6 +13,12 @@ export interface OwnedRow {
   purchasingOrganizationId?: string | null;
 }
 
+export interface SiteRef {
+  id: string;
+  name: string;
+  code: string;
+}
+
 @Injectable()
 export class OwnerNameService {
   constructor(
@@ -87,6 +93,23 @@ export class OwnerNameService {
       const site = sites.get(row.siteId);
       if (!site) throw new NotFoundException(`Site ${row.siteId} was not found.`);
       return { ...row, siteName: site.name, siteCode: site.code };
+    });
+  }
+
+  // Fills the given field of each row with its site's id, name and code, or null for a row with no site; a site that no
+  // longer exists is an error
+  async withOptionalSiteRefs<T extends { siteId: string | null }, K extends string>(
+    orgId: string,
+    rows: T[],
+    field: K,
+  ): Promise<(T & Record<K, SiteRef | null>)[]> {
+    const siteIds = [...new Set(rows.flatMap((row) => (row.siteId ? [row.siteId] : [])))];
+    const sites = await this.siteNamesAndCodes(orgId, siteIds);
+    return rows.map((row) => {
+      if (!row.siteId) return { ...row, [field]: null } as T & Record<K, SiteRef | null>;
+      const site = sites.get(row.siteId);
+      if (!site) throw new NotFoundException(`Site ${row.siteId} was not found.`);
+      return { ...row, [field]: { id: row.siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef | null>;
     });
   }
 

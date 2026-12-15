@@ -71,11 +71,23 @@ import type {
 } from '@/schemas/receive-with-invoices';
 import type { SupplierPicker } from '@/selectors/supplier';
 
-export interface PurchasePermissions {
+// What every workspace that raises purchases may do: see them, raise one, change its items and notes, cancel it
+export interface PurchaseRequestPermissions {
   view: string;
   add: string;
   edit: string;
   delete: string;
+}
+
+// The codes that add, edit and remove a purchase's items, which each workspace's gateway checks differently
+export interface PurchaseItemPermissions {
+  add: string;
+  edit: string;
+  remove: string;
+}
+
+// What only the workspace that buys a purchase may do
+export interface PurchaseProcessingPermissions {
   approve: string;
   // A site receives against released items and enters their invoices; a purchasing organization does neither
   receive?: string;

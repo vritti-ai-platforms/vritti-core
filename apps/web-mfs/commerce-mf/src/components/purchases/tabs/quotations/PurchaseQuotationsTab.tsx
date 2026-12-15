@@ -16,11 +16,11 @@ import {
   purchaseStatusConfig,
 } from '@/schemas/purchases';
 import { quotationPath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 import { RequestQuotationDialog } from '../../forms/RequestQuotationDialog';
 
 interface PurchaseQuotationsTabProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
 }
 
@@ -28,13 +28,14 @@ interface PurchaseQuotationsTabProps {
 // supplier's Quotations, and a posted one allocating what is still unallocated of the items it prices; a purchase that
 // requires quotations requests them here
 export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ binding, purchase }) => {
-  const { permissions, quotations } = binding;
+  const { permissions } = binding;
+  const { quotations } = binding.processing;
   const fmt = useFormatters();
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
-  const quotationsQuery = binding.usePurchaseQuotationsTable(purchase.id);
-  const allocateMutation = binding.useAddAllocationsFromQuotation();
+  const quotationsQuery = binding.processing.usePurchaseQuotationsTable(purchase.id);
+  const allocateMutation = binding.processing.useAddAllocationsFromQuotation();
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const canRequest = actions.availableActions.includes(PurchaseActionValues.REQUEST_QUOTATION);
@@ -149,14 +150,15 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
     enableRowSelection: false,
     enableSorting: true,
     enableMultiSort: false,
-    onStatePush: () => queryClient.invalidateQueries({ queryKey: binding.purchaseTableKeys.quotations(purchase.id) }),
+    onStatePush: () =>
+      queryClient.invalidateQueries({ queryKey: binding.processing.purchaseTableKeys.quotations(purchase.id) }),
   });
 
   const requestAction = (
     <Button
       shortcut="n"
       size="sm"
-      permission={permissions.quotations.add}
+      permission={binding.processing.permissions.quotations.add}
       startAdornment={<FileText className="size-4" />}
       onClick={requestDialog.open}
       disabled={!canRequest}
@@ -171,7 +173,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
       <DataTable
         table={quotationsTable}
         mode="tab"
-        permission={permissions.quotations.view}
+        permission={binding.processing.permissions.quotations.view}
         searchConfig={{ columns: [{ id: 'quotationNumber', label: 'Quotation Number' }], searchAll: true }}
         filters={[<binding.SupplierFilter key="supplierId" />]}
         toolbarActions={{ actions: requestAction }}

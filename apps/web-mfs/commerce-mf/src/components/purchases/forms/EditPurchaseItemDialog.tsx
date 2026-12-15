@@ -13,7 +13,7 @@ import {
   type UpdatePurchaseItemFormData,
   updatePurchaseItemSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import { isProcessing, type PurchasesBinding } from '../bindings';
 import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface EditPurchaseItemDialogProps {
@@ -27,7 +27,8 @@ interface EditPurchaseItemDialogProps {
   onCancel: () => void;
 }
 
-// Changes how much of an item the purchase needs, by when, and its notes
+// Changes how much of an item the purchase needs, by when, and its notes; the workspace that buys it also sets its
+// order date
 export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
   binding,
   purchase,
@@ -45,6 +46,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
     },
   });
   const latestOrderDate = useLatestOrderDate(item.siteId);
+  const setsOrderDate = isProcessing(binding);
   const updateMutation = binding.useUpdateItem({ onSuccess });
 
   return (
@@ -59,7 +61,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
           itemId: item.id,
           primaryQty: data.primaryQty,
           neededBy: data.neededBy || null,
-          ...(defaultOrderDate !== item.defaultOrderDate ? { defaultOrderDate } : {}),
+          ...(setsOrderDate && defaultOrderDate !== item.defaultOrderDate ? { defaultOrderDate } : {}),
           notes: data.notes.trim() || null,
         };
       }}
@@ -67,7 +69,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
       <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={item.inventoryItemId} positive nonZero />
       <div className="grid grid-cols-2 gap-4">
         <DatePicker name="neededBy" label="Needed By" />
-        <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />
+        {setsOrderDate && <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />}
       </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <DialogActions>

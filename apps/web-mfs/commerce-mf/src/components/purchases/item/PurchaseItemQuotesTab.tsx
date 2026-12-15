@@ -10,10 +10,10 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PurchaseDetail, PurchaseItemQuoteRow, PurchaseItemView } from '@/schemas/purchases';
 import { quotationPath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface PurchaseItemQuotesTabProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   item: PurchaseItemView;
   canAllocate: boolean;
@@ -29,13 +29,14 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
   canAllocate,
   allocateTip,
 }) => {
-  const { permissions, quotations } = binding;
+  const { permissions } = binding;
+  const { quotations } = binding.processing;
   const fmt = useFormatters();
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
   const queryClient = useQueryClient();
-  const quotesQuery = binding.usePurchaseItemQuotesTable(purchase.id, item.id);
-  const allocateMutation = binding.useAddAllocationsFromQuotation();
+  const quotesQuery = binding.processing.usePurchaseItemQuotesTable(purchase.id, item.id);
+  const allocateMutation = binding.processing.useAddAllocationsFromQuotation();
   const isFullyAllocated = item.allocatedPrimaryQty >= item.primaryQty;
 
   const columns = useMemo<ColumnDef<PurchaseItemQuoteRow>[]>(
@@ -177,14 +178,16 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () =>
-      queryClient.invalidateQueries({ queryKey: binding.purchaseItemTableKeys.quotes(purchase.id, item.id) }),
+      queryClient.invalidateQueries({
+        queryKey: binding.processing.purchaseItemTableKeys.quotes(purchase.id, item.id),
+      }),
   });
 
   return (
     <DataTable
       table={quotesTable}
       mode="tab"
-      permission={permissions.quotations.view}
+      permission={binding.processing.permissions.quotations.view}
       searchConfig={{ columns: [{ id: 'quotationNumber', label: 'Quotation Number' }], searchAll: true }}
       filters={[<binding.SupplierFilter key="supplierId" />]}
       emptyStateConfig={{

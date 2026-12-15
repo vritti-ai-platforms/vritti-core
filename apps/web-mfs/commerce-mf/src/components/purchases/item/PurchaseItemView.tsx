@@ -4,15 +4,21 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
-import { Tabs } from '@vritti/quantum-ui/Tabs';
+import { type TabItem, Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil } from 'lucide-react';
 import type React from 'react';
 import { StockStatusBadge } from '@/components/inventory-items/StockStatusBadge';
-import { PurchaseActionValues, PurchaseItemProblemCodeValues, purchaseStatusConfig } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import {
+  PurchaseActionValues,
+  type PurchaseDetail,
+  PurchaseItemProblemCodeValues,
+  type PurchaseItemView as PurchaseItemViewData,
+  purchaseStatusConfig,
+} from '@/schemas/purchases';
+import { isProcessing, type ProcessingPurchasesBinding, type PurchasesBinding } from '../bindings';
 import { EditPurchaseItemDialog } from '../forms/EditPurchaseItemDialog';
 import { PurchaseStatusBadge } from '../PurchaseStatusBadge';
-import { allocationLockTip } from '../purchaseState';
+import { allocationLockTip, purchaseChangeTip } from '../purchaseState';
 import { PurchaseItemProblems } from '../tabs/items/PurchaseItemProblems';
 import { PurchaseItemAllocationsTab } from './PurchaseItemAllocationsTab';
 import { PurchaseItemDangerZone } from './PurchaseItemDangerZone';
@@ -24,25 +30,27 @@ interface PurchaseItemViewProps {
   binding: PurchasesBinding;
 }
 
-// `…/purchases/<number~id>/items/<name~id>/<tab>` — one purchase item: its header with what stops it being bought, an
-// overview of how far it has got, its stock at the purchase's site and what it is, then its allocations, quotes and
-// documents a table each, and removing it from the purchase below the tabs
-export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) => {
-  const fmt = useFormatters();
-  const { permissions } = binding;
-  const { purchaseSlug, itemSlug } = useSlugParams('purchaseSlug', 'itemSlug');
-  const { data: purchase } = binding.usePurchase(purchaseSlug.id);
-  const { data: item } = binding.usePurchaseItem(purchase.id, itemSlug.id);
-  const { data: counts, isLoading: countsLoading } = binding.usePurchaseItemCounts(purchase.id, item.id);
-  const { data: siteStock } = binding.usePurchaseItemSiteStock(purchase.id, item.id);
-  const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const editDialog = useDialog();
+interface PurchaseItemPartProps {
+  binding: PurchasesBinding;
+  purchase: PurchaseDetail;
+  item: PurchaseItemViewData;
+}
 
-  const availableActions = actions.availableActions;
+// The item's stock status at the purchase's site, once loaded and while the site carries it
+const PurchaseItemStockBadge: React.FC<PurchaseItemPartProps> = ({ binding, purchase, item }) => {
+  const { data: siteStock } = binding.usePurchaseItemSiteStock(purchase.id, item.id);
+  return siteStock ? <StockStatusBadge status={siteStock.stockStatus} /> : null;
+};
+
+// The item's tabs: an overview, its allocations and documents — and its quotes for the workspace that buys it — each
+// listing tab with how many it holds when counted
+const PurchaseItemTabs: React.FC<PurchaseItemPartProps> = ({ binding, purchase, item }) => {
+  const { permissions } = binding;
+  const { data: counts, isLoading: countsLoading } = binding.usePurchaseItemCounts(purchase.id, item.id);
+  const { data: actions } = binding.usePurchaseActions(purchase.id);
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const blocked = item.problems.find((problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED);
-  const canEdit = availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
-  const isOpenForAllocation = availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
+  const isOpenForAllocation = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const isReleased = item.releasedAt !== null;
   const canAllocate = isOpenForAllocation && !isReleased && blocked === undefined;
   const allocateTip = !isOpenForAllocation
@@ -50,9 +58,78 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
     : isReleased
       ? allocationLockTip(purchase)
       : (blocked?.detail ?? '');
-  // Quotes matter once the purchase requires them, or while the item still has some
-  const showsQuotes = purchase.quotationsRequired || (counts?.quoteCount ?? 0) > 0;
   const tabProps = { binding, purchase, item };
+
+  // Quotes matter once the purchase requires them, or while the item still has some
+  const quotesTabs = (processing: ProcessingPurchasesBinding): TabItem[] =>
+    purchase.quotationsRequired || (counts?.quoteCount ?? 0) > 0
+      ? [
+          {
+            value: 'quotes',
+            label: 'Quotes',
+            count: counts?.quoteCount,
+            countLoading: countsLoading,
+            permission: processing.processing.permissions.quotations.view,
+            content: (
+              <PurchaseItemQuotesTab
+                binding={processing}
+                purchase={purchase}
+                item={item}
+                canAllocate={canAllocate}
+                allocateTip={allocateTip}
+              />
+            ),
+          },
+        ]
+      : [];
+
+  return (
+    <Tabs
+      tabs={[
+        {
+          value: 'overview',
+          label: 'Overview',
+          permission: permissions.view,
+          content: <PurchaseItemOverviewTab {...tabProps} />,
+        },
+        {
+          value: 'allocations',
+          label: 'Allocations',
+          count: counts?.allocationCount,
+          countLoading: countsLoading,
+          permission: permissions.view,
+          content: <PurchaseItemAllocationsTab {...tabProps} canAllocate={canAllocate} allocateTip={allocateTip} />,
+        },
+        ...(isProcessing(binding) ? quotesTabs(binding) : []),
+        {
+          value: 'documents',
+          label: 'Documents',
+          count: counts?.documentCount,
+          countLoading: countsLoading,
+          permission: permissions.view,
+          content: <PurchaseItemDocumentsTab {...tabProps} />,
+        },
+      ]}
+    />
+  );
+};
+
+// `…/purchases/<number~id>/items/<name~id>/<tab>` — one purchase item: its header with what stops it being bought, an
+// overview of how far it has got, its stock at the purchase's site and what it is, then its allocations, quotes (for the
+// workspace that buys it) and documents a table each, and removing it from the purchase below the tabs
+export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) => {
+  const fmt = useFormatters();
+  const { purchaseSlug, itemSlug } = useSlugParams('purchaseSlug', 'itemSlug');
+  const { data: purchase } = binding.usePurchase(purchaseSlug.id);
+  const { data: item } = binding.usePurchaseItem(purchase.id, itemSlug.id);
+  const { data: actions } = binding.usePurchaseActions(purchase.id);
+  const editDialog = useDialog();
+
+  const blocked = item.problems.find((problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED);
+  const isReleased = item.releasedAt !== null;
+  const canEditItems = actions.availableActions.includes(PurchaseActionValues.EDIT_ITEMS);
+  // A site changes its item until the purchasing organization starts buying it
+  const buyingStarted = !isProcessing(binding) && (item.allocatedPrimaryQty > 0 || isReleased);
 
   return (
     <div className="flex flex-col gap-6">
@@ -61,7 +138,7 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
         titleSlot={
           <div className="flex items-center gap-2">
             {item.problems.length > 0 && <PurchaseItemProblems problems={item.problems} />}
-            {siteStock && <StockStatusBadge status={siteStock.stockStatus} />}
+            <PurchaseItemStockBadge binding={binding} purchase={purchase} item={item} />
             {isReleased && <Badge variant="info">Released</Badge>}
             <PurchaseStatusBadge purchase={purchase} />
           </div>
@@ -77,11 +154,15 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
           <Button
             variant="outline"
             size="sm"
-            permission={permissions.edit}
+            permission={binding.itemPermissions.edit}
             startAdornment={<Pencil className="size-4" />}
             onClick={editDialog.open}
-            disabled={!canEdit}
-            disabledTip={closedTip}
+            disabled={!canEditItems || buyingStarted}
+            disabledTip={
+              canEditItems
+                ? 'The purchasing organization has started buying it; only it can change it now.'
+                : purchaseChangeTip(binding, purchase)
+            }
           >
             Edit
           </Button>
@@ -96,46 +177,9 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
         />
       )}
 
-      <Tabs
-        tabs={[
-          {
-            value: 'overview',
-            label: 'Overview',
-            permission: permissions.view,
-            content: <PurchaseItemOverviewTab {...tabProps} />,
-          },
-          {
-            value: 'allocations',
-            label: 'Allocations',
-            count: counts?.allocationCount,
-            countLoading: countsLoading,
-            permission: permissions.view,
-            content: <PurchaseItemAllocationsTab {...tabProps} canAllocate={canAllocate} allocateTip={allocateTip} />,
-          },
-          ...(showsQuotes
-            ? [
-                {
-                  value: 'quotes',
-                  label: 'Quotes',
-                  count: counts?.quoteCount,
-                  countLoading: countsLoading,
-                  permission: permissions.quotations.view,
-                  content: <PurchaseItemQuotesTab {...tabProps} canAllocate={canAllocate} allocateTip={allocateTip} />,
-                },
-              ]
-            : []),
-          {
-            value: 'documents',
-            label: 'Documents',
-            count: counts?.documentCount,
-            countLoading: countsLoading,
-            permission: permissions.view,
-            content: <PurchaseItemDocumentsTab {...tabProps} />,
-          },
-        ]}
-      />
+      <PurchaseItemTabs binding={binding} purchase={purchase} item={item} />
 
-      <PurchaseItemDangerZone {...tabProps} />
+      <PurchaseItemDangerZone binding={binding} purchase={purchase} item={item} />
 
       <Dialog
         handle={editDialog}

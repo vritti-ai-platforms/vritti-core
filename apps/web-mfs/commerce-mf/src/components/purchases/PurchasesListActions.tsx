@@ -7,10 +7,10 @@ import { ListChecks } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { purchasesPath } from '@/utils/featurePaths';
-import type { PurchasesBinding } from './bindings';
+import type { ProcessingPurchasesBinding } from './bindings';
 
 interface PurchasesListActionsProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   // The site picked in the list's context, which narrows the item list
   siteId?: string;
 }
@@ -24,8 +24,8 @@ export const PurchasesListActions: React.FC<PurchasesListActionsProps> = ({ bind
 
   async function openItemList() {
     if (siteId) {
-      await setTableContext(binding.itemList.tableSlug, [filter('siteId').equals(siteId)]);
-      queryClient.removeQueries({ queryKey: binding.itemList.tableKey });
+      await setTableContext(binding.processing.itemList.tableSlug, [filter('siteId').equals(siteId)]);
+      queryClient.removeQueries({ queryKey: binding.processing.itemList.tableKey });
     }
     if (itemListPath) navigate(itemListPath);
   }

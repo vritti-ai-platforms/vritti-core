@@ -10,10 +10,10 @@ import {
   type PurchaseMinQuotationsFormData,
   purchaseMinQuotationsSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface EnablePurchaseQuotationsDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   onSuccess: () => void;
   onCancel: () => void;
@@ -30,7 +30,7 @@ export const EnablePurchaseQuotationsDialog: React.FC<EnablePurchaseQuotationsDi
     resolver: zodResolver(purchaseMinQuotationsSchema),
     defaultValues: { minQuotations: purchase.minQuotations },
   });
-  const enableMutation = binding.useEnableQuotations({ onSuccess });
+  const enableMutation = binding.processing.useEnableQuotations({ onSuccess });
 
   return (
     <Form

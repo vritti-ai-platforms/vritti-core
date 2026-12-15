@@ -17,12 +17,12 @@ import {
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../../bindings';
+import type { ProcessingPurchasesBinding } from '../../bindings';
 
 type ReleasedItem = Pick<PurchaseItemTableRow, 'id' | 'inventoryItemName' | 'siteId' | 'siteName'>;
 
 interface ReleaseItemsDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   items: ReleasedItem[];
   onSuccess: () => void;
@@ -38,7 +38,7 @@ export const ReleaseItemsDialog: React.FC<ReleaseItemsDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const { data: preview } = binding.usePurchaseReleasePreview(
+  const { data: preview } = binding.processing.usePurchaseReleasePreview(
     purchase.id,
     items.map((item) => item.id),
   );
@@ -93,7 +93,7 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
       exchangeRates: preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }) => ({ currencyCode, toCurrencyCode })),
     },
   });
-  const releaseMutation = binding.useReleaseItems({ onSuccess });
+  const releaseMutation = binding.processing.useReleaseItems({ onSuccess });
 
   return (
     <Form

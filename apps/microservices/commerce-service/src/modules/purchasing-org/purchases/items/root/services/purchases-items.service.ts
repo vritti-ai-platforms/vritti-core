@@ -15,7 +15,10 @@ import {
   PurchaseItemsDomainRepository,
   type QuotingScope,
 } from '@domain/purchase-items/repositories/purchase-items.repository';
-import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
+import {
+  type PurchaseItemLine,
+  PurchaseItemsDomainService,
+} from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio.dto';
@@ -83,9 +86,7 @@ export class PurchasesItemsService {
     const site = this.purchasesRepository.requireSiteOf(sites, dto.siteId);
     this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', dto.siteId);
-    const groups = await this.siteItemGroupsOf(dto.siteId, [dto.inventoryItemId], dto.purchasingGroupId);
-    const purchasingGroupId = this.groupAtSite(groups, dto.inventoryItemId);
+    const purchasingGroupId = await this.purchasingGroupForItem(dto.siteId, dto.inventoryItemId, dto.purchasingGroupId);
     this.purchasesRepository.assertPurchasingGroupAllowed(purchasingGroupId, headers.purchasingGroupIds);
     const item = await this.itemsService.add(purchase, dto, purchasingGroupId);
     this.logger.log(`purchases.items.create — ${purchase.purchaseNumber}, item: ${dto.inventoryItemId}`);
@@ -107,52 +108,10 @@ export class PurchasesItemsService {
     this.purchasesRepository.requireSiteOf(sites, dto.siteId);
     this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    const ids = dto.items.map((item) => item.inventoryItemId);
-    if (new Set(ids).size !== ids.length) throw new BadRequestException('Each item can be sent only once.');
-    const facts = new Map(
-      (await this.inventoryItemSitesRepository.findPurchasingAtSite(ids, dto.siteId)).map((row) => [
-        row.inventoryItemId,
-        row,
-      ]),
-    );
-    const held = new Set(await this.purchaseItemsRepository.findOnPurchaseItemIds(purchase.id, dto.siteId, ids));
-    const groups = await this.siteItemGroupsOf(dto.siteId, ids, dto.purchasingGroupId);
-
-    const errors: { field: string; message: string }[] = [];
-    const lines = dto.items.flatMap(({ inventoryItemId, primaryQty }) => {
-      const field = `items.${inventoryItemId}`;
-      const row = facts.get(inventoryItemId);
-      if (held.has(inventoryItemId)) {
-        errors.push({ field, message: 'Already on this purchase for this site' });
-        return [];
-      }
-      if (!row || row.siteItemStatus === null) {
-        errors.push({ field, message: 'Not carried at this site' });
-        return [];
-      }
-      if (row.siteItemStatus !== SiteItemStatusValues.ACTIVE) {
-        errors.push({ field, message: 'Purchasing blocked' });
-        return [];
-      }
-      if (!row.uomAllowDecimal && !Number.isInteger(primaryQty)) {
-        errors.push({ field, message: 'Whole units only' });
-        return [];
-      }
-      const purchasingGroupId = this.groupAtSite(groups, inventoryItemId);
-      if (!this.purchasesRepository.isPurchasingGroupAllowed(purchasingGroupId, headers.purchasingGroupIds)) {
-        errors.push({ field, message: 'Bought by another desk' });
-        return [];
-      }
-      return [{ inventoryItemId, inventoryItemName: row.name, primaryQty, purchasingGroupId }];
+    const lines = await this.linesForSite(purchase, dto.siteId, dto.items, {
+      purchasingGroupId: dto.purchasingGroupId,
+      callerGroupIds: headers.purchasingGroupIds,
     });
-    if (errors.length > 0) {
-      throw new ConflictException({
-        label: 'Items Need Attention',
-        detail: `${pluralize('selected item', errors.length, true)} cannot be added; fix or untick them and add again.`,
-        errors,
-      });
-    }
-
     const items = await this.itemsService.addMany(purchase, dto.siteId, lines);
     this.logger.log(`purchases.items.bulkCreate — ${purchase.purchaseNumber}, ${items.length} items`);
     return {
@@ -266,10 +225,8 @@ export class PurchasesItemsService {
     return { result: result.map((row) => PurchaseItemRowDto.fromRow(row, this.progressInDisplayUnit(row))), count };
   }
 
-  // Returns one page of a purchase's candidates at the purchasing organization's site picked in the table context — the
-  // items the site carries that the purchase does not hold for it yet, the purchase's purchasing group's items first —
-  // each with its stock there valued in the site's legal entity's currency, what is on order, the suggested quantity up
-  // to its maximum and the units it can be entered in; none until a site is picked
+  // Returns one page of a purchase's candidates at the purchasing organization's site picked in the table context; none
+  // until a site is picked
   async findCandidatesForTable(
     id: string,
     state: TableState,
@@ -280,16 +237,29 @@ export class PurchasesItemsService {
     if (!siteId) return { result: [], count: 0 };
     const site = this.purchasesRepository.requireSiteOf(sites, siteId);
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const page = await this.inventoryItemsService.findPurchaseCandidatesForTable(
-      {
-        siteId,
-        purchaseId: purchase.id,
-        purchasingGroupIds: this.purchasesRepository.callerPurchasingGroupIds(headers.purchasingGroupIds),
-      },
+    return this.findCandidatesAtSite(
+      purchase,
+      site,
+      this.purchasesRepository.callerPurchasingGroupIds(headers.purchasingGroupIds),
       {
         ...state,
         filters: { ...state.filters, context: state.filters.context.filter((condition) => condition.field !== 'site') },
       },
+    );
+  }
+
+  // Returns one page of a purchase's candidates at a site — the items the site carries that the purchase does not hold
+  // for it yet, the given purchasing groups' items first — each with its stock there valued in the site's legal entity's
+  // currency, what is on order, the suggested quantity up to its maximum and the units it can be entered in
+  async findCandidatesAtSite(
+    purchase: PurchaseRow,
+    site: NatsSiteContext,
+    purchasingGroupIds: string[] | null,
+    state: TableState,
+  ): Promise<{ result: PurchaseItemCandidateRowDto[]; count: number }> {
+    const page = await this.inventoryItemsService.findPurchaseCandidatesForTable(
+      { siteId: site.siteId, purchaseId: purchase.id, purchasingGroupIds },
+      state,
     );
     const units = await this.unitsOf(page.result);
     return {
@@ -391,6 +361,71 @@ export class PurchasesItemsService {
         this.uomConversionsService.toDisplayUomQuantity(qty, displayUnitRatios),
       ),
     };
+  }
+
+  // The purchasing group an item goes to at a site, refusing an item the site does not carry or has blocked buying: the
+  // one given, else the item's at the site
+  async purchasingGroupForItem(siteId: string, inventoryItemId: string, given: string | undefined): Promise<string> {
+    await this.inventoryItemSitesRepository.canPurchaseAtSite([inventoryItemId], 'inventoryItemId', siteId);
+    const groups = await this.siteItemGroupsOf(siteId, [inventoryItemId], given);
+    return this.groupAtSite(groups, inventoryItemId);
+  }
+
+  // Checks picked items before they are added to a purchase for a site in one go, each with the quantity sent and its
+  // purchasing group as create resolves it, among the caller's when they are limited to some. Refused whole, naming
+  // every item that cannot be added and why, so the page can flag them
+  async linesForSite(
+    purchase: PurchaseRow,
+    siteId: string,
+    picked: { inventoryItemId: string; primaryQty: number }[],
+    groups: { purchasingGroupId: string | undefined; callerGroupIds: string | undefined },
+  ): Promise<PurchaseItemLine[]> {
+    const ids = picked.map((item) => item.inventoryItemId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Each item can be sent only once.');
+    const facts = new Map(
+      (await this.inventoryItemSitesRepository.findPurchasingAtSite(ids, siteId)).map((row) => [
+        row.inventoryItemId,
+        row,
+      ]),
+    );
+    const held = new Set(await this.purchaseItemsRepository.findOnPurchaseItemIds(purchase.id, siteId, ids));
+    const groupOf = await this.siteItemGroupsOf(siteId, ids, groups.purchasingGroupId);
+
+    const errors: { field: string; message: string }[] = [];
+    const lines = picked.flatMap(({ inventoryItemId, primaryQty }) => {
+      const field = `items.${inventoryItemId}`;
+      const row = facts.get(inventoryItemId);
+      if (held.has(inventoryItemId)) {
+        errors.push({ field, message: 'Already on this purchase for this site' });
+        return [];
+      }
+      if (!row || row.siteItemStatus === null) {
+        errors.push({ field, message: 'Not carried at this site' });
+        return [];
+      }
+      if (row.siteItemStatus !== SiteItemStatusValues.ACTIVE) {
+        errors.push({ field, message: 'Purchasing blocked' });
+        return [];
+      }
+      if (!row.uomAllowDecimal && !Number.isInteger(primaryQty)) {
+        errors.push({ field, message: 'Whole units only' });
+        return [];
+      }
+      const purchasingGroupId = this.groupAtSite(groupOf, inventoryItemId);
+      if (!this.purchasesRepository.isPurchasingGroupAllowed(purchasingGroupId, groups.callerGroupIds)) {
+        errors.push({ field, message: 'Bought by another desk' });
+        return [];
+      }
+      return [{ inventoryItemId, inventoryItemName: row.name, primaryQty, purchasingGroupId }];
+    });
+    if (errors.length > 0) {
+      throw new ConflictException({
+        label: 'Items Need Attention',
+        detail: `${pluralize('selected item', errors.length, true)} cannot be added; fix or untick them and add again.`,
+        errors,
+      });
+    }
+    return lines;
   }
 
   // Removes an item from a purchase's items

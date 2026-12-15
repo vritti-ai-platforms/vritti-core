@@ -11,10 +11,10 @@ import {
   changePurchaseMinQuotationsSchema,
   type PurchaseDetail,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 
 interface ChangePurchaseMinQuotationsDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   onSuccess: () => void;
   onCancel: () => void;
@@ -31,7 +31,7 @@ export const ChangePurchaseMinQuotationsDialog: React.FC<ChangePurchaseMinQuotat
     resolver: zodResolver(changePurchaseMinQuotationsSchema),
     defaultValues: { minQuotations: purchase.minQuotations, reason: '' },
   });
-  const changeMutation = binding.useChangeMinQuotations({ onSuccess });
+  const changeMutation = binding.processing.useChangeMinQuotations({ onSuccess });
   const minQuotations = useWatch({ control: form.control, name: 'minQuotations' });
   const isLowering = Number(minQuotations) < purchase.minQuotations;
 

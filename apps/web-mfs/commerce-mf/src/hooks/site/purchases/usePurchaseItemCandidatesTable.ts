@@ -1,0 +1,18 @@
+import { useQuery } from '@tanstack/react-query';
+import { SITE_PURCHASES } from '@vritti/commerce-permissions/purchases';
+import { usePermission } from '@vritti/quantum-ui/PermissionGate';
+import type { AxiosError } from 'axios';
+import type { PurchaseItemCandidatesTableResponse } from '@/schemas/purchases';
+import { getPurchaseItemCandidatesTable } from '@/services/site/purchases.service';
+import { PURCHASE_ITEM_CANDIDATES_TABLE_KEY } from './keys';
+
+// Fetches one page of the items the site carries that a purchase it raised does not hold yet; self-gates on the view
+// permission
+export function usePurchaseItemCandidatesTable(id: string) {
+  const { available } = usePermission(SITE_PURCHASES.view);
+  return useQuery<PurchaseItemCandidatesTableResponse, AxiosError>({
+    queryKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY(id),
+    queryFn: () => getPurchaseItemCandidatesTable(id),
+    enabled: available,
+  });
+}

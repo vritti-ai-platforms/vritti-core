@@ -1,0 +1,57 @@
+DROP POLICY "reach_read_site_le" ON "commerce"."purchases";--> statement-breakpoint
+ALTER TABLE "commerce"."purchases" ADD COLUMN "site_id" uuid;--> statement-breakpoint
+CREATE INDEX "idx_purchases_site" ON "commerce"."purchases" ("site_id");--> statement-breakpoint
+CREATE POLICY "reach_read_site" ON "commerce"."purchase_items" AS RESTRICTIVE FOR SELECT TO "vritti_ws_site" USING (site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid));--> statement-breakpoint
+CREATE POLICY "reach_read_site" ON "commerce"."purchases" AS RESTRICTIVE FOR SELECT TO "vritti_ws_site" USING (purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]) and (site_id is null or site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)));--> statement-breakpoint
+CREATE POLICY "reach_read_le" ON "commerce"."purchases" AS RESTRICTIVE FOR SELECT TO "vritti_ws_le" USING (purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]));--> statement-breakpoint
+ALTER POLICY "reach_read" ON "commerce"."purchase_items" TO public USING (exists (select 1 from commerce.purchases o where o.id = purchase_id) and coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+    when (cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null or cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null) then true
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then true
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false));--> statement-breakpoint
+ALTER POLICY "owner_insert" ON "commerce"."purchase_items" TO public WITH CHECK (exists (select 1 from commerce.purchases o where o.id = purchase_id and coalesce((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and o.purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and o.site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and o.purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false)) and (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null or (string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[] is null or purchasing_group_id = any(string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[]))) and coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+    when (cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null or cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null) then true
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then true
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false));--> statement-breakpoint
+ALTER POLICY "owner_update" ON "commerce"."purchase_items" TO public USING (exists (select 1 from commerce.purchases o where o.id = purchase_id and coalesce((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and o.purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and o.site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and o.purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false)) and (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null or (string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[] is null or purchasing_group_id = any(string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[]))) and coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+    when (cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null or cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null) then true
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then true
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false));--> statement-breakpoint
+ALTER POLICY "owner_delete" ON "commerce"."purchase_items" TO public USING (exists (select 1 from commerce.purchases o where o.id = purchase_id and coalesce((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and o.purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and o.site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and o.purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false)) and (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null or (string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[] is null or purchasing_group_id = any(string_to_array(nullif(current_setting('app.purchasing_group_ids', true), ''), ',')::uuid[]))) and coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+    when (cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null or cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null) then true
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then true
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false));--> statement-breakpoint
+ALTER POLICY "reach_read" ON "commerce"."purchases" TO public USING (coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]) and (site_id is null or site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid))
+    when cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null then purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)
+    when cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null then true
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false));--> statement-breakpoint
+ALTER POLICY "owner_insert" ON "commerce"."purchases" TO public WITH CHECK (coalesce((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) and (site_id is null or site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false));--> statement-breakpoint
+ALTER POLICY "owner_update" ON "commerce"."purchases" TO public USING (coalesce(((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) and (site_id is null or site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false)) WITH CHECK (coalesce(((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) and (site_id is null or site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false));--> statement-breakpoint
+ALTER POLICY "owner_delete" ON "commerce"."purchases" TO public USING (coalesce((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) and (site_id is null or site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+      and purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false));

@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { and, desc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
+import { and, desc, eq, inArray, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException, ConflictException, ForbiddenException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -19,6 +19,8 @@ import {
   PurchaseActionValues,
   PurchaseDto,
   PurchaseStatusLabels,
+  type SitePurchaseView,
+  SitePurchaseViewValues,
 } from '../dto/entity/purchase.dto';
 import { PurchaseTableRowDto } from '../dto/entity/purchase-table-row.dto';
 import type { ChangePurchaseMinQuotationsDto } from '../dto/request/change-purchase-min-quotations.dto';
@@ -27,6 +29,10 @@ import type { PurchaseBlockers, PurchaseFulfilmentFacts, PurchaseState } from '.
 import { type PurchaseRow, PurchasesDomainRepository } from '../repositories/purchases.repository';
 
 type ActionPurchase = PurchaseState & Pick<Purchase, 'quotationsRequired' | 'receivingClosedAt'>;
+
+type SiteActionPurchase = PurchaseState & Pick<Purchase, 'siteId'>;
+
+export type PurchaseSite = Pick<Purchase, 'purchasingOrganizationId'> & { siteId: string };
 
 @Injectable()
 export class PurchasesDomainService {
@@ -41,6 +47,13 @@ export class PurchasesDomainService {
       multiExpression: (values, operator) => {
         const hasGroup = sql`EXISTS (SELECT 1 FROM ${purchaseItems} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${inArray(purchaseItems.purchasingGroupId, values)})`;
         return operator === FilterOperators.IS_NOT_ANY_OF ? sql`NOT ${hasGroup}` : hasGroup;
+      },
+      type: 'string',
+    },
+    raisedBySiteId: {
+      multiExpression: (values, operator) => {
+        const isRaisedBy = sql`coalesce(${inArray(purchases.siteId, values)}, false)`;
+        return operator === FilterOperators.IS_NOT_ANY_OF ? sql`NOT ${isRaisedBy}` : isRaisedBy;
       },
       type: 'string',
     },
@@ -71,12 +84,15 @@ export class PurchasesDomainService {
 
   constructor(private readonly repository: PurchasesDomainRepository) {}
 
-  // Opens a purchase in the request's purchasing organization; its items can be quoted and allocated as soon as they are
+  // Opens a purchase in the request's purchasing organization, or a site's own purchase in the serving purchasing
+  // organization it names, holding items for that site alone; its items can be quoted and allocated as soon as they are
   // added, each by the purchasing group of the item at its site
-  async create(dto: CreatePurchaseDto): Promise<Purchase> {
+  async create(dto: CreatePurchaseDto, site?: PurchaseSite): Promise<Purchase> {
     const purchaseNumber = await this.repository.generatePurchaseNumber();
     const purchase = await this.repository.create({
       purchaseNumber,
+      purchasingOrganizationId: site?.purchasingOrganizationId,
+      siteId: site?.siteId,
       quotationsRequired: dto.quotationsRequired,
       minQuotations: dto.minQuotations,
       notes: dto.notes,
@@ -239,6 +255,36 @@ export class PurchasesDomainService {
     return { result: result.map(PurchaseTableRowDto.from), count };
   }
 
+  // Returns one page of a site's purchases: those it raised, or the purchasing organizations' purchases holding items
+  // for it
+  async findForSiteTable(
+    siteId: string,
+    view: SitePurchaseView,
+    state: TableState,
+  ): Promise<{ result: PurchaseTableRowDto[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, PurchasesDomainService.SORT_FIELD_MAP);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const inView =
+      view === SitePurchaseViewValues.RAISED_HERE
+        ? eq(purchases.siteId, siteId)
+        : and(
+            isNull(purchases.siteId),
+            sql`EXISTS (SELECT 1 FROM ${purchaseItems} WHERE ${purchaseItems.purchaseId} = ${purchases.id} AND ${purchaseItems.siteId} = ${siteId})`,
+          );
+
+    const { result, count } = await this.repository.findForTable({
+      where: and(
+        inView,
+        FilterProcessor.buildWhere(state.filters, PurchasesDomainService.FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, PurchasesDomainService.SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [desc(purchases.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(PurchaseTableRowDto.from), count };
+  }
+
   // Returns paginated purchase options, newest first; the `stage` description is the purchase's status
   findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
@@ -314,6 +360,63 @@ export class PurchasesDomainService {
     if (!blockers.cancel) actions.push(PurchaseActionValues.CANCEL);
     if (!blockers.delete) actions.push(PurchaseActionValues.DELETE);
     return actions;
+  }
+
+  // Explains what keeps each of a site's purchase-level actions from running, or null when it may: only the purchase the
+  // site raised changes, and of it the site only cancels, while it is open and nothing of it is allocated to a supplier;
+  // quotations, releasing, closing and deleting stay with the purchasing organization
+  siteBlockersOf(purchase: SiteActionPurchase, siteId: string, hasAllocations: boolean): PurchaseBlockers {
+    if (purchase.siteId !== siteId) {
+      const notRaisedHere = `"${purchase.purchaseNumber}" was raised by the purchasing organization; only it changes it.`;
+      return {
+        enableQuotations: notRaisedHere,
+        release: notRaisedHere,
+        close: notRaisedHere,
+        cancel: notRaisedHere,
+        delete: notRaisedHere,
+      };
+    }
+    const purchasingOrgOnly = 'Only the purchasing organization buying it does this.';
+    const cancel =
+      purchase.status !== PurchaseStatusValues.OPEN
+        ? `"${purchase.purchaseNumber}" is ${PurchaseStatusLabels[purchase.status].toLowerCase()}.`
+        : hasAllocations
+          ? 'Items are allocated to suppliers; ask the purchasing organization to cancel it.'
+          : null;
+    return {
+      enableQuotations: purchasingOrgOnly,
+      release: purchasingOrgOnly,
+      close: purchasingOrgOnly,
+      cancel,
+      delete: purchasingOrgOnly,
+    };
+  }
+
+  // Lists the actions a site has on a purchase it raised: notes while it is open or closed, its items while it is open,
+  // and cancelling unless something blocks it; none on the purchasing organization's purchases
+  siteAvailableActions(purchase: SiteActionPurchase, siteId: string, blockers: PurchaseBlockers): PurchaseAction[] {
+    if (purchase.siteId !== siteId) return [];
+    if (purchase.status === PurchaseStatusValues.CLOSED) return [PurchaseActionValues.CHANGE_NOTES];
+    if (purchase.status !== PurchaseStatusValues.OPEN) return [];
+    const actions: PurchaseAction[] = [PurchaseActionValues.CHANGE_NOTES, PurchaseActionValues.EDIT_ITEMS];
+    if (!blockers.cancel) actions.push(PurchaseActionValues.CANCEL);
+    return actions;
+  }
+
+  // Rejects a site acting on a purchase it did not raise (403); it still sees the purchasing organization's purchases
+  // holding items for it
+  assertRaisedBySite(purchase: SiteActionPurchase, siteId: string): void {
+    if (purchase.siteId === siteId) return;
+    throw new ForbiddenException({
+      label: 'Not Raised Here',
+      detail: `"${purchase.purchaseNumber}" was raised by the purchasing organization; only it changes it.`,
+    });
+  }
+
+  // Rejects a site's action the purchase's state blocks (409)
+  assertSiteMay(blocker: string | null, label: string): void {
+    if (blocker === null) return;
+    throw new ConflictException({ label, detail: blocker });
   }
 
   // Deletes an open purchase none of whose items is released, its items and allocations going with it on the foreign key

@@ -16,6 +16,7 @@ import {
   purchaseAllocationStateConfig,
   purchaseStatusConfig,
 } from '@/schemas/purchases';
+import { isProcessing, type PurchasesBinding } from './bindings';
 
 export interface PurchaseBadgeState {
   label: string;
@@ -64,6 +65,18 @@ export function allocationLockTip(purchase: Pick<PurchaseDetail, 'status'>): str
   return purchase.status === PurchaseStatusValues.OPEN
     ? 'The item is released — unrelease it to change its allocations.'
     : `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+}
+
+// Why the workspace can't change a purchase or its items: a workspace that only raises purchases changes just the ones
+// it raised, and none changes a purchase that is no longer open
+export function purchaseChangeTip(
+  binding: PurchasesBinding,
+  purchase: Pick<PurchaseDetail, 'purchaseNumber' | 'status' | 'raisedBySite'>,
+): string {
+  if (!isProcessing(binding) && purchase.raisedBySite === null) {
+    return `"${purchase.purchaseNumber}" was raised by the purchasing organization; only it changes it.`;
+  }
+  return `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
 }
 
 // How much of a quantity another covers, capped at 100

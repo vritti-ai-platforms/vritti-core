@@ -16,7 +16,7 @@ import type { SiteInventoryItemFields } from '@/schemas/inventory-items';
 import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type PurchaseDetail } from '@/schemas/purchases';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { SiteSelector } from '@/selectors/site';
-import type { PurchasesBinding } from '../bindings';
+import { isProcessing, type PurchasesBinding } from '../bindings';
 import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface AddPurchaseItemDialogProps {
@@ -26,7 +26,9 @@ interface AddPurchaseItemDialogProps {
   onCancel: () => void;
 }
 
-// Adds an item the purchase does not have yet, in its primary unit; the picker leaves out the items already on it
+// Adds an item the purchase does not have yet, in its primary unit; the picker leaves out the items already on it. A
+// purchasing organization picks the site the item is needed at and may set its order date; a site's own purchase is
+// for that site
 export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
   binding,
   purchase,
@@ -38,13 +40,18 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
   const [stock, setStock] = useState<SiteInventoryItemFields | null>(null);
   const form = useForm<AddPurchaseItemFormData>({
     resolver: (values, context, options) =>
-      zodResolver(buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true }))(values, context, options),
+      zodResolver(
+        buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true, requiresSite: binding.spansSites }),
+      )(values, context, options),
     defaultValues: { notes: '' },
   });
-  const [siteId, inventoryItemId, primaryQty] = useWatch({
+  const [pickedSiteId, inventoryItemId, primaryQty] = useWatch({
     control: form.control,
     name: ['siteId', 'inventoryItemId', 'primaryQty'],
   });
+  // A site's own purchase is for the site that raised it
+  const siteId = binding.spansSites ? pickedSiteId : purchase.raisedBySite?.id;
+  const setsOrderDate = isProcessing(binding);
   // The quantity being entered, drawn on the item's stock gauge after what is already on order; the item's units, which
   // the quantity field loads too, turn it into the display unit
   const { data: units } = useInventoryItemUnits(inventoryItemId);
@@ -63,23 +70,25 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
       onCancel={onCancel}
       transformSubmit={(data) => ({
         id: purchase.id,
-        siteId: data.siteId,
+        ...(binding.spansSites ? { siteId: data.siteId } : {}),
         inventoryItemId: data.inventoryItemId,
         primaryQty: data.primaryQty,
         neededBy: data.neededBy || undefined,
-        defaultOrderDate: data.defaultOrderDate || undefined,
+        ...(setsOrderDate ? { defaultOrderDate: data.defaultOrderDate || undefined } : {}),
         notes: data.notes.trim() || undefined,
       })}
     >
-      <SiteSelector
-        name="siteId"
-        label="Site"
-        description="The site the item is needed at; its stock shows below"
-        onOptionSelect={() => {
-          form.resetField('inventoryItemId');
-          setStock(null);
-        }}
-      />
+      {binding.spansSites && (
+        <SiteSelector
+          name="siteId"
+          label="Site"
+          description="The site the item is needed at; its stock shows below"
+          onOptionSelect={() => {
+            form.resetField('inventoryItemId');
+            setStock(null);
+          }}
+        />
+      )}
       <InventoryItemSelector
         name="inventoryItemId"
         label="Item"
@@ -111,7 +120,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
       <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} positive nonZero />
       <div className="grid grid-cols-2 gap-4">
         <DatePicker name="neededBy" label="Needed By" />
-        <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />
+        {setsOrderDate && <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />}
       </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <DialogActions>

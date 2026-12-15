@@ -272,3 +272,52 @@ describe('PurchasesDomainService.blockersOf', () => {
     );
   });
 });
+
+describe('PurchasesDomainService — a site on a purchase', () => {
+  const { service } = setup();
+  const raisedHere = (overrides: Partial<PurchaseRow> = {}) => purchase({ siteId: 'site-a', ...overrides });
+
+  it('changes notes and items and cancels an open purchase it raised while nothing is allocated', () => {
+    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', false);
+    expect(blockers.cancel).toBeNull();
+    expect(service.siteAvailableActions(raisedHere(), 'site-a', blockers)).toEqual([
+      'CHANGE_NOTES',
+      'EDIT_ITEMS',
+      'CANCEL',
+    ]);
+  });
+
+  it('leaves quotations, releasing, closing and deleting to the purchasing organization', () => {
+    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', false);
+    expect(blockers.enableQuotations).toEqual(expect.any(String));
+    expect(blockers.release).toEqual(expect.any(String));
+    expect(blockers.close).toEqual(expect.any(String));
+    expect(blockers.delete).toEqual(expect.any(String));
+  });
+
+  it('cannot cancel once an item is allocated', () => {
+    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', true);
+    expect(blockers.cancel).toMatch(/allocated/);
+    expect(service.siteAvailableActions(raisedHere(), 'site-a', blockers)).not.toContain('CANCEL');
+  });
+
+  it('only changes the notes of a closed purchase it raised', () => {
+    const closed = raisedHere({ status: 'CLOSED' });
+    const blockers = service.siteBlockersOf(closed, 'site-a', false);
+    expect(service.siteAvailableActions(closed, 'site-a', blockers)).toEqual(['CHANGE_NOTES']);
+  });
+
+  it("has no action on the purchasing organization's purchase holding its items", () => {
+    const purchasingOrgs = purchase({ siteId: null });
+    const blockers = service.siteBlockersOf(purchasingOrgs, 'site-a', false);
+    expect(Object.values(blockers).every((blocker) => blocker !== null)).toBe(true);
+    expect(service.siteAvailableActions(purchasingOrgs, 'site-a', blockers)).toEqual([]);
+  });
+
+  it('refuses acting on a purchase another site or the purchasing organization raised (403)', () => {
+    expect(() => service.assertRaisedBySite(purchase({ siteId: 'site-b' }), 'site-a')).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    expect(() => service.assertRaisedBySite(raisedHere(), 'site-a')).not.toThrow();
+  });
+});

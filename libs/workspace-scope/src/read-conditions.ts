@@ -85,6 +85,12 @@ export const siteDocumentWithLegalEntityRowsReadCondition = (table?: string) =>
     legalEntityReadCondition(table),
   );
 
+// Narrows a site to the rows of its own site, leaving every other workspace's reach as it is
+export const ownSiteRowsCondition = (table?: string) => {
+  const { site } = columnNames(table);
+  return byWorkspace([forSite(`${site} = ${SITE_GUC}`), forSiteSets('true'), forLegalEntity('true'), forOrg('true')]);
+};
+
 // Sees purchasing-org rows: the purchasing org its own, a site or LE those of the purchasing orgs serving it, the rest all
 export const purchasingOrgReadCondition =
   (options: PurchasingOrgRowOptions = {}) =>

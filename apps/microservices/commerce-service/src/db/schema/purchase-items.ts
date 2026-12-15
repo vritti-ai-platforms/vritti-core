@@ -56,8 +56,9 @@ export const purchaseItems = commerceSchema.table(
     ...scopeFromOwnerPolicies({
       owner: purchases,
       fk: table.purchaseId,
-      ownerIs: 'purchasingOrg',
+      ownerIs: 'purchasingOrgWithSiteWrites',
       purchasingGroups: true,
+      ownSiteRows: true,
     }),
   ],
 );

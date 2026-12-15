@@ -11,11 +11,11 @@ import {
   type RequestPurchaseQuotationFormData,
   requestPurchaseQuotationSchema,
 } from '@/schemas/purchases';
-import type { PurchasesBinding } from '../bindings';
+import type { ProcessingPurchasesBinding } from '../bindings';
 import type { PurchaseQuotationLink } from '../types';
 
 interface RequestQuotationDialogProps {
-  binding: PurchasesBinding;
+  binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
   onSuccess: (quotation: PurchaseQuotationLink) => void;
   onCancel: () => void;
@@ -29,10 +29,10 @@ export const RequestQuotationDialog: React.FC<RequestQuotationDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const { SupplierSelector } = binding;
+  const { SupplierSelector } = binding.processing;
   const [supplierName, setSupplierName] = useState('');
   const form = useForm<RequestPurchaseQuotationFormData>({ resolver: zodResolver(requestPurchaseQuotationSchema) });
-  const requestMutation = binding.useRequestQuotation({
+  const requestMutation = binding.processing.useRequestQuotation({
     onSuccess: (response, variables) =>
       onSuccess({ supplierId: variables.supplierId, supplierName, quotationId: response.data.quotationId }),
   });

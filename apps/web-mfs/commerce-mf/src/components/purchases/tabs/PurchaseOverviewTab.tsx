@@ -15,7 +15,7 @@ import {
   PurchaseItemBucketValues,
   PurchaseStatusValues,
 } from '@/schemas/purchases';
-import type { PurchaseDetailTable, PurchasesBinding } from '../bindings';
+import type { PurchasesBinding } from '../bindings';
 import { coveragePercent, PURCHASE_PROGRESS, purchaseProgressCaption } from '../purchaseState';
 import { usePurchaseTabLink } from './usePurchaseTabLink';
 
@@ -28,7 +28,7 @@ interface TabLinkEntry {
   key: string;
   label: string;
   count: number;
-  table: PurchaseDetailTable;
+  table: keyof PurchasesBinding['purchaseTableKeys'];
   context: FilterCondition[];
 }
 
@@ -42,15 +42,12 @@ const ITEM_ATTENTION: { bucket: PurchaseItemBucket; label: string }[] = [
   { bucket: PurchaseItemBucketValues.RECEIVED, label: 'Items received but not invoiced' },
 ];
 
-// The purchase at a glance: its counts, how far its items have got, what needs someone's attention and how far each
-// supplier got — each opening the items narrowed to it
-export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ binding, purchase }) => {
+// What is waiting on the purchase's items and how far each supplier got — each opening the items narrowed to it
+const PurchaseOverviewAttention: React.FC<PurchaseOverviewTabProps> = ({ binding, purchase }) => {
   const fmt = useFormatters();
   const openTab = usePurchaseTabLink(binding, purchase.id);
   const { data: facets, isLoading: facetsLoading } = binding.usePurchaseItemFacets(purchase.id);
   const { data: suppliers = [], isLoading: suppliersLoading } = binding.usePurchaseSuppliers(purchase.id);
-  const { data: counts } = binding.usePurchaseCounts(purchase.id);
-  const { data: progress } = binding.usePurchaseProgress(purchase.id);
   const isOpen = purchase.status === PurchaseStatusValues.OPEN;
 
   const attention: TabLinkEntry[] = [
@@ -62,6 +59,83 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
       context: [filter('bucket').equals(bucket)],
     })),
   ].filter((entry) => entry.count > 0);
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Needs Attention</CardTitle>
+          <CardDescription>Opens the tab narrowed to what is waiting</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-1">
+          {facetsLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : attention.length === 0 ? (
+            <Typography variant="body2" intent="muted">
+              {isOpen ? 'Nothing is waiting.' : 'The purchase is closed to changes.'}
+            </Typography>
+          ) : (
+            attention.map((entry) => (
+              <Button
+                key={entry.key}
+                variant="ghost"
+                className="justify-between"
+                endAdornment={<ArrowRight className="size-4" />}
+                onClick={() => openTab(entry.table, entry.context)}
+              >
+                <span className="flex w-full items-center justify-between gap-4">
+                  <span>{entry.label}</span>
+                  <span className="font-mono">{fmt.number(entry.count).primary}</span>
+                </span>
+              </Button>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Suppliers</CardTitle>
+          <CardDescription>How much of what each supplier was allocated is received</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-1">
+          {suppliersLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : suppliers.length === 0 ? (
+            <Typography variant="body2" intent="muted">
+              A supplier joins the purchase with its first allocation.
+            </Typography>
+          ) : (
+            suppliers.map((supplier) => (
+              <Button
+                key={supplier.supplierId}
+                variant="ghost"
+                className="justify-between"
+                endAdornment={<ArrowRight className="size-4" />}
+                onClick={() => openTab('items', [filter('supplierId').equals(supplier.supplierId)])}
+              >
+                <span className="flex w-full items-center justify-between gap-4">
+                  <span>{supplier.supplierName}</span>
+                  <span className="font-mono text-muted-foreground">
+                    {`${pluralize('item', supplier.itemCount, true)} · ${
+                      fmt.percent(coveragePercent(supplier.receivedPrimaryQty, supplier.allocatedPrimaryQty)).primary
+                    } received`}
+                  </span>
+                </span>
+              </Button>
+            ))
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+// The purchase at a glance: its counts, how far its items have got, what is waiting and how far each supplier got
+export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ binding, purchase }) => {
+  const fmt = useFormatters();
+  const { data: counts } = binding.usePurchaseCounts(purchase.id);
+  const { data: progress } = binding.usePurchaseProgress(purchase.id);
 
   const kpis = [
     { label: 'Items', value: counts && fmt.number(counts.itemCount).primary },
@@ -120,73 +194,7 @@ export const PurchaseOverviewTab: React.FC<PurchaseOverviewTabProps> = ({ bindin
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Needs Attention</CardTitle>
-            <CardDescription>Opens the tab narrowed to what is waiting</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-1">
-            {facetsLoading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : attention.length === 0 ? (
-              <Typography variant="body2" intent="muted">
-                {isOpen ? 'Nothing is waiting.' : 'The purchase is closed to changes.'}
-              </Typography>
-            ) : (
-              attention.map((entry) => (
-                <Button
-                  key={entry.key}
-                  variant="ghost"
-                  className="justify-between"
-                  endAdornment={<ArrowRight className="size-4" />}
-                  onClick={() => openTab(entry.table, entry.context)}
-                >
-                  <span className="flex w-full items-center justify-between gap-4">
-                    <span>{entry.label}</span>
-                    <span className="font-mono">{fmt.number(entry.count).primary}</span>
-                  </span>
-                </Button>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Suppliers</CardTitle>
-            <CardDescription>How much of what each supplier was allocated is received</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-1">
-            {suppliersLoading ? (
-              <Skeleton className="h-24 w-full" />
-            ) : suppliers.length === 0 ? (
-              <Typography variant="body2" intent="muted">
-                A supplier joins the purchase with its first allocation.
-              </Typography>
-            ) : (
-              suppliers.map((supplier) => (
-                <Button
-                  key={supplier.supplierId}
-                  variant="ghost"
-                  className="justify-between"
-                  endAdornment={<ArrowRight className="size-4" />}
-                  onClick={() => openTab('items', [filter('supplierId').equals(supplier.supplierId)])}
-                >
-                  <span className="flex w-full items-center justify-between gap-4">
-                    <span>{supplier.supplierName}</span>
-                    <span className="font-mono text-muted-foreground">
-                      {`${pluralize('item', supplier.itemCount, true)} · ${
-                        fmt.percent(coveragePercent(supplier.receivedPrimaryQty, supplier.allocatedPrimaryQty)).primary
-                      } received`}
-                    </span>
-                  </span>
-                </Button>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <PurchaseOverviewAttention binding={binding} purchase={purchase} />
     </div>
   );
 };

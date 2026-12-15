@@ -98,6 +98,7 @@ export class PurchaseTableRowDto {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
+  siteId: string | null;
   summary: PurchaseSummary | null;
   itemCount: number;
   progress: PurchaseProgress;
@@ -109,6 +110,7 @@ export class PurchaseTableRowDto {
     dto.id = row.id;
     dto.purchaseNumber = row.purchaseNumber;
     dto.status = row.status;
+    dto.siteId = row.siteId;
     dto.itemCount = row.itemCount;
     dto.progress = purchaseProgress(row);
     dto.summary = purchaseSummary(row.status, dto.progress.segments);

@@ -42,3 +42,85 @@ describe('PurchaseItemsDomainService.removeMany', () => {
     expect(repository.deleteManyOnPurchase).not.toHaveBeenCalled();
   });
 });
+
+describe('PurchaseItemsDomainService — a site purchase holds items for its own site only', () => {
+  const sitePurchase = { ...purchase, siteId: 'site-a' } as ItemsPurchase;
+
+  // The service over a stub repository that finds nothing on the purchase yet and records any insert
+  function setupAdd() {
+    const repository = {
+      findForInventoryItem: jest.fn().mockResolvedValue(undefined),
+      findOnPurchaseItemIds: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'new-item' }),
+      createMany: jest.fn().mockResolvedValue([{ id: 'new-item' }]),
+    };
+    return { service: new PurchaseItemsDomainService(repository as never), repository };
+  }
+
+  const fields = { inventoryItemId: 'inv-1', primaryQty: 10 };
+
+  it('refuses adding an item for another site as Wrong Site (400)', async () => {
+    const { service, repository } = setupAdd();
+    await expect(service.add(sitePurchase, { ...fields, siteId: 'site-b' }, 'grp-1')).rejects.toMatchObject({
+      status: 400,
+      response: { label: 'Wrong Site', errors: [{ field: 'siteId', message: 'Not the site that raised it' }] },
+    });
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('adds an item for the site that raised it', async () => {
+    const { service, repository } = setupAdd();
+    await service.add(sitePurchase, { ...fields, siteId: 'site-a' }, 'grp-1');
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-a' }));
+  });
+
+  it('refuses a bulk add for another site as Wrong Site (400)', async () => {
+    const { service, repository } = setupAdd();
+    await expect(
+      service.addMany(sitePurchase, 'site-b', [{ ...fields, inventoryItemName: 'Item 1', purchasingGroupId: 'grp-1' }]),
+    ).rejects.toMatchObject({ status: 400, response: { label: 'Wrong Site' } });
+    expect(repository.createMany).not.toHaveBeenCalled();
+  });
+
+  it('takes items for any site on a purchase no site raised', async () => {
+    const { service, repository } = setupAdd();
+    await service.add({ ...purchase, siteId: null } as ItemsPurchase, { ...fields, siteId: 'site-b' }, 'grp-1');
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-b' }));
+  });
+});
+
+describe('PurchaseItemsDomainService.assertNotSourced', () => {
+  const { service } = setup();
+
+  function unsourced(id: string, allocatedPrimaryQty = '0'): PurchaseItemRow {
+    return { ...item(id, allocatedPrimaryQty), releasedAt: null } as PurchaseItemRow;
+  }
+
+  // The refusal assertNotSourced throws for the items
+  function refusalOf(items: PurchaseItemRow[]): unknown {
+    try {
+      service.assertNotSourced(items);
+    } catch (error) {
+      return error;
+    }
+    throw new Error('Expected a refusal');
+  }
+
+  it('passes items neither allocated nor released', () => {
+    expect(() => service.assertNotSourced([unsourced('a'), unsourced('b')])).not.toThrow();
+  });
+
+  it('refuses allocated or released items (409), naming each one', () => {
+    const released = { ...unsourced('b'), releasedAt: new Date() } as PurchaseItemRow;
+    expect(refusalOf([unsourced('a', '5'), released])).toMatchObject({
+      status: 409,
+      response: {
+        label: 'Being Bought',
+        errors: [
+          { field: 'itemIds.a', message: 'Allocated to a supplier' },
+          { field: 'itemIds.b', message: 'Released for ordering' },
+        ],
+      },
+    });
+  });
+});
