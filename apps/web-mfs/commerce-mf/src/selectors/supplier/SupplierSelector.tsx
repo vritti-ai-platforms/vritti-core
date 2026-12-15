@@ -13,7 +13,7 @@ import {
   SupplierPriceOptionRow,
 } from './SupplierPriceOptionRow';
 
-const ADDITIONAL_KEYS = 'partyId,currencyCode,currencyCodes,paymentTermName,purchasingBlocked' as const;
+const ADDITIONAL_KEYS = 'partyId,currencyCode,currencyCodes,paymentTermName,purchasingBlocked,supplyingSite' as const;
 
 const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const;
 
@@ -81,11 +81,12 @@ function leParams({ activeOnly, forPurchaseId, siteId }: LeSupplierInputs) {
   };
 }
 
-// Currencies, then the payment term in force, then whether it supplies the picker's item at the site, then a purchasing
-// block
+// The site of ours it is, then currencies, then the payment term in force, then whether it supplies the picker's item at
+// the site, then a purchasing block
 function describeSupplier(value: string, option: LeSupplierOption, supplies = false): string {
-  const { currencyCodes, paymentTermName, purchasingBlocked } = option.additionals;
+  const { currencyCodes, paymentTermName, purchasingBlocked, supplyingSite } = option.additionals;
   return [
+    supplyingSite ? `Internal · ${supplyingSite.name}` : '',
     currencyCodes.join(', ') || value,
     paymentTermName,
     supplies ? 'Supplies this item' : '',

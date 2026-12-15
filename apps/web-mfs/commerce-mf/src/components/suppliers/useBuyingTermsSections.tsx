@@ -25,22 +25,28 @@ export type BuyingTermsForm =
   | ReturnType<typeof useForm<CreateSupplierPoEnrollmentFormData>>
   | ReturnType<typeof useForm<CreateOrgSupplierPoEnrollmentFormData>>;
 
-// The supplier whose people, emails, phones and addresses its orders can go to; unknown until one is picked
-export interface BuyingTermsParty {
+// The supplier whose people, emails, phones and addresses its orders can go to, unknown until one is picked, and
+// whether it is a site of ours, bought from by stock transfer with no payment term
+export interface BuyingTermsSupplier {
   partyId: string | undefined;
   partyType?: SupplierPartyType;
+  isInternal: boolean;
 }
 
 // The buying terms' sections, shared by enrolling a supplier — from the purchasing org or the organization — and editing
 // its terms; returned as elements so they sit directly in the form
-export function useBuyingTermsSections(form: BuyingTermsForm, party: BuyingTermsParty, current?: SupplierPoEnrollment) {
+export function useBuyingTermsSections(
+  form: BuyingTermsForm,
+  supplier: BuyingTermsSupplier,
+  current?: SupplierPoEnrollment,
+) {
   const terms = form as ReturnType<typeof useForm<BuyingTermsFormData>>;
   const currencyCodes = useWatch({ control: terms.control, name: 'currencyCodes' });
   const currencyCode = useWatch({ control: terms.control, name: 'currencyCode' });
   const approvalEnabled = useWatch({ control: terms.control, name: 'approvalEnabled' });
   const incoterms = useWatch({ control: terms.control, name: 'incoterms' });
   const orderPersonId = useWatch({ control: terms.control, name: 'orderPersonId' });
-  const purchaseTypeOptions = usePurchaseTypeOptions(current?.purchaseType);
+  const purchaseTypeOptions = usePurchaseTypeOptions(supplier.isInternal, current?.purchaseType);
   // The default currency follows the order currencies: dropping it falls back to the first one left
   const keepDefaultInList = () => {
     const codes = terms.getValues('currencyCodes');
@@ -73,11 +79,13 @@ export function useBuyingTermsSections(form: BuyingTermsForm, party: BuyingTerms
           selectFirst
           description="Purchase orders and quotations start in it; amounts below are in it"
         />
-        <PaymentTermSelector
-          name="paymentTermId"
-          label="Payment Term"
-          description="The term its purchase orders carry"
-        />
+        {!supplier.isInternal && (
+          <PaymentTermSelector
+            name="paymentTermId"
+            label="Payment Term"
+            description="The term its purchase orders carry"
+          />
+        )}
         <CurrencyField
           name="minOrderValue"
           label="Minimum Order Value"
@@ -100,15 +108,21 @@ export function useBuyingTermsSections(form: BuyingTermsForm, party: BuyingTerms
 
       <FormSection title="Order Contact">
         {orderContactFields({
-          partyId: party.partyId,
-          partyType: party.partyType,
+          partyId: supplier.partyId,
+          partyType: supplier.partyType,
           personId: orderPersonId,
           onPersonChange: clearPersonCommunications,
         })}
       </FormSection>
 
       <FormSection title="Purchase Type" contentClassName="block">
-        <RadioGroup name="purchaseType" label="How its purchases run" options={purchaseTypeOptions} />
+        <RadioGroup
+          name="purchaseType"
+          label="How its purchases run"
+          options={purchaseTypeOptions}
+          disabled={supplier.isInternal}
+          description={supplier.isInternal ? 'A site of ours always supplies by stock transfer' : undefined}
+        />
       </FormSection>
 
       <FormSection title="Approval">

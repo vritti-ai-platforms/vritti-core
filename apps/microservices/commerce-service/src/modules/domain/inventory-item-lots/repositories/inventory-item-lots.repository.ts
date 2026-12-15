@@ -8,6 +8,7 @@ import {
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItems,
+  quantOnHand,
 } from '@/db/schema';
 
 export type InventoryItemLotWithStock = InventoryItemLot & {
@@ -46,7 +47,10 @@ export class InventoryItemLotsDomainRepository extends PrimaryBaseRepository<typ
       },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, inventoryItemLots.inventoryItemId), type: 'inner' },
-        { table: inventoryItemQuants, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id) },
+        {
+          table: inventoryItemQuants,
+          on: and(eq(inventoryItemQuants.lotId, inventoryItemLots.id), quantOnHand) as SQL,
+        },
       ],
       groupBy: [inventoryItemLots.id, inventoryItems.id],
       where: combinedWhere,

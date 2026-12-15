@@ -4,7 +4,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type OrderContactPayload, orderContactShape } from './order-contacts';
 import { type PurchaseType, PurchaseTypeValues } from './purchases';
-import type { SupplierPartyType } from './suppliers';
+import type { SupplierPartyType, SupplyingSite } from './suppliers';
 
 export const IncotermValues = {
   EXW: 'EXW',
@@ -54,12 +54,15 @@ export interface SupplierPoEnrollment {
   partyId: string;
   partyName: string;
   partyType: SupplierPartyType;
+  // The site of ours an internal supplier is; it is always bought from by stock transfer, with no payment term
+  supplyingSiteId: string | null;
+  supplyingSite: SupplyingSite | null;
   isSupplierActive: boolean;
   supplierPurchasingBlocked: boolean;
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
-  paymentTermId: string;
-  paymentTermName: string;
+  paymentTermId: string | null;
+  paymentTermName: string | null;
   purchaseType: PurchaseType;
   approvalEnabled: boolean;
   approverUserIds: string[];
@@ -98,7 +101,8 @@ export interface CreatedSupplierPoEnrollment {
 export interface BuyingTermsPayload extends OrderContactPayload {
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
-  paymentTermId: string;
+  // None for a stock transfer
+  paymentTermId: string | null;
   purchaseType: PurchaseType;
   approvalEnabled: boolean;
   approverUserIds: string[];
@@ -176,7 +180,7 @@ const buyingTermsFields = {
     .array(currencyCodeField, { error: 'Select at least one currency' })
     .min(1, 'Select at least one currency'),
   currencyCode: currencyCodeField,
-  paymentTermId: z.uuid('Payment term is required'),
+  paymentTermId: z.uuid('Payment term is required').optional(),
   purchaseType: z.enum(PurchaseTypeValues, { error: 'Purchase type is required' }),
   approvalEnabled: z.boolean(),
   approverUserIds: z.array(z.uuid()),
@@ -196,16 +200,22 @@ const buyingTermsFields = {
   confirmationRequired: z.boolean(),
 };
 
-// The default currency is one of the order currencies, and approval needs someone to approve
+// The default currency is one of the order currencies, every purchase type but a stock transfer names its payment
+// term, and approval needs someone to approve
 function refineBuyingTerms(
   data: {
     currencyCode: CurrencyCode;
     currencyCodes: CurrencyCode[];
+    paymentTermId?: string;
+    purchaseType: PurchaseType;
     approvalEnabled: boolean;
     approverUserIds: string[];
   },
   ctx: z.RefinementCtx,
 ) {
+  if (data.purchaseType !== PurchaseTypeValues.STOCK_TRANSFER && !data.paymentTermId) {
+    ctx.addIssue({ code: 'custom', path: ['paymentTermId'], message: 'Payment term is required' });
+  }
   if (!data.currencyCodes.includes(data.currencyCode)) {
     ctx.addIssue({ code: 'custom', path: ['currencyCode'], message: 'Pick the currency from the order currencies' });
   }
@@ -247,7 +257,7 @@ export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayl
   return {
     currencyCode: data.currencyCode,
     currencyCodes: data.currencyCodes,
-    paymentTermId: data.paymentTermId,
+    paymentTermId: data.purchaseType === PurchaseTypeValues.STOCK_TRANSFER ? null : (data.paymentTermId ?? null),
     purchaseType: data.purchaseType,
     approvalEnabled: data.approvalEnabled,
     approverUserIds: data.approvalEnabled ? data.approverUserIds : [],
@@ -273,7 +283,7 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
   return {
     currencyCodes: terms.currencyCodes,
     currencyCode: terms.currencyCode,
-    paymentTermId: terms.paymentTermId,
+    paymentTermId: terms.paymentTermId ?? undefined,
     purchaseType: terms.purchaseType,
     approvalEnabled: terms.approvalEnabled,
     approverUserIds: terms.approverUserIds,

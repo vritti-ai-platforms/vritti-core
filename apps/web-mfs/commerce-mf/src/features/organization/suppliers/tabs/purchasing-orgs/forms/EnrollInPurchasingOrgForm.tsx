@@ -6,7 +6,7 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { type BuyingTermsParty, useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
+import { type BuyingTermsSupplier, useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment } from '@/hooks/organization/suppliers';
 import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
@@ -19,15 +19,16 @@ import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organizat
 
 interface EnrollInPurchasingOrgFormProps {
   supplierId: string;
-  party: BuyingTermsParty;
+  supplier: BuyingTermsSupplier;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-// Enrolls the organization's supplier to one of its purchasing organizations with the buying terms it buys on there
+// Enrolls the organization's supplier to one of its purchasing organizations with the buying terms it buys on there; a
+// site of ours is always bought from by stock transfer
 export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps> = ({
   supplierId,
-  party,
+  supplier,
   onSuccess,
   onCancel,
 }) => {
@@ -37,7 +38,7 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
     defaultValues: {
       currencyCodes: [workspaceCurrency],
       currencyCode: workspaceCurrency,
-      purchaseType: PurchaseTypeValues.STANDARD,
+      purchaseType: supplier.isInternal ? PurchaseTypeValues.STOCK_TRANSFER : PurchaseTypeValues.STANDARD,
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,
@@ -52,7 +53,7 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
     },
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(form, party);
+  const termsSections = useBuyingTermsSections(form, supplier);
 
   return (
     <Form

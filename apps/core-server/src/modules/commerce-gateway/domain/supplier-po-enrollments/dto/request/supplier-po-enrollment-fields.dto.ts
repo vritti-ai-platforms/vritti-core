@@ -32,9 +32,13 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsCurrencyCode({ each: true })
   currencyCodes: string[];
 
-  @ApiProperty({ description: 'Published payment term POs to the supplier carry' })
+  @ApiPropertyOptional({
+    description: 'Published payment term POs to the supplier carry; required, except null for STOCK_TRANSFER',
+    nullable: true,
+  })
+  @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('7')
-  paymentTermId: string;
+  paymentTermId?: string | null;
 
   @ApiProperty({
     description: 'The documents purchases from the supplier go through; see select-api/purchase-types',

@@ -12,6 +12,14 @@ export const createSupplierSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const createInternalSupplierSchema = z.object({
+  siteId: z.uuid('Site is required'),
+  purchasingOrganizationIds: z
+    .array(z.uuid(), { error: 'Pick at least one purchasing organization' })
+    .min(1, 'Pick at least one purchasing organization')
+    .max(20, 'At most 20 purchasing organizations'),
+});
+
 export const updateSupplierSchema = z.object({
   code: zodCodeField({ max: 100 }),
   notes: z.string().max(500, 'Notes must be at most 500 characters'),
@@ -62,6 +70,7 @@ export const setSupplierItemDefaultLeadTimeSchema = z.object({
 export type SetSupplierItemDefaultLeadTimeFormData = z.infer<typeof setSupplierItemDefaultLeadTimeSchema>;
 
 export type CreateSupplierFormData = z.infer<typeof createSupplierSchema>;
+export type CreateInternalSupplierFormData = z.infer<typeof createInternalSupplierSchema>;
 export type UpdateSupplierFormData = z.infer<typeof updateSupplierSchema>;
 export type AddSupplierItemFormData = z.infer<typeof addSupplierItemSchema>;
 export type AddInventoryItemSupplierFormData = z.infer<typeof addInventoryItemSupplierSchema>;
@@ -74,6 +83,12 @@ export interface CreateSupplierPayload {
   purchasingBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
+}
+
+// Makes a site of ours a supplier to the purchasing organizations given, enrolled in each to supply by stock transfer
+export interface CreateInternalSupplierPayload {
+  siteId: string;
+  purchasingOrganizationIds: string[];
 }
 
 export interface UpdateSupplierPayload {
@@ -156,13 +171,34 @@ export interface CreatedSupplier {
   code: string;
 }
 
+// The site of ours an internal supplier is: it supplies our other sites by stock transfer
+export interface SupplyingSite {
+  id: string;
+  name: string;
+  code: string;
+}
+
+// Whether a supplier is another business or a site of ours, as the supplier tables filter by it
+export const SupplierKindValues = {
+  EXTERNAL: 'EXTERNAL',
+  INTERNAL: 'INTERNAL',
+} as const;
+
+export type SupplierKind = (typeof SupplierKindValues)[keyof typeof SupplierKindValues];
+
+export const SUPPLIER_KIND_OPTIONS: { value: SupplierKind; label: string }[] = [
+  { value: SupplierKindValues.EXTERNAL, label: 'External' },
+  { value: SupplierKindValues.INTERNAL, label: 'Internal' },
+];
+
 // A supplier of the organization; its blocks stop buying in every purchasing organization and posting in every legal
-// entity
+// entity. An internal supplier names the site of ours it is; an external one has none
 export interface SupplierData {
   id: string;
   partyId: string;
   partyName: string;
   code: string;
+  supplyingSite: SupplyingSite | null;
   notes: string | null;
   purchasingBlocked: boolean;
   postingBlocked: boolean;
@@ -610,6 +646,7 @@ export interface SupplierSelectFields {
   isPreferred: boolean;
   itemPrice: SupplierItemPrice | null;
   soldUomIds: string[] | null;
+  supplyingSite: SupplyingSite | null;
 }
 
 // A supplier's currencies with its default first — the one a currency field lands on when the list changes
@@ -652,7 +689,14 @@ export type SupplierSelectSort = 'displayName' | 'code';
 
 export type LeSupplierSelectFields = Pick<
   SupplierSelectFields,
-  'code' | 'partyId' | 'currencyCode' | 'currencyCodes' | 'paymentTermName' | 'purchasingBlocked' | 'suppliesItem'
+  | 'code'
+  | 'partyId'
+  | 'currencyCode'
+  | 'currencyCodes'
+  | 'paymentTermName'
+  | 'purchasingBlocked'
+  | 'suppliesItem'
+  | 'supplyingSite'
 >;
 
 export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
@@ -672,6 +716,7 @@ export type SiteSupplierSelectFields = Pick<
   | 'purchasingBlocked'
   | 'isActive'
   | 'suppliesItem'
+  | 'supplyingSite'
 >;
 
 export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &

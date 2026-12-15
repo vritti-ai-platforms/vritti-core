@@ -114,6 +114,7 @@ export class SupplierDto {
   partyId: string;
   partyName: string;
   code: string;
+  supplyingSiteId: string | null;
   notes: string | null;
   purchasingBlocked: boolean;
   postingBlocked: boolean;
@@ -127,6 +128,7 @@ export class SupplierDto {
     dto.partyId = entity.partyId;
     dto.partyName = entity.partyName;
     dto.code = entity.code;
+    dto.supplyingSiteId = entity.supplyingSiteId;
     dto.notes = entity.notes ?? null;
     dto.purchasingBlocked = entity.purchasingBlocked;
     dto.postingBlocked = entity.postingBlocked;

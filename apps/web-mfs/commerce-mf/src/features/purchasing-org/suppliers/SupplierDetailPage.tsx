@@ -9,6 +9,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import { purchasingTermsOf } from '@/components/suppliers/purchasingTerms';
 import { SupplierTermsOverview } from '@/components/suppliers/SupplierTermsOverview';
 import {
@@ -34,6 +35,11 @@ export const SupplierDetailPage = () => {
   const setActiveMutation = useSetSupplierPoEnrollmentActive();
   const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
   const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('..', { relative: 'path' }) });
+  // A site of ours has no supplier items, prices or quotations: it supplies every item it carries, in any of its units
+  const internalTip = terms.supplyingSite
+    ? `A site of ours supplies every item ${terms.supplyingSite.name} carries, by stock transfer and unpriced`
+    : undefined;
+  const isInternal = !!terms.supplyingSite;
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,6 +48,7 @@ export const SupplierDetailPage = () => {
         description={terms.supplierCode}
         titleSlot={
           <div className="flex flex-wrap items-center gap-2">
+            {terms.supplyingSite && <InternalSupplierBadge site={terms.supplyingSite} />}
             <StatusSwitch
               size="md"
               checked={terms.isActive}
@@ -102,6 +109,8 @@ export const SupplierDetailPage = () => {
             value: 'items',
             label: 'Items',
             permission: PO_SUPPLIERS.items.view,
+            disabled: isInternal,
+            lockTip: internalTip,
             count: counts?.itemCount,
             countLoading: countsLoading,
             content: <ItemsTab supplierId={id} />,
@@ -110,6 +119,8 @@ export const SupplierDetailPage = () => {
             value: 'prices',
             label: 'Prices',
             permission: PO_SUPPLIERS.prices.view,
+            disabled: isInternal,
+            lockTip: internalTip,
             count: counts?.priceCount,
             countLoading: countsLoading,
             content: (
@@ -120,12 +131,16 @@ export const SupplierDetailPage = () => {
             value: 'price-history',
             label: 'Price History',
             permission: PO_SUPPLIERS.prices.view,
+            disabled: isInternal,
+            lockTip: internalTip,
             content: <PriceHistoryTab supplierId={id} currencyCode={terms.currencyCode} />,
           },
           {
             value: 'sourcing-rules',
             label: 'Sourcing Rules',
             permission: PO_SUPPLIERS.sourcingRules.view,
+            disabled: isInternal,
+            lockTip: internalTip,
             count: counts?.sourcingRuleCount,
             countLoading: countsLoading,
             content: <SourcingRulesTab supplierId={id} />,
@@ -134,6 +149,8 @@ export const SupplierDetailPage = () => {
             value: 'quotations',
             label: 'Quotations',
             permission: PO_SUPPLIERS.quotations.view,
+            disabled: isInternal,
+            lockTip: internalTip,
             count: counts?.quotationCount,
             countLoading: countsLoading,
             content: <SupplierQuotationsTab supplierId={id} />,

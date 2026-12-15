@@ -5,6 +5,7 @@ export class SupplierLeEnrollmentDto {
   id: string;
   supplierId: string;
   supplierCode: string;
+  supplyingSiteId: string | null;
   partyId: string;
   partyName: string;
   partyType: PartyType;
@@ -31,6 +32,7 @@ export class SupplierLeEnrollmentDto {
     dto.id = row.id;
     dto.supplierId = row.supplierId;
     dto.supplierCode = row.supplierCode;
+    dto.supplyingSiteId = row.supplyingSiteId;
     dto.partyId = row.partyId;
     dto.partyName = row.partyName;
     dto.partyType = row.partyType;

@@ -160,12 +160,14 @@ export const locationRoleEnum = commerceSchema.enum('location_role', [
   'RESERVED_STORAGE',
   'ZONE',
   'SHIPPING',
+  'TRANSIT',
 ]);
 export const LocationRoleValues = {
   STORAGE: 'STORAGE' as const,
   RESERVED_STORAGE: 'RESERVED_STORAGE' as const,
   ZONE: 'ZONE' as const,
   SHIPPING: 'SHIPPING' as const,
+  TRANSIT: 'TRANSIT' as const,
 };
 export type LocationRole = (typeof locationRoleEnum.enumValues)[number];
 
@@ -468,6 +470,7 @@ export const purchaseTypeEnum = commerceSchema.enum('purchase_type', [
   'ANNOUNCED',
   'PREPAID',
   'SELF_INVOICING',
+  'STOCK_TRANSFER',
 ]);
 export type PurchaseType = (typeof purchaseTypeEnum.enumValues)[number];
 export const PurchaseTypeValues = {
@@ -478,6 +481,7 @@ export const PurchaseTypeValues = {
   ANNOUNCED: 'ANNOUNCED',
   PREPAID: 'PREPAID',
   SELF_INVOICING: 'SELF_INVOICING',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
 } as const satisfies Record<PurchaseType, PurchaseType>;
 
 export const purchaseStatusEnum = commerceSchema.enum('purchase_status', ['OPEN', 'CLOSED', 'COMPLETED', 'CANCELLED']);
@@ -547,18 +551,38 @@ export const StockAdjustmentStatusValues = {
 export type StockAdjustmentStatus = (typeof stockAdjustmentStatusEnum.enumValues)[number];
 
 export const stockTransferStatusEnum = commerceSchema.enum('stock_transfer_status', [
+  'DRAFT',
   'REQUESTED',
-  'IN_TRANSIT',
-  'RECEIVED',
+  'COMPLETED',
   'CANCELLED',
 ]);
-export const StockTransferStatusValues = {
-  REQUESTED: 'REQUESTED' as const,
-  IN_TRANSIT: 'IN_TRANSIT' as const,
-  RECEIVED: 'RECEIVED' as const,
-  CANCELLED: 'CANCELLED' as const,
-};
 export type StockTransferStatus = (typeof stockTransferStatusEnum.enumValues)[number];
+export const StockTransferStatusValues = {
+  DRAFT: 'DRAFT',
+  REQUESTED: 'REQUESTED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+} as const satisfies Record<StockTransferStatus, StockTransferStatus>;
+
+export const stockTransferDocumentTypeEnum = commerceSchema.enum('stock_transfer_document_type', [
+  'DELIVERY_CHALLAN',
+  'TAX_INVOICE',
+]);
+export type StockTransferDocumentType = (typeof stockTransferDocumentTypeEnum.enumValues)[number];
+export const StockTransferDocumentTypeValues = {
+  DELIVERY_CHALLAN: 'DELIVERY_CHALLAN',
+  TAX_INVOICE: 'TAX_INVOICE',
+} as const satisfies Record<StockTransferDocumentType, StockTransferDocumentType>;
+
+export const stockTransferReceiptLineTypeEnum = commerceSchema.enum('stock_transfer_receipt_line_type', [
+  'RECEIVED',
+  'WRITTEN_OFF',
+]);
+export type StockTransferReceiptLineType = (typeof stockTransferReceiptLineTypeEnum.enumValues)[number];
+export const StockTransferReceiptLineTypeValues = {
+  RECEIVED: 'RECEIVED',
+  WRITTEN_OFF: 'WRITTEN_OFF',
+} as const satisfies Record<StockTransferReceiptLineType, StockTransferReceiptLineType>;
 
 export const orderTypeEnum = commerceSchema.enum('order_type', ['DINE_IN', 'TAKEAWAY', 'DELIVERY']);
 export const OrderTypeValues = {
@@ -755,6 +779,22 @@ export const TaxTreatmentValues = {
   EXEMPT: 'EXEMPT',
   OUT_OF_SCOPE: 'OUT_OF_SCOPE',
 } as const satisfies Record<TaxTreatment, TaxTreatment>;
+
+export const salesInvoiceDocumentTypeEnum = commerceSchema.enum('sales_invoice_document_type', [
+  'INVOICE',
+  'CREDIT_NOTE',
+]);
+export type SalesInvoiceDocumentType = (typeof salesInvoiceDocumentTypeEnum.enumValues)[number];
+export const SalesInvoiceDocumentTypeValues = {
+  INVOICE: 'INVOICE',
+  CREDIT_NOTE: 'CREDIT_NOTE',
+} as const satisfies Record<SalesInvoiceDocumentType, SalesInvoiceDocumentType>;
+
+export const salesInvoiceSourceTypeEnum = commerceSchema.enum('sales_invoice_source_type', ['STOCK_TRANSFER_ISSUE']);
+export type SalesInvoiceSourceType = (typeof salesInvoiceSourceTypeEnum.enumValues)[number];
+export const SalesInvoiceSourceTypeValues = {
+  STOCK_TRANSFER_ISSUE: 'STOCK_TRANSFER_ISSUE',
+} as const satisfies Record<SalesInvoiceSourceType, SalesInvoiceSourceType>;
 
 export const taxJurisdictionCheckEnum = commerceSchema.enum('tax_jurisdiction_check', ['SAME', 'DIFFERENT']);
 export type TaxJurisdictionCheck = (typeof taxJurisdictionCheckEnum.enumValues)[number];

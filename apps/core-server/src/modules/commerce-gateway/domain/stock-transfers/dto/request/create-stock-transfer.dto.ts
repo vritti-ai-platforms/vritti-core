@@ -1,44 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateStockTransferDto {
-  @ApiProperty({ description: 'Inventory item ID' })
+  @ApiProperty({ description: 'An internal supplier: the site of ours the stock comes from' })
   @IsUUID('7')
-  @IsNotEmpty()
-  inventoryItemId: string;
+  supplierId: string;
 
-  @ApiProperty({ description: 'Source site ID' })
+  @ApiProperty({
+    description: 'A purchasing organization serving the site, in which the internal supplier is enrolled',
+  })
   @IsUUID('7')
-  @IsNotEmpty()
-  fromSiteId: string;
+  purchasingOrganizationId: string;
 
-  @ApiProperty({ description: 'Destination site ID' })
-  @IsUUID('7')
-  @IsNotEmpty()
-  toSiteId: string;
-
-  @ApiProperty({ description: 'Source inventory location ID' })
-  @IsUUID('7')
-  fromLocationId: string;
-
-  @ApiProperty({ description: 'Destination inventory location ID' })
-  @IsUUID('7')
-  toLocationId: string;
-
-  @ApiProperty({ description: 'Transfer quantity', example: 50 })
-  @IsNumber()
-  @Min(0)
-  quantity: number;
-
-  @ApiPropertyOptional({ description: 'User ID who requested the transfer' })
-  @IsOptional()
-  @IsUUID('7')
-  requestedBy?: string;
-
+  @ApiPropertyOptional({ description: 'Notes for the supplying site', maxLength: 2000, nullable: true })
   @Trim()
-  @ApiPropertyOptional({ description: 'Additional notes' })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 }

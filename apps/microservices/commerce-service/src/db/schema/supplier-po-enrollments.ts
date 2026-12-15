@@ -40,9 +40,7 @@ export const supplierPoEnrollments = commerceSchema.table(
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // Every currency the purchasing org orders from the supplier in, the default included
     currencyCodes: varchar('currency_codes', { length: 3 }).array().notNull(),
-    paymentTermId: uuid('payment_term_id')
-      .notNull()
-      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approverUserIds: uuid('approver_user_ids').array().notNull().default(sql`'{}'::uuid[]`),
@@ -86,6 +84,10 @@ export const supplierPoEnrollments = commerceSchema.table(
       foreignColumns: [suppliers.id, suppliers.partyId],
       name: 'fk_supplier_po_enrollments_supplier_party',
     }).onDelete('cascade'),
+    check(
+      'supplier_po_enrollments_payment_term_chk',
+      sql`(${table.paymentTermId} IS NULL) = (${table.purchaseType}::text = 'STOCK_TRANSFER')`,
+    ),
     check('supplier_po_enrollments_default_currency_chk', sql`${table.currencyCode} = ANY(${table.currencyCodes})`),
     check(
       'supplier_po_enrollments_approvers_chk',

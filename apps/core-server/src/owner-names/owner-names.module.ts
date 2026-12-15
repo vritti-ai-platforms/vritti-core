@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { CacheModule } from '@vritti/api-sdk/cache';
 import { OwnerNameService } from './owner-name.service';
 import { OwnerNameCacheService } from './owner-name-cache.service';
+import { SiteTaxContextService } from './site-tax-context.service';
 
 // An owning organization, legal entity, purchasing organization or site is a core concept, not a commerce one, so this sits above the gateways
 // that read it.
@@ -26,7 +27,7 @@ import { OwnerNameCacheService } from './owner-name-cache.service';
       }),
     }),
   ],
-  providers: [OwnerNameCacheService, OwnerNameService],
-  exports: [OwnerNameCacheService, OwnerNameService],
+  providers: [OwnerNameCacheService, OwnerNameService, SiteTaxContextService],
+  exports: [OwnerNameCacheService, OwnerNameService, SiteTaxContextService],
 })
 export class OwnerNamesModule {}

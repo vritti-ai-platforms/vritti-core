@@ -11,11 +11,14 @@ import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedSupplierRecord = Omit<SupplierLeEnrollmentResponseDto, 'purchasingOrganizations'> & {
+type UnnamedSupplierRecord = Omit<SupplierLeEnrollmentResponseDto, 'purchasingOrganizations' | 'supplyingSite'> & {
   purchasingOrganizationIds: string[];
 };
 
-type UnnamedPurchasingOrgRecord = Omit<SupplierPoEnrollmentResponseDto, 'approverNames' | 'purchasingOrganizationName'>;
+type UnnamedPurchasingOrgRecord = Omit<
+  SupplierPoEnrollmentResponseDto,
+  'approverNames' | 'purchasingOrganizationName' | 'supplyingSite'
+>;
 
 @Injectable()
 export class SuppliersGatewayService {
@@ -84,7 +87,10 @@ export class SuppliersGatewayService {
     const records = await this.nats.send<UnnamedPurchasingOrgRecord[]>('commerce', 'le.suppliers.poEnrollments', {
       supplierId,
     });
-    const named = await this.ownerNames.withPurchasingOrgNames(orgId, records);
+    const named = await this.ownerNames.withSupplyingSites(
+      orgId,
+      await this.ownerNames.withPurchasingOrgNames(orgId, records),
+    );
     const names = await this.userService.findNamesByIds(
       orgId,
       named.flatMap((record) => record.approverUserIds),
@@ -95,16 +101,19 @@ export class SuppliersGatewayService {
     }));
   }
 
-  // Names each record's purchasing orgs
+  // Names each record's purchasing orgs and, for an internal supplier, its site
   private async withPurchasingOrgs(
     orgId: string,
     rows: UnnamedSupplierRecord[],
   ): Promise<SupplierLeEnrollmentResponseDto[]> {
-    const names = await this.ownerNames.requirePurchasingOrgNames(
-      orgId,
-      rows.flatMap((row) => row.purchasingOrganizationIds),
-    );
-    return rows.map(({ purchasingOrganizationIds, ...row }) => ({
+    const [names, withSites] = await Promise.all([
+      this.ownerNames.requirePurchasingOrgNames(
+        orgId,
+        rows.flatMap((row) => row.purchasingOrganizationIds),
+      ),
+      this.ownerNames.withSupplyingSites(orgId, rows),
+    ]);
+    return withSites.map(({ purchasingOrganizationIds, ...row }) => ({
       ...row,
       purchasingOrganizations: purchasingOrganizationIds.map((id) => ({ id, name: names.get(id) as string })),
     }));

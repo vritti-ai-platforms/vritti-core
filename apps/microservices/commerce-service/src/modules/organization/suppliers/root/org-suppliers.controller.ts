@@ -1,6 +1,7 @@
 import type { SupplierDetailDto, SupplierDto } from '@domain/suppliers/dto/entity/supplier.dto';
 import type { SupplierCountsDto } from '@domain/suppliers/dto/entity/supplier-counts.dto';
 import { BulkSetSupplierActiveDto } from '@domain/suppliers/dto/request/bulk-set-supplier-active.dto';
+import { CreateInternalSupplierDto } from '@domain/suppliers/dto/request/create-internal-supplier.dto';
 import { CreateSupplierDto } from '@domain/suppliers/dto/request/create-supplier.dto';
 import { SetSupplierActiveDto } from '@domain/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@domain/suppliers/dto/request/set-supplier-posting-blocked.dto';
@@ -11,18 +12,29 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgInternalSuppliersService } from './services/org-internal-suppliers.service';
 
 @Controller()
 export class OrgSuppliersController {
   private readonly logger = new Logger(OrgSuppliersController.name);
 
-  constructor(private readonly service: SuppliersDomainService) {}
+  constructor(
+    private readonly service: SuppliersDomainService,
+    private readonly internalSuppliersService: OrgInternalSuppliersService,
+  ) {}
 
   // Creates a supplier of the organization referencing an existing party
   @MessagePattern({ cmd: 'org.suppliers.create' })
   create(@Payload() dto: CreateSupplierDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
     this.logger.log(`org.suppliers.create — partyId: ${dto.partyId}, code: ${dto.code}`);
     return this.service.create(dto);
+  }
+
+  // Makes one of our sites an internal supplier enrolled in the purchasing orgs named
+  @MessagePattern({ cmd: 'org.suppliers.createInternal' })
+  createInternal(@Payload() dto: CreateInternalSupplierDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
+    this.logger.log(`org.suppliers.createInternal — siteId: ${dto.siteId}, code: ${dto.siteCode}`);
+    return this.internalSuppliersService.createInternal(dto);
   }
 
   // Updates a supplier's code and notes
@@ -73,6 +85,20 @@ export class OrgSuppliersController {
   table(@Payload() state: TableState): Promise<{ result: SupplierDto[]; count: number }> {
     this.logger.log('org.suppliers.table');
     return this.service.findForTable(state);
+  }
+
+  // Returns the legal entity of the site an internal supplier supplies from, or null for an outside supplier
+  @MessagePattern({ cmd: 'org.suppliers.findSupplyingLegalEntity' })
+  findSupplyingLegalEntity(@Payload() data: { id: string }): Promise<{ legalEntityId: string | null }> {
+    this.logger.log(`org.suppliers.findSupplyingLegalEntity — id: ${data.id}`);
+    return this.service.findSupplyingLegalEntity(data.id);
+  }
+
+  // Returns the sites that already are internal suppliers
+  @MessagePattern({ cmd: 'org.suppliers.findSupplyingSiteIds' })
+  findSupplyingSiteIds(): Promise<string[]> {
+    this.logger.log('org.suppliers.findSupplyingSiteIds');
+    return this.service.findSupplyingSiteIds();
   }
 
   // Counts a supplier's items, party people, purchasing orgs and legal entities, one per tab of its detail page

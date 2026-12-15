@@ -10,6 +10,7 @@ import type { SupplierItemPricesDomainService } from '@domain/supplier-item-pric
 import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import type { InternalSupplier } from '@domain/suppliers/repositories/suppliers.repository';
 import type { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
@@ -49,8 +50,14 @@ function setup(
     defaultOrderDate?: string | null;
     allocationOrderDate?: string | null;
     isManualPrice?: boolean;
+    internal?: InternalSupplier;
   } = {},
 ) {
+  const suppliersService = {
+    findByIdOrThrow: jest.fn().mockResolvedValue({ id: 'sup-1' }),
+    findInternal: jest.fn().mockResolvedValue(options.internal),
+    assertInternalSupplies: jest.fn(),
+  };
   const allocationsRepository = {
     findForItemAndSupplier: jest.fn().mockResolvedValue(undefined),
     sumCoveredQtyForItem: jest.fn().mockResolvedValue(options.otherPrimaryQty ?? '0'),
@@ -153,9 +160,7 @@ function setup(
     } as unknown as PurchaseItemsDomainRepository,
     new PurchaseItemAllocationsDomainService(allocationsRepositoryWithGuards),
     allocationsRepositoryWithGuards,
-    {
-      findByIdOrThrow: jest.fn().mockResolvedValue({ id: 'sup-1' }),
-    } as unknown as SuppliersDomainService,
+    suppliersService as unknown as SuppliersDomainService,
     {
       findPurchasingSnapshot,
       requireActiveSnapshot: SupplierTermsDomainService.prototype.requireActiveSnapshot,
@@ -190,6 +195,7 @@ function setup(
     assertSourced,
     findPreferredAtSite,
     resolvePriceForOrderLine,
+    suppliersService,
   };
 }
 
@@ -261,6 +267,27 @@ describe('PurchasesAllocationsService', () => {
       response: expect.objectContaining({ label: 'Purchasing Blocked' }),
     });
     expect(allocationsRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a price on a stock transfer from one of our sites', async () => {
+    const internal = { id: 'sup-1', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-b' };
+    const { service, allocationsRepository, suppliersService } = setup({ purchaseType: 'STOCK_TRANSFER', internal });
+    await expect(service.create(dto, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'No Price on Stock Transfers' }),
+    });
+    expect(suppliersService.assertInternalSupplies).not.toHaveBeenCalled();
+    expect(allocationsRepository.create).not.toHaveBeenCalled();
+  });
+
+  it("checks an unpriced stock transfer against the supplying site, in the item site's legal entity", async () => {
+    const internal = { id: 'sup-1', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-b' };
+    const { service, suppliersService } = setup({ purchaseType: 'STOCK_TRANSFER', internal, price: null });
+    await service.create({ ...dto, unitPrice: undefined }, sites);
+    expect(suppliersService.assertInternalSupplies).toHaveBeenCalledWith(
+      internal,
+      { siteId: 'site-3', legalEntityId: 'le-b', inventoryItemId: 'item-1', uomId: 'uom-strip' },
+      'supplierId',
+    );
   });
 
   it('lets a direct purchase supplier be allocated without a price', async () => {

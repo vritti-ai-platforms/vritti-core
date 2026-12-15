@@ -22,6 +22,7 @@ import { CompaniesGatewayController } from './org-api/companies/companies-gatewa
 import { CostCategoriesGatewayController } from './org-api/cost-categories/cost-categories-gateway.controller';
 import { CostCategoriesResolver } from './org-api/cost-categories/cost-categories-gateway.resolver';
 import { OrgDimensionTemplatesGatewayController } from './org-api/dimension-templates/dimension-templates-gateway.controller';
+import { EWayBillThresholdsGatewayController } from './org-api/e-way-bill-thresholds/e-way-bill-thresholds-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
 import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
@@ -66,6 +67,7 @@ import { OrdersGatewayController } from './site-api/orders/orders-gateway.contro
 import { PosTerminalsGatewayController } from './site-api/pos-terminals/pos-terminals-gateway.controller';
 import { PurchaseOrdersGatewayController } from './site-api/purchase-orders/purchase-orders-gateway.controller';
 import { PurchasesGatewayController } from './site-api/purchases/purchases-gateway.controller';
+import { SalesInvoicesGatewayController } from './site-api/sales-invoices/sales-invoices-gateway.controller';
 import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/stock-adjustments-gateway.controller';
 import { StockTransfersGatewayController } from './site-api/stock-transfers/stock-transfers-gateway.controller';
 
@@ -100,6 +102,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     PurchaseOrdersGatewayController,
     PurchasesGatewayController,
     StockAdjustmentsGatewayController,
+    SalesInvoicesGatewayController,
     StockTransfersGatewayController,
     SupplierBillingGatewayController,
     LePurchaseOrdersGatewayController,
@@ -116,6 +119,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     PurchasingGroupsGatewayController,
     StorageTypesGatewayController,
     PackagingTypesGatewayController,
+    EWayBillThresholdsGatewayController,
     TaxClassesGatewayController,
     TaxComponentsGatewayController,
     TaxGroupsGatewayController,

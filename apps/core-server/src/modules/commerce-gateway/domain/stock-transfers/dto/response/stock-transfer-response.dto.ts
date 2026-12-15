@@ -1,56 +1,58 @@
-import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
+import { type StockTransferStatus, StockTransferStatusValues } from '../../constants/stock-transfer.constants';
+import { StockTransferProgressResponseDto } from './stock-transfer-progress-response.dto';
+import {
+  StockTransferPartySiteResponseDto,
+  StockTransferPurchasingOrganizationResponseDto,
+  StockTransferSupplierResponseDto,
+} from './stock-transfer-site-response.dto';
 
 export class StockTransferResponseDto {
   @ApiProperty({ description: 'Stock transfer ID' })
   id: string;
 
-  @ApiProperty({ description: 'Inventory item ID' })
-  inventoryItemId: string;
+  @ApiProperty({ description: 'Transfer number', example: 'ST-202612-0001' })
+  transferNumber: string;
 
-  @ApiProperty({ description: 'Source site ID' })
-  fromSiteId: string;
+  @ApiProperty({ enum: Object.values(StockTransferStatusValues) })
+  status: StockTransferStatus;
 
-  @ApiProperty({ description: 'Destination site ID' })
-  toSiteId: string;
+  @ApiProperty({ type: StockTransferSupplierResponseDto, description: 'The internal supplier' })
+  supplier: StockTransferSupplierResponseDto;
 
-  @ApiProperty({ description: 'Transfer quantity' })
-  quantity: number;
+  @ApiProperty({ type: StockTransferPartySiteResponseDto, description: 'The site the stock comes from' })
+  supplyingSite: StockTransferPartySiteResponseDto;
 
-  @ApiProperty({ description: 'Transfer status', example: 'REQUESTED' })
-  status: string;
+  @ApiProperty({ type: StockTransferPartySiteResponseDto, description: 'The site that raised it and receives it' })
+  receivingSite: StockTransferPartySiteResponseDto;
 
-  @ApiPropertyOptional({ description: 'User who requested the transfer', nullable: true })
-  requestedBy: string | null;
+  @ApiProperty({ type: StockTransferPurchasingOrganizationResponseDto, description: 'Bought through' })
+  purchasingOrganization: StockTransferPurchasingOrganizationResponseDto;
 
-  @ApiPropertyOptional({ description: 'User who received the transfer', nullable: true })
-  receivedBy: string | null;
-
-  @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   notes: string | null;
 
-  @ApiProperty({ description: 'ISO timestamp of creation' })
+  @ApiProperty({ description: 'Why it was cancelled', type: String, nullable: true })
+  cancelReason: string | null;
+
+  @ApiProperty({ description: 'Number of items', example: 4 })
+  itemCount: number;
+
+  @ApiProperty({ type: StockTransferProgressResponseDto })
+  progress: StockTransferProgressResponseDto;
+
+  @ApiProperty({ type: String, nullable: true })
+  requestedAt: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  completedAt: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  cancelledAt: string | null;
+
+  @ApiProperty()
   createdAt: string;
 
-  @ApiProperty({ description: 'ISO timestamp of last update' })
+  @ApiProperty()
   updatedAt: string;
-}
-
-export class StockTransferDisplayResponseDto {
-  @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
-  quantity: DisplayUomQuantityResponseDto | null;
-}
-
-export class StockTransferRowResponseDto extends StockTransferResponseDto {
-  @ApiProperty({ description: 'Inventory item name' })
-  inventoryItemName: string;
-
-  @ApiProperty({ description: 'Source site name (gateway-enriched)' })
-  fromSiteName: string;
-
-  @ApiProperty({ description: 'Destination site name (gateway-enriched)' })
-  toSiteName: string;
-
-  @ApiProperty({ type: StockTransferDisplayResponseDto, description: "The quantity in the item's display unit" })
-  display: StockTransferDisplayResponseDto;
 }

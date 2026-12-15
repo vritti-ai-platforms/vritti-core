@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { bigint, pgPolicy, timestamp, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { bigint, pgPolicy, primaryKey, timestamp, varchar } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 
@@ -12,6 +12,7 @@ export const documentCounters = commerceSchema.table(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    primaryKey({ name: 'document_counters_pkey', columns: [table.organizationId, table.counterKey] }),
     pgPolicy('org_isolation', {
       for: 'all',
       using: sql`${table.organizationId} = (select current_setting('app.org_id', true)::uuid)`,

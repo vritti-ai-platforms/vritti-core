@@ -9,6 +9,7 @@ import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Truck } from 'lucide-react';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import {
   useDeleteSupplier,
   useSetSupplierActive,
@@ -53,6 +54,7 @@ export const SupplierDetailPage = () => {
         description={supplier.code}
         titleSlot={
           <div className="flex flex-wrap items-center gap-2">
+            {supplier.supplyingSite && <InternalSupplierBadge site={supplier.supplyingSite} />}
             <StatusSwitch
               size="md"
               checked={supplier.isActive}
@@ -118,6 +120,10 @@ export const SupplierDetailPage = () => {
             count: counts?.itemCount,
             countLoading: countsLoading,
             permission: ORG_SUPPLIERS.items.view,
+            disabled: !!supplier.supplyingSite,
+            lockTip: supplier.supplyingSite
+              ? `A site of ours has no supplier items: it supplies every item ${supplier.supplyingSite.name} carries`
+              : undefined,
             content: <ItemsTab supplierId={supplier.id} />,
           },
           {
@@ -129,7 +135,11 @@ export const SupplierDetailPage = () => {
             content: (
               <PurchasingOrgsTab
                 supplierId={supplier.id}
-                party={{ partyId: supplier.partyId, partyType: supplier.partyType }}
+                supplier={{
+                  partyId: supplier.partyId,
+                  partyType: supplier.partyType,
+                  isInternal: !!supplier.supplyingSite,
+                }}
               />
             ),
           },

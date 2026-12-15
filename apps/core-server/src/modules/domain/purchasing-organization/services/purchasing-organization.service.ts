@@ -113,6 +113,9 @@ export class PurchasingOrganizationDomainService {
     if (dto.name && dto.name !== purchasingOrganization.name) {
       await this.ownerNameCache.invalidate('purchasingOrg', id);
     }
+    if (dto.code && dto.code !== purchasingOrganization.code) {
+      await this.ownerNameCache.invalidate('purchasingOrgCode', id);
+    }
 
     this.logger.log(`Updated purchasing organization ${id}`);
     await this.announceChange(id, purchasingOrganization.organizationId);
@@ -246,6 +249,7 @@ export class PurchasingOrganizationDomainService {
 
     await this.purchasingOrganizationRepository.delete(id);
     await this.ownerNameCache.invalidate('purchasingOrg', id);
+    await this.ownerNameCache.invalidate('purchasingOrgCode', id);
 
     this.logger.log(`Deleted purchasing organization "${purchasingOrganization.name}" (${id})`);
     await this.announceChange(id, purchasingOrganization.organizationId);

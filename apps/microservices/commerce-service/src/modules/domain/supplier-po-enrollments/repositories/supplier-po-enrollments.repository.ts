@@ -32,12 +32,13 @@ const orderAddress = alias(partyAddresses, 'spo_order_address');
 
 export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
   supplierCode: string;
+  supplyingSiteId: string | null;
   partyId: string;
   partyName: string;
   partyType: PartyType;
   isSupplierActive: boolean;
   supplierPurchasingBlocked: boolean;
-  paymentTermName: string;
+  paymentTermName: string | null;
   orderContactLabel: string | null;
   orderContactName: string | null;
   orderEmail: string | null;
@@ -45,7 +46,12 @@ export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
   orderAddress: string | null;
 };
 
-export type SupplierPoEnrollmentOfSupplier = SupplierPoEnrollment & { supplierCode: string };
+export type SupplierPoEnrollmentSupplier = { supplyingSiteId: string | null };
+
+export type SupplierPoEnrollmentOfSupplier = SupplierPoEnrollment & {
+  supplierCode: string;
+  supplyingSiteId: string | null;
+};
 
 export type SupplierPoEnrollmentReferences = { purchaseOrders: number; prices: number };
 
@@ -144,7 +150,11 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
     purchasingOrganizationId?: string,
   ): Promise<SupplierPoEnrollmentOfSupplier | undefined> {
     const [row] = await this.db
-      .select({ ...getColumns(supplierPoEnrollments), supplierCode: suppliers.code })
+      .select({
+        ...getColumns(supplierPoEnrollments),
+        supplierCode: suppliers.code,
+        supplyingSiteId: suppliers.supplyingSiteId,
+      })
       .from(supplierPoEnrollments)
       .innerJoin(suppliers, eq(suppliers.id, supplierPoEnrollments.supplierId))
       .where(this.ofSupplier(supplierId, purchasingOrganizationId))
@@ -152,14 +162,14 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
     return row;
   }
 
-  // Returns true when the supplier exists in the organization
-  async supplierExists(supplierId: string): Promise<boolean> {
+  // Loads the supplier with the site it supplies from when it is one of ours
+  async findSupplier(supplierId: string): Promise<SupplierPoEnrollmentSupplier | undefined> {
     const [row] = await this.db
-      .select({ id: suppliers.id })
+      .select({ supplyingSiteId: suppliers.supplyingSiteId })
       .from(suppliers)
       .where(eq(suppliers.id, supplierId))
       .limit(1);
-    return Boolean(row);
+    return row;
   }
 
   // Counts the workspace purchasing org's purchase orders and prices that still name the supplier
@@ -232,14 +242,16 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
     ) as SQL;
   }
 
-  // Selects a record with its supplier, party, payment term, order contact names and order address on one line; its active flag and purchasing
-  // block are the organization's and the purchasing org's together
+  // Selects a record with its supplier (and the site it is, for an internal supplier), party, payment term (none for a
+  // stock transfer), order contact names and order address on one line; its active flag and purchasing block are the
+  // organization's and the purchasing org's together
   private recordSelection() {
     return {
       ...getColumns(supplierPoEnrollments),
       isActive: supplierPoEnrollmentActive,
       purchasingBlocked: supplierPoEnrollmentPurchasingBlocked,
       supplierCode: suppliers.code,
+      supplyingSiteId: suppliers.supplyingSiteId,
       partyId: suppliers.partyId,
       partyName: parties.displayName,
       partyType: parties.partyType,
@@ -254,12 +266,13 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
     };
   }
 
-  // Joins every record's supplier, party and payment term, and its optional order contact, email, phone and address
+  // Joins every record's supplier and party, and its payment term (none for a stock transfer) and optional order contact,
+  // email, phone and address
   private recordJoins(): RepositoryJoin[] {
     return [
       { table: suppliers, on: eq(suppliers.id, supplierPoEnrollments.supplierId), type: 'inner' },
       { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-      { table: paymentTerms, on: eq(paymentTerms.id, supplierPoEnrollments.paymentTermId), type: 'inner' },
+      { table: paymentTerms, on: eq(paymentTerms.id, supplierPoEnrollments.paymentTermId) },
       { table: orderRel, on: eq(orderRel.id, supplierPoEnrollments.orderRelationshipId) },
       { table: orderParty, on: eq(orderParty.id, supplierPoEnrollments.orderPersonPartyId) },
       { table: orderEmail, on: eq(orderEmail.id, supplierPoEnrollments.orderEmailCommunicationId) },

@@ -6,8 +6,10 @@ import {
   type PartyCommunicationChannel,
   PartyCommunicationChannelValues,
   PURCHASE_TYPE_FLOWS,
+  type PurchaseType,
   purchaseTypeEnum,
   purchaseTypeLabel,
+  transfersStock,
 } from '@/db/schema';
 import { SupplierEffectiveTermsDto } from '../dto/entity/supplier-effective-terms.dto';
 import {
@@ -27,6 +29,8 @@ export interface SupplierOrderingPicks {
   orderPhoneCommunicationId?: string | null;
   orderAddressId?: string | null;
 }
+
+export type SupplierOrderingTerms = SupplierEffectiveTermsDto & { paymentTermId: string };
 
 export type SupplierOrderCommunication = { communicationId: string; partyId: string; value: string };
 
@@ -87,13 +91,16 @@ export class SupplierTermsDomainService {
     return this.siteSupplierSelectRepository.findForPricedSiteSelectOptions(selectPageOptions(query), filters);
   }
 
-  // Returns the purchase types a supplier may be set to, each with its flow's steps and whether it is available; a type
-  // not built yet is offered only when asked for by value, so terms already set to it still read
-  findPurchaseTypesForSelect(query: SelectOptionsQueryDto): SelectQueryResult {
+  // Returns the purchase types a supplier may be set to, each with its flow's steps and whether it is available: only a
+  // stock transfer for an internal supplier (one of our sites), every other type for an outside one; a type not built
+  // yet is offered only when asked for by value, so terms already set to it still read
+  findPurchaseTypesForSelect(query: SelectOptionsQueryDto, internalSupplier: boolean): SelectQueryResult {
     const values = query.values?.split(',').filter(Boolean);
     const search = query.search?.trim().toLowerCase();
+    const offered = (type: PurchaseType) =>
+      PURCHASE_TYPE_FLOWS[type].available && transfersStock(type) === internalSupplier;
     const options = purchaseTypeEnum.enumValues
-      .filter((type) => (values ? values.includes(type) : PURCHASE_TYPE_FLOWS[type].available))
+      .filter((type) => (values ? values.includes(type) : offered(type)))
       .map((type) => ({
         value: type,
         label: purchaseTypeLabel(type),
@@ -146,11 +153,11 @@ export class SupplierTermsDomainService {
     return terms;
   }
 
-  // Checks a purchasing org record's payment term and ordering picks against the supplier's pool and returns the picks as
-  // the record's columns, each owner filled in; a pick left out is cleared
+  // Checks a purchasing org record's payment term (none for a stock transfer) and ordering picks against the supplier's
+  // pool and returns the picks as the record's columns, each owner filled in; a pick left out is cleared
   async resolveEnrollmentPicks(
     supplierId: string,
-    fields: SupplierOrderingPicks & { paymentTermId: string },
+    fields: SupplierOrderingPicks & { paymentTermId?: string | null },
   ): Promise<SupplierEnrollmentPickColumns> {
     const ordering = await this.resolveOrderingPicks(
       supplierId,
@@ -181,7 +188,7 @@ export class SupplierTermsDomainService {
   async resolveOrderingPicks(
     supplierId: string,
     picks: SupplierOrderingPicks,
-    paymentTermId?: string,
+    paymentTermId?: string | null,
   ): Promise<SupplierOrdering> {
     const pool = await this.repository.findOrderingPool(supplierId, {
       personPartyId: picks.orderPersonId,
@@ -228,18 +235,18 @@ export class SupplierTermsDomainService {
     return ordering;
   }
 
-  // Returns why a supplier cannot be bought from at a site — not enrolled, inactive, blocked or without a record at
-  // the site's legal entity — or null when it can
+  // Returns why a supplier cannot be bought from at a site — not enrolled, inactive, blocked or, unless it supplies by
+  // stock transfer, without a record at the site's legal entity — or null when it can
   purchasableProblemOf(terms: SupplierEffectiveTermsDto | undefined): string | null {
     if (!terms) return 'Not enrolled in the purchasing organization';
     if (!terms.isActive || !terms.isSupplierActive) return 'Supplier inactive';
     if (terms.purchasingBlocked) return 'Supplier blocked from purchasing';
-    if (terms.legalEntityId && !terms.hasLegalEntityRecord) return "Not enrolled in the site's legal entity";
+    if (SupplierTermsDomainService.needsLegalEntityRecord(terms)) return "Not enrolled in the site's legal entity";
     return null;
   }
 
   // Returns the supplier's terms at a site, rejecting a supplier not orderable there: not enrolled in the purchasing
-  // org, inactive, blocked, or without a record at the site's legal entity
+  // org, inactive, blocked, or — unless it supplies by stock transfer — without a record at the site's legal entity
   requireActiveSnapshot(terms: SupplierEffectiveTermsDto | undefined): SupplierEffectiveTermsDto {
     if (!terms?.isActive || !terms.isSupplierActive) {
       throw new BadRequestException({
@@ -257,7 +264,7 @@ export class SupplierTermsDomainService {
         errors: [{ field: 'supplierId', message: 'Blocked from purchasing' }],
       });
     }
-    if (terms.legalEntityId && !terms.hasLegalEntityRecord) {
+    if (SupplierTermsDomainService.needsLegalEntityRecord(terms)) {
       throw new BadRequestException({
         label: 'Supplier Not In Legal Entity',
         detail:
@@ -268,9 +275,29 @@ export class SupplierTermsDomainService {
     return terms;
   }
 
+  // Returns the supplier's terms for ordering on a purchase order, refusing an internal supplier, which supplies by stock
+  // transfer and has no payment term
+  requireOrderingTerms(terms: SupplierEffectiveTermsDto): SupplierOrderingTerms {
+    if (terms.paymentTermId !== null && !transfersStock(terms.purchaseType)) {
+      return { ...terms, paymentTermId: terms.paymentTermId };
+    }
+    throw new BadRequestException({
+      label: 'Supplied By Stock Transfer',
+      detail:
+        'This supplier is one of our sites; it supplies on a stock transfer, never on a purchase order or invoice.',
+      errors: [{ field: 'supplierId', message: 'Supplies by stock transfer' }],
+    });
+  }
+
   // Rejects buying from a supplier not orderable at the site (the request's when none is named)
   async assertPurchasable(supplierId: string, siteId: string | undefined, scope: SupplierTermsScope): Promise<void> {
     this.requireActiveSnapshot(await this.findEffectiveTerms(supplierId, siteId, scope));
+  }
+
+  // Whether the terms lack the record at the site's legal entity a supplier's invoices post through; one of our sites
+  // supplying by stock transfer needs none
+  private static needsLegalEntityRecord(terms: SupplierEffectiveTermsDto): boolean {
+    return terms.legalEntityId !== null && !terms.hasLegalEntityRecord && !transfersStock(terms.purchaseType);
   }
 
   // Refuses a payment term that does not exist or is still a draft

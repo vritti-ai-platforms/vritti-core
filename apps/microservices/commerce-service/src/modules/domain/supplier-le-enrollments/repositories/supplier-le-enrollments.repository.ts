@@ -21,6 +21,7 @@ import type { PaymentAccount } from '../payment-methods';
 
 export type SupplierLeEnrollmentRow = SupplierLeEnrollment & {
   supplierCode: string;
+  supplyingSiteId: string | null;
   partyId: string;
   partyName: string;
   partyType: PartyType;
@@ -50,6 +51,7 @@ const rowSelect = {
   postingBlocked: supplierLeEnrollmentPostingBlocked,
   paymentBlocked: supplierLeEnrollmentPaymentBlocked,
   supplierCode: suppliers.code,
+  supplyingSiteId: suppliers.supplyingSiteId,
   partyId: suppliers.partyId,
   partyName: parties.displayName,
   partyType: parties.partyType,

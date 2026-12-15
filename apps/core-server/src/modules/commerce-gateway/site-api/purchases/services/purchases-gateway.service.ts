@@ -57,6 +57,8 @@ type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'raisedBySite'>;
 
 type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
 
+type UnnamedAllocationRow = Omit<PurchaseItemAllocationTableResponseDto['result'][number], 'supplyingSite'>;
+
 type UnnamedItemView = Omit<PurchaseItemViewResponseDto, 'siteName' | 'siteCode'>;
 
 @Injectable()
@@ -221,16 +223,19 @@ export class PurchasesGatewayService {
     id: string,
     itemId: string,
     userId: string,
+    orgId: string,
   ): Promise<PurchaseItemAllocationTableResponseDto> {
     this.logger.log(`site.purchases.items.allocations.table — id: ${id}, itemId: ${itemId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-site-purchase-${id}-item-${itemId}-allocations`,
     );
-    const { result, count } = await this.nats.send<
-      Omit<PurchaseItemAllocationTableResponseDto, 'state' | 'activeViewId'>
-    >('commerce', 'site.purchases.items.allocations.table', { id, itemId, ...state });
-    return { result, count, state, activeViewId };
+    const { result, count } = await this.nats.send<{ result: UnnamedAllocationRow[]; count: number }>(
+      'commerce',
+      'site.purchases.items.allocations.table',
+      { id, itemId, ...state },
+    );
+    return { result: await this.ownerNames.withSupplyingSites(orgId, result), count, state, activeViewId };
   }
 
   // Returns one page of the document lines that move a purchase item, with server-stored table state

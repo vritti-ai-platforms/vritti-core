@@ -53,6 +53,7 @@ export class SourcingRulesDomainService {
     SourcingRulesDomainService.assertPeriod(dto.validFrom, dto.validTo);
     const supplierIds = _.uniq(dto.supplierIds);
     await this.requireSuppliersSellingItem(dto.inventoryItemId, supplierIds);
+    await this.assertSiteNotAmong(siteId, supplierIds);
     await this.database.runInTransaction(async () => {
       const rules = await this.sourcingRules.findOfItemAtSite(dto.inventoryItemId, siteId, { lock: true });
       await this.write(dto.inventoryItemId, SourcingRulesDomainService.addChange(rules, dto));
@@ -230,15 +231,25 @@ export class SourcingRulesDomainService {
     return { changes, notOrderableSupplierNames: _.map(notOrderable, 'supplierName') };
   }
 
-  // Refuses a supplier that does not sell the item: an allowed rule needs a supplier item for the unit, price and lead
-  // time an order through it takes
+  // Refuses a supplier that does not sell the item: an outside supplier needs a supplier item for the unit, price and
+  // lead time an order through it takes, an internal one a site that carries the item
   private async requireSuppliersSellingItem(inventoryItemId: string, supplierIds: string[]): Promise<void> {
     const selling = await this.sourcingRules.findSuppliersSellingItem(inventoryItemId, supplierIds);
     if (selling.length === supplierIds.length) return;
     throw new BadRequestException({
       label: "Supplier Doesn't Sell the Item",
-      detail: 'Pick suppliers that have a supplier item for this item.',
+      detail: 'Pick suppliers that have a supplier item for this item, or sites of ours that carry it.',
       errors: [{ field: 'supplierIds', message: "Doesn't sell this item" }],
+    });
+  }
+
+  // Refuses the site's own internal supplier among a rule's suppliers: a site never supplies itself
+  private async assertSiteNotAmong(siteId: string, supplierIds: string[]): Promise<void> {
+    if (!(await this.sourcingRules.isSiteAmong(siteId, supplierIds))) return;
+    throw new BadRequestException({
+      label: "A Site Doesn't Supply Itself",
+      detail: 'This site is one of the suppliers picked; pick other suppliers or other sites of ours.',
+      errors: [{ field: 'supplierIds', message: 'The site itself' }],
     });
   }
 

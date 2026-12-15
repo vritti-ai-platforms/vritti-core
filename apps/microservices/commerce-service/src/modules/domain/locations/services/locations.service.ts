@@ -257,6 +257,8 @@ export class LocationsDomainService {
     const conditions: SQL[] = [];
     if (roles.length > 0) {
       conditions.push(inArray(locations.locationRole, roles));
+    } else {
+      conditions.push(ne(locations.locationRole, LocationRoleValues.TRANSIT));
     }
     // One site's locations, for a legal entity picking them for one of its sites
     if (query.atSiteId) {
@@ -306,6 +308,11 @@ export class LocationsDomainService {
     });
   }
 
+  // Returns the site in context's transit location, creating it the first time
+  findOrCreateTransit(): Promise<string> {
+    return this.locationsRepository.findOrCreateTransit();
+  }
+
   // Rejects a picked location that does not exist or belongs to a site other than the named one, else the request's
   async assertAtSite(locationId: string, field: string, siteId?: string): Promise<void> {
     if (await this.locationsRepository.isAtSite(locationId, siteId)) return;
@@ -316,6 +323,21 @@ export class LocationsDomainService {
         ? `"${location.name}" is a location of another site. Pick one of this site's locations.`
         : "The selected location does not exist. Pick one of this site's locations.",
       errors: [{ field, message: location ? 'Not at this site' : 'Location not found' }],
+    });
+  }
+
+  // Rejects a location that isn't an active storage location of the request's site: stock is put away only in one
+  async assertStorageAtSite(locationId: string, field: string): Promise<void> {
+    await this.assertAtSite(locationId, field);
+    const location = await this.locationsRepository.findById(locationId);
+    const isStorage =
+      location?.locationRole === LocationRoleValues.STORAGE ||
+      location?.locationRole === LocationRoleValues.RESERVED_STORAGE;
+    if (location && isStorage && location.isActive) return;
+    throw new BadRequestException({
+      label: 'Not a Storage Location',
+      detail: 'Put stock away in an active storage location of this site.',
+      errors: [{ field, message: 'Not an active storage location' }],
     });
   }
 
@@ -332,6 +354,7 @@ export class LocationsDomainService {
   async planUpdate(id: string, data: UpdateLocationDto): Promise<LocationUpdatePlan> {
     const existing = await this.locationsRepository.findById(id);
     if (!existing) throw new NotFoundException('Storage location not found.');
+    LocationsDomainService.assertNotTransit(existing);
 
     if (data.parentId !== undefined && data.parentId) {
       await this.assertNoCircularReference(id, data.parentId);
@@ -512,6 +535,7 @@ export class LocationsDomainService {
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.locationsRepository.findById(id);
     if (!existing) throw new NotFoundException('Storage location not found.');
+    LocationsDomainService.assertNotTransit(existing);
     const refs = await this.locationsRepository.countReferences(id);
     const refLabels: [number, string][] = [
       [refs.inventoryLevels, 'inventory level'],
@@ -527,6 +551,15 @@ export class LocationsDomainService {
     await this.locationsRepository.delete(id);
     this.logger.log(`Deleted storage location: ${existing.name} (${id})`);
     return { success: true, message: `Storage location "${existing.name}" deleted successfully.` };
+  }
+
+  // Refuses changing or deleting the site's transit location, which stock transfers keep for themselves
+  private static assertNotTransit(location: { name: string; locationRole: LocationRole }): void {
+    if (location.locationRole !== LocationRoleValues.TRANSIT) return;
+    throw new ConflictException({
+      label: 'Transit Location',
+      detail: `"${location.name}" holds stock on its way here from other sites; it can't be changed or deleted.`,
+    });
   }
 
   private static toPathLabel(code: string): string {
@@ -547,6 +580,7 @@ export class LocationsDomainService {
     RESERVED_STORAGE: 'Reserved Storage',
     ZONE: 'Zone',
     SHIPPING: 'Shipping Area',
+    TRANSIT: 'In Transit',
   };
 
   // Display order for role groups in select dropdowns.
@@ -555,6 +589,7 @@ export class LocationsDomainService {
     LocationRoleValues.STORAGE,
     LocationRoleValues.SHIPPING,
     LocationRoleValues.ZONE,
+    LocationRoleValues.TRANSIT,
   ];
 
   // Sums one storage location's quants: each quant splits into whole packs and loose primary units; capacity counts

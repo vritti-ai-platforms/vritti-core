@@ -11,7 +11,7 @@ import { PurchasingFlow } from './PurchasingFlow';
 interface SupplierTermsOverviewProps {
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
-  paymentTermName: string;
+  paymentTermName: string | null;
   purchaseType: PurchaseType;
   purchasing: SupplierPurchasingTerms;
   ordering: Pick<SupplierPoEnrollment, 'orderContactName' | 'orderEmail' | 'orderPhone' | 'orderAddress'>;

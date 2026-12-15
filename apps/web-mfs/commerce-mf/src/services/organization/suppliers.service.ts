@@ -23,6 +23,7 @@ import type {
   BulkSetSupplierItemDefaultLeadTimePayload,
   BulkSetSupplierItemMinOrderPayload,
   CreatedSupplier,
+  CreateInternalSupplierPayload,
   CreateSupplierPayload,
   PurchasingOrgSupplierSettingsRow,
   SetSupplierActiveVars,
@@ -58,6 +59,11 @@ export function getSupplierCounts(id: string): Promise<SupplierCounts> {
 // Creates a supplier of the organization
 export function createSupplier(data: CreateSupplierPayload): Promise<CreateResponse<CreatedSupplier>> {
   return axios.post<CreateResponse<CreatedSupplier>>(BASE, data).then((r) => r.data);
+}
+
+// Makes a site of ours a supplier, enrolled in the purchasing organizations given to supply by stock transfer
+export function createInternalSupplier(data: CreateInternalSupplierPayload): Promise<CreateResponse<CreatedSupplier>> {
+  return axios.post<CreateResponse<CreatedSupplier>>(`${BASE}/internal`, data).then((r) => r.data);
 }
 
 // Enrolls a supplier to a purchasing organization of the org with its buying terms there

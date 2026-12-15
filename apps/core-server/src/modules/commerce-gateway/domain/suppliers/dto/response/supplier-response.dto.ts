@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SupplyingSiteResponseDto } from './supplying-site-response.dto';
 
 export class SupplierResponseDto {
   @ApiProperty({ description: 'Supplier ID' })
@@ -15,6 +16,19 @@ export class SupplierResponseDto {
 
   @ApiProperty({ description: 'Unique supplier code', example: 'SUP-001' })
   code: string;
+
+  @ApiProperty({
+    description: 'The site an internal supplier is (one of ours, supplying by stock transfer); null for an outside one',
+    nullable: true,
+  })
+  supplyingSiteId: string | null;
+
+  @ApiProperty({
+    type: () => SupplyingSiteResponseDto,
+    description: 'The site an internal supplier is, named; null for an outside supplier',
+    nullable: true,
+  })
+  supplyingSite: SupplyingSiteResponseDto | null;
 
   @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
   notes: string | null;

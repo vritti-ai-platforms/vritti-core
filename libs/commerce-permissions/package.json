@@ -61,6 +61,10 @@
       "types": "./dist/supplier-billing.d.ts",
       "default": "./dist/supplier-billing.js"
     },
+    "./sales-invoices": {
+      "types": "./dist/sales-invoices.d.ts",
+      "default": "./dist/sales-invoices.js"
+    },
     "./suppliers": {
       "types": "./dist/suppliers.d.ts",
       "default": "./dist/suppliers.js"
@@ -80,6 +84,10 @@
     "./stock-adjustments": {
       "types": "./dist/stock-adjustments.d.ts",
       "default": "./dist/stock-adjustments.js"
+    },
+    "./stock-transfers": {
+      "types": "./dist/stock-transfers.d.ts",
+      "default": "./dist/stock-transfers.js"
     },
     "./cost-categories": {
       "types": "./dist/cost-categories.d.ts",

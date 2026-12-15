@@ -533,9 +533,10 @@ export class PoPurchasesGatewayController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @UserId() userId: string,
+    @OrgId() orgId: string,
   ): Promise<PurchaseItemAllocationTableResponseDto> {
     this.logger.log(`GET /commerce-api/po/purchases/${id}/items/${itemId}/allocations/table`);
-    return this.service.findItemAllocationsTable(id, itemId, userId);
+    return this.service.findItemAllocationsTable(id, itemId, userId, orgId);
   }
 
   // Returns one page of the quotation lines quoting a purchase item

@@ -24,6 +24,7 @@ import { SupplierItemsDomainService } from '@domain/supplier-items/services/supp
 import type { PurchaseQuotationItemTermsDto } from '@domain/supplier-quotations/dto/entity/purchase-quotation-item-terms.dto';
 import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import type { InternalSupplier } from '@domain/suppliers/repositories/suppliers.repository';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -94,6 +95,13 @@ export class PurchasesAllocationsService {
     const orderDate = dto.orderDate ?? item.defaultOrderDate;
     const orderDay = this.orderDayAt({ ...item, defaultOrderDate: orderDate }, sites, 'purchaseItemId');
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
+    await this.assertInternalSupplies(
+      supplier,
+      item,
+      { uomId: dto.uomId, priced: dto.unitPrice !== undefined || dto.schemeBuyQty !== undefined },
+      sites,
+      'supplierId',
+    );
     await this.purchasingRulesService.assertSourced(
       supplier.id,
       item.siteId,
@@ -305,7 +313,7 @@ export class PurchasesAllocationsService {
 
     // Reads what each candidate needs: its supplier's terms at the site, its unit's size and its price
     const supplierSites = _.uniqBy(candidates, ({ item, rule }) => `${rule.supplierId}|${item.siteId}`);
-    const [allocated, factors, terms, prices] = await Promise.all([
+    const [allocated, factors, terms, prices, internals] = await Promise.all([
       this.allocationsRepository.findForItemsAndSuppliers(
         candidates.map(({ item }) => item.id),
         candidates.map(({ rule }) => rule.supplierId),
@@ -323,13 +331,16 @@ export class PurchasesAllocationsService {
       ),
       Promise.all(
         candidates.map(({ item, rule }) =>
-          this.supplierItemPricesService.resolvePriceForOrderLine(
-            rule.supplierItemId,
-            { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
-            this.orderDayAt(item, sites, 'purchaseItemIds'),
-          ),
+          rule.supplierItemId === null
+            ? null
+            : this.supplierItemPricesService.resolvePriceForOrderLine(
+                rule.supplierItemId,
+                { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+                this.orderDayAt(item, sites, 'purchaseItemIds'),
+              ),
         ),
       ),
+      this.internalSuppliersOf(_.uniq(candidates.map(({ rule }) => rule.supplierId))),
     ]);
     const taken = new Set(allocated.map((allocation) => `${allocation.purchaseItemId}:${allocation.supplierId}`));
     const termsOf = new Map(
@@ -341,6 +352,13 @@ export class PurchasesAllocationsService {
       const factor = factors.get(rule.inventoryItemId, rule.uomId);
       const price = prices[index];
       if (taken.has(`${item.id}:${rule.supplierId}`) || !supplierTerms || !factor) return [];
+      const internal = internals.get(rule.supplierId);
+      const itemLegalEntityId = this.purchasesRepository.requireSiteOf(
+        sites,
+        item.siteId,
+        'purchaseItemIds',
+      ).legalEntityId;
+      if (internal && (internal.siteId === item.siteId || internal.legalEntityId !== itemLegalEntityId)) return [];
       if (this.supplierTermsService.purchasableProblemOf(supplierTerms) !== null) return [];
       if (!price && !allowsUnpriced(supplierTerms.purchaseType)) return [];
       const scheme = { schemeBuyQty: price?.schemeBuyQty ?? null, schemeFreeQty: price?.schemeFreeQty ?? null };
@@ -403,6 +421,18 @@ export class PurchasesAllocationsService {
     const orderDay = this.orderDayAt({ ...item, defaultOrderDate: orderDate }, sites, 'purchaseItemId');
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
+    await this.assertInternalSupplies(
+      supplier,
+      item,
+      {
+        uomId: uomId !== allocation.uomId ? uomId : undefined,
+        priced:
+          (dto.unitPrice !== undefined && dto.unitPrice !== null) ||
+          (dto.schemeBuyQty !== undefined && dto.schemeBuyQty !== null),
+      },
+      sites,
+      'uomId',
+    );
     if (uomId !== allocation.uomId || isDateChange) {
       await this.purchasingRulesService.assertSourced(
         supplier.id,
@@ -515,6 +545,43 @@ export class PurchasesAllocationsService {
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     await this.allocationsService.remove((await this.contextOf(purchase, item, supplier, sites)).context, allocation);
     return { success: true, message: `Allocation removed from "${purchase.purchaseNumber}".` };
+  }
+
+  // Rejects an internal supplier that cannot supply the item at its site in the unit (when one is set), and any price or
+  // scheme for it, since a stock transfer is unpriced; an outside supplier passes
+  private async assertInternalSupplies(
+    supplier: Supplier,
+    item: Pick<PurchaseItemRow, 'siteId' | 'inventoryItemId'>,
+    change: { uomId: string | undefined; priced: boolean },
+    sites: NatsSiteContext[],
+    field: string,
+  ): Promise<void> {
+    const internal = await this.suppliersService.findInternal(supplier.id);
+    if (!internal) return;
+    if (change.priced) {
+      throw new BadRequestException({
+        label: 'No Price on Stock Transfers',
+        detail: 'This supplier is one of our sites; a stock transfer from it carries no price or scheme.',
+        errors: [{ field: 'unitPrice', message: 'Leave empty for a stock transfer' }],
+      });
+    }
+    if (change.uomId === undefined) return;
+    await this.suppliersService.assertInternalSupplies(
+      internal,
+      {
+        siteId: item.siteId,
+        legalEntityId: this.purchasesRepository.requireSiteOf(sites, item.siteId, field).legalEntityId,
+        inventoryItemId: item.inventoryItemId,
+        uomId: change.uomId,
+      },
+      field,
+    );
+  }
+
+  // The internal suppliers among the suppliers, keyed by supplier
+  private async internalSuppliersOf(supplierIds: string[]): Promise<Map<string, InternalSupplier>> {
+    const internals = await Promise.all(supplierIds.map((id) => this.suppliersService.findInternal(id)));
+    return new Map(internals.flatMap((internal) => (internal ? [[internal.id, internal] as const] : [])));
   }
 
   // The supplier's list price for the item in the unit at the item's site in the purchase's purchasing organization on

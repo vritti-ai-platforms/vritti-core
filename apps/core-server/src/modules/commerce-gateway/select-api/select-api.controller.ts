@@ -17,6 +17,7 @@ import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
+import { PurchaseTypesSelectQueryDto } from '@commerce/supplier-po-enrollments/dto/request/purchase-types-select-query.dto';
 import { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
@@ -34,7 +35,7 @@ import {
   type SelectQueryResult,
 } from '@vritti/api-sdk/select';
 import { SessionTypeValues } from '@/db/schema';
-import { LegalEntityId, PurchasingOrgId, SiteId } from '@/security/decorators';
+import { LegalEntityId, OrgId, PurchasingOrgId, SiteId } from '@/security/decorators';
 import {
   ApiAttributeTemplatesSelect,
   ApiCatalogsSelect,
@@ -266,7 +267,7 @@ export class SelectApiController {
   // Returns the purchase types a supplier may be set to, each with its flow's steps
   @Get('purchase-types')
   @ApiPurchaseTypesSelect()
-  selectPurchaseTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  selectPurchaseTypes(@Query() query: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/purchase-types');
     return this.service.selectPurchaseTypes(query);
   }
@@ -296,9 +297,10 @@ export class SelectApiController {
   @ApiSelectModes(SUPPLIER_SELECT_MODES)
   selectSuppliers(
     @SelectModeQuery(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+    @OrgId() orgId: string,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/suppliers');
-    return this.service.selectSuppliers(query);
+    return this.service.selectSuppliers(query, orgId);
   }
 
   // Returns the options of the suppliers enrolled at the site for select dropdowns
@@ -307,9 +309,10 @@ export class SelectApiController {
   @ApiSelectModes(SITE_SUPPLIER_SELECT_MODES)
   selectSiteSuppliers(
     @SelectModeQuery(SITE_SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
+    @OrgId() orgId: string,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/site-suppliers');
-    return this.service.selectSiteSuppliers(query);
+    return this.service.selectSiteSuppliers(query, orgId);
   }
 
   // Returns payment term options for select dropdowns

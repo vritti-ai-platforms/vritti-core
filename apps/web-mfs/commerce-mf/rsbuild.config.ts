@@ -84,6 +84,7 @@ export default defineConfig({
         './Org/PurchasingGroups': './src/features/organization/purchasing-groups/index.tsx',
         './Org/Suppliers': './src/features/organization/suppliers/index.tsx',
         './Org/StorageTypes': './src/features/organization/storage-types/index.tsx',
+        './Org/StockTransfers': './src/features/organization/stock-transfers/index.tsx',
         './Org/PackagingTypes': './src/features/organization/packaging-types/index.tsx',
         './Org/TaxClasses': './src/features/organization/tax-classes/index.tsx',
         './Org/TaxComponents': './src/features/organization/tax-components/index.tsx',
@@ -120,6 +121,7 @@ export default defineConfig({
         './Site/POSTerminals': './src/features/site/pos/index.tsx',
         './Site/PurchaseOrders': './src/features/site/purchase-orders/index.tsx',
         './Site/Purchases': './src/features/site/purchases/index.tsx',
+        './Site/SalesInvoices': './src/features/site/sales-invoices/index.tsx',
         './Site/StockAdjustments': './src/features/site/stock-adjustments/index.tsx',
         './Site/StockTransfers': './src/features/site/stock-transfers/index.tsx',
         // Selectors the host renders outside any feature (breadcrumb switchers), so it never owns commerce's

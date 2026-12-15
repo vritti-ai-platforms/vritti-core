@@ -1,4 +1,5 @@
 import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
+import { SupplyingSiteResponseDto } from '@commerce/suppliers/dto/response/supplying-site-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -29,6 +30,19 @@ export class SupplierPoEnrollmentResponseDto {
   @ApiProperty({ description: 'Type of the supplier party' })
   partyType: string;
 
+  @ApiProperty({
+    description: 'The site an internal supplier is (one of ours, supplying by stock transfer); null for an outside one',
+    nullable: true,
+  })
+  supplyingSiteId: string | null;
+
+  @ApiProperty({
+    type: () => SupplyingSiteResponseDto,
+    description: 'The site an internal supplier is, named; null for an outside supplier',
+    nullable: true,
+  })
+  supplyingSite: SupplyingSiteResponseDto | null;
+
   @ApiProperty({ description: 'Whether the supplier is active organization-wide' })
   isSupplierActive: boolean;
 
@@ -41,11 +55,14 @@ export class SupplierPoEnrollmentResponseDto {
   @ApiProperty({ type: [String], description: 'Every order currency (ISO 4217)', example: ['INR'] })
   currencyCodes: string[];
 
-  @ApiProperty({ description: 'Payment term POs carry' })
-  paymentTermId: string;
+  @ApiProperty({
+    description: 'Payment term POs carry; null for an internal supplier (stock transfer)',
+    nullable: true,
+  })
+  paymentTermId: string | null;
 
-  @ApiProperty({ description: 'Name of that payment term' })
-  paymentTermName: string;
+  @ApiProperty({ description: 'Name of that payment term; null when there is none', nullable: true })
+  paymentTermName: string | null;
 
   @ApiProperty({ description: 'How purchases from the supplier run', enum: PURCHASE_TYPES })
   purchaseType: PurchaseType;

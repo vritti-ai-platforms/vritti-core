@@ -15,6 +15,7 @@ import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-s
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
+import { CreateInternalSupplierDto } from '@commerce/suppliers/dto/request/create-internal-supplier.dto';
 import { CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
 import { SetSupplierActiveDto } from '@commerce/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-posting-blocked.dto';
@@ -52,6 +53,7 @@ import {
   ApiBulkSetOrgSupplierActive,
   ApiBulkSetOrgSupplierItemDefaultLeadTime,
   ApiBulkSetOrgSupplierItemMinOrder,
+  ApiCreateOrgInternalSupplier,
   ApiCreateOrgSupplier,
   ApiCreateOrgSupplierLeEnrollment,
   ApiCreateOrgSupplierPoEnrollment,
@@ -96,6 +98,20 @@ export class OrgSuppliersGatewayController {
   create(@Body() dto: CreateSupplierDto): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
     this.logger.log('POST /commerce-api/org/suppliers');
     return this.service.create(dto);
+  }
+
+  // Makes a site of the organization an internal supplier, enrolled to supply by stock transfer in the purchasing
+  // organizations named
+  @Post('internal')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission(ORG_SUPPLIERS.add)
+  @ApiCreateOrgInternalSupplier()
+  createInternal(
+    @Body() dto: CreateInternalSupplierDto,
+    @OrgId() orgId: string,
+  ): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
+    this.logger.log('POST /commerce-api/org/suppliers/internal');
+    return this.service.createInternal(dto, orgId);
   }
 
   // Adds an item the supplier sells
@@ -169,9 +185,10 @@ export class OrgSuppliersGatewayController {
     @Param('id', new ParseUUIDPipe()) supplierId: string,
     @Param('purchasingOrganizationId', new ParseUUIDPipe()) purchasingOrganizationId: string,
     @Body() dto: UpdateSupplierPoEnrollmentDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/suppliers/${supplierId}/po-enrollments/${purchasingOrganizationId}`);
-    return this.service.updatePurchasingOrg(supplierId, purchasingOrganizationId, dto);
+    return this.service.updatePurchasingOrg(supplierId, purchasingOrganizationId, dto, orgId);
   }
 
   // Updates a supplier's default payment term, payment method and pay-to account in a legal entity of the org
@@ -329,18 +346,18 @@ export class OrgSuppliersGatewayController {
   @Get(':id')
   @RequirePermission(ORG_SUPPLIERS.view)
   @ApiFindOrgSupplierById()
-  findById(@Param('id', new ParseUUIDPipe()) id: string): Promise<SupplierResponseDto> {
+  findById(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<SupplierResponseDto> {
     this.logger.log(`GET /commerce-api/org/suppliers/${id}`);
-    return this.service.findById(id);
+    return this.service.findById(id, orgId);
   }
 
   // Returns the organization's suppliers, with server-stored state
   @Get('table')
   @RequirePermission(ORG_SUPPLIERS.view)
   @ApiFindOrgSuppliersTable()
-  getTable(@UserId() userId: string): Promise<SupplierTableResponseDto> {
+  getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<SupplierTableResponseDto> {
     this.logger.log('GET /commerce-api/org/suppliers/table');
-    return this.service.findForTable(userId);
+    return this.service.findForTable(userId, orgId);
   }
 
   // Returns a supplier's items, with server-stored state

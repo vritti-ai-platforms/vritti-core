@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import { type LocationRole, LocationRoleValues } from '../../constants/location-role.constants';
+import { type LocationRole, LocationRoleValues, MANUAL_LOCATION_ROLES } from '../../constants/location-role.constants';
 
 export class CreateLocationDto {
   @Trim({ nullify: false })
@@ -45,10 +45,10 @@ export class CreateLocationDto {
 
   @ApiProperty({
     description: 'Location role',
-    enum: Object.values(LocationRoleValues),
+    enum: MANUAL_LOCATION_ROLES,
     default: LocationRoleValues.STORAGE,
   })
-  @IsIn(Object.values(LocationRoleValues))
+  @IsIn(MANUAL_LOCATION_ROLES)
   locationRole: LocationRole;
 
   @ApiPropertyOptional({ description: 'Whether the location is active', default: true })

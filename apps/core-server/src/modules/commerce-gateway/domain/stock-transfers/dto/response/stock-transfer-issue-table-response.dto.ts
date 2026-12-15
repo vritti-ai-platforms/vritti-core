@@ -1,0 +1,65 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import {
+  type StockTransferDocumentType,
+  StockTransferDocumentTypeValues,
+} from '../../constants/stock-transfer.constants';
+
+export class StockTransferSalesInvoiceResponseDto {
+  @ApiProperty({ description: 'Sales invoice ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Invoice number', example: 'ST/26-27/00001' })
+  invoiceNumber: string;
+}
+
+export class StockTransferIssueRowResponseDto {
+  @ApiProperty({ description: 'Issue ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Issue number', example: 'STI-202612-0001' })
+  issueNumber: string;
+
+  @ApiProperty({ description: 'Issue date (YYYY-MM-DD)', example: '2026-12-15' })
+  issueDate: string;
+
+  @ApiProperty({
+    description: 'DELIVERY_CHALLAN between sites under one registration; TAX_INVOICE between two',
+    enum: Object.values(StockTransferDocumentTypeValues),
+  })
+  documentType: StockTransferDocumentType;
+
+  @ApiProperty({ type: CurrencyAmountDto, description: 'What the issued stock is worth at cost' })
+  valueAtCost: CurrencyAmountDto;
+
+  @ApiProperty({ type: String, nullable: true, example: '341012345678' })
+  eWayBillNumber: string | null;
+
+  @ApiProperty({
+    type: StockTransferSalesInvoiceResponseDto,
+    nullable: true,
+    description: 'The tax invoice raised for it; null for a challan',
+  })
+  salesInvoice: StockTransferSalesInvoiceResponseDto | null;
+
+  @ApiProperty({ description: 'Number of batches issued', example: 3 })
+  lineCount: number;
+
+  @ApiProperty()
+  createdAt: string;
+}
+
+export class StockTransferIssueTableResponseDto extends TableResponseDto<StockTransferIssueRowResponseDto> {
+  @ApiProperty({ type: [StockTransferIssueRowResponseDto] })
+  declare result: StockTransferIssueRowResponseDto[];
+
+  @ApiProperty()
+  declare count: number;
+
+  @ApiProperty({ description: 'Current active filter/sort/visibility state' })
+  declare state: TableState;
+
+  @ApiPropertyOptional()
+  declare activeViewId: string | null;
+}

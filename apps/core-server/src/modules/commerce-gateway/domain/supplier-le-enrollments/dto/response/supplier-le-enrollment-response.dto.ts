@@ -1,3 +1,4 @@
+import { SupplyingSiteResponseDto } from '@commerce/suppliers/dto/response/supplying-site-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SUPPLIER_PAYMENT_METHODS, type SupplierPaymentMethod } from '../../constants/supplier-le-enrollment.constants';
 
@@ -24,6 +25,19 @@ export class SupplierLeEnrollmentResponseDto {
 
   @ApiProperty({ description: 'Display name of the party', example: 'Acme Foods Pvt Ltd' })
   partyName: string;
+
+  @ApiProperty({
+    description: 'The site an internal supplier is (one of ours, supplying by stock transfer); null for an outside one',
+    nullable: true,
+  })
+  supplyingSiteId: string | null;
+
+  @ApiProperty({
+    type: () => SupplyingSiteResponseDto,
+    description: 'The site an internal supplier is, named; null for an outside supplier',
+    nullable: true,
+  })
+  supplyingSite: SupplyingSiteResponseDto | null;
 
   @ApiProperty({ description: 'Type of the party (COMPANY or PERSON)' })
   partyType: string;

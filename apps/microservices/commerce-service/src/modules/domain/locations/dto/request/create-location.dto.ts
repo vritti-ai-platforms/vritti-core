@@ -2,6 +2,10 @@ import { Trim } from '@vritti/api-sdk/decorators';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { type LocationRole, LocationRoleValues } from '@/db/schema';
 
+export const MANUAL_LOCATION_ROLES = Object.values(LocationRoleValues).filter(
+  (role) => role !== LocationRoleValues.TRANSIT,
+);
+
 export class CreateLocationDto {
   @Trim({ nullify: false })
   @IsString()
@@ -34,7 +38,8 @@ export class CreateLocationDto {
   @IsUUID('7')
   managerId?: string;
 
-  @IsIn(Object.values(LocationRoleValues))
+  // The transit location is the system's own, made the first time stock is issued to the site
+  @IsIn(MANUAL_LOCATION_ROLES)
   locationRole: LocationRole;
 
   @IsOptional()

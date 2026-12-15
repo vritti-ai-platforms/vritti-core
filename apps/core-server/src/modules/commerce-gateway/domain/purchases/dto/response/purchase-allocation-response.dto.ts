@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { SupplyingSiteResponseDto } from '../../../suppliers/dto/response/supplying-site-response.dto';
 import { PURCHASE_ALLOCATION_STATES, type PurchaseAllocationState } from '../../constants/purchase.constants';
 
 export class PurchaseAllocationResponseDto {
@@ -14,6 +15,19 @@ export class PurchaseAllocationResponseDto {
 
   @ApiProperty({ description: 'Supplier name' })
   supplierName: string;
+
+  @ApiProperty({
+    description: 'The site an internal supplier is (one of ours, supplying by stock transfer); null for an outside one',
+    nullable: true,
+  })
+  supplyingSiteId: string | null;
+
+  @ApiProperty({
+    type: () => SupplyingSiteResponseDto,
+    description: 'The site an internal supplier is, named; null for an outside supplier',
+    nullable: true,
+  })
+  supplyingSite: SupplyingSiteResponseDto | null;
 
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;

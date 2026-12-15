@@ -25,6 +25,7 @@ import {
   type SupplierPriceSource,
   SupplierPriceSourceValues,
   supplierItemPrices,
+  transfersStock,
 } from '@/db/schema';
 import { ItemSupplierPriceComparisonDto } from '../dto/entity/item-supplier-price-comparison.dto';
 import { PriceTimelineRowDto, PriceTimelineSpanDto } from '../dto/entity/price-timeline.dto';
@@ -516,13 +517,21 @@ export class SupplierItemPricesDomainService {
   }
 
   // The order currency and every currency the purchasing organization orders from the supplier in, rejecting a supplier
-  // not enrolled in it
+  // not enrolled in it or one of our sites, which supplies by stock transfer
   async requireOrderCurrencyTerms(supplierId: string, purchasingOrgId: string): Promise<OrderCurrencies> {
     const currencies = await this.repository.findOrderCurrencies(supplierId, purchasingOrgId);
-    if (currencies) return currencies;
+    if (!currencies) {
+      throw new BadRequestException({
+        label: 'Supplier Not Enrolled',
+        detail: 'Enroll the supplier in this purchasing organization before pricing or quoting its items here.',
+      });
+    }
+    if (!transfersStock(currencies.purchaseType)) return currencies;
     throw new BadRequestException({
-      label: 'Supplier Not Enrolled',
-      detail: 'Enroll the supplier in this purchasing organization before pricing or quoting its items here.',
+      label: 'Internal Supplier',
+      detail:
+        'This supplier is one of our sites; it supplies by stock transfer, so its items are neither priced nor quoted.',
+      errors: [{ field: 'supplierId', message: 'One of our sites' }],
     });
   }
 

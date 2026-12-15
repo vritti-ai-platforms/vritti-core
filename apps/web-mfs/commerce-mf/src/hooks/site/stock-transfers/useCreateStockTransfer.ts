@@ -1,20 +1,23 @@
-import type { UseMutationOptions } from '@tanstack/react-query';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type { StockTransferData } from '@/schemas/stock-transfers';
-import { type CreateStockTransferPayload, createStockTransfer } from '@/services/site/stock-transfers.service';
+import type { CreatedStockTransfer, CreateStockTransferPayload } from '@/schemas/stock-transfers';
+import { createStockTransfer } from '@/services/site/stock-transfers.service';
 
+// Creates a draft transfer the site asks an internal supplier's site for
 export function useCreateStockTransfer(
-  options?: Omit<UseMutationOptions<StockTransferData, AxiosError, CreateStockTransferPayload>, 'mutationFn'>,
+  options?: Omit<
+    UseMutationOptions<CreateResponse<CreatedStockTransfer>, AxiosError, CreateStockTransferPayload>,
+    'mutationFn'
+  >,
 ) {
   const queryClient = useQueryClient();
-
-  return useMutation<StockTransferData, AxiosError, CreateStockTransferPayload>({
+  return useMutation<CreateResponse<CreatedStockTransfer>, AxiosError, CreateStockTransferPayload>({
     ...options,
     mutationFn: createStockTransfer,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.stockTransfers]);
+      invalidateWrites(queryClient, [Tables.stockTransfers, Tables.documentCounters]);
       options?.onSuccess?.(...args);
     },
   });

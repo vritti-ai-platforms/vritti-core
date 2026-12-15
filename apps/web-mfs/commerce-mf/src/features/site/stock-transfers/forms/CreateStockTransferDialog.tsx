@@ -2,35 +2,32 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
-import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityField';
 import { useCreateStockTransfer } from '@/hooks/site/stock-transfers';
-import { type CreateStockTransferFormData, createStockTransferSchema } from '@/schemas/stock-transfers';
-import { InventoryItemSelector } from '@/selectors/inventory-item';
-import { LocationSelector } from '@/selectors/location';
+import {
+  type CreatedStockTransfer,
+  type CreateStockTransferFormData,
+  createStockTransferSchema,
+} from '@/schemas/stock-transfers';
+import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
+import { SiteSupplierSelector } from '@/selectors/site-supplier';
 
 interface CreateStockTransferDialogProps {
-  onSuccess: () => void;
+  onSuccess: (transfer: CreatedStockTransfer) => void;
   onCancel: () => void;
 }
 
+// Creates a draft transfer asking one of our other sites — an internal supplier of the purchasing org serving this
+// site — for stock; its items are added next
 export const CreateStockTransferDialog: React.FC<CreateStockTransferDialogProps> = ({ onSuccess, onCancel }) => {
   const form = useForm<CreateStockTransferFormData>({
     resolver: zodResolver(createStockTransferSchema),
-    defaultValues: {
-      fromSiteId: '',
-      toSiteId: '',
-      fromLocationId: undefined,
-      toLocationId: undefined,
-      notes: '',
-    },
+    defaultValues: { notes: '' },
   });
-
-  const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
-  const createMutation = useCreateStockTransfer({ onSuccess });
+  const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
+  const createMutation = useCreateStockTransfer({ onSuccess: (response) => onSuccess(response.data) });
 
   return (
     <Form
@@ -39,24 +36,29 @@ export const CreateStockTransferDialog: React.FC<CreateStockTransferDialogProps>
       resetOnSuccess
       onCancel={onCancel}
       transformSubmit={(data) => ({
-        inventoryItemId: data.inventoryItemId,
-        fromSiteId: data.fromSiteId,
-        toSiteId: data.toSiteId,
-        fromLocationId: data.fromLocationId,
-        toLocationId: data.toLocationId,
-        quantity: data.quantity,
-        notes: data.notes,
+        supplierId: data.supplierId,
+        purchasingOrganizationId: data.purchasingOrganizationId,
+        notes: data.notes.trim() || undefined,
       })}
     >
-      <InventoryItemSelector name="inventoryItemId" label="Inventory Item" placeholder="Select item" />
-      <TextField name="fromSiteId" label="From Location (Site ID)" placeholder="Source site ID" />
-      <LocationSelector name="fromLocationId" label="From Location" placeholder="Select source location" />
-      <TextField name="toSiteId" label="To Location (Site ID)" placeholder="Destination site ID" />
-      <LocationSelector name="toLocationId" label="To Location" placeholder="Select destination location" />
-      <ItemQuantityField name="quantity" label="Quantity" inventoryItemId={inventoryItemId} />
-      <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+      <PurchasingOrganizationSelector
+        name="purchasingOrganizationId"
+        description="The purchasing organization serving this site that the transfer is made under"
+        selectFirst
+        onOptionSelect={() => form.resetField('supplierId')}
+      />
+      <SiteSupplierSelector
+        key={purchasingOrganizationId}
+        name="supplierId"
+        label="Supplying Site"
+        placeholder="Select the site to ask"
+        purchasingOrganizationId={purchasingOrganizationId}
+        internalOnly
+        disabled={!purchasingOrganizationId}
+      />
+      <TextArea name="notes" label="Notes" placeholder="Anything the supplying site should know" />
       <DialogActions>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" data-cancel>
           Cancel
         </Button>
         <Button type="submit" loadingText="Creating...">

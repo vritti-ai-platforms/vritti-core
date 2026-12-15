@@ -11,6 +11,7 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   PO_SUPPLIERS_TABLE_KEY,
@@ -19,6 +20,7 @@ import {
   useSupplierPoEnrollmentsTable,
 } from '@/hooks/purchasing-org/suppliers';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
+import { SUPPLIER_KIND_OPTIONS } from '@/schemas/suppliers';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { EnrollSupplierForm } from './forms/BuyingTermsForm';
 
@@ -39,7 +41,10 @@ export const SuppliersPage = () => {
         enableSorting: true,
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-0.5">
-            <StringCell value={row.original.partyName} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StringCell value={row.original.partyName} />
+              {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
+            </div>
             <StringCell value={row.original.supplierCode} mono className="text-xs text-muted-foreground" />
           </div>
         ),
@@ -180,6 +185,7 @@ export const SuppliersPage = () => {
               { label: 'Inactive', value: 'false' },
             ]}
           />,
+          <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <PaymentTermFilter key="paymentTermId" name="paymentTermId" label="Payment Term" multiple />,
         ]}
         toolbarActions={{ actions: extendButton }}

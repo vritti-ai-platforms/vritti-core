@@ -58,6 +58,21 @@ export class LocationsDomainRepository extends PrimaryBaseRepository<typeof loca
     return this.exists(and(eq(locations.id, locationId), eq(locations.siteId, siteId ?? currentSiteId())) as SQL);
   }
 
+  // Returns the site in context's transit location, creating it the first time: where stock issued to it waits until
+  // it is received
+  async findOrCreateTransit(): Promise<string> {
+    await this.db
+      .insert(locations)
+      .values({ name: 'In Transit', code: 'in-transit', path: 'in_transit', locationRole: LocationRoleValues.TRANSIT })
+      .onConflictDoNothing();
+    const [row] = await this.db
+      .select({ id: locations.id })
+      .from(locations)
+      .where(and(eq(locations.siteId, currentSiteId()), eq(locations.locationRole, LocationRoleValues.TRANSIT)))
+      .limit(1);
+    return row.id;
+  }
+
   // Returns which of the given locations are at the named site, else the request's
   async findIdsAtSite(locationIds: string[], siteId?: string): Promise<string[]> {
     if (locationIds.length === 0) return [];

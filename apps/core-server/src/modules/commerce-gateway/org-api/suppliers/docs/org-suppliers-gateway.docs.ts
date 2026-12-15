@@ -15,6 +15,7 @@ import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-s
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
+import { CreateInternalSupplierDto } from '@commerce/suppliers/dto/request/create-internal-supplier.dto';
 import { CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
 import { SetSupplierActiveDto } from '@commerce/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-posting-blocked.dto';
@@ -50,6 +51,27 @@ export function ApiCreateOrgSupplier() {
     ApiBody({ type: CreateSupplierDto }),
     ApiResponse({ status: 201, type: CreatedSupplierResponseDto }),
     ApiResponse({ status: 409, description: 'The party is already a supplier, or the code is taken.' }),
+  );
+}
+
+export function ApiCreateOrgInternalSupplier() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Make a site an internal supplier',
+      description:
+        "One of the organization's sites supplies the others by stock transfer: the supplier is its legal entity's party under the site's code, enrolled in each purchasing organization named with purchase type STOCK_TRANSFER in the legal entity's currency and no payment term. It offers every item the site carries, in any unit the item can use; it has no supplier items, prices or quotations.",
+    }),
+    ApiBody({ type: CreateInternalSupplierDto }),
+    ApiResponse({ status: 201, type: CreatedSupplierResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: "The site or a purchasing organization is inactive, or the legal entity's party isn't set up.",
+    }),
+    ApiResponse({ status: 404, description: 'The site or a purchasing organization was not found.' }),
+    ApiResponse({
+      status: 409,
+      description: "The site already is an internal supplier, or another supplier has the site's code.",
+    }),
   );
 }
 

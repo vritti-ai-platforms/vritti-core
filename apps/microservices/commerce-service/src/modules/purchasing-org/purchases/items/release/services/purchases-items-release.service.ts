@@ -21,7 +21,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { allowsUnpriced, PurchaseOrderStatusValues } from '@/db/schema';
+import { allowsUnpriced, PurchaseOrderStatusValues, receivedDirectly, transfersStock } from '@/db/schema';
 import {
   type DraftOrderRef,
   type OrderingSite,
@@ -141,7 +141,7 @@ export class PurchasesItemsReleaseService {
     const itemCount = _.sumBy(candidates, (candidate) => candidate.items.length);
     const waitingCount = _.uniq(
       allocations
-        .filter((allocation) => !this.orderingService.ordersFirst(allocation.purchaseType))
+        .filter((allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType))
         .map((allocation) => allocation.purchaseItemId),
     ).length;
     const where =
@@ -256,7 +256,7 @@ export class PurchasesItemsReleaseService {
       ratesNeeded: _.uniqBy(ratesNeeded, (rate) => `${rate.currencyCode}|${rate.toCurrencyCode}`),
       waitingItemIds: _.uniq(
         allocations
-          .filter((allocation) => !this.orderingService.ordersFirst(allocation.purchaseType))
+          .filter((allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType))
           .map((allocation) => allocation.purchaseItemId),
       ),
       blockers: [...problems.entries()].map(([itemId, problem]) => ({
@@ -293,7 +293,8 @@ export class PurchasesItemsReleaseService {
 
   // Names what keeps each item from being released, keyed by item; an item missing from the map may be released. Each
   // item is checked at its own site: the supplier's terms in force there, the site's block and sourcing rules, the
-  // quotations posted for it, and that the supplier is enrolled in the site's legal entity, which bills what it orders
+  // quotations posted for it, and that the supplier is enrolled in the site's legal entity, which bills what it orders;
+  // a stock transfer from one of our sites is not released yet
   private async findProblems(
     purchase: PurchaseRow,
     items: PurchaseItemRow[],
@@ -382,7 +383,14 @@ export class PurchasesItemsReleaseService {
       }
       for (const allocation of allocationsOf[item.id] ?? []) {
         const supplierTerms = termsOf.get(termsKey(allocation.supplierId, item.siteId));
-        if (supplierTerms?.legalEntityId && !supplierTerms.hasLegalEntityRecord) {
+        if (allocation.purchaseType !== null && transfersStock(allocation.purchaseType)) {
+          add(item.id, `${allocation.supplierName}: Stock transfers come in the next step`);
+        }
+        if (
+          supplierTerms?.legalEntityId &&
+          !supplierTerms.hasLegalEntityRecord &&
+          !transfersStock(supplierTerms.purchaseType)
+        ) {
           add(item.id, `${allocation.supplierName} is not enrolled in the legal entity of its site`);
           problemsOf(item.id).missingLegalEntities.push({
             supplierId: allocation.supplierId,

@@ -83,7 +83,12 @@ type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'raisedBySite'>;
 
 type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
 
-type UnnamedComparisonRow = Omit<PurchaseItemComparisonResponseDto, 'item'> & { item: UnnamedItemRow };
+type UnnamedAllocationRow = Omit<PurchaseItemAllocationTableResponseDto['result'][number], 'supplyingSite'>;
+
+type UnnamedComparisonRow = Omit<PurchaseItemComparisonResponseDto, 'item' | 'allocations'> & {
+  item: UnnamedItemRow;
+  allocations: Omit<PurchaseItemComparisonResponseDto['allocations'][number], 'supplyingSite'>[];
+};
 
 type UnnamedItemView = Omit<PurchaseItemViewResponseDto, 'siteName' | 'siteCode'>;
 
@@ -400,7 +405,15 @@ export class PoPurchasesGatewayService {
       orgId,
       result.map((row) => row.item),
     );
-    return { result: result.map((row, index) => ({ ...row, item: items[index] })), count, state, activeViewId };
+    const allocations = await Promise.all(
+      result.map((row) => this.ownerNames.withSupplyingSites(orgId, row.allocations)),
+    );
+    return {
+      result: result.map((row, index) => ({ ...row, item: items[index], allocations: allocations[index] })),
+      count,
+      state,
+      activeViewId,
+    };
   }
 
   // Returns one page of a purchase item's allocations, with server-stored table state
@@ -408,16 +421,19 @@ export class PoPurchasesGatewayService {
     id: string,
     itemId: string,
     userId: string,
+    orgId: string,
   ): Promise<PurchaseItemAllocationTableResponseDto> {
     this.logger.log(`po.purchases.items.allocations.table — id: ${id}, itemId: ${itemId}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(
       userId,
       `commerce-po-purchase-${id}-item-${itemId}-allocations`,
     );
-    const { result, count } = await this.nats.send<
-      Omit<PurchaseItemAllocationTableResponseDto, 'state' | 'activeViewId'>
-    >('commerce', 'po.purchases.items.allocations.table', { id, itemId, ...state });
-    return { result, count, state, activeViewId };
+    const { result, count } = await this.nats.send<{ result: UnnamedAllocationRow[]; count: number }>(
+      'commerce',
+      'po.purchases.items.allocations.table',
+      { id, itemId, ...state },
+    );
+    return { result: await this.ownerNames.withSupplyingSites(orgId, result), count, state, activeViewId };
   }
 
   // Returns one page of the quotation lines quoting a purchase item, the cheapest marked, with server-stored table state

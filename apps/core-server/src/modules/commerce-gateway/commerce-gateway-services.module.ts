@@ -12,6 +12,8 @@ import { LogisticsGatewayServicesModule } from '@/modules/logistics-gateway/logi
 import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
+import { SalesInvoiceDocumentsService } from './domain/sales-invoices/services/sales-invoice-documents.service';
+import { StockTransferChallanService } from './domain/stock-transfers/services/stock-transfer-challan.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
 import { LeAttributeTemplatesGatewayService } from './le-api/attribute-templates/services/attribute-templates-gateway.service';
 import { LeCartsGatewayService } from './le-api/carts/services/carts-gateway.service';
@@ -34,6 +36,7 @@ import { CategoriesGatewayService } from './org-api/categories/services/categori
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
 import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
+import { EWayBillThresholdsGatewayService } from './org-api/e-way-bill-thresholds/services/e-way-bill-thresholds-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
@@ -73,6 +76,7 @@ import { OrdersGatewayService } from './site-api/orders/services/orders-gateway.
 import { PosTerminalsGatewayService } from './site-api/pos-terminals/services/pos-terminals-gateway.service';
 import { PurchaseOrdersGatewayService } from './site-api/purchase-orders/services/purchase-orders-gateway.service';
 import { PurchasesGatewayService } from './site-api/purchases/services/purchases-gateway.service';
+import { SalesInvoicesGatewayService } from './site-api/sales-invoices/services/sales-invoices-gateway.service';
 import { StockAdjustmentsGatewayService } from './site-api/stock-adjustments/services/stock-adjustments-gateway.service';
 import { StockTransfersGatewayService } from './site-api/stock-transfers/services/stock-transfers-gateway.service';
 
@@ -108,10 +112,13 @@ const services = [
   LePurchaseOrdersGatewayService,
   PurchaseOrderDocumentsService,
   SupplierBillingDocumentsService,
+  SalesInvoiceDocumentsService,
+  SalesInvoicesGatewayService,
   PurchasesGatewayService,
   PurchaseNamesService,
   StockAdjustmentsGatewayService,
   StockTransfersGatewayService,
+  StockTransferChallanService,
   PoSupplierPricesGatewayService,
   PoSupplierItemsGatewayService,
   PoSupplierSourcingRulesGatewayService,
@@ -130,6 +137,7 @@ const services = [
   StructureReferencesGatewayService,
   StorageTypesGatewayService,
   PackagingTypesGatewayService,
+  EWayBillThresholdsGatewayService,
   TaxClassesGatewayService,
   TaxComponentsGatewayService,
   TaxJurisdictionsGatewayService,

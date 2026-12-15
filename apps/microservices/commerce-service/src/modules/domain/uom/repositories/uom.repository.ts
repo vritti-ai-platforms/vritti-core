@@ -22,6 +22,7 @@ import {
   inventoryItemUomConversions,
   itemUnitRecords,
   itemUnits,
+  offersItemInUnit,
   rowIsReferenced,
   stockUnitsPerUnit,
   supplierItems,
@@ -92,11 +93,12 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     });
   }
 
-  // Returns the unit options a supplier sells an item in: its supplier items' units
+  // Returns the unit options a supplier sells an item in: an outside supplier's supplier items' units, an internal one's
+  // every unit the item can use when its site carries it
   findForSupplierUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string, supplierId: string) {
     return this.findForPlainUnits(page, [
       this.allowedForItemCondition(inventoryItemId),
-      inArray(uom.id, this.supplierItemUnits(inventoryItemId, supplierId)),
+      offersItemInUnit(supplierId, inventoryItemId, uom.id),
     ]);
   }
 

@@ -25,6 +25,7 @@ import {
 } from './purchase-orders';
 import type { SiteItemStatus } from './site-items';
 import type { SupplierBillingStatus } from './supplier-billing';
+import type { SupplyingSite } from './suppliers';
 
 export const PurchaseSummaryValues = {
   NOT_STARTED: 'NOT_STARTED',
@@ -64,6 +65,7 @@ export const PurchaseTypeValues = {
   ANNOUNCED: 'ANNOUNCED',
   PREPAID: 'PREPAID',
   SELF_INVOICING: 'SELF_INVOICING',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
 } as const;
 export type PurchaseType = (typeof PurchaseTypeValues)[keyof typeof PurchaseTypeValues];
 
@@ -280,6 +282,8 @@ export interface PurchaseAllocation {
   purchaseItemId: string;
   supplierId: string;
   supplierName: string;
+  // The site of ours its supplier is, which supplies by stock transfer and so unpriced; null for an external supplier
+  supplyingSite: SupplyingSite | null;
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;

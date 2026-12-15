@@ -60,6 +60,7 @@ import { PartyTaxRegistrationSelectQueryDto } from './dto/request/party-tax-regi
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
+import { PurchaseTypesSelectQueryDto } from './dto/request/purchase-types-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from './dto/request/purchasing-groups-select-query.dto';
 import { SUPPLIER_ITEM_SELECT_MODES } from './dto/request/supplier-items-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from './dto/request/suppliers-select-query.dto';
@@ -380,9 +381,10 @@ export class SelectController {
 
   // Returns the purchase types a supplier may be set to, each with its flow's steps
   @MessagePattern({ cmd: 'select.purchaseTypes' })
-  async purchaseTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.purchaseTypes');
-    return this.supplierTermsService.findPurchaseTypesForSelect(query);
+  async purchaseTypes(@Payload() data: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
+    const { internalSupplier, ...query } = data;
+    this.logger.log(`select.purchaseTypes — internalSupplier: ${internalSupplier === true}`);
+    return this.supplierTermsService.findPurchaseTypesForSelect(query, internalSupplier === true);
   }
 
   // Returns paginated active storage type options for the select component

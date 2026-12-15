@@ -33,7 +33,7 @@ import {
   purchaseOrderItems,
   purchaseOrders,
 } from './purchase-orders';
-import { DIRECT_PURCHASE_TYPES } from './purchase-types';
+import { ORDERED_FIRST_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
 import { supplierPoEnrollments } from './supplier-po-enrollments';
@@ -343,8 +343,8 @@ export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuild
     ),
   )})`;
 
-// Whether the outer released item has an allocation to a supplier that orders on purchase orders (not a direct type at
-// the item's site) with quantity still to put on one, on a purchase still receiving
+// Whether the outer released item has an allocation to a supplier that orders on purchase orders (neither a direct type
+// nor a stock transfer) with quantity still to put on one, on a purchase still receiving
 const readyToOrder = () =>
   sql`exists (${new QueryBuilder()
     .select({ one: sql`1` })
@@ -355,7 +355,7 @@ const readyToOrder = () =>
         eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
         isNotNull(purchaseItems.releasedAt),
         isNull(purchases.receivingClosedAt),
-        notInArray(allocationPurchaseType, DIRECT_PURCHASE_TYPES),
+        inArray(allocationPurchaseType, ORDERED_FIRST_PURCHASE_TYPES),
         sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
       ),
     )})`;

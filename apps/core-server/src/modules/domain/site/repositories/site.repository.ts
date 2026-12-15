@@ -119,10 +119,11 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
   }
 
   // An organization's active sites as select options with their type, legal entity and group, optionally narrowed to
-  // one legal entity.
+  // one legal entity and without the excluded ones.
   async findForOrgSelectOptions(
     orgId: string,
     query: SelectOptionsQueryDto & { legalEntityId?: string },
+    scope: Pick<SiteIdScope, 'excludeSiteIds'> = {},
   ): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
@@ -150,6 +151,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
           groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
         },
       },
+      conditions: scope.excludeSiteIds?.length ? [notInArray(sites.id, scope.excludeSiteIds)] : [],
     });
   }
 

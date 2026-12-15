@@ -13,6 +13,7 @@ import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import {
   SUPPLIERS_TABLE_KEY,
   useSetSupplierLeEnrollmentActive,
@@ -21,6 +22,7 @@ import {
 } from '@/hooks/legal-entity/suppliers';
 import { paymentMethodLabel } from '@/schemas/payment-methods';
 import { type SupplierLeEnrollment } from '@/schemas/supplier-le-enrollments';
+import { SUPPLIER_KIND_OPTIONS } from '@/schemas/suppliers';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { PurchasingOrganizationFilter } from '@/selectors/purchasing-organization';
 import { EnrollSupplierDialog } from './forms/EnrollSupplierDialog';
@@ -41,7 +43,10 @@ export const SuppliersPage = () => {
         enableSorting: true,
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-0.5">
-            <StringCell value={row.original.partyName} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StringCell value={row.original.partyName} />
+              {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
+            </div>
             <StringCell value={row.original.supplierCode} mono className="text-xs text-muted-foreground" />
           </div>
         ),
@@ -199,6 +204,7 @@ export const SuppliersPage = () => {
               { label: 'Inactive', value: 'false' },
             ]}
           />,
+          <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <PaymentTermFilter
             key="defaultPaymentTermId"
             name="defaultPaymentTermId"

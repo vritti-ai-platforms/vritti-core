@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import { type LocationRole, LocationRoleValues } from '../../constants/location-role.constants';
+import { type LocationRole, MANUAL_LOCATION_ROLES } from '../../constants/location-role.constants';
 
 export class UpdateLocationDto {
   @Trim({ nullify: false })
@@ -45,9 +45,9 @@ export class UpdateLocationDto {
   @IsUUID('7')
   managerId?: string;
 
-  @ApiPropertyOptional({ description: 'Updated location role', enum: Object.values(LocationRoleValues) })
+  @ApiPropertyOptional({ description: 'Updated location role', enum: MANUAL_LOCATION_ROLES })
   @IsOptional()
-  @IsIn(Object.values(LocationRoleValues))
+  @IsIn(MANUAL_LOCATION_ROLES)
   locationRole?: LocationRole;
 
   @ApiPropertyOptional({ description: 'Updated active status' })

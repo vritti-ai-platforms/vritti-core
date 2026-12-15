@@ -1,6 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   type DisplayUnitRatios,
@@ -17,6 +30,7 @@ import {
   inventoryStockLevels,
   LocationRoleValues,
   locations,
+  quantOnHand,
   type SerialStatus,
   SerialStatusValues,
   uom,
@@ -47,12 +61,16 @@ export interface PickItemRow {
 export interface PickQuantRow {
   quantId: string;
   inventoryItemId: string;
+  locationId: string;
   locationName: string | null;
   locationPath: string | null;
+  lotId: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
+  supplierId: string | null;
   quantity: number;
   reservedQuantity: number;
+  unitCost: bigint;
   createdAt: Date;
 }
 
@@ -546,20 +564,26 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       .where(inArray(inventoryItems.id, inventoryItemIds));
   }
 
-  // Every quant of the items that still holds stock at the site in context, oldest first, with its location and lot.
-  // Stock in a shipping location is left out: it is packed for an order and waits for its courier. `lock` holds the quants for the caller's transaction, so two orders packed at once cannot take the same stock
+  // Every quant of the items that still holds stock at the site in context, oldest first, with its location, lot,
+  // supplier and cost. Stock in a shipping location is left out: it is packed for an order and waits for its courier; so
+  // is stock in transit, which is on its way here and not yet on hand. `lock` holds the quants for the caller's
+  // transaction, so two orders packed at once cannot take the same stock
   async findPickQuants(inventoryItemIds: string[], lock = false): Promise<PickQuantRow[]> {
     if (inventoryItemIds.length === 0) return [];
     const query = this.db
       .select({
         quantId: inventoryItemQuants.id,
         inventoryItemId: inventoryItemQuants.inventoryItemId,
+        locationId: inventoryItemQuants.locationId,
         locationName: locations.name,
         locationPath: locations.pathBreadcrumb,
+        lotId: inventoryItemQuants.lotId,
         lotNumber: inventoryItemLots.lotNumber,
         expiryDate: inventoryItemLots.expiryDate,
+        supplierId: inventoryItemQuants.supplierId,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        unitCost: inventoryItemQuants.unitCost,
         createdAt: inventoryItemQuants.createdAt,
       })
       .from(inventoryItemQuants)
@@ -569,7 +593,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         and(
           inArray(inventoryItemQuants.inventoryItemId, inventoryItemIds),
           gt(inventoryItemQuants.quantity, 0),
-          ne(locations.locationRole, LocationRoleValues.SHIPPING),
+          notInArray(locations.locationRole, [LocationRoleValues.SHIPPING, LocationRoleValues.TRANSIT]),
         ),
       )
       .orderBy(asc(inventoryItemQuants.createdAt));
@@ -577,7 +601,8 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
   }
 
   // Each item's stock free to take at the site: what its quants there hold beyond what is reserved, counting only the
-  // quants findPickQuants picks from, so stock waiting in a shipping location is left out. Items with none are absent
+  // quants findPickQuants picks from, so stock waiting in a shipping location or in transit is left out. Items with none
+  // are absent
   async findFreeStockAtSite(siteId: string, inventoryItemIds: string[]): Promise<Map<string, number>> {
     if (inventoryItemIds.length === 0) return new Map();
     const rows = await this.db
@@ -594,7 +619,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
           eq(inventoryItemQuants.siteId, siteId),
           inArray(inventoryItemQuants.inventoryItemId, inventoryItemIds),
           gt(inventoryItemQuants.quantity, 0),
-          ne(locations.locationRole, LocationRoleValues.SHIPPING),
+          notInArray(locations.locationRole, [LocationRoleValues.SHIPPING, LocationRoleValues.TRANSIT]),
         ),
       )
       .groupBy(inventoryItemQuants.inventoryItemId);
@@ -689,9 +714,17 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       label: { default: 'lotNumber', allowed: this.quantLabels() },
       description: { default: 'pathBreadcrumb', allowed: this.quantDescriptions() },
       where: { inventoryItemId },
-      conditions: page.search
-        ? [or(ilike(locations.name, `%${page.search}%`), ilike(inventoryItemLots.lotNumber, `%${page.search}%`)) as SQL]
-        : [],
+      conditions: [
+        quantOnHand,
+        ...(page.search
+          ? [
+              or(
+                ilike(locations.name, `%${page.search}%`),
+                ilike(inventoryItemLots.lotNumber, `%${page.search}%`),
+              ) as SQL,
+            ]
+          : []),
+      ],
     });
   }
 
@@ -701,19 +734,22 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       ...this.quantSelect(page),
       label: { default: 'name', allowed: this.quantLabels() },
       description: { default: 'lotNumber', allowed: this.quantDescriptions() },
-      conditions: page.search
-        ? [
-            or(
-              ilike(inventoryItems.name, `%${page.search}%`),
-              ilike(inventoryItemLots.lotNumber, `%${page.search}%`),
-            ) as SQL,
-          ]
-        : [],
+      conditions: [
+        quantOnHand,
+        ...(page.search
+          ? [
+              or(
+                ilike(inventoryItems.name, `%${page.search}%`),
+                ilike(inventoryItemLots.lotNumber, `%${page.search}%`),
+              ) as SQL,
+            ]
+          : []),
+      ],
     });
   }
 
   // What every quant picker lists by: the quant with its item, lot, location and the item's unit, soonest expiry
-  // first; the search is each mode's own
+  // first, stock in transit left out; the search is each mode's own
   private quantSelect(page: SelectPageOptions) {
     return {
       ...page,

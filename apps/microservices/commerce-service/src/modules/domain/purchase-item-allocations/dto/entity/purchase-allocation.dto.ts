@@ -20,6 +20,7 @@ export class PurchaseAllocationDto {
   purchaseItemId: string;
   supplierId: string;
   supplierName: string;
+  supplyingSiteId: string | null;
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
@@ -51,6 +52,7 @@ export class PurchaseAllocationDto {
     dto.purchaseItemId = row.purchaseItemId;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName;
+    dto.supplyingSiteId = row.supplyingSiteId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.supplierQuotationItemId = row.supplierQuotationItemId;
     dto.quotationNumber = row.quotationNumber;
