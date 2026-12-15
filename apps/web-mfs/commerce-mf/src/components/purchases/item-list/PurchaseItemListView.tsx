@@ -141,6 +141,11 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
                   {typeOf(row.original.purchaseType)?.label}
                 </Typography>
               )}
+              {row.original.orderDate && (
+                <Typography variant="caption" intent="muted">
+                  {`Order date ${fmt.date(row.original.orderDate).primary}`}
+                </Typography>
+              )}
             </div>
           ) : (
             <StringCell value={null} />

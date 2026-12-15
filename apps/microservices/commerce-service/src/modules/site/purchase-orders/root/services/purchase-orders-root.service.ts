@@ -68,6 +68,7 @@ export class PurchaseOrdersService {
         supplierId: supplier.id,
         purchasingGroupId: defaultGroup.id,
         currencyCode,
+        fixedOrderDate: null,
       }),
     );
 
@@ -131,6 +132,7 @@ export class PurchaseOrdersService {
         supplierId: supplier.id,
         purchasingGroupId: po.purchasingGroupId,
         currencyCode,
+        fixedOrderDate: po.orderDateFixed ? po.orderDate : null,
       }),
       po.id,
     );

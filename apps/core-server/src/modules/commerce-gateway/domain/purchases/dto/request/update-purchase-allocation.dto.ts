@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
 
 export class UpdatePurchaseAllocationDto {
   @ApiPropertyOptional({ description: 'Unit the quantity is bought in' })
@@ -37,4 +37,15 @@ export class UpdatePurchaseAllocationDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Day the supplier was ordered (YYYY-MM-DD), not after today at the site; null clears it. A new day prices an allocation priced from the supplier's list again on it, unless a unit price is sent",
+    nullable: true,
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'orderDate must be YYYY-MM-DD' })
+  orderDate?: string | null;
 }

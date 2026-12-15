@@ -22,6 +22,12 @@ export class UpdatePurchaseItemDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
   neededBy?: string | null;
 
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'defaultOrderDate must be YYYY-MM-DD' })
+  // The day the supplier was ordered, not after today; null clears it
+  defaultOrderDate?: string | null;
+
   @Trim()
   @IsOptional()
   @IsString()

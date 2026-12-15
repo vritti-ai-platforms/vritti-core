@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 import type { PurchaseCandidateRow } from '@domain/inventory-items/repositories/inventory-items.repository';
+import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { Logger } from '@nestjs/common';
 import { FilterOperators } from '@vritti/api-sdk/conditions';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasesItemsService } from './purchases-items.service';
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -56,8 +58,22 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
   };
   const itemsService = {
     addMany: jest.fn().mockImplementation((_purchase, _siteId, lines: unknown[]) => Promise.resolve(lines)),
+    setDefaultOrderDate: jest.fn(),
+    assertCallersGroup: PurchaseItemsDomainService.prototype.assertCallersGroup,
   };
+  const onPurchase = [
+    { id: 'pi-1', siteId: 'site-1', inventoryItemName: 'Paracetamol', isCallersGroup: true, defaultOrderDate: null },
+    {
+      id: 'pi-2',
+      siteId: 'site-2',
+      inventoryItemName: 'Ibuprofen',
+      isCallersGroup: true,
+      defaultOrderDate: '2026-12-01',
+    },
+  ];
   const purchaseItemsRepository = {
+    findManyOnPurchaseOrThrow: jest.fn().mockResolvedValue(onPurchase),
+    lockOnPurchase: jest.fn().mockResolvedValue(onPurchase),
     findOnPurchaseItemIds: jest.fn().mockResolvedValue(options.held ?? []),
     findSiteItemGroups: jest.fn().mockResolvedValue(
       Object.entries(options.siteGroups ?? {}).map(([inventoryItemId, purchasingGroupId]) => ({
@@ -85,7 +101,10 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
     toDisplayUomQuantity: jest.fn().mockReturnValue(null),
   };
   const none = {} as never;
+  const database = { runInTransaction: jest.fn((fn: () => Promise<unknown>) => fn()) };
+  const purchasesAllocationsService = { followDefaultOrderDate: jest.fn().mockResolvedValue(2) };
   const service = new PurchasesItemsService(
+    database as never,
     purchasesRepository as never,
     itemsService as never,
     purchaseItemsRepository as never,
@@ -95,8 +114,21 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
     none,
     uomConversionsService as never,
     inventoryItemsService as never,
+    {
+      todayAt: () => '2026-12-15',
+      assertOrderDateNotAhead: PurchaseOrderingService.prototype.assertOrderDateNotAhead,
+    } as never,
+    purchasesAllocationsService as never,
   );
-  return { service, itemsService, inventoryItemsService };
+  return {
+    service,
+    database,
+    itemsService,
+    inventoryItemsService,
+    purchaseItemsRepository,
+    purchasesAllocationsService,
+    onPurchase,
+  };
 }
 
 const table = { filters: { panel: [], context: [] }, sort: [], search: null, pagination: { limit: 50, offset: 0 } };
@@ -294,5 +326,47 @@ describe('PurchasesItemsService.bulkCreate', () => {
     ).rejects.toMatchObject({
       response: expect.objectContaining({ detail: 'Each item can be sent only once.' }),
     });
+  });
+});
+
+describe('PurchasesItemsService.bulkSetDefaultOrderDate', () => {
+  const dto = { id: 'pur-1', purchaseItemIds: ['pi-1', 'pi-2'], defaultOrderDate: '2026-12-05' };
+
+  it('sets the date on the items and moves their allocations with it, in one transaction over the locked items', async () => {
+    const { service, database, itemsService, purchaseItemsRepository, purchasesAllocationsService, onPurchase } = setup(
+      [],
+    );
+    const result = await service.bulkSetDefaultOrderDate(dto, sites);
+    expect(database.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(purchaseItemsRepository.lockOnPurchase).toHaveBeenCalledWith('pur-1', ['pi-1', 'pi-2']);
+    expect(itemsService.setDefaultOrderDate).toHaveBeenCalledWith(purchase, ['pi-1', 'pi-2'], '2026-12-05');
+    expect(purchasesAllocationsService.followDefaultOrderDate).toHaveBeenCalledWith(
+      purchase,
+      onPurchase.map((item) => ({ item, defaultOrderDate: '2026-12-05' })),
+      sites,
+    );
+    expect(result.message).toBe('Default order date set on 2 items; 2 allocations moved with it.');
+  });
+
+  it('refuses a date after today at an item site, writing nothing', async () => {
+    const { service, database } = setup([]);
+    await expect(
+      service.bulkSetDefaultOrderDate({ ...dto, defaultOrderDate: '2026-12-16' }, sites),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Future Order Date',
+        errors: [{ field: 'defaultOrderDate', message: "Order date can't be in the future" }],
+      }),
+    });
+    expect(database.runInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses items of another desk's purchasing group", async () => {
+    const { service, purchaseItemsRepository, database } = setup([]);
+    purchaseItemsRepository.findManyOnPurchaseOrThrow.mockResolvedValue([
+      { id: 'pi-1', siteId: 'site-1', inventoryItemName: 'Paracetamol', isCallersGroup: false },
+    ]);
+    await expect(service.bulkSetDefaultOrderDate(dto, sites)).rejects.toMatchObject({ status: 403 });
+    expect(database.runInTransaction).not.toHaveBeenCalled();
   });
 });

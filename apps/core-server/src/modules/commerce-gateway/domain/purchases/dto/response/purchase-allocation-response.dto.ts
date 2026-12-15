@@ -60,6 +60,14 @@ export class PurchaseAllocationResponseDto {
   @ApiProperty({ description: "Free quantity the scheme gives, in the item's primary unit" })
   freePrimaryQty: number;
 
+  @ApiPropertyOptional({
+    description:
+      "Day the supplier was ordered (YYYY-MM-DD); prices and sourcing rules are read on it, else on the item's needed-by date, else today, and on release it orders on a draft PO of its own dated that day",
+    type: String,
+    nullable: true,
+  })
+  orderDate: string | null;
+
   @ApiProperty({
     description:
       'Earliest stage the allocation still has quantity in: NOT_RELEASED, READY (released, to put on a PO), ON_DRAFT, PENDING_APPROVAL, ORDERED (not received), RECEIVED (not invoiced), INVOICED',

@@ -4,6 +4,7 @@ import { type ItemSiteSourcingRowResponseDto } from '@commerce/inventory-item-si
 import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { type BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { type BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import { type BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
 import { type CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { type ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { type ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -170,6 +171,12 @@ export class PoPurchasesGatewayService {
   updateAllocation(id: string, allocationId: string, dto: UpdatePurchaseAllocationDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.allocations.update — id: ${id}, allocationId: ${allocationId}`);
     return this.nats.send('commerce', 'po.purchases.items.allocations.update', { id, allocationId, ...dto });
+  }
+
+  // Sets or clears the default order date of many of a purchase's items at once
+  bulkSetItemsDefaultOrderDate(id: string, dto: BulkSetPurchaseItemsDefaultOrderDateDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.bulkSetDefaultOrderDate — id: ${id}, ${dto.purchaseItemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.bulkSetDefaultOrderDate', { id, ...dto });
   }
 
   // Changes an open purchase's notes

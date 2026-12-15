@@ -30,6 +30,16 @@ export class CreatePurchaseItemDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
   neededBy?: string;
 
+  @ApiPropertyOptional({
+    description:
+      "Day the supplier is ordered (YYYY-MM-DD), not after today at the site; the item's new allocations take it and are priced on it",
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'defaultOrderDate must be YYYY-MM-DD' })
+  defaultOrderDate?: string;
+
   @Trim()
   @ApiPropertyOptional({ description: 'Notes', nullable: true })
   @IsOptional()

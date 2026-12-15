@@ -1,6 +1,7 @@
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
+import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-default-order-date.dto';
 import { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -49,11 +50,27 @@ export class PurchasesItemsController {
     return this.service.bulkCreate(dto, sites, headers);
   }
 
-  // Changes a purchase item
+  // Changes a purchase item; a new default order date moves the allocations that kept the old one
   @MessagePattern({ cmd: 'po.purchases.items.update' })
-  update(@Payload() dto: UpdatePurchaseItemDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+  update(
+    @Payload() dto: UpdatePurchaseItemDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.update — id: ${dto.id}, item: ${dto.itemId}`);
-    return this.service.update(dto, headers);
+    return this.service.update(dto, sites, headers);
+  }
+
+  // Sets or clears the default order date of many of a purchase's items at once
+  @MessagePattern({ cmd: 'po.purchases.items.bulkSetDefaultOrderDate' })
+  bulkSetDefaultOrderDate(
+    @Payload() dto: BulkSetPurchaseItemsDefaultOrderDateDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `po.purchases.items.bulkSetDefaultOrderDate — id: ${dto.id}, ${dto.purchaseItemIds.length} items, date: ${dto.defaultOrderDate}`,
+    );
+    return this.service.bulkSetDefaultOrderDate(dto, sites);
   }
 
   // Returns one purchase item as its own page shows it

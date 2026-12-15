@@ -5,6 +5,7 @@ import {
   type ColumnDef,
   CurrencyCell,
   DataTable,
+  DateCell,
   NumberCell,
   RowActions,
   StringCell,
@@ -142,6 +143,13 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                   On the invoice
                 </Typography>
               ),
+          },
+          {
+            accessorKey: 'orderDate',
+            header: 'Order Date',
+            size: 120,
+            enableSorting: false,
+            cell: ({ row }) => <DateCell value={row.original.orderDate} />,
           },
         ],
       },

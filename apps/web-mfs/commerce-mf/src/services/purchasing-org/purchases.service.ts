@@ -50,6 +50,7 @@ import type {
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
   SetItemSiteSourcingRulesRequiredVars,
+  SetPurchaseItemsDefaultOrderDatePayload,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
   UpdatePurchaseSettingsPayload,
@@ -226,6 +227,13 @@ export function bulkAddPurchaseItems({
 // Updates an item of a purchase's items
 export function updatePurchaseItem({ id, itemId, ...data }: UpdatePurchaseItemPayload): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${id}/items/${itemId}`, data).then((r) => r.data);
+}
+
+export function setPurchaseItemsDefaultOrderDate({
+  id,
+  ...data
+}: SetPurchaseItemsDefaultOrderDatePayload): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${id}/items/default-order-date`, data).then((r) => r.data);
 }
 
 // Removes an item from a purchase's items

@@ -53,6 +53,8 @@ const need = (overrides: Partial<AllocationNeed> = {}): AllocationNeed => ({
   ...overrides,
 });
 
+const placed = { defaultCurrencyCode: 'INR', orderDate: null, listPrice: null };
+
 const entered = {
   id: 'pur-1',
   purchaseItemId: 'pi-1',
@@ -116,7 +118,7 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
       { ...entered, schemeBuyQty: 9, schemeFreeQty: 1 },
       { uomQty: 18, primaryUomQty: 180 },
       need(),
-      'INR',
+      placed,
     );
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -132,30 +134,30 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
   it('leaves the price out only for a supplier its invoice prices', async () => {
     const unpriced = { ...entered, unitPrice: undefined };
     const quantity = { uomQty: 18, primaryUomQty: 180 };
-    await expect(setup().service.create(context(), unpriced, quantity, need(), 'INR')).rejects.toMatchObject({
+    await expect(setup().service.create(context(), unpriced, quantity, need(), placed)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Unit Price Required' }),
     });
     const direct = context({ allowsUnpriced: true });
     const { service, repository } = setup();
-    await service.create(direct, unpriced, quantity, need(), 'INR');
+    await service.create(direct, unpriced, quantity, need(), placed);
     expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }));
   });
 
   it("refuses a price outside the supplier's currencies and a half scheme", async () => {
     const quantity = { uomQty: 18, primaryUomQty: 180 };
     const euro = { ...entered, unitPrice: { currency: 'EUR' as const, value: '1.00' } };
-    await expect(setup().service.create(context(), euro, quantity, need(), 'INR')).rejects.toBeInstanceOf(
+    await expect(setup().service.create(context(), euro, quantity, need(), placed)).rejects.toBeInstanceOf(
       BadRequestException,
     );
     await expect(
-      setup().service.create(context(), { ...entered, schemeBuyQty: 9 }, quantity, need(), 'INR'),
+      setup().service.create(context(), { ...entered, schemeBuyQty: 9 }, quantity, need(), placed),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Incomplete Scheme' }) });
   });
 
   it('refuses a second allocation of the item to the same supplier', async () => {
     const { service } = setup(allocation());
     await expect(
-      service.create(context(), entered, { uomQty: 18, primaryUomQty: 180 }, need(), 'INR'),
+      service.create(context(), entered, { uomQty: 18, primaryUomQty: 180 }, need(), placed),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });
@@ -172,6 +174,7 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
         { id: 'pur-1', allocationId: 'alloc-1' },
         { uomQty: 10, primaryUomQty: 100 },
         need(),
+        null,
       ),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(repository.delete).not.toHaveBeenCalled();
@@ -213,7 +216,14 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
     const { service, repository } = setup();
     const quoted = context({ purchase: { ...context().purchase, quotationsRequired: true } });
     await expect(
-      service.update(quoted, allocation(), { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null }, quantity, need()),
+      service.update(
+        quoted,
+        allocation(),
+        { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null },
+        quantity,
+        need(),
+        null,
+      ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Quoted Terms' }) });
     await service.update(
       quoted,
@@ -221,6 +231,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
       { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 120 },
       quantity,
       need(),
+      null,
     );
     expect(repository.update).toHaveBeenCalledWith(
       'alloc-1',
@@ -237,6 +248,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
       { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null, schemeBuyQty: null, schemeFreeQty: null },
       quantity,
       need(),
+      null,
     );
     expect(repository.update).toHaveBeenCalledWith(
       'alloc-1',
@@ -252,10 +264,110 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
   });
 });
 
+describe('PurchaseItemAllocationsDomainService order dates', () => {
+  const quantity = { uomQty: 18, primaryUomQty: 180 };
+  const listPrice = { currencyCode: 'USD', unitPrice: 900n, schemeBuyQty: 9, schemeFreeQty: 1 };
+
+  it('takes the list price on the order day when no price is entered, marking it system-priced', async () => {
+    const { service, repository } = setup();
+    await service.create(context(), { ...entered, unitPrice: undefined }, quantity, need(), {
+      defaultCurrencyCode: 'INR',
+      orderDate: '2026-12-01',
+      listPrice,
+    });
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currencyCode: 'USD',
+        unitPrice: 900n,
+        schemeBuyQty: 9,
+        schemeFreeQty: 1,
+        hasScheme: true,
+        freePrimaryQty: 20,
+        isManualPrice: false,
+        orderDate: '2026-12-01',
+      }),
+    );
+  });
+
+  it('keeps an entered price over the list price, marking it priced by hand', async () => {
+    const { service, repository } = setup();
+    await service.create(context(), entered, quantity, need(), {
+      defaultCurrencyCode: 'INR',
+      orderDate: null,
+      listPrice,
+    });
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ currencyCode: 'INR', unitPrice: 1250n, isManualPrice: true, orderDate: null }),
+    );
+  });
+
+  it('re-prices on a new order date unless a price is entered, and clears the date with null', async () => {
+    const { service, repository } = setup();
+    const listed = allocation({ supplierQuotationItemId: null, isManualPrice: false, orderDate: '2026-12-01' });
+    const repriced = { currencyCode: 'INR', unitPrice: 4_000n, schemeBuyQty: null, schemeFreeQty: null };
+    await service.update(
+      context(),
+      listed,
+      { id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-05' },
+      { uomQty: 10, primaryUomQty: 100 },
+      need(),
+      repriced,
+    );
+    expect(repository.update).toHaveBeenLastCalledWith(
+      'alloc-1',
+      expect.objectContaining({ orderDate: '2026-12-05', unitPrice: 4_000n, isManualPrice: false }),
+    );
+    await service.update(
+      context(),
+      listed,
+      { id: 'pur-1', allocationId: 'alloc-1', orderDate: null, unitPrice: { currency: 'INR', value: '30.00' } },
+      { uomQty: 10, primaryUomQty: 100 },
+      need(),
+      null,
+    );
+    expect(repository.update).toHaveBeenLastCalledWith(
+      'alloc-1',
+      expect.objectContaining({ orderDate: null, unitPrice: 3_000n, isManualPrice: true }),
+    );
+  });
+
+  it('moves allocations to a new date, re-pricing only those given a new price', async () => {
+    const { service, repository } = setup();
+    await service.followOrderDate([
+      { allocation: allocation({ id: 'alloc-manual' }), orderDate: '2026-12-05', repriced: null },
+      {
+        allocation: allocation({ id: 'alloc-listed', uomQty: 18, primaryUomQty: 180 }),
+        orderDate: '2026-12-05',
+        repriced: listPrice,
+      },
+    ]);
+    expect(repository.update).toHaveBeenCalledWith('alloc-manual', { orderDate: '2026-12-05' });
+    expect(repository.update).toHaveBeenCalledWith('alloc-listed', {
+      orderDate: '2026-12-05',
+      currencyCode: 'USD',
+      unitPrice: 900n,
+      schemeBuyQty: 9,
+      schemeFreeQty: 1,
+      hasScheme: true,
+      freePrimaryQty: 20,
+    });
+  });
+
+  it('prices on the order date, else the needed-by date, else today; only list prices follow it', () => {
+    const { service } = setup();
+    expect(service.orderDayOf('2026-12-01', '2026-12-20', '2026-12-15')).toBe('2026-12-01');
+    expect(service.orderDayOf(null, '2026-12-20', '2026-12-15')).toBe('2026-12-20');
+    expect(service.orderDayOf(null, null, '2026-12-15')).toBe('2026-12-15');
+    expect(service.isListPriced({ isManualPrice: false, supplierQuotationItemId: null })).toBe(true);
+    expect(service.isListPriced({ isManualPrice: true, supplierQuotationItemId: null })).toBe(false);
+    expect(service.isListPriced({ isManualPrice: false, supplierQuotationItemId: 'sqi-1' })).toBe(false);
+  });
+});
+
 describe('PurchaseItemAllocationsDomainService need cap', () => {
   const create = (otherPrimaryQty: string, primaryUomQty: number, itemNeed = need({ primaryQty: 95 })) => {
     const { service, repository } = setup(undefined, otherPrimaryQty);
-    const result = service.create(context(), entered, { uomQty: primaryUomQty / 10, primaryUomQty }, itemNeed, 'INR');
+    const result = service.create(context(), entered, { uomQty: primaryUomQty / 10, primaryUomQty }, itemNeed, placed);
     return { result, repository };
   };
 
@@ -306,6 +418,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
       { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 60 },
       { uomQty: 6, primaryUomQty: 60 },
       need({ primaryQty: 100 }),
+      null,
     );
     expect(repository.sumCoveredQtyForItem).toHaveBeenCalledWith('pi-1', 'alloc-1');
     expect(repository.update).toHaveBeenCalledWith('alloc-1', expect.objectContaining({ primaryUomQty: 60 }));
@@ -316,6 +429,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
         { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 70 },
         { uomQty: 7, primaryUomQty: 70 },
         need({ primaryQty: 100 }),
+        null,
       ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'More Than Needed' }) });
   });
@@ -330,7 +444,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
         { ...scheme, primaryQty: uomQty },
         { uomQty, primaryUomQty: uomQty },
         itemNeed,
-        'INR',
+        placed,
       );
     };
     await expect(allocate(10)).resolves.toMatchObject({ primaryUomQty: 10, freePrimaryQty: 2 });
@@ -354,6 +468,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
         { id: 'pur-1', allocationId: 'alloc-1', schemeBuyQty: 5, schemeFreeQty: 5 },
         { uomQty: 10, primaryUomQty: 10 },
         need({ primaryQty: 12, unitPrimaryQty: 1, uomSymbol: 'tab' }),
+        null,
       ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'More Than Needed' }) });
   });
@@ -366,6 +481,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
       { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 40 },
       { uomQty: 4, primaryUomQty: 40 },
       need({ primaryQty: 100 }),
+      null,
     );
     expect(repository.sumCoveredQtyForItem).not.toHaveBeenCalled();
     expect(repository.update).toHaveBeenCalled();

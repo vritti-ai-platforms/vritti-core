@@ -86,7 +86,10 @@ export class PurchasesQuotationsService {
           this.purchasingRulesService.findUnsourcedItemIds(
             supplier.id,
             siteId,
-            ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: item.neededBy })),
+            ofSite.map((item) => ({
+              inventoryItemId: item.inventoryItemId,
+              onDate: item.defaultOrderDate ?? item.neededBy,
+            })),
           ),
         ]);
         return { siteId, units, unsourced };
@@ -144,21 +147,25 @@ export class PurchasesQuotationsService {
   }
 
   // Returns one page of the quotation lines quoting a purchase item, each priced per primary unit and marked when it is
-  // the cheapest in its currency among the quotes posted for the item's site and valid today
+  // the cheapest in its currency among the quotes posted for the item's site and valid on the item's order day (its
+  // default order date, else when it is needed, else today)
   async findItemQuotesTable(
     id: string,
     purchaseItemId: string,
     state: TableState,
   ): Promise<{ result: PurchaseItemQuoteRowDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    await this.itemsService.findById(purchase.id, purchaseItemId);
+    const item = await this.itemsService.findById(purchase.id, purchaseItemId);
     const [page, quotations] = await Promise.all([
       this.supplierQuotationsService.findForPurchaseItemTable(purchase.id, purchaseItemId, state),
       this.findForItems(purchase, [purchaseItemId]),
     ]);
     const quotes = PurchaseItemQuoteDto.forItem(quotations, purchaseItemId);
     const quotesByLineId = new Map(quotes.map((quote) => [quote.line.id, quote]));
-    const lowestLineIds = this.lowestLineIds(quotes);
+    const lowestLineIds = this.lowestLineIds(
+      quotes,
+      item.defaultOrderDate ?? item.neededBy ?? formatISO(new Date(), { representation: 'date' }),
+    );
     return {
       result: page.result.map((row) =>
         Object.assign(new PurchaseItemQuoteRowDto(), quotesByLineId.get(row.line.id), {
@@ -186,13 +193,12 @@ export class PurchasesQuotationsService {
     return this.supplierQuotationsService.countForPurchase(purchaseId);
   }
 
-  // The cheapest line per currency, per primary unit, among the posted quotes valid today; the quotes come cheapest first
-  // within each currency
-  private lowestLineIds(quotes: PurchaseItemQuoteDto[]): Set<string> {
-    const today = formatISO(new Date(), { representation: 'date' });
+  // The cheapest line per currency, per primary unit, among the posted quotes valid on the day; the quotes come cheapest
+  // first within each currency
+  private lowestLineIds(quotes: PurchaseItemQuoteDto[], onDate: string): Set<string> {
     const lowest = new Map<string, string>();
     for (const quote of quotes) {
-      const isValid = quote.validFrom <= today && (quote.validTo === null || quote.validTo >= today);
+      const isValid = quote.validFrom <= onDate && (quote.validTo === null || quote.validTo >= onDate);
       const currency = quote.line.unitPricePerPrimary.currency;
       if (quote.isPosted && isValid && !lowest.has(currency)) lowest.set(currency, quote.line.id);
     }

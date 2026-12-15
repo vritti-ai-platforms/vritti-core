@@ -17,6 +17,7 @@ import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type Purchase
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { SiteSelector } from '@/selectors/site';
 import type { PurchasesBinding } from '../bindings';
+import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface AddPurchaseItemDialogProps {
   binding: PurchasesBinding;
@@ -51,6 +52,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
     () => (stock && units ? addingQuantity(stock, primaryQty, units) : undefined),
     [stock, units, primaryQty],
   );
+  const latestOrderDate = useLatestOrderDate(siteId);
   const addMutation = binding.useAddItem({ onSuccess });
 
   return (
@@ -65,6 +67,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
         inventoryItemId: data.inventoryItemId,
         primaryQty: data.primaryQty,
         neededBy: data.neededBy || undefined,
+        defaultOrderDate: data.defaultOrderDate || undefined,
         notes: data.notes.trim() || undefined,
       })}
     >
@@ -105,9 +108,10 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
           <SiteStockCell stock={stock} uomSymbol={stock.uomSymbol} adding={adding} onOtherPurchases />
         </div>
       )}
+      <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} positive nonZero />
       <div className="grid grid-cols-2 gap-4">
-        <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={inventoryItemId} positive nonZero />
         <DatePicker name="neededBy" label="Needed By" />
+        <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />
       </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <DialogActions>

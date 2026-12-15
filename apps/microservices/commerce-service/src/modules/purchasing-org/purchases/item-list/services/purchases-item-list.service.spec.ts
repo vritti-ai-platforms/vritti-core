@@ -193,6 +193,7 @@ describe('PurchasesItemListService.order', () => {
         supplierId: 'sup-1',
         purchasingGroupId: 'pg-ph',
         currencyCode: 'USD',
+        fixedOrderDate: null,
         legalEntityId: 'le-a',
         leCurrencyCode: 'INR',
         draft: null,

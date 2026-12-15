@@ -1,6 +1,7 @@
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
+import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppliers.repository';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
@@ -8,7 +9,9 @@ import { UomConversionsDomainService } from '@domain/uom-conversions/services/uo
 import { Injectable } from '@nestjs/common';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { SupplierPickerPricesService } from '@/modules/site/purchasing-rules/services/supplier-picker-prices.service';
 import {
@@ -43,6 +46,8 @@ export class PurchasingPickersService {
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly supplierPickerPricesService: SupplierPickerPricesService,
     private readonly supplierItemsService: SupplierItemsDomainService,
+    private readonly purchasesRepository: PurchasesDomainRepository,
+    private readonly orderingService: PurchaseOrderingService,
   ) {}
 
   // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
@@ -67,10 +72,13 @@ export class PurchasingPickersService {
 
   // Returns supplier options in the request's mode: plain lists them; priced lists them at a site for an item, each with
   // the units it sells the item in and, when asked for, its price today for it in the picker's unit there
-  findSuppliers(query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>): Promise<SelectQueryResult> {
+  findSuppliers(
+    query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+    sites: NatsSiteContext[],
+  ): Promise<SelectQueryResult> {
     switch (query.mode) {
       case SupplierSelectModeValues.PRICED:
-        return this.findPricedSuppliers(query);
+        return this.findPricedSuppliers(query, sites);
       case SupplierSelectModeValues.ITEM:
         return this.suppliersService.findForSelect(query, {
           inventoryItemId: query.inventoryItemId,
@@ -100,18 +108,29 @@ export class PurchasingPickersService {
     return this.suppliersService.findForSelect(query, await this.supplierFilters(query));
   }
 
-  // Lists the suppliers enrolled at the site for an item, adding each one's price today only when the picker asks for it
-  private async findPricedSuppliers(query: PricedSuppliersSelectQueryDto): Promise<SelectQueryResult> {
+  // Lists the suppliers enrolled at the site for an item, adding each one's price on the day asked (not after today at
+  // the site), else today, only when the picker asks for it
+  private async findPricedSuppliers(
+    query: PricedSuppliersSelectQueryDto,
+    sites: NatsSiteContext[],
+  ): Promise<SelectQueryResult> {
+    if (query.onDate) {
+      const site = this.purchasesRepository.requireSiteOf(sites, query.enrolledAtSiteId, 'enrolledAtSiteId');
+      this.orderingService.assertOrderDateNotAhead(query.onDate, site.timezone || undefined, 'onDate');
+    }
     const filters = await this.supplierFilters(query);
     const result = await this.suppliersService.findForPricedSelect(query, {
       ...filters,
       pricedItemId: query.pricedItemId,
     });
     if (!requestsAdditional(query, 'itemPrice')) return result;
-    return this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, {
-      siteId: query.enrolledAtSiteId,
-      purchasingOrgId: query.purchasingOrganizationId,
-    });
+    return this.supplierPickerPricesService.withItemPrice(
+      result,
+      query.pricedItemId,
+      query.pricedUomId,
+      { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId },
+      query.onDate,
+    );
   }
 
   // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether

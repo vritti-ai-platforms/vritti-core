@@ -20,6 +20,14 @@ export class PurchaseReleaseDraftResponseDto {
   currencyCode: string;
 
   @ApiPropertyOptional({
+    description:
+      "The draft PO's fixed order date (YYYY-MM-DD) for allocations with their own order date; null for the undated draft",
+    type: String,
+    nullable: true,
+  })
+  orderDate: string | null;
+
+  @ApiPropertyOptional({
     description: "The supplier's open draft PO the release joins; null when it opens a new one",
     type: String,
     nullable: true,

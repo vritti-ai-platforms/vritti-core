@@ -26,6 +26,7 @@ import {
   preferredSupplierIdAt,
   purchaseItemAllocations,
   purchaseItemDocuments,
+  purchaseItemOrderDay,
   purchaseItemProgress,
   purchaseItems,
   purchaseStillRequesting,
@@ -131,6 +132,8 @@ export type PurchaseItemListRow = {
   purchasingGroupId: string;
   isCallersGroup: boolean;
   neededBy: string | null;
+  defaultOrderDate: string | null;
+  orderDate: string | null;
   releasedAt: Date | null;
   receivingClosed: boolean;
   itemPrimaryQty: number;
@@ -168,7 +171,7 @@ export type PurchaseItemListRow = {
 };
 
 export interface QuotingScope {
-  onDate: string;
+  today: string;
 }
 
 export type SiteItemGroupRow = { inventoryItemId: string; purchasingGroupId: string };
@@ -224,6 +227,25 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
           rows.map((row) => row.id),
         ),
       );
+  }
+
+  // Sets or clears the default order date of the given items of a purchase in one statement
+  async setDefaultOrderDate(purchaseId: string, itemIds: string[], defaultOrderDate: string | null): Promise<void> {
+    if (itemIds.length === 0) return;
+    await this.updateMany(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)) as SQL, {
+      defaultOrderDate,
+    });
+  }
+
+  // Loads the given items of a purchase and locks their rows until the surrounding transaction ends, so their release
+  // and default order date hold while their allocations follow it
+  lockOnPurchase(purchaseId: string, itemIds: string[]): Promise<PurchaseItem[]> {
+    if (itemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select()
+      .from(purchaseItems)
+      .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)))
+      .for('update');
   }
 
   // Stamps the given items of a purchase released by the user at the moment, or clears their release, in one statement
@@ -328,7 +350,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         inTransitPrimaryQty: purchaseItemProgress.inTransit(),
         receivedPrimaryQty: purchaseItemProgress.received(),
         invoicedPrimaryQty: purchaseItemProgress.invoiced(),
-        quotingSupplierCount: purchaseItemProgress.quotingSuppliers(scope.onDate),
+        quotingSupplierCount: purchaseItemProgress.quotingSuppliers(scope.today),
         suppliers: purchaseItemProgress.bySupplier(),
         purchasingBlockedReason: sql<
           string | null
@@ -371,6 +393,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         purchasingGroupId: purchaseItems.purchasingGroupId,
         isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
         neededBy: purchaseItems.neededBy,
+        defaultOrderDate: purchaseItems.defaultOrderDate,
+        orderDate: purchaseItemAllocations.orderDate,
         releasedAt: purchaseItems.releasedAt,
         receivingClosed: sql<boolean>`${purchases.receivingClosedAt} is not null`,
         itemPrimaryQty: purchaseItems.primaryQty,
@@ -651,13 +675,9 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     };
   }
 
-  // The supplier the item is preferred from at its site on its needed-by date, today when it has none
+  // The supplier the item is preferred from at its site on its default order date, else its needed-by date, else today
   private preferredSupplierId(): SQL<string | null> {
-    return preferredSupplierIdAt(
-      purchaseItems.inventoryItemId,
-      purchaseItems.siteId,
-      sql`coalesce(${purchaseItems.neededBy}, CURRENT_DATE)`,
-    );
+    return preferredSupplierIdAt(purchaseItems.inventoryItemId, purchaseItems.siteId, purchaseItemOrderDay());
   }
 
   // Whether the item's site's rules tie buying it to the supplier's items: the site's own rule, or its flag on the item

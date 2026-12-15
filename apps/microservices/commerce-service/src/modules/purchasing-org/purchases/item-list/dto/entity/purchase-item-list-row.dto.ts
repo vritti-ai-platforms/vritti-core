@@ -58,6 +58,8 @@ export class PurchaseItemListRowDto {
   purchasingGroupId: string;
   isCallersGroup: boolean;
   neededBy: string | null;
+  defaultOrderDate: string | null;
+  orderDate: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
   inventoryItemCode: string;
@@ -100,6 +102,8 @@ export class PurchaseItemListRowDto {
     dto.purchasingGroupId = row.purchasingGroupId;
     dto.isCallersGroup = row.isCallersGroup;
     dto.neededBy = row.neededBy;
+    dto.defaultOrderDate = row.defaultOrderDate;
+    dto.orderDate = row.orderDate;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.inventoryItemCode = row.inventoryItemCode;

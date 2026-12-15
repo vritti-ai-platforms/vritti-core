@@ -43,6 +43,7 @@ const allocation = (overrides: Partial<OrderingAllocationRow> = {}): OrderingAll
     schemeFreeQty: null,
     hasScheme: false,
     neededBy: null,
+    orderDate: null,
     ...overrides,
   }) as OrderingAllocationRow;
 
@@ -86,6 +87,7 @@ function setup() {
   };
   const purchaseOrdersRepository = {
     lockOpenDraft: jest.fn(),
+    findOpenDraft: jest.fn().mockResolvedValue(undefined),
     findOpenDraftForUpdate: jest.fn().mockResolvedValue(undefined),
     isOpenDraftConflict: PurchaseOrdersDomainRepository.prototype.isOpenDraftConflict,
   };
@@ -256,6 +258,56 @@ describe('PurchaseOrderingService.addAllocations', () => {
     );
 
     expect(purchaseOrdersService.createForPurchase).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts allocations with their own order date on a draft of their own, dated and fixed to that day', async () => {
+    const { service, purchaseOrdersService, purchaseOrdersRepository } = setup();
+
+    const joined = await service.addAllocations(
+      [
+        allocation({ id: 'alloc-undated' }),
+        allocation({ id: 'alloc-dec-1', inventoryItemId: 'item-2', orderDate: '2026-12-01' }),
+        allocation({ id: 'alloc-dec-1b', inventoryItemId: 'item-3', orderDate: '2026-12-01' }),
+        allocation({ id: 'alloc-dec-3', inventoryItemId: 'item-4', orderDate: '2026-12-03' }),
+      ],
+      site,
+    );
+
+    expect(purchaseOrdersRepository.lockOpenDraft.mock.calls.map(([key]) => key.fixedOrderDate)).toEqual([
+      null,
+      '2026-12-01',
+      '2026-12-03',
+    ]);
+    expect(purchaseOrdersRepository.findOpenDraftForUpdate.mock.calls.map(([key]) => key.fixedOrderDate)).toEqual([
+      null,
+      '2026-12-01',
+      '2026-12-03',
+    ]);
+    expect(
+      purchaseOrdersService.createForPurchase.mock.calls.map(([order]) => [
+        order.orderDate,
+        (order as unknown as { orderDateFixed: boolean }).orderDateFixed,
+      ]),
+    ).toEqual([
+      [service.todayAt(), false],
+      ['2026-12-01', true],
+      ['2026-12-03', true],
+    ]);
+    expect(joined).toHaveLength(3);
+  });
+
+  it('plans one draft per order date in the preview', async () => {
+    const { service } = setup();
+
+    const plans = await service.planDrafts(
+      [allocation({ id: 'alloc-undated' }), allocation({ id: 'alloc-dated', orderDate: '2026-12-01' })],
+      site,
+    );
+
+    expect(plans.map((plan) => [plan.fixedOrderDate, plan.allocationIds])).toEqual([
+      [null, ['alloc-undated']],
+      ['2026-12-01', ['alloc-dated']],
+    ]);
   });
 
   it('schedules what is still open of each allocation in its unit, due when needed or after the lead time', async () => {
@@ -491,7 +543,15 @@ describe('PurchaseOrderingService.cancelOpen', () => {
 });
 
 describe('PurchaseOrderingService.backToDraftMerging', () => {
-  const po = { id: 'po-1', siteId: 'site-1', supplierId: 'sup-a', purchasingGroupId: 'pg-ph', currencyCode: 'INR' };
+  const po = {
+    id: 'po-1',
+    siteId: 'site-1',
+    supplierId: 'sup-a',
+    purchasingGroupId: 'pg-ph',
+    currencyCode: 'INR',
+    orderDate: '2026-11-20',
+    orderDateFixed: false,
+  };
 
   it('deletes a sibling draft before the PO becomes a draft, then takes over its schedule lines', async () => {
     const {

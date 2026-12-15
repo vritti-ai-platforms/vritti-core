@@ -62,6 +62,7 @@ export interface OpenDraftKey {
   supplierId: string;
   purchasingGroupId: string;
   currencyCode: string;
+  fixedOrderDate: string | null;
 }
 
 export type PurchaseOrderSupplierFilter = {
@@ -85,28 +86,30 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return `PO-${yearMonth}-${String(nextNumber).padStart(4, '0')}`;
   }
 
-  // Serializes the drafting of one supplier's open draft PO at a site for a purchasing group in a currency until the
-  // surrounding transaction ends, so two releases cannot both find no draft and both make one
+  // Serializes the drafting of one supplier's open draft PO at a site for a purchasing group in a currency, on its fixed
+  // order date when it has one, until the surrounding transaction ends, so two releases cannot both find no draft and
+  // both make one
   async lockOpenDraft(key: OpenDraftKey): Promise<void> {
-    const lockKey = sql`'po-draft:' || ${sql.raw(ORG_GUC)}::text || ${key.siteId} || ${key.supplierId} || ${key.purchasingGroupId ?? ''} || ${key.currencyCode}`;
+    const lockKey = sql`'po-draft:' || ${sql.raw(ORG_GUC)}::text || ${key.siteId} || ${key.supplierId} || ${key.purchasingGroupId ?? ''} || ${key.currencyCode} || ${key.fixedOrderDate ?? ''}`;
     await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
   }
 
-  // Loads the supplier's open draft PO at a site for a purchasing group in a currency, at most one by the partial unique
-  // index, and locks its row
-  // until the surrounding transaction ends
+  // Loads the supplier's open draft PO at a site for a purchasing group in a currency on the key's fixed order date (or
+  // none), at most one by the partial unique index, and locks its row until the surrounding transaction ends
   async findOpenDraftForUpdate(key: OpenDraftKey): Promise<PurchaseOrder | undefined> {
     const [row] = await this.db.select().from(purchaseOrders).where(this.openDraftOf(key)).limit(1).for('update');
     return row;
   }
 
-  // Loads the supplier's open draft PO at a site for a purchasing group in a currency, if any
+  // Loads the supplier's open draft PO at a site for a purchasing group in a currency on the key's fixed order date (or
+  // none), if any
   async findOpenDraft(key: OpenDraftKey): Promise<PurchaseOrder | undefined> {
     const [row] = await this.db.select().from(purchaseOrders).where(this.openDraftOf(key)).limit(1);
     return row;
   }
 
-  // Whether an error is the database refusing a second open draft PO for the same supplier, site, group and currency
+  // Whether an error is the database refusing a second open draft PO for the same supplier, site, group, currency and
+  // fixed order date
   isOpenDraftConflict(error: unknown, depth = 0): boolean {
     if (!error || typeof error !== 'object' || depth > 5) return false;
     const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown };
@@ -315,7 +318,8 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     };
   }
 
-  // Matches the supplier's open draft PO at a site for a purchasing group in a currency
+  // Matches the supplier's open draft PO at a site for a purchasing group in a currency: the one fixed to the key's order
+  // date when it names one, else the one whose order date is not fixed
   private openDraftOf(key: OpenDraftKey): SQL | undefined {
     return and(
       eq(purchaseOrders.siteId, key.siteId),
@@ -323,6 +327,9 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
       eq(purchaseOrders.purchasingGroupId, key.purchasingGroupId),
       eq(purchaseOrders.currencyCode, key.currencyCode),
       eq(purchaseOrders.status, PurchaseOrderStatusValues.DRAFT),
+      key.fixedOrderDate === null
+        ? eq(purchaseOrders.orderDateFixed, false)
+        : and(eq(purchaseOrders.orderDateFixed, true), eq(purchaseOrders.orderDate, key.fixedOrderDate)),
     );
   }
 

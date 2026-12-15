@@ -49,6 +49,7 @@ export class PurchaseItemTableRowDto {
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
   neededBy: string | null;
+  defaultOrderDate: string | null;
   notes: string | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -77,6 +78,7 @@ export class PurchaseItemTableRowDto {
     dto.sourcingRulesRequired = row.sourcingRulesRequired;
     dto.preferredSupplierId = row.preferredSupplierId;
     dto.neededBy = row.neededBy;
+    dto.defaultOrderDate = row.defaultOrderDate;
     dto.notes = row.notes;
     dto.releasedAt = row.releasedAt?.toISOString() ?? null;
     dto.releasedBy = row.releasedBy;

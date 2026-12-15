@@ -1,5 +1,5 @@
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
 
 export class CreatePurchaseAllocationDto {
   @IsUUID('7')
@@ -21,6 +21,7 @@ export class CreatePurchaseAllocationDto {
 
   @IsOptional()
   @IsCurrency()
+  // The price per unit as entered; left out, the supplier's price on the order date is taken
   unitPrice?: CurrencyAmountDto;
 
   @IsOptional()
@@ -32,4 +33,10 @@ export class CreatePurchaseAllocationDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'orderDate must be YYYY-MM-DD' })
+  // The day the supplier was ordered, not after today; left out, the item's default order date
+  orderDate?: string;
 }

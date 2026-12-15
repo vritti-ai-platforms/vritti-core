@@ -246,6 +246,7 @@ export class PurchasesItemsReleaseService {
         supplierName: allocationsById[plan.allocationIds[0]]?.supplierName ?? '',
         purchasingGroupId: plan.purchasingGroupId,
         currencyCode: plan.currencyCode,
+        orderDate: plan.fixedOrderDate,
         purchaseOrderId: plan.draft?.id ?? null,
         poNumber: plan.draft?.poNumber ?? null,
         isNew: plan.draft === null,
@@ -337,17 +338,20 @@ export class PurchasesItemsReleaseService {
                 (allocation) =>
                   allocation.supplierId === supplierSite.supplierId && allocation.siteId === supplierSite.siteId,
               )
-              .map((allocation) => ({ inventoryItemId: allocation.inventoryItemId, onDate: allocation.neededBy })),
+              .map((allocation) => ({
+                inventoryItemId: allocation.inventoryItemId,
+                onDate: allocation.orderDate ?? allocation.neededBy,
+              })),
           ),
         ),
       ),
       purchase.quotationsRequired
         ? Promise.all(
-            siteIds.map((siteId) =>
+            Object.entries(_.groupBy(items, (item) => this.orderDayOf(item, context))).map(([day, ofDay]) =>
               this.supplierQuotationsService.countQuotingSuppliersByItem(
                 purchase.id,
-                items.filter((item) => item.siteId === siteId).map((item) => item.id),
-                this.orderingService.todayAt(),
+                ofDay.map((item) => item.id),
+                day,
               ),
             ),
           )
@@ -417,12 +421,23 @@ export class PurchasesItemsReleaseService {
           ofSupplier.map((allocation) => ({
             inventoryItemId: allocation.inventoryItemId,
             uomId: allocation.uomId,
-            onDate: allocation.neededBy,
+            onDate: allocation.orderDate ?? allocation.neededBy,
           })),
           'itemIds',
         );
       }
     }
+  }
+
+  // The day an item's quotations count on: its default order date, else when it is needed, else today at its site
+  private orderDayOf(item: PurchaseItemRow, context: PurchaseReleaseContext): string {
+    return this.allocationsService.orderDayOf(
+      item.defaultOrderDate,
+      item.neededBy,
+      this.orderingService.todayAt(
+        this.purchasesRepository.requireSiteOf(context.sites, item.siteId, 'itemIds').timezone || undefined,
+      ),
+    );
   }
 
   // Splits the allocations that order first by their item's site, each with where it orders: the site's legal entity,

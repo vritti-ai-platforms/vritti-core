@@ -16,6 +16,7 @@ export class PurchaseItemDto {
   source: PurchaseItemSource;
   sourceId: string | null;
   neededBy: string | null;
+  defaultOrderDate: string | null;
   notes: string | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -35,6 +36,7 @@ export class PurchaseItemDto {
     dto.source = row.source;
     dto.sourceId = row.sourceId;
     dto.neededBy = row.neededBy;
+    dto.defaultOrderDate = row.defaultOrderDate;
     dto.notes = row.notes;
     dto.releasedAt = row.releasedAt?.toISOString() ?? null;
     dto.releasedBy = row.releasedBy;

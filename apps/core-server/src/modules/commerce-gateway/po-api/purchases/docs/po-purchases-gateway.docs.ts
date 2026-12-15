@@ -3,6 +3,7 @@ import { SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/
 import { ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -197,11 +198,12 @@ export function ApiCreateItem() {
     ApiOperation({
       summary: 'Add an item',
       description:
-        "Adds an inventory item for one of the purchasing organization's sites that the purchase does not hold for that site yet; an item already on it for the site is refused — change its quantity instead. The item goes to the purchasing group given, else the site item's, else the purchase's.",
+        "Adds an inventory item for one of the purchasing organization's sites that the purchase does not hold for that site yet; an item already on it for the site is refused — change its quantity instead. The item goes to the purchasing group given, else the site item's, else the purchase's. A default order date (not after today at the site) is the day its new allocations are ordered and priced on.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CreatePurchaseItemDto }),
     ApiResponse({ status: 201, description: 'Item added.', type: CreatedPurchaseItemResponseDto }),
+    ApiResponse({ status: 400, description: 'The default order date is after today at the site.' }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer open, or already has the item for the site.' }),
   );
@@ -231,13 +233,32 @@ export function ApiUpdateItem() {
   return applyDecorators(
     ApiOperation({
       summary: 'Update an item',
-      description: "Changes an item's quantity, date, notes or purchasing group.",
+      description:
+        "Changes an item's quantity, needed-by date, default order date, notes or purchasing group. A new default order date (not after today at the item's site) moves the item's unreleased allocations that kept the old one along with it, re-pricing those priced from the supplier's list on their new day, in one transaction.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiParam({ name: 'itemId', description: 'Purchase item ID' }),
     ApiBody({ type: UpdatePurchaseItemDto }),
     ApiResponse({ status: 200, description: 'Item updated.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The default order date is after today at the site.' }),
     ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
+    ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
+  );
+}
+
+export function ApiBulkSetItemsDefaultOrderDate() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set many items' default order date",
+      description:
+        "Sets or clears (null) the default order date of up to 100 of an open purchase's items, the caller's purchasing groups' only. Each item's unreleased allocations that kept its old default move to the new one, those priced from the supplier's list re-priced on their new day; released items' allocations and allocations with their own order date stay as they are. All in one transaction.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: BulkSetPurchaseItemsDefaultOrderDateDto }),
+    ApiResponse({ status: 200, description: 'Default order date set.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: "The date is after today at an item's site." }),
+    ApiResponse({ status: 403, description: "An item belongs to a purchasing group that is not the caller's." }),
+    ApiResponse({ status: 404, description: 'Purchase or an item not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
   );
 }
@@ -289,7 +310,7 @@ export function ApiCreateAllocation() {
     ApiOperation({
       summary: 'Allocate an item',
       description:
-        'Sources part of an unreleased item from a supplier enrolled in the purchasing organization, one allocation per supplier.',
+        "Sources part of an unreleased item from a supplier enrolled in the purchasing organization, one allocation per supplier. The allocation's order date is the one sent (not after today at the site), else the item's default order date; prices and sourcing rules are read on it, else on the item's needed-by date, else today. Without a unit price the supplier's list price on that day is taken.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CreatePurchaseAllocationDto }),
@@ -332,7 +353,8 @@ export function ApiUpdateAllocation() {
   return applyDecorators(
     ApiOperation({
       summary: 'Update an allocation',
-      description: "Changes an allocation's unit, quantity, price or scheme.",
+      description:
+        "Changes an allocation's unit, quantity, price, scheme or order date (not after today at the site; null clears it). A new order date re-prices an allocation priced from the supplier's list on its new day unless a unit price is sent.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiParam({ name: 'allocationId', description: 'Allocation ID' }),

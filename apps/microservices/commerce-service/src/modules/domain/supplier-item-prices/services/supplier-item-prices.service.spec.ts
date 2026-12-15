@@ -102,6 +102,7 @@ describe('SupplierItemPricesDomainService.findPricesInForceBySupplier', () => {
       'uom-strip',
       ['sup-1', 'sup-2', 'sup-3'],
       atSite,
+      undefined,
     );
     expect(prices.get('sup-1')?.unitPrice.value).toBe('10.00');
     expect(prices.get('sup-2')?.unitPrice.value).toBe('8.00');

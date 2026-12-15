@@ -19,7 +19,7 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { Eye, ListPlus, Pencil, Plus, Send, Star, Trash2, Undo2 } from 'lucide-react';
+import { CalendarDays, Eye, ListPlus, Pencil, Plus, Send, Star, Trash2, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -42,6 +42,7 @@ import { allocationLockTip, PURCHASE_PROGRESS } from '../../purchaseState';
 import { PurchaseItemProblems } from './PurchaseItemProblems';
 import { PurchaseItemProgress } from './PurchaseItemProgress';
 import { ReleaseItemsDialog } from './ReleaseItemsDialog';
+import { SetOrderDateDialog } from './SetOrderDateDialog';
 import { usePurchaseItemBucketOptions } from './usePurchaseItemBucketOptions';
 
 interface PurchaseItemsTabProps {
@@ -73,6 +74,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
   const addDialog = useDialog();
   // opens for the items ticked then, and clears their selection once they are released
   const releaseDialog = useDataDialog<{ items: PurchaseItemTableRow[]; clear: () => void }>();
+  const orderDateDialog = useDataDialog<{ items: PurchaseItemTableRow[]; clear: () => void }>();
   const itemsQuery = binding.usePurchaseItemsTable(purchase.id);
   const removeMutation = binding.useRemoveItem();
   const bulkRemoveMutation = binding.useBulkRemoveItems();
@@ -139,6 +141,12 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         header: 'Needed By',
         enableSorting: true,
         cell: ({ row }) => <DateCell value={row.original.neededBy} />,
+      },
+      {
+        accessorKey: 'defaultOrderDate',
+        header: 'Order Date',
+        enableSorting: false,
+        cell: ({ row }) => <DateCell value={row.original.defaultOrderDate} />,
       },
       {
         id: 'actions',
@@ -351,6 +359,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
             ? (otherGroupTip ??
               ineligibleTip(selection.rows, (item) => item.allocatedPrimaryQty === 0, 'have allocations'))
             : closedTip;
+          const orderDateTip = canEditItems ? otherGroupTip : closedTip;
           const releaseTip = canRelease
             ? (otherGroupTip ??
               ineligibleTip(selection.rows, isReleasable, 'are released already or not fully allocated'))
@@ -418,6 +427,17 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                 size="sm"
                 variant="outline"
                 permission={permissions.edit}
+                startAdornment={<CalendarDays className="size-4" />}
+                disabled={orderDateTip !== undefined}
+                disabledTip={orderDateTip}
+                onClick={() => orderDateDialog.open({ items: selection.rows, clear: selection.clear })}
+              >
+                Set Order Date
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={permissions.edit}
                 startAdornment={<Star className="size-4" />}
                 isLoading={preferredMutation.isPending}
                 disabled={preferredTip !== undefined}
@@ -459,6 +479,24 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
         description="Add an item to the purchase."
         content={(close) => (
           <AddPurchaseItemDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
+        )}
+      />
+      <Dialog
+        handle={orderDateDialog}
+        icon={CalendarDays}
+        title="Set Order Date"
+        description="The day the supplier was ordered, for the ticked items; prices are looked up on it. New allocations take it, and allocations not released yet that were on the old date move to it and are priced again."
+        render={(close, picked) => (
+          <SetOrderDateDialog
+            binding={binding}
+            purchase={purchase}
+            items={picked.items}
+            onSuccess={() => {
+              picked.clear();
+              close();
+            }}
+            onCancel={close}
+          />
         )}
       />
       <Dialog

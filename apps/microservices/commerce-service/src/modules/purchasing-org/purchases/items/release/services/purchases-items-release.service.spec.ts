@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { OrderingAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
-import type { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
+import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
 import type {
   PurchaseItemRow,
   PurchaseItemsDomainRepository,
@@ -94,6 +94,7 @@ const plan = (overrides: Partial<DraftOrderPlan> = {}): DraftOrderPlan => ({
   supplierId: 'sup-1',
   purchasingGroupId: 'pg-ph',
   currencyCode: 'INR',
+  fixedOrderDate: null,
   legalEntityId: 'le-a',
   leCurrencyCode: 'INR',
   draft: null,
@@ -139,6 +140,7 @@ function setup(options: SetupOptions = {}) {
   const itemsService = { release: jest.fn(), unrelease: jest.fn(), assertCallersGroup: jest.fn() };
   const allocationsService = {
     findForOrdering: jest.fn().mockResolvedValue(options.allocations ?? [allocation('alloc-1', 'pi-1')]),
+    orderDayOf: PurchaseItemAllocationsDomainService.prototype.orderDayOf,
   };
   const scheduleLinesService = { findForPurchase: jest.fn().mockResolvedValue(options.scheduleLines ?? []) };
   const supplierTermsService = {
@@ -187,6 +189,7 @@ function setup(options: SetupOptions = {}) {
     service,
     itemsService,
     orderingService,
+    supplierQuotationsService,
     purchasingRulesService,
     inventoryItemSitesRepository,
     purchasesRepository,
@@ -236,6 +239,44 @@ describe('PurchasesItemsReleaseService.release', () => {
     );
     expect(itemsService.release).not.toHaveBeenCalled();
     expect(orderingService.addAllocations).not.toHaveBeenCalled();
+  });
+
+  it("checks sourcing on each allocation's order date and counts quotations on each item's order day", async () => {
+    const { service, purchasingRulesService, supplierQuotationsService } = setup({
+      purchase: purchase({ quotationsRequired: true, minQuotations: 1 }),
+      items: [
+        item('pi-1', { defaultOrderDate: '2026-12-01', neededBy: '2027-01-10' }),
+        item('pi-2', { defaultOrderDate: null, neededBy: '2027-01-10' }),
+      ],
+      allocations: [
+        allocation('alloc-1', 'pi-1', { orderDate: '2026-11-28', neededBy: '2027-01-10' }),
+        allocation('alloc-2', 'pi-2', { orderDate: null, neededBy: '2027-01-10' }),
+      ],
+      quoting: new Map([
+        ['pi-1', 1],
+        ['pi-2', 1],
+      ]),
+    } as SetupOptions);
+
+    await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
+
+    expect(purchasingRulesService.findUnsourcedItemIds).toHaveBeenCalledWith('sup-1', 'site-1', [
+      { inventoryItemId: 'inv-pi-1', onDate: '2026-11-28' },
+      { inventoryItemId: 'inv-pi-2', onDate: '2027-01-10' },
+    ]);
+    expect(supplierQuotationsService.countQuotingSuppliersByItem.mock.calls).toEqual([
+      ['pur-1', ['pi-1'], '2026-12-01'],
+      ['pur-1', ['pi-2'], '2027-01-10'],
+    ]);
+    expect(purchasingRulesService.assertSourced).toHaveBeenCalledWith(
+      'sup-1',
+      'site-1',
+      [
+        { inventoryItemId: 'inv-pi-1', uomId: 'uom-1', onDate: '2026-11-28' },
+        { inventoryItemId: 'inv-pi-2', uomId: 'uom-1', onDate: '2027-01-10' },
+      ],
+      'itemIds',
+    );
   });
 
   it('lets a direct purchase allocation stay unpriced', async () => {

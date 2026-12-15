@@ -14,6 +14,7 @@ import type { SuppliersDomainService } from '@domain/suppliers/services/supplier
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import type { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchasesAllocationsService } from './purchases-allocations.service';
 
@@ -45,6 +46,9 @@ function setup(
       schemeFreeQty: number | null;
     } | null;
     allocatedToPreferred?: boolean;
+    defaultOrderDate?: string | null;
+    allocationOrderDate?: string | null;
+    isManualPrice?: boolean;
   } = {},
 ) {
   const allocationsRepository = {
@@ -66,6 +70,8 @@ function setup(
       hasScheme: false,
       freePrimaryQty: 0,
       supplierQuotationItemId: null,
+      isManualPrice: options.isManualPrice ?? false,
+      orderDate: options.allocationOrderDate ?? null,
     }),
     create: jest.fn().mockResolvedValue({ id: 'alloc-1' }),
     createMany: jest.fn().mockResolvedValue([]),
@@ -74,6 +80,7 @@ function setup(
       .mockResolvedValue(options.allocatedToPreferred ? [{ purchaseItemId: 'pi-1', supplierId: 'sup-pref' }] : []),
     update: jest.fn(),
     delete: jest.fn(),
+    findByItemIds: jest.fn().mockResolvedValue([]),
   };
   const assertSourced = jest.fn();
   const item = {
@@ -86,6 +93,7 @@ function setup(
     primaryQty: 95,
     allocatedPrimaryQty: '0',
     neededBy: '2027-02-01',
+    defaultOrderDate: options.defaultOrderDate ?? null,
     releasedAt: options.releasedAt ?? null,
     isCallersGroup: !options.otherDesk,
   };
@@ -164,11 +172,19 @@ function setup(
       findBlockedItemIds: jest.fn().mockResolvedValue(options.itemBlocked ? ['item-1'] : []),
     }) as InventoryItemSitesDomainRepository,
     { assertCallersGroup: PurchaseItemsDomainService.prototype.assertCallersGroup } as PurchaseItemsDomainService,
-    { findPreferredAtSite } as unknown as SupplierItemsDomainService,
+    {
+      findPreferredAtSite,
+      findByItemAndUnit: jest.fn().mockResolvedValue({ id: 'si-1' }),
+    } as unknown as SupplierItemsDomainService,
     { resolvePriceForOrderLine } as unknown as SupplierItemPricesDomainService,
+    {
+      todayAt: () => '2026-12-15',
+      assertOrderDateNotAhead: PurchaseOrderingService.prototype.assertOrderDateNotAhead,
+    } as unknown as PurchaseOrderingService,
   );
   return {
     service,
+    item,
     allocationsRepository,
     findPurchasingSnapshot,
     assertSourced,
@@ -248,7 +264,7 @@ describe('PurchasesAllocationsService', () => {
   });
 
   it('lets a direct purchase supplier be allocated without a price', async () => {
-    const { service, allocationsRepository } = setup({ purchaseType: 'DIRECT_PURCHASE' });
+    const { service, allocationsRepository } = setup({ purchaseType: 'DIRECT_PURCHASE', price: null });
     await service.create({ ...dto, unitPrice: undefined }, sites);
     expect(allocationsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null }));
   });
@@ -272,6 +288,53 @@ describe('PurchasesAllocationsService', () => {
       response: expect.objectContaining({ label: 'Allocations Locked' }),
     });
     expect(allocationsRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it("prices an allocation without an entered price from the supplier's list on its order date", async () => {
+    const { service, allocationsRepository, assertSourced, resolvePriceForOrderLine } = setup();
+    await service.create({ ...dto, unitPrice: undefined, orderDate: '2026-12-01' }, sites);
+    expect(assertSourced).toHaveBeenCalledWith(
+      'sup-1',
+      'site-3',
+      [{ inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-01' }],
+      'supplierId',
+    );
+    expect(resolvePriceForOrderLine).toHaveBeenCalledWith(
+      'si-1',
+      { siteId: 'site-3', purchasingOrgId: 'po-org-1' },
+      '2026-12-01',
+    );
+    expect(allocationsRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ orderDate: '2026-12-01', unitPrice: 250n, isManualPrice: false }),
+    );
+  });
+
+  it("takes the item's default order date when none is sent, keeping an entered price", async () => {
+    const { service, allocationsRepository, assertSourced, resolvePriceForOrderLine } = setup({
+      defaultOrderDate: '2026-12-03',
+    });
+    await service.create(dto, sites);
+    expect(assertSourced).toHaveBeenCalledWith(
+      'sup-1',
+      'site-3',
+      [{ inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-03' }],
+      'supplierId',
+    );
+    expect(resolvePriceForOrderLine).not.toHaveBeenCalled();
+    expect(allocationsRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ orderDate: '2026-12-03', unitPrice: 100n, isManualPrice: true }),
+    );
+  });
+
+  it('refuses an order date after today at the site', async () => {
+    const { service, allocationsRepository } = setup();
+    await expect(service.create({ ...dto, orderDate: '2026-12-16' }, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Future Order Date',
+        errors: [{ field: 'orderDate', message: "Order date can't be in the future" }],
+      }),
+    });
+    expect(allocationsRepository.create).not.toHaveBeenCalled();
   });
 
   it('removes an allocation of an unreleased item', async () => {
@@ -302,6 +365,38 @@ describe('PurchasesAllocationsService.update', () => {
       service.update({ id: 'pur-1', allocationId: 'alloc-1', uomId: 'uom-box', primaryQty: 10 }, sites),
     ).rejects.toThrow('Not a supplier item');
     expect(allocationsRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('re-prices a list-priced allocation on its new order date, checking the rule on that day', async () => {
+    const { service, assertSourced, allocationsRepository, resolvePriceForOrderLine } = setup({
+      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null },
+    });
+    await service.update({ id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-02' }, sites);
+    expect(assertSourced).toHaveBeenCalledWith(
+      'sup-1',
+      'site-3',
+      [{ inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-02' }],
+      'orderDate',
+    );
+    expect(resolvePriceForOrderLine).toHaveBeenCalledWith(
+      'si-1',
+      { siteId: 'site-3', purchasingOrgId: 'po-org-1' },
+      '2026-12-02',
+    );
+    expect(allocationsRepository.update).toHaveBeenCalledWith(
+      'alloc-1',
+      expect.objectContaining({ orderDate: '2026-12-02', unitPrice: 300n }),
+    );
+  });
+
+  it('keeps a hand-entered price when the order date changes', async () => {
+    const { service, allocationsRepository, resolvePriceForOrderLine } = setup({ isManualPrice: true });
+    await service.update({ id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-02' }, sites);
+    expect(resolvePriceForOrderLine).not.toHaveBeenCalled();
+    expect(allocationsRepository.update).toHaveBeenCalledWith(
+      'alloc-1',
+      expect.objectContaining({ orderDate: '2026-12-02', unitPrice: 100n }),
+    );
   });
 
   it('leaves the rule alone while the unit stays', async () => {
@@ -362,5 +457,82 @@ describe('PurchasesAllocationsService.createFromPreferred', () => {
     await expect(setup({ itemBlocked: true }).service.createFromPreferred(fromPreferred, sites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Nothing to Allocate' }),
     });
+  });
+});
+
+describe('PurchasesAllocationsService.followDefaultOrderDate', () => {
+  const stored = (overrides: Record<string, unknown>) => ({
+    purchaseItemId: 'pi-1',
+    supplierId: 'sup-1',
+    uomId: 'uom-strip',
+    uomQty: 10,
+    primaryUomQty: 100,
+    currencyCode: 'INR',
+    unitPrice: 100n,
+    supplierQuotationItemId: null,
+    isManualPrice: false,
+    orderDate: '2026-12-01',
+    ...overrides,
+  });
+
+  it('moves only the unreleased allocations that kept the old default, re-pricing the list-priced ones', async () => {
+    const { service, item, allocationsRepository, resolvePriceForOrderLine } = setup({
+      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null },
+    });
+    allocationsRepository.findByItemIds.mockResolvedValue([
+      stored({ id: 'a-listed' }),
+      stored({ id: 'a-manual', isManualPrice: true }),
+      stored({ id: 'a-quoted', supplierQuotationItemId: 'sqi-1' }),
+      stored({ id: 'a-own-date', orderDate: '2026-11-20' }),
+    ]);
+    const moved = await service.followDefaultOrderDate(
+      purchase as never,
+      [{ item: { ...item, defaultOrderDate: '2026-12-01' } as never, defaultOrderDate: '2026-12-05' }],
+      sites,
+    );
+    expect(moved).toBe(3);
+    expect(resolvePriceForOrderLine).toHaveBeenCalledTimes(1);
+    expect(resolvePriceForOrderLine).toHaveBeenCalledWith(
+      'si-1',
+      { siteId: 'site-3', purchasingOrgId: 'po-org-1' },
+      '2026-12-05',
+    );
+    expect(allocationsRepository.update).toHaveBeenCalledWith(
+      'a-listed',
+      expect.objectContaining({ orderDate: '2026-12-05', unitPrice: 300n }),
+    );
+    expect(allocationsRepository.update).toHaveBeenCalledWith('a-manual', { orderDate: '2026-12-05' });
+    expect(allocationsRepository.update).toHaveBeenCalledWith('a-quoted', { orderDate: '2026-12-05' });
+    expect(allocationsRepository.update).not.toHaveBeenCalledWith('a-own-date', expect.anything());
+  });
+
+  it("re-prices on the item's needed-by date when the default is cleared, and skips released items", async () => {
+    const { service, item, allocationsRepository, resolvePriceForOrderLine } = setup();
+    allocationsRepository.findByItemIds.mockResolvedValue([stored({ id: 'a-listed' })]);
+    await service.followDefaultOrderDate(
+      purchase as never,
+      [{ item: { ...item, defaultOrderDate: '2026-12-01' } as never, defaultOrderDate: null }],
+      sites,
+    );
+    expect(resolvePriceForOrderLine).toHaveBeenCalledWith('si-1', expect.anything(), '2027-02-01');
+    expect(allocationsRepository.update).toHaveBeenCalledWith(
+      'a-listed',
+      expect.objectContaining({ orderDate: null, unitPrice: 250n }),
+    );
+
+    const released = setup();
+    released.allocationsRepository.findByItemIds.mockResolvedValue([stored({ id: 'a-listed' })]);
+    const moved = await released.service.followDefaultOrderDate(
+      purchase as never,
+      [
+        {
+          item: { ...released.item, defaultOrderDate: '2026-12-01', releasedAt: new Date() } as never,
+          defaultOrderDate: '2026-12-05',
+        },
+      ],
+      sites,
+    );
+    expect(moved).toBe(0);
+    expect(released.allocationsRepository.update).not.toHaveBeenCalled();
   });
 });

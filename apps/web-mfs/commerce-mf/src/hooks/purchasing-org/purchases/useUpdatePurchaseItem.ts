@@ -5,7 +5,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { UpdatePurchaseItemPayload } from '@/schemas/purchases';
 import { updatePurchaseItem } from '@/services/purchasing-org/purchases.service';
 
-// Updates an item of a purchase's items and refreshes the purchase's header, items
+// Updates an item of a purchase's items and refreshes the purchase's header, items and allocations
 export function useUpdatePurchaseItem(
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, UpdatePurchaseItemPayload>, 'mutationFn'>,
 ) {
@@ -14,7 +14,7 @@ export function useUpdatePurchaseItem(
     ...options,
     mutationFn: updatePurchaseItem,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.purchaseItems]);
+      invalidateWrites(queryClient, [Tables.purchaseItems, Tables.purchaseItemAllocations]);
       options?.onSuccess?.(...args);
     },
   });

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsDateString, IsOptional, IsUUID, Matches, ValidateIf } from 'class-validator';
 import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 export const SupplierSelectModeValues = {
@@ -97,7 +97,7 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @ApiProperty({
     description:
-      "The inventory item priced: itemPrice is each supplier's price today for it in pricedUomId at the site (the site's own, else the legal entity's), null when it has none in that unit",
+      "The inventory item priced: itemPrice is each supplier's price on onDate (else today) for it in pricedUomId at the site (the site's own, else the legal entity's), null when it has none in that unit",
   })
   @IsUUID('7')
   pricedItemId: string;
@@ -105,6 +105,16 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   @ApiProperty({ description: 'The unit pricedItemId is priced in' })
   @IsUUID('7')
   pricedUomId: string;
+
+  @ApiPropertyOptional({
+    description:
+      "The day itemPrice is read on (YYYY-MM-DD), not after today at the site, e.g. an allocation's order date; today when left out",
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'onDate must be YYYY-MM-DD' })
+  onDate?: string;
 }
 
 export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {

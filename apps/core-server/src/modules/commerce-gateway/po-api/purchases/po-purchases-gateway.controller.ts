@@ -4,6 +4,7 @@ import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -81,6 +82,7 @@ import { OrgId } from '@/security/decorators';
 import {
   ApiBulkCreateItems,
   ApiBulkDeleteItems,
+  ApiBulkSetItemsDefaultOrderDate,
   ApiCancel,
   ApiChangeMinQuotations,
   ApiChangeNotes,
@@ -255,6 +257,20 @@ export class PoPurchasesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/purchases/${id}/allocations/${allocationId}`);
     return this.service.updateAllocation(id, allocationId, dto);
+  }
+
+  // Sets or clears the default order date of many of a purchase's items at once
+  @Patch(':id/items/default-order-date')
+  @RequirePermission(PO_PURCHASES.edit)
+  @ApiBulkSetItemsDefaultOrderDate()
+  bulkSetItemsDefaultOrderDate(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BulkSetPurchaseItemsDefaultOrderDateDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `PATCH /commerce-api/po/purchases/${id}/items/default-order-date — ${dto.purchaseItemIds.length} selected`,
+    );
+    return this.service.bulkSetItemsDefaultOrderDate(id, dto);
   }
 
   // Changes an open purchase's notes
