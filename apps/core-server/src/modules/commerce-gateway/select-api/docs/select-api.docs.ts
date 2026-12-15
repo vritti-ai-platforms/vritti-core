@@ -432,7 +432,7 @@ export function ApiSuppliersSelect() {
     ApiQuery({
       name: 'pricedItemId',
       description:
-        "Adds as itemPrice each supplier's price today for this inventory item in pricedUomId at enrolledAtSiteId (both required with it), the site's own else the legal entity's — null when it has none in that unit",
+        "Adds as itemPrice each supplier's price on onDate (else today) for this inventory item in pricedUomId at enrolledAtSiteId (both required with it), the site's own else the legal entity's — null when it has none in that unit",
       required: false,
     }),
     ApiQuery({
@@ -440,7 +440,16 @@ export function ApiSuppliersSelect() {
       description: 'The unit pricedItemId is priced in; priced mode only, and required there',
       required: false,
     }),
-    ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
+    ApiQuery({
+      name: 'onDate',
+      description:
+        "Priced mode only: the day itemPrice is read on (YYYY-MM-DD), not after today at enrolledAtSiteId, e.g. an allocation's order date; today when left out",
+      required: false,
+    }),
+    ApiResponse({
+      status: 400,
+      description: "The site is not one of the legal entity's, or onDate is after today there.",
+    }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
     ApiResponse({ status: 200, description: 'Supplier select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),

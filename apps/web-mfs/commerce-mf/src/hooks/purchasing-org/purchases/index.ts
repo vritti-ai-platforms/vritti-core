@@ -57,6 +57,7 @@ export { useRemovePurchaseItem } from './useRemovePurchaseItem';
 export { useRequestPurchaseQuotation } from './useRequestPurchaseQuotation';
 export { useSetItemSitePurchasingGroup } from './useSetItemSitePurchasingGroup';
 export { useSetItemSiteSourcingRulesRequired } from './useSetItemSiteSourcingRulesRequired';
+export { useSetPurchaseItemsDefaultOrderDate } from './useSetPurchaseItemsDefaultOrderDate';
 export { useUnreleasePurchaseItems } from './useUnreleasePurchaseItems';
 export { useUpdatePurchaseAllocation } from './useUpdatePurchaseAllocation';
 export { useUpdatePurchaseItem } from './useUpdatePurchaseItem';

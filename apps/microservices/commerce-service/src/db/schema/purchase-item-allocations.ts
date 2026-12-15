@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   decimal,
   index,
   timestamp,
@@ -40,10 +41,12 @@ export const purchaseItemAllocations = commerceSchema.table(
     primaryUomQty: decimal('primary_uom_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }),
+    isManualPrice: boolean('is_manual_price').notNull().default(false),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
     hasScheme: boolean('has_scheme').notNull().default(false),
     freePrimaryQty: decimal('free_primary_qty', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
+    orderDate: date('order_date', { mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

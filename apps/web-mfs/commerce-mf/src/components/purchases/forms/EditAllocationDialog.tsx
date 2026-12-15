@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
+import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -25,11 +26,12 @@ import type { PurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
 import { allocationCaps, allocationLimit, schemeInUnit } from './allocationCaps';
+import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface EditAllocationDialogProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'inventoryItemId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
+  item: Pick<PurchaseItem, 'inventoryItemId' | 'siteId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
     sourcingRulesRequired: boolean;
   };
   allocation: PurchaseAllocation;
@@ -74,8 +76,10 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
       hasScheme: allocation.hasScheme,
       schemeBuyQty: allocation.schemeBuyQty ?? undefined,
       schemeFreeQty: allocation.schemeFreeQty ?? undefined,
+      orderDate: allocation.orderDate,
     },
   });
+  const latestOrderDate = useLatestOrderDate(item.siteId);
   const updateMutation = binding.useUpdateAllocation({ onSuccess });
   const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty] = useWatch({
     control: form.control,
@@ -113,6 +117,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
         const schemeFreeQty = data.hasScheme ? (data.schemeFreeQty ?? null) : null;
         const isSchemeChanged =
           schemeBuyQty !== (allocation.schemeBuyQty ?? null) || schemeFreeQty !== (allocation.schemeFreeQty ?? null);
+        const orderDate = data.orderDate || null;
         return {
           id: purchase.id,
           allocationId: allocation.id,
@@ -120,6 +125,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           ...(data.uomId !== allocation.uomId ? { uomId: data.uomId } : {}),
           ...(isPriceChanged(unitPrice, allocation) ? { unitPrice } : {}),
           ...(isSchemeChanged ? { schemeBuyQty, schemeFreeQty } : {}),
+          ...(orderDate !== allocation.orderDate ? { orderDate } : {}),
         };
       }}
     >
@@ -189,6 +195,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
             purchase.quotationsRequired ? 'Set by the quotation' : caps.anchor ? `Per ${caps.anchor.symbol}` : undefined
           }
         />
+        <DatePicker name="orderDate" label="Order Date" maxDate={latestOrderDate} clearable />
       </FormSection>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

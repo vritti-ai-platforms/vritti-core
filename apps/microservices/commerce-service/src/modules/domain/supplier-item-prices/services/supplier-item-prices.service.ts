@@ -381,17 +381,18 @@ export class SupplierItemPricesDomainService {
     return { result: result.map((row) => ItemSupplierPriceComparisonDto.from(row)), count };
   }
 
-  // Returns the price a site pays today for each supplier's item of an inventory item in one unit — the site's own in
-  // force, else the one for all sites, the later start winning between equals — keyed by supplier in one read; one with
-  // none is left out
+  // Returns the price a site pays on the day (today when none is given) for each supplier's item of an inventory item in
+  // one unit — the site's own in force, else the one for all sites, the later start winning between equals — keyed by
+  // supplier in one read; one with none is left out
   async findPricesInForceBySupplier(
     inventoryItemId: string,
     uomId: string,
     at: PriceAtSite,
     supplierIds: string[],
+    onDate?: string,
   ): Promise<Map<string, SupplierItemPriceInForceDto>> {
     if (supplierIds.length === 0) return new Map();
-    const rows = await this.repository.findPricesInForceAtSite(inventoryItemId, uomId, supplierIds, at);
+    const rows = await this.repository.findPricesInForceAtSite(inventoryItemId, uomId, supplierIds, at, onDate);
     const bySupplier = new Map<string, PriceInForceRow>();
     for (const row of rows) {
       const kept = bySupplier.get(row.supplierId);

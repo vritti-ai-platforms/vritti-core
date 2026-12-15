@@ -176,6 +176,15 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       );
   }
 
+  // Loads every allocation of the given purchase items
+  findByItemIds(purchaseItemIds: string[]): Promise<PurchaseItemAllocation[]> {
+    if (purchaseItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select()
+      .from(purchaseItemAllocations)
+      .where(inArray(purchaseItemAllocations.purchaseItemId, purchaseItemIds));
+  }
+
   // Loads the allocation of a purchase item to a supplier
   findForItemAndSupplier(purchaseItemId: string, supplierId: string): Promise<PurchaseItemAllocation | undefined> {
     return this.findOne({ purchaseItemId, supplierId });

@@ -25,7 +25,7 @@ import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import { parties } from './parties';
 import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
-import { purchaseItems } from './purchase-items';
+import { purchaseItemOrderDay, purchaseItems } from './purchase-items';
 import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
 import {
   CLOSED_PURCHASE_ORDER_STATUSES,
@@ -375,8 +375,8 @@ export const purchaseItemProgress = {
   received: () => overScheduleLines((progress) => sql`${progress.received}`),
   invoiced: () => overScheduleLines((progress) => sql`${progress.invoiced}`),
   // The suppliers whose quotation for the item's purchase quotes it, is posted to the item's site or its purchasing
-  // organization and is valid on the day
-  quotingSuppliers: (onDate: string) =>
+  // organization and is valid on the item's order day (its default order date, else its needed-by date, else today)
+  quotingSuppliers: (today: string) =>
     sql<number>`(${new QueryBuilder()
       .select({ total: sql`count(distinct ${supplierQuotations.supplierId})::int` })
       .from(supplierQuotationItems)
@@ -385,8 +385,8 @@ export const purchaseItemProgress = {
         and(
           eq(supplierQuotationItems.purchaseItemId, purchaseItems.id),
           eq(supplierQuotations.purchaseId, purchaseItems.purchaseId),
-          lte(supplierQuotations.validFrom, onDate),
-          or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
+          lte(supplierQuotations.validFrom, purchaseItemOrderDay(today)),
+          or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, purchaseItemOrderDay(today))),
           isNotNull(supplierQuotations.postedAt),
         ),
       )})`.mapWith(Number),
@@ -526,7 +526,7 @@ export type PurchaseItemBucket = (typeof PurchaseItemBucketValues)[keyof typeof 
 // sent, ordered but not on its way, on its way, received but not invoiced, or fully invoiced
 export const purchaseItemBucketCondition = (
   bucket: PurchaseItemBucket,
-  quoting: { required: boolean; minimum: number; onDate: string },
+  quoting: { required: boolean; minimum: number; today: string },
 ): SQL => {
   const progress = purchaseItemProgress;
   const notAllocated = sql`${purchaseItems.primaryQty} > ${progress.allocated()}`;
@@ -535,7 +535,7 @@ export const purchaseItemBucketCondition = (
       return notAllocated;
     case PurchaseItemBucketValues.NEEDS_QUOTATIONS:
       return quoting.required
-        ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.onDate)} < ${quoting.minimum}`
+        ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.today)} < ${quoting.minimum}`
         : sql`false`;
     case PurchaseItemBucketValues.ALLOCATED:
       return sql`${purchaseItems.releasedAt} is null and ${progress.allocated()} > 0`;

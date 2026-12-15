@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
 
 export class CreatePurchaseAllocationDto {
   @ApiProperty({ description: 'Item the allocation sources' })
@@ -25,7 +25,8 @@ export class CreatePurchaseAllocationDto {
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
-    description: 'Price per unit; may be left out for the direct purchase types, where the supplier invoice sets it',
+    description:
+      "Price per unit; left out, the supplier's list price on the allocation's order day is taken (unpriced when it has none, which only the direct purchase types allow)",
   })
   @IsOptional()
   @IsCurrency()
@@ -42,4 +43,14 @@ export class CreatePurchaseAllocationDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Day the supplier was ordered (YYYY-MM-DD), not after today at the site; else the item's default order date. Prices and sourcing rules are read on it (else the item's needed-by date, else today) and on release it orders on a draft PO of its own dated that day",
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'orderDate must be YYYY-MM-DD' })
+  orderDate?: string;
 }

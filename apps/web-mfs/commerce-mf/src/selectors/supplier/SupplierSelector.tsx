@@ -69,6 +69,7 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
         pricedItemId: string;
         pricedUomId?: string;
         pricedUomSymbol?: string;
+        pricedOnDate?: string;
       });
 
 // The params every mode sends
@@ -146,6 +147,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
+      pricedOnDate,
       fieldKeys,
       ...rest
     } = props;
@@ -168,6 +170,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
           ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
           ...leParams({ activeOnly, forPurchaseId, siteId }),
           ...pricedSupplierParams(pricedItemId, pricedUomId),
+          ...(pricedOnDate ? { onDate: pricedOnDate } : {}),
         }}
       />
     );

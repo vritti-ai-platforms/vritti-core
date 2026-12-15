@@ -57,6 +57,7 @@ import type {
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
+  SetPurchaseItemsDefaultOrderDatePayload,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
 } from '@/schemas/purchases';
@@ -159,6 +160,7 @@ export type UseBulkAddPurchaseItems = Mutation<CreateResponse<CreatedPurchaseIte
 export type UseUpdatePurchaseItem = Mutation<SuccessResponse, UpdatePurchaseItemPayload>;
 export type UseRemovePurchaseItem = Mutation<SuccessResponse, PurchaseItemRef>;
 export type UseBulkRemovePurchaseItems = Mutation<SuccessResponse, BulkRemovePurchaseItemsPayload>;
+export type UseSetPurchaseItemsDefaultOrderDate = Mutation<SuccessResponse, SetPurchaseItemsDefaultOrderDatePayload>;
 
 export type UseRequestPurchaseQuotation = Mutation<
   CreateResponse<RequestedPurchaseQuotation>,

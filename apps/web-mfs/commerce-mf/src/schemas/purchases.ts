@@ -260,6 +260,7 @@ export interface PurchaseItem {
   source: PurchaseItemSource;
   sourceId: string | null;
   neededBy: string | null;
+  defaultOrderDate: string | null;
   notes: string | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -273,6 +274,7 @@ export interface PurchaseAllocation {
   inventoryItemName: string;
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
+  orderDate: string | null;
   // The units its supplier sells the item in, as set up on its supplier items
   soldUomIds: string[];
   uomId: string;
@@ -344,6 +346,7 @@ export interface PurchaseItemTableRow {
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
   neededBy: string | null;
+  defaultOrderDate: string | null;
   notes: string | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -398,6 +401,7 @@ export interface PurchaseItemListRow {
   uomSymbol: string;
   supplierId: string | null;
   supplierName: string | null;
+  orderDate: string | null;
   purchaseType: PurchaseType | null;
   currencyCode: CurrencyCode | null;
   state: PurchaseAllocationState;
@@ -780,6 +784,7 @@ export interface AddPurchaseItemPayload {
   purchasingGroupId?: string;
   primaryQty: number;
   neededBy?: string;
+  defaultOrderDate?: string;
   notes?: string;
 }
 
@@ -787,7 +792,14 @@ export interface UpdatePurchaseItemPayload extends PurchaseItemRef {
   purchasingGroupId?: string;
   primaryQty?: number;
   neededBy?: string | null;
+  defaultOrderDate?: string | null;
   notes?: string | null;
+}
+
+export interface SetPurchaseItemsDefaultOrderDatePayload {
+  id: string;
+  purchaseItemIds: string[];
+  defaultOrderDate: string | null;
 }
 
 export interface RequestPurchaseQuotationPayload {
@@ -814,6 +826,7 @@ export interface AddPurchaseAllocationPayload {
   unitPrice?: CurrencyValue;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
+  orderDate?: string;
 }
 
 export interface AddPurchaseAllocationsFromPreferredPayload {
@@ -834,6 +847,7 @@ export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
   unitPrice?: CurrencyValue | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
+  orderDate?: string | null;
 }
 
 // A rate from a supplier's currency into a legal entity's currency (the LE of the site the draft PO is for)
@@ -958,9 +972,12 @@ export const purchaseReasonSchema = z.object({
 
 export type PurchaseReasonFormData = z.infer<typeof purchaseReasonSchema>;
 
+const orderDateField = z.string().nullish();
+
 const purchaseItemShape = {
   primaryQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
   neededBy: z.string().nullish(),
+  defaultOrderDate: orderDateField,
   notes: z.string(),
 };
 
@@ -985,6 +1002,10 @@ export type AddPurchaseItemFormData = z.infer<ReturnType<typeof buildAddPurchase
 export const updatePurchaseItemSchema = z.object(purchaseItemShape);
 
 export type UpdatePurchaseItemFormData = z.infer<typeof updatePurchaseItemSchema>;
+
+export const setPurchaseItemsOrderDateSchema = z.object({ defaultOrderDate: orderDateField });
+
+export type SetPurchaseItemsOrderDateFormData = z.infer<typeof setPurchaseItemsOrderDateSchema>;
 
 export const requestPurchaseQuotationSchema = z.object({
   supplierId: z.uuid('Supplier is required'),
@@ -1056,6 +1077,7 @@ const purchaseAllocationShape = {
   uomId: z.uuid('Unit is required'),
   primaryQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
   unitPrice: zodCurrencyField({ optional: true }),
+  orderDate: orderDateField,
   ...poSchemeShape,
 };
 

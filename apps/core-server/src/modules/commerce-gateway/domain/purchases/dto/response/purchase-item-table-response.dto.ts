@@ -166,6 +166,13 @@ export class PurchaseItemTableRowResponseDto {
   @ApiPropertyOptional({ description: 'Date the item is needed by (YYYY-MM-DD)', type: String, nullable: true })
   neededBy: string | null;
 
+  @ApiPropertyOptional({
+    description: "Day the supplier is ordered (YYYY-MM-DD); the item's new allocations take it",
+    type: String,
+    nullable: true,
+  })
+  defaultOrderDate: string | null;
+
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
 

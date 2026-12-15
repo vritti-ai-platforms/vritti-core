@@ -74,7 +74,7 @@ export class PurchaseItemsDomainService {
   constructor(private readonly repository: PurchaseItemsDomainRepository) {}
 
   // Adds an item the purchase does not have yet for the site to its items, for the purchasing group the caller resolved,
-  // needed by the purchase's date unless it names its own
+  // needed by the purchase's date unless it names its own, with the default order date its allocations take
   async add(purchase: ItemsPurchase, fields: PurchaseItemFieldsDto, purchasingGroupId: string): Promise<PurchaseItem> {
     this.isPurchaseOpen(purchase);
     const existing = await this.repository.findForInventoryItem(purchase.id, fields.siteId, fields.inventoryItemId);
@@ -92,6 +92,7 @@ export class PurchaseItemsDomainService {
       inventoryItemId: fields.inventoryItemId,
       primaryQty: fields.primaryQty,
       neededBy: fields.neededBy ?? null,
+      defaultOrderDate: fields.defaultOrderDate ?? null,
       notes: fields.notes ?? null,
     });
     this.logger.log(
@@ -134,7 +135,8 @@ export class PurchaseItemsDomainService {
   }
 
   // Changes a purchase item's quantity, never below what is already allocated nor once it is released, its purchasing
-  // group until it is released, its needed-by date or note; null clears the date or note; the quantity's field message
+  // group until it is released, its needed-by date, default order date or note; null clears a date or the note; in the
+  // caller's transaction when it moves allocations to a new default order date; the quantity's field message
   // names the allocated amount as {{qty:<primary>}} for the quantity field to show in the unit being entered
   async update(purchase: ItemsPurchase, item: PurchaseItemRow, dto: UpdatePurchaseItemDto): Promise<void> {
     this.isPurchaseOpen(purchase);
@@ -165,9 +167,24 @@ export class PurchaseItemsDomainService {
       primaryQty: dto.primaryQty,
       purchasingGroupId: dto.purchasingGroupId,
       neededBy: dto.neededBy,
+      defaultOrderDate: dto.defaultOrderDate,
       notes: dto.notes,
     });
     this.logger.log(`Updated item ${item.id} on purchase ${purchase.purchaseNumber}`);
+  }
+
+  // Sets or clears the default order date of the given items of an open purchase in one statement, in the caller's
+  // transaction
+  async setDefaultOrderDate(
+    purchase: ItemsPurchase,
+    itemIds: string[],
+    defaultOrderDate: string | null,
+  ): Promise<void> {
+    this.isPurchaseOpen(purchase);
+    await this.repository.setDefaultOrderDate(purchase.id, itemIds, defaultOrderDate);
+    this.logger.log(
+      `Set the default order date of ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`,
+    );
   }
 
   // Rejects acting on purchase items of a purchasing group the caller does not buy for; they can still see them

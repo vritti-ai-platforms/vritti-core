@@ -53,6 +53,7 @@ import type {
   UseRemovePurchaseItem,
   UseRequestPurchaseQuotation,
   UseSetItemSitePurchasingGroup,
+  UseSetPurchaseItemsDefaultOrderDate,
   UseUnreleasePurchaseItems,
   UseUpdatePurchaseAllocation,
   UseUpdatePurchaseItem,
@@ -157,6 +158,7 @@ export interface PurchasesBinding {
   useUpdateItem: UseUpdatePurchaseItem;
   useRemoveItem: UseRemovePurchaseItem;
   useBulkRemoveItems: UseBulkRemovePurchaseItems;
+  useSetItemsDefaultOrderDate: UseSetPurchaseItemsDefaultOrderDate;
 
   useRequestQuotation: UseRequestPurchaseQuotation;
 

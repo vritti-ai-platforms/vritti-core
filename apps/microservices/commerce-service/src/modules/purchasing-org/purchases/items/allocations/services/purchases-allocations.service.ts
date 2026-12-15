@@ -7,7 +7,10 @@ import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-a
 import {
   type AllocationContext,
   type AllocationNeed,
+  type AllocationPricing,
   type AllocationQuantity,
+  type ListPrice,
+  type OrderDateMove,
   type PreferredAllocation,
   PurchaseItemAllocationsDomainService,
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
@@ -32,8 +35,8 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { formatISO } from 'date-fns';
-import { allowsUnpriced, type Supplier } from '@/db/schema';
+import { allowsUnpriced, type PurchaseItem, type Supplier } from '@/db/schema';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
 
@@ -43,6 +46,13 @@ interface QuotedAllocationLine {
   supplier: Supplier;
   quantity: AllocationQuantity;
 }
+
+export interface DefaultOrderDateChange {
+  item: PurchaseItem;
+  defaultOrderDate: string | null;
+}
+
+type DatedItem = Pick<PurchaseItem, 'siteId' | 'neededBy' | 'defaultOrderDate'>;
 
 @Injectable()
 export class PurchasesAllocationsService {
@@ -63,29 +73,47 @@ export class PurchasesAllocationsService {
     private readonly itemsService: PurchaseItemsDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
+    private readonly orderingService: PurchaseOrderingService,
   ) {}
 
   // Allocates part of an unreleased purchase item to a supplier orderable and supplying it at the item's site, no more
-  // than the item still needs save rounding up to a whole unit; not on a purchase that requires quotations, nor for an
-  // item its site has blocked buying
+  // than the item still needs save rounding up to a whole unit, on the order date sent (not after today at the site)
+  // or else the item's default order date; without an entered price it takes the supplier's list price on the
+  // allocation's order day. Not on a purchase that requires quotations, nor for an item its site has blocked buying
   async create(dto: CreatePurchaseAllocationDto, sites: NatsSiteContext[]): Promise<CreateResponseDto<{ id: string }>> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, dto.purchaseItemId);
     this.itemsService.assertCallersGroup([item]);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'purchaseItemId', item.siteId);
+    this.orderingService.assertOrderDateNotAhead(
+      dto.orderDate,
+      this.siteTimezoneOf(sites, item.siteId, 'purchaseItemId'),
+      'orderDate',
+    );
+    const orderDate = dto.orderDate ?? item.defaultOrderDate;
+    const orderDay = this.orderDayAt({ ...item, defaultOrderDate: orderDate }, sites, 'purchaseItemId');
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
     await this.purchasingRulesService.assertSourced(
       supplier.id,
       item.siteId,
-      [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId, onDate: item.neededBy }],
+      [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId, onDate: orderDay }],
       'supplierId',
     );
     const need = await this.needOf(item, dto.uomId);
     const quantity = this.quantityIn(need, dto.primaryQty);
-    const { context, currencyCode } = await this.contextOf(purchase, item, supplier, sites);
+    const [{ context, currencyCode }, listPrice] = await Promise.all([
+      this.contextOf(purchase, item, supplier, sites),
+      dto.unitPrice === undefined
+        ? this.listPriceOn(purchase, item, supplier.id, dto.uomId, orderDay)
+        : Promise.resolve(null),
+    ]);
 
-    const allocation = await this.allocationsService.create(context, dto, quantity, need, currencyCode);
+    const allocation = await this.allocationsService.create(context, dto, quantity, need, {
+      defaultCurrencyCode: currencyCode,
+      orderDate,
+      listPrice,
+    });
     this.logger.log(
       `purchases.allocations.create — ${purchase.purchaseNumber}, item: ${item.id}, supplier: ${supplier.id}`,
     );
@@ -96,8 +124,10 @@ export class PurchasesAllocationsService {
     };
   }
 
-  // Allocates purchase items from posted quotation lines valid today, the named lines or every line of the named
-  // quotation, each line counting only where it is posted for its purchase item's site: each line's purchase item gets
+  // Allocates purchase items from posted quotation lines valid on each item's order day (its default order date, else its
+  // needed-by date, else today at its site), the named lines or every line of the named quotation, each line counting
+  // only where it is posted for its purchase item's site, the allocations taking the item's default order date: each
+  // line's purchase item gets
   // the line's unit, price and scheme for what is still to allocate of it, rounded up to whole units of the line, lines
   // for the same item sharing what it still needs; items already fully allocated or released, and those their site has
   // blocked buying, are skipped
@@ -109,14 +139,16 @@ export class PurchasesAllocationsService {
     const lineIds = dto.supplierQuotationId
       ? await this.supplierQuotationsService.findLineIdsForPurchase(purchase.id, dto.supplierQuotationId)
       : (dto.supplierQuotationItemIds ?? []);
-    const siteOfItem = new Map(
-      (await this.purchaseItemsRepository.findByPurchaseId(purchase.id)).map((item) => [item.id, item.siteId]),
+    const dayOfItem = new Map(
+      (await this.purchaseItemsRepository.findByPurchaseId(purchase.id)).map((item) => [
+        item.id,
+        this.orderDayAt(item, sites, 'supplierQuotationItemIds'),
+      ]),
     );
-    const today = formatISO(new Date(), { representation: 'date' });
     const posted = await Promise.all(
-      _.uniq([...siteOfItem.values()]).map(async (siteId) =>
-        (await this.supplierQuotationsService.findPostedItemsForPurchase(purchase.id, lineIds, today)).filter(
-          (term) => term.purchaseItemId !== null && siteOfItem.get(term.purchaseItemId) === siteId,
+      _.uniq([...dayOfItem.values()]).map(async (day) =>
+        (await this.supplierQuotationsService.findPostedItemsForPurchase(purchase.id, lineIds, day)).filter(
+          (term) => term.purchaseItemId !== null && dayOfItem.get(term.purchaseItemId) === day,
         ),
       ),
     );
@@ -161,7 +193,7 @@ export class PurchasesAllocationsService {
           supplierTerms.map((term) => ({
             inventoryItemId: term.inventoryItemId,
             uomId: term.uomId,
-            onDate: itemsById[term.purchaseItemId].neededBy,
+            onDate: dayOfItem.get(term.purchaseItemId),
           })),
           'supplierQuotationItemIds',
         );
@@ -213,7 +245,12 @@ export class PurchasesAllocationsService {
     );
     await this.database.runInTransaction(() =>
       this.allocationsService.createFromQuotation(
-        lines.map(({ term, quantity }, index) => ({ context: contexts[index].context, terms: term, quantity })),
+        lines.map(({ term, item, quantity }, index) => ({
+          context: contexts[index].context,
+          terms: term,
+          quantity,
+          orderDate: item.defaultOrderDate,
+        })),
       ),
     );
     this.logger.log(`purchases.allocations.createFromQuotation — ${purchase.purchaseNumber}, lines: ${lines.length}`);
@@ -227,7 +264,9 @@ export class PurchasesAllocationsService {
     };
   }
 
-  // Allocates what each picked item still needs to its site's preferred supplier, at the price in force there
+  // Allocates what each picked item still needs to its site's preferred supplier on the item's order day (its default
+  // order date, else its needed-by date, else today at its site), at the price in force there that day, the allocations
+  // taking the item's default order date
   async createFromPreferred(
     dto: CreatePurchaseAllocationsFromPreferredDto,
     sites: NatsSiteContext[],
@@ -239,9 +278,9 @@ export class PurchasesAllocationsService {
       _.uniq(dto.purchaseItemIds),
     );
     this.itemsService.assertCallersGroup(items);
-    const today = formatISO(new Date(), { representation: 'date' });
+    const dayOf = new Map(items.map((item) => [item.id, this.orderDayAt(item, sites, 'purchaseItemIds')]));
 
-    // Pairs each open item its site lets be bought with its preferred rule on its needed-by date
+    // Pairs each open item its site lets be bought with its preferred rule on its order day
     const open = items.filter(
       (item) => item.releasedAt === null && new Decimal(item.primaryQty).gt(item.allocatedPrimaryQty),
     );
@@ -251,7 +290,7 @@ export class PurchasesAllocationsService {
           this.inventoryItemSitesRepository.findBlockedItemIds(_.map(ofSite, 'inventoryItemId'), siteId),
           this.supplierItemsService.findPreferredAtSite(
             siteId,
-            ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: item.neededBy })),
+            ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: dayOf.get(item.id) })),
           ),
         ]);
         return ofSite
@@ -287,7 +326,7 @@ export class PurchasesAllocationsService {
           this.supplierItemPricesService.resolvePriceForOrderLine(
             rule.supplierItemId,
             { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
-            item.neededBy ?? today,
+            this.orderDayAt(item, sites, 'purchaseItemIds'),
           ),
         ),
       ),
@@ -323,6 +362,7 @@ export class PurchasesAllocationsService {
           currencyCode: price?.currencyCode ?? supplierTerms.currencyCode,
           unitPrice: price?.unitPrice ?? null,
           ...scheme,
+          orderDate: item.defaultOrderDate,
         },
       ];
     });
@@ -343,23 +383,32 @@ export class PurchasesAllocationsService {
     };
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
-  // further than the item still needs save rounding up to a whole unit; a new unit must be one the supplier sells the item
-  // in where its site's rules require supplier items, and for an item its site has blocked buying only without raising
-  // its quantity
+  // Changes an allocation's unit, quantity, price, scheme or order date (not after today at the site) while its item is
+  // not released, raising its quantity no further than the item still needs save rounding up to a whole unit; a new unit
+  // or order date must be one the site's sourcing rules allow, and for an item its site has blocked buying only without
+  // raising its quantity. A new order date prices an allocation priced from the supplier's list again on its new day,
+  // unless a price is entered
   async update(dto: UpdatePurchaseAllocationDto, sites: NatsSiteContext[]): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const allocation = await this.allocationsRepository.findOnPurchaseOrThrow(purchase.id, dto.allocationId);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, allocation.purchaseItemId);
     this.itemsService.assertCallersGroup([item]);
+    this.orderingService.assertOrderDateNotAhead(
+      dto.orderDate,
+      this.siteTimezoneOf(sites, item.siteId, 'purchaseItemId'),
+      'orderDate',
+    );
+    const orderDate = dto.orderDate === undefined ? allocation.orderDate : dto.orderDate;
+    const isDateChange = orderDate !== allocation.orderDate;
+    const orderDay = this.orderDayAt({ ...item, defaultOrderDate: orderDate }, sites, 'purchaseItemId');
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     const uomId = dto.uomId ?? allocation.uomId;
-    if (uomId !== allocation.uomId) {
+    if (uomId !== allocation.uomId || isDateChange) {
       await this.purchasingRulesService.assertSourced(
         supplier.id,
         item.siteId,
-        [{ inventoryItemId: item.inventoryItemId, uomId, onDate: item.neededBy }],
-        'uomId',
+        [{ inventoryItemId: item.inventoryItemId, uomId, onDate: orderDay }],
+        uomId !== allocation.uomId ? 'uomId' : 'orderDate',
       );
     }
     const need = await this.needOf(item, uomId);
@@ -368,17 +417,61 @@ export class PurchasesAllocationsService {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'primaryQty', item.siteId);
     }
 
+    const repriced =
+      isDateChange && dto.unitPrice === undefined && this.allocationsService.isListPriced(allocation)
+        ? this.pricingOf(await this.listPriceOn(purchase, item, supplier.id, uomId, orderDay), allocation.currencyCode)
+        : null;
+
     await this.allocationsService.update(
       (await this.contextOf(purchase, item, supplier, sites)).context,
       allocation,
       dto,
       quantity,
       need,
+      repriced,
     );
     return {
       success: true,
       message: `Allocation of "${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".`,
     };
+  }
+
+  // Moves each changed item's unreleased allocations that kept its old default order date to its new one, re-pricing
+  // those priced from the supplier's list on their new order day, in the caller's transaction (the items locked);
+  // allocations with their own date and those of released items stay as they are. Returns how many moved
+  async followDefaultOrderDate(
+    purchase: PurchaseRow,
+    changes: DefaultOrderDateChange[],
+    sites: NatsSiteContext[],
+  ): Promise<number> {
+    const changing = changes.filter(
+      ({ item, defaultOrderDate }) => item.releasedAt === null && item.defaultOrderDate !== defaultOrderDate,
+    );
+    const allocationsOf = _.groupBy(
+      await this.allocationsRepository.findByItemIds(changing.map(({ item }) => item.id)),
+      'purchaseItemId',
+    );
+    const moves = await Promise.all(
+      changing.flatMap(({ item, defaultOrderDate }) => {
+        const orderDay = this.orderDayAt({ ...item, defaultOrderDate }, sites, 'defaultOrderDate');
+        return (allocationsOf[item.id] ?? [])
+          .filter((allocation) => allocation.orderDate === item.defaultOrderDate)
+          .map(
+            async (allocation): Promise<OrderDateMove> => ({
+              allocation,
+              orderDate: defaultOrderDate,
+              repriced: this.allocationsService.isListPriced(allocation)
+                ? this.pricingOf(
+                    await this.listPriceOn(purchase, item, allocation.supplierId, allocation.uomId, orderDay),
+                    allocation.currencyCode,
+                  )
+                : null,
+            }),
+          );
+      }),
+    );
+    await this.allocationsService.followOrderDate(moves);
+    return moves.length;
   }
 
   // Returns one page of a purchase item's allocations, each with its supplier, where it stands and whether it may still
@@ -422,6 +515,52 @@ export class PurchasesAllocationsService {
     const supplier = await this.suppliersService.findByIdOrThrow(allocation.supplierId);
     await this.allocationsService.remove((await this.contextOf(purchase, item, supplier, sites)).context, allocation);
     return { success: true, message: `Allocation removed from "${purchase.purchaseNumber}".` };
+  }
+
+  // The supplier's list price for the item in the unit at the item's site in the purchase's purchasing organization on
+  // the day, or null when it has no such item or no price in force
+  private async listPriceOn(
+    purchase: PurchaseRow,
+    item: Pick<PurchaseItem, 'inventoryItemId' | 'siteId'>,
+    supplierId: string,
+    uomId: string,
+    onDate: string,
+  ): Promise<ListPrice | null> {
+    const supplierItem = await this.supplierItemsService.findByItemAndUnit(supplierId, item.inventoryItemId, uomId);
+    if (!supplierItem) return null;
+    const price = await this.supplierItemPricesService.resolvePriceForOrderLine(
+      supplierItem.id,
+      { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+      onDate,
+    );
+    if (!price) return null;
+    return {
+      currencyCode: price.currencyCode,
+      unitPrice: price.unitPrice,
+      schemeBuyQty: price.schemeBuyQty,
+      schemeFreeQty: price.schemeFreeQty,
+    };
+  }
+
+  // What a list-priced allocation is priced at again: the list price with its scheme, or unpriced in its currency when
+  // the list has none in force
+  private pricingOf(listPrice: ListPrice | null, currencyCode: string): AllocationPricing {
+    return listPrice ?? { currencyCode, unitPrice: null, schemeBuyQty: null, schemeFreeQty: null };
+  }
+
+  // The day an item's allocation is priced and sourced on: the given default order date, else when the item is needed,
+  // else today at its site
+  private orderDayAt(item: DatedItem, sites: NatsSiteContext[], field: string): string {
+    return this.allocationsService.orderDayOf(
+      item.defaultOrderDate,
+      item.neededBy,
+      this.orderingService.todayAt(this.siteTimezoneOf(sites, item.siteId, field)),
+    );
+  }
+
+  // The timezone of one of the purchasing organization's sites, when it has one
+  private siteTimezoneOf(sites: NatsSiteContext[], siteId: string, field: string): string | undefined {
+    return this.purchasesRepository.requireSiteOf(sites, siteId, field).timezone || undefined;
   }
 
   // Gathers what caps an allocation of the item in the unit: the item's need and one unit's primary quantity, with the

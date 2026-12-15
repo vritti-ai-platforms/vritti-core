@@ -7,6 +7,7 @@ import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allo
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import type { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
 import type { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
+import type { BulkSetPurchaseItemsDefaultOrderDateDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-default-order-date.dto';
 import type { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import type { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import {
@@ -22,6 +23,7 @@ import { UomConversionsDomainService } from '@domain/uom-conversions/services/uo
 import { Injectable, Logger } from '@nestjs/common';
 import { conditionValue } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
@@ -29,10 +31,11 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
-import { formatISO } from 'date-fns';
 import { SiteItemStatusValues } from '@/db/schema';
 import { toSiteStockDisplay, upToMaxOf } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
+import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasesQuotationsService } from '../../../quotations/services/purchases-quotations.service';
+import { PurchasesAllocationsService } from '../../allocations/services/purchases-allocations.service';
 import type { PurchaseItemCandidateRowDto } from '../dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '../dto/entity/purchase-item-detail.dto';
 import { PurchaseItemQuoteDto } from '../dto/entity/purchase-item-quote.dto';
@@ -55,6 +58,7 @@ export class PurchasesItemsService {
   private readonly logger = new Logger(PurchasesItemsService.name);
 
   constructor(
+    private readonly database: PrimaryDatabaseService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly itemsService: PurchaseItemsDomainService,
     private readonly purchaseItemsRepository: PurchaseItemsDomainRepository,
@@ -64,16 +68,20 @@ export class PurchasesItemsService {
     private readonly purchaseQuotationsService: PurchasesQuotationsService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly inventoryItemsService: InventoryItemsDomainService,
+    private readonly orderingService: PurchaseOrderingService,
+    private readonly purchasesAllocationsService: PurchasesAllocationsService,
   ) {}
 
   // Adds an item enabled at one of the purchasing organization's sites to the purchase's items for that site, refusing
-  // one the purchase already has for it; its purchasing group, the one given else the site item's, must be the caller's
+  // one the purchase already has for it or a default order date after today at the site; its purchasing group, the one
+  // given else the site item's, must be the caller's
   async create(
     dto: CreatePurchaseItemDto,
     sites: NatsSiteContext[],
     headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ id: string }>> {
-    this.purchasesRepository.requireSiteOf(sites, dto.siteId);
+    const site = this.purchasesRepository.requireSiteOf(sites, dto.siteId);
+    this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', dto.siteId);
     const groups = await this.siteItemGroupsOf(dto.siteId, [dto.inventoryItemId], dto.purchasingGroupId);
@@ -154,14 +162,87 @@ export class PurchasesItemsService {
     };
   }
 
-  // Changes a purchase item's quantity, purchasing group (one of the caller's), needed-by date or note
-  async update(dto: UpdatePurchaseItemDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
+  // Changes a purchase item's quantity, purchasing group (one of the caller's), needed-by date, default order date (not
+  // after today at its site) or note; a new default order date moves the item's unreleased allocations that kept the old
+  // one along with it, re-pricing those priced from the supplier's list, in one transaction
+  async update(
+    dto: UpdatePurchaseItemDto,
+    sites: NatsSiteContext[],
+    headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, dto.itemId);
     this.itemsService.assertCallersGroup([item]);
-    await this.itemsService.update(purchase, item, dto);
-    return { success: true, message: `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".` };
+    const site = this.purchasesRepository.requireSiteOf(sites, item.siteId, 'itemId');
+    this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
+    if (dto.defaultOrderDate === undefined || dto.defaultOrderDate === item.defaultOrderDate) {
+      await this.itemsService.update(purchase, item, dto);
+      return { success: true, message: `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".` };
+    }
+
+    const defaultOrderDate = dto.defaultOrderDate;
+    const moved = await this.database.runInTransaction(async () => {
+      const [locked] = await this.purchaseItemsRepository.lockOnPurchase(purchase.id, [item.id]);
+      await this.itemsService.update(purchase, item, dto);
+      return this.purchasesAllocationsService.followDefaultOrderDate(
+        purchase,
+        [{ item: locked, defaultOrderDate }],
+        sites,
+      );
+    });
+    this.logger.log(
+      `purchases.items.update — ${purchase.purchaseNumber}, item: ${item.id}, ${moved} allocations moved`,
+    );
+    return {
+      success: true,
+      message:
+        moved === 0
+          ? `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".`
+          : `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}"; ${pluralize('allocation', moved, true)} moved to the new order date.`,
+    };
+  }
+
+  // Sets or clears the default order date (not after today at their sites) of up to 100 of an open purchase's items
+  // the caller buys for; each item's unreleased allocations that kept its old default move with it, those priced from the
+  // supplier's list re-priced on their new order day, in one transaction
+  async bulkSetDefaultOrderDate(
+    dto: BulkSetPurchaseItemsDefaultOrderDateDto,
+    sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    const ids = _.uniq(dto.purchaseItemIds);
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, ids);
+    this.itemsService.assertCallersGroup(items);
+    for (const item of items) {
+      const site = this.purchasesRepository.requireSiteOf(sites, item.siteId, 'purchaseItemIds');
+      this.orderingService.assertOrderDateNotAhead(
+        dto.defaultOrderDate,
+        site.timezone || undefined,
+        'defaultOrderDate',
+      );
+    }
+
+    const moved = await this.database.runInTransaction(async () => {
+      const locked = await this.purchaseItemsRepository.lockOnPurchase(purchase.id, ids);
+      await this.itemsService.setDefaultOrderDate(purchase, ids, dto.defaultOrderDate);
+      return this.purchasesAllocationsService.followDefaultOrderDate(
+        purchase,
+        locked.map((item) => ({ item, defaultOrderDate: dto.defaultOrderDate })),
+        sites,
+      );
+    });
+    this.logger.log(
+      `purchases.items.bulkSetDefaultOrderDate — ${purchase.purchaseNumber}, ${ids.length} items, ${moved} allocations moved`,
+    );
+    const what = dto.defaultOrderDate === null ? 'cleared' : 'set';
+    return {
+      success: true,
+      message:
+        moved === 0
+          ? `Default order date ${what} on ${pluralize('item', ids.length, true)}.`
+          : `Default order date ${what} on ${pluralize('item', ids.length, true)}; ${pluralize('allocation', moved, true)} moved with it.`,
+    };
   }
 
   // Returns one purchase item as its own page shows it: the item with its category and tax class and what stops it being
@@ -388,9 +469,10 @@ export class PurchasesItemsService {
     );
   }
 
-  // When the purchase's quotations count: valid today, each for its item's site
+  // When the purchase's quotations count: valid on each item's order day, today standing in for an item without a
+  // default order date or needed-by date
   private quotingScopeOf(): QuotingScope {
-    return { onDate: formatISO(new Date(), { representation: 'date' }) };
+    return { today: this.orderingService.todayAt() };
   }
 
   // The purchasing group the item goes to, refusing an item the site does not carry

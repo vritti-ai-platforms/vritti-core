@@ -118,6 +118,20 @@ export class PurchaseItemListRowResponseDto {
   @ApiPropertyOptional({ type: String, nullable: true, description: 'When the item is needed (YYYY-MM-DD)' })
   neededBy: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "The item's default order date (YYYY-MM-DD); its new allocations take it",
+  })
+  defaultOrderDate: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "The allocation's order date (YYYY-MM-DD); null on a row without an allocation or with no date",
+  })
+  orderDate: string | null;
+
   @ApiProperty()
   inventoryItemId: string;
 

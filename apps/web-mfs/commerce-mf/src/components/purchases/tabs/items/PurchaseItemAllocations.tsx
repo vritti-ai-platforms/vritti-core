@@ -15,6 +15,7 @@ interface PurchaseItemAllocationsProps {
   item: Pick<
     PurchaseItemTableRow,
     | 'inventoryItemId'
+    | 'siteId'
     | 'inventoryItemName'
     | 'primaryUomSymbol'
     | 'primaryQty'
@@ -59,6 +60,9 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
               ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
               : 'Priced on the supplier invoice'}
           </span>
+          {allocation.orderDate && (
+            <span className="text-sm text-muted-foreground">{`Order date ${fmt.date(allocation.orderDate).primary}`}</span>
+          )}
           {allocation.quotationNumber && <Badge variant="outline">{allocation.quotationNumber}</Badge>}
           {!readOnly && (
             <RowActions

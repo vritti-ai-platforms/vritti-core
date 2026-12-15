@@ -5,6 +5,7 @@ export class PurchaseReleaseDraftDto {
   supplierName: string;
   purchasingGroupId: string;
   currencyCode: string;
+  orderDate: string | null;
   purchaseOrderId: string | null;
   poNumber: string | null;
   isNew: boolean;

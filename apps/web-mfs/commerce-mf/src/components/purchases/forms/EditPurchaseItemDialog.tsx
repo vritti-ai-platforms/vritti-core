@@ -14,11 +14,15 @@ import {
   updatePurchaseItemSchema,
 } from '@/schemas/purchases';
 import type { PurchasesBinding } from '../bindings';
+import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface EditPurchaseItemDialogProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'neededBy' | 'notes'>;
+  item: Pick<
+    PurchaseItem,
+    'id' | 'inventoryItemId' | 'siteId' | 'primaryQty' | 'neededBy' | 'defaultOrderDate' | 'notes'
+  >;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -33,8 +37,14 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
 }) => {
   const form = useForm<UpdatePurchaseItemFormData>({
     resolver: zodResolver(updatePurchaseItemSchema),
-    defaultValues: { primaryQty: item.primaryQty, neededBy: item.neededBy, notes: item.notes ?? '' },
+    defaultValues: {
+      primaryQty: item.primaryQty,
+      neededBy: item.neededBy,
+      defaultOrderDate: item.defaultOrderDate,
+      notes: item.notes ?? '',
+    },
   });
+  const latestOrderDate = useLatestOrderDate(item.siteId);
   const updateMutation = binding.useUpdateItem({ onSuccess });
 
   return (
@@ -42,16 +52,23 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({
-        id: purchase.id,
-        itemId: item.id,
-        primaryQty: data.primaryQty,
-        neededBy: data.neededBy || null,
-        notes: data.notes.trim() || null,
-      })}
+      transformSubmit={(data) => {
+        const defaultOrderDate = data.defaultOrderDate || null;
+        return {
+          id: purchase.id,
+          itemId: item.id,
+          primaryQty: data.primaryQty,
+          neededBy: data.neededBy || null,
+          ...(defaultOrderDate !== item.defaultOrderDate ? { defaultOrderDate } : {}),
+          notes: data.notes.trim() || null,
+        };
+      }}
     >
       <ItemQuantityField name="primaryQty" label="Quantity" inventoryItemId={item.inventoryItemId} positive nonZero />
-      <DatePicker name="neededBy" label="Needed By" />
+      <div className="grid grid-cols-2 gap-4">
+        <DatePicker name="neededBy" label="Needed By" />
+        <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />
+      </div>
       <TextArea name="notes" label="Notes" placeholder="Optional notes" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

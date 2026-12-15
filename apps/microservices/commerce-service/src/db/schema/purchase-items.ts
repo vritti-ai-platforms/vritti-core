@@ -1,4 +1,4 @@
-import { sql } from '@vritti/api-sdk/drizzle-orm';
+import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   check,
   date,
@@ -36,6 +36,7 @@ export const purchaseItems = commerceSchema.table(
     source: purchaseItemSourceEnum('source').notNull().default('MANUAL'),
     sourceId: uuid('source_id'),
     neededBy: date('needed_by', { mode: 'string' }),
+    defaultOrderDate: date('default_order_date', { mode: 'string' }),
     notes: text('notes'),
     releasedAt: timestamp('released_at', { withTimezone: true }),
     releasedBy: uuid('released_by'),
@@ -63,3 +64,7 @@ export const purchaseItems = commerceSchema.table(
 
 export type PurchaseItem = typeof purchaseItems.$inferSelect;
 export type NewPurchaseItem = typeof purchaseItems.$inferInsert;
+
+// The day the outer purchase item is priced and sourced on: its default order date, else when it is needed, else today
+export const purchaseItemOrderDay = (today?: string): SQL<string> =>
+  sql<string>`coalesce(${purchaseItems.defaultOrderDate}, ${purchaseItems.neededBy}, ${today === undefined ? sql`CURRENT_DATE` : sql`${today}::date`})`;

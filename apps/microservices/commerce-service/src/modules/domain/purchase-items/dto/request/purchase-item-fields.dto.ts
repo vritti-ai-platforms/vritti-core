@@ -21,6 +21,12 @@ export class PurchaseItemFieldsDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
   neededBy?: string;
 
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'defaultOrderDate must be YYYY-MM-DD' })
+  // The day the supplier was ordered, not after today; the item's new allocations take it as their order date
+  defaultOrderDate?: string;
+
   @Trim()
   @IsOptional()
   @IsString()

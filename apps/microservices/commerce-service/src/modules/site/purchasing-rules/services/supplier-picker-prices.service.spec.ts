@@ -54,7 +54,13 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
     const { service, findPricesInForceBySupplier } = setup(new Map(supplierIds.map((id) => [id, price(100n)])));
     const { options } = await service.withItemPrice(page(supplierIds), 'item-1', 'uom-strip', at);
     expect(findPricesInForceBySupplier).toHaveBeenCalledTimes(1);
-    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, supplierIds);
+    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, supplierIds, undefined);
     expect(options.every((option) => option.additionals?.itemPrice !== null)).toBe(true);
+  });
+
+  it('reads the prices on the day asked, e.g. an allocation order date', async () => {
+    const { service, findPricesInForceBySupplier } = setup(new Map([['sup-1', price(900n)]]));
+    await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at, '2026-12-01');
+    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-1'], '2026-12-01');
   });
 });

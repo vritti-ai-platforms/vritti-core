@@ -1,6 +1,6 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsDateString, IsOptional, IsUUID, Matches } from 'class-validator';
 
 export const SupplierSelectModeValues = {
   PLAIN: 'plain',
@@ -64,6 +64,12 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @IsUUID('7')
   pricedUomId: string;
+
+  // The day the prices are read on (YYYY-MM-DD, not after today at the site); today when left out
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'onDate must be YYYY-MM-DD' })
+  onDate?: string;
 }
 
 // The suppliers that sell an inventory item: those with a supplier item for it, in any unit

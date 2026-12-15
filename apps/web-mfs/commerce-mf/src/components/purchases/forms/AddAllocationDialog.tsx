@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
+import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
@@ -29,11 +30,12 @@ import type { PurchasesBinding } from '../bindings';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
 import { allocationCaps, allocationLimit, type FreeGoodsScheme, schemeInUnit } from './allocationCaps';
+import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface AddAllocationDialogProps {
   binding: PurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId'> & {
+  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId' | 'defaultOrderDate'> & {
     allocatedPrimaryQty: number;
     sourcingRulesRequired: boolean;
     preferredSupplierId: string | null;
@@ -67,7 +69,7 @@ function selectedSupplierOf(option: PricedSupplierPickerOption | null): Selected
   };
 }
 
-// What a picked supplier charges today for the item in the picker's unit
+// What a picked supplier charges for the item in the picker's unit on the order date (today when none)
 function supplierItemPrice(option: PricedSupplierPickerOption | null): SupplierItemPrice | null {
   return option ? option.additionals.itemPrice : null;
 }
@@ -111,12 +113,17 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         allocationLimit(units, item.primaryQty, item.allocatedPrimaryQty),
       ),
     ),
-    defaultValues: { hasScheme: false, ...(item.preferredSupplierId ? { supplierId: item.preferredSupplierId } : {}) },
+    defaultValues: {
+      hasScheme: false,
+      ...(item.preferredSupplierId ? { supplierId: item.preferredSupplierId } : {}),
+      ...(item.defaultOrderDate ? { orderDate: item.defaultOrderDate } : {}),
+    },
   });
+  const latestOrderDate = useLatestOrderDate(item.siteId);
   const addMutation = binding.useAddAllocation({ onSuccess });
-  const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty] = useWatch({
+  const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty, orderDate] = useWatch({
     control: form.control,
-    name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty'],
+    name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty', 'orderDate'],
   });
   const caps = allocationCaps(units, {
     uomId,
@@ -172,6 +179,23 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     fillFromPrice(price);
   };
 
+  // A new order date prices the picker on that day: the old day's price is cleared and the picker's refills it
+  const handleOrderDateChange = () => {
+    form.resetField('unitPrice');
+  };
+
+  // The price to send: none when it is still the picker's price for the unit ordered in, so the server prices the
+  // allocation on its order date and keeps it following that date
+  const enteredPrice = (data: AddPurchaseAllocationFormData) => {
+    if (!data.unitPrice?.value) return undefined;
+    const price = supplierItemPrice(supplierPicker.selectedOption);
+    const isPickerPrice =
+      price?.uomId === data.uomId &&
+      price.unitPrice.currency === data.unitPrice.currency &&
+      String(price.unitPrice.value) === String(data.unitPrice.value);
+    return isPickerPrice ? undefined : data.unitPrice;
+  };
+
   // Orders in another unit, which the picker then prices in: the old unit's price is cleared (the supplier's price in
   // the new unit refills it once the picker has it) and the scheme is counted in the new unit
   const handleUnitChange = (unit: QuantityUnit, previousUnit: QuantityUnit | undefined) => {
@@ -201,9 +225,10 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         supplierId: data.supplierId,
         uomId: data.uomId,
         primaryQty: data.primaryQty,
-        unitPrice: data.unitPrice?.value ? data.unitPrice : undefined,
+        unitPrice: enteredPrice(data),
         schemeBuyQty: data.hasScheme ? data.schemeBuyQty : undefined,
         schemeFreeQty: data.hasScheme ? data.schemeFreeQty : undefined,
+        orderDate: data.orderDate || undefined,
       })}
     >
       <AllocationPreview
@@ -214,7 +239,14 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         freePrimaryQty={caps.freePrimaryQty}
         unitId={uomId}
       />
-      <FormSection title="Supplier" contentClassName="block">
+      <FormSection title="Supplier" contentClassName="grid grid-cols-1 gap-4">
+        <DatePicker
+          name="orderDate"
+          label="Order Date"
+          maxDate={latestOrderDate}
+          clearable
+          onChange={handleOrderDateChange}
+        />
         <SupplierSelector
           name="supplierId"
           mode="priced"
@@ -222,6 +254,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           pricedItemId={item.inventoryItemId}
           pricedUomId={uomId}
           pricedUomSymbol={pickerUnit?.symbol}
+          pricedOnDate={orderDate ?? undefined}
           description={
             onlySupplying
               ? "Suppliers orderable at the item's site that are set up for this item"

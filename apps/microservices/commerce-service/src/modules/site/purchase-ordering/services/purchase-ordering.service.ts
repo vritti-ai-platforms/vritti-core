@@ -80,6 +80,7 @@ export interface DraftOrderPlan {
   supplierId: string;
   purchasingGroupId: string;
   currencyCode: string;
+  fixedOrderDate: string | null;
   legalEntityId: string;
   leCurrencyCode: string;
   draft: Pick<PurchaseOrder, 'id' | 'poNumber'> | null;
@@ -156,9 +157,10 @@ export class PurchaseOrderingService {
   ) {}
 
   // Puts what each allocation still has to order onto its supplier's open draft PO at its item's site for its item's
-  // purchasing group in its currency, one site, supplier, group and currency at a time in a fixed order: under a lock on
-  // that draft it joins the draft (copying the supplier's terms in force at the site again) or creates one dated today
-  // at the site in the site's legal entity, each allocation a schedule line on a line of its item, unit, price and
+  // purchasing group in its currency — an allocation with its own order date onto the draft fixed to that date — one
+  // site, supplier, group, currency and date at a time in a fixed order: under a lock on that draft it joins the draft
+  // (copying the supplier's terms in force at the site again) or creates one, dated the allocation's order date or else
+  // today at the site, in the site's legal entity, each allocation a schedule line on a line of its item, unit, price and
   // scheme, expected when its item is needed or after the supplier's lead time. A second draft made by a racing request
   // is retried once. In the caller's transaction; the allocations are all of the given site
   async addAllocations(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderRef[]> {
@@ -206,6 +208,7 @@ export class PurchaseOrderingService {
       currencyCode: order.currencyCode,
       exchangeRate: order.exchangeRate,
       orderDate: order.orderDate,
+      orderDateFixed: false,
       status: PurchaseOrderStatusValues.CONFIRMED,
       enrollment,
       contact: enrollment,
@@ -349,11 +352,14 @@ export class PurchaseOrderingService {
   }
 
   // Moves a PO back to draft through the given change, first taking over a sibling draft the supplier got meanwhile for
-  // the same site, purchasing group and currency: the sibling is deleted before the PO becomes a draft and its lines then
+  // the same site, purchasing group, currency and fixed order date: the sibling is deleted before the PO becomes a draft and its lines then
   // join the PO with their schedule lines, so there is never a second draft. In the caller's transaction; returns the
   // change's result and the sibling's number when one was merged
   async backToDraftMerging<T>(
-    po: Pick<PurchaseOrder, 'id' | 'siteId' | 'supplierId' | 'purchasingGroupId' | 'currencyCode'>,
+    po: Pick<
+      PurchaseOrder,
+      'id' | 'siteId' | 'supplierId' | 'purchasingGroupId' | 'currencyCode' | 'orderDate' | 'orderDateFixed'
+    >,
     toDraft: () => Promise<T>,
   ): Promise<{ result: T; mergedNumber: string | null }> {
     const key = {
@@ -361,6 +367,7 @@ export class PurchaseOrderingService {
       supplierId: po.supplierId,
       purchasingGroupId: po.purchasingGroupId,
       currencyCode: po.currencyCode,
+      fixedOrderDate: po.orderDateFixed ? po.orderDate : null,
     };
     await this.purchaseOrdersRepository.lockOpenDraft(key);
     const sibling = await this.purchaseOrdersRepository.findOpenDraftForUpdate(key);
@@ -405,8 +412,8 @@ export class PurchaseOrderingService {
     return { result, mergedNumber: sibling.poNumber };
   }
 
-  // Plans which open draft each site, supplier, purchasing group and currency of the allocations joins, or that a new
-  // one is made and whether it needs a rate into the site's legal entity's currency
+  // Plans which open draft each site, supplier, purchasing group, currency and fixed order date of the allocations joins,
+  // or that a new one is made and whether it needs a rate into the site's legal entity's currency
   async planDrafts(allocations: OrderingAllocationRow[], site: OrderingSite): Promise<DraftOrderPlan[]> {
     const groups = this.groupForDrafts(allocations);
     return Promise.all(
@@ -417,6 +424,7 @@ export class PurchaseOrderingService {
           supplierId: group.key.supplierId,
           purchasingGroupId: group.key.purchasingGroupId,
           currencyCode: group.key.currencyCode,
+          fixedOrderDate: group.key.fixedOrderDate,
           legalEntityId: site.legalEntityId,
           leCurrencyCode: site.leCurrencyCode,
           draft: draft ? { id: draft.id, poNumber: draft.poNumber } : null,
@@ -459,6 +467,18 @@ export class PurchaseOrderingService {
       label: 'Exchange Rate Required',
       detail: `Enter how much 1 ${missing.join(', 1 ')} is in ${leCurrencyCode} to order in ${missing.join(' and ')}.`,
       errors: [{ field: 'exchangeRates', message: `Rate for ${missing.join(', ')}` }],
+    });
+  }
+
+  // Rejects an order date after today at the site: it records when the supplier was ordered
+  assertOrderDateNotAhead(orderDate: string | null | undefined, siteTimezone: string | undefined, field: string): void {
+    if (!orderDate) return;
+    const today = this.todayAt(siteTimezone);
+    if (orderDate <= today) return;
+    throw new BadRequestException({
+      label: 'Future Order Date',
+      detail: `${orderDate} is after today (${today}) at the site; enter the day the supplier was ordered.`,
+      errors: [{ field, message: "Order date can't be in the future" }],
     });
   }
 
@@ -520,8 +540,9 @@ export class PurchaseOrderingService {
     }
   }
 
-  // Joins one site, supplier, purchasing group and currency's allocations onto its open draft PO under a lock, creating
-  // the draft in the site's legal entity and the purchases' purchasing organization when there is none, and returns it
+  // Joins one site, supplier, purchasing group, currency and fixed order date's allocations onto its open draft PO under a
+  // lock, creating the draft in the site's legal entity and the purchases' purchasing organization when there is none —
+  // fixed to that order date when the group has one, else dated today at the site — and returns it
   private async joinDraft(
     group: DraftGroup,
     enrollment: PurchaseOrderEnrollmentSnapshot &
@@ -545,7 +566,8 @@ export class PurchaseOrderingService {
           site.leCurrencyCode,
           site.exchangeRates?.get(group.key.currencyCode),
         ),
-        orderDate: this.todayAt(site.siteTimezone),
+        orderDate: group.key.fixedOrderDate ?? this.todayAt(site.siteTimezone),
+        orderDateFixed: group.key.fixedOrderDate !== null,
         status: PurchaseOrderStatusValues.DRAFT,
         enrollment,
         contact: enrollment,
@@ -595,9 +617,9 @@ export class PurchaseOrderingService {
     };
   }
 
-  // Groups the allocations with quantity still to order by their item's site, supplier, their item's purchasing group and
-  // currency — one PO each (SAP ME59N's per-plant and per-purchasing-group splits) — in a fixed order so concurrent
-  // requests lock their drafts the same way round
+  // Groups the allocations with quantity still to order by their item's site, supplier, their item's purchasing group,
+  // currency and their own order date — one PO each (SAP ME59N's per-plant and per-purchasing-group splits, and a PO
+  // dated when the supplier was ordered) — in a fixed order so concurrent requests lock their drafts the same way round
   private groupForDrafts(allocations: OrderingAllocationRow[]): DraftGroup[] {
     const open = allocations.flatMap((allocation): OpenAllocation[] => {
       const primaryUomQty = this.openToOrder(allocation);
@@ -606,7 +628,7 @@ export class PurchaseOrderingService {
     const byKey = _.groupBy(
       open,
       ({ allocation }) =>
-        `${allocation.siteId}|${allocation.supplierId}|${allocation.purchasingGroupId}|${allocation.currencyCode}`,
+        `${allocation.siteId}|${allocation.supplierId}|${allocation.purchasingGroupId}|${allocation.currencyCode}|${allocation.orderDate ?? ''}`,
     );
     return _.sortBy(Object.keys(byKey)).map((key) => {
       const [{ allocation }] = byKey[key];
@@ -616,6 +638,7 @@ export class PurchaseOrderingService {
           supplierId: allocation.supplierId,
           purchasingGroupId: allocation.purchasingGroupId,
           currencyCode: allocation.currencyCode,
+          fixedOrderDate: allocation.orderDate,
         },
         purchasingOrganizationId: allocation.purchasingOrganizationId,
         allocations: byKey[key],

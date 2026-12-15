@@ -89,11 +89,12 @@ const chartedMrps = (mrpId?: string | null) => sql`${mrpRank(supplierItemPrices,
 // A site's own price before the one for all sites
 const sitePreference = () => sql`${supplierItemPrices.siteId} is null`;
 
-// A price whose validity window takes in today
-function inForceToday(): SQL {
+// A price whose validity window takes in the day, today when none is given
+function inForceOn(onDate?: string): SQL {
+  const day = onDate ? sql`${onDate}::date` : sql`CURRENT_DATE`;
   return and(
-    lte(supplierItemPrices.validFrom, sql`CURRENT_DATE`),
-    or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, sql`CURRENT_DATE`)),
+    lte(supplierItemPrices.validFrom, day),
+    or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, day)),
   ) as SQL;
 }
 
@@ -196,13 +197,14 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     return row as SupplierItemPrice | undefined;
   }
 
-  // Every price in force today that the site reads for the suppliers' items of an inventory item in one unit, with the
-  // supplier and the unit's symbol, in one read
+  // Every price in force on the day (today when none is given) that the site reads for the suppliers' items of an
+  // inventory item in one unit, with the supplier and the unit's symbol, in one read
   findPricesInForceAtSite(
     inventoryItemId: string,
     uomId: string,
     supplierIds: string[],
     at: PriceAtSite,
+    onDate?: string,
   ): Promise<PriceInForceRow[]> {
     return this.db
       .select({
@@ -227,7 +229,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
           eq(supplierItems.uomId, uomId),
           inArray(supplierItems.supplierId, supplierIds),
           paidAt(at),
-          inForceToday(),
+          inForceOn(onDate),
         ),
       );
   }

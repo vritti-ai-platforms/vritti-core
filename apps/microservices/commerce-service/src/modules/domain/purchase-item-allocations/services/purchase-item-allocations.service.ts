@@ -42,6 +42,7 @@ export interface QuotedAllocation {
   context: AllocationContext;
   terms: QuotedAllocationTerms;
   quantity: AllocationQuantity;
+  orderDate: string | null;
 }
 
 export interface AllocationQuantity {
@@ -75,6 +76,27 @@ export interface PreferredAllocation {
   unitPrice: bigint | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  orderDate: string | null;
+}
+
+export interface ListPrice {
+  currencyCode: string;
+  unitPrice: bigint;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+}
+
+export interface AllocationPricing {
+  currencyCode: string;
+  unitPrice: bigint | null;
+  schemeBuyQty: number | null;
+  schemeFreeQty: number | null;
+}
+
+export interface OrderDateMove {
+  allocation: PurchaseItemAllocation;
+  orderDate: string | null;
+  repriced: AllocationPricing | null;
 }
 
 export interface PurchaseSupplierSourcedTotal {
@@ -92,23 +114,31 @@ export class PurchaseItemAllocationsDomainService {
 
   constructor(private readonly repository: PurchaseItemAllocationsDomainRepository) {}
 
-  // Allocates part of an unreleased purchase item to a supplier at an entered price and scheme, no more than the item
-  // still needs save rounding up to a whole unit; the price may be left out only for a supplier its invoice prices, and
-  // is otherwise in one of the supplier's currencies
+  // Allocates part of an unreleased purchase item to a supplier on an order date, no more than the item still needs save
+  // rounding up to a whole unit, at the entered price (priced by hand) or else at the supplier's list price on that day
+  // with its scheme unless one is entered; the price may be missing only for a supplier its invoice prices, and is
+  // otherwise in one of the supplier's currencies
   async create(
     context: AllocationContext,
     dto: CreatePurchaseAllocationDto,
     quantity: AllocationQuantity,
     need: AllocationNeed,
-    defaultCurrencyCode: string,
+    placement: { defaultCurrencyCode: string; orderDate: string | null; listPrice: ListPrice | null },
   ): Promise<PurchaseItemAllocation> {
     this.assertEditable(context);
     await this.assertNotAllocated(context, 'purchaseItemId');
-    const scheme = this.schemeOf(dto.schemeBuyQty ?? null, dto.schemeFreeQty ?? null);
+    const isManualPrice = dto.unitPrice !== undefined;
+    const listPrice = isManualPrice ? null : placement.listPrice;
+    const isSchemeEntered = dto.schemeBuyQty !== undefined || dto.schemeFreeQty !== undefined;
+    const scheme = isSchemeEntered
+      ? this.schemeOf(dto.schemeBuyQty ?? null, dto.schemeFreeQty ?? null)
+      : this.schemeOf(listPrice?.schemeBuyQty ?? null, listPrice?.schemeFreeQty ?? null);
     await this.assertWithinNeed(context, need, quantity, scheme);
-    const currencyCode = dto.unitPrice?.currency ?? defaultCurrencyCode;
+    const currencyCode = dto.unitPrice?.currency ?? listPrice?.currencyCode ?? placement.defaultCurrencyCode;
     this.assertTradesIn(context, currencyCode);
-    const unitPrice = dto.unitPrice ? majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice') : null;
+    const unitPrice = dto.unitPrice
+      ? majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice')
+      : (listPrice?.unitPrice ?? null);
     this.assertPriced(context, unitPrice);
 
     const allocation = await this.repository.create({
@@ -118,8 +148,10 @@ export class PurchaseItemAllocationsDomainService {
       ...quantity,
       currencyCode,
       unitPrice,
+      isManualPrice,
       ...scheme,
       freePrimaryQty: this.freePrimaryQty(quantity, scheme),
+      orderDate: placement.orderDate,
     });
     this.logger.log(
       `Allocated item ${context.item.id} to supplier ${context.supplierId} on ${context.purchase.purchaseNumber}`,
@@ -127,8 +159,8 @@ export class PurchaseItemAllocationsDomainService {
     return allocation;
   }
 
-  // Allocates purchase items from quotation lines at the lines' unit, price and scheme in one insert, rejecting an item
-  // already allocated to the line's supplier
+  // Allocates purchase items from quotation lines at the lines' unit, price and scheme on each line's order date in one
+  // insert, rejecting an item already allocated to the line's supplier
   async createFromQuotation(lines: QuotedAllocation[]): Promise<void> {
     for (const line of lines) this.assertEditable(line.context);
     const existing = await this.repository.findForItemsAndSuppliers(
@@ -144,7 +176,7 @@ export class PurchaseItemAllocationsDomainService {
       });
     }
     await this.repository.createMany(
-      lines.map(({ context, terms, quantity }) => {
+      lines.map(({ context, terms, quantity, orderDate }) => {
         const scheme = this.schemeOf(terms.schemeBuyQty, terms.schemeFreeQty);
         return {
           purchaseItemId: context.item.id,
@@ -156,13 +188,15 @@ export class PurchaseItemAllocationsDomainService {
           unitPrice: terms.unitPrice,
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
+          orderDate,
         };
       }),
     );
     this.logger.log(`Allocated ${lines.length} quotation lines on ${lines[0]?.context.purchase.purchaseNumber}`);
   }
 
-  // Allocates purchase items to their preferred suppliers in one insert, each priced unless its invoice prices it
+  // Allocates purchase items to their preferred suppliers on each line's order date in one insert, each priced unless its
+  // invoice prices it
   async createFromPreferred(lines: PreferredAllocation[]): Promise<void> {
     for (const line of lines) {
       this.assertEditable(line.context);
@@ -170,7 +204,7 @@ export class PurchaseItemAllocationsDomainService {
       this.assertPriced(line.context, line.unitPrice);
     }
     await this.repository.createMany(
-      lines.map(({ context, uomId, quantity, currencyCode, unitPrice, schemeBuyQty, schemeFreeQty }) => {
+      lines.map(({ context, uomId, quantity, currencyCode, unitPrice, schemeBuyQty, schemeFreeQty, orderDate }) => {
         const scheme = this.schemeOf(schemeBuyQty, schemeFreeQty);
         return {
           purchaseItemId: context.item.id,
@@ -181,6 +215,7 @@ export class PurchaseItemAllocationsDomainService {
           unitPrice,
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
+          orderDate,
         };
       }),
     );
@@ -189,20 +224,24 @@ export class PurchaseItemAllocationsDomainService {
     );
   }
 
-  // Changes an allocation's unit, quantity, price or scheme while its item is not released, raising its quantity no
-  // further than the item still needs save rounding up to a whole unit; on a purchase that requires quotations only the
-  // quantity changes, and an allocation whose terms change no longer follows its quotation line
+  // Changes an allocation's unit, quantity, price, scheme or order date while its item is not released, raising its
+  // quantity no further than the item still needs save rounding up to a whole unit; on a purchase that requires
+  // quotations only the quantity and order date change, and an allocation whose terms change no longer follows its
+  // quotation line. An entered price marks it priced by hand; a re-pricing the caller worked out for a new order date
+  // takes the list price and its scheme unless a scheme is entered
   async update(
     context: AllocationContext,
     allocation: PurchaseItemAllocation,
     dto: UpdatePurchaseAllocationDto,
     quantity: AllocationQuantity,
     need: AllocationNeed,
+    repriced: AllocationPricing | null,
   ): Promise<void> {
     this.assertEditable(context);
+    const schemeBefore = repriced ?? allocation;
     const scheme = this.schemeOf(
-      dto.schemeBuyQty === undefined ? allocation.schemeBuyQty : dto.schemeBuyQty,
-      dto.schemeFreeQty === undefined ? allocation.schemeFreeQty : dto.schemeFreeQty,
+      dto.schemeBuyQty === undefined ? schemeBefore.schemeBuyQty : dto.schemeBuyQty,
+      dto.schemeFreeQty === undefined ? schemeBefore.schemeFreeQty : dto.schemeFreeQty,
     );
     const covered = this.coveredPrimaryQty(quantity, scheme);
     if (covered.gt(new Decimal(allocation.primaryUomQty).plus(allocation.freePrimaryQty))) {
@@ -219,9 +258,10 @@ export class PurchaseItemAllocationsDomainService {
         detail: `"${context.purchase.purchaseNumber}" requires quotations, so an allocation keeps its quotation line's unit, price and scheme; only its quantity changes.`,
       });
     }
-    const currencyCode = dto.unitPrice?.currency ?? allocation.currencyCode;
+    const currencyCode = dto.unitPrice?.currency ?? repriced?.currencyCode ?? allocation.currencyCode;
     this.assertTradesIn(context, currencyCode);
-    const unitPrice = this.changedUnitPrice(allocation, dto);
+    const unitPrice =
+      dto.unitPrice === undefined && repriced ? repriced.unitPrice : this.changedUnitPrice(allocation, dto);
     this.assertPriced(context, unitPrice);
 
     await this.repository.update(allocation.id, {
@@ -230,10 +270,35 @@ export class PurchaseItemAllocationsDomainService {
       ...quantity,
       currencyCode,
       unitPrice,
+      isManualPrice: dto.unitPrice !== undefined || allocation.isManualPrice,
       ...scheme,
       freePrimaryQty: this.freePrimaryQty(quantity, scheme),
+      orderDate: dto.orderDate === undefined ? allocation.orderDate : dto.orderDate,
     });
     this.logger.log(`Updated allocation ${allocation.id} on ${context.purchase.purchaseNumber}`);
+  }
+
+  // Moves unreleased allocations to a new order date, each re-priced as the caller worked out where it was priced from the
+  // supplier's list, its free goods following the new scheme, in the caller's transaction
+  async followOrderDate(moves: OrderDateMove[]): Promise<void> {
+    for (const { allocation, orderDate, repriced } of moves) {
+      if (!repriced) {
+        await this.repository.update(allocation.id, { orderDate });
+        continue;
+      }
+      const scheme = this.schemeOf(repriced.schemeBuyQty, repriced.schemeFreeQty);
+      await this.repository.update(allocation.id, {
+        orderDate,
+        currencyCode: repriced.currencyCode,
+        unitPrice: repriced.unitPrice,
+        ...scheme,
+        freePrimaryQty: this.freePrimaryQty(
+          { uomQty: allocation.uomQty, primaryUomQty: allocation.primaryUomQty },
+          scheme,
+        ),
+      });
+    }
+    this.logger.log(`Moved ${pluralize('allocation', moves.length, true)} to a new order date`);
   }
 
   // Returns one allocation of a purchase
@@ -321,7 +386,7 @@ export class PurchaseItemAllocationsDomainService {
     if (unavailableCount === 0) return quoted;
     throw new BadRequestException({
       label: 'Quotation Lines Unavailable',
-      detail: `${pluralize('chosen line', unavailableCount, true)} cannot be allocated: not on a quotation of this purchase posted to its site and valid today, or quoting none of its items.`,
+      detail: `${pluralize('chosen line', unavailableCount, true)} cannot be allocated: not on a quotation of this purchase posted to its site and valid on its item's order date, or quoting none of its items.`,
       errors: [{ field: 'supplierQuotationItemIds', message: 'Not available to allocate' }],
     });
   }
@@ -351,6 +416,17 @@ export class PurchaseItemAllocationsDomainService {
       uomQty: uomQty.toNumber(),
       primaryUomQty: uomQty.times(primaryPerUnit).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
     };
+  }
+
+  // The day an allocation is priced and sourced on: its own order date, else when its item is needed, else today
+  orderDayOf(orderDate: string | null, neededBy: string | null, today: string): string {
+    return orderDate ?? neededBy ?? today;
+  }
+
+  // Whether the allocation was priced from the supplier's list, so a new order date prices it again: not entered by
+  // hand and not taken from a quotation line
+  isListPriced(allocation: Pick<PurchaseItemAllocation, 'isManualPrice' | 'supplierQuotationItemId'>): boolean {
+    return !allocation.isManualPrice && allocation.supplierQuotationItemId === null;
   }
 
   // Whether an allocation of the item may change: the purchase is open and still receiving and the item is not released

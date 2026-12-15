@@ -43,8 +43,8 @@ import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { SelectModePayload } from '@vritti/api-sdk/nats';
 import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
-import { type NatsHeaders } from '@vritti/platform/tenancy';
-import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import { PartyTypeValues } from '@/db/schema';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
 import { CostCategoriesSelectQueryDto } from './dto/request/cost-categories-select-query.dto';
@@ -364,9 +364,10 @@ export class SelectController {
   @MessagePattern({ cmd: 'select.suppliers' })
   suppliers(
     @SelectModePayload(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
+    @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.suppliers — ${query.mode}`);
-    return this.purchasingPickersService.findSuppliers(query);
+    return this.purchasingPickersService.findSuppliers(query, sites);
   }
 
   // Returns paginated tax class options for the select component

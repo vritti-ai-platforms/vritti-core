@@ -87,6 +87,7 @@ export interface PurchaseOrderForPurchase {
   currencyCode: string;
   exchangeRate: number;
   orderDate: string;
+  orderDateFixed: boolean;
   status: typeof PurchaseOrderStatusValues.DRAFT | typeof PurchaseOrderStatusValues.CONFIRMED;
   enrollment: PurchaseOrderEnrollmentSnapshot;
   contact: PurchaseOrderContactSnapshot;

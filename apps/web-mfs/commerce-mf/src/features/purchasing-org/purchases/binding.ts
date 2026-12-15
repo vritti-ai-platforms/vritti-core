@@ -53,6 +53,7 @@ import {
   useRemovePurchaseItem,
   useRequestPurchaseQuotation,
   useSetItemSitePurchasingGroup,
+  useSetPurchaseItemsDefaultOrderDate,
   useUnreleasePurchaseItems,
   useUpdatePurchaseAllocation,
   useUpdatePurchaseItem,
@@ -124,6 +125,7 @@ export const binding: PurchasesBinding = {
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
   useBulkRemoveItems: useBulkRemovePurchaseItems,
+  useSetItemsDefaultOrderDate: useSetPurchaseItemsDefaultOrderDate,
 
   useRequestQuotation: useRequestPurchaseQuotation,
 

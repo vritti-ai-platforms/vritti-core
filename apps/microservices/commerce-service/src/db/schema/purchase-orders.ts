@@ -69,6 +69,7 @@ export const purchaseOrders = commerceSchema.table(
     // as decimal strings: { "USD": "83.250000" } reads 1 USD = 83.25 in the PO currency
     conversionRates: jsonb('conversion_rates').$type<Record<string, string>>().notNull().default({}),
     orderDate: date('order_date', { mode: 'string' }).notNull(),
+    orderDateFixed: boolean('order_date_fixed').notNull().default(false),
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
     notes: text('notes'),
     // The supplier contact copied from the purchasing org's terms when the PO is created (or set on the draft); kept as sent
@@ -113,6 +114,7 @@ export const purchaseOrders = commerceSchema.table(
         table.supplierId,
         siteStratum(table.purchasingGroupId),
         table.currencyCode,
+        sql`(case when ${table.orderDateFixed} then ${table.orderDate} else 'infinity'::date end)`,
       )
       .where(sql`${table.status} = ${sql.raw(`'${PurchaseOrderStatusValues.DRAFT}'`)}`),
     ...siteDocumentPolicies({ purchasingOrgWrites: true, purchasingGroups: true }),
