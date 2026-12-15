@@ -9,6 +9,12 @@ export const ProviderCodeValues = {
 export const ProviderAccountModeValues = ['TEST', 'LIVE'] as const;
 export type ProviderAccountMode = (typeof ProviderAccountModeValues)[number];
 
+export const ShipmentPickupTypeValues = ['SELLER', 'WAREHOUSE'] as const;
+export type ShipmentPickupType = (typeof ShipmentPickupTypeValues)[number];
+
+export const ShipmentReturnTypeValues = ['SELLER', 'ORIGIN'] as const;
+export type ShipmentReturnType = (typeof ShipmentReturnTypeValues)[number];
+
 export interface ProviderDescriptor {
   code: string;
   credentialFields: string[];
@@ -130,6 +136,8 @@ export interface ProviderBookingInput {
   pickupTime: string | null;
   // A contact email for the pickup place, for a provider that needs one to register it
   pickupEmail: string | null;
+  pickupType: ShipmentPickupType;
+  returnType: ShipmentReturnType;
   packages: ProviderBookingPackage[];
 }
 

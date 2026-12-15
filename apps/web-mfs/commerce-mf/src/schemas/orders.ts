@@ -961,14 +961,14 @@ export const sealOrderPackageSchema = z
     length: packageSizeField('Length'),
     width: packageSizeField('Width'),
     height: packageSizeField('Height'),
-    weightKg: zodNumericField({
+    weightGrams: zodNumericField({
       required: 'Weight is required',
       positive: true,
       positiveMessage: 'Weight must be more than 0',
-      min: 0.001,
-      minMessage: 'Weight must be at least 0.001 kg',
-      max: 1000,
-      maxMessage: 'Weight must be at most 1000 kg',
+      integer: true,
+      integerMessage: 'Weight must be in whole grams',
+      max: 1_000_000,
+      maxMessage: 'Weight must be at most 1,000,000 g',
     }),
   })
   .superRefine((data, ctx) => {
@@ -990,7 +990,7 @@ export type SealOrderPackageFormData = z.infer<typeof sealOrderPackageSchema>;
 export function toSealOrderPackagePayload(data: SealOrderPackageFormData): SealOrderPackagePayload {
   const { length, width, height } = data;
   return {
-    weightGrams: new Decimal(data.weightKg).times(1000).round().toNumber(),
+    weightGrams: data.weightGrams,
     ...(length !== null && width !== null && height !== null ? { length, width, height } : {}),
   };
 }
@@ -1290,6 +1290,51 @@ export function needsPickupRequest(providerCode: string): boolean {
   return PICKUP_REQUEST_PROVIDERS.includes(providerCode);
 }
 
+export const ShipmentPickupTypeValues = {
+  SELLER: 'SELLER',
+  WAREHOUSE: 'WAREHOUSE',
+} as const;
+export type ShipmentPickupType = (typeof ShipmentPickupTypeValues)[keyof typeof ShipmentPickupTypeValues];
+
+export const ShipmentReturnTypeValues = {
+  SELLER: 'SELLER',
+  ORIGIN: 'ORIGIN',
+} as const;
+export type ShipmentReturnType = (typeof ShipmentReturnTypeValues)[keyof typeof ShipmentReturnTypeValues];
+
+export const SHIPMENT_PICKUP_TYPE_OPTIONS = [
+  {
+    value: ShipmentPickupTypeValues.SELLER,
+    label: 'Seller',
+    description: 'A rider collects the parcel from the store',
+  },
+  {
+    value: ShipmentPickupTypeValues.WAREHOUSE,
+    label: 'Warehouse',
+    description: 'The parcel is handed over at a warehouse',
+  },
+];
+
+export const SHIPMENT_RETURN_TYPE_OPTIONS = [
+  {
+    value: ShipmentReturnTypeValues.SELLER,
+    label: 'Seller',
+    description: 'An undelivered parcel comes back to the pickup address',
+  },
+  {
+    value: ShipmentReturnTypeValues.ORIGIN,
+    label: 'Origin',
+    description: 'An undelivered parcel goes back to your warehouse',
+  },
+];
+
+const PICKUP_AND_RETURN_TYPE_PROVIDERS = ['shadowfax'];
+
+// True when the courier lets the booking choose who hands the parcel over and where an undelivered one goes back
+export function offersPickupAndReturnTypes(providerCode: string): boolean {
+  return PICKUP_AND_RETURN_TYPE_PROVIDERS.includes(providerCode);
+}
+
 // True when the order's address lacks a part every courier needs, so the booking asks for it
 export function needsDeliveryAddress(order: Pick<OrderDetail, 'shipmentAddress' | 'customerPhone'>): boolean {
   const address = order.shipmentAddress;
@@ -1305,6 +1350,9 @@ export const createShipmentSchema = z
     askPickup: z.boolean(),
     pickupAt: z.string().nullable(),
     pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
+    askTypes: z.boolean(),
+    pickupType: z.enum(ShipmentPickupTypeValues, 'Choose a pickup type'),
+    returnType: z.enum(ShipmentReturnTypeValues, 'Choose a return type'),
     askAddress: z.boolean(),
     deliveryAddress: z.object({
       line1: z.string().trim(),
@@ -1345,6 +1393,8 @@ export interface CreateOrderShipmentPayload {
   pickupTime?: string;
   // Needed the first time a courier registers the site as a pickup place
   pickupEmail?: string;
+  pickupType?: ShipmentPickupType;
+  returnType?: ShipmentReturnType;
 }
 
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -1362,5 +1412,12 @@ export function toCreateShipmentPayload(accountId: string, data: CreateShipmentF
     ...(data.askAddress ? { deliveryAddress: { ...data.deliveryAddress, country: 'IN' } } : {}),
     ...(data.askPickup && data.pickupAt ? indiaClock(data.pickupAt) : {}),
     ...(data.askPickup && data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
+    ...(data.askTypes
+      ? {
+          pickupType: data.pickupType,
+          returnType:
+            data.pickupType === ShipmentPickupTypeValues.WAREHOUSE ? ShipmentReturnTypeValues.ORIGIN : data.returnType,
+        }
+      : {}),
   };
 }

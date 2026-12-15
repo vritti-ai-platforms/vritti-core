@@ -60,8 +60,12 @@ import {
 export class OrdersDomainService {
   private readonly logger = new Logger(OrdersDomainService.name);
 
-  private static readonly FIELD_MAP: FieldMap = {
+  private static readonly SEARCH_FIELD_MAP: FieldMap = {
     orderNumber: { column: orders.orderNumber, type: 'string' },
+    customerName: { column: orders.customerName, type: 'string' },
+  };
+  private static readonly FILTER_FIELD_MAP: FieldMap = {
+    ...OrdersDomainService.SEARCH_FIELD_MAP,
     status: { column: orders.status, type: 'string' },
     shipmentStatus: { column: orders.shipmentStatus, type: 'string' },
     paymentStatus: { column: orders.paymentStatus, type: 'string' },
@@ -530,10 +534,10 @@ export class OrdersDomainService {
 
   // Returns paginated orders for the data table
   async findForTable(state: TableState): Promise<{ result: OrderDto[]; count: number }> {
-    const filterWhere = FilterProcessor.buildWhere(state.filters, OrdersDomainService.FIELD_MAP);
-    const searchWhere = FilterProcessor.buildSearch(state.search, OrdersDomainService.FIELD_MAP);
+    const filterWhere = FilterProcessor.buildWhere(state.filters, OrdersDomainService.FILTER_FIELD_MAP);
+    const searchWhere = FilterProcessor.buildSearch(state.search, OrdersDomainService.SEARCH_FIELD_MAP);
     const where = and(filterWhere, searchWhere);
-    const orderBy = FilterProcessor.buildOrderBy(state.sort, OrdersDomainService.FIELD_MAP);
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, OrdersDomainService.FILTER_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
 
     const { result: rows, count } = await this.repository.findAllAndCount({

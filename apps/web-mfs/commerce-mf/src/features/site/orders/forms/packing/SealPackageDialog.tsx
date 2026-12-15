@@ -1,6 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
-import Decimal from '@vritti/quantum-ui/decimal';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
@@ -28,7 +27,7 @@ interface SealPackageDialogProps {
   notPacked?: number;
 }
 
-// Seals a package at its weight in kg and its size in cm: a typed package starts at its type's size and needs all
+// Seals a package at its weight in grams and its size in cm: a typed package starts at its type's size and needs all
 // three, an item in its own packaging gives all three or none. Shows the volumetric weight and the charged weight
 export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({
   orderId,
@@ -45,14 +44,13 @@ export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({
       length: pkg.length,
       width: pkg.width,
       height: pkg.height,
-      ...(pkg.weightGrams !== null && { weightKg: new Decimal(pkg.weightGrams).div(1000).toNumber() }),
+      ...(pkg.weightGrams !== null && { weightGrams: pkg.weightGrams }),
     },
   });
   const sealMutation = useSealOrderPackage({ onSuccess });
 
-  const [length, width, height, weightKg] = form.watch(['length', 'width', 'height', 'weightKg']);
+  const [length, width, height, weightGrams] = form.watch(['length', 'width', 'height', 'weightGrams']);
   const volumetric = volumetricWeightGrams(length, width, height);
-  const weightGrams = weightKg > 0 ? new Decimal(weightKg).times(1000).round().toNumber() : 0;
   const lines = packageItemLines(pkg);
 
   return (
@@ -60,7 +58,6 @@ export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({
       form={form}
       mutation={sealMutation}
       onCancel={onCancel}
-      fieldMapping={{ weightGrams: 'weightKg' }}
       transformSubmit={(data) => ({ id: orderId, packageId: pkg.id, ...toSealOrderPackagePayload(data) })}
     >
       <div className="rounded-lg border">
@@ -100,18 +97,18 @@ export const SealPackageDialog: React.FC<SealPackageDialogProps> = ({
         <TextField name="height" label="Height" type="number" positive step="0.001" endAdornment="cm" />
       </div>
       <TextField
-        name="weightKg"
+        name="weightGrams"
         label="Weight"
         type="number"
+        integer
         positive
-        step="0.001"
-        endAdornment="kg"
+        endAdornment="g"
         placeholder="Weigh the packed package"
         autoFocus
         description={
           volumetric === null
             ? 'Enter the size to see the volumetric weight.'
-            : `Volumetric ${kgText(fmt, volumetric)}. Charged at ${kgText(fmt, Math.max(weightGrams, volumetric))}, the larger of the two.`
+            : `Volumetric ${kgText(fmt, volumetric)}. Charged at ${kgText(fmt, Math.max(weightGrams > 0 ? weightGrams : 0, volumetric))}, the larger of the two.`
         }
       />
       <DialogActions>

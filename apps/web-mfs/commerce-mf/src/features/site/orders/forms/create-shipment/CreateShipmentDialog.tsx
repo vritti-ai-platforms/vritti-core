@@ -4,10 +4,12 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
+import { Select } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { useCreateOrderShipment } from '@/hooks/site/orders';
 import {
   type CreateShipmentFormData,
@@ -19,7 +21,12 @@ import {
   type OrderCourierEstimate,
   type OrderCourierOption,
   type OrderDetail,
+  offersPickupAndReturnTypes,
+  SHIPMENT_PICKUP_TYPE_OPTIONS,
+  SHIPMENT_RETURN_TYPE_OPTIONS,
   type ShipmentAddress,
+  ShipmentPickupTypeValues,
+  ShipmentReturnTypeValues,
   toCreateShipmentPayload,
 } from '@/schemas/orders';
 import { courierMoney, courierName } from '../../components/CourierEstimate';
@@ -47,6 +54,7 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
   const fmt = useFormatters();
   const askPickup = needsPickupRequest(courier.providerCode);
   const askAddress = needsDeliveryAddress(order);
+  const askTypes = offersPickupAndReturnTypes(courier.providerCode);
   const provider = courierName(courier.providerCode);
   const form = useForm<CreateShipmentFormData>({
     resolver: zodResolver(createShipmentSchema),
@@ -54,6 +62,9 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
       askPickup,
       pickupAt: null,
       pickupEmail: '',
+      askTypes,
+      pickupType: ShipmentPickupTypeValues.SELLER,
+      returnType: ShipmentReturnTypeValues.SELLER,
       askAddress,
       deliveryAddress: {
         line1: order.shipmentAddress?.line1 ?? '',
@@ -66,6 +77,12 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
   });
   const createMutation = useCreateOrderShipment({ onSuccess });
   const isCod = order.paymentStatus === 'COD';
+  const fromWarehouse = useWatch({ control: form.control, name: 'pickupType' }) === ShipmentPickupTypeValues.WAREHOUSE;
+
+  // Moves the return to the origin once the pickup is a warehouse, the only return such a pickup takes
+  useEffect(() => {
+    if (fromWarehouse) form.setValue('returnType', ShipmentReturnTypeValues.ORIGIN);
+  }, [fromWarehouse, form]);
 
   return (
     <Form
@@ -108,6 +125,27 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
         type="string"
         value={[order.customerName, formatOrderAddress(order.shipmentAddress)].filter(Boolean).join(', ') || null}
       />
+      {askTypes && (
+        <div className="grid grid-cols-2 gap-3">
+          <Select
+            name="pickupType"
+            label="Pickup type"
+            placeholder="Select pickup type"
+            options={SHIPMENT_PICKUP_TYPE_OPTIONS}
+          />
+          <Select
+            name="returnType"
+            label="Return type"
+            placeholder="Select return type"
+            options={
+              fromWarehouse
+                ? SHIPMENT_RETURN_TYPE_OPTIONS.filter((option) => option.value === ShipmentReturnTypeValues.ORIGIN)
+                : SHIPMENT_RETURN_TYPE_OPTIONS
+            }
+            description={fromWarehouse ? 'A warehouse pickup always returns to the origin.' : undefined}
+          />
+        </div>
+      )}
       {askPickup && (
         <div className="grid grid-cols-2 gap-3">
           <p className="col-span-2 text-muted-foreground text-sm">

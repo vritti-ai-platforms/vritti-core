@@ -103,6 +103,8 @@ export class ShipmentsRootService {
         pickupDate: dto.pickupDate ?? null,
         pickupTime: dto.pickupTime ?? null,
         pickupEmail: dto.pickupEmail ?? null,
+        pickupType: dto.pickupType ?? 'SELLER',
+        returnType: dto.returnType ?? 'SELLER',
         packages: packages.map((item) => ({
           packageId: item.packageId,
           sequence: item.sequence,
