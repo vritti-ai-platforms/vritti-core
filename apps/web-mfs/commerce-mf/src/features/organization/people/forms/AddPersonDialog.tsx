@@ -1,3 +1,4 @@
+import { NumberHolderValues } from '@vritti/country-rules/identifiers';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -6,7 +7,6 @@ import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
-import { NumberHolderValues } from '@vritti/standard-numbers';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useCreatePerson } from '@/hooks/organization/people';

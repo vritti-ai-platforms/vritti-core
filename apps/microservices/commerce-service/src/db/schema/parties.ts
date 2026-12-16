@@ -99,7 +99,7 @@ export function partyAddressLine(
 }
 
 // Identifier types with no number format, kept as typed: a person may hold any, a company only OTHER. Every other type
-// is a format code from @vritti/standard-numbers that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …)
+// is a format code from @vritti/country-rules that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …)
 export const GeneralIdentifierTypeValues = {
   PASSPORT: 'PASSPORT',
   DRIVING_LICENSE: 'DRIVING_LICENSE',
@@ -168,7 +168,7 @@ export const partyRelationships = commerceSchema.table(
 export type PartyRelationship = typeof partyRelationships.$inferSelect;
 export type NewPartyRelationship = typeof partyRelationships.$inferInsert;
 
-// The registration type of a number no format in @vritti/standard-numbers covers yet, kept as typed; every other type is
+// The registration type of a number no format in @vritti/country-rules covers yet, kept as typed; every other type is
 // a tax registration format code of the registration's country (GSTIN, VAT, ABN, TRN, …)
 export const OTHER_TAX_REGISTRATION_TYPE = 'OTHER';
 

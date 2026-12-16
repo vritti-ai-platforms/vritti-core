@@ -16,7 +16,7 @@ import {
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
-import { NumberKindValues, numberFormatCodes } from '@vritti/standard-numbers';
+import { NumberKindValues, numberFormatCodes } from '@vritti/country-rules/identifiers';
 import {
   blockedForEvery,
   hasSourcingRule,

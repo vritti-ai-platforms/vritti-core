@@ -20,7 +20,7 @@
     "@module-federation/runtime": "^2.9.3",
     "@tanstack/react-query": "5.104.0",
     "@vritti/commerce-permissions": "workspace:*",
-    "@vritti/standard-numbers": "workspace:*",
+    "@vritti/country-rules": "0.1.0",
     "@vritti/platform": "0.1.1",
     "@vritti/platform-ui": "0.1.2",
     "@vritti/quantum-ui": "0.8.5",

@@ -1,6 +1,6 @@
+import { NumberHolderValues } from '@vritti/country-rules/identifiers';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
-import { NumberHolderValues } from '@vritti/standard-numbers';
 import { refineAddressParts } from './party-addresses';
 import { checkIdentifierValue } from './party-identifiers';
 import { countryCodeField } from './tax-jurisdictions';
