@@ -1,7 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
-import { formatOrderAddress, type OrderDetail } from '@/schemas/orders';
+import type { OrderDetail } from '@/schemas/orders';
 import { OrderAmountBreakdown } from './OrderAmountBreakdown';
 import { OrderStatusBadges } from './OrderStatusBadges';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './order-labels';
@@ -13,12 +13,12 @@ interface OrderOverviewProps {
 // The order at a glance: what it is, who it is for, and how its total is made up
 export const OrderOverview = ({ order }: OrderOverviewProps) => {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle>Order Info</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-6">
+        <CardContent className="grid grid-cols-2 gap-6 sm:grid-cols-3">
           <DetailField label="Order Number" type="string" mono value={order.orderNumber} />
           <DetailField
             label="Type"
@@ -47,7 +47,7 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
           {order.cancelledByCustomer !== null && (
             <DetailField label="Cancelled By" type="string" value={order.cancelledByCustomer ? 'Customer' : 'Staff'} />
           )}
-          <DetailField label="Notes" type="string" value={order.notes} className="col-span-2" />
+          <DetailField label="Notes" type="string" value={order.notes} className="col-span-full" />
         </CardContent>
       </Card>
 
@@ -55,21 +55,16 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
         <CardHeader>
           <CardTitle>Customer</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-6">
+        <CardContent className="grid grid-cols-2 gap-6 sm:grid-cols-3">
           <DetailField label="Name" type="string" value={order.customerName} />
           <DetailField label="Phone" type="string" value={order.customerPhone} />
           {order.shipmentAddress && (
-            <DetailField
-              label="Shipment Address"
-              type="string"
-              value={formatOrderAddress(order.shipmentAddress)}
-              className="col-span-2"
-            />
+            <DetailField label="Shipment Address" type="address" value={order.shipmentAddress} className="col-span-full" />
           )}
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-2">
+      <Card>
         <CardHeader>
           <CardTitle>Amount Breakdown</CardTitle>
         </CardHeader>

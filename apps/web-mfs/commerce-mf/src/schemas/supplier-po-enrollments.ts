@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
@@ -81,7 +82,7 @@ export interface SupplierPoEnrollment {
   orderPhoneCommunicationId: string | null;
   orderPhone: string | null;
   orderAddressId: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;

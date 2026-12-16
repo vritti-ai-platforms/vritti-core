@@ -1,4 +1,5 @@
 import { SITE_SALES_INVOICES } from '@vritti/commerce-permissions/sales-invoices';
+import type { Address } from '@vritti/quantum-ui/address';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
@@ -13,8 +14,6 @@ import { useMemo } from 'react';
 import { useDownloadSalesInvoicePdf, useSalesInvoice } from '@/hooks/site/sales-invoices';
 import {
   formatPlaceOfSupply,
-  formatSalesInvoiceAddress,
-  type SalesInvoiceAddress,
   type SalesInvoiceLine,
   type SalesInvoiceTax,
   salesInvoiceDocumentTypeConfig,
@@ -27,7 +26,7 @@ interface PartyCardProps {
   siteName: string;
   legalName: string;
   registrationNumber: string;
-  address: SalesInvoiceAddress | null;
+  address: Address | null;
 }
 
 // A party to the invoice as printed on it
@@ -41,7 +40,7 @@ const PartyCard: React.FC<PartyCardProps> = ({ title, siteName, legalName, regis
         <DetailField label="Legal Name" type="string" value={legalName} />
         <DetailField label="Site" type="string" value={siteName} />
         <DetailField label="Tax Reg. No." type="string" value={registrationNumber} mono />
-        <DetailField label="Address" type="string" value={address ? formatSalesInvoiceAddress(address) : null} />
+        <DetailField label="Address" type="address" value={address} />
       </div>
     </CardContent>
   </Card>

@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
@@ -237,14 +238,6 @@ export interface StockTransferIssueTransfer {
   transferNumber: string;
 }
 
-export interface StockTransferAddress {
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-}
-
 export interface StockTransferIssueDetail {
   id: string;
   issueNumber: string;
@@ -256,8 +249,8 @@ export interface StockTransferIssueDetail {
   valueAtCost: CurrencyValue;
   transportDocument: StockTransferTransportDocument | null;
   salesInvoice: StockTransferSalesInvoice | null;
-  senderAddress: StockTransferAddress;
-  receiverAddress: StockTransferAddress;
+  senderAddress: Address;
+  receiverAddress: Address;
   postedAt: string;
   createdAt: string;
   lines: StockTransferIssueLine[];
@@ -600,9 +593,3 @@ export function buildWriteOffStockTransferSchema(plan: StockTransferReceiptPlanL
 }
 
 export type WriteOffStockTransferFormData = z.infer<ReturnType<typeof buildWriteOffStockTransferSchema>>;
-
-// An address as one line, its parts in order; none when it has no parts
-export function formatStockTransferAddress(address: StockTransferAddress): string | null {
-  const parts = [address.address, address.city, address.state, address.postalCode, address.country].filter(Boolean);
-  return parts.length > 0 ? parts.join(', ') : null;
-}

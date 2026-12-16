@@ -45,7 +45,7 @@ export const SupplierContactCard: React.FC<SupplierContactCardProps> = ({ bindin
           <DetailField label="Order Person" type="string" value={purchaseOrder.orderContactName} />
           <DetailField label="Order Email" type="string" value={purchaseOrder.orderEmail} />
           <DetailField label="Order Phone" type="string" value={purchaseOrder.orderPhone} />
-          <DetailField label="Order Address" type="string" value={purchaseOrder.orderAddress} />
+          <DetailField label="Order Address" type="address" value={purchaseOrder.orderAddress} />
         </div>
       </CardContent>
       <Dialog

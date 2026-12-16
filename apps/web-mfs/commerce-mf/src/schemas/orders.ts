@@ -1,7 +1,8 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodAddressField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
 export type OrderChannel = 'ONLINE' | 'WALK_IN' | 'STAFF';
@@ -134,28 +135,6 @@ export interface OrderData {
   updatedAt: string;
 }
 
-// Where a delivery order goes. A courier needs the city, state, postal code and country; an order placed before they were kept holds
-// its whole address in line1
-export interface OrderAddress {
-  name?: string | null;
-  phone?: string | null;
-  line1: string;
-  line2?: string | null;
-  city?: string | null;
-  state?: string | null;
-  postalCode?: string | null;
-  country?: string | null;
-}
-
-// The address as one line to read: the street lines, then "City, State PostalCode"
-export function formatOrderAddress(address: OrderAddress | null): string | null {
-  if (!address) return null;
-  const place = [address.city, [address.state, address.postalCode].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(', ');
-  return [address.line1, address.line2, place].filter(Boolean).join(', ');
-}
-
 // Why staff cannot change an order's items or charges now
 export const OrderEditLockValues = {
   NOT_STAFF_ORDER: 'NOT_STAFF_ORDER',
@@ -172,7 +151,7 @@ export interface OrderDetail extends OrderData {
   // Why staff cannot change its items, or its delivery charge and discount, now; null while they can
   itemsLock: OrderEditLock | null;
   chargesLock: OrderEditLock | null;
-  shipmentAddress: OrderAddress | null;
+  shipmentAddress: Address | null;
   notes: string | null;
   holdReason: string | null;
   fulfilledAt: string | null;
@@ -1099,22 +1078,11 @@ export type ShipmentStatus =
   | 'CANCELLED'
   | 'LOST';
 
+// Who hands over or receives a parcel, and where
 export interface ShipmentAddress {
   name: string;
   phone: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-}
-
-// A courier's address on one line, as the courier holds it
-export function formatShipmentAddress(address: ShipmentAddress): string {
-  return [address.name, address.line1, address.line2, address.city, address.state, address.postalCode]
-    .filter(Boolean)
-    .join(', ');
+  address: Address;
 }
 
 export interface ShipmentEvent {
@@ -1337,64 +1305,50 @@ export function offersPickupAndReturnTypes(providerCode: string): boolean {
   return PICKUP_AND_RETURN_TYPE_PROVIDERS.includes(providerCode);
 }
 
-// True when the order's address lacks a part every courier needs, so the booking asks for it
+// The parts of an address a courier needs beyond those its country requires
+const COURIER_PARTS = ['city', 'region', 'postalCode'] as const;
+
+// True when the order has no address a courier can use, or no phone, so the booking asks for them
 export function needsDeliveryAddress(order: Pick<OrderDetail, 'shipmentAddress' | 'customerPhone'>): boolean {
   const address = order.shipmentAddress;
-  return (
-    !address?.line1 ||
-    !address.city ||
-    !address.state ||
-    !address.postalCode ||
-    !address.country ||
-    !(address.phone || order.customerPhone)
-  );
+  return !address || COURIER_PARTS.some((part) => !address[part]) || !order.customerPhone;
 }
 
 // What a courier is booked with beyond the packages: when it should collect and an email, for a courier that collects
-// only when asked, and the address when the order lacks a part of it
-export const createShipmentSchema = z
-  .object({
-    askPickup: z.boolean(),
-    pickupAt: z.string().nullable(),
-    pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
-    askTypes: z.boolean(),
-    pickupType: z.enum(ShipmentPickupTypeValues, 'Choose a pickup type'),
-    returnType: z.enum(ShipmentReturnTypeValues, 'Choose a return type'),
-    askAddress: z.boolean(),
-    deliveryAddress: z.object({
-      line1: z.string().trim(),
-      city: z.string().trim(),
-      state: z.string().trim(),
-      postalCode: z.string().trim().max(20, 'Postal code must be at most 20 characters'),
-      country: z.string().optional(),
-      phone: z.string().trim(),
-    }),
-  })
-  .superRefine((data, ctx) => {
-    if (data.askPickup) {
-      if (!data.pickupAt || Number.isNaN(Date.parse(data.pickupAt))) {
+// only when asked, and an address and phone when the order has none a courier can use
+export function buildCreateShipmentSchema(askAddress: boolean) {
+  const deliveryAddress = z
+    .object({ phone: z.string().trim().min(1, 'Phone is required'), address: zodAddressField() })
+    .superRefine((data, ctx) => {
+      for (const part of COURIER_PARTS) {
+        if (!data.address[part])
+          ctx.addIssue({ code: 'custom', path: ['address', part], message: 'Required by the courier' });
+      }
+    });
+  return z
+    .object({
+      askPickup: z.boolean(),
+      pickupAt: z.string().nullable(),
+      pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
+      askTypes: z.boolean(),
+      pickupType: z.enum(ShipmentPickupTypeValues, 'Choose a pickup type'),
+      returnType: z.enum(ShipmentReturnTypeValues, 'Choose a return type'),
+      deliveryAddress: askAddress ? deliveryAddress : z.undefined(),
+    })
+    .superRefine((data, ctx) => {
+      if (data.askPickup && (!data.pickupAt || Number.isNaN(Date.parse(data.pickupAt)))) {
         ctx.addIssue({ code: 'custom', path: ['pickupAt'], message: 'Pickup date and time are required' });
       }
-    }
-    if (!data.askAddress) return;
-    const required = [
-      ['line1', 'Address is required'],
-      ['city', 'City is required'],
-      ['state', 'State is required'],
-      ['postalCode', 'Postal code is required'],
-      ['country', 'Country is required'],
-      ['phone', 'Phone is required'],
-    ] as const;
-    for (const [field, message] of required) {
-      if (!data.deliveryAddress[field]) ctx.addIssue({ code: 'custom', path: ['deliveryAddress', field], message });
-    }
-  });
+    });
+}
 
-export type CreateShipmentFormData = z.infer<typeof createShipmentSchema>;
+export type CreateShipmentFormValues = z.input<ReturnType<typeof buildCreateShipmentSchema>>;
+export type CreateShipmentFormData = z.output<ReturnType<typeof buildCreateShipmentSchema>>;
 
 export interface CreateOrderShipmentPayload {
   accountId: string;
-  deliveryAddress?: OrderAddress;
+  // Where to deliver instead of the order's own address, and the receiver's phone
+  deliveryAddress?: { phone: string; address: Address };
   // For a courier that must be asked to collect: the day and the time, on the site's clock
   pickupDate?: string;
   pickupTime?: string;
@@ -1423,7 +1377,7 @@ function siteClock(instant: string, timeZone: string | null): { pickupDate: stri
   };
 }
 
-// The booking form as the API takes it: the address and the pickup request only when they were asked for
+// The booking form as the API takes it: the pickup request only when it was asked for
 export function toCreateShipmentPayload(
   accountId: string,
   data: CreateShipmentFormData,
@@ -1431,7 +1385,7 @@ export function toCreateShipmentPayload(
 ): CreateOrderShipmentPayload {
   return {
     accountId,
-    ...(data.askAddress ? { deliveryAddress: data.deliveryAddress } : {}),
+    ...(data.deliveryAddress ? { deliveryAddress: data.deliveryAddress } : {}),
     ...(data.askPickup && data.pickupAt ? siteClock(data.pickupAt, timeZone) : {}),
     ...(data.askPickup && data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
     ...(data.askTypes

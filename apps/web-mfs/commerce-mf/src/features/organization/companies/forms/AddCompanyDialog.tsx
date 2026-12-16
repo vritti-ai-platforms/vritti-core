@@ -1,3 +1,4 @@
+import { AddressField } from '@vritti/quantum-ui/AddressField';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -9,7 +10,7 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useCreateCompany } from '@/hooks/organization/companies';
-import { type CreateCompanyFormData, createCompanySchema } from '@/schemas/companies';
+import { type CreateCompanyFormData, type CreateCompanyFormValues, createCompanySchema } from '@/schemas/companies';
 
 interface AddCompanyDialogProps {
   onSuccess: () => void;
@@ -18,7 +19,7 @@ interface AddCompanyDialogProps {
 
 export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, onCancel }) => {
   const orgCountryCode = useOrgCountryCode();
-  const form = useForm<CreateCompanyFormData>({
+  const form = useForm<CreateCompanyFormValues, unknown, CreateCompanyFormData>({
     resolver: zodResolver(createCompanySchema),
     defaultValues: {
       displayName: '',
@@ -26,13 +27,8 @@ export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, o
       email: '',
       phone: '',
       website: '',
-      line1: '',
-      line2: '',
-      city: '',
-      region: '',
-      postalCode: '',
       countryCode: orgCountryCode,
-      addressCountryCode: orgCountryCode,
+      address: { countryCode: orgCountryCode },
     },
   });
 
@@ -51,17 +47,7 @@ export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, o
         phone: data.phone,
         website: data.website,
         countryCode: data.countryCode,
-        address:
-          data.line1 && data.addressCountryCode
-            ? {
-                line1: data.line1,
-                line2: data.line2,
-                city: data.city,
-                region: data.region,
-                postalCode: data.postalCode,
-                countryCode: data.addressCountryCode,
-              }
-            : undefined,
+        address: data.address,
       })}
     >
       <div className="flex flex-col gap-6">
@@ -80,13 +66,12 @@ export const AddCompanyDialog: React.FC<AddCompanyDialogProps> = ({ onSuccess, o
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
           <TextField name="website" label="Website" placeholder="e.g. https://acme.com" />
         </FormSection>
-        <FormSection title="Primary Address" description="Optional — add more on the Addresses tab.">
-          <TextField name="line1" label="Address Line 1" placeholder="e.g. 12 MG Road" />
-          <TextField name="line2" label="Address Line 2" placeholder="e.g. Suite 4, 2nd Floor" />
-          <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
-          <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
-          <TextField name="postalCode" label="Postal Code" placeholder="e.g. 560001" />
-          <ISOCountrySelector name="addressCountryCode" label="Country" clearable={false} />
+        <FormSection
+          title="Primary Address"
+          description="Optional — add more on the Addresses tab."
+          contentClassName="block"
+        >
+          <AddressField name="address" />
         </FormSection>
       </div>
       <DialogActions>

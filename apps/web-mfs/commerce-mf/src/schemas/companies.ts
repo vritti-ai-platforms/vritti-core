@@ -1,6 +1,6 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z } from '@vritti/quantum-ui/zod';
-import { refineAddressParts } from './party-addresses';
+import { z, zodAddressField } from '@vritti/quantum-ui/zod';
 import {
   type PartyFunctionAssignment,
   type PartyFunctionOption,
@@ -36,59 +36,25 @@ export const CONTACT_FUNCTION_OPTIONS: PartyFunctionOption[] = CONTACT_FUNCTIONS
   label: CONTACT_FUNCTION_LABELS[value],
 }));
 
-export const createCompanySchema = z
-  .object({
-    displayName: z.string().min(1, 'Name is required').max(255, 'Name must be at most 255 characters'),
-    legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
-    email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
-    phone: z.string().max(20).optional(),
-    website: z.string().max(255).optional(),
-    countryCode: countryCodeField,
-    line1: z.string().max(255).optional(),
-    line2: z.string().optional(),
-    city: z.string().optional(),
-    region: z.string().optional(),
-    postalCode: z.string().max(20).optional(),
-    addressCountryCode: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.line1 && !data.addressCountryCode) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['addressCountryCode'],
-        message: 'Country is required when an address is entered',
-      });
-    }
-    // An address is optional here, but one that is entered is entered whole
-    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
-  });
+export const createCompanySchema = z.object({
+  displayName: z.string().min(1, 'Name is required').max(255, 'Name must be at most 255 characters'),
+  legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
+  email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
+  phone: z.string().max(20).optional(),
+  website: z.string().max(255).optional(),
+  countryCode: countryCodeField,
+  address: zodAddressField({ optional: true }),
+});
 
-export const updateCompanySchema = z
-  .object({
-    displayName: z.string().min(1, 'Name is required').max(255).optional(),
-    legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
-    email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
-    phone: z.string().max(20).nullable().optional(),
-    website: z.string().max(255).nullable().optional(),
-    countryCode: countryCodeField,
-    line1: z.string().max(255).optional(),
-    line2: z.string().optional(),
-    city: z.string().optional(),
-    region: z.string().optional(),
-    postalCode: z.string().max(20).optional(),
-    addressCountryCode: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.line1 && !data.addressCountryCode) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['addressCountryCode'],
-        message: 'Country is required when an address is entered',
-      });
-    }
-    // An address is optional here, but one that is entered is entered whole
-    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
-  });
+export const updateCompanySchema = z.object({
+  displayName: z.string().min(1, 'Name is required').max(255).optional(),
+  legalName: z.string({ error: 'Legal name is required' }).min(1, 'Legal name is required').max(255),
+  email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
+  phone: z.string().max(20).nullable().optional(),
+  website: z.string().max(255).nullable().optional(),
+  countryCode: countryCodeField,
+  address: zodAddressField({ optional: true }),
+});
 
 export const addCompanyContactSchema = z.object({
   personId: z.uuid('Person is required'),
@@ -103,19 +69,12 @@ export const updateCompanyContactSchema = z.object({
 
 export const companyRegistrationSchema = partyRegistrationSchema;
 
-export type CreateCompanyFormData = z.infer<typeof createCompanySchema>;
-export type UpdateCompanyFormData = z.infer<typeof updateCompanySchema>;
+export type CreateCompanyFormValues = z.input<typeof createCompanySchema>;
+export type CreateCompanyFormData = z.output<typeof createCompanySchema>;
+export type UpdateCompanyFormValues = z.input<typeof updateCompanySchema>;
+export type UpdateCompanyFormData = z.output<typeof updateCompanySchema>;
 export type AddCompanyContactFormData = z.infer<typeof addCompanyContactSchema>;
 export type UpdateCompanyContactFormData = z.infer<typeof updateCompanyContactSchema>;
-
-export interface CompanyAddressInput {
-  line1: string;
-  line2?: string;
-  city?: string;
-  region?: string;
-  postalCode?: string;
-  countryCode: string;
-}
 
 export interface CreateCompanyPayload {
   displayName: string;
@@ -124,7 +83,7 @@ export interface CreateCompanyPayload {
   phone?: string;
   website?: string;
   countryCode: string;
-  address?: CompanyAddressInput;
+  address?: Address;
 }
 
 export interface UpdateCompanyPayload {
@@ -134,7 +93,7 @@ export interface UpdateCompanyPayload {
   phone?: string | null;
   website?: string | null;
   countryCode?: string;
-  address?: CompanyAddressInput;
+  address?: Address;
 }
 
 export interface AddCompanyContactPayload {
@@ -173,15 +132,7 @@ export interface CompanyData {
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;
-  primaryAddress: {
-    id: string;
-    line1: string;
-    line2: string | null;
-    city: string | null;
-    region: string | null;
-    postalCode: string | null;
-    countryCode: string;
-  } | null;
+  primaryAddress: { id: string; address: Address } | null;
 }
 
 export interface CompanyContactRow {

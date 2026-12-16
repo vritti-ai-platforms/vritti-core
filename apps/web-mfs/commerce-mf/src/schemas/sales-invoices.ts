@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
@@ -67,14 +68,6 @@ export interface SalesInvoiceTableRow {
 
 export type SalesInvoicesTableResponse = TableResponse<SalesInvoiceTableRow>;
 
-export interface SalesInvoiceAddress {
-  address?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  country?: string;
-}
-
 export interface SalesInvoicePlaceOfSupply {
   id: string;
   name: string;
@@ -123,11 +116,11 @@ export interface SalesInvoiceDetail {
   sellerRegistrationId: string;
   sellerRegistrationNumber: string;
   sellerLegalName: string;
-  sellerAddress: SalesInvoiceAddress | null;
+  sellerAddress: Address | null;
   buyerRegistrationId: string;
   buyerRegistrationNumber: string;
   buyerLegalName: string;
-  buyerAddress: SalesInvoiceAddress | null;
+  buyerAddress: Address | null;
   placeOfSupply: SalesInvoicePlaceOfSupply | null;
   currencyCode: string;
   subtotal: CurrencyValue;
@@ -140,11 +133,6 @@ export interface SalesInvoiceDetail {
   createdAt: string;
   lines: SalesInvoiceLine[];
   taxSummary: SalesInvoiceTax[];
-}
-
-// An address as one line, its parts in order
-export function formatSalesInvoiceAddress(address: SalesInvoiceAddress): string {
-  return [address.address, address.city, address.state, address.postalCode, address.country].filter(Boolean).join(', ');
 }
 
 // The place of supply as on the invoice: the state with its GST state code

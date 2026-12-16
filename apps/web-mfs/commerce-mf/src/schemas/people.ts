@@ -1,7 +1,7 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import { NumberHolderValues } from '@vritti/quantum-ui/identifiers';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z } from '@vritti/quantum-ui/zod';
-import { refineAddressParts } from './party-addresses';
+import { z, zodAddressField } from '@vritti/quantum-ui/zod';
 import { checkIdentifierValue } from './party-identifiers';
 import { countryCodeField } from './tax-jurisdictions';
 
@@ -14,29 +14,15 @@ export const createPersonSchema = z
     countryCode: countryCodeField,
     identifierType: z.string().optional(),
     identifierValue: z.string().max(100).optional(),
-    line1: z.string().max(255).optional(),
-    line2: z.string().optional(),
-    city: z.string().optional(),
-    region: z.string().optional(),
-    postalCode: z.string().max(20).optional(),
-    addressCountryCode: z.string().optional(),
+    address: zodAddressField({ optional: true }),
   })
   .superRefine((data, ctx) => {
-    if (data.line1 && !data.addressCountryCode) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['addressCountryCode'],
-        message: 'Country is required when an address is entered',
-      });
-    }
     checkIdentifierValue(ctx, 'identifierValue', {
       countryCode: data.countryCode,
       holder: NumberHolderValues.PERSON,
       idType: data.identifierType,
       idValue: data.identifierValue,
     });
-    // An address is optional here, but one that is entered is entered whole
-    if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });
 
 export const updatePersonSchema = z.object({
@@ -47,7 +33,8 @@ export const updatePersonSchema = z.object({
   countryCode: countryCodeField,
 });
 
-export type CreatePersonFormData = z.infer<typeof createPersonSchema>;
+export type CreatePersonFormValues = z.input<typeof createPersonSchema>;
+export type CreatePersonFormData = z.output<typeof createPersonSchema>;
 export type UpdatePersonFormData = z.infer<typeof updatePersonSchema>;
 
 // How many rows each tab of a person's detail page lists
@@ -74,15 +61,7 @@ export interface PersonData {
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;
-  primaryAddress: {
-    id: string;
-    line1: string;
-    line2: string | null;
-    city: string | null;
-    region: string | null;
-    postalCode: string | null;
-    countryCode: string;
-  } | null;
+  primaryAddress: { id: string; address: Address } | null;
 }
 
 export type PeopleTableResponse = TableResponse<PersonData>;

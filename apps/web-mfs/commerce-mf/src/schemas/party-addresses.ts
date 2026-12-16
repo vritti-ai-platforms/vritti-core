@@ -1,5 +1,6 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z } from '@vritti/quantum-ui/zod';
+import { z, zodAddressField } from '@vritti/quantum-ui/zod';
 import {
   type PartyFunctionAssignment,
   type PartyFunctionOption,
@@ -22,60 +23,23 @@ export const ADDRESS_FUNCTION_OPTIONS: PartyFunctionOption[] = ADDRESS_FUNCTIONS
   label: ADDRESS_FUNCTION_LABELS[value],
 }));
 
-interface AddressParts {
-  city?: string | null;
-  region?: string | null;
-  postalCode?: string | null;
-}
+export const addAddressSchema = z.object({
+  address: zodAddressField(),
+  functions: z.array(partyFunctionAssignmentSchema),
+});
 
-// Flags what an address still lacks, each on its own field: every address has a city, and one in India a state and a
-// six-digit PIN code — what a courier needs to deliver to it. The server checks the same rule
-export function refineAddressParts(
-  address: AddressParts,
-  countryCode: string | null | undefined,
-  ctx: z.RefinementCtx,
-) {
-  if (!address.city?.trim()) ctx.addIssue({ code: 'custom', path: ['city'], message: 'City is required' });
-  if (countryCode !== 'IN') return;
-  if (!address.region?.trim()) ctx.addIssue({ code: 'custom', path: ['region'], message: 'State is required' });
-  if (!/^\d{6}$/.test(address.postalCode?.trim() ?? '')) {
-    ctx.addIssue({ code: 'custom', path: ['postalCode'], message: 'Enter a 6-digit PIN code' });
-  }
-}
-
-export const addAddressSchema = z
-  .object({
-    line1: z.string().min(1, 'Address line 1 is required').max(255, 'Address line 1 must be at most 255 characters'),
-    line2: z.string().max(255).optional(),
-    city: z.string().max(120, 'City must be at most 120 characters').optional(),
-    region: z.string().max(120, 'State must be at most 120 characters').optional(),
-    postalCode: z.string().max(20).optional(),
-    countryCode: z.string({ error: 'Select a country' }).length(2, 'Select a country'),
-    functions: z.array(partyFunctionAssignmentSchema),
-  })
-  .superRefine((data, ctx) => refineAddressParts(data, data.countryCode, ctx));
-
-export type AddAddressFormData = z.infer<typeof addAddressSchema>;
+export type AddAddressFormValues = z.input<typeof addAddressSchema>;
+export type AddAddressFormData = z.output<typeof addAddressSchema>;
 
 export interface AddAddressPayload {
-  line1: string;
-  line2?: string;
-  city?: string;
-  region?: string;
-  postalCode?: string;
-  countryCode: string;
+  address: Address;
   functions?: PartyFunctionAssignment[];
 }
 
 export interface PartyAddressRow {
   id: string;
   partyId: string;
-  line1: string;
-  line2: string | null;
-  city: string | null;
-  region: string | null;
-  postalCode: string | null;
-  countryCode: string;
+  address: Address;
   isActive: boolean;
   functions: PartyFunctionResponse[];
   orderingPurchasingOrgCount: number;
