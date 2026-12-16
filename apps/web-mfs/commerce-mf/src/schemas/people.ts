@@ -1,4 +1,4 @@
-import { NumberHolderValues } from '@vritti/country-rules/identifiers';
+import { NumberHolderValues } from '@vritti/quantum-ui/identifiers';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
 import { refineAddressParts } from './party-addresses';

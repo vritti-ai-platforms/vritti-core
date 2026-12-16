@@ -1,5 +1,5 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
-import { NumberHolderValues } from '@vritti/country-rules/identifiers';
+import { NumberHolderValues } from '@vritti/quantum-ui/identifiers';
 import type {
   AddressesBinding,
   BankAccountsBinding,

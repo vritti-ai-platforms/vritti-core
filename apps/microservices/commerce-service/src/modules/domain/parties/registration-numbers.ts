@@ -1,5 +1,5 @@
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import { isRegionalFormat, NumberKindValues, numberFormat } from '@vritti/country-rules/identifiers';
+import { isRegionalFormat, NumberKindValues, numberFormat } from '@vritti/api-sdk/identifiers';
 import { OTHER_TAX_REGISTRATION_TYPE } from '@/db/schema';
 
 // A registration number as stored, with the format's name and the region the number names (its first-level region

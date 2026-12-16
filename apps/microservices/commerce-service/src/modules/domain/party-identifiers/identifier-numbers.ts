@@ -1,5 +1,5 @@
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import { identifierFormat, NumberHolderValues } from '@vritti/country-rules/identifiers';
+import { identifierFormat, NumberHolderValues } from '@vritti/api-sdk/identifiers';
 import { GeneralIdentifierTypeValues, type PartyType, PartyTypeValues } from '@/db/schema';
 
 const GENERAL_TYPES: readonly string[] = Object.values(GeneralIdentifierTypeValues);

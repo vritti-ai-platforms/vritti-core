@@ -1,8 +1,8 @@
-import { NumberHolderValues } from '@vritti/country-rules/identifiers';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
+import { NumberHolderValues } from '@vritti/quantum-ui/identifiers';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';

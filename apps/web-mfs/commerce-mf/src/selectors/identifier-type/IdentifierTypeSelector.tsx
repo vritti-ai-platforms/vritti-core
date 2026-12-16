@@ -1,4 +1,4 @@
-import type { NumberHolder } from '@vritti/country-rules/identifiers';
+import type { NumberHolder } from '@vritti/quantum-ui/identifiers';
 import { type NoSelectFields, Select, type SelectProps } from '@vritti/quantum-ui/Select';
 import { useMemo } from 'react';
 import { identifierTypeOptions } from '@/schemas/party-identifiers';
