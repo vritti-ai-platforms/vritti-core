@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/quantum-ui/address';
 import type { BadgeProps } from '@vritti/quantum-ui/Badge';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
@@ -93,7 +94,7 @@ export interface PurchaseOrderData {
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;

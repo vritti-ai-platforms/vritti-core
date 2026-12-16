@@ -16,11 +16,7 @@ import type React from 'react';
 import { Suspense, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useStockTransferIssue } from '@/hooks/site/stock-transfers';
-import {
-  formatStockTransferAddress,
-  type StockTransferIssueLine,
-  stockTransferDocumentTypeConfig,
-} from '@/schemas/stock-transfers';
+import { type StockTransferIssueLine, stockTransferDocumentTypeConfig } from '@/schemas/stock-transfers';
 import { salesInvoicePath } from '@/utils/featurePaths';
 
 // An issue's document, value and transport document, and the batches it sent
@@ -93,10 +89,10 @@ const IssueDetails: React.FC<{ issueId: string }> = ({ issueId }) => {
         />
         <DetailField label="Value at Cost" type="currency" value={issue.valueAtCost} />
         <DetailField label="From" type="string" value={issue.supplyingSite.name} />
-        <DetailField label="Sender Address" type="string" value={formatStockTransferAddress(issue.senderAddress)} />
+        <DetailField label="Sender Address" type="address" value={issue.senderAddress} />
         <DetailField label="Posted" type="dateTime" value={issue.postedAt} />
         <DetailField label="To" type="string" value={issue.receivingSite.name} />
-        <DetailField label="Receiver Address" type="string" value={formatStockTransferAddress(issue.receiverAddress)} />
+        <DetailField label="Receiver Address" type="address" value={issue.receiverAddress} />
         {issue.salesInvoice && (
           <DetailField
             label="Sales Invoice"

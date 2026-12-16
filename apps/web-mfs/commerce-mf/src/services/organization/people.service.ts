@@ -1,4 +1,5 @@
 import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
+import type { Address } from '@vritti/quantum-ui/address';
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AddAddressPayload, PartyAddressesTableResponse, PartyAddressRow } from '@/schemas/party-addresses';
@@ -36,14 +37,7 @@ export interface CreatePersonPayload {
   countryCode: string;
   identifierType?: string;
   identifierValue?: string;
-  address?: {
-    line1: string;
-    line2?: string;
-    city?: string;
-    region?: string;
-    postalCode?: string;
-    countryCode: string;
-  };
+  address?: Address;
 }
 
 export interface UpdatePersonPayload {

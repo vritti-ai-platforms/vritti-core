@@ -1,14 +1,14 @@
+import { AddressField } from '@vritti/quantum-ui/AddressField';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
-import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
-import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
 import {
   ADDRESS_FUNCTION_OPTIONS,
   type AddAddressFormData,
+  type AddAddressFormValues,
   addAddressSchema,
   type PartyAddressRow,
 } from '@/schemas/party-addresses';
@@ -30,15 +30,10 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const form = useForm<AddAddressFormData>({
+  const form = useForm<AddAddressFormValues, unknown, AddAddressFormData>({
     resolver: zodResolver(addAddressSchema),
     defaultValues: {
-      line1: address.line1,
-      line2: address.line2 ?? '',
-      city: address.city ?? '',
-      region: address.region ?? '',
-      postalCode: address.postalCode ?? '',
-      countryCode: address.countryCode,
+      address: address.address,
       functions: address.functions.map((item) => ({ function: item.function, isPrimary: item.isPrimary })),
     },
   });
@@ -50,27 +45,11 @@ export const EditAddressDialog: React.FC<EditAddressDialogProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data: AddAddressFormData) => ({
-        addressId: address.id,
-        data: {
-          ...data,
-          line2: data.line2,
-          city: data.city,
-          region: data.region,
-          postalCode: data.postalCode,
-        },
-      })}
+      transformSubmit={(data: AddAddressFormData) => ({ addressId: address.id, data })}
     >
       <div className="flex flex-col gap-6">
-        <FormSection title="Street" contentClassName="grid grid-cols-1 gap-4">
-          <TextField name="line1" label="Address line 1" placeholder="e.g. 12 MG Road" />
-          <TextField name="line2" label="Address line 2" placeholder="Apartment, suite, etc." />
-        </FormSection>
-        <FormSection title="Location">
-          <ISOCountrySelector name="countryCode" label="Country" />
-          <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
-          <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
-          <TextField name="postalCode" label="Postal code" placeholder="e.g. 560001" />
+        <FormSection title="Address" contentClassName="block">
+          <AddressField name="address" />
         </FormSection>
         <FormSection title="Handles" contentClassName="block">
           <FunctionsEditor name="functions" label="Address Functions" options={ADDRESS_FUNCTION_OPTIONS} />

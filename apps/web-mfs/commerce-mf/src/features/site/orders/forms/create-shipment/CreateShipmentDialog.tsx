@@ -1,11 +1,12 @@
+import { AddressField } from '@vritti/quantum-ui/AddressField';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { useFormatters, useOrgCountryCode, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { PhoneField } from '@vritti/quantum-ui/PhoneField';
 import { Select } from '@vritti/quantum-ui/Select';
-import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -13,10 +14,9 @@ import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useCreateOrderShipment } from '@/hooks/site/orders';
 import {
+  buildCreateShipmentSchema,
   type CreateShipmentFormData,
-  createShipmentSchema,
-  formatOrderAddress,
-  formatShipmentAddress,
+  type CreateShipmentFormValues,
   needsDeliveryAddress,
   needsPickupRequest,
   type OrderCourierEstimate,
@@ -58,8 +58,9 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
   const askTypes = offersPickupAndReturnTypes(courier.providerCode);
   const provider = courierName(courier.providerCode);
   const timeZone = useWorkspaceTimeZone();
-  const form = useForm<CreateShipmentFormData>({
-    resolver: zodResolver(createShipmentSchema),
+  const orgCountryCode = useOrgCountryCode();
+  const form = useForm<CreateShipmentFormValues, unknown, CreateShipmentFormData>({
+    resolver: zodResolver(buildCreateShipmentSchema(askAddress)),
     defaultValues: {
       askPickup,
       pickupAt: null,
@@ -67,15 +68,12 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
       askTypes,
       pickupType: ShipmentPickupTypeValues.SELLER,
       returnType: ShipmentReturnTypeValues.SELLER,
-      askAddress,
-      deliveryAddress: {
-        line1: order.shipmentAddress?.line1 ?? '',
-        city: order.shipmentAddress?.city ?? '',
-        state: order.shipmentAddress?.state ?? '',
-        postalCode: order.shipmentAddress?.postalCode ?? '',
-        country: order.shipmentAddress?.country ?? undefined,
-        phone: order.shipmentAddress?.phone ?? order.customerPhone ?? '',
-      },
+      deliveryAddress: askAddress
+        ? {
+            phone: order.customerPhone ?? '',
+            address: order.shipmentAddress ?? { countryCode: orgCountryCode },
+          }
+        : undefined,
     },
   });
   const createMutation = useCreateOrderShipment({ onSuccess });
@@ -122,12 +120,14 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
           value={courierMoney(estimate.status === 'ESTIMATED' ? estimate.amount : null, estimate.currencyCode)}
         />
       </div>
-      <DetailField label="Pickup from" type="string" value={formatShipmentAddress(pickupAddress)} />
-      <DetailField
-        label="Deliver to"
-        type="string"
-        value={[order.customerName, formatOrderAddress(order.shipmentAddress)].filter(Boolean).join(', ') || null}
-      />
+      <div className="grid grid-cols-2 gap-4">
+        <DetailField label={`Pickup from ${pickupAddress.name}`} type="address" value={pickupAddress.address} />
+        <DetailField
+          label={order.customerName ? `Deliver to ${order.customerName}` : 'Deliver to'}
+          type="address"
+          value={order.shipmentAddress}
+        />
+      </div>
       {askTypes && (
         <div className="grid grid-cols-2 gap-3">
           <Select
@@ -169,18 +169,13 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
         </div>
       )}
       {askAddress && (
-        <div className="grid grid-cols-2 gap-3">
-          <p className="col-span-2 text-muted-foreground text-sm">
-            The order's address is missing parts {provider} needs. Fill them in to book.
+        <div className="flex flex-col gap-3">
+          <p className="text-muted-foreground text-sm">
+            {provider} needs a phone and the city, region and postal code of the address. Fill in what's missing to
+            book.
           </p>
-          <div className="col-span-2">
-            <TextField name="deliveryAddress.line1" label="Address" placeholder="House, building and street" />
-          </div>
-          <TextField name="deliveryAddress.city" label="City" />
-          <TextField name="deliveryAddress.state" label="State" />
-          <TextField name="deliveryAddress.postalCode" label="Postal Code" maxLength={20} />
-          <ISOCountrySelector name="deliveryAddress.country" />
-          <TextField name="deliveryAddress.phone" label="Phone" inputMode="tel" />
+          <PhoneField name="deliveryAddress.phone" label="Phone" placeholder="e.g. +91 98765 43210" />
+          <AddressField name="deliveryAddress.address" label="Deliver to" />
         </div>
       )}
       <DialogActions>

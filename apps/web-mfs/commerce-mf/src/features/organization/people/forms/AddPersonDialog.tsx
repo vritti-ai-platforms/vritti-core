@@ -1,3 +1,4 @@
+import { AddressField } from '@vritti/quantum-ui/AddressField';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -11,7 +12,7 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useCreatePerson } from '@/hooks/organization/people';
 import { identifierTypeFormat } from '@/schemas/party-identifiers';
-import { type CreatePersonFormData, createPersonSchema } from '@/schemas/people';
+import { type CreatePersonFormData, type CreatePersonFormValues, createPersonSchema } from '@/schemas/people';
 import { IdentifierTypeSelector } from '@/selectors/identifier-type';
 
 interface AddPersonDialogProps {
@@ -21,7 +22,7 @@ interface AddPersonDialogProps {
 
 export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onCancel }) => {
   const orgCountryCode = useOrgCountryCode();
-  const form = useForm<CreatePersonFormData>({
+  const form = useForm<CreatePersonFormValues, unknown, CreatePersonFormData>({
     resolver: zodResolver(createPersonSchema),
     defaultValues: {
       firstName: '',
@@ -29,12 +30,8 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
       email: '',
       phone: '',
       identifierValue: '',
-      line1: '',
-      line2: '',
-      city: '',
-      region: '',
-      postalCode: '',
       countryCode: orgCountryCode,
+      address: { countryCode: orgCountryCode },
     },
   });
 
@@ -58,17 +55,7 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
         countryCode: data.countryCode,
         identifierType: data.identifierValue ? data.identifierType || undefined : undefined,
         identifierValue: data.identifierValue || undefined,
-        address:
-          data.line1 && data.addressCountryCode
-            ? {
-                line1: data.line1,
-                line2: data.line2,
-                city: data.city,
-                region: data.region,
-                postalCode: data.postalCode,
-                countryCode: data.addressCountryCode,
-              }
-            : undefined,
+        address: data.address,
       })}
     >
       <div className="flex flex-col gap-6">
@@ -102,13 +89,12 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
             placeholder={identifierFormat ? `e.g. ${identifierFormat.example}` : 'As printed on the document'}
           />
         </FormSection>
-        <FormSection title="Primary Address" description="Optional — add more on the Addresses tab.">
-          <TextField name="line1" label="Address Line 1" placeholder="e.g. 12 MG Road" />
-          <TextField name="line2" label="Address Line 2" placeholder="e.g. Suite 4, 2nd Floor" />
-          <TextField name="city" label="City" placeholder="e.g. Bengaluru" />
-          <TextField name="region" label="State / Region" placeholder="e.g. Karnataka" />
-          <TextField name="postalCode" label="Postal Code" placeholder="e.g. 560001" />
-          <ISOCountrySelector name="addressCountryCode" label="Country" clearable={false} />
+        <FormSection
+          title="Primary Address"
+          description="Optional — add more on the Addresses tab."
+          contentClassName="block"
+        >
+          <AddressField name="address" />
         </FormSection>
       </div>
       <DialogActions>

@@ -13,7 +13,6 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { useCancelOrderShipment, useOrderPickList, useRefreshOrderShipmentTracking } from '@/hooks/site/orders';
 import {
-  formatShipmentAddress,
   type OrderCourierOption,
   type OrderDetail,
   type OrderShipment,
@@ -219,8 +218,16 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, cou
           <DetailField label="Estimated Charge" type="currency" value={shipment.charge} />
         </div>
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <DetailField label="Pickup from" type="string" value={formatShipmentAddress(shipment.pickupAddress)} />
-          <DetailField label="Deliver to" type="string" value={formatShipmentAddress(shipment.deliveryAddress)} />
+          <DetailField
+            label={`Pickup from ${shipment.pickupAddress.name}`}
+            type="address"
+            value={shipment.pickupAddress.address}
+          />
+          <DetailField
+            label={`Deliver to ${shipment.deliveryAddress.name}`}
+            type="address"
+            value={shipment.deliveryAddress.address}
+          />
         </div>
         {shipment.packages.length > 0 && (
           <DataTable table={packagesTable} mode="compact" enableViews={false} permission={SITE_ORDERS.view} />

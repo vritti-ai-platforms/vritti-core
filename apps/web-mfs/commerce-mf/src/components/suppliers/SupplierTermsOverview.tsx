@@ -57,7 +57,7 @@ export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
             <DetailField label="Order Person" type="string" value={ordering.orderContactName} />
             <DetailField label="Order Email" type="string" value={ordering.orderEmail} />
             <DetailField label="Order Phone" type="string" value={ordering.orderPhone} />
-            <DetailField label="Order Address" type="string" value={ordering.orderAddress} />
+            <DetailField label="Order Address" type="address" value={ordering.orderAddress} />
           </div>
         </CardContent>
       </Card>

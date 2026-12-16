@@ -1,11 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
-import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
+import { AddressCell, type ColumnDef, DataTable, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -29,28 +27,10 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
   const columns = useMemo<ColumnDef<PartyAddressRow>[]>(
     () => [
       {
-        accessorKey: 'line1',
+        id: 'address',
         header: 'Address',
-        cell: ({ row }) => {
-          const secondary = [row.original.line2, row.original.city, row.original.region, row.original.postalCode]
-            .filter(Boolean)
-            .join(', ');
-          return (
-            <div className="flex flex-col">
-              <StringCell value={row.original.line1} />
-              {secondary && <span className="text-xs text-muted-foreground">{secondary}</span>}
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: 'countryCode',
-        header: 'Country',
-        cell: ({ row }) => (
-          <Badge variant="secondary">
-            {countryFlag(row.original.countryCode)} {row.original.countryCode}
-          </Badge>
-        ),
+        enableSorting: false,
+        cell: ({ row }) => <AddressCell value={row.original.address} />,
       },
       {
         accessorKey: 'functions',
@@ -93,7 +73,7 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({ partyId, binding }) 
                 confirm: {
                   title: 'Remove address?',
                   description: [
-                    `Remove the address at ${row.original.line1}?`,
+                    `Remove the address at ${row.original.address.line1}?`,
                     row.original.orderingPurchasingOrgCount > 0
                       ? `It is picked as the order address in the supplier terms of ${pluralize('purchasing org', row.original.orderingPurchasingOrgCount, true)} and will be cleared there.`
                       : '',

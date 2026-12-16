@@ -1,3 +1,4 @@
+import { addressText } from '@vritti/quantum-ui/address';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
@@ -54,7 +55,7 @@ export const UpdateSupplierContactDialog: React.FC<UpdateSupplierContactDialogPr
           contactName: purchaseOrder.orderContactName,
           email: purchaseOrder.orderEmail,
           phone: purchaseOrder.orderPhone,
-          address: purchaseOrder.orderAddress,
+          address: purchaseOrder.orderAddress && addressText(purchaseOrder.orderAddress, { singleLine: true }),
         },
       })}
       <DialogActions>

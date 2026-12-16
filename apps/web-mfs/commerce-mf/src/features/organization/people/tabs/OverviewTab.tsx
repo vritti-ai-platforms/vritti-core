@@ -8,13 +8,6 @@ interface OverviewTabProps {
 }
 
 export const OverviewTab = ({ person }: OverviewTabProps) => {
-  const address = person.primaryAddress;
-  const addressText = address
-    ? [address.line1, address.line2, address.city, address.region, address.postalCode, address.countryCode]
-        .filter(Boolean)
-        .join(', ')
-    : null;
-
   return (
     <Card>
       <CardContent className="flex flex-col gap-8 pt-6">
@@ -31,7 +24,12 @@ export const OverviewTab = ({ person }: OverviewTabProps) => {
               value={`${countryFlag(person.countryCode)} ${person.countryCode}`}
             />
             <DetailField label="Created" type="dateTime" value={person.createdAt} />
-            <DetailField label="Address" type="string" className="col-span-2 md:col-span-3" value={addressText} />
+            <DetailField
+              label="Address"
+              type="address"
+              className="col-span-2 md:col-span-3"
+              value={person.primaryAddress?.address}
+            />
           </div>
         </div>
       </CardContent>
