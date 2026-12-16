@@ -1,5 +1,5 @@
 import { LE_ENTITY_DETAILS } from '@vritti/commerce-permissions/entity-details';
-import { NumberHolderValues } from '@vritti/country-rules/identifiers';
+import { NumberHolderValues } from '@vritti/quantum-ui/identifiers';
 import type {
   AddressesBinding,
   BankAccountsBinding,

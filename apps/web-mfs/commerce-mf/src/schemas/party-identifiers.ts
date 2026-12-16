@@ -4,7 +4,7 @@ import {
   type NumberFormat,
   type NumberHolder,
   NumberHolderValues,
-} from '@vritti/country-rules/identifiers';
+} from '@vritti/quantum-ui/identifiers';
 import type { SelectOption } from '@vritti/quantum-ui/Select';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';

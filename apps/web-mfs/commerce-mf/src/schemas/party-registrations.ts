@@ -1,4 +1,4 @@
-import { type NumberFormat, NumberKindValues, numberFormat, numberFormats } from '@vritti/country-rules/identifiers';
+import { type NumberFormat, NumberKindValues, numberFormat, numberFormats } from '@vritti/quantum-ui/identifiers';
 import type { SelectOption } from '@vritti/quantum-ui/Select';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
