@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."party_addresses" ADD COLUMN "address" jsonb;

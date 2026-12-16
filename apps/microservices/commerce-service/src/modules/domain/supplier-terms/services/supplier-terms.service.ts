@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -39,7 +40,7 @@ export interface SupplierOrdering {
   person?: { relationshipId: string; personPartyId: string; name: string } | null;
   email?: SupplierOrderCommunication | null;
   phone?: SupplierOrderCommunication | null;
-  address?: { addressId: string; address: string } | null;
+  address?: { addressId: string; address: Address } | null;
 }
 
 export type SupplierEnrollmentPickColumns = Required<

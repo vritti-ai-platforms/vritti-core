@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bigint,
@@ -16,14 +17,6 @@ import { commerceSchema } from './commerce-schema';
 import { StockTransferDocumentTypeValues, stockTransferDocumentTypeEnum } from './enums';
 import { salesInvoices } from './sales-invoices';
 import { stockTransfers } from './stock-transfers';
-
-export type StockTransferAddress = {
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-};
 
 export const stockTransferIssues = commerceSchema.table(
   'stock_transfer_issues',
@@ -48,8 +41,8 @@ export const stockTransferIssues = commerceSchema.table(
     transporterName: varchar('transporter_name', { length: 255 }),
     transporterId: varchar('transporter_id', { length: 50 }),
     distanceKm: integer('distance_km'),
-    senderAddress: jsonb('sender_address').$type<StockTransferAddress>().notNull(),
-    receiverAddress: jsonb('receiver_address').$type<StockTransferAddress>().notNull(),
+    senderAddress: jsonb('sender_address').$type<Address>().notNull(),
+    receiverAddress: jsonb('receiver_address').$type<Address>().notNull(),
     salesInvoiceId: uuid('sales_invoice_id').references(() => salesInvoices.id, { onDelete: 'restrict' }),
     postedBy: uuid('posted_by').notNull(),
     postedAt: timestamp('posted_at', { withTimezone: true }).defaultNow().notNull(),

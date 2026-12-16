@@ -3,6 +3,7 @@ import type { OrdersDomainService } from '@domain/orders/services/orders.service
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { PartyAddressesDomainService } from '@domain/party-addresses/services/party-addresses.service';
 import type { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
+import type { Address } from '@vritti/api-sdk/address';
 import {
   OrderTypeValues,
   type Party,
@@ -31,19 +32,17 @@ function phone(overrides: Partial<PartyCommunication> = {}): PartyCommunication 
   } as PartyCommunication;
 }
 
+const HOME: Address = {
+  countryCode: 'IN',
+  line1: '12 MG Road',
+  line2: 'Near the lake',
+  city: 'Hyderabad',
+  region: 'Telangana',
+  postalCode: '500081',
+};
+
 function address(overrides: Partial<PartyAddress> = {}): PartyAddress {
-  return {
-    id: 'address-1',
-    partyId: PARTY_ID,
-    line1: '12 MG Road',
-    line2: 'Near the lake',
-    city: 'Hyderabad',
-    region: 'Telangana',
-    postalCode: '500081',
-    countryCode: 'IN',
-    isActive: true,
-    ...overrides,
-  } as PartyAddress;
+  return { id: 'address-1', partyId: PARTY_ID, address: HOME, isActive: true, ...overrides } as PartyAddress;
 }
 
 function delivery(overrides: Partial<CreateOrderDto> = {}): CreateOrderDto {
@@ -103,14 +102,7 @@ describe('OrdersRootService create', () => {
         customerName: 'Asha Rao',
         customerPhone: '+919812345678',
         notes: 'Call first',
-        shipmentAddress: {
-          line1: '12 MG Road',
-          line2: 'Near the lake',
-          city: 'Hyderabad',
-          state: 'Telangana',
-          postalCode: '500081',
-          country: 'IN',
-        },
+        shipmentAddress: HOME,
       },
       'INR',
     );
@@ -179,8 +171,8 @@ describe('OrdersRootService create', () => {
   });
 
   it('refuses a delivery to an address with no postal code', async () => {
-    for (const postalCode of [null, '']) {
-      const { service, ordersService } = setup({ address: address({ postalCode }) });
+    for (const postalCode of [undefined, '']) {
+      const { service, ordersService } = setup({ address: address({ address: { ...HOME, postalCode } }) });
       const error = await refusal(service.create(delivery(), 'INR'));
       expect(error).toMatchObject({ status: 400 });
       expect(fieldOf(error)).toBe('partyAddressId');
@@ -189,7 +181,11 @@ describe('OrdersRootService create', () => {
   });
 
   it('takes a postal code in any country format', async () => {
-    const { service, ordersService } = setup({ address: address({ postalCode: 'SW1A 1AA' }) });
+    const { service, ordersService } = setup({
+      address: address({
+        address: { countryCode: 'GB', line1: '10 Downing St', city: 'London', postalCode: 'SW1A 2AA' },
+      }),
+    });
     await service.create(delivery(), 'INR');
     expect(ordersService.create).toHaveBeenCalled();
   });

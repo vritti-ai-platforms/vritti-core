@@ -1,5 +1,6 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { Order, OrderAddress, OrderItem } from '@/db/schema';
+import type { Order, OrderItem } from '@/db/schema';
 import type { OrderEditLock } from '../../order-editing';
 import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
 import type { OrderWithState } from '../../repositories/orders.repository';
@@ -98,7 +99,7 @@ export class OrderDto {
 }
 
 export class OrderDetailDto extends OrderDto {
-  shipmentAddress: OrderAddress | null;
+  shipmentAddress: Address | null;
   notes: string | null;
   holdReason: string | null;
   fulfilledAt: string | null;

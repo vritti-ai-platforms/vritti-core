@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { PartyType, PurchaseType } from '@/db/schema';
 import type { SupplierPoEnrollmentRecord } from '../../repositories/supplier-po-enrollments.repository';
@@ -34,7 +35,7 @@ export class SupplierPoEnrollmentDto {
   orderPhoneCommunicationId: string | null;
   orderPhone: string | null;
   orderAddressId: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
   incoterms: string | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyAmountDto | null;

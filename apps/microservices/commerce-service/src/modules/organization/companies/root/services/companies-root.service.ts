@@ -28,7 +28,7 @@ export class CompaniesService {
       countryCode: dto.countryCode,
     });
     if (dto.address) {
-      await this.addressesService.upsertPrimary(result.data.id, { ...dto.address });
+      await this.addressesService.upsertPrimary(result.data.id, { address: dto.address });
     }
     return result;
   }
@@ -38,7 +38,7 @@ export class CompaniesService {
     const { id, address, ...payload } = dto;
     const result = await this.partiesService.update(id, payload);
     if (address) {
-      await this.addressesService.upsertPrimary(id, { ...address });
+      await this.addressesService.upsertPrimary(id, { address });
     }
     return result;
   }

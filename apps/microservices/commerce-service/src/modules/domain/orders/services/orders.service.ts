@@ -94,10 +94,7 @@ export class OrdersDomainService {
     data: CreateOrderInput,
     currencyCode: string,
   ): Promise<CreateResponseDto<{ id: string; orderNumber: string }>> {
-    const shipment =
-      data.type === OrderTypeValues.DELIVERY
-        ? { shipmentAddress: data.shipmentAddress, shipmentPostalCode: data.shipmentAddress.postalCode }
-        : { shipmentAddress: null, shipmentPostalCode: null };
+    const shipment = { shipmentAddress: data.type === OrderTypeValues.DELIVERY ? data.shipmentAddress : null };
 
     const orderNumber = await this.repository.generateOrderNumber();
     const entity = await this.repository.create({
@@ -441,7 +438,6 @@ export class OrdersDomainService {
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         shipmentAddress: input.shipmentAddress,
-        shipmentPostalCode: input.shipmentAddress?.postalCode ?? null,
         notes: input.notes,
         checkoutId: input.checkoutId,
         currencyCode: input.currencyCode,

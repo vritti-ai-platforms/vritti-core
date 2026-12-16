@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
@@ -42,7 +43,7 @@ export type SupplierPurchasingOrgTerms = SupplierPoEnrollment & {
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
 };
 
 // What a supplier's order picks point at, read in one query: the supplier's party, the picked person's contact link to
@@ -53,7 +54,7 @@ export type SupplierOrderingPool = {
   contact: { relationshipId: string; isActive: boolean; personName: string } | null;
   email: SupplierOrderCommunicationRecord | null;
   phone: SupplierOrderCommunicationRecord | null;
-  address: { partyId: string; isActive: boolean; address: string } | null;
+  address: { partyId: string; isActive: boolean; address: Address } | null;
   paymentTerm: { isPublished: boolean } | null;
 };
 
@@ -154,7 +155,7 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
         orderContactName: orderPerson.displayName,
         orderEmail: orderEmail.value,
         orderPhone: orderPhone.value,
-        orderAddress: partyAddressLine(orderAddress),
+        orderAddress: orderAddress.address,
       })
       .from(supplierPoEnrollments)
       .leftJoin(orderPerson, eq(orderPerson.id, supplierPoEnrollments.orderPersonPartyId))
@@ -207,7 +208,7 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
         phoneOwnerIsActiveContact: sql<boolean>`${poolPhoneOwner.id} IS NOT NULL`,
         addressPartyId: poolAddress.partyId,
         addressIsActive: poolAddress.isActive,
-        address: partyAddressLine(poolAddress),
+        address: poolAddress.address,
         paymentTermIsPublished: paymentTerms.isPublished,
       })
       .from(suppliers)

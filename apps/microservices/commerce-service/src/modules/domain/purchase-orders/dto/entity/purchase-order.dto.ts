@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
   PurchaseOrderBillingStatus,
@@ -33,7 +34,7 @@ export class PurchaseOrderDto {
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
   totalAmount: CurrencyAmountDto;
   hasPostedGoodsReceipt: boolean;
   isCallersGroup: boolean;

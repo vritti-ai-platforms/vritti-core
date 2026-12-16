@@ -37,7 +37,7 @@ const context = (siteId: string, registrationId: string | null): TransferSiteCon
   countryCode: 'IN',
   fiscalYearStartMonth: 4,
   registrationId,
-  address: { address: null, city: null, state: null, postalCode: null, country: null },
+  address: null,
   stateJurisdictionId: null,
 });
 

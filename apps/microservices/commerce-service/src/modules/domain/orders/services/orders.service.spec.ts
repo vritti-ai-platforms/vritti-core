@@ -132,7 +132,6 @@ describe('OrdersDomainService create', () => {
         customerName: 'Asha',
         customerPhone: '+919812345678',
         shipmentAddress: null,
-        shipmentPostalCode: null,
         totalAmount: 0n,
       }),
     );
@@ -140,9 +139,15 @@ describe('OrdersDomainService create', () => {
     expect(result.data).toEqual({ id: 'order-1', orderNumber: 'ORD-00001' });
   });
 
-  it('keeps the delivery address and its postal code on a delivery order', async () => {
+  it('keeps the delivery address on a delivery order', async () => {
     const { service, repository } = setup();
-    const shipmentAddress = { line1: '12 MG Road', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' };
+    const shipmentAddress = {
+      countryCode: 'IN',
+      line1: '12 MG Road',
+      city: 'Hyderabad',
+      region: 'Telangana',
+      postalCode: '500081',
+    };
     await service.create(
       {
         type: OrderTypeValues.DELIVERY,
@@ -157,7 +162,6 @@ describe('OrdersDomainService create', () => {
       expect.objectContaining({
         shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
         shipmentAddress,
-        shipmentPostalCode: '500081',
       }),
     );
   });

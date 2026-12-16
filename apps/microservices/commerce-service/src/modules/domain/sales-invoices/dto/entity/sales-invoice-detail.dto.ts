@@ -1,8 +1,8 @@
+import type { Address } from '@vritti/api-sdk/address';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
   SalesInvoice,
-  SalesInvoiceAddress,
   SalesInvoiceDocumentType,
   SalesInvoiceLine,
   SalesInvoiceLineTax,
@@ -102,11 +102,11 @@ export class SalesInvoiceDetailDto {
   sellerRegistrationId: string;
   sellerRegistrationNumber: string;
   sellerLegalName: string;
-  sellerAddress: SalesInvoiceAddress | null;
+  sellerAddress: Address | null;
   buyerRegistrationId: string;
   buyerRegistrationNumber: string;
   buyerLegalName: string;
-  buyerAddress: SalesInvoiceAddress | null;
+  buyerAddress: Address | null;
   placeOfSupply: SalesInvoicePlaceOfSupply | null;
   currencyCode: string;
   subtotal: CurrencyAmountDto;

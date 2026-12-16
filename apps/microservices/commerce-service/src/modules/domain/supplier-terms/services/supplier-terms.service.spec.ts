@@ -108,9 +108,17 @@ const contacts: Record<string, NonNullable<SupplierOrderingPool['contact']>> = {
 };
 
 const addresses: Record<string, NonNullable<SupplierOrderingPool['address']>> = {
-  'addr-1': { partyId: 'party-1', isActive: true, address: '1 Main St, Springfield, IL 62701, US' },
-  'addr-old': { partyId: 'party-1', isActive: false, address: 'Old Rd, Springfield, US' },
-  'addr-other': { partyId: 'party-9', isActive: true, address: 'Elsewhere, US' },
+  'addr-1': {
+    partyId: 'party-1',
+    isActive: true,
+    address: { countryCode: 'US', line1: '1 Main St', city: 'Springfield', region: 'IL', postalCode: '62701' },
+  },
+  'addr-old': {
+    partyId: 'party-1',
+    isActive: false,
+    address: { countryCode: 'US', line1: 'Old Rd', city: 'Springfield' },
+  },
+  'addr-other': { partyId: 'party-9', isActive: true, address: { countryCode: 'US', line1: 'Elsewhere' } },
 };
 
 function setup(

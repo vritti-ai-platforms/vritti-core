@@ -57,7 +57,7 @@ export class PartyAddressesDomainRepository extends PrimaryBaseRepository<typeof
     return this.findForSelect({
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: partyAddresses.id } },
-      label: { default: 'address', allowed: { address: partyAddressLine(partyAddresses) } },
+      label: { default: 'address', allowed: { address: partyAddressLine(partyAddresses.address) } },
       orderBy: { default: 'created', allowed: { created: partyAddresses.createdAt } },
       where: { partyId, isActive: true },
     });

@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
@@ -6,6 +7,7 @@ import {
   date,
   foreignKey,
   index,
+  jsonb,
   timestamp,
   unique,
   uniqueIndex,
@@ -67,12 +69,17 @@ export const partyAddresses = commerceSchema.table(
     partyId: uuid('party_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'cascade' }),
-    line1: varchar('line1', { length: 255 }).notNull(),
-    line2: varchar('line2', { length: 255 }),
-    city: varchar('city', { length: 120 }).notNull(),
-    region: varchar('region', { length: 120 }),
-    postalCode: varchar('postal_code', { length: 20 }),
-    countryCode: varchar('country_code', { length: 2 }).notNull(),
+    address: jsonb('address').$type<Address>().notNull(),
+    countryCode: varchar('country_code', { length: 2 })
+      .notNull()
+      .generatedAlwaysAs((): SQL => addressPart(partyAddresses.address, 'countryCode')),
+    region: varchar('region', { length: 120 }).generatedAlwaysAs(
+      (): SQL => addressPart(partyAddresses.address, 'region'),
+    ),
+    city: varchar('city', { length: 120 }).generatedAlwaysAs((): SQL => addressPart(partyAddresses.address, 'city')),
+    postalCode: varchar('postal_code', { length: 20 }).generatedAlwaysAs(
+      (): SQL => addressPart(partyAddresses.address, 'postalCode'),
+    ),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -83,6 +90,7 @@ export const partyAddresses = commerceSchema.table(
   (table) => [
     unique('uq_party_addresses_party_id').on(table.partyId, table.id),
     index('idx_party_addresses_party').on(table.partyId),
+    check('party_addresses_address_chk', sql`${table.address} ?& array['countryCode', 'line1']`),
     orgIsolationPolicy(),
   ],
 );
@@ -90,12 +98,17 @@ export const partyAddresses = commerceSchema.table(
 export type PartyAddress = typeof partyAddresses.$inferSelect;
 export type NewPartyAddress = typeof partyAddresses.$inferInsert;
 
-// An address on one line — its lines, city, region and postal code, and country — skipping the parts it lacks
-export function partyAddressLine(
-  address: Record<'line1' | 'line2' | 'city' | 'region' | 'postalCode' | 'countryCode', AnyPgColumn>,
-): SQL<string> {
-  return sql<string>`concat_ws(', ', ${address.line1}, nullif(${address.line2}, ''), ${address.city},
-    nullif(concat_ws(' ', nullif(${address.region}, ''), nullif(${address.postalCode}, '')), ''), ${address.countryCode})`;
+// One part of an address stored as jsonb, as text (empty when the address lacks it)
+export function addressPart(address: AnyPgColumn, part: keyof Address): SQL<string | null> {
+  return sql<string | null>`(${address} ->> ${sql.raw(`'${part}'`)})`;
+}
+
+// An address on one line — its lines, locality, city, region and postal code, and country — skipping the parts it
+// lacks; for a picker's label, where the address can't be laid out per country
+export function partyAddressLine(address: AnyPgColumn): SQL<string> {
+  const part = (name: keyof Address) => addressPart(address, name);
+  return sql<string>`concat_ws(', ', ${part('line1')}, ${part('line2')}, ${part('dependentLocality')}, ${part('city')},
+    nullif(concat_ws(' ', ${part('region')}, ${part('postalCode')}), ''), ${part('countryCode')})`;
 }
 
 // Identifier types with no number format, kept as typed: a person may hold any, a company only OTHER. Every other type

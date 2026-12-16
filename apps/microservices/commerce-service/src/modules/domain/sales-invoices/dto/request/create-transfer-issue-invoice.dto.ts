@@ -1,5 +1,5 @@
+import type { Address } from '@vritti/api-sdk/address';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
-import type { SalesInvoiceAddress } from '@/db/schema';
 
 export interface TransferIssueInvoiceLineInput {
   inventoryItemId: string;
@@ -24,8 +24,8 @@ export interface CreateTransferIssueInvoiceInput {
   lines: TransferIssueInvoiceLineInput[];
   // Owed by the buyer from another legal entity under this term by this date; none between sites of one legal entity
   payment: { paymentTermId: string; dueDate: string } | null;
-  sellerAddress?: SalesInvoiceAddress;
-  buyerAddress?: SalesInvoiceAddress;
+  sellerAddress?: Address;
+  buyerAddress?: Address;
   createdBy?: string;
 }
 

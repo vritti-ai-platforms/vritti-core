@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bigint,
@@ -76,7 +77,7 @@ export const purchaseOrders = commerceSchema.table(
     orderContactName: varchar('order_contact_name', { length: 255 }),
     orderEmail: varchar('order_email', { length: 255 }),
     orderPhone: varchar('order_phone', { length: 255 }),
-    orderAddress: varchar('order_address', { length: 500 }),
+    orderAddress: jsonb('order_address').$type<Address>(),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),

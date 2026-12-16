@@ -24,10 +24,7 @@ import type {
   StockTransferTransportDocumentDto,
 } from '@domain/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import type { StockTransferIssuePlanQueryDto } from '@domain/stock-transfers/dto/request/stock-transfer-issue-plan-query.dto';
-import type {
-  TransferSiteAddressDto,
-  TransferSiteContextDto,
-} from '@domain/stock-transfers/dto/request/transfer-site-context.dto';
+import type { TransferSiteContextDto } from '@domain/stock-transfers/dto/request/transfer-site-context.dto';
 import type { StockTransferItemRow } from '@domain/stock-transfers/repositories/stock-transfer-items.repository';
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
@@ -41,6 +38,7 @@ import {
   TransportDocumentRulesDomainService,
 } from '@domain/transport-document-rules/services/transport-document-rules.service';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -53,8 +51,6 @@ import {
   InventoryItemLedgerReferenceTypeValues,
   InventoryItemLedgerTypeValues,
   type NewStockTransferIssueLine,
-  type SalesInvoiceAddress,
-  type StockTransferAddress,
   type StockTransferDocumentType,
   StockTransferDocumentTypeValues,
 } from '@/db/schema';
@@ -125,6 +121,8 @@ export class StockTransferIssuesService {
       'Cannot Issue Stock',
     );
     this.assertSites(transfer, dto.supplyingSite, dto.receivingSite);
+    const senderAddress = requireSiteAddress(dto.supplyingSite, 'supplying');
+    const receiverAddress = requireSiteAddress(dto.receivingSite, 'receiving');
     const documentType = this.issuesService.documentTypeOf(
       transfer.supplyingRegistrationId,
       transfer.receivingRegistrationId,
@@ -160,8 +158,8 @@ export class StockTransferIssuesService {
         currencyCode,
         value,
         ...this.transportDocumentColumnsOf(transportRule, dto.transportDocument),
-        senderAddress: addressOf(dto.supplyingSite.address),
-        receiverAddress: addressOf(dto.receivingSite.address),
+        senderAddress,
+        receiverAddress,
         postedBy: headers.userId,
       });
       const notes = `Stock transfer ${transfer.transferNumber}, issue ${issue.issueNumber}`;
@@ -233,8 +231,8 @@ export class StockTransferIssuesService {
           taxableValue: part.saleValue ?? part.value,
         })),
         payment,
-        sellerAddress: invoiceAddressOf(dto.supplyingSite.address),
-        buyerAddress: invoiceAddressOf(dto.receivingSite.address),
+        sellerAddress: senderAddress,
+        buyerAddress: receiverAddress,
         createdBy: headers.userId,
       });
       await this.issuesService.setSalesInvoice(issue.id, invoice.id);
@@ -641,20 +639,11 @@ export function reachesThreshold(
   return currencyCode === threshold.currencyCode && value >= threshold.threshold;
 }
 
-// A site's address as the issue keeps it
-function addressOf(address: TransferSiteAddressDto): StockTransferAddress {
-  return {
-    address: address.address,
-    city: address.city,
-    state: address.state,
-    postalCode: address.postalCode,
-    country: address.country,
-  };
-}
-
-// A site's address as the tax invoice keeps it: only the parts it has
-function invoiceAddressOf(address: TransferSiteAddressDto): SalesInvoiceAddress {
-  return Object.fromEntries(
-    Object.entries(addressOf(address)).filter(([, value]) => value !== null && value !== undefined),
-  ) as SalesInvoiceAddress;
+// A site's address for the issue's delivery note and invoice; a site without one can't send or receive stock
+function requireSiteAddress(site: TransferSiteContextDto, role: 'supplying' | 'receiving'): Address {
+  if (site.address) return site.address;
+  throw new BadRequestException({
+    label: 'Site Address Needed',
+    detail: `The ${role} site has no address. Add it to the site in Cloud, then issue the stock.`,
+  });
 }

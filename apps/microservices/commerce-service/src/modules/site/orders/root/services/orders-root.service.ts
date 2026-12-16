@@ -107,7 +107,8 @@ export class OrdersRootService {
         errors: [{ field: 'partyAddressId', message: 'Address is inactive' }],
       });
     }
-    if (!address.postalCode) {
+    const { postalCode } = address.address;
+    if (!postalCode) {
       throw new BadRequestException({
         label: 'Postal Code Needed',
         detail:
@@ -115,13 +116,6 @@ export class OrdersRootService {
         errors: [{ field: 'partyAddressId', message: 'This address has no postal code' }],
       });
     }
-    return {
-      line1: address.line1,
-      line2: address.line2,
-      city: address.city,
-      state: address.region,
-      postalCode: address.postalCode,
-      country: address.countryCode,
-    };
+    return { ...address.address, postalCode };
   }
 }

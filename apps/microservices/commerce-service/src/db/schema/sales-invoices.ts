@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
@@ -30,14 +31,6 @@ import { taxGroups } from './tax-groups';
 import { taxJurisdictions } from './tax-jurisdictions';
 import { uom } from './uom';
 
-export interface SalesInvoiceAddress {
-  address?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  country?: string;
-}
-
 export const salesInvoices = commerceSchema.table(
   'sales_invoices',
   {
@@ -62,10 +55,10 @@ export const salesInvoices = commerceSchema.table(
     }),
     sellerRegistrationNumber: varchar('seller_registration_number', { length: 50 }).notNull(),
     sellerLegalName: varchar('seller_legal_name', { length: 255 }).notNull(),
-    sellerAddress: jsonb('seller_address').$type<SalesInvoiceAddress>(),
+    sellerAddress: jsonb('seller_address').$type<Address>(),
     buyerRegistrationNumber: varchar('buyer_registration_number', { length: 50 }).notNull(),
     buyerLegalName: varchar('buyer_legal_name', { length: 255 }).notNull(),
-    buyerAddress: jsonb('buyer_address').$type<SalesInvoiceAddress>(),
+    buyerAddress: jsonb('buyer_address').$type<Address>(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     subtotal: bigint('subtotal', { mode: 'bigint' }).notNull(),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull(),

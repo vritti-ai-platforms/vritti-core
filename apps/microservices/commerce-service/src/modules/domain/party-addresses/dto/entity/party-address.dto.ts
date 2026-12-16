@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import type { PartyAddress, PartyFunctionType } from '@/db/schema';
 
 export interface PartyAddressFunction {
@@ -13,12 +14,7 @@ export interface PartyAddressWithFunctions extends PartyAddress {
 export class PartyAddressDto {
   id: string;
   partyId: string;
-  line1: string;
-  line2: string | null;
-  city: string | null;
-  region: string | null;
-  postalCode: string | null;
-  countryCode: string;
+  address: Address;
   isActive: boolean;
   functions: PartyAddressFunction[];
   orderingPurchasingOrgCount: number;
@@ -29,12 +25,7 @@ export class PartyAddressDto {
     const dto = new PartyAddressDto();
     dto.id = entity.id;
     dto.partyId = entity.partyId;
-    dto.line1 = entity.line1;
-    dto.line2 = entity.line2 ?? null;
-    dto.city = entity.city ?? null;
-    dto.region = entity.region ?? null;
-    dto.postalCode = entity.postalCode ?? null;
-    dto.countryCode = entity.countryCode;
+    dto.address = entity.address;
     dto.isActive = entity.isActive;
     dto.functions = 'functions' in entity ? (entity.functions ?? []) : [];
     dto.orderingPurchasingOrgCount = 'orderingPurchasingOrgCount' in entity ? entity.orderingPurchasingOrgCount : 0;

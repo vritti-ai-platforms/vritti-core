@@ -41,7 +41,7 @@ const context = (siteId: string): TransferSiteContextDto => ({
   countryCode: 'IN',
   fiscalYearStartMonth: 4,
   registrationId: null,
-  address: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', postalCode: '500001', country: null },
+  address: { countryCode: 'IN', line1: '1 Main Rd', city: 'Hyderabad', region: 'Telangana', postalCode: '500001' },
   stateJurisdictionId: null,
 });
 
@@ -380,7 +380,13 @@ describe('StockTransferIssuesService.create', () => {
         sourceId: 'iss-1',
         invoiceDate: '2026-12-15',
         lines: [{ inventoryItemId: 'item-1', uomId: 'uom-tab', unitQty: '30', stockQty: '30', taxableValue: 6000n }],
-        sellerAddress: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', postalCode: '500001' },
+        sellerAddress: {
+          countryCode: 'IN',
+          line1: '1 Main Rd',
+          city: 'Hyderabad',
+          region: 'Telangana',
+          postalCode: '500001',
+        },
         createdBy: 'user-1',
       }),
     );

@@ -1,3 +1,4 @@
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -11,7 +12,6 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CompanyAddressInputDto } from './company-address-input.dto';
 
 export class UpdateCompanyFieldsDto {
   @Trim({ nullify: false })
@@ -41,8 +41,8 @@ export class UpdateCompanyFieldsDto {
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => CompanyAddressInputDto)
-  address?: CompanyAddressInputDto;
+  @Type(() => AddressDto)
+  address?: AddressDto;
 
   @Trim()
   @IsOptional()
