@@ -19,6 +19,9 @@ export interface FormatSpec {
   prefix?: string;
   // Other prefixes people type before the number, dropped
   droppedPrefixes?: readonly string[];
+  // Characters dropped as separators when they mean nothing in this format (default: spaces, dashes, dots, slashes,
+  // colons and commas); a global pattern
+  separators?: RegExp;
   // Rewrites the typed number into its full form (restores dropped leading zeros)
   normalize?(number: string): string;
   // The format's own rules, run after the length check on the number without its prefix
@@ -58,7 +61,7 @@ export function isValidDate(year: number, month: number, day: number): boolean {
 
 // Splits a typed value into the number without its prefix, dropping a prefix only when the rest has a valid length
 function withoutPrefix(spec: FormatSpec, value: string): string {
-  const compact = compactNumber(value);
+  const compact = compactNumber(value, spec.separators);
   const normalize = spec.normalize ?? ((number: string) => number);
   for (const prefix of [spec.prefix, ...(spec.droppedPrefixes ?? [])]) {
     if (!prefix || !compact.startsWith(prefix)) continue;
