@@ -1,16 +1,16 @@
-import type { SelectOption } from '@vritti/quantum-ui/Select';
-import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z } from '@vritti/quantum-ui/zod';
 import {
   identifierFormat,
   identifierFormats,
   type NumberFormat,
   type NumberHolder,
   NumberHolderValues,
-} from '@vritti/standard-numbers';
+} from '@vritti/country-rules/identifiers';
+import type { SelectOption } from '@vritti/quantum-ui/Select';
+import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
+import { z } from '@vritti/quantum-ui/zod';
 
 // Identifier types no country format covers, kept as typed; every other type is a format of the party's country in
-// @vritti/standard-numbers that identifies a person or a company (PAN, AADHAAR, EIN, LEI, …). The server checks the same
+// @vritti/country-rules that identifies a person or a company (PAN, AADHAAR, EIN, LEI, …). The server checks the same
 export const GeneralIdentifierTypeValues = {
   PASSPORT: 'PASSPORT',
   DRIVING_LICENSE: 'DRIVING_LICENSE',

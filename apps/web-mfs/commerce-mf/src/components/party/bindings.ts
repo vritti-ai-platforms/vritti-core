@@ -1,7 +1,7 @@
 import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import type { NumberHolder } from '@vritti/country-rules/identifiers';
 import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
-import type { NumberHolder } from '@vritti/standard-numbers';
 import type { AxiosError } from 'axios';
 import type {
   AddCompanyContactPayload,

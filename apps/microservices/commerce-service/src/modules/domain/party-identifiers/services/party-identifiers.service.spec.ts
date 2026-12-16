@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import { identifierFormats, NumberHolderValues, supportedCountries } from '@vritti/standard-numbers';
+import { identifierFormats, NumberHolderValues, supportedCountries } from '@vritti/country-rules/identifiers';
 import { GeneralIdentifierTypeValues } from '@/db/schema';
 import type { PartyIdentifiersDomainRepository } from '../repositories/party-identifiers.repository';
 import { PartyIdentifiersDomainService } from './party-identifiers.service';

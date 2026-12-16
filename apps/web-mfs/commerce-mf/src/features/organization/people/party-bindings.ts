@@ -1,5 +1,5 @@
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
-import { NumberHolderValues } from '@vritti/standard-numbers';
+import { NumberHolderValues } from '@vritti/country-rules/identifiers';
 import type {
   AddressesBinding,
   BankAccountsBinding,

@@ -1,11 +1,11 @@
+import { type NumberFormat, NumberKindValues, numberFormat, numberFormats } from '@vritti/country-rules/identifiers';
 import type { SelectOption } from '@vritti/quantum-ui/Select';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
-import { type NumberFormat, NumberKindValues, numberFormat, numberFormats } from '@vritti/standard-numbers';
 import { countryCodeField } from './tax-jurisdictions';
 
 // The registration type of a number no format covers yet, kept as typed; every other type is one of the country's tax
-// registration formats in @vritti/standard-numbers (GSTIN, VAT, ABN, TRN, …). The server checks the same
+// registration formats in @vritti/country-rules (GSTIN, VAT, ABN, TRN, …). The server checks the same
 export const OTHER_REGISTRATION_TYPE = 'OTHER';
 
 // The country's format of a registration type, for its name, example and check; none for Other or an unknown type
