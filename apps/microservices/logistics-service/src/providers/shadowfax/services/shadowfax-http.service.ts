@@ -15,7 +15,7 @@ export interface ShadowfaxRequestOptions {
   credentialField?: string;
 }
 
-export const SHADOWFAX_API_HOSTS: Record<ProviderAccountMode, string> = {
+const SHADOWFAX_API_HOSTS: Record<ProviderAccountMode, string> = {
   TEST: 'https://dale.staging.shadowfax.in/api',
   LIVE: 'https://dale.shadowfax.in/api',
 };

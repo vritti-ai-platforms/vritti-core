@@ -51,6 +51,7 @@ import { AppApiModule } from './modules/core-api/app/app-api.module';
 import { AuthApiModule } from './modules/core-api/auth/auth.module';
 import { CatalogApiModule } from './modules/core-api/catalog/catalog.module';
 import { OrganizationApiModule } from './modules/core-api/organization/organization.module';
+import { PlatformApiModule } from './modules/core-api/platform/platform.module';
 import { CoreSelectApiModule } from './modules/core-api/select-api/select-api.module';
 import { StructureApiModule } from './modules/core-api/structure/structure.module';
 import { StructureAppGatewayModule } from './modules/core-api/structure/structure-app-gateway.module';
@@ -463,6 +464,9 @@ const graphqlBaseOptions = {
     // Storefront delivery checks over the app GraphQL schema
     LogisticsAppGatewayModule,
     CatalogApiModule,
+    // Signed internal parked-events endpoints — deployment-wide, read off the JetStream terminated stream; unprefixed so
+    // their paths match the Ed25519-signed request path
+    PlatformApiModule,
     UserPermissionsApiModule,
     MediaApiModule,
     // Profile and security management
