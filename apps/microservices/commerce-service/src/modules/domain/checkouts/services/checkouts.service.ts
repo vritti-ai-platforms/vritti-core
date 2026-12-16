@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { CartItemDto, type CartItemRow } from '@domain/carts/dto/entity/cart.dto';
 import { CartsDomainService } from '@domain/carts/services/carts.service';
 import { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
@@ -10,6 +9,7 @@ import { PartyAddressesDomainRepository } from '@domain/party-addresses/reposito
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { type Address, checkAddress } from '@vritti/api-sdk/address';
+import { sha256 } from '@vritti/api-sdk/crypto';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -526,7 +526,5 @@ function cartFingerprint(
   const parts = lines
     .map((line) => `${line.siteId}:${line.offeringVariantId}:${line.quantity}:${line.unitPrice}`)
     .sort();
-  return createHash('sha256')
-    .update([currencyCode.toUpperCase(), ...parts].join('|'))
-    .digest('hex');
+  return sha256([currencyCode.toUpperCase(), ...parts].join('|'));
 }

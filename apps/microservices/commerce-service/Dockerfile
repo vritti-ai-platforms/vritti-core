@@ -7,7 +7,7 @@
 # ============================================================================
 FROM node:20-alpine AS builder
 WORKDIR /repo
-RUN npm install -g pnpm@10.28.0
+RUN npm install -g pnpm@12.29.0
 
 # Dependency layer keyed ONLY on the lockfile: `pnpm fetch` populates the store
 # straight from pnpm-lock.yaml (no source needed), so this heavy download is a

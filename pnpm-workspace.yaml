@@ -8,16 +8,28 @@ packages:
 
 nodeLinker: hoisted
 
-onlyBuiltDependencies:
-  - "@compodoc/compodoc"
-  - "@nestjs/core"
-  - "@scarf/scarf"
-  - "@swc/core"
-  - bcrypt
-  - core-js
-  - esbuild
-  - nx
-  - unrs-resolver
+# our own packages install the moment they are published
+minimumReleaseAgeExclude:
+  - '@vritti/*'
+
+# @vritti/api-sdk depends on xlsx from SheetJS's CDN (it is not on npm past 0.18.5); pnpm 11+
+# blocks URL-sourced subdependencies by default and allows no per-package exception
+blockExoticSubdeps: false
+
+# dependencies whose install scripts run (pnpm 11+ fails an install on any unlisted one)
+allowBuilds:
+  "@compodoc/compodoc": true
+  "@nestjs/core": true
+  "@scarf/scarf": true
+  "@swc/core": true
+  argon2: true
+  core-js: true
+  esbuild: true
+  nx: true
+  unrs-resolver: true
+  "@apollo/protobufjs": false
+  "@parcel/watcher": false
+  sharp: false
 
 overrides:
   "@react-native-menu/menu": 2.0.0

@@ -5,10 +5,10 @@ import { UserPermissionsDomainService } from '@domain/user-permissions/services/
 import { Injectable, Logger, type MessageEvent } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TokenService, TokenType } from '@vritti/api-sdk/auth';
+import { hashPassword, verifyPassword } from '@vritti/api-sdk/crypto/password';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import type { ServiceCode } from '@vritti/platform/licensing';
-import * as argon2 from 'argon2';
 import { concat, merge, NEVER, type Observable, of } from 'rxjs';
 import { AUTH_STATUS_EVENTS, SessionRevokedEvent } from '@/common/events/auth-status.events';
 import { type SessionType, SessionTypeValues, UserStatusValues } from '@/db/schema';
@@ -161,7 +161,7 @@ export class AuthService {
       });
     }
 
-    const isPasswordValid = await argon2.verify(user.passwordHash, dto.password);
+    const isPasswordValid = await verifyPassword(user.passwordHash, dto.password);
 
     if (!isPasswordValid) {
       throw new BadRequestException({
@@ -218,7 +218,7 @@ export class AuthService {
       });
     }
 
-    const passwordHash = await argon2.hash(dto.password);
+    const passwordHash = await hashPassword(dto.password);
     await this.userService.setPassword(user.id, passwordHash);
 
     // Invalidate set-password sessions — user must log in with NEXUS session next
@@ -270,7 +270,7 @@ export class AuthService {
       });
     }
 
-    const passwordHash = await argon2.hash(dto.password);
+    const passwordHash = await hashPassword(dto.password);
     await this.userService.setPassword(user.id, passwordHash);
 
     // Invalidate all sessions — user must log in with NEXUS session next

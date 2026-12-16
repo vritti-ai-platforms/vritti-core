@@ -1,6 +1,6 @@
-import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { hmacSha256 } from '@vritti/api-sdk/crypto';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import axios, { type AxiosInstance, isAxiosError } from 'axios';
 import { rethrowMetaGraphError } from '../meta-graph-error.util';
@@ -156,7 +156,7 @@ export class MetaGraphHttpService {
     const cached = this.proofCache.get(accessToken);
     if (cached) return cached;
 
-    const proof = createHmac('sha256', this.appSecret).update(accessToken).digest('hex');
+    const proof = hmacSha256(this.appSecret, accessToken);
     this.proofCache.set(accessToken, proof);
     return proof;
   }

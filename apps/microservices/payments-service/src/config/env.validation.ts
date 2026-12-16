@@ -54,7 +54,7 @@ class EnvironmentVariables {
 
   @IsString()
   @MinLength(32)
-  PAYMENTS_CREDENTIALS_KEY: string;
+  ENCRYPTION_KEY: string;
 }
 
 // Validates environment variables at application startup

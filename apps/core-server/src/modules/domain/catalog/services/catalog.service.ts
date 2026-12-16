@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { verifyDocument } from '@vritti/api-sdk/crypto';
 import { ForbiddenException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { verifyDocument } from '@vritti/api-sdk/signing';
 import {
   type CatalogLicense,
   hashSnapshot,

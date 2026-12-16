@@ -1,6 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { hmacSha256, safeEqual } from '@vritti/api-sdk/crypto';
 import { UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { FastifyRequest } from 'fastify';
@@ -128,11 +128,9 @@ export class WhatsappWebhookService {
       throw new UnauthorizedException('Unable to validate webhook signature.');
     }
 
-    const expected = `sha256=${createHmac('sha256', this.appSecret).update(rawBody).digest('hex')}`;
-    const a = Buffer.from(expected);
-    const b = Buffer.from(signature);
+    const expected = `sha256=${hmacSha256(this.appSecret, rawBody)}`;
 
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    if (!safeEqual(expected, signature)) {
       this.logger.warn(`[whatsapp-webhook] SIGNATURE MISMATCH — check META_CLIENT_SECRET. got=${signature}`);
       throw new UnauthorizedException('Invalid webhook signature.');
     }

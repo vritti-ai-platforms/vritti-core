@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@vritti/api-sdk/crypto';
 
 // Parses a webhook body as a JSON object; anything else reads as no object at all
 export function parseJsonObject(rawBody: string): Record<string, unknown> | null {
@@ -30,5 +30,5 @@ export function clip(value: string | null, max: number): string | null {
 
 // A short fingerprint of some content, for a dedupe key
 export function fingerprint(content: string): string {
-  return createHash('sha256').update(content).digest('hex').slice(0, 32);
+  return sha256(content).slice(0, 32);
 }

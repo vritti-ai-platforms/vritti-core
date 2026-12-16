@@ -1,6 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { hmacSha256, safeEqual } from '@vritti/api-sdk/crypto';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 
 const TTL_MS = 15 * 60 * 1000;
@@ -70,14 +70,11 @@ export class EmbeddedSignupStateService {
   }
 
   private mac(payload: string): string {
-    return createHmac('sha256', this.key).update(payload).digest('base64url');
+    return hmacSha256(this.key, payload, 'base64url');
   }
 
   // Constant-time, so a mismatch cannot be narrowed down by timing the comparison
   private matches(payload: string, signature: string): boolean {
-    const expected = Buffer.from(this.mac(payload));
-    const presented = Buffer.from(signature);
-
-    return expected.length === presented.length && timingSafeEqual(expected, presented);
+    return safeEqual(this.mac(payload), signature);
   }
 }

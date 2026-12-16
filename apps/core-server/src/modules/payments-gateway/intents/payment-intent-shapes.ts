@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@vritti/api-sdk/crypto';
 import { type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import type { DeliveryStatusValue } from '@/modules/logistics-gateway/delivery-check/dto/response/delivery-check-response.dto';
 import type { DeliveryStatus } from '@/modules/logistics-gateway/delivery-check/graphql/delivery-check.type';
@@ -26,9 +26,7 @@ const HOSTED_CALLBACK_GATEWAYS = new Set(['razorpay', 'hdfc-razorpay']);
 
 // Scopes the caller's idempotency key to its app and party, so two apps or shoppers never collide on one intent
 export function namespacedIdempotencyKey(caller: PaymentCallerContext, clientKey: string): string {
-  return createHash('sha256')
-    .update(`${caller.appId}|${caller.partyId ?? ''}|${clientKey}`)
-    .digest('hex');
+  return sha256(`${caller.appId}|${caller.partyId ?? ''}|${clientKey}`);
 }
 
 // Returns the paths of core's hosted checkout callback for an intent, since core does not know its public origin
