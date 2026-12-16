@@ -5,7 +5,7 @@ import { NumberErrorValues, NumberKindValues } from '../types.ts';
 const DNI_LETTERS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 
 // Check letter of a national ID (DNI) or foreigner's number (NIE) from its digits
-function dniLetter(digits: string): string {
+export function dniLetter(digits: string): string {
   return DNI_LETTERS[Number(digits) % 23];
 }
 
@@ -45,4 +45,39 @@ export const esVat = defineFormat({
   },
 });
 
-export const ES_FORMATS = [esVat];
+// Documento Nacional de Identidad (national ID number): 8 digits and a check letter
+export const dni = defineFormat({
+  code: 'DNI',
+  country: 'ES',
+  name: 'DNI',
+  localName: 'Documento Nacional de Identidad',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '54362315-K',
+  lengths: [9],
+  normalize: (number) => (/^\d{1,7}[A-Z]$/.test(number) ? number.padStart(9, '0') : number),
+  display: (number) => `${number.slice(0, 8)}-${number[8]}`,
+  check: (number) => {
+    if (!/^\d{8}[A-Z]$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    return dniLetter(number.slice(0, 8)) === number[8] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+// Número de Identidad de Extranjero (foreigner's ID number): X, Y or Z (read as 0, 1 and 2), 7 digits and a check
+// letter
+export const nie = defineFormat({
+  code: 'NIE',
+  country: 'ES',
+  name: 'NIE',
+  localName: 'Número de Identidad de Extranjero',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: 'X-2482300-W',
+  lengths: [9],
+  display: (number) => `${number[0]}-${number.slice(1, 8)}-${number[8]}`,
+  check: (number) => {
+    if (!/^[XYZ]\d{7}[A-Z]$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const letter = dniLetter('XYZ'.indexOf(number[0]) + number.slice(1, 8));
+    return letter === number[8] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const ES_FORMATS = [esVat, dni, nie];

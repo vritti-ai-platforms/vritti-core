@@ -29,4 +29,21 @@ export const nlVat = defineFormat({
   },
 });
 
-export const NL_FORMATS = [nlVat];
+// Burgerservicenummer (citizen service number): 9 digits passing the eleven test
+export const bsn = defineFormat({
+  code: 'BSN',
+  country: 'NL',
+  name: 'BSN',
+  localName: 'Burgerservicenummer',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '1112.22.333',
+  lengths: [9],
+  normalize: (number) => (/^\d{8}$/.test(number) ? number.padStart(9, '0') : number),
+  display: (number) => `${number.slice(0, 4)}.${number.slice(4, 6)}.${number.slice(6)}`,
+  check: (number) => {
+    if (!isDigits(number) || Number(number) === 0) return fail(NumberErrorValues.FORMAT);
+    return isValidBsn(number) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const NL_FORMATS = [nlVat, bsn];

@@ -1,4 +1,4 @@
-import { defineFormat, fail, isValidDate } from '../define.ts';
+import { defineFormat, fail, isDigits, isValidDate, mod } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
 // Name initials the tax authority never issues for persons, as they spell rude words
@@ -75,4 +75,69 @@ export const rfc = defineFormat({
   },
 });
 
-export const MX_FORMATS = [rfc];
+const CURP_ALPHABET = '0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+
+// State of birth codes of a CURP, NE for people born abroad
+const CURP_STATES = new Set([
+  'AS',
+  'BC',
+  'BS',
+  'CC',
+  'CL',
+  'CM',
+  'CS',
+  'CH',
+  'DF',
+  'DG',
+  'GT',
+  'GR',
+  'HG',
+  'JC',
+  'MC',
+  'MN',
+  'MS',
+  'NT',
+  'NL',
+  'OC',
+  'PL',
+  'QT',
+  'QR',
+  'SP',
+  'SL',
+  'SR',
+  'TC',
+  'TS',
+  'TL',
+  'VZ',
+  'YN',
+  'ZS',
+  'NE',
+]);
+
+// Clave Única de Registro de Población (population registry code): name initials, the birth date YYMMDD, sex (H, M
+// or X), the state of birth, inner consonants, a character for the birth century (a digit for the 1900s) and a check
+// digit
+export const curp = defineFormat({
+  code: 'CURP',
+  country: 'MX',
+  name: 'CURP',
+  localName: 'Clave Única de Registro de Población',
+  kinds: [NumberKindValues.PERSON_ID],
+  example: 'HEGG560427MVZRRL04',
+  lengths: [18],
+  check: (number) => {
+    if (!/^[A-ZÑ]{4}\d{6}[HMX][A-Z]{2}[A-ZÑ]{3}[0-9A-Z]\d$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    if (BLOCKED_INITIALS.has(number.slice(0, 4)) || !CURP_STATES.has(number.slice(11, 13))) {
+      return fail(NumberErrorValues.COMPONENT);
+    }
+    const year = (isDigits(number[16]) ? 1900 : 2000) + Number(number.slice(4, 6));
+    if (!isValidDate(year, Number(number.slice(6, 8)), Number(number.slice(8, 10)))) {
+      return fail(NumberErrorValues.COMPONENT);
+    }
+    let sum = 0;
+    for (let i = 0; i < 17; i++) sum += CURP_ALPHABET.indexOf(number[i]) * (18 - i);
+    return String(mod(10 - sum, 10)) === number[17] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const MX_FORMATS = [rfc, curp];

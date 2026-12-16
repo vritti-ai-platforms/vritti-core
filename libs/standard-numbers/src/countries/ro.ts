@@ -17,7 +17,7 @@ const CNP_COUNTIES = new Set([
 const CNP_CENTURIES: Record<string, number> = { 1: 1900, 2: 1900, 3: 1800, 4: 1800, 5: 2000, 6: 2000 };
 
 // Checks a personal numerical code (CNP): sex and century, birth date, county, check digit
-function cnpRefusal(number: string): NumberRefusal | null {
+export function cnpRefusal(number: string): NumberRefusal | null {
   if (number[0] === '0') return fail(NumberErrorValues.COMPONENT);
   const year = Number(number.slice(1, 3)) + (CNP_CENTURIES[number[0]] ?? 1900);
   if (!isValidDate(year, Number(number.slice(3, 5)), Number(number.slice(5, 7)))) {
@@ -52,4 +52,17 @@ export const roVat = defineFormat({
   },
 });
 
-export const RO_FORMATS = [roVat];
+// Cod numeric personal (personal numerical code): sex and century, the birth date YYMMDD, the county, a serial and a
+// check digit
+export const cnp = defineFormat({
+  code: 'CNP',
+  country: 'RO',
+  name: 'Personal numerical code',
+  localName: 'Cod numeric personal',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '1630615123457',
+  lengths: [13],
+  check: (number) => (isDigits(number) ? cnpRefusal(number) : fail(NumberErrorValues.FORMAT)),
+});
+
+export const RO_FORMATS = [roVat, cnp];

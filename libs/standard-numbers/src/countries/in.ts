@@ -1,4 +1,4 @@
-import { DIGITS_AND_LETTERS, isValidLuhnModN } from '../algorithms/luhn-mod-n.ts';
+import { DIGITS_AND_LETTERS, isValidLuhn, isValidLuhnModN } from '../algorithms/luhn-mod-n.ts';
 import { isValidVerhoeff } from '../algorithms/verhoeff.ts';
 import { defineFormat, fail } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
@@ -72,4 +72,46 @@ export const aadhaar = defineFormat({
   display: (number) => number.replace(/(\d{4})(?=\d)/g, '$1 '),
 });
 
-export const IN_FORMATS = [gstin, pan, aadhaar];
+// Voter ID (Electoral Photo Identity Card number): the constituency's 3 letters, a 6-digit serial and its Luhn check
+// digit
+export const epic = defineFormat({
+  code: 'EPIC',
+  country: 'IN',
+  name: 'Voter ID',
+  localName: 'EPIC number',
+  kinds: [NumberKindValues.PERSON_ID],
+  example: 'WKH1186253',
+  lengths: [10],
+  check: (number) => {
+    if (!/^[A-Z]{3}\d{7}$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    return isValidLuhn(number.slice(3)) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+// Corporate Identity Number: listed (L) or unlisted (U), the 5-digit industry code, the state, the year of
+// incorporation, the kind of company and a 6-digit registration number
+export const cin = defineFormat({
+  code: 'CIN',
+  country: 'IN',
+  name: 'CIN',
+  localName: 'Corporate Identity Number',
+  kinds: [NumberKindValues.COMPANY_ID],
+  example: 'L85110KA1981PLC013115',
+  lengths: [21],
+  check: (number) => (/^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/.test(number) ? null : fail(NumberErrorValues.FORMAT)),
+});
+
+// Udyam Registration Number of a micro, small or medium enterprise: UDYAM, the state, the district and a 7-digit
+// serial
+export const udyam = defineFormat({
+  code: 'UDYAM',
+  country: 'IN',
+  name: 'Udyam Registration Number',
+  kinds: [NumberKindValues.COMPANY_ID],
+  example: 'UDYAM-MH-18-0012345',
+  lengths: [16],
+  check: (number) => (/^UDYAM[A-Z]{2}\d{9}$/.test(number) ? null : fail(NumberErrorValues.FORMAT)),
+  display: (number) => `${number.slice(0, 5)}-${number.slice(5, 7)}-${number.slice(7, 9)}-${number.slice(9)}`,
+});
+
+export const IN_FORMATS = [gstin, pan, aadhaar, epic, cin, udyam];

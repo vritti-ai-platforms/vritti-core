@@ -35,4 +35,21 @@ export const ieVat = defineFormat({
   },
 });
 
-export const IE_FORMATS = [ieVat];
+// PPS number (Personal Public Service number): 7 digits, a check letter and since 2013 a second letter (A or B for
+// people, H for others; W, T or X on older numbers, left out of the check)
+export const pps = defineFormat({
+  code: 'PPS',
+  country: 'IE',
+  name: 'PPS number',
+  localName: 'Personal Public Service number',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '1234567FA',
+  lengths: [8, 9],
+  check: (number) => {
+    if (!/^\d{7}[A-W][ABHTWX]?$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const suffix = number.length === 9 && 'ABH'.includes(number[8]) ? number[8] : '';
+    return checkLetter(number.slice(0, 7), suffix) === number[7] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const IE_FORMATS = [ieVat, pps];

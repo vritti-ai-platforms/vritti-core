@@ -1,4 +1,5 @@
-import { defineFormat, fail, isDigits } from '../define.ts';
+import { isValidLuhn } from '../algorithms/luhn-mod-n.ts';
+import { defineFormat, fail, isDigits, isValidDate } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
 // Check digit of the first 8 digits: read as binary-weighted, doubled, modulo 11 and 10
@@ -26,4 +27,25 @@ export const grVat = defineFormat({
   },
 });
 
-export const GR_FORMATS = [grVat];
+// AMKA (social security number): the birth date DDMMYY, a serial and a Luhn check digit
+export const amka = defineFormat({
+  code: 'AMKA',
+  country: 'GR',
+  name: 'AMKA',
+  localName: 'Αριθμός Μητρώου Κοινωνικής Ασφάλισης',
+  kinds: [NumberKindValues.PERSON_ID],
+  example: '01015734500',
+  lengths: [11],
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    const day = Number(number.slice(0, 2));
+    const month = Number(number.slice(2, 4));
+    const year = Number(number.slice(4, 6));
+    if (!isValidDate(1900 + year, month, day) && !isValidDate(2000 + year, month, day)) {
+      return fail(NumberErrorValues.COMPONENT);
+    }
+    return isValidLuhn(number) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const GR_FORMATS = [grVat, amka];

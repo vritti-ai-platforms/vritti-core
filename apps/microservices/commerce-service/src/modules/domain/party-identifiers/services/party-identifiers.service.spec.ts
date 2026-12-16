@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import { identifierFormats, NumberHolderValues, supportedCountries } from '@vritti/standard-numbers';
+import { GeneralIdentifierTypeValues } from '@/db/schema';
 import type { PartyIdentifiersDomainRepository } from '../repositories/party-identifiers.repository';
 import { PartyIdentifiersDomainService } from './party-identifiers.service';
 
@@ -68,5 +70,38 @@ describe('PartyIdentifiersDomainService add', () => {
         response: expect.objectContaining({ label: 'Invalid Identifier' }),
       },
     );
+  });
+});
+
+describe('identifier types', () => {
+  it('never gives a country format the code of a general type, which would skip its check', () => {
+    const generalTypes: string[] = Object.values(GeneralIdentifierTypeValues);
+    const clashes = supportedCountries().flatMap((country) =>
+      [NumberHolderValues.PERSON, NumberHolderValues.COMPANY].flatMap((holder) =>
+        identifierFormats(country, holder)
+          .filter((format) => generalTypes.includes(format.code))
+          .map((format) => `${country} ${format.code}`),
+      ),
+    );
+    expect(clashes).toEqual([]);
+  });
+
+  it("checks a person's national ID of a country that has one, like an Emirates ID", async () => {
+    const { service, add } = adding('PERSON', 'AE');
+    await expect(
+      service.add('party-1', { idType: 'EMIRATES_ID', idValue: '784-1968-6570305-1' }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [expect.objectContaining({ field: 'idValue' })] }),
+    });
+    await service.add('party-1', { idType: 'EMIRATES_ID', idValue: '784-1968-6570305-0' });
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ idValue: '784196865703050' }));
+  });
+
+  it('refuses a person-only tax number on a company', async () => {
+    const { service, add } = adding('COMPANY', 'US');
+    await expect(service.add('party-1', { idType: 'SSN', idValue: '536-90-4399' })).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [expect.objectContaining({ field: 'idType' })] }),
+    });
+    expect(add).not.toHaveBeenCalled();
   });
 });

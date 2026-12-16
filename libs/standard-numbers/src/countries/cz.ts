@@ -55,4 +55,33 @@ export const czVat = defineFormat({
   },
 });
 
-export const CZ_FORMATS = [czVat];
+// Rodné číslo (birth number): the birth date YYMMDD, women's month plus 50, a serial and since 1954 a check digit
+export const czRc = defineFormat({
+  code: 'RC',
+  country: 'CZ',
+  name: 'Birth number',
+  localName: 'Rodné číslo',
+  kinds: [NumberKindValues.PERSON_ID],
+  example: '710319/2745',
+  lengths: [9, 10],
+  display: (number) => `${number.slice(0, 6)}/${number.slice(6)}`,
+  check: (number) => (isDigits(number) ? birthNumberRefusal(number) : fail(NumberErrorValues.FORMAT)),
+});
+
+// Identifikační číslo osoby (company ID): a legal entity's 8 digits with a check digit
+export const czIco = defineFormat({
+  code: 'ICO',
+  country: 'CZ',
+  name: 'Company ID',
+  localName: 'IČO',
+  kinds: [NumberKindValues.COMPANY_ID],
+  example: '25123891',
+  lengths: [8],
+  normalize: (number) => (/^\d{1,7}$/.test(number) ? number.padStart(8, '0') : number),
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    return legalCheckDigit(number.slice(0, 7)) === number[7] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const CZ_FORMATS = [czVat, czRc, czIco];

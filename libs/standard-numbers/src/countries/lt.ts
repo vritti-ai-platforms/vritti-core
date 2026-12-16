@@ -1,8 +1,8 @@
-import { defineFormat, fail, isDigits } from '../define.ts';
+import { defineFormat, fail, isDigits, isValidDate } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
-// Check digit: weights 1–9 repeating, and on a remainder of 10 again from 3
-function checkDigit(payload: string): string {
+// Check digit of Lithuanian and Estonian numbers: weights 1–9 repeating, and on a remainder of 10 again from 3
+export function balticCheckDigit(payload: string): string {
   let sum = 0;
   for (let i = 0; i < payload.length; i++) sum += (1 + (i % 9)) * Number(payload[i]);
   let check = sum % 11;
@@ -26,8 +26,34 @@ export const ltVat = defineFormat({
   check: (number) => {
     if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
     if (number[number.length - 2] !== '1') return fail(NumberErrorValues.COMPONENT);
-    return checkDigit(number.slice(0, -1)) === number.at(-1) ? null : fail(NumberErrorValues.CHECKSUM);
+    return balticCheckDigit(number.slice(0, -1)) === number.at(-1) ? null : fail(NumberErrorValues.CHECKSUM);
   },
 });
 
-export const LT_FORMATS = [ltVat];
+// Birth century by a personal code's first digit (sex and century)
+const ASMENS_CENTURIES: Record<string, number> = { 1: 1800, 2: 1800, 3: 1900, 4: 1900, 5: 2000, 6: 2000 };
+
+// Asmens kodas (personal code): sex and century, the birth date YYMMDD, a 3-digit serial and a check digit; codes
+// starting 9 are given without a birth date
+export const asmensKodas = defineFormat({
+  code: 'ASMENS_KODAS',
+  country: 'LT',
+  name: 'Personal code',
+  localName: 'Asmens kodas',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '33309240064',
+  lengths: [11],
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    if (number[0] !== '9') {
+      const century = ASMENS_CENTURIES[number[0]];
+      const year = century + Number(number.slice(1, 3));
+      if (!century || !isValidDate(year, Number(number.slice(3, 5)), Number(number.slice(5, 7)))) {
+        return fail(NumberErrorValues.COMPONENT);
+      }
+    }
+    return balticCheckDigit(number.slice(0, 10)) === number[10] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const LT_FORMATS = [ltVat, asmensKodas];
