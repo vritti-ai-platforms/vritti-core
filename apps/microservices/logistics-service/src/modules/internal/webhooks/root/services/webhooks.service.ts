@@ -1,3 +1,4 @@
+import { ProviderAccountsDomainService } from '@domain/provider-accounts/services/provider-accounts.service';
 import { ProviderRegistry } from '@domain/providers/provider-registry';
 import type { ProviderShipmentUpdate } from '@domain/providers/provider-transport';
 import { fingerprint, parseJsonObject } from '@domain/providers/webhook-payload';
@@ -8,6 +9,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ServiceUnavailableException } from '@vritti/api-sdk/exceptions';
 import { type WebhookEventStatus, WebhookEventStatusValues } from '@/db/schema';
 import { ShipmentTrackingService } from '@/modules/organization/shipments/tracking/services/shipment-tracking.service';
+
+export interface ReceivedWebhook {
+  providerCode: string;
+  webhookCode?: string;
+  accountId?: string;
+  rawBody: string;
+  headers: Record<string, string>;
+}
 
 // A stored event in one of these states has not been acted on to completion, so a redelivery acts on it again
 const RETRYABLE: readonly WebhookEventStatus[] = [WebhookEventStatusValues.RECEIVED, WebhookEventStatusValues.FAILED];
@@ -24,14 +33,48 @@ export class WebhooksService {
 
   constructor(
     private readonly registry: ProviderRegistry,
+    private readonly accounts: ProviderAccountsDomainService,
     private readonly eventsService: WebhookEventsDomainService,
     private readonly tracking: ShipmentTrackingService,
   ) {}
 
+  // Matches a delivery to the account its webhook code names, then ingests it; a code naming no account is dropped
+  async receive(organizationId: string, delivery: ReceivedWebhook): Promise<WebhookIngestResultDto | null> {
+    const accountId = await this.resolveAccount(delivery);
+    if (!accountId) {
+      // Acks the message instead of throwing, so the stream never redelivers an update no account will take
+      this.logger.warn(`No ${delivery.providerCode} account matches the webhook in org ${organizationId} — dropped`);
+      return null;
+    }
+    return this.ingest({
+      organizationId,
+      accountId,
+      providerCode: delivery.providerCode,
+      rawBody: delivery.rawBody,
+      headers: delivery.headers,
+    });
+  }
+
+  // Finds the account a delivery is for and stamps its arrival on it; null when the code names none
+  private async resolveAccount(delivery: ReceivedWebhook): Promise<string | null> {
+    // Takes the account off a message core matched and stamped itself, before it stopped resolving webhook codes
+    if (delivery.accountId) return delivery.accountId;
+    if (!delivery.webhookCode) return null;
+
+    const target = await this.accounts.findWebhookTarget(delivery.providerCode, delivery.webhookCode);
+    if (!target) return null;
+    // Stamps the arrival without failing the delivery; a missed stamp is caught by the next webhook
+    await this.accounts.markWebhookReceived(target.id).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : 'unknown error';
+      this.logger.warn(`Could not stamp the webhook's arrival on account ${target.id}: ${reason}`);
+    });
+    return target.id;
+  }
+
   // Reads the updates the delivery carries, records each one, then acts on the newly stored ones. These providers
-  // do not sign what they send: the account was matched by the code its URL ends with, in core. A body the
-  // provider's format does not explain is still kept, as one unreadable event, so nothing a provider sent is lost
-  async ingest(dto: IngestWebhookDto): Promise<WebhookIngestResultDto> {
+  // do not sign what they send: the account was matched by the code its URL ends with. A body the provider's format
+  // does not explain is still kept, as one unreadable event, so nothing a provider sent is lost
+  private async ingest(dto: IngestWebhookDto): Promise<WebhookIngestResultDto> {
     const transport = this.registry.resolve(dto.providerCode);
     const updates = transport.parseWebhook(dto.rawBody, dto.headers);
     this.logger.log(`${dto.providerCode} webhook for account ${dto.accountId} — ${updates.length} update(s)`);

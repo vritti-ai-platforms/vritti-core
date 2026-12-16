@@ -4,7 +4,7 @@ export class IngestWebhookDto {
   @IsUUID()
   organizationId: string;
 
-  // The organization's account the webhook URL belongs to, resolved by core from the URL's code
+  // The organization's account the webhook URL belongs to, resolved from the URL's code
   @IsUUID()
   accountId: string;
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { Order, OrderPackage, OrderPackageInventoryItem, OrderPackageItem } from '@/db/schema';
+import { OrderShippingPackingDto } from '../dto/entity/order-shipping-packing.dto';
 import type { SealOrderPackageDto } from '../dto/request/seal-order-package.dto';
 import {
   type OrderPackageMaterialRow,
@@ -171,6 +172,11 @@ export class OrderPackagesDomainService {
   // Returns the order's packages in sequence
   findAllByOrderId(orderId: string): Promise<OrderPackageRow[]> {
     return this.repository.findAllByOrderId(orderId);
+  }
+
+  // Returns the order's packages as a courier takes them: the sealed ones in sequence, and how many are still open
+  async findForShipping(orderId: string): Promise<OrderShippingPackingDto> {
+    return OrderShippingPackingDto.from(await this.repository.findAllByOrderId(orderId));
   }
 
   // Returns the order stock packed into the packages, in the order it was packed

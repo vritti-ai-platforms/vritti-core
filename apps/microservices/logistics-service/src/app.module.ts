@@ -10,6 +10,9 @@ import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
 import { InternalProvidersModule } from './modules/internal/providers/providers.module';
 import { InternalWebhooksModule } from './modules/internal/webhooks/webhooks.module';
+import { OrgAccountsModule } from './modules/organization/accounts/accounts.module';
+import { OrgAssignmentsModule } from './modules/organization/assignments/assignments.module';
+import { OrgCouriersModule } from './modules/organization/couriers/couriers.module';
 import { OrgShipmentsModule } from './modules/organization/shipments/shipments.module';
 
 @Module({
@@ -69,6 +72,9 @@ import { OrgShipmentsModule } from './modules/organization/shipments/shipments.m
         runInOrgContext: <T>(orgId: string, run: () => Promise<T>) => db.runWithRlsContext({ orgId }, run),
       }),
     }),
+    OrgAccountsModule,
+    OrgAssignmentsModule,
+    OrgCouriersModule,
     OrgShipmentsModule,
     InternalProvidersModule,
     InternalWebhooksModule,

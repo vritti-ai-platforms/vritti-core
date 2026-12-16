@@ -1,11 +1,12 @@
-import type { LogisticsProviderAccountDetail } from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
-import { LogisticsProviderAccountDomainService } from '@domain/logistics-provider-account/services/logistics-provider-account.service';
 import { SiteDomainRepository } from '@domain/site/repositories/site.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { Site } from '@/db/schema';
-import { SiteCourierAccountsService } from '../../couriers/services/site-courier-accounts.service';
+import {
+  type SiteCourierAccount,
+  SiteCourierAccountsService,
+} from '../../couriers/services/site-courier-accounts.service';
 import { postalCodeOf } from '../../postal-code';
 import type {
   DeliveryCheckResponseDto,
@@ -26,7 +27,6 @@ export class DeliveryCheckService {
     private readonly nats: NatsClientService,
     private readonly siteRepository: SiteDomainRepository,
     private readonly courierAccounts: SiteCourierAccountsService,
-    private readonly accountService: LogisticsProviderAccountDomainService,
     private readonly cache: ServiceabilityCacheService,
   ) {}
 
@@ -58,11 +58,18 @@ export class DeliveryCheckService {
     return Promise.all(sites.map((site) => this.checkSite(site, postalCode)));
   }
 
-  // Asks every courier the site ships with about the route and folds their answers into one status
+  // Asks every courier the site ships with about the route and folds their answers into one status; couriers that
+  // cannot be listed leave the status unknown rather than refusing the delivery
   private async checkSite(site: DeliveryCheckSite, postalCode: string): Promise<DeliveryCheckResponseDto> {
     const pickupPostalCode = postalCodeOf(site.address?.postalCode);
-    const accounts = pickupPostalCode ? await this.courierAccounts.findActiveForSite(site) : [];
-    if (!pickupPostalCode || accounts.length === 0) {
+    if (!pickupPostalCode) return { siteId: site.id, postalCode, status: 'NOT_DELIVERABLE', codAvailable: false };
+    const accounts = await this.courierAccounts.findActiveForSite(site).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : 'unknown error';
+      this.logger.warn(`logistics.couriers.forSite — site ${site.id} gave no couriers :: ${reason}`);
+      return null;
+    });
+    if (!accounts) return { siteId: site.id, postalCode, status: 'UNKNOWN', codAvailable: false };
+    if (accounts.length === 0) {
       return { siteId: site.id, postalCode, status: 'NOT_DELIVERABLE', codAvailable: false };
     }
     const answers = await Promise.all(
@@ -78,22 +85,19 @@ export class DeliveryCheckService {
 
   // Reads one courier's answer for a route from the cache, else from the courier; an answer that fails is unread
   private async serviceabilityFor(
-    account: LogisticsProviderAccountDetail,
+    account: SiteCourierAccount,
     pickupPostalCode: string,
     deliveryPostalCode: string,
   ): Promise<ProviderServiceabilityResponseDto> {
     const cached = await this.cache.get(account.id, pickupPostalCode, deliveryPostalCode);
     if (cached) return cached;
     try {
-      const credentials = this.accountService.decryptCredentials(account);
       this.logger.log(
         `logistics.providers.checkServiceability — account: ${account.id} provider: ${account.providerCode}`,
       );
       const answer = toServiceability(
         await this.nats.send<unknown>('logistics', 'logistics.providers.checkServiceability', {
-          providerCode: account.providerCode,
-          mode: account.mode,
-          credentials,
+          accountId: account.id,
           pickupPostalCode,
           deliveryPostalCode,
         }),

@@ -1,9 +1,3 @@
-import type { LogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/entity/logistics-provider-account.dto';
-import { CreateLogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/request/create-logistics-provider-account.dto';
-import { UpdateLogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/request/update-logistics-provider-account.dto';
-import type { LogisticsProviderAccountVerificationResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-provider-account-verification-response.dto';
-import type { LogisticsProviderAccountsPageResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-provider-accounts-page-response.dto';
-import type { LogisticsWebhookCheckStartedResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-webhook-check-response.dto';
 import {
   Body,
   Controller,
@@ -31,6 +25,12 @@ import {
   ApiUpdateLogisticsProviderAccountInternal,
   ApiVerifyLogisticsProviderAccountInternal,
 } from './docs/logistics-provider-account-internal.docs';
+import { CreateLogisticsProviderAccountDto } from './dto/request/create-logistics-provider-account.dto';
+import { UpdateLogisticsProviderAccountDto } from './dto/request/update-logistics-provider-account.dto';
+import type { LogisticsProviderAccountResponseDto } from './dto/response/logistics-provider-account-response.dto';
+import type { LogisticsProviderAccountVerificationResponseDto } from './dto/response/logistics-provider-account-verification-response.dto';
+import type { LogisticsProviderAccountsPageResponseDto } from './dto/response/logistics-provider-accounts-page-response.dto';
+import type { LogisticsWebhookCheckStartedResponseDto } from './dto/response/logistics-webhook-check-response.dto';
 import { LogisticsProviderAccountService } from './services/logistics-provider-account-api.service';
 
 @ApiTags('Structure - Logistics Provider Accounts (internal)')
@@ -41,26 +41,6 @@ export class LogisticsProviderAccountInternalController {
 
   constructor(private readonly accountService: LogisticsProviderAccountService) {}
 
-  // Lists the organization's accounts at every logistics provider
-  @Get()
-  @ApiListLogisticsProviderAccountsInternal()
-  list(): Promise<LogisticsProviderAccountDto[]> {
-    this.logger.log('GET /logistics-provider-accounts/internal');
-    return this.accountService.list();
-  }
-
-  // Resolves one table page from the page request cloud sends for the view state it holds
-  @Post('table')
-  @HttpCode(HttpStatus.OK)
-  @ApiFindForTableLogisticsProviderAccountsInternal()
-  findForTable(
-    @OrgId() orgId: string,
-    @Body() page: InternalTablePageDto,
-  ): Promise<LogisticsProviderAccountsPageResponseDto> {
-    this.logger.log(`POST /logistics-provider-accounts/internal/table — org ${orgId}`);
-    return this.accountService.findForTablePage(page);
-  }
-
   // Adds an account at a logistics provider
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -68,7 +48,7 @@ export class LogisticsProviderAccountInternalController {
   create(
     @OrgId() orgId: string,
     @Body() dto: CreateLogisticsProviderAccountDto,
-  ): Promise<CreateResponseDto<LogisticsProviderAccountDto>> {
+  ): Promise<CreateResponseDto<LogisticsProviderAccountResponseDto>> {
     this.logger.log(`POST /logistics-provider-accounts/internal — ${dto.providerCode}`);
     return this.accountService.create(orgId, dto);
   }
@@ -100,6 +80,26 @@ export class LogisticsProviderAccountInternalController {
   startWebhookCheck(@Param('id', ParseUUIDPipe) id: string): Promise<LogisticsWebhookCheckStartedResponseDto> {
     this.logger.log(`POST /logistics-provider-accounts/internal/${id}/webhook-check`);
     return this.accountService.startWebhookCheck(id);
+  }
+
+  // Resolves one table page from the page request cloud sends for the view state it holds
+  @Post('table')
+  @HttpCode(HttpStatus.OK)
+  @ApiFindForTableLogisticsProviderAccountsInternal()
+  findForTable(
+    @OrgId() orgId: string,
+    @Body() page: InternalTablePageDto,
+  ): Promise<LogisticsProviderAccountsPageResponseDto> {
+    this.logger.log(`POST /logistics-provider-accounts/internal/table — org ${orgId}`);
+    return this.accountService.findForTablePage(page);
+  }
+
+  // Lists the organization's accounts at every logistics provider
+  @Get()
+  @ApiListLogisticsProviderAccountsInternal()
+  list(): Promise<LogisticsProviderAccountResponseDto[]> {
+    this.logger.log('GET /logistics-provider-accounts/internal');
+    return this.accountService.list();
   }
 
   // Removes an account no level ships with

@@ -73,7 +73,6 @@ import { UserRoleDomainModule } from './modules/domain/user-role/user-role.modul
 import { VerificationDomainModule } from './modules/domain/verification/verification.module';
 import { GiteaGatewayModule } from './modules/gitea-gateway/gitea-gateway.module';
 import { GiteaInternalModule } from './modules/gitea-gateway/internal/gitea-internal.module';
-import { LogisticsEventsModule } from './modules/logistics-gateway/events/logistics-events.module';
 import { LogisticsAppGatewayModule } from './modules/logistics-gateway/logistics-app-gateway.module';
 import { LogisticsWebhookModule } from './modules/logistics-gateway/webhooks/logistics-webhook.module';
 import { CheckoutCallbackModule } from './modules/payments-gateway/checkout-callback/checkout-callback.module';
@@ -489,7 +488,6 @@ const graphqlBaseOptions = {
     PaymentWebhookModule,
     // Public logistics-provider callbacks — unprefixed for the same reason
     LogisticsWebhookModule,
-    LogisticsEventsModule,
     // The hosted checkout callback an embedded gateway checkout posts its result to — unprefixed for the same reason
     CheckoutCallbackModule,
     // Forwards requests to the self-hosted Gitea instance over HTTP

@@ -1,13 +1,13 @@
-import { LogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/entity/logistics-provider-account.dto';
-import { CreateLogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/request/create-logistics-provider-account.dto';
-import { UpdateLogisticsProviderAccountDto } from '@domain/logistics-provider-account/dto/request/update-logistics-provider-account.dto';
-import { LogisticsProviderAccountVerificationResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-provider-account-verification-response.dto';
-import { LogisticsProviderAccountsPageResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-provider-accounts-page-response.dto';
-import { LogisticsWebhookCheckStartedResponseDto } from '@domain/logistics-provider-account/dto/response/logistics-webhook-check-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
+import { CreateLogisticsProviderAccountDto } from '../dto/request/create-logistics-provider-account.dto';
+import { UpdateLogisticsProviderAccountDto } from '../dto/request/update-logistics-provider-account.dto';
+import { LogisticsProviderAccountResponseDto } from '../dto/response/logistics-provider-account-response.dto';
+import { LogisticsProviderAccountVerificationResponseDto } from '../dto/response/logistics-provider-account-verification-response.dto';
+import { LogisticsProviderAccountsPageResponseDto } from '../dto/response/logistics-provider-accounts-page-response.dto';
+import { LogisticsWebhookCheckStartedResponseDto } from '../dto/response/logistics-webhook-check-response.dto';
 
 const ID = ApiParam({ name: 'id', description: 'Logistics provider account ID' });
 const ORG_HEADERS = [
@@ -29,7 +29,7 @@ export function ApiListLogisticsProviderAccountsInternal() {
       description: 'Every account the organization holds at a logistics provider, without its credentials.',
     }),
     ...ORG_HEADERS,
-    ApiResponse({ status: 200, description: 'Accounts retrieved.', type: [LogisticsProviderAccountDto] }),
+    ApiResponse({ status: 200, description: 'Accounts retrieved.', type: [LogisticsProviderAccountResponseDto] }),
     UNAUTHORIZED,
   );
 }

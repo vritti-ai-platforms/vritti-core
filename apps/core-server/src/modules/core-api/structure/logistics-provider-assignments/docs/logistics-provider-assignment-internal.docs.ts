@@ -1,9 +1,9 @@
-import { LogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/entity/logistics-provider-assignment.dto';
-import { CreateLogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/request/create-logistics-provider-assignment.dto';
-import { UpdateLogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/request/update-logistics-provider-assignment.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { CreateLogisticsProviderAssignmentDto } from '../dto/request/create-logistics-provider-assignment.dto';
+import { UpdateLogisticsProviderAssignmentDto } from '../dto/request/update-logistics-provider-assignment.dto';
+import { LogisticsProviderAssignmentResponseDto } from '../dto/response/logistics-provider-assignment-response.dto';
 
 const ID = ApiParam({ name: 'id', description: 'Logistics provider assignment ID' });
 const ORG_HEADERS = [
@@ -26,7 +26,7 @@ export function ApiListLogisticsProviderAssignmentsInternal() {
         "Every level's own setting: the organization's, its legal entities' and its sites'. A level without a row for a provider follows the next wider one.",
     }),
     ...ORG_HEADERS,
-    ApiResponse({ status: 200, description: 'Settings retrieved.', type: [LogisticsProviderAssignmentDto] }),
+    ApiResponse({ status: 200, description: 'Settings retrieved.', type: [LogisticsProviderAssignmentResponseDto] }),
     UNAUTHORIZED,
   );
 }

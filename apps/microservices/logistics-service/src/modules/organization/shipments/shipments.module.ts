@@ -1,3 +1,4 @@
+import { ProviderAccountsDomainModule } from '@domain/provider-accounts/provider-accounts.module';
 import { ProvidersDomainModule } from '@domain/providers/providers.module';
 import { ShipmentPackagesDomainModule } from '@domain/shipment-packages/shipment-packages.module';
 import { ShipmentsDomainModule } from '@domain/shipments/shipments.module';
@@ -13,7 +14,13 @@ import { ShipmentTrackingService } from './tracking/services/shipment-tracking.s
 import { ShipmentsTrackingController } from './tracking/shipments-tracking.controller';
 
 @Module({
-  imports: [ProvidersDomainModule, ShipmentPackagesDomainModule, ShipmentsDomainModule, WebhookEventsDomainModule],
+  imports: [
+    ProviderAccountsDomainModule,
+    ProvidersDomainModule,
+    ShipmentPackagesDomainModule,
+    ShipmentsDomainModule,
+    WebhookEventsDomainModule,
+  ],
   controllers: [ShipmentsRootController, ShipmentsTrackingController, ShipmentsLabelsController],
   providers: [
     // Root

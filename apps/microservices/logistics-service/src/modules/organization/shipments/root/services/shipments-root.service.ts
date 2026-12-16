@@ -1,3 +1,4 @@
+import { ProviderAccountsDomainService } from '@domain/provider-accounts/services/provider-accounts.service';
 import { ProviderRegistry } from '@domain/providers/provider-registry';
 import {
   type DelhiveryBookingOptions,
@@ -20,8 +21,8 @@ import type { CancelShipmentDto, ShipmentAddressDto } from '../dto/request/shipm
 // The provider status code our own cancel is recorded under
 const CANCELLED_PROVIDER_STATUS = 'cancelled';
 
-// Opens shipments with a provider and calls them off. Core resolves the account and decrypts its credentials per
-// call; the organization arrives as NATS headers for RLS
+// Opens shipments with a provider and calls them off, with the credentials of the account the caller names; the
+// organization arrives as NATS headers for RLS
 @Injectable()
 export class ShipmentsRootService {
   private readonly logger = new Logger(ShipmentsRootService.name);
@@ -29,6 +30,7 @@ export class ShipmentsRootService {
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly registry: ProviderRegistry,
+    private readonly accounts: ProviderAccountsDomainService,
     private readonly shipments: ShipmentsDomainRepository,
     private readonly packages: ShipmentPackagesDomainService,
     private readonly history: ShipmentHistoryService,
@@ -39,6 +41,14 @@ export class ShipmentsRootService {
   // no shipment is kept for it, so the same booking can be tried again
   async create(dto: CreateProviderShipmentDto): Promise<ShipmentDto> {
     const transport = this.registry.resolve(dto.providerCode);
+    const account = await this.accounts.requireConnection(dto.accountId);
+    if (account.providerCode !== dto.providerCode) {
+      throw new BadRequestException({
+        label: 'Wrong Courier Account',
+        detail: `That account belongs to ${account.providerCode}, not ${dto.providerCode}. Book it with its own courier.`,
+        errors: [{ field: 'accountId', message: `Not a ${dto.providerCode} account` }],
+      });
+    }
 
     const repeat = await this.shipments.findByIdempotencyKey(dto.idempotencyKey);
     if (repeat) return this.withDetails(repeat);
@@ -59,9 +69,9 @@ export class ShipmentsRootService {
       const row = await this.shipments.insertIfNew({
         legalEntityId: dto.legalEntityId ?? null,
         siteId: dto.siteId ?? null,
-        accountId: dto.accountId,
-        providerCode: dto.providerCode,
-        mode: dto.mode,
+        accountId: account.id,
+        providerCode: account.providerCode,
+        mode: account.mode,
         referenceType: dto.referenceType,
         referenceId: dto.referenceId,
         targetId: dto.targetId ?? null,
@@ -92,8 +102,8 @@ export class ShipmentsRootService {
     let booking: Awaited<ReturnType<typeof transport.bookShipment>>;
     try {
       booking = await transport.bookShipment(
-        dto.credentials,
-        dto.mode,
+        account.credentials,
+        account.mode,
         {
           reference: created.clientOrderId ?? created.idempotencyKey,
           invoiceNumber: dto.invoiceNumber,
@@ -162,9 +172,10 @@ export class ShipmentsRootService {
       });
     }
 
+    const account = await this.accounts.requireConnection(shipment.accountId);
     await this.registry
       .resolve(shipment.providerCode)
-      .cancelShipment(dto.credentials, shipment.mode, shipment.awbNumber);
+      .cancelShipment(account.credentials, shipment.mode, shipment.awbNumber);
 
     const cancelledAt = new Date();
     const cancelled = await this.shipments.update(shipment.id, {

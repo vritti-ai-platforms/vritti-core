@@ -6,8 +6,8 @@ import { CREATE_SHIPMENT_DTOS, type CreateProviderShipmentDto } from './dto/requ
 import { CancelShipmentDto, TargetShipmentsDto } from './dto/request/shipment-requests.dto';
 import { ShipmentsRootService } from './services/shipments-root.service';
 
-// Parcels booked with a logistics provider, for any caller that ships something. Reached only through core, which
-// resolves the account and decrypts its credentials per call; the organization arrives as NATS headers for RLS
+// Parcels booked with a logistics provider, for any caller that ships something. The caller names the account and
+// logistics decrypts its credentials per call; the organization arrives as NATS headers for RLS
 @Controller()
 export class ShipmentsRootController {
   private readonly logger = new Logger(ShipmentsRootController.name);
