@@ -20,10 +20,10 @@ export class LegalEntityRegistrationsService {
   // Updates a legal entity's registration, activating it before and retiring it after the other changes so the primary
   // stays active throughout
   async update(dto: UpdateLegalEntityRegistrationDto): Promise<SuccessResponseDto> {
-    const { id, legalEntityId, isActive, ...data } = dto;
+    const { id, legalEntityId, isActive, usedBySites, ...data } = dto;
     const registration = await this.partiesService.findLegalEntityRegistrationById(id, legalEntityId);
     if (isActive === true) await this.partiesService.setRegistrationActive(id, true);
-    await this.partiesService.updateRegistration(id, data);
+    await this.partiesService.updateRegistration(id, data, usedBySites);
     if (isActive === false) await this.partiesService.setRegistrationActive(id, false);
     if (data.isPrimary) {
       const partyId = await this.partiesService.requireLegalEntityPartyId(registration.legalEntityId);

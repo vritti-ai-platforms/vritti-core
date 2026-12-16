@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   partyTaxRegistrations,
   type StockTransferIssue,
@@ -9,6 +9,7 @@ import {
   stockTransferIssueNumberSeq,
   stockTransferIssues,
   stockTransfers,
+  taxJurisdictions,
 } from '@/db/schema';
 
 export type StockTransferIssueRow = StockTransferIssue & {
@@ -61,6 +62,22 @@ export class StockTransferIssuesDomainRepository extends PrimaryBaseRepository<t
       .where(eq(partyTaxRegistrations.id, registrationId))
       .limit(1);
     return row ? row.jurisdictionId : null;
+  }
+
+  // The country's top-level tax jurisdiction named as an address's region, or null when the organization has none
+  async findRegionJurisdictionId(countryCode: string, region: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ id: taxJurisdictions.id })
+      .from(taxJurisdictions)
+      .where(
+        and(
+          eq(taxJurisdictions.countryCode, countryCode),
+          eq(taxJurisdictions.name, region),
+          isNull(taxJurisdictions.parentId),
+        ),
+      )
+      .limit(1);
+    return row ? row.id : null;
   }
 
   // Holds the transfer for the rest of the transaction, so two issues or receipts of it run one after the other; an

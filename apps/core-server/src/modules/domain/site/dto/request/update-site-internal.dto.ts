@@ -56,13 +56,8 @@ export class UpdateSiteInternalDto {
   @IsNotEmpty()
   timezone?: string;
 
-  @ApiPropertyOptional({ description: 'Owning legal entity ID — can change but never clear', example: 'uuid-here' })
-  @ValidateIf((_, value) => value !== undefined)
-  @IsUUID('7')
-  legalEntityId?: string;
-
   @ApiPropertyOptional({
-    description: "Tax registration ID (must belong to the site's legal entity)",
+    description: "One of the legal entity's active tax registrations; a site's legal entity is fixed once created",
     example: 'uuid-here',
   })
   @IsOptional()

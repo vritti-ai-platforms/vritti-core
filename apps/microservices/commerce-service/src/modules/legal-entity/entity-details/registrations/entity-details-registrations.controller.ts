@@ -1,6 +1,6 @@
 import type { PartyTaxRegistrationDto } from '@domain/parties/dto/entity/party-tax-registration.dto';
 import { CreatePartyRegistrationDto } from '@domain/parties/dto/request/create-party-registration.dto';
-import { UpdateCompanyRegistrationDto } from '@domain/parties/dto/request/update-company-registration.dto';
+import { UpdateEntityDetailsRegistrationDto } from '@domain/parties/dto/request/update-entity-details-registration.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -28,7 +28,7 @@ export class LeEntityDetailsRegistrationsController {
   // Updates a tax registration of the legal entity's party
   @MessagePattern({ cmd: 'le.entityDetails.registrations.update' })
   update(
-    @Payload() dto: UpdateCompanyRegistrationDto,
+    @Payload() dto: UpdateEntityDetailsRegistrationDto,
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     const { id, ...payload } = dto;

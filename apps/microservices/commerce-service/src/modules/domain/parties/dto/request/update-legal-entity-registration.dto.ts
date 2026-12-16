@@ -8,4 +8,8 @@ export class UpdateLegalEntityRegistrationDto extends UpdateCompanyRegistrationD
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  // Whether a site trades under the registration — sites live in core, which says so
+  @IsBoolean()
+  usedBySites: boolean;
 }

@@ -37,8 +37,7 @@ const context = (siteId: string, registrationId: string | null): TransferSiteCon
   countryCode: 'IN',
   fiscalYearStartMonth: 4,
   registrationId,
-  address: null,
-  stateJurisdictionId: null,
+  address: { countryCode: 'IN', line1: '1 Main Rd', city: 'Hyderabad', region: 'Telangana', postalCode: '500001' },
 });
 
 // The service over the real transfer rules, with the repositories stubbed

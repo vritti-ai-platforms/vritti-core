@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { and, desc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
@@ -118,13 +119,12 @@ export class StockTransferIssuesDomainService {
   }
 
   // The region whose transport document rule applies to what a site sends: its registration's jurisdiction, else the
-  // region the platform sets for the site, else none
-  async sendingJurisdictionOf(
-    registrationId: string | null,
-    stateJurisdictionId: string | null,
-  ): Promise<string | null> {
+  // jurisdiction named as its address's region, else none
+  async sendingJurisdictionOf(registrationId: string | null, address: Address): Promise<string | null> {
     const registered = registrationId ? await this.repository.findRegistrationJurisdictionId(registrationId) : null;
-    return registered ? registered : stateJurisdictionId;
+    if (registered) return registered;
+    if (!address.region) return null;
+    return this.repository.findRegionJurisdictionId(address.countryCode, address.region);
   }
 
   // Holds the transfer for the rest of the transaction, so two issues or receipts of it run one after the other

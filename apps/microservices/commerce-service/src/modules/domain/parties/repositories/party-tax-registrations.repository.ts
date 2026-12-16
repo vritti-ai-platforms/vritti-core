@@ -7,6 +7,7 @@ import {
   type PartyTaxRegistration,
   parties,
   partyTaxRegistrations,
+  rowIsReferenced,
   type TaxJurisdiction,
   taxJurisdictions,
 } from '@/db/schema';
@@ -128,6 +129,16 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
         errors: [{ field: 'registrationNumber', message: 'Already in use' }],
       });
     }
+  }
+
+  // Whether any document names the registration (an invoice, a supplier invoice, a stock transfer), past row-level
+  // security
+  async isOnDocuments(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ referenced: sql<boolean>`${rowIsReferenced(partyTaxRegistrations, id)}` })
+      .from(partyTaxRegistrations)
+      .where(eq(partyTaxRegistrations.id, id));
+    return row?.referenced ?? false;
   }
 
   // Returns a party's active tax registrations as select options, primary first

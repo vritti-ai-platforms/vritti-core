@@ -9,7 +9,14 @@
 --
 -- Replayed in filename order on every deploy by runMigrationsAndGrants.
 
-CREATE OR REPLACE FUNCTION commerce.structure_references(owner_column text, owner_id uuid)
+DROP FUNCTION IF EXISTS commerce.structure_references(text, uuid);
+
+CREATE OR REPLACE FUNCTION commerce.structure_references(
+  owner_column text,
+  owner_id uuid,
+  within_column text DEFAULT NULL,
+  within_id uuid DEFAULT NULL
+)
 RETURNS text[]
 LANGUAGE plpgsql
 STABLE
@@ -24,6 +31,9 @@ DECLARE
 BEGIN
   IF owner_column NOT IN ('site_id', 'legal_entity_id', 'purchasing_organization_id') THEN
     RAISE EXCEPTION 'structure_references: unknown owner column %', owner_column;
+  END IF;
+  IF within_column IS NOT NULL AND (within_column NOT IN ('legal_entity_id', 'purchasing_organization_id') OR within_id IS NULL) THEN
+    RAISE EXCEPTION 'structure_references: unknown within column %', within_column;
   END IF;
   IF org IS NULL THEN
     RAISE EXCEPTION 'structure_references: no organization in the request';
@@ -47,14 +57,27 @@ BEGIN
         SELECT 1 FROM pg_attribute o
         WHERE o.attrelid = c.oid AND o.attname = 'organization_id' AND o.attnum > 0 AND NOT o.attisdropped
       )
+      AND (within_column IS NULL OR EXISTS (
+        SELECT 1 FROM pg_attribute w
+        WHERE w.attrelid = c.oid AND w.attname = within_column AND w.attnum > 0 AND NOT w.attisdropped
+      ))
     ORDER BY c.relname
   LOOP
     IF col.table_name = ANY (tables) THEN
       CONTINUE;
     END IF;
-    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE organization_id = $1 AND %I = $2)', col.referencing, col.column_name)
-      INTO found
-      USING org, owner_id;
+    IF within_column IS NULL THEN
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE organization_id = $1 AND %I = $2)', col.referencing, col.column_name)
+        INTO found
+        USING org, owner_id;
+    ELSE
+      EXECUTE format(
+        'SELECT EXISTS (SELECT 1 FROM %s WHERE organization_id = $1 AND %I = $2 AND %I = $3)',
+        col.referencing, col.column_name, within_column
+      )
+        INTO found
+        USING org, owner_id, within_id;
+    END IF;
     IF found THEN
       tables := tables || col.table_name::text;
     END IF;

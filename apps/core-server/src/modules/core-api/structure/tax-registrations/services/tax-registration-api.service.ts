@@ -5,8 +5,6 @@ import type { TaxRegistrationsPageResponseDto } from '@commerce/tax-registration
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable } from '@nestjs/common';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
-import { ConflictException } from '@vritti/api-sdk/exceptions';
-import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 
@@ -22,9 +20,11 @@ export class TaxRegistrationService {
     return this.legalEntityPartiesService.createRegistration(legalEntityId, dto);
   }
 
-  // Updates one of a legal entity's tax registrations
-  update(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
-    return this.legalEntityPartiesService.updateRegistration(legalEntityId, id, dto);
+  // Updates one of a legal entity's tax registrations; one a site trades under stays active and keeps what it is
+  async update(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
+    if (dto.isActive === false) await this.siteService.assertRegistrationUnused(id);
+    const usedBySites = await this.siteService.isRegistrationUsed(id);
+    return this.legalEntityPartiesService.updateRegistration(legalEntityId, id, dto, usedBySites);
   }
 
   // Resolves one table page of a legal entity's tax registrations from the page request cloud sends
@@ -37,15 +37,9 @@ export class TaxRegistrationService {
     return this.legalEntityPartiesService.listRegistrations(legalEntityId);
   }
 
-  // Removes one of the legal entity's registrations no site trades under — sites hold a loose reference commerce can't see
+  // Removes one of the legal entity's registrations no site trades under
   async deleteForLegalEntity(legalEntityId: string, id: string): Promise<SuccessResponseDto> {
-    const siteCount = await this.siteService.countByRegistration(id);
-    if (siteCount > 0) {
-      throw new ConflictException({
-        label: 'Registration In Use',
-        detail: `${pluralize('site', siteCount, true)} trade under this registration. Reassign them before removing it.`,
-      });
-    }
+    await this.siteService.assertRegistrationUnused(id);
     return this.legalEntityPartiesService.deleteRegistration(id, legalEntityId);
   }
 }

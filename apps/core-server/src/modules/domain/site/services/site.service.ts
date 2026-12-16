@@ -57,10 +57,7 @@ export class SiteDomainService {
 
     if (dto.groupId) await this.validateGroup(orgId, dto.groupId);
 
-    const legalEntity = await this.validateEntityLinks(orgId, {
-      legalEntityId: dto.legalEntityId,
-      registrationId: dto.registrationId ?? null,
-    });
+    const legalEntity = await this.requireLegalEntity(orgId, dto.legalEntityId);
 
     const site = await this.siteRepository.create({
       organizationId: orgId,
@@ -71,7 +68,7 @@ export class SiteDomainService {
       timezone: dto.timezone,
       legalEntityId: dto.legalEntityId,
       registrationId: dto.registrationId ?? null,
-      address: dto.address ? this.siteAddress(dto.address, legalEntity) : null,
+      address: this.siteAddress(dto.address, legalEntity),
       metadata: dto.metadata as SiteMetadata,
       sortOrder: dto.sortOrder ?? (await this.siteRepository.nextSortOrder(orgId, dto.legalEntityId)),
     });
@@ -122,9 +119,19 @@ export class SiteDomainService {
     return this.siteRepository.findForAppByOrg(orgId);
   }
 
-  // Counts the sites trading under a registration
-  countByRegistration(registrationId: string): Promise<number> {
-    return this.siteRepository.countByRegistration(registrationId);
+  // Whether any site trades under a registration — sites hold a loose reference commerce can't see
+  async isRegistrationUsed(registrationId: string): Promise<boolean> {
+    return (await this.siteRepository.countByRegistration(registrationId)) > 0;
+  }
+
+  // Refuses to retire or remove a registration a site trades under
+  async assertRegistrationUnused(registrationId: string): Promise<void> {
+    const siteCount = await this.siteRepository.countByRegistration(registrationId);
+    if (siteCount === 0) return;
+    throw new ConflictException({
+      label: 'Registration In Use',
+      detail: `This registration is used by ${pluralize('site', siteCount, true)}. Move them to another registration first.`,
+    });
   }
 
   // Returns an organization's active sites as select options, optionally within one legal entity and without the
@@ -183,26 +190,8 @@ export class SiteDomainService {
 
     if (dto.groupId) await this.validateGroup(site.organizationId, dto.groupId);
 
-    const effectiveLegalEntityId = dto.legalEntityId !== undefined ? dto.legalEntityId : site.legalEntityId;
-
-    const legalEntityChanged = dto.legalEntityId !== undefined && dto.legalEntityId !== site.legalEntityId;
-    const effectiveRegistrationId =
-      dto.registrationId !== undefined ? dto.registrationId : legalEntityChanged ? null : site.registrationId;
-
-    const legalEntity = await this.validateEntityLinks(site.organizationId, {
-      legalEntityId: effectiveLegalEntityId,
-      registrationId: effectiveRegistrationId,
-    });
-    const address = dto.address ?? site.address;
-    const checkedAddress =
-      address && (dto.address || legalEntityChanged) ? this.siteAddress(address, legalEntity) : undefined;
-
-    const effectiveSortOrder =
-      dto.sortOrder !== undefined
-        ? dto.sortOrder
-        : legalEntityChanged
-          ? await this.siteRepository.nextSortOrder(site.organizationId, effectiveLegalEntityId)
-          : undefined;
+    const legalEntity = await this.requireLegalEntity(site.organizationId, site.legalEntityId);
+    const checkedAddress = dto.address ? this.siteAddress(dto.address, legalEntity) : undefined;
 
     await this.siteRepository.update(id, {
       ...(dto.name && { name: dto.name }),
@@ -210,18 +199,13 @@ export class SiteDomainService {
       ...(dto.type && { type: dto.type as SiteType }),
       ...(dto.groupId !== undefined && { groupId: dto.groupId }),
       ...(dto.timezone !== undefined && { timezone: dto.timezone }),
-      ...(dto.legalEntityId !== undefined && { legalEntityId: dto.legalEntityId }),
-      ...((dto.registrationId !== undefined || effectiveRegistrationId !== site.registrationId) && {
-        registrationId: effectiveRegistrationId,
-      }),
+      ...(dto.registrationId !== undefined && { registrationId: dto.registrationId }),
       ...(checkedAddress && { address: checkedAddress }),
       ...(dto.metadata !== undefined && { metadata: dto.metadata as SiteMetadata }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),
+      ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
       updatedAt: new Date(),
     });
-
-    if (legalEntityChanged) await this.compactSiblings(site.organizationId, site.legalEntityId);
 
     await this.siteContextCache.invalidate(id);
     await this.purchasingOrgContextCache.invalidateAll();
@@ -308,11 +292,10 @@ export class SiteDomainService {
     }
   }
 
-  // Validates a site's legal entity and registration links
   // The site's address checked against its country, refused outside its legal entity's country
-  private siteAddress(input: AddressDto | Address, legalEntity: LegalEntity | null): Address {
+  private siteAddress(input: AddressDto | Address, legalEntity: LegalEntity): Address {
     const address = requireAddress(input);
-    if (address.countryCode !== legalEntity?.country) {
+    if (address.countryCode !== legalEntity.country) {
       throw new BadRequestException({
         label: 'Address Outside Country',
         detail: "A site's address is in its legal entity's country.",
@@ -322,32 +305,15 @@ export class SiteDomainService {
     return address;
   }
 
-  private async validateEntityLinks(
-    orgId: string,
-    effective: { legalEntityId: string | null; registrationId: string | null },
-  ): Promise<LegalEntity | null> {
-    let legalEntity: LegalEntity | null = null;
-
-    if (effective.legalEntityId) {
-      const found = await this.siteRepository.findLegalEntityById(effective.legalEntityId);
-      if (!found || found.organizationId !== orgId) {
-        throw new BadRequestException({
-          label: 'Invalid Legal Entity',
-          detail: 'The legal entity does not exist or belongs to a different organization.',
-        });
-      }
-      legalEntity = found;
+  // Loads the organization's legal entity a site belongs to, refusing another organization's
+  private async requireLegalEntity(orgId: string, legalEntityId: string): Promise<LegalEntity> {
+    const legalEntity = await this.siteRepository.findLegalEntityById(legalEntityId);
+    if (!legalEntity || legalEntity.organizationId !== orgId) {
+      throw new BadRequestException({
+        label: 'Invalid Legal Entity',
+        detail: 'The legal entity does not exist or belongs to a different organization.',
+      });
     }
-
-    if (effective.registrationId) {
-      if (!legalEntity) {
-        throw new BadRequestException({
-          label: 'Missing Legal Entity',
-          detail: 'Assign a legal entity before attaching a tax registration.',
-        });
-      }
-    }
-
     return legalEntity;
   }
 }

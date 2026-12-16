@@ -41,7 +41,6 @@ import {
   TransportDocumentRulesDomainService,
 } from '@domain/transport-document-rules/services/transport-document-rules.service';
 import { Injectable, Logger } from '@nestjs/common';
-import type { Address } from '@vritti/api-sdk/address';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -128,8 +127,8 @@ export class StockTransferIssuesService {
       'Cannot Issue Stock',
     );
     this.assertSites(transfer, dto.supplyingSite, dto.receivingSite);
-    const senderAddress = requireSiteAddress(dto.supplyingSite, 'supplying');
-    const receiverAddress = requireSiteAddress(dto.receivingSite, 'receiving');
+    const senderAddress = dto.supplyingSite.address;
+    const receiverAddress = dto.receivingSite.address;
     const documentType = this.issuesService.documentTypeOf(
       transfer.supplyingRegistrationId,
       transfer.receivingRegistrationId,
@@ -629,7 +628,7 @@ export class StockTransferIssuesService {
   ): Promise<TransportDocumentRequirement | null> {
     const jurisdictionId = await this.issuesService.sendingJurisdictionOf(
       transfer.supplyingRegistrationId,
-      supplyingSite.stateJurisdictionId,
+      supplyingSite.address,
     );
     return this.transportDocumentRulesService.resolve(supplyingSite.countryCode, jurisdictionId);
   }
@@ -758,13 +757,4 @@ export function reachesThreshold(
   threshold: Pick<TransportDocumentRequirement, 'threshold' | 'currencyCode'>,
 ): boolean {
   return currencyCode === threshold.currencyCode && value >= threshold.threshold;
-}
-
-// A site's address for the issue's delivery note and invoice; a site without one can't send or receive stock
-function requireSiteAddress(site: TransferSiteContextDto, role: 'supplying' | 'receiving'): Address {
-  if (site.address) return site.address;
-  throw new BadRequestException({
-    label: 'Site Address Needed',
-    detail: `The ${role} site has no address. Add it to the site in Cloud, then issue the stock.`,
-  });
 }

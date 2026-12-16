@@ -6,7 +6,13 @@ export const StructureOwnerValues = {
 } as const;
 export type StructureOwner = (typeof StructureOwnerValues)[keyof typeof StructureOwnerValues];
 
-export interface FindStructureReferencesDto {
+// A workspace that holds the rows being asked about
+export interface StructureOwnerRefDto {
   owner: StructureOwner;
   ownerId: string;
+}
+
+export interface FindStructureReferencesDto extends StructureOwnerRefDto {
+  // Counts only rows that also hold this workspace (a site's rows within one purchasing organization)
+  within?: StructureOwnerRefDto;
 }

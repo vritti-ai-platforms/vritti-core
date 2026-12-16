@@ -37,8 +37,7 @@ const siteContext = (siteId: string, registrationId: string | null): TransferSit
   countryCode: 'IN',
   fiscalYearStartMonth: 4,
   registrationId,
-  address: null,
-  stateJurisdictionId: null,
+  address: { countryCode: 'IN', line1: '1 Main Rd', city: 'Hyderabad', region: 'Telangana', postalCode: '500001' },
 });
 
 const requestDto = {

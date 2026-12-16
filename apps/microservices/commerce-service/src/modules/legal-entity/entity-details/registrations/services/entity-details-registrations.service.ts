@@ -1,6 +1,6 @@
 import type { PartyTaxRegistrationDto } from '@domain/parties/dto/entity/party-tax-registration.dto';
 import type { CreatePartyRegistrationDto } from '@domain/parties/dto/request/create-party-registration.dto';
-import type { UpdateCompanyRegistrationDto } from '@domain/parties/dto/request/update-company-registration.dto';
+import type { UpdateEntityDetailsRegistrationDto } from '@domain/parties/dto/request/update-entity-details-registration.dto';
 import { PartyDetailValues } from '@domain/parties/repositories/parties.repository';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { Injectable } from '@nestjs/common';
@@ -24,10 +24,11 @@ export class LeEntityDetailsRegistrationsService {
   async update(
     legalEntityId: string,
     id: string,
-    data: Omit<UpdateCompanyRegistrationDto, 'id'>,
+    data: Omit<UpdateEntityDetailsRegistrationDto, 'id'>,
   ): Promise<SuccessResponseDto> {
     await this.requireOwned(legalEntityId, id);
-    return this.partiesService.updateRegistration(id, data);
+    const { usedBySites, ...changes } = data;
+    return this.partiesService.updateRegistration(id, changes, usedBySites);
   }
 
   // Activates or retires a tax registration of the legal entity's party

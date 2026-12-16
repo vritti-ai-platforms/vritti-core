@@ -5,7 +5,7 @@ import { CacheService } from '@vritti/api-sdk/cache';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 
 const TTL_SECONDS = 5 * 60;
-const PREFIX = 'owner:taxContext:v4';
+const PREFIX = 'owner:taxContext:v5';
 
 export interface SiteTaxContext {
   siteId: string;
@@ -15,9 +15,7 @@ export interface SiteTaxContext {
   countryCode: string;
   fiscalYearStartMonth: number;
   registrationId: string | null;
-  // Null while the site has no address
-  address: Address | null;
-  stateJurisdictionId: string | null;
+  address: Address;
 }
 
 @Injectable()
@@ -27,8 +25,8 @@ export class SiteTaxContextService {
     private readonly cache: CacheService,
   ) {}
 
-  // Returns each site's legal entity with its currency, country and fiscal year, and the site's tax registration, address and
-  // region, cached; a site that no longer exists is an error
+  // Returns each site's legal entity with its currency, country and fiscal year, and the site's tax registration and
+  // address, cached; a site that no longer exists is an error
   async require(orgId: string, siteIds: string[]): Promise<Map<string, SiteTaxContext>> {
     const unique = [...new Set(siteIds)];
     const hits = await this.cache.mget<SiteTaxContext>(unique.map((siteId) => this.key(siteId)));
@@ -74,6 +72,5 @@ function contextOf(site: SiteWithLegalEntity): SiteTaxContext {
     fiscalYearStartMonth: site.fiscalYearStartMonth,
     registrationId: site.registrationId,
     address: site.address,
-    stateJurisdictionId: site.jurisdictionId,
   };
 }

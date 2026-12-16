@@ -1,4 +1,8 @@
-import type { StructureOwner } from '@commerce/structure-references/dto/request/find-structure-references.dto';
+import {
+  type StructureOwner,
+  type StructureOwnerRefDto,
+  StructureOwnerValues,
+} from '@commerce/structure-references/dto/request/find-structure-references.dto';
 import type { StructureReferencesResponseDto } from '@commerce/structure-references/dto/response/structure-references-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
@@ -12,9 +16,16 @@ export class StructureReferencesGatewayService {
 
   // What commerce still holds for a site, legal entity or purchasing organization of the organization, asked before
   // core deletes it
-  find(orgId: string, owner: StructureOwner, ownerId: string): Promise<StructureReferencesResponseDto> {
-    this.logger.log(`org.structureReferences.find — ${owner} ${ownerId}`);
-    return this.nats.send({ orgId }, 'commerce', 'org.structureReferences.find', { owner, ownerId });
+  find(
+    orgId: string,
+    owner: StructureOwner,
+    ownerId: string,
+    within?: StructureOwnerRefDto,
+  ): Promise<StructureReferencesResponseDto> {
+    this.logger.log(
+      `org.structureReferences.find — ${owner} ${ownerId}${within ? ` within ${within.owner} ${within.ownerId}` : ''}`,
+    );
+    return this.nats.send({ orgId }, 'commerce', 'org.structureReferences.find', { owner, ownerId, within });
   }
 
   // Refuses to delete a site, legal entity or purchasing organization while commerce still holds records of it, naming
@@ -25,6 +36,24 @@ export class StructureReferencesGatewayService {
     throw new ConflictException({
       label: 'Cannot Delete',
       detail: `"${name}" still has commerce records (${records.join(', ')}). Deactivate it instead.`,
+    });
+  }
+
+  // Refuses to take a site out of a purchasing organization while commerce holds records of the site there, naming what
+  // holds them
+  async assertNoSiteRecordsWithin(
+    orgId: string,
+    site: { id: string; name: string },
+    purchasingOrganization: { id: string; name: string },
+  ): Promise<void> {
+    const { records } = await this.find(orgId, StructureOwnerValues.SITE, site.id, {
+      owner: StructureOwnerValues.PURCHASING_ORG,
+      ownerId: purchasingOrganization.id,
+    });
+    if (records.length === 0) return;
+    throw new ConflictException({
+      label: 'Site In Use',
+      detail: `"${site.name}" still has records in "${purchasingOrganization.name}" (${records.join(', ')}), so it stays one of its sites.`,
     });
   }
 }

@@ -1,0 +1,100 @@
+import 'reflect-metadata';
+import { SiteDomainService } from '@domain/site/services/site.service';
+import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
+import { Test } from '@nestjs/testing';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
+import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
+import { SiteService } from './site-api.service';
+
+const ORG_ID = '019a0000-0000-7000-8000-000000000001';
+const LE_ID = '019a0000-0000-7000-8000-000000000002';
+const REG_TS = '019a0000-0000-7000-8000-000000000003';
+const REG_KA = '019a0000-0000-7000-8000-000000000004';
+const SITE_ID = '019a0000-0000-7000-8000-000000000005';
+
+const HYDERABAD = {
+  countryCode: 'IN',
+  line1: '1 Main Rd',
+  city: 'Hyderabad',
+  region: 'Telangana',
+  postalCode: '500001',
+};
+
+const registration = (id: string, jurisdictionName: string | null, isActive = true) => ({
+  id,
+  legalEntityId: LE_ID,
+  jurisdictionName,
+  registrationNumber: `${id}-number`,
+  isActive,
+});
+
+const CREATE_DTO = {
+  name: 'Kompally Warehouse',
+  code: 'kom-wh',
+  type: 'WAREHOUSE',
+  timezone: 'Asia/Kolkata',
+  legalEntityId: LE_ID,
+  address: HYDERABAD,
+};
+
+describe('SiteService (tax registration rule)', () => {
+  let service: SiteService;
+  let sites: { create: jest.Mock; update: jest.Mock; findById: jest.Mock };
+  let parties: { listRegistrations: jest.Mock };
+
+  beforeEach(async () => {
+    sites = {
+      create: jest.fn().mockResolvedValue({ id: SITE_ID }),
+      update: jest.fn().mockResolvedValue({ success: true }),
+      findById: jest
+        .fn()
+        .mockResolvedValue({ id: SITE_ID, legalEntityId: LE_ID, registrationId: null, address: HYDERABAD }),
+    };
+    parties = { listRegistrations: jest.fn().mockResolvedValue([]) };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        SiteService,
+        { provide: SiteDomainService, useValue: sites },
+        { provide: UserRoleDomainService, useValue: {} },
+        { provide: StructureReferencesGatewayService, useValue: {} },
+        { provide: LegalEntityPartiesGatewayService, useValue: parties },
+      ],
+    }).compile();
+    service = moduleRef.get(SiteService);
+  });
+
+  it('creates a site without a registration under a legal entity that holds none', async () => {
+    await service.create(ORG_ID, CREATE_DTO as never);
+    expect(sites.create).toHaveBeenCalled();
+  });
+
+  it('refuses a site without a registration while its legal entity holds an active one (400)', async () => {
+    parties.listRegistrations.mockResolvedValue([registration(REG_TS, 'Telangana')]);
+    await expect(service.create(ORG_ID, CREATE_DTO as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(sites.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a registration that isn't one of the legal entity's active ones (400)", async () => {
+    parties.listRegistrations.mockResolvedValue([registration(REG_TS, 'Telangana', false)]);
+    await expect(service.create(ORG_ID, { ...CREATE_DTO, registrationId: REG_TS } as never)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it("refuses a registration of another region than the site's address (400)", async () => {
+    parties.listRegistrations.mockResolvedValue([registration(REG_TS, 'Telangana'), registration(REG_KA, 'Karnataka')]);
+    await expect(service.create(ORG_ID, { ...CREATE_DTO, registrationId: REG_KA } as never)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await service.create(ORG_ID, { ...CREATE_DTO, registrationId: REG_TS } as never);
+    expect(sites.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the registration at the next edit of a site whose legal entity was registered since', async () => {
+    parties.listRegistrations.mockResolvedValue([registration(REG_TS, 'Telangana')]);
+    await expect(service.update(SITE_ID, { name: 'Kompally DC' })).rejects.toBeInstanceOf(BadRequestException);
+    await service.update(SITE_ID, { name: 'Kompally DC', registrationId: REG_TS });
+    expect(sites.update).toHaveBeenCalledTimes(1);
+  });
+});

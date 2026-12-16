@@ -15,10 +15,17 @@ const OWNER_COLUMNS: Record<StructureOwner, string> = {
   PURCHASING_ORG: 'purchasing_organization_id',
 };
 
-// The tables still holding rows of a site, legal entity or purchasing organization of the request's organization, seen
-// past row-level security (db/objects/05-structure-references.sql)
-export function structureReferences(owner: StructureOwner, ownerId: string): SQL<string[]> {
+// The tables still holding rows of a site, legal entity or purchasing organization of the request's organization —
+// with `within`, only rows that also hold that workspace — seen past row-level security
+// (db/objects/05-structure-references.sql)
+export function structureReferences(
+  owner: StructureOwner,
+  ownerId: string,
+  within: { owner: StructureOwner; ownerId: string } | undefined,
+): SQL<string[]> {
+  const schema = sql.identifier(commerceSchema.schemaName);
+  if (!within) return sql<string[]>`${schema}.structure_references(${OWNER_COLUMNS[owner]}, ${ownerId}::uuid)`;
   return sql<
     string[]
-  >`${sql.identifier(commerceSchema.schemaName)}.structure_references(${OWNER_COLUMNS[owner]}, ${ownerId}::uuid)`;
+  >`${schema}.structure_references(${OWNER_COLUMNS[owner]}, ${ownerId}::uuid, ${OWNER_COLUMNS[within.owner]}, ${within.ownerId}::uuid)`;
 }

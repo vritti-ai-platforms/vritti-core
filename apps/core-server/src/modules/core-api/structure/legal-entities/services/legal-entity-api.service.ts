@@ -1,11 +1,15 @@
 import { StructureOwnerValues } from '@commerce/structure-references/dto/request/find-structure-references.dto';
 import type { CreateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/create-legal-entity-internal.dto';
 import type { UpdateLegalEntityInternalDto } from '@domain/legal-entity/dto/request/update-legal-entity-internal.dto';
-import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
+import {
+  fixedFieldChanges,
+  LegalEntityDomainService,
+  legalEntityInUse,
+} from '@domain/legal-entity/services/legal-entity.service';
 import type { AssignmentWithNames } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Injectable, Logger } from '@nestjs/common';
-import { ConflictException, InternalServerErrorException } from '@vritti/api-sdk/exceptions';
+import { InternalServerErrorException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -70,19 +74,14 @@ export class LegalEntityService {
 
   // Updates a legal entity and its party in one transaction, restoring the party if the commit fails
   async update(id: string, dto: UpdateLegalEntityInternalDto): Promise<SuccessResponseDto> {
-    // Registrations live in commerce, so the half of the currency lock that counts them sits here
-    if (dto.currencyCode) {
-      const registrations = await this.legalEntityPartiesService.listRegistrations(id);
-      if (registrations.length > 0) {
-        throw new ConflictException({
-          label: 'Currency Locked',
-          detail: 'The base currency cannot change once the legal entity holds tax registrations.',
-        });
-      }
+    // Registrations live in commerce, so the half of the lock that counts them sits here
+    const previous = await this.legalEntityService.findById(id);
+    const fixed = fixedFieldChanges(previous, dto);
+    if (fixed.length > 0 && (await this.legalEntityPartiesService.listRegistrations(id)).length > 0) {
+      throw legalEntityInUse(fixed);
     }
     if (!dto.name && !dto.country && !dto.tradeName) return this.legalEntityService.update(id, dto);
 
-    const previous = await this.legalEntityService.findById(id);
     const previousTradeName = dto.tradeName ? await this.findTradeName(previous) : undefined;
     let partyEnsured = false;
     try {
