@@ -1,19 +1,13 @@
-import {
-  type CheckoutMode,
-  CheckoutModeValues,
-  type PaymentMethodCode,
-  PaymentMethodValues,
-} from '@domain/gateways/gateway-transport';
+import { type PaymentMethodCode, PaymentMethodValues } from '@domain/gateways/gateway-transport';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsDateString,
   IsEmail,
   IsEnum,
   IsIn,
-  IsInt,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -21,9 +15,7 @@ import {
   IsUrl,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import { type PaymentChannelType, PaymentChannelTypeValues } from '@/db/schema';
@@ -53,24 +45,7 @@ export class PaymentIntentCustomerDto {
   phone?: string;
 }
 
-// One split leg as core worked it out: what a linked account is paid. Checked against the shares and not stored —
-// payments derives the legs from the shares itself
-export class PaymentIntentTransferDto {
-  @IsUUID()
-  linkedAccountId: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  providerAccountId: string;
-
-  @Matches(MINOR_UNITS, { message: 'amount must be a whole number of minor units' })
-  amount: string;
-}
-
-// One store's share of the payment and where it is paid out, as core routed it — recorded with the intent so a
-// payment always says whose sale each part was and which bank it went to
-export class PaymentIntentAllocationDto {
+export class PaymentIntentShareDto {
   @IsUUID()
   legalEntityId: string;
 
@@ -78,40 +53,11 @@ export class PaymentIntentAllocationDto {
   @IsUUID()
   siteId?: string;
 
-  @IsUUID()
-  payoutAccountId: string;
-
-  @IsUUID()
-  bankAccountId: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  gatewayAccountId: string;
-
-  @IsBoolean()
-  isMainAccount: boolean;
-
-  @Matches(MINOR_UNITS, { message: 'grossAmount must be a whole number of minor units' })
-  grossAmount: string;
-
-  @Matches(MINOR_UNITS, { message: 'platformFeeAmount must be a whole number of minor units' })
-  platformFeeAmount: string;
-
-  @Matches(MINOR_UNITS, { message: 'netAmount must be a whole number of minor units' })
-  netAmount: string;
+  @Matches(MINOR_UNITS, { message: 'amount must be a whole number of minor units' })
+  amount: string;
 }
 
 export class CreatePaymentIntentDto {
-  // Absent for a checkout that spans legal entities; the split legs then say who is paid
-  @IsOptional()
-  @IsUUID()
-  legalEntityId?: string;
-
-  @IsOptional()
-  @IsUUID()
-  siteId?: string;
-
   @IsOptional()
   @IsUUID()
   appId?: string;
@@ -120,10 +66,6 @@ export class CreatePaymentIntentDto {
   @IsUUID()
   partyId?: string;
 
-  // The gateway config core resolved for this request, and what it settles into
-  @IsUUID()
-  configId: string;
-
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -131,10 +73,6 @@ export class CreatePaymentIntentDto {
 
   @IsEnum(PaymentChannelTypeValues)
   type: PaymentChannelType;
-
-  // Decrypted by core for this one call; never stored here
-  @IsObject()
-  credentials: Record<string, string>;
 
   @Matches(MINOR_UNITS, { message: 'amount must be a whole number of minor units' })
   amount: string;
@@ -152,7 +90,6 @@ export class CreatePaymentIntentDto {
   @MaxLength(200)
   referenceId: string;
 
-  // The record this payment settles (a checkout, a point-of-sale sale), when the caller looks payments up by it
   @IsOptional()
   @IsUUID()
   targetId?: string;
@@ -171,76 +108,45 @@ export class CreatePaymentIntentDto {
   @IsObject()
   metadata?: Record<string, string>;
 
-  // Where the hosted checkout callback sends the shopper once paid; core has already checked its origin
   @IsOptional()
   @IsUrl(CHECKOUT_URL_OPTIONS)
   @MaxLength(2048)
   returnUrl?: string;
 
-  // Core's webhook route for this payment's org and config, for gateways that take the URL on each order. Not stored:
-  // a retried create sends it again
-  @IsOptional()
-  @IsUrl(NOTIFY_URL_OPTIONS)
-  @MaxLength(250)
-  notifyUrl?: string;
-
-  // Core's hosted checkout callback for the organization, without the intent — `${base}/${intentId}/callback` is where a
-  // gateway that takes its return URL on the order posts the payment's result. Not stored: a retried create sends it
-  // again
-  @IsOptional()
-  @IsUrl(CHECKOUT_URL_OPTIONS)
-  @MaxLength(1024)
-  checkoutCallbackBase?: string;
-
-  // The config's main account at the gateway, for a gateway whose split must cover the whole amount: what the legs
-  // leave over is sent to it
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  mainAccountId?: string;
-
-  // The method the shopper picked on the hosted checkout page; the gateway's page opens on it. Not stored
-  @IsOptional()
-  @IsIn(PaymentMethodValues)
-  paymentMethod?: PaymentMethodCode;
-
-  // How the browser opens the gateway, from the gateway config; written into the launch payload. HOSTED when absent
-  @IsOptional()
-  @IsIn(CheckoutModeValues)
-  checkoutMode?: CheckoutMode;
-
-  // Where the shopper goes back to on a failed or cancelled payment
   @IsOptional()
   @IsUrl(CHECKOUT_URL_OPTIONS)
   @MaxLength(2048)
   retryUrl?: string;
+
+  @IsOptional()
+  @IsIn(PaymentMethodValues)
+  paymentMethod?: PaymentMethodCode;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   idempotencyKey: string;
 
-  // When the payment can no longer be made; absent, the intent gets the default window
   @IsOptional()
   @IsDateString()
   expiresAt?: string;
 
   @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(50)
-  @ValidateNested({ each: true })
-  @Type(() => PaymentIntentTransferDto)
-  transfers?: PaymentIntentTransferDto[];
+  @IsUrl(CHECKOUT_URL_OPTIONS)
+  @MaxLength(1024)
+  checkoutCallbackBase?: string;
 
-  // Every store's share of the payment; together they add up to the amount. Absent only from callers that predate
-  // allocations
   @IsOptional()
+  @IsUrl(NOTIFY_URL_OPTIONS)
+  @MaxLength(200)
+  notifyUrlBase?: string;
+
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
-  @Type(() => PaymentIntentAllocationDto)
-  allocations?: PaymentIntentAllocationDto[];
+  @Type(() => PaymentIntentShareDto)
+  shares: PaymentIntentShareDto[];
 }
 
 // What the gateway's checkout hands back to the browser after a payment
@@ -265,9 +171,6 @@ export class ConfirmPaymentIntentDto {
   @IsUUID()
   paymentIntentId: string;
 
-  @IsObject()
-  credentials: Record<string, string>;
-
   @ValidateNested()
   @Type(() => GatewayResponseDto)
   gatewayResponse: GatewayResponseDto;
@@ -277,9 +180,6 @@ export class ConfirmPaymentIntentDto {
 export class SyncPaymentIntentDto {
   @IsUUID()
   paymentIntentId: string;
-
-  @IsObject()
-  credentials: Record<string, string>;
 }
 
 export class PaymentIntentRefDto {
@@ -304,12 +204,4 @@ export class ReferenceIntentsDto {
   @IsNotEmpty()
   @MaxLength(200)
   referenceId: string;
-}
-
-export class ExpireStaleIntentsDto {
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number;
 }

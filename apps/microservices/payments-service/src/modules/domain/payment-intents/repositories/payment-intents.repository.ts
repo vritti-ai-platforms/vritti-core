@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, inArray, lt } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, inArray, lt, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type PaymentIntent, type PaymentIntentStatus, paymentIntents } from '@/db/schema';
+
+export type DueWork = 'events' | 'expiry' | 'refunds';
 
 @Injectable()
 export class PaymentIntentsDomainRepository extends PrimaryBaseRepository<typeof paymentIntents> {
@@ -57,5 +59,13 @@ export class PaymentIntentsDomainRepository extends PrimaryBaseRepository<typeof
       .from(paymentIntents)
       .where(and(inArray(paymentIntents.status, statuses), lt(paymentIntents.expiresAt, now)))
       .limit(limit)) as PaymentIntent[];
+  }
+
+  // Lists the organizations a sweep has work for, through the definer function that reads across organizations
+  async findOrganizationsWithDueWork(work: DueWork): Promise<string[]> {
+    const result = await this.db.execute<{ organization_id: string }>(
+      sql`select organization_id from payments.organizations_with_due_work(${work}) as organization_id`,
+    );
+    return result.rows.map((row) => row.organization_id);
   }
 }

@@ -8,12 +8,18 @@ import {
   type PartyBankAccount,
   type PartyBankAccountHold,
   type PartyBankAccountHolderType,
+  PartyBankAccountHolderTypeValues,
   parties,
   partyBankAccountHolds,
   partyBankAccounts,
 } from '@/db/schema';
 
 export type LegalEntityBankAccountRow = PartyBankAccount & { legalEntityId: string };
+
+export interface PayoutHoldCounts {
+  payoutAccounts: number;
+  payoutChannels: number;
+}
 
 @Injectable()
 export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typeof partyBankAccounts> {
@@ -71,6 +77,21 @@ export class PartyBankAccountsDomainRepository extends PrimaryBaseRepository<typ
   // Returns the holds standing on an account
   findHolds(bankAccountId: string): Promise<PartyBankAccountHold[]> {
     return this.db.select().from(partyBankAccountHolds).where(eq(partyBankAccountHolds.bankAccountId, bankAccountId));
+  }
+
+  // Counts the payout accounts and payout channels holding any account of a party, in one query
+  async countPayoutHoldsByParty(partyId: string): Promise<PayoutHoldCounts> {
+    const heldBy = (holderType: PartyBankAccountHolderType) =>
+      sql<number>`(count(*) filter (where ${partyBankAccountHolds.holderType} = ${holderType}))::int`;
+    const [row] = await this.db
+      .select({
+        payoutAccounts: heldBy(PartyBankAccountHolderTypeValues.PAYOUT_ACCOUNT),
+        payoutChannels: heldBy(PartyBankAccountHolderTypeValues.PAYOUT_CHANNEL),
+      })
+      .from(partyBankAccountHolds)
+      .innerJoin(partyBankAccounts, eq(partyBankAccounts.id, partyBankAccountHolds.bankAccountId))
+      .where(eq(partyBankAccounts.partyId, partyId));
+    return row ?? { payoutAccounts: 0, payoutChannels: 0 };
   }
 
   // Puts a holder's one hold on an account, moving it there when the holder held another

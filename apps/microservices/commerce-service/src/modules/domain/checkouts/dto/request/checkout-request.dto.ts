@@ -5,16 +5,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEmail,
-  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   Matches,
-  Max,
   MaxLength,
-  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -68,15 +65,6 @@ export class StartCheckoutDto {
   @ValidateNested({ each: true })
   @Type(() => CartSiteScopeDto)
   sites: CartSiteScopeDto[];
-}
-
-// Expires the open checkouts whose window closed unpaid
-export class ExpireStaleCheckoutsDto {
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number;
 }
 
 export class CompleteCheckoutDto {

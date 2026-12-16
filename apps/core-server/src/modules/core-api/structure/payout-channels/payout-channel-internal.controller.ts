@@ -1,7 +1,3 @@
-import type { PayoutChannelDto } from '@domain/payout-channel/dto/entity/payout-channel.dto';
-import { CreatePayoutChannelDto } from '@domain/payout-channel/dto/request/create-payout-channel.dto';
-import { SwitchPayoutChannelAccountDto } from '@domain/payout-channel/dto/request/switch-payout-channel-account.dto';
-import { UpdatePayoutChannelDto } from '@domain/payout-channel/dto/request/update-payout-channel.dto';
 import {
   Body,
   Controller,
@@ -28,7 +24,11 @@ import {
   ApiSwitchPayoutChannelAccountInternal,
   ApiUpdatePayoutChannelInternal,
 } from './docs/payout-channel-internal.docs';
+import { CreatePayoutChannelDto } from './dto/request/create-payout-channel.dto';
 import { ListPayoutChannelsInternalQueryDto } from './dto/request/list-payout-channels-internal-query.dto';
+import { SwitchPayoutChannelAccountDto } from './dto/request/switch-payout-channel-account.dto';
+import { UpdatePayoutChannelDto } from './dto/request/update-payout-channel.dto';
+import type { PayoutChannelDto } from './dto/response/payout-channel.dto';
 import { PayoutChannelService } from './services/payout-channel-api.service';
 
 @ApiTags('Structure - Payout Channels (internal)')

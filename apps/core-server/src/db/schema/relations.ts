@@ -80,41 +80,6 @@ export const relations = defineRelations(schema, (r) => ({
     sites: r.many.sites(),
   },
 
-  // Payment gateway config relations
-  paymentGatewayConfigs: {
-    organization: r.one.organizations({
-      from: r.paymentGatewayConfigs.organizationId,
-      to: r.organizations.id,
-    }),
-    payoutAccounts: r.many.payoutAccounts(),
-  },
-
-  // Payout channel bank account relations — a scope's bank account
-  payoutChannelBankAccounts: {
-    payoutChannels: r.many.payoutChannels(),
-  },
-
-  // Payout channel relations — a payout account switched on for a scope
-  payoutChannels: {
-    payoutChannelBankAccount: r.one.payoutChannelBankAccounts({
-      from: r.payoutChannels.payoutChannelBankAccountId,
-      to: r.payoutChannelBankAccounts.id,
-    }),
-    payoutAccount: r.one.payoutAccounts({
-      from: r.payoutChannels.payoutAccountId,
-      to: r.payoutAccounts.id,
-    }),
-  },
-
-  // Payout account relations
-  payoutAccounts: {
-    payoutChannels: r.many.payoutChannels(),
-    paymentGatewayConfig: r.one.paymentGatewayConfigs({
-      from: r.payoutAccounts.paymentGatewayConfigId,
-      to: r.paymentGatewayConfigs.id,
-    }),
-  },
-
   // Outbound webhook endpoint relations
   appWebhookEndpoints: {
     app: r.one.apps({

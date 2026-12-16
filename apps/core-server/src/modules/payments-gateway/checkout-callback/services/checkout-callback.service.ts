@@ -1,14 +1,13 @@
 import { allowedOriginOf, effectiveOrigins } from '@domain/app/allowed-origins';
 import { AppDomainService } from '@domain/app/services/app.service';
-import { PaymentGatewayConfigDomainService } from '@domain/payment-gateway-config/services/payment-gateway-config.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { FastifyRequest } from 'fastify';
 import type { App } from '@/db/schema';
-import { GATEWAY_WEBHOOK_CHECK_REFERENCE_TYPE } from '../../events/services/webhook-check-payment-handler.service';
 import { PaymentGatewaysGatewayService } from '../../gateways/services/payment-gateways-gateway.service';
 import type { PaymentIntentResponseDto } from '../../intents/dto/response/payment-intent-response.dto';
+import { GATEWAY_WEBHOOK_CHECK_REFERENCE_TYPE } from '../../intents/payment-intent-shapes';
 import { PaymentIntentsGatewayService } from '../../intents/services/payment-intents-gateway.service';
 
 export type CheckoutCallbackOutcome = { kind: 'redirect'; location: string } | { kind: 'page'; html: string };
@@ -65,7 +64,6 @@ export class CheckoutCallbackService {
     private readonly appService: AppDomainService,
     private readonly intents: PaymentIntentsGatewayService,
     private readonly gateways: PaymentGatewaysGatewayService,
-    private readonly configService: PaymentGatewayConfigDomainService,
   ) {}
 
   // Handles the gateway's form post: confirms a success and returns the shopper to the store, or back to checkout. A
@@ -214,18 +212,16 @@ export class CheckoutCallbackService {
     }
   }
 
-  // Settles a verification payment through its gateway config, which refunds it; the webhook it triggered is what
-  // verifies the config. Never fails the redirect
+  // Settles a verification payment, which payments-service refunds, without ever failing the redirect
   private async confirmWebhookCheckQuietly(
     orgId: string,
     intent: PaymentIntentResponseDto,
     success: GatewaySuccess,
   ): Promise<string | null> {
     try {
-      const status = await this.db.runWithRlsContext({ orgId }, async () => {
-        const config = await this.configService.requireWritable('organization', intent.reference.id);
-        return this.gateways.confirmWebhookCheck(orgId, config, { paymentIntentId: intent.id, ...success });
-      });
+      const status = await this.db.runWithRlsContext({ orgId }, () =>
+        this.gateways.confirmWebhookCheck(intent.reference.id, { paymentIntentId: intent.id, ...success }),
+      );
       this.logger.log(`[checkout-callback] webhook check intent=${intent.id} confirmed status=${status.status}`);
       return status.status;
     } catch (error: unknown) {

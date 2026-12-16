@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -46,6 +47,11 @@ export class CartSitesScopeDto extends CartScopeDto {
   @ValidateNested({ each: true })
   @Type(() => CartSiteScopeDto)
   sites: CartSiteScopeDto[];
+
+  // Asks for the gateways each cart's store takes payment through
+  @IsOptional()
+  @IsBoolean()
+  withGateways?: boolean;
 }
 
 export class AddCartItemDto extends CartScopeDto {

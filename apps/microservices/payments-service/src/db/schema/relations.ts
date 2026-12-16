@@ -18,4 +18,27 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.paymentIntents.id,
     }),
   },
+  paymentGatewayConfigs: {
+    payoutAccounts: r.many.payoutAccounts(),
+  },
+  payoutChannelBankAccounts: {
+    payoutChannels: r.many.payoutChannels(),
+  },
+  payoutChannels: {
+    payoutChannelBankAccount: r.one.payoutChannelBankAccounts({
+      from: r.payoutChannels.payoutChannelBankAccountId,
+      to: r.payoutChannelBankAccounts.id,
+    }),
+    payoutAccount: r.one.payoutAccounts({
+      from: r.payoutChannels.payoutAccountId,
+      to: r.payoutAccounts.id,
+    }),
+  },
+  payoutAccounts: {
+    payoutChannels: r.many.payoutChannels(),
+    paymentGatewayConfig: r.one.paymentGatewayConfigs({
+      from: r.payoutAccounts.paymentGatewayConfigId,
+      to: r.paymentGatewayConfigs.id,
+    }),
+  },
 }));

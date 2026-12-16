@@ -30,8 +30,3 @@ export class PlacePayoutChannelHoldDto extends BankAccountHoldTargetDto {
 }
 
 export type PlaceBankAccountHoldDto = PlacePayoutAccountHoldDto | PlacePayoutChannelHoldDto;
-
-export const PLACE_BANK_ACCOUNT_HOLD_DTOS = {
-  [PartyBankAccountHolderTypeValues.PAYOUT_ACCOUNT]: PlacePayoutAccountHoldDto,
-  [PartyBankAccountHolderTypeValues.PAYOUT_CHANNEL]: PlacePayoutChannelHoldDto,
-} as const;

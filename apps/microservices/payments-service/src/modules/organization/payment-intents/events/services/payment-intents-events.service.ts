@@ -1,20 +1,23 @@
 import { PaymentEventDto } from '@domain/payment-events/dto/entity/payment-event.dto';
 import { PaymentEventsDomainRepository } from '@domain/payment-events/repositories/payment-events.repository';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { JETSTREAM_CONNECTION, type JetStreamConnection, JetStreamPublisher } from '@vritti/api-sdk/jetstream';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PaymentEventType, PaymentIntent } from '@/db/schema';
+import type { PaymentEvent, PaymentEventType, PaymentIntent } from '@/db/schema';
 
-// The outbox of what happened to intents. The root and refunds services write to it as they change an intent; core
-// drains it — every state change is also returned to core in the response that caused it, so reading what is pending
-// is the safety net: core's sweep reads what it has not acknowledged and acknowledges what it dispatched
+const PAYMENT_INTENT_ENTITY = 'payment-intent';
+
 @Injectable()
 export class PaymentIntentsEventsService {
   private readonly logger = new Logger(PaymentIntentsEventsService.name);
 
-  constructor(private readonly events: PaymentEventsDomainRepository) {}
+  constructor(
+    private readonly events: PaymentEventsDomainRepository,
+    private readonly publisher: JetStreamPublisher,
+    @Inject(JETSTREAM_CONNECTION) private readonly connection: JetStreamConnection | null,
+  ) {}
 
-  // Writes one event for core, in whatever transaction the caller holds — so a state change and its event commit
-  // together
+  // Writes one outbox event in whatever transaction the caller holds, so a state change and its event commit together
   async record(
     intent: PaymentIntent,
     type: PaymentEventType,
@@ -45,16 +48,42 @@ export class PaymentIntentsEventsService {
     return PaymentEventDto.from(row);
   }
 
-  // The events core has not acknowledged yet, oldest first
-  async pending(limit: number): Promise<PaymentEventDto[]> {
-    const rows = await this.events.findPending(limit);
-    return rows.map((row) => PaymentEventDto.from(row));
+  // Publishes events a committed state change just wrote; a failure is logged and left for the relay job
+  async publish(events: PaymentEventDto[]): Promise<void> {
+    if (events.length === 0) return;
+    try {
+      const rows = await this.events.findPendingByIds(events.map((event) => event.id));
+      for (const row of rows) await this.publishOne(row);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Publishing ${events.length} payment event(s) failed, left for the relay: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
-  // Marks the events core has dispatched; answers how many it marked
+  // Publishes the organization's unpublished events oldest first, one at a time, and answers how many went out
+  async publishPending(limit: number): Promise<number> {
+    const rows = await this.events.findPending(limit);
+    for (const row of rows) await this.publishOne(row);
+    return rows.length;
+  }
+
+  // Marks events published and answers how many it marked
   async ack(ids: string[]): Promise<number> {
-    const acked = await this.events.ack(ids, new Date());
-    this.logger.log(`events.ack — ${acked}/${ids.length}`);
-    return acked;
+    return this.events.ack(ids, new Date());
+  }
+
+  // Puts one event on the stream under its own id and marks it ACKED only once the stream has acknowledged it
+  private async publishOne(row: PaymentEvent): Promise<void> {
+    if (!this.connection) throw new Error('JetStream is not connected, so the event was not published.');
+    await this.publisher.publish<PaymentEventDto>({
+      orgId: row.organizationId,
+      entity: PAYMENT_INTENT_ENTITY,
+      action: row.type.replace('payment_intent.', '').replaceAll('_', '-'),
+      id: row.id,
+      occurredAt: row.createdAt,
+      data: PaymentEventDto.from(row),
+    });
+    await this.ack([row.id]);
   }
 }

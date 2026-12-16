@@ -33,7 +33,7 @@ core OrderShipmentsGatewayService ──► commerce site.orders.shipments.creat
 ## Each microservice owns its configuration and secrets
 
 - Courier accounts and their site assignments live in logistics-service, encrypted with logistics-service's own key.
-  Payment gateway configs, payout accounts and payout channels belong in payments-service.
+  Payment gateway configs, payout accounts and payout channels live in payments-service, encrypted with its own key.
 - Callers pass ids (`accountId`, `configId`), never decrypted credentials. The owning service loads and decrypts them
   for its own provider call.
 
@@ -48,9 +48,3 @@ core OrderShipmentsGatewayService ──► commerce site.orders.shipments.creat
   headers (organization, and the site or legal entity when the callee's RLS needs them).
 - Only commerce-service calls other microservices. logistics-service and payments-service never call commerce or each
   other; they publish events instead.
-
-## Still being moved (do not copy these patterns)
-
-- `payments-gateway/intents` `PaymentIntentsGatewayService`, the payment calls in `commerce-gateway/site-api/orders`
-  `OrdersGatewayService`, `payments-gateway/events` `CheckoutPaymentHandlerService` and `PaymentJobsService` still call
-  commerce and payments together, and payment gateway configs still live in core. They move in the payments slice.

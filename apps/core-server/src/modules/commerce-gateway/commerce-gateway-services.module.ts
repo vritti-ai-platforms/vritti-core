@@ -1,8 +1,6 @@
 import { AppDomainModule } from '@domain/app/app.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
-import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
-import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
 import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
@@ -34,6 +32,7 @@ import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templat
 import { CatalogChannelsGatewayService } from './org-api/catalog-channels/services/catalog-channels-gateway.service';
 import { CatalogsGatewayService } from './org-api/catalogs/services/catalogs-gateway.service';
 import { CategoriesGatewayService } from './org-api/categories/services/categories-gateway.service';
+import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-gateway.service';
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
 import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
@@ -84,6 +83,7 @@ import { StockTransfersGatewayService } from './site-api/stock-transfers/service
 
 const services = [
   CategoriesGatewayService,
+  CheckoutsGatewayService,
   OrgOfferingsGatewayService,
   LeOfferingsGatewayService,
   SiteOfferingsGatewayService,
@@ -164,8 +164,6 @@ const services = [
     SiteDomainModule,
     LegalEntityDomainModule,
     AppDomainModule,
-    PayoutChannelDomainModule,
-    PaymentGatewayConfigDomainModule,
     UserDomainModule,
     OrganizationDomainModule,
     PurchasingOrganizationDomainModule,

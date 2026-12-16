@@ -1,4 +1,3 @@
-import type { PaymentEventDto } from '@domain/payment-events/dto/entity/payment-event.dto';
 import type { PaymentIntentDto } from '@domain/payment-intents/dto/entity/payment-intent.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -6,7 +5,6 @@ import type { IntentWithEvents } from '../intent-with-events';
 import {
   ConfirmPaymentIntentDto,
   CreatePaymentIntentDto,
-  ExpireStaleIntentsDto,
   PaymentIntentRefDto,
   ReferenceIntentsDto,
   SyncPaymentIntentDto,
@@ -14,8 +12,6 @@ import {
 } from './dto/request/payment-intent-requests.dto';
 import { PaymentIntentsRootService } from './services/payment-intents-root.service';
 
-// Generic payment intents, for any caller that needs to take a payment. Reached only through core, which resolves
-// the gateway config and decrypts its credentials per call; the organization arrives as NATS headers for RLS
 @Controller()
 export class PaymentIntentsRootController {
   private readonly logger = new Logger(PaymentIntentsRootController.name);
@@ -62,10 +58,5 @@ export class PaymentIntentsRootController {
   async cancel(@Payload() dto: PaymentIntentRefDto): Promise<IntentWithEvents> {
     this.logger.log(`intents.cancel — ${dto.paymentIntentId}`);
     return this.service.cancel(dto.paymentIntentId);
-  }
-
-  @MessagePattern({ cmd: 'payments.intents.expireStale' })
-  async expireStale(@Payload() dto: ExpireStaleIntentsDto): Promise<{ events: PaymentEventDto[] }> {
-    return { events: await this.service.expireStale(dto.limit) };
   }
 }

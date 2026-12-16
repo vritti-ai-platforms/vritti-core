@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import type { SiteType } from '@/db/schema';
 
 export interface AppSiteRow {
@@ -9,4 +10,5 @@ export interface AppSiteRow {
   legalEntityId: string;
   currencyCode: string;
   sortOrder: number;
+  address: Address | null;
 }

@@ -1,7 +1,3 @@
-import type {
-  BankAccountHold,
-  BankAccountHolderType,
-} from '@commerce/legal-entity-parties/dto/request/bank-account-hold';
 import type { EnsureLegalEntityParty } from '@commerce/legal-entity-parties/dto/request/ensure-legal-entity-party';
 import type { EnsureLegalEntityPartyResponseDto } from '@commerce/legal-entity-parties/dto/response/ensure-legal-entity-party-response.dto';
 import type { LegalEntityBankAccountResponseDto } from '@commerce/legal-entity-parties/dto/response/legal-entity-bank-account-response.dto';
@@ -17,6 +13,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { CreatePayoutAccountDto } from '@/modules/core-api/structure/payout-accounts/dto/request/create-payout-account.dto';
+import type { UpdatePayoutAccountDto } from '@/modules/core-api/structure/payout-accounts/dto/request/update-payout-account.dto';
+import type { PayoutAccountDto } from '@/modules/core-api/structure/payout-accounts/dto/response/payout-account.dto';
+import type { PayoutAccountsPageResponseDto } from '@/modules/core-api/structure/payout-accounts/dto/response/payout-accounts-page-response.dto';
+import type { CreatePayoutChannelDto } from '@/modules/core-api/structure/payout-channels/dto/request/create-payout-channel.dto';
+import type { PayoutChannelDto } from '@/modules/core-api/structure/payout-channels/dto/response/payout-channel.dto';
 
 @Injectable()
 export class LegalEntityPartiesGatewayService {
@@ -44,6 +46,18 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.create', { legalEntityId, ...dto });
   }
 
+  // Adds a payout account to a bank account; commerce has payments-service check it and holds the bank account
+  payoutAccountsCreate(dto: CreatePayoutAccountDto): Promise<CreateResponseDto<PayoutAccountDto>> {
+    this.logger.log(`org.legalEntityParties.payoutAccounts.create — bankAccountId: ${dto.bankAccountId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutAccounts.create', dto);
+  }
+
+  // Gives a scope a bank account to pay out to, its payout accounts switched off
+  payoutChannelsCreate(dto: CreatePayoutChannelDto): Promise<CreateResponseDto<PayoutChannelDto>> {
+    this.logger.log(`org.legalEntityParties.payoutChannels.create — bankAccountId: ${dto.bankAccountId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.create', dto);
+  }
+
   // Updates a legal entity's tax registration, limited to the named legal entity when one is given
   updateRegistration(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.registrations.update — id: ${id}`);
@@ -54,6 +68,18 @@ export class LegalEntityPartiesGatewayService {
   updateBankAccount(legalEntityId: string, id: string, dto: PartyBankAccountFieldsDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.update — id: ${id}`);
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.update', { ...dto, id, legalEntityId });
+  }
+
+  // Changes a payout account's gateway account id
+  payoutAccountsUpdate(id: string, dto: UpdatePayoutAccountDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutAccounts.update — id: ${id}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutAccounts.update', { id, ...dto });
+  }
+
+  // Moves a payout channel to another bank account of its legal entity
+  payoutChannelsUpdate(id: string, bankAccountId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutChannels.update — id: ${id}, bankAccountId: ${bankAccountId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.update', { id, bankAccountId });
   }
 
   // Activates or retires a legal entity's bank account, limited to the named legal entity when one is given
@@ -68,18 +94,16 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.ensure', party);
   }
 
-  // Marks a bank account as paying out for a payout account or channel, moving the holder's earlier hold
-  placeHold(hold: BankAccountHold): Promise<SuccessResponseDto> {
+  // Switches one payout account of a payout channel's bank account on or off
+  payoutChannelsSwitchAccount(id: string, payoutAccountId: string, switchedOn: boolean): Promise<SuccessResponseDto> {
     this.logger.log(
-      `org.legalEntityParties.bankAccounts.placeHold — ${hold.holderType} ${hold.holderId} on ${hold.bankAccountId}`,
+      `org.legalEntityParties.payoutChannels.switchAccount — id: ${id}, payoutAccountId: ${payoutAccountId}, switchedOn: ${switchedOn}`,
     );
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.placeHold', hold);
-  }
-
-  // Drops the hold a payout account or channel keeps on its bank account
-  releaseHold(holderType: BankAccountHolderType, holderId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`org.legalEntityParties.bankAccounts.releaseHold — ${holderType} ${holderId}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.releaseHold', { holderType, holderId });
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.switchAccount', {
+      id,
+      payoutAccountId,
+      switchedOn,
+    });
   }
 
   // Returns a legal entity's bank account, limited to the named legal entity when one is given
@@ -101,6 +125,12 @@ export class LegalEntityPartiesGatewayService {
   ): Promise<LegalEntityBankAccountsPageResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.table — legalEntityId: ${legalEntityId}`);
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.table', { legalEntityId, page });
+  }
+
+  // Resolves one table page of a bank account's payout accounts from a page request
+  payoutAccountsTable(bankAccountId: string, page: TablePageRequest): Promise<PayoutAccountsPageResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutAccounts.table — bankAccountId: ${bankAccountId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutAccounts.table', { bankAccountId, page });
   }
 
   // Lists every tax registration a legal entity holds
@@ -127,10 +157,16 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.listTradeNames', {});
   }
 
-  // Returns the legal entities' bank accounts among the given ids
-  findBankAccountsByIds(ids: string[]): Promise<LegalEntityBankAccountResponseDto[]> {
-    this.logger.log(`org.legalEntityParties.bankAccounts.findByIds — ${ids.length} ids`);
-    return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.findByIds', { ids });
+  // Lists every payout account of a legal entity, across its bank accounts
+  payoutAccountsList(legalEntityId: string): Promise<PayoutAccountDto[]> {
+    this.logger.log(`org.legalEntityParties.payoutAccounts.list — legalEntityId: ${legalEntityId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutAccounts.list', { legalEntityId });
+  }
+
+  // Lists a legal entity's payout channels, its sites' included
+  payoutChannelsList(legalEntityId: string): Promise<PayoutChannelDto[]> {
+    this.logger.log(`org.legalEntityParties.payoutChannels.list — legalEntityId: ${legalEntityId}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.list', { legalEntityId });
   }
 
   // Returns a bank account a payout can pay into: a legal entity's own and active, or a field error
@@ -139,7 +175,7 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.findForPayout', { bankAccountId });
   }
 
-  // Removes a legal entity's party, refused while a supplier stands on it
+  // Removes a legal entity's party, refused while a supplier or a payout stands on it
   delete(legalEntityId: string): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.delete — legalEntityId: ${legalEntityId}`);
     return this.nats.send('commerce', 'org.legalEntityParties.delete', { legalEntityId });
@@ -155,5 +191,23 @@ export class LegalEntityPartiesGatewayService {
   deleteBankAccount(legalEntityId: string, id: string): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.bankAccounts.delete — id: ${id}`);
     return this.nats.send('commerce', 'org.legalEntityParties.bankAccounts.delete', { id, legalEntityId });
+  }
+
+  // Removes a payout account no payout channel uses, releasing its hold on the bank account
+  payoutAccountsDelete(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutAccounts.delete — id: ${id}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutAccounts.delete', { id });
+  }
+
+  // Removes a payout channel and its hold on the bank account
+  payoutChannelsDelete(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutChannels.delete — id: ${id}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.delete', { id });
+  }
+
+  // Removes the payout channels of a deleted site or app, with their holds
+  payoutChannelsDeleteByScope(scope: { siteId: string } | { appId: string }): Promise<SuccessResponseDto> {
+    this.logger.log(`org.legalEntityParties.payoutChannels.deleteByScope — ${JSON.stringify(scope)}`);
+    return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.deleteByScope', scope);
   }
 }

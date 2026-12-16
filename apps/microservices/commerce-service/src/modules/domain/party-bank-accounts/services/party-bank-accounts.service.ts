@@ -21,7 +21,10 @@ import { PartyBankAccountDto } from '../dto/entity/party-bank-account.dto';
 import type { CreatePartyBankAccountFieldsDto } from '../dto/request/create-party-bank-account-fields.dto';
 import type { PartyBankAccountFieldsDto } from '../dto/request/party-bank-account-fields.dto';
 import type { PlaceBankAccountHoldDto } from '../dto/request/place-bank-account-hold.dto';
-import { PartyBankAccountsDomainRepository } from '../repositories/party-bank-accounts.repository';
+import {
+  PartyBankAccountsDomainRepository,
+  type PayoutHoldCounts,
+} from '../repositories/party-bank-accounts.repository';
 
 @Injectable()
 export class PartyBankAccountsDomainService {
@@ -210,6 +213,11 @@ export class PartyBankAccountsDomainService {
       offset: 0,
     });
     return result.map(LegalEntityBankAccountDto.from);
+  }
+
+  // Counts the payout accounts and payout channels that hold any bank account of a party
+  countPayoutHolds(partyId: string): Promise<PayoutHoldCounts> {
+    return this.repository.countPayoutHoldsByParty(partyId);
   }
 
   // Returns paginated active bank account options of a party for select dropdowns

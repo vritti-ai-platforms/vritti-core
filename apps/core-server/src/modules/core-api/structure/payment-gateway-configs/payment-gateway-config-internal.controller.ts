@@ -1,11 +1,3 @@
-import type { PaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/entity/payment-gateway-config.dto';
-import { CreatePaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/create-payment-gateway-config.dto';
-import { CreatePlatformPaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/create-platform-payment-gateway-config.dto';
-import { UpdatePaymentGatewayCheckoutModeDto } from '@domain/payment-gateway-config/dto/request/update-payment-gateway-checkout-mode.dto';
-import { UpdatePlatformPaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/update-platform-payment-gateway-config.dto';
-import { VerificationPaymentRequestDto } from '@domain/payment-gateway-config/dto/request/verification-payment-request.dto';
-import type { PaymentGatewayConfigVerificationResponseDto } from '@domain/payment-gateway-config/dto/response/payment-gateway-config-verification-response.dto';
-import type { PaymentGatewayConfigsPageResponseDto } from '@domain/payment-gateway-config/dto/response/payment-gateway-configs-page-response.dto';
 import {
   Body,
   Controller,
@@ -43,6 +35,14 @@ import {
   ApiVerifyPaymentGatewayConfigInternal,
   ApiVerifyPlatformPaymentGatewayConfigInternal,
 } from './docs/payment-gateway-config-internal.docs';
+import { CreatePaymentGatewayConfigDto } from './dto/request/create-payment-gateway-config.dto';
+import { CreatePlatformPaymentGatewayConfigDto } from './dto/request/create-platform-payment-gateway-config.dto';
+import { UpdatePaymentGatewayCheckoutModeDto } from './dto/request/update-payment-gateway-checkout-mode.dto';
+import { UpdatePlatformPaymentGatewayConfigDto } from './dto/request/update-platform-payment-gateway-config.dto';
+import { VerificationPaymentRequestDto } from './dto/request/verification-payment-request.dto';
+import type { PaymentGatewayConfigDto } from './dto/response/payment-gateway-config.dto';
+import type { PaymentGatewayConfigVerificationResponseDto } from './dto/response/payment-gateway-config-verification-response.dto';
+import type { PaymentGatewayConfigsPageResponseDto } from './dto/response/payment-gateway-configs-page-response.dto';
 import type {
   WebhookCheckStartedResponseDto,
   WebhookCheckStatusResponseDto,
@@ -74,7 +74,7 @@ export class PaymentGatewayConfigInternalController {
     @Body() page: InternalTablePageDto,
   ): Promise<PaymentGatewayConfigsPageResponseDto> {
     this.logger.log(`POST /payment-gateway-configs/internal/table — org ${orgId}`);
-    return this.paymentGatewayConfigService.findForTablePage('organization', page);
+    return this.paymentGatewayConfigService.findForTablePage(page);
   }
 
   // The gateways payments-service can charge through, for the cloud UI to intersect with the catalog
@@ -93,7 +93,7 @@ export class PaymentGatewayConfigInternalController {
   @ApiFindForTablePlatformPaymentGatewayConfigsInternal()
   findPlatformForTable(@Body() page: InternalTablePageDto): Promise<PaymentGatewayConfigsPageResponseDto> {
     this.logger.log('POST /payment-gateway-configs/internal/platform/table');
-    return this.paymentGatewayConfigService.findForTablePage('platform', page);
+    return this.paymentGatewayConfigService.findPlatformForTablePage(page);
   }
 
   // Lists Vritti's gateways on this deployment
@@ -155,7 +155,7 @@ export class PaymentGatewayConfigInternalController {
     @Body() dto: CreatePaymentGatewayConfigDto,
   ): Promise<CreateResponseDto<PaymentGatewayConfigDto>> {
     this.logger.log(`POST /payment-gateway-configs/internal — ${dto.gatewayCode} for org ${orgId}`);
-    return this.paymentGatewayConfigService.create(orgId, dto);
+    return this.paymentGatewayConfigService.create(dto);
   }
 
   // Returns one gateway the organization can see

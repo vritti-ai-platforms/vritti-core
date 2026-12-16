@@ -3,10 +3,12 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
+import { NatsClientModule } from '@vritti/api-sdk/nats';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { workspaceRoleOf } from '@vritti/platform/tenancy';
 import { DB_SCHEMA } from '@/db/schema/commerce-schema';
 import { relations } from '@/db/schema/relations';
+import { ClientsModule } from './common/clients/clients.module';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
 import { LeAttributeTemplatesModule } from './modules/legal-entity/attribute-templates/attribute-templates.module';
@@ -160,6 +162,11 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
         runInOrgContext: <T>(orgId: string, run: () => Promise<T>) => db.runWithRlsContext({ orgId }, run),
       }),
     }),
+    // Commerce is the one service that calls the others: couriers through logistics, payments through payments
+    NatsClientModule.forMicroservice({
+      useFactory: () => ({ services: [{ name: 'logistics' }, { name: 'payments' }] }),
+    }),
+    ClientsModule,
     OrgCategoriesModule,
     LeCartsModule,
     SiteCartsModule,

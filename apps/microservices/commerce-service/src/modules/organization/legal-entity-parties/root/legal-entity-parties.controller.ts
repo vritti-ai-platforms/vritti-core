@@ -4,12 +4,16 @@ import { type EnsuredLegalEntityParty, PartiesDomainService } from '@domain/part
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { LegalEntityPartiesService } from './services/legal-entity-parties-root.service';
 
 @Controller()
 export class LegalEntityPartiesController {
   private readonly logger = new Logger(LegalEntityPartiesController.name);
 
-  constructor(private readonly service: PartiesDomainService) {}
+  constructor(
+    private readonly service: PartiesDomainService,
+    private readonly rootService: LegalEntityPartiesService,
+  ) {}
 
   // Creates a legal entity's party, or brings its legal name, country and given trade name in line, inside core's transaction
   @MessagePattern({ cmd: 'org.legalEntityParties.ensure' })
@@ -29,6 +33,6 @@ export class LegalEntityPartiesController {
   @MessagePattern({ cmd: 'org.legalEntityParties.delete' })
   delete(@Payload() data: { legalEntityId: string }): Promise<SuccessResponseDto> {
     this.logger.log(`legalEntityParties.delete — legalEntityId: ${data.legalEntityId}`);
-    return this.service.deleteLegalEntityParty(data.legalEntityId);
+    return this.rootService.delete(data.legalEntityId);
   }
 }

@@ -4,20 +4,24 @@ import type { CreateSiteInternalDto } from '@domain/site/dto/request/create-site
 import type { UpdateSiteInternalDto } from '@domain/site/dto/request/update-site-internal.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import type { UserRoleAssignment } from '@/db/schema';
+import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { SiteSelectQueryDto } from '../dto/request/site-select-query.dto';
 
 @Injectable()
 export class SiteService {
+  private readonly logger = new Logger(SiteService.name);
+
   constructor(
     private readonly siteService: SiteDomainService,
     private readonly userRoleService: UserRoleDomainService,
     private readonly structureReferencesService: StructureReferencesGatewayService,
+    private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
   ) {}
 
   // Creates a new site
@@ -76,6 +80,19 @@ export class SiteService {
       id,
       site.name,
     );
-    return this.siteService.remove(id);
+    const removed = await this.siteService.remove(id);
+    await this.deletePayoutChannelsQuietly(id);
+    return removed;
+  }
+
+  // Removes the deleted site's payout channels in commerce, never failing the delete that already happened
+  private async deletePayoutChannelsQuietly(siteId: string): Promise<void> {
+    try {
+      await this.legalEntityPartiesService.payoutChannelsDeleteByScope({ siteId });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Payout channels of deleted site ${siteId} were not removed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }
