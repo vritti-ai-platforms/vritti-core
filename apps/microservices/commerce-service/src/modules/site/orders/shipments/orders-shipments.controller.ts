@@ -4,6 +4,7 @@ import {
   type CreateProviderOrderShipmentDto,
 } from '@domain/orders/dto/request/create-provider-order-shipment.dto';
 import { FindOrderShipmentDto } from '@domain/orders/dto/request/find-order-shipment.dto';
+import { FindOrdersLabelsDto } from '@domain/orders/dto/request/find-orders-labels.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
@@ -12,6 +13,7 @@ import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { OrderShipmentDto } from '../shipping/dto/entity/order-shipment.dto';
 import type { OrderShipmentLabelsDto } from './dto/entity/order-shipment-labels.dto';
 import type { OrderShipmentTrackingDto } from './dto/entity/order-shipment-tracking.dto';
+import type { OrdersLabelsDto } from './dto/entity/orders-labels.dto';
 import { OrdersShipmentsService } from './services/orders-shipments.service';
 
 @Controller()
@@ -58,5 +60,15 @@ export class OrdersShipmentsController {
   ): Promise<OrderShipmentLabelsDto> {
     this.logger.log(`orders.shipments.labels — id: ${dto.orderId}, shipment: ${dto.shipmentId}`);
     return this.service.labels(dto, headers);
+  }
+
+  // Returns the label links of each order's booked shipment, or why an order has none
+  @MessagePattern({ cmd: 'site.orders.shipments.labelsForOrders' })
+  async labelsForOrders(
+    @Payload() dto: FindOrdersLabelsDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<OrdersLabelsDto> {
+    this.logger.log(`orders.shipments.labelsForOrders — ${dto.orderIds.length} orders`);
+    return this.service.labelsForOrders(dto, headers);
   }
 }

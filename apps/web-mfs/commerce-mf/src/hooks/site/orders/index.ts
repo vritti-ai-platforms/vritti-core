@@ -29,6 +29,7 @@ export { useHoldOrder } from './useHoldOrder';
 export { useMoveOrderPackage } from './useMoveOrderPackage';
 export { useOrder } from './useOrder';
 export { useOrderCounts } from './useOrderCounts';
+export { useOrderLabelsFile } from './useOrderLabelsFile';
 export { useOrderManualPayments } from './useOrderManualPayments';
 export { useOrderNotPackedTable } from './useOrderNotPackedTable';
 export { useOrderPayments } from './useOrderPayments';

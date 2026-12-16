@@ -1311,6 +1311,11 @@ export interface OrderShipmentLabelFileRef extends OrderShipmentRef {
   sequence: number;
 }
 
+// The orders whose labels print together, in this order
+export interface OrderLabelsFileVars {
+  orderIds: string[];
+}
+
 export interface OrderShipmentLabels {
   labels: OrderShipmentLabel[];
 }

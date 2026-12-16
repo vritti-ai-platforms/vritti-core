@@ -1,11 +1,14 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { OrderPackagesDomainService } from '@domain/order-packages/services/order-packages.service';
 import type { CancelOrderShipmentDto } from '@domain/orders/dto/request/cancel-order-shipment.dto';
 import type { CreateProviderOrderShipmentDto } from '@domain/orders/dto/request/create-provider-order-shipment.dto';
 import type { FindOrderShipmentDto } from '@domain/orders/dto/request/find-order-shipment.dto';
+import type { FindOrdersLabelsDto } from '@domain/orders/dto/request/find-orders-labels.dto';
 import type { ShipmentDeliveryAddressDto } from '@domain/orders/dto/request/shipment-delivery-address.dto';
 import type { ShipmentStatusChangedDto } from '@domain/orders/dto/request/shipment-status-changed.dto';
 import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repository';
 import { Injectable, Logger } from '@nestjs/common';
+import { RpcException } from '@nestjs/microservices';
 import {
   type Address,
   type AddressPart,
@@ -33,6 +36,11 @@ import { type LogisticsShipment, OrderShipmentDto } from '../../shipping/dto/ent
 import { OrdersShippingService } from '../../shipping/services/orders-shipping.service';
 import { OrderShipmentLabelsDto } from '../dto/entity/order-shipment-labels.dto';
 import { type LogisticsTracking, OrderShipmentTrackingDto } from '../dto/entity/order-shipment-tracking.dto';
+import { type OrderLabelsDto, OrderLabelsStatusValues, OrdersLabelsDto } from '../dto/entity/orders-labels.dto';
+
+// How long to wait before asking a courier that limited us for labels again, each wait longer than the last
+const LABEL_THROTTLE_WAITS_MS = [1_000, 2_000, 4_000];
+const HTTP_TOO_MANY_REQUESTS = 429;
 
 const COURIER_PARTS = [AddressPartValues.CITY, AddressPartValues.REGION, AddressPartValues.POSTAL_CODE] as const;
 
@@ -241,6 +249,15 @@ export class OrdersShipmentsService {
     return OrderShipmentLabelsDto.from(answer);
   }
 
+  // Returns the label links of every package of each order's booked shipment, in the order the orders were given, or
+  // why an order has none. The couriers are asked one order at a time, so a long list does not set off their rate limits
+  async labelsForOrders(dto: FindOrdersLabelsDto, headers: NatsHeaders): Promise<OrdersLabelsDto> {
+    const orders = await Promise.all(dto.orderIds.map((orderId) => this.shippingService.requireOrder(orderId)));
+    const labels: OrderLabelsDto[] = [];
+    for (const order of orders) labels.push(await this.labelsOfOrder(order, headers));
+    return OrdersLabelsDto.from(labels);
+  }
+
   // Returns the order the site in context holds, refused when the shipment is not one of the order's
   private async requireOrderShipment(
     dto: { orderId: string; shipmentId: string },
@@ -251,6 +268,35 @@ export class OrdersShipmentsService {
       this.shippingService.requireShipment(dto.orderId, dto.shipmentId, headers),
     ]);
     return order;
+  }
+
+  // Asks the order's courier for its booked shipment's labels, waiting longer each time and asking again while the
+  // courier limits how fast we ask
+  private async labelsOfOrder(order: Order, headers: NatsHeaders): Promise<OrderLabelsDto> {
+    const base = { orderId: order.id, orderNumber: order.orderNumber };
+    const shipment = currentShipmentOf(await this.shippingService.findShipments(order.id, headers));
+    if (!shipment) return { ...base, status: OrderLabelsStatusValues.UNBOOKED };
+
+    for (const waitMs of [...LABEL_THROTTLE_WAITS_MS, null]) {
+      try {
+        this.logger.log(`logistics.shipments.labels — order ${order.id} shipment ${shipment.id}`);
+        const answer = await this.logistics.send<OrderShipmentLabelsDto>('logistics.shipments.labels', headers, {
+          shipmentId: shipment.id,
+        });
+        if (answer.labels.length === 0) return { ...base, status: OrderLabelsStatusValues.UNREADABLE };
+        const { labels } = OrderShipmentLabelsDto.from(answer);
+        return { ...base, status: OrderLabelsStatusValues.READY, shipmentId: shipment.id, labels };
+      } catch (error: unknown) {
+        if (!isThrottled(error)) {
+          this.logger.warn(`Courier refused the labels of shipment ${shipment.id}: ${describeRefusal(error)}`);
+          return { ...base, status: OrderLabelsStatusValues.UNREADABLE };
+        }
+        if (waitMs === null) break;
+        this.logger.warn(`Courier throttled the labels of shipment ${shipment.id}; asking again in ${waitMs} ms`);
+        await wait(waitMs);
+      }
+    }
+    return { ...base, status: OrderLabelsStatusValues.THROTTLED };
   }
 }
 
@@ -319,4 +365,26 @@ function minorUnitsOf(amount: number | null): string | null {
 // Returns true when logistics' status is one an order's shipment can stand on
 function isOrderShipmentStatus(status: string): status is OrderShipmentStatus {
   return (orderShipmentStatusEnum.enumValues as readonly string[]).includes(status);
+}
+
+// Returns the problem a logistics refusal carried, as it reached us over NATS
+function problemOf(error: unknown): unknown {
+  return error instanceof RpcException ? error.getError() : error;
+}
+
+// True for a courier's refusal to answer because we asked too often
+function isThrottled(error: unknown): boolean {
+  const problem = problemOf(error);
+  return (
+    typeof problem === 'object' && problem !== null && 'status' in problem && problem.status === HTTP_TOO_MANY_REQUESTS
+  );
+}
+
+// Returns the wording of a logistics refusal, for a log line
+function describeRefusal(error: unknown): string {
+  const problem = problemOf(error);
+  if (typeof problem === 'object' && problem !== null && 'detail' in problem && typeof problem.detail === 'string') {
+    return problem.detail;
+  }
+  return problem instanceof Error ? problem.message : String(problem);
 }

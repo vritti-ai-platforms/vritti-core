@@ -446,40 +446,32 @@ export class ShadowfaxTransport implements LogisticsProviderTransport<ShadowfaxB
     return tracked;
   }
 
-  // Asks Shadowfax for a link to each parcel's label, one call per tracking number
+  // Asks Shadowfax for a link to each parcel's label, one call per tracking number, one after another so a shipment of
+  // many parcels does not set off its rate limit. Shadowfax not answering at all (unreachable, throttled, failing) for
+  // any parcel fails the whole call, so no caller takes some of the labels for all of them
   async fetchLabels(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     awbNumbers: string[],
   ): Promise<ProviderLabel[]> {
     const auth = this.auth(credentials, mode);
-    const failures: unknown[] = [];
-    const answers = await Promise.all(
-      [...new Set(awbNumbers)].map(async (awbNumber) => {
-        try {
-          const body = await this.http.post<unknown>(auth, '/client/generate_label/', {
-            awb_number: awbNumber,
-            file_type: LABEL_FILE_TYPE,
-          });
-          const url = readLabelUrl(body);
-          if (!url) this.logger.warn(`Label of ${awbNumber} was answered without a link`);
-          return url ? { awbNumber, url } : null;
-        } catch (error) {
-          failures.push(error);
-          this.logger.warn(`Label of ${awbNumber} refused :: ${describeFailure(error)}`);
-          return null;
-        }
-      }),
-    );
+    const labels: ProviderLabel[] = [];
+    for (const awbNumber of new Set(awbNumbers)) {
+      try {
+        const body = await this.http.post<unknown>(auth, '/client/generate_label/', {
+          awb_number: awbNumber,
+          file_type: LABEL_FILE_TYPE,
+        });
+        const url = readLabelUrl(body);
+        if (url) labels.push({ awbNumber, url });
+        else this.logger.warn(`Label of ${awbNumber} was answered without a link`);
+      } catch (error) {
+        this.logger.warn(`Label of ${awbNumber} refused :: ${describeFailure(error)}`);
+        if (!(error instanceof BadRequestException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
 
-    const labels = answers.filter((answer): answer is ProviderLabel => answer !== null);
     if (labels.length) return labels;
-
-    // Shadowfax could not be asked at all (unreachable, throttled, failing), which is not the same as having no label
-    const outage = failures.find(
-      (failure) => !(failure instanceof BadRequestException) && !(failure instanceof NotFoundException),
-    );
-    if (outage) throw outage;
     throw new BadRequestException({
       label: 'Labels Unavailable',
       detail:

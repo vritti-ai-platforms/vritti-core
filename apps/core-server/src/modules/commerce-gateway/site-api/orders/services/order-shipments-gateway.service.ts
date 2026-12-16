@@ -1,5 +1,6 @@
 import type { CreateProviderOrderShipmentDto } from '@commerce/orders/dto/request/create-provider-order-shipment.dto';
 import type {
+  OrderShipmentLabelResponseDto,
   OrderShipmentLabelsResponseDto,
   OrderShipmentTrackingResponseDto,
 } from '@commerce/orders/dto/response/order-shipment-tracking-response.dto';
@@ -8,19 +9,23 @@ import type {
   OrderShippingEstimatesResponseDto,
   OrderShippingResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
+import {
+  OrderLabelsStatusValues,
+  type OrdersLabelsResponseDto,
+} from '@commerce/orders/dto/response/orders-labels-response.dto';
 import type { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { type Address, type AddressPart, AddressPartValues, addressFormat } from '@vritti/api-sdk/address';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import { degrees, PDFDocument } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
 import { postalCodeOf } from '@/modules/logistics-gateway/postal-code';
 
 const LABEL_FETCH_TIMEOUT_MS = 15_000;
 const LABEL_MAX_BYTES = 10 * 1024 * 1024;
-// 3.94 × 5.91 in, the thermal label every package label prints on, in PDF points
-const LABEL_PAGE_SIZE: [number, number] = [3.94 * 72, 5.91 * 72];
+// How much a label that runs onto a second page is shrunk, so the part on that page fits beneath it on one page
+const LABEL_SPILL_SCALE = 0.95;
 
 // The parts of an address a courier needs beyond those its country requires
 const COURIER_PARTS = [AddressPartValues.CITY, AddressPartValues.REGION, AddressPartValues.POSTAL_CODE] as const;
@@ -95,7 +100,7 @@ export class OrderShipmentsGatewayService {
     return this.nats.send('commerce', 'site.orders.shipments.labels', { orderId, shipmentId });
   }
 
-  // Reads one package's label file from the courier's link, so the browser gets it from us as a PDF
+  // Reads one package's label file from the courier's link, so the browser gets it from us as one page
   async getShipmentLabelFile(
     orderId: string,
     shipmentId: string,
@@ -103,50 +108,117 @@ export class OrderShipmentsGatewayService {
   ): Promise<{ buffer: Buffer; filename: string }> {
     const { labels } = await this.getShipmentLabels(orderId, shipmentId);
     const label = labels.length === 1 ? labels[0] : labels.find((candidate) => candidate.sequence === sequence);
-    const unavailable = new BadRequestException({
-      label: 'Labels Unavailable',
-      detail: `The courier gave no label for package ${sequence}. Try again in a few minutes.`,
-    });
-    if (!label?.url.startsWith('https://')) throw unavailable;
-
-    const response = await fetch(label.url, { signal: AbortSignal.timeout(LABEL_FETCH_TIMEOUT_MS) }).catch(() => null);
-    if (!response?.ok) {
-      this.logger.warn(`Label file of shipment ${shipmentId} package ${sequence} could not be read from the courier`);
-      throw unavailable;
+    const buffer = label ? await this.readLabelFile(shipmentId, label) : null;
+    if (!label || !buffer) {
+      throw new BadRequestException({
+        label: 'Labels Unavailable',
+        detail: `The courier gave no label for package ${sequence}. Try again in a few minutes.`,
+      });
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length === 0 || buffer.length > LABEL_MAX_BYTES) throw unavailable;
-    return { buffer: await this.fitToLabelPage(buffer, shipmentId), filename: `label-${label.awbNumber}.pdf` };
+    return { buffer: await this.toLabelPage(buffer, shipmentId), filename: `label-${label.awbNumber}.pdf` };
   }
 
-  // Redraws the first page of a courier's label on one 3.94 × 5.91 in page, turned upright and scaled to fit, leaving out
-  // any page its layout spilled onto; a file that is not a readable PDF is passed on as the courier sent it
-  private async fitToLabelPage(buffer: Buffer, shipmentId: string): Promise<Buffer> {
-    try {
-      const source = await PDFDocument.load(buffer);
-      const fitted = await PDFDocument.create();
-      const [pageWidth, pageHeight] = LABEL_PAGE_SIZE;
-      const [page] = await fitted.embedPages([source.getPage(0)]);
-      const landscape = page.width > page.height;
-      const width = landscape ? page.height : page.width;
-      const height = landscape ? page.width : page.height;
-      const scale = Math.min(pageWidth / width, pageHeight / height);
-      const x = (pageWidth - width * scale) / 2;
-      const y = (pageHeight - height * scale) / 2;
-      fitted.addPage(LABEL_PAGE_SIZE).drawPage(page, {
-        x: landscape ? x + width * scale : x,
-        y,
-        xScale: scale,
-        yScale: scale,
-        rotate: degrees(landscape ? 90 : 0),
-      });
-      if (source.getPageCount() > 1) {
-        this.logger.log(`Label file of shipment ${shipmentId} kept 1 of ${source.getPageCount()} pages`);
+  // Puts the label of every package of each order's booked shipment into one PDF, one page per label, in the order the
+  // orders were given. Refused whole, naming the orders, when any has no booked courier or a
+  // label its courier would not give
+  async getOrderLabelsFile(orderIds: string[]): Promise<{ buffer: Buffer; filename: string }> {
+    this.logger.log(`site.orders.shipments.labelsForOrders — ${orderIds.length} orders`);
+    const { orders } = await this.nats.send<OrdersLabelsResponseDto>(
+      'commerce',
+      'site.orders.shipments.labelsForOrders',
+      { orderIds },
+    );
+    const unbooked: string[] = [];
+    const unreadable: string[] = [];
+    const throttled: string[] = [];
+    const merged = await PDFDocument.create();
+    for (const order of orders) {
+      switch (order.status) {
+        case OrderLabelsStatusValues.UNBOOKED:
+          unbooked.push(order.orderNumber);
+          break;
+        case OrderLabelsStatusValues.UNREADABLE:
+          unreadable.push(order.orderNumber);
+          break;
+        case OrderLabelsStatusValues.THROTTLED:
+          throttled.push(order.orderNumber);
+          break;
+        case OrderLabelsStatusValues.READY:
+          if (!(await this.addOrderLabels(merged, order.shipmentId, order.labels))) unreadable.push(order.orderNumber);
+          break;
       }
-      return Buffer.from(await fitted.save());
+    }
+
+    if (unbooked.length > 0 || unreadable.length > 0 || throttled.length > 0) {
+      throw new BadRequestException({
+        label: 'Labels Unavailable',
+        detail: [
+          unbooked.length > 0 ? `No courier is booked for ${unbooked.join(', ')}.` : null,
+          unreadable.length > 0
+            ? `The courier gave no label for ${unreadable.join(', ')}; try again in a few minutes.`
+            : null,
+          throttled.length > 0
+            ? `The courier is limiting how fast labels can be read, so ${throttled.join(', ')} could not be read; print them again in a minute.`
+            : null,
+          'Leave those orders out to print the rest.',
+        ]
+          .filter((sentence): sentence is string => sentence !== null)
+          .join(' '),
+      });
+    }
+    return { buffer: Buffer.from(await merged.save()), filename: `labels-${orders.length}-orders.pdf` };
+  }
+
+  // Reads each package's label file of one shipment, by package, and adds each to the document as one page; false,
+  // leaving the document without them, when any file could not be read or is not a readable PDF
+  private async addOrderLabels(
+    target: PDFDocument,
+    shipmentId: string,
+    labels: OrderShipmentLabelResponseDto[],
+  ): Promise<boolean> {
+    const files: Buffer[] = [];
+    for (const label of [...labels].sort((a, b) => a.sequence - b.sequence)) {
+      const file = await this.readLabelFile(shipmentId, label);
+      if (!file) return false;
+      files.push(file);
+    }
+    try {
+      const sources = await Promise.all(files.map((file) => PDFDocument.load(file)));
+      const pages = await PDFDocument.create();
+      for (const source of sources) await addLabelPage(pages, source);
+      for (const page of await target.copyPages(pages, pages.getPageIndices())) target.addPage(page);
+      return true;
     } catch (error: unknown) {
       this.logger.warn(
-        `Label file of shipment ${shipmentId} could not be resized: ${error instanceof Error ? error.message : String(error)}`,
+        `Label file of shipment ${shipmentId} could not be added to the labels file: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  // Reads one label file from the courier's link; null when the link is not one we read from, or the file cannot be had
+  private async readLabelFile(shipmentId: string, label: OrderShipmentLabelResponseDto): Promise<Buffer | null> {
+    if (!label.url.startsWith('https://')) return null;
+    const response = await fetch(label.url, { signal: AbortSignal.timeout(LABEL_FETCH_TIMEOUT_MS) }).catch(() => null);
+    if (!response?.ok) {
+      this.logger.warn(
+        `Label file of shipment ${shipmentId} package ${label.sequence} could not be read from the courier`,
+      );
+      return null;
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.length === 0 || buffer.length > LABEL_MAX_BYTES ? null : buffer;
+  }
+
+  // Returns the courier's label file as one page; a file that is not a readable PDF is passed on as the courier sent it
+  private async toLabelPage(buffer: Buffer, shipmentId: string): Promise<Buffer> {
+    try {
+      const document = await PDFDocument.create();
+      await addLabelPage(document, await PDFDocument.load(buffer));
+      return Buffer.from(await document.save());
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Label file of shipment ${shipmentId} could not be put on one page: ${error instanceof Error ? error.message : String(error)}`,
       );
       return buffer;
     }
@@ -182,4 +254,29 @@ function courierAddressOf(address: Address): { address: CourierAddress } | { mis
   const { city, region, postalCode } = address;
   if (city && region && postalCode) return { address: { ...address, city, region, postalCode } };
   return { missing: COURIER_PARTS.filter((part) => !address[part]) };
+}
+
+// Adds a courier's label file to the document as one page the size of its first page, margins and all. A label that
+// ran onto a second page is shrunk by LABEL_SPILL_SCALE and centred, and the top of that page, as much as the shrinking
+// makes room for, drawn beneath it; any later page is left out
+async function addLabelPage(target: PDFDocument, source: PDFDocument): Promise<void> {
+  const [first, second] = source.getPages();
+  if (!second) {
+    const [page] = await target.copyPages(source, [0]);
+    target.addPage(page);
+    return;
+  }
+
+  const { width, height } = first.getSize();
+  const spill = height / LABEL_SPILL_SCALE - height;
+  const next = second.getMediaBox();
+  const [head] = await target.embedPages([first]);
+  const [tail] = await target.embedPages(
+    [second],
+    [{ left: next.x, bottom: next.y + next.height - spill, right: next.x + next.width, top: next.y + next.height }],
+  );
+  const page = target.addPage([width, height]);
+  const x = (width - width * LABEL_SPILL_SCALE) / 2;
+  page.drawPage(head, { x, y: spill * LABEL_SPILL_SCALE, xScale: LABEL_SPILL_SCALE, yScale: LABEL_SPILL_SCALE });
+  page.drawPage(tail, { x, y: 0, xScale: LABEL_SPILL_SCALE, yScale: LABEL_SPILL_SCALE });
 }

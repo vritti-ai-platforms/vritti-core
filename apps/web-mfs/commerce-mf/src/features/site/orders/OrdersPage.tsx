@@ -6,6 +6,7 @@ import {
   type ColumnDef,
   DataTable,
   DateTimeCell,
+  getSelectionColumn,
   RowActions,
   StringCell,
   useDataTable,
@@ -14,12 +15,13 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { buildSlug } from '@vritti/quantum-ui/slug';
-import { Eye, Plus, ShoppingCart } from 'lucide-react';
+import { Eye, Plus, Printer, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { ORDERS_TABLE_KEY, useOrdersTable } from '@/hooks/site/orders';
-import type { OrderData } from '@/schemas/orders';
+import { ORDERS_TABLE_KEY, useOrderLabelsFile, useOrdersTable } from '@/hooks/site/orders';
+import { type OrderData, OrderStatusValues } from '@/schemas/orders';
+import { printLabelFile, toastLabelRefusal } from './components/label-files';
 import { OrderAmount } from './components/OrderAmount';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
 import { OrderStepBadge } from './components/OrderStepBadge';
@@ -31,9 +33,11 @@ export const OrdersPage = () => {
   const queryClient = useQueryClient();
   const ordersTableQuery = useOrdersTable();
   const addDialog = useDialog();
+  const labelsMutation = useOrderLabelsFile({ onError: toastLabelRefusal });
 
   const columns = useMemo<ColumnDef<OrderData>[]>(
     () => [
+      getSelectionColumn<OrderData>(),
       {
         accessorKey: 'orderNumber',
         header: 'Order #',
@@ -109,7 +113,7 @@ export const OrdersPage = () => {
     slug: 'commerce-site-orders',
     label: 'order',
     query: ordersTableQuery,
-    enableRowSelection: false,
+    enableRowSelection: (row) => row.original.status === OrderStatusValues.READY_FOR_PICKUP,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: ORDERS_TABLE_KEY }),
@@ -121,6 +125,20 @@ export const OrdersPage = () => {
 
       <DataTable
         table={ordersTable}
+        selectActions={(rows) => (
+          <Button
+            size="sm"
+            variant="outline"
+            permission={SITE_ORDERS.view}
+            startAdornment={<Printer className="size-4" />}
+            isLoading={labelsMutation.isPending}
+            onClick={() =>
+              labelsMutation.mutate({ orderIds: rows.map((row) => row.original.id) }, { onSuccess: printLabelFile })
+            }
+          >
+            Print Labels
+          </Button>
+        )}
         searchConfig={{
           columns: [
             { id: 'orderNumber', label: 'Order #' },
