@@ -163,8 +163,7 @@ const supplyingSite = {
   countryCode: 'IN',
   fiscalYearStartMonth: 4,
   registrationId: 'reg-ts',
-  address: null,
-  stateJurisdictionId: null,
+  address: { countryCode: 'IN', line1: '1 Main Rd', city: 'Hyderabad', region: 'Telangana', postalCode: '500001' },
 };
 
 describe('StockTransferReceiptsService.create', () => {

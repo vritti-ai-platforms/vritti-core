@@ -1,0 +1,2 @@
+ALTER TABLE "core"."sites" ALTER COLUMN "address" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "core"."sites" DROP CONSTRAINT "sites_address_chk", ADD CONSTRAINT "sites_address_chk" CHECK ("address" ?& array['countryCode','line1']);

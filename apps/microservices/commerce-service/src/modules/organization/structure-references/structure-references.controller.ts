@@ -10,10 +10,11 @@ export class StructureReferencesController {
 
   constructor(private readonly service: StructureReferencesDomainService) {}
 
-  // What commerce still holds for a site, legal entity or purchasing organization, asked before core deletes one
+  // What commerce still holds for a site, legal entity or purchasing organization, asked before core deletes one or a
+  // site leaves a purchasing organization
   @MessagePattern({ cmd: 'org.structureReferences.find' })
   find(@Payload() dto: FindStructureReferencesDto): Promise<StructureReferencesDto> {
     this.logger.log(`structureReferences.find — ${dto.owner} ${dto.ownerId}`);
-    return this.service.find(dto.owner, dto.ownerId);
+    return this.service.find(dto.owner, dto.ownerId, dto.within);
   }
 }

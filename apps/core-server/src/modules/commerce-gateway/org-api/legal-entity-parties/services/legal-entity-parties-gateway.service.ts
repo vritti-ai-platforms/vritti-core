@@ -58,10 +58,21 @@ export class LegalEntityPartiesGatewayService {
     return this.nats.send('commerce', 'org.legalEntityParties.payoutChannels.create', dto);
   }
 
-  // Updates a legal entity's tax registration, limited to the named legal entity when one is given
-  updateRegistration(legalEntityId: string, id: string, dto: UpdateTaxRegistrationDto): Promise<SuccessResponseDto> {
+  // Updates a legal entity's tax registration, limited to the named legal entity when one is given; whether a site trades
+  // under it fixes what it is
+  updateRegistration(
+    legalEntityId: string,
+    id: string,
+    dto: UpdateTaxRegistrationDto,
+    usedBySites: boolean,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`org.legalEntityParties.registrations.update — id: ${id}`);
-    return this.nats.send('commerce', 'org.legalEntityParties.registrations.update', { id, legalEntityId, ...dto });
+    return this.nats.send('commerce', 'org.legalEntityParties.registrations.update', {
+      ...dto,
+      id,
+      legalEntityId,
+      usedBySites,
+    });
   }
 
   // Replaces a legal entity's bank account details, limited to the named legal entity when one is given

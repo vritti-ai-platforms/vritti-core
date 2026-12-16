@@ -8,13 +8,12 @@ import {
   IsUUID,
   Length,
   Max,
-  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 
 // One site's tax context as the gateway reads it from the platform: its legal entity with that entity's country,
-// currency and fiscal year, the site's tax registration, address and the region its address is in
+// currency and fiscal year, the site's tax registration and address
 export class TransferSiteContextDto {
   @IsUUID('7')
   siteId: string;
@@ -42,14 +41,8 @@ export class TransferSiteContextDto {
   @IsUUID('7')
   registrationId: string | null;
 
-  // The site's address, or null when it has none set
-  @IsOptional()
+  // Where the site is
   @ValidateNested()
   @Type(() => AddressDto)
-  address: AddressDto | null;
-
-  // The tax jurisdiction of the site's region, or null when the site has none set
-  @IsOptional()
-  @IsUUID('7')
-  stateJurisdictionId: string | null;
+  address: AddressDto;
 }

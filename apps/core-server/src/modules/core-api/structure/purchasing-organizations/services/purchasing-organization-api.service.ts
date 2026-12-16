@@ -7,6 +7,7 @@ import type { AddPurchasingOrganizationSiteInternalDto } from '@domain/purchasin
 import type { CreatePurchasingOrganizationInternalDto } from '@domain/purchasing-organization/dto/request/create-purchasing-organization-internal.dto';
 import type { UpdatePurchasingOrganizationInternalDto } from '@domain/purchasing-organization/dto/request/update-purchasing-organization-internal.dto';
 import { PurchasingOrganizationDomainService } from '@domain/purchasing-organization/services/purchasing-organization.service';
+import { SiteDomainService } from '@domain/site/services/site.service';
 import type { AssignmentWithNames } from '@domain/user-role/repositories/user-role-assignment.repository';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Injectable } from '@nestjs/common';
@@ -26,6 +27,7 @@ export class PurchasingOrganizationService {
     private readonly catalogService: CatalogDomainService,
     private readonly purchasingGroupsGatewayService: PurchasingGroupsGatewayService,
     private readonly structureReferencesService: StructureReferencesGatewayService,
+    private readonly siteService: SiteDomainService,
   ) {}
 
   // Creates a purchasing organization
@@ -109,8 +111,17 @@ export class PurchasingOrganizationService {
     return this.purchasingOrganizationService.remove(id);
   }
 
-  // Removes a site from a purchasing organization
+  // Removes a site from a purchasing organization that holds no commerce records of it
   async removeSite(id: string, siteId: string): Promise<SuccessResponseDto> {
+    const [purchasingOrganization, site] = await Promise.all([
+      this.purchasingOrganizationService.findById(id),
+      this.siteService.findById(siteId),
+    ]);
+    await this.structureReferencesService.assertNoSiteRecordsWithin(
+      purchasingOrganization.organizationId,
+      site,
+      purchasingOrganization,
+    );
     return this.purchasingOrganizationService.removeSite(id, siteId);
   }
 }

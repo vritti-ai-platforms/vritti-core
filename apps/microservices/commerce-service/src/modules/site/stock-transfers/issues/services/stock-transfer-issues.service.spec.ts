@@ -44,7 +44,6 @@ const context = (siteId: string): TransferSiteContextDto => ({
   fiscalYearStartMonth: 4,
   registrationId: null,
   address: { countryCode: 'IN', line1: '1 Main Rd', city: 'Hyderabad', region: 'Telangana', postalCode: '500001' },
-  stateJurisdictionId: null,
 });
 
 const transferRow = (overrides: Partial<StockTransferRow> = {}): StockTransferRow =>

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Test } from '@nestjs/testing';
+import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
 import { LegalEntityService } from './legal-entity-api.service';
@@ -15,6 +16,7 @@ const LEGAL_ENTITY = {
   name: 'Acme Retail Private Limited',
   country: 'IN',
   currencyCode: 'INR',
+  fiscalYearStart: 4,
 };
 
 const COMMIT_FAILED = new Error('could not serialize access');
@@ -155,6 +157,28 @@ describe('LegalEntityService (legal entity parties)', () => {
 
     expect(domain.update).toHaveBeenCalledWith(LE_ID, { fiscalYearStart: 4 });
     expect(parties.ensure).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new currency, country or fiscal year start once the legal entity holds tax registrations (409)', async () => {
+    parties.listRegistrations.mockResolvedValue([{ id: 'reg-1' }]);
+
+    await expect(service.update(LE_ID, { currencyCode: 'usd' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.update(LE_ID, { country: 'AE' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.update(LE_ID, { fiscalYearStart: 1 })).rejects.toBeInstanceOf(ConflictException);
+    expect(domain.update).not.toHaveBeenCalled();
+  });
+
+  it('takes the same currency, country and fiscal year start sent back with a registered legal entity', async () => {
+    parties.listRegistrations.mockResolvedValue([{ id: 'reg-1' }]);
+
+    await service.update(LE_ID, {
+      name: 'Acme Retail Limited',
+      currencyCode: 'inr',
+      country: 'in',
+      fiscalYearStart: 4,
+    });
+
+    expect(domain.update).toHaveBeenCalled();
   });
 
   it('removes the party inside the delete once the legal entity passes its checks', async () => {

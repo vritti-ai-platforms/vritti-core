@@ -7,7 +7,7 @@ import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import type { FeatureLocks } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, LegalEntityUpdatedEvent } from '@/common/events/auth-status.events';
-import type { TaxRegime } from '@/db/schema';
+import type { LegalEntity, TaxRegime } from '@/db/schema';
 import { LegalEntityContextCacheService } from '@/legal-entity-context/legal-entity-context-cache.service';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
 import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
@@ -122,14 +122,9 @@ export class LegalEntityDomainService {
       }
     }
 
-    if (dto.currencyCode && dto.currencyCode.toUpperCase() !== legalEntity.currencyCode) {
-      const siteCount = await this.legalEntityRepository.countSitesByLegalEntity(id);
-      if (siteCount > 0) {
-        throw new ConflictException({
-          label: 'Currency Locked',
-          detail: 'The base currency cannot change once the legal entity has sites or tax registrations.',
-        });
-      }
+    const fixed = fixedFieldChanges(legalEntity, dto);
+    if (fixed.length > 0 && (await this.legalEntityRepository.countSitesByLegalEntity(id)) > 0) {
+      throw legalEntityInUse(fixed);
     }
 
     if (dto.parentId) {
@@ -165,7 +160,7 @@ export class LegalEntityDomainService {
     });
 
     if (dto.name) await this.ownerNameCache.invalidate('le', id);
-    if (dto.currencyCode) {
+    if (dto.currencyCode || dto.country || dto.fiscalYearStart !== undefined) {
       await this.legalEntityContextCache.invalidate(id);
       await this.purchasingOrgContextCache.invalidateAll();
     }
@@ -302,4 +297,27 @@ export class LegalEntityDomainService {
       guard += 1;
     }
   }
+}
+
+// The fields that are fixed once a legal entity has sites or tax registrations — its country, currency and fiscal year
+// start — that an update would change
+export function fixedFieldChanges(
+  legalEntity: Pick<LegalEntity, 'country' | 'currencyCode' | 'fiscalYearStart'>,
+  dto: Pick<UpdateLegalEntityInternalDto, 'country' | 'currencyCode' | 'fiscalYearStart'>,
+): string[] {
+  return [
+    dto.country !== undefined && dto.country.toUpperCase() !== legalEntity.country && 'country',
+    dto.currencyCode !== undefined && dto.currencyCode.toUpperCase() !== legalEntity.currencyCode && 'currencyCode',
+    dto.fiscalYearStart !== undefined && dto.fiscalYearStart !== legalEntity.fiscalYearStart && 'fiscalYearStart',
+  ].filter((field): field is string => field !== false);
+}
+
+// The refusal of a change to fields fixed once the legal entity is in use
+export function legalEntityInUse(fields: string[]): ConflictException {
+  return new ConflictException({
+    label: 'Legal Entity In Use',
+    detail:
+      'Its country, currency and fiscal year start are fixed once the legal entity has sites or tax registrations.',
+    errors: fields.map((field) => ({ field, message: 'Fixed once in use' })),
+  });
 }

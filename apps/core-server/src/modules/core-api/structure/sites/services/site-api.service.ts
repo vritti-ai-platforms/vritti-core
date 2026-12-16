@@ -5,6 +5,8 @@ import type { UpdateSiteInternalDto } from '@domain/site/dto/request/update-site
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import type { UserRoleAssignment } from '@/db/schema';
@@ -24,9 +26,22 @@ export class SiteService {
     private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
   ) {}
 
-  // Creates a new site
+  // Creates a site, trading under one of its legal entity's registrations while the legal entity holds any
   async create(orgId: string, dto: CreateSiteInternalDto): Promise<SiteDto> {
+    await this.assertRegistration(dto.legalEntityId, dto.registrationId, dto.address);
     return this.siteService.create(orgId, dto);
+  }
+
+  // Updates a site; the registration rule holds for what the site will have, so a legal entity registered since the
+  // site was made gets the site's registration picked at its next edit
+  async update(id: string, dto: UpdateSiteInternalDto): Promise<SuccessResponseDto> {
+    const site = await this.siteService.findById(id);
+    await this.assertRegistration(
+      site.legalEntityId,
+      dto.registrationId !== undefined ? dto.registrationId : site.registrationId,
+      dto.address !== undefined ? dto.address : site.address,
+    );
+    return this.siteService.update(id, dto);
   }
 
   // Lists all sites for an organization
@@ -66,11 +81,6 @@ export class SiteService {
     return this.siteService.reorder(orgId, ids);
   }
 
-  // Updates a site
-  async update(id: string, dto: UpdateSiteInternalDto): Promise<SuccessResponseDto> {
-    return this.siteService.update(id, dto);
-  }
-
   // Deletes a site commerce holds nothing of
   async remove(id: string): Promise<SuccessResponseDto> {
     const site = await this.siteService.findById(id);
@@ -93,6 +103,41 @@ export class SiteService {
       this.logger.warn(
         `Payout channels of deleted site ${siteId} were not removed: ${error instanceof Error ? error.message : String(error)}`,
       );
+    }
+  }
+
+  // Refuses a site without a registration while its legal entity holds active ones, a registration that isn't one of
+  // them, and one registered in a region other than the site's address
+  private async assertRegistration(
+    legalEntityId: string,
+    registrationId: string | null | undefined,
+    address: Address,
+  ): Promise<void> {
+    const registrations = (await this.legalEntityPartiesService.listRegistrations(legalEntityId)).filter(
+      (registration) => registration.isActive,
+    );
+    if (!registrationId) {
+      if (registrations.length === 0) return;
+      throw new BadRequestException({
+        label: 'Tax Registration Needed',
+        detail: 'The legal entity is registered for tax, so each of its sites trades under one of its registrations.',
+        errors: [{ field: 'registrationId', message: 'Required' }],
+      });
+    }
+    const registration = registrations.find((candidate) => candidate.id === registrationId);
+    if (!registration) {
+      throw new BadRequestException({
+        label: 'Invalid Tax Registration',
+        detail: "A site trades under one of its own legal entity's active registrations.",
+        errors: [{ field: 'registrationId', message: "Must be one of the legal entity's active registrations" }],
+      });
+    }
+    if (registration.jurisdictionName !== null && registration.jurisdictionName !== address.region) {
+      throw new BadRequestException({
+        label: 'Registration Outside Region',
+        detail: `${registration.registrationNumber} is registered in ${registration.jurisdictionName}, so the site's address must be there too.`,
+        errors: [{ field: 'address.region', message: `Must be ${registration.jurisdictionName}` }],
+      });
     }
   }
 }

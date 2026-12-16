@@ -36,12 +36,8 @@ export class SiteDto {
   @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
   registrationId: string | null;
 
-  @ApiPropertyOptional({
-    type: AddressDto,
-    nullable: true,
-    description: "Where the site is, in its legal entity's country",
-  })
-  address: AddressDto | null;
+  @ApiProperty({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
+  address: AddressDto;
 
   @ApiPropertyOptional({ nullable: true })
   metadata: SiteMetadata | null;
@@ -65,7 +61,7 @@ export class SiteDto {
     dto.sortOrder = site.sortOrder;
     dto.timezone = site.timezone;
     dto.legalEntityId = site.legalEntityId;
-    dto.registrationId = site.registrationId ?? null;
+    dto.registrationId = site.registrationId;
     dto.address = site.address;
     dto.metadata = site.metadata ?? null;
     dto.createdAt = site.createdAt.toISOString();

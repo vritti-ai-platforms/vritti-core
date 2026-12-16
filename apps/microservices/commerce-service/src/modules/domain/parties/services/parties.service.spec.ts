@@ -272,3 +272,67 @@ describe('PartiesDomainService tax registrations', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ registrationNumber: 'P051234567X' }));
   });
 });
+
+describe('PartiesDomainService registration in use', () => {
+  const telangana = { id: 'jur-ts', name: 'Telangana', countryCode: 'IN', regionCode: '36' };
+  const existing = {
+    id: 'reg-1',
+    partyId: 'party-out',
+    countryCode: 'IN',
+    jurisdictionId: 'jur-ts',
+    registrationNumber: '36AAZFP5239K1ZD',
+    registrationType: 'GSTIN',
+    isPrimary: true,
+    isActive: true,
+  };
+
+  // A service holding one registration, named on documents or not
+  function holding(onDocuments: boolean) {
+    const update = jest.fn().mockResolvedValue(undefined);
+    const service = serviceWith(
+      {
+        findJurisdictionInCountryOrThrow: jest.fn().mockResolvedValue(telangana),
+        findJurisdictionByRegionCode: jest.fn().mockResolvedValue(telangana),
+      },
+      {
+        findById: jest.fn().mockResolvedValue(existing),
+        assertNoConflicts: jest.fn(),
+        isOnDocuments: jest.fn().mockResolvedValue(onDocuments),
+        update,
+      },
+    );
+    return { service, update };
+  }
+
+  it('refuses a new number for a registration a document names (409)', async () => {
+    const { service, update } = holding(true);
+    await expect(
+      service.updateRegistration('reg-1', { registrationNumber: '36 aazfp5239k1zd' }, false),
+    ).resolves.toBeDefined();
+    await expect(
+      service.updateRegistration('reg-1', { registrationNumber: '36AABCU9603R1ZO' }, false),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Registration In Use',
+        errors: [expect.objectContaining({ field: 'registrationNumber' })],
+      }),
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a new number for a registration a site trades under, though no document names it (409)', async () => {
+    const { service } = holding(false);
+    await expect(
+      service.updateRegistration('reg-1', { registrationNumber: '36AABCU9603R1ZO' }, true),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Registration In Use' }) });
+  });
+
+  it('changes the number of a registration nothing uses, and the flags of one in use', async () => {
+    const { service, update } = holding(false);
+    await service.updateRegistration('reg-1', { registrationNumber: '36AABCU9603R1ZO' }, false);
+    const inUse = holding(true);
+    await inUse.service.updateRegistration('reg-1', { eInvoicingRequired: true }, true);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(inUse.update).toHaveBeenCalledWith('reg-1', expect.objectContaining({ eInvoicingRequired: true }));
+  });
+});

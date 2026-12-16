@@ -26,7 +26,8 @@ export class CompanyRegistrationsController {
   async update(@Payload() dto: UpdateCompanyRegistrationDto): Promise<SuccessResponseDto> {
     const { id, ...payload } = dto;
     this.logger.log(`companies.registrations.update — id: ${id}`);
-    return this.service.updateRegistration(id, payload);
+    // No site trades under a company's registration
+    return this.service.updateRegistration(id, payload, false);
   }
 
   // Activates or retires a tax registration

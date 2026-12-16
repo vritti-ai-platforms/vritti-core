@@ -53,18 +53,18 @@ export class CreateSiteInternalDto {
   legalEntityId: string;
 
   @ApiPropertyOptional({
-    description: "Tax registration ID (must belong to the site's legal entity)",
+    description:
+      "One of the legal entity's active tax registrations; required while the legal entity holds any, refused while it holds none",
     example: 'uuid-here',
   })
   @IsOptional()
   @IsUUID('7')
   registrationId?: string;
 
-  @ApiPropertyOptional({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
-  @IsOptional()
+  @ApiProperty({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
   @ValidateNested()
   @Type(() => AddressDto)
-  address?: AddressDto;
+  address: AddressDto;
 
   @ApiPropertyOptional({
     description: 'Site metadata: its phone, latitude and longitude',

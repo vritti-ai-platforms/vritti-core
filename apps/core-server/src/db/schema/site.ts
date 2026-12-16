@@ -48,12 +48,11 @@ export const sites = coreSchema.table(
     legalEntityId: uuid('legal_entity_id')
       .notNull()
       .references(() => legalEntities.id, { onDelete: 'restrict' }),
+    // One of its legal entity's tax registrations (commerce); required while the legal entity holds any
     registrationId: uuid('registration_id'),
-    registrationNumber: varchar('registration_number', { length: 50 }),
-    jurisdictionId: uuid('jurisdiction_id'),
     pickStrategy: pickStrategyEnum('pick_strategy').notNull().default('FEFO'),
     // Where the site is, in its legal entity's country; a courier collects from it and documents print it
-    address: jsonb('address').$type<Address>(),
+    address: jsonb('address').$type<Address>().notNull(),
     metadata: jsonb('metadata').$type<SiteMetadata>(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -61,7 +60,7 @@ export const sites = coreSchema.table(
   (table) => [
     uniqueIndex('sites_org_code_unique').on(table.organizationId, table.code),
     codeCheck('sites_code_chk', table.code),
-    check('sites_address_chk', sql`${table.address} IS NULL OR ${table.address} ?& array['countryCode','line1']`),
+    check('sites_address_chk', sql`${table.address} ?& array['countryCode','line1']`),
     index('sites_organization_id_idx').on(table.organizationId),
     index('sites_group_id_idx').on(table.groupId),
     pgPolicy('org_isolation', {

@@ -34,6 +34,7 @@ import type { UpdateCompanySocialProfileDto } from '@commerce/party-social-profi
 import type { PartySocialProfileResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-response.dto';
 import type { PartySocialProfileTableResponseDto } from '@commerce/party-social-profiles/dto/response/party-social-profile-table-response.dto';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
+import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
@@ -49,6 +50,7 @@ export class LeEntityDetailsGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly legalEntityService: LegalEntityDomainService,
+    private readonly siteService: SiteDomainService,
   ) {}
 
   // Links a person to the legal entity as a contact
@@ -111,10 +113,15 @@ export class LeEntityDetailsGatewayService {
     return this.nats.send('commerce', 'le.entityDetails.contacts.update', { id: relationshipId, ...dto });
   }
 
-  // Updates a tax registration of the legal entity
-  updateRegistration(registrationId: string, dto: UpdateCompanyRegistrationDto): Promise<SuccessResponseDto> {
+  // Updates a tax registration of the legal entity; whether a site trades under it fixes what it is
+  async updateRegistration(registrationId: string, dto: UpdateCompanyRegistrationDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.entityDetails.registrations.update — id: ${registrationId}`);
-    return this.nats.send('commerce', 'le.entityDetails.registrations.update', { id: registrationId, ...dto });
+    const usedBySites = await this.siteService.isRegistrationUsed(registrationId);
+    return this.nats.send('commerce', 'le.entityDetails.registrations.update', {
+      ...dto,
+      id: registrationId,
+      usedBySites,
+    });
   }
 
   // Updates an address of the legal entity
@@ -153,9 +160,10 @@ export class LeEntityDetailsGatewayService {
     return this.nats.send('commerce', 'le.entityDetails.bankAccounts.setActive', { id: accountId, isActive });
   }
 
-  // Activates or retires a tax registration of the legal entity
-  setRegistrationActive(registrationId: string, isActive: boolean): Promise<SuccessResponseDto> {
+  // Activates or retires a tax registration of the legal entity; one a site trades under stays active
+  async setRegistrationActive(registrationId: string, isActive: boolean): Promise<SuccessResponseDto> {
     this.logger.log(`le.entityDetails.registrations.setActive — id: ${registrationId}, isActive: ${isActive}`);
+    if (!isActive) await this.siteService.assertRegistrationUnused(registrationId);
     return this.nats.send('commerce', 'le.entityDetails.registrations.setActive', { id: registrationId, isActive });
   }
 
@@ -309,9 +317,10 @@ export class LeEntityDetailsGatewayService {
     return this.nats.send('commerce', 'le.entityDetails.contacts.remove', { id: relationshipId });
   }
 
-  // Removes a tax registration of the legal entity
-  deleteRegistration(registrationId: string): Promise<SuccessResponseDto> {
+  // Removes a tax registration of the legal entity no site trades under
+  async deleteRegistration(registrationId: string): Promise<SuccessResponseDto> {
     this.logger.log(`le.entityDetails.registrations.delete — id: ${registrationId}`);
+    await this.siteService.assertRegistrationUnused(registrationId);
     return this.nats.send('commerce', 'le.entityDetails.registrations.delete', { id: registrationId });
   }
 

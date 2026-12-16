@@ -260,7 +260,11 @@ export class PartiesDomainService {
   }
 
   // Updates a party tax registration, checking its resulting country, jurisdiction and number as a whole
-  async updateRegistration(id: string, data: Omit<UpdateCompanyRegistrationDto, 'id'>): Promise<SuccessResponseDto> {
+  async updateRegistration(
+    id: string,
+    data: Omit<UpdateCompanyRegistrationDto, 'id'>,
+    usedBySites: boolean,
+  ): Promise<SuccessResponseDto> {
     const existing = await this.registrationsRepository.findById(id);
     if (!existing) throw new NotFoundException('Tax registration not found.');
 
@@ -292,6 +296,7 @@ export class PartiesDomainService {
       jurisdictionId: jurisdiction?.id ?? null,
     };
     await this.registrationsRepository.assertNoConflicts(placed, jurisdiction, id);
+    await this.assertRegistrationMovable(id, existing, placed, usedBySites);
 
     await this.registrationsRepository.update(id, {
       ...data,
@@ -573,6 +578,29 @@ export class PartiesDomainService {
     await this.repository.delete(party.id);
     this.logger.log(`Deleted the party of legal entity ${legalEntityId}: ${party.id}`);
     return { success: true, message: `The business details of "${party.displayName}" were removed.` };
+  }
+
+  // Refuses to change what a registration is — its number, country, region or type — once a site trades under it or a
+  // document names it; a wrong one is retired and a new one added
+  private async assertRegistrationMovable(
+    id: string,
+    existing: PartyTaxRegistration,
+    next: PartyRegistrationPlacement,
+    usedBySites: boolean,
+  ): Promise<void> {
+    const changed = [
+      next.registrationNumber !== existing.registrationNumber && 'registrationNumber',
+      next.countryCode !== existing.countryCode && 'countryCode',
+      next.jurisdictionId !== existing.jurisdictionId && 'jurisdictionId',
+      next.registrationType !== existing.registrationType && 'registrationType',
+    ].filter((field): field is string => field !== false);
+    if (changed.length === 0) return;
+    if (!usedBySites && !(await this.registrationsRepository.isOnDocuments(id))) return;
+    throw new ConflictException({
+      label: 'Registration In Use',
+      detail: `${existing.registrationNumber} is used by ${usedBySites ? 'a site' : 'documents'}, so its number, country, region and type are fixed. Retire it and add a new registration instead.`,
+      errors: changed.map((field) => ({ field, message: 'Fixed once in use' })),
+    });
   }
 
   // Creates a party plus its primary EMAIL/PHONE communications when supplied

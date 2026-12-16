@@ -9,10 +9,17 @@ export class StructureReferencesDomainService {
 
   constructor(private readonly repository: StructureReferencesRepository) {}
 
-  // What commerce still holds for a site, legal entity or purchasing organization core is about to delete
-  async find(owner: StructureOwner, ownerId: string): Promise<StructureReferencesDto> {
-    const tables = await this.repository.findReferencingTables(owner, ownerId);
-    this.logger.log(`Found ${tables.length} tables holding ${owner} ${ownerId}`);
+  // What commerce still holds for a site, legal entity or purchasing organization core is about to delete, or for a site
+  // leaving a purchasing organization
+  async find(
+    owner: StructureOwner,
+    ownerId: string,
+    within: { owner: StructureOwner; ownerId: string } | undefined,
+  ): Promise<StructureReferencesDto> {
+    const tables = await this.repository.findReferencingTables(owner, ownerId, within);
+    this.logger.log(
+      `Found ${tables.length} tables holding ${owner} ${ownerId}${within ? ` within ${within.owner} ${within.ownerId}` : ''}`,
+    );
     return StructureReferencesDto.from(tables);
   }
 }
