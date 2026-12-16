@@ -6,6 +6,7 @@ import {
   ShipmentReturnTypeValues,
 } from '@domain/providers/provider-transport';
 import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -42,34 +43,9 @@ export class ShipmentAddressDto {
   @MaxLength(20)
   phone: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  line1: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  line2?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  city: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  state: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(20)
-  postalCode: string;
-
-  @IsString()
-  @Length(2, 2)
-  country: string;
+  @ValidateNested()
+  @Type(() => AddressDto)
+  address: AddressDto;
 }
 
 export class ShipmentItemDto {

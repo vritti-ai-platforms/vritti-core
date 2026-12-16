@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bigint,
@@ -21,13 +22,11 @@ import { logisticsSchema } from './logistics-schema';
 export interface ShipmentAddress {
   name: string;
   phone: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
+  address: CourierAddress;
 }
+
+// An address a courier can collect from or deliver to: the address standard's parts with a city, region and postal code
+export type CourierAddress = Address & { city: string; region: string; postalCode: string };
 
 export interface ShipmentItem {
   name: string;

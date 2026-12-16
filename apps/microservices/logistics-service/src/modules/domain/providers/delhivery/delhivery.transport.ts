@@ -1,4 +1,5 @@
 import { HttpException, Logger } from '@nestjs/common';
+import { addressLines } from '@vritti/api-sdk/address';
 import { BadGatewayException, BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { ShipmentAddress } from '@/db/schema';
 import type { DelhiveryAuth, DelhiveryHttpService } from '@/providers/delhivery/services/delhivery-http.service';
@@ -381,10 +382,10 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     const hsnCodes = [...new Set(shipment.items.map((item) => item.commodityCode).filter(Boolean))];
     const entry = (parcel: DelhiveryParcel, multiPackage: Record<string, string>) => ({
       name: clean(to.name),
-      add: clean([to.line1, to.line2].filter(Boolean).join(', ')),
-      pin: to.postalCode,
-      city: clean(to.city),
-      state: clean(to.state),
+      add: clean(streetLines(to)),
+      pin: to.address.postalCode,
+      city: clean(to.address.city),
+      state: clean(to.address.region),
       country: 'India',
       phone: tenDigits(to.phone),
       order: shipment.reference,
@@ -403,10 +404,10 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       seller_add: clean(oneLine(shipment.pickupAddress)),
       seller_inv: shipment.invoiceNumber,
       return_name: clean(back.name),
-      return_add: clean([back.line1, back.line2].filter(Boolean).join(', ')),
-      return_pin: back.postalCode,
-      return_city: clean(back.city),
-      return_state: clean(back.state),
+      return_add: clean(streetLines(back)),
+      return_pin: back.address.postalCode,
+      return_city: clean(back.address.city),
+      return_state: clean(back.address.region),
       return_country: 'India',
       return_phone: tenDigits(back.phone),
       ...multiPackage,
@@ -451,14 +452,14 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       registered_name: warehouse,
       email: shipment.pickupEmail,
       phone: tenDigits(from.phone),
-      address: clean([from.line1, from.line2].filter(Boolean).join(', ')),
-      city: clean(from.city),
-      pin: from.postalCode,
+      address: clean(streetLines(from)),
+      city: clean(from.address.city),
+      pin: from.address.postalCode,
       country: 'India',
-      return_address: clean([back.line1, back.line2].filter(Boolean).join(', ')),
-      return_pin: back.postalCode,
-      return_city: clean(back.city),
-      return_state: clean(back.state),
+      return_address: clean(streetLines(back)),
+      return_pin: back.address.postalCode,
+      return_city: clean(back.address.city),
+      return_state: clean(back.address.region),
       return_country: 'India',
     });
     if (answer.success === false) {
@@ -744,7 +745,9 @@ function pincodeFlag(served: unknown, flag: DelhiveryPincodeFlag): boolean | nul
 // stay apart. Delhivery matches the name letter for letter and takes no underscore in it
 function warehouseName(shipment: ProviderBookingInput): string {
   const name = clean(shipment.pickupAddress.name).replace(/_/g, ' ').slice(0, 40).trim();
-  const tail = shipment.siteId ? shipment.siteId.replace(/-/g, '').slice(-6) : shipment.pickupAddress.postalCode;
+  const tail = shipment.siteId
+    ? shipment.siteId.replace(/-/g, '').slice(-6)
+    : shipment.pickupAddress.address.postalCode;
   return `${name} ${tail}`;
 }
 
@@ -853,9 +856,14 @@ function clean(value: string): string {
     .trim();
 }
 
-// An address on one line
-function oneLine(address: ShipmentAddress): string {
-  return [address.line1, address.line2, address.city, address.state, address.postalCode].filter(Boolean).join(', ');
+// An address on one line, without its country
+function oneLine({ address }: ShipmentAddress): string {
+  return addressLines(address).join(', ');
+}
+
+// The street lines of an address on one line
+function streetLines({ address }: ShipmentAddress): string {
+  return [address.line1, address.line2].filter(Boolean).join(', ');
 }
 
 // A phone number as Delhivery takes it: its last ten digits
