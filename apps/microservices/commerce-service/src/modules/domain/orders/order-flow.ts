@@ -9,6 +9,7 @@ import {
   COURIER_DRIVEN_STATUSES,
   HOLDABLE_STATUSES,
   ORDER_STATUS_TRANSITIONS,
+  ORDER_UNDO_STEPS,
   SHIPMENT_REQUIRES_ORDER,
   SHIPMENT_STATUS_TRANSITIONS,
 } from './order-transitions';
@@ -31,7 +32,9 @@ export type OrderStep = (typeof OrderStepValues)[keyof typeof OrderStepValues];
 // What staff can do to an order. Each moves the order status, the shipment status, or the hold
 export const OrderActionValues = {
   START_PACKING: 'START_PACKING' as const,
+  UNDO_PICK_LIST: 'UNDO_PICK_LIST' as const,
   MARK_PACKED: 'MARK_PACKED' as const,
+  UNDO_PACKING: 'UNDO_PACKING' as const,
   HAND_OVER: 'HAND_OVER' as const,
   SEND_OUT_FOR_DELIVERY: 'SEND_OUT_FOR_DELIVERY' as const,
   MARK_DELIVERED: 'MARK_DELIVERED' as const,
@@ -46,6 +49,7 @@ export const OrderActionValues = {
   RELEASE_HOLD: 'RELEASE_HOLD' as const,
 };
 export type OrderAction = (typeof OrderActionValues)[keyof typeof OrderActionValues];
+export type OrderUndoAction = typeof OrderActionValues.UNDO_PICK_LIST | typeof OrderActionValues.UNDO_PACKING;
 
 type FlowOrder = Pick<Order, 'status' | 'shipmentStatus' | 'onHold'>;
 
@@ -71,6 +75,11 @@ const STATUS_ACTIONS: Partial<Record<OrderStatus, OrderAction>> = {
   [Status.RETURNED]: Action.MARK_RETURNED,
   [Status.CANCELLED_BEFORE_FULFILLMENT]: Action.CANCEL,
   [Status.CANCELLED_AFTER_FULFILLMENT]: Action.CANCEL,
+};
+
+const UNDO_ACTIONS: Partial<Record<OrderStatus, OrderUndoAction>> = {
+  [Status.PACKING_IN_PROGRESS]: Action.UNDO_PICK_LIST,
+  [Status.SHIPMENT_PENDING]: Action.UNDO_PACKING,
 };
 
 // The step the order stands on. An order cancelled before anything left the store reads as placed: where it was
@@ -131,7 +140,14 @@ export function orderActions(order: FlowOrder): OrderAction[] {
       if (action && (!required || required === status)) actions.add(action);
     }
   }
+  const undo = ORDER_UNDO_STEPS[status];
   for (const next of ORDER_STATUS_TRANSITIONS[status]) {
+    // Offers a step back as its undo, and only while the shipment stands where that undo starts
+    if (undo?.to === next) {
+      const undoAction = UNDO_ACTIONS[status];
+      if (undoAction && undo.shipmentStatuses.includes(shipmentStatus)) actions.add(undoAction);
+      continue;
+    }
     const action = STATUS_ACTIONS[next];
     if (!action || (shipmentStatus && COURIER_DRIVEN_STATUSES.includes(next))) continue;
     if (shipmentStatus && !isOpenToStaff(next, shipmentStatus)) continue;

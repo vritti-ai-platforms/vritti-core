@@ -1,3 +1,4 @@
+import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import type { OrderAction, OrderData, OrderShipmentStatus, OrderStatus } from '@/schemas/orders';
 
 export interface OrderActionConfig {
@@ -9,7 +10,10 @@ export interface OrderActionConfig {
   shipmentStatus?: OrderShipmentStatus;
   // primary is the step forward; secondary a side step; destructive ends something
   tone: 'primary' | 'secondary' | 'destructive';
+  permission?: string;
 }
+
+export const ORDER_UNDO_ACTIONS: OrderAction[] = ['UNDO_PICK_LIST', 'UNDO_PACKING'];
 
 // The steps staff take on an order, as buttons. Holding, lifting a hold and cancelling have their own places on the
 // page, so they are not listed here
@@ -20,11 +24,25 @@ export const ORDER_STEP_ACTIONS: Partial<Record<OrderAction, OrderActionConfig>>
     status: 'PACKING_IN_PROGRESS',
     tone: 'primary',
   },
+  UNDO_PICK_LIST: {
+    label: 'Back to Unfulfilled',
+    description:
+      'The order moves back to Unfulfilled. Its packages are deleted and the stock set aside for it is freed.',
+    tone: 'secondary',
+    permission: SITE_ORDERS.undoPickList,
+  },
   MARK_PACKED: {
     label: 'Complete Packing',
     description: 'The picked items move to the shipping location. The order moves to Shipment pending.',
     shipmentStatus: 'PICKUP_PENDING',
     tone: 'primary',
+  },
+  UNDO_PACKING: {
+    label: 'Reopen Packing',
+    description:
+      'The order moves back to Packing in progress. Its packages stay as they are and can be reopened one by one.',
+    tone: 'secondary',
+    permission: SITE_ORDERS.undoPacking,
   },
   HAND_OVER: {
     label: 'Hand Over',

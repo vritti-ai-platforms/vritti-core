@@ -13,7 +13,7 @@ import type {
   CreateOrderManualPaymentVars,
   CreateOrderPackageVars,
   CreateOrderPayload,
-  CreateOrderShipmentPayload,
+  CreateOrderShipmentVars,
   DamagedOrderPick,
   DeleteOrderPackageVars,
   MaterialReturn,
@@ -44,6 +44,8 @@ import type {
   RestockParams,
   SealOrderPackageVars,
   SetOrderPaymentStatusVars,
+  UndoOrderPackingVars,
+  UndoOrderPickListVars,
   UnpackOrderPackageItemVars,
   UpdateOrderChargesVars,
   UpdateOrderItemVars,
@@ -197,6 +199,16 @@ export function completeOrderPacking({
         packageLocations,
       })
     : updateOrderStatus({ id, status: 'FULFILLED', damagedPicks });
+}
+
+// Sends an order in Packing in progress back to Unfulfilled, deleting its packages and freeing its stock
+export function undoOrderPickList({ id, ...payload }: UndoOrderPickListVars): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/site/orders/${id}/undo/pick-list`, payload).then((r) => r.data);
+}
+
+// Sends an order in Shipment pending back to Packing in progress, keeping or moving its packed stock
+export function undoOrderPacking({ id, ...payload }: UndoOrderPackingVars): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/site/orders/${id}/undo/packing`, payload).then((r) => r.data);
 }
 
 // What to pick for the order and where each item is stored
@@ -420,16 +432,10 @@ export function getOrderShippingEstimates(id: string): Promise<OrderShippingEsti
     .then((r) => r.data);
 }
 
-// Books the order's package with a courier at the weight and size it was sealed at; a refusal comes back as a shipment with its reason
-export function createOrderShipment({
-  id,
-  data,
-}: {
-  id: string;
-  data: CreateOrderShipmentPayload;
-}): Promise<OrderShipment> {
+// Books the order's sealed packages with the chosen courier, the body that courier's own
+export function createOrderShipment({ id, provider, data }: CreateOrderShipmentVars): Promise<OrderShipment> {
   return axios
-    .post<OrderShipment>(`commerce-api/site/orders/${id}/shipments`, data, { showSuccessToast: false })
+    .post<OrderShipment>(`commerce-api/site/orders/${id}/shipments/${provider}`, data, { showSuccessToast: false })
     .then((r) => r.data);
 }
 

@@ -200,17 +200,17 @@ export const CourierCard: React.FC<CourierCardProps> = ({
             <Button
               variant="outline"
               className="text-destructive-ink"
-              permission={SITE_ORDERS.edit}
+              permission={SITE_ORDERS.cancelPickup}
               disabled={isCollected || isCancelling}
               disabledTip={
                 isCollected
-                  ? `${bookedProvider} has picked up this order. The booking can no longer be cancelled.`
+                  ? `${bookedProvider} has picked up this order. The pickup can no longer be cancelled.`
                   : undefined
               }
               isLoading={isCancelling}
               onClick={onCancel}
             >
-              <CircleX className="size-4" /> Cancel Booking
+              <CircleX className="size-4" /> Cancel Pickup
             </Button>
           ) : (
             <Button
@@ -220,7 +220,7 @@ export const CourierCard: React.FC<CourierCardProps> = ({
                 isCollected
                   ? `${bookedProvider} has picked up this order. It can no longer be booked with another courier.`
                   : booked
-                    ? `Cancel the booking with ${bookedProvider} to book with this courier.`
+                    ? `Cancel the pickup with ${bookedProvider} to create one with this courier.`
                     : readOnly
                       ? 'The order is not on this step.'
                       : estimate

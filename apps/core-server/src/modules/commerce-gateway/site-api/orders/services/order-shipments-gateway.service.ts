@@ -1,4 +1,4 @@
-import type { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
+import type { CreateProviderOrderShipmentDto } from '@commerce/orders/dto/request/create-provider-order-shipment.dto';
 import type { ShipmentDeliveryAddressDto } from '@commerce/orders/dto/request/shipment-delivery-address.dto';
 import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto } from '@commerce/orders/dto/response/order-response.dto';
@@ -184,7 +184,7 @@ export class OrderShipmentsGatewayService {
   async createShipment(
     orderId: string,
     siteId: string,
-    dto: CreateOrderShipmentDto,
+    dto: CreateProviderOrderShipmentDto,
   ): Promise<OrderShipmentResponseDto> {
     const [order, site] = await Promise.all([this.findOrder(orderId), this.siteService.findById(siteId)]);
     if (order.shipmentStatus !== READY_FOR_PICKUP) {
@@ -203,6 +203,13 @@ export class OrderShipmentsGatewayService {
         label: 'Courier Not Available',
         detail: 'That courier is not enabled for this site, or its account is not verified. Pick another.',
         errors: [{ field: 'accountId', message: 'Not available here' }],
+      });
+    }
+    if (account.providerCode !== dto.provider) {
+      throw new BadRequestException({
+        label: 'Wrong Courier Account',
+        detail: `That account belongs to ${account.providerCode}, not ${dto.provider}. Book it with its own courier.`,
+        errors: [{ field: 'accountId', message: `Not a ${dto.provider} account` }],
       });
     }
 
@@ -284,16 +291,17 @@ export class OrderShipmentsGatewayService {
         heightCm: sealed.heightCm,
         chargedWeightGrams: chargedWeightOf(sealed, account.volumetricDivisor),
       })),
-      ...(dto.pickupDate ? { pickupDate: dto.pickupDate } : {}),
-      ...(dto.pickupTime ? { pickupTime: dto.pickupTime } : {}),
-      ...(dto.pickupEmail ? { pickupEmail: dto.pickupEmail } : {}),
-      ...(dto.pickupType ? { pickupType: dto.pickupType } : {}),
-      ...(dto.returnType ? { returnType: dto.returnType } : {}),
+      ...providerFieldsOf(dto),
       pickupAddress: pickup.address,
       deliveryAddress,
       // An undelivered parcel goes back where it came from
       returnAddress: pickup.address,
-      items: order.items.map((item) => ({ name: item.name, quantity: item.quantity, price: Number(item.unitPrice) })),
+      items: order.items.map((item) => ({
+        name: item.name,
+        ...(item.code ? { sku: item.code } : {}),
+        quantity: item.quantity,
+        price: Number(item.unitPrice),
+      })),
     });
     await this.followBooking(order, true);
     return toShipmentResponse(shipment);
@@ -370,27 +378,29 @@ export class OrderShipmentsGatewayService {
     return { buffer: await this.fitToLabelPage(buffer, shipmentId), filename: `label-${label.awbNumber}.pdf` };
   }
 
-  // Redraws each page of a courier's label on a 3.94 × 5.91 in page, turned upright and scaled to fit; a file that is not
-  // a readable PDF is passed on as the courier sent it
+  // Redraws the first page of a courier's label on one 3.94 × 5.91 in page, turned upright and scaled to fit, leaving out
+  // any page its layout spilled onto; a file that is not a readable PDF is passed on as the courier sent it
   private async fitToLabelPage(buffer: Buffer, shipmentId: string): Promise<Buffer> {
     try {
       const source = await PDFDocument.load(buffer);
       const fitted = await PDFDocument.create();
       const [pageWidth, pageHeight] = LABEL_PAGE_SIZE;
-      for (const page of await fitted.embedPages(source.getPages())) {
-        const landscape = page.width > page.height;
-        const width = landscape ? page.height : page.width;
-        const height = landscape ? page.width : page.height;
-        const scale = Math.min(pageWidth / width, pageHeight / height);
-        const x = (pageWidth - width * scale) / 2;
-        const y = (pageHeight - height * scale) / 2;
-        fitted.addPage(LABEL_PAGE_SIZE).drawPage(page, {
-          x: landscape ? x + width * scale : x,
-          y,
-          xScale: scale,
-          yScale: scale,
-          rotate: degrees(landscape ? 90 : 0),
-        });
+      const [page] = await fitted.embedPages([source.getPage(0)]);
+      const landscape = page.width > page.height;
+      const width = landscape ? page.height : page.width;
+      const height = landscape ? page.width : page.height;
+      const scale = Math.min(pageWidth / width, pageHeight / height);
+      const x = (pageWidth - width * scale) / 2;
+      const y = (pageHeight - height * scale) / 2;
+      fitted.addPage(LABEL_PAGE_SIZE).drawPage(page, {
+        x: landscape ? x + width * scale : x,
+        y,
+        xScale: scale,
+        yScale: scale,
+        rotate: degrees(landscape ? 90 : 0),
+      });
+      if (source.getPageCount() > 1) {
+        this.logger.log(`Label file of shipment ${shipmentId} kept 1 of ${source.getPageCount()} pages`);
       }
       return Buffer.from(await fitted.save());
     } catch (error: unknown) {
@@ -639,6 +649,20 @@ function multiPackageRefusal(account: LogisticsProviderAccountDetail, isCod: boo
   if (!account.multiPackageEnabled) return MULTI_PACKAGE_NOT_ENABLED;
   if (isCod && !MULTI_PACKAGE_COD_PROVIDERS.includes(account.providerCode)) return MULTI_PACKAGE_PREPAID_ONLY;
   return null;
+}
+
+// Returns the booking fields only the chosen courier takes; a warehouse pickup on Shadowfax always returns to the origin
+function providerFieldsOf(dto: CreateProviderOrderShipmentDto): Record<string, string> {
+  switch (dto.provider) {
+    case 'shadowfax':
+      return { pickupType: dto.pickupType, returnType: dto.pickupType === 'WAREHOUSE' ? 'ORIGIN' : dto.returnType };
+    case 'delhivery':
+      return {
+        pickupDate: dto.pickupDate,
+        pickupTime: dto.pickupTime,
+        ...(dto.pickupEmail ? { pickupEmail: dto.pickupEmail } : {}),
+      };
+  }
 }
 
 // True when the order has a shipment booked or on its way

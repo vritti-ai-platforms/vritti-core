@@ -1,10 +1,4 @@
-import {
-  ProviderAccountModeValues,
-  type ShipmentPickupType,
-  ShipmentPickupTypeValues,
-  type ShipmentReturnType,
-  ShipmentReturnTypeValues,
-} from '@domain/providers/provider-transport';
+import { ProviderAccountModeValues } from '@domain/providers/provider-transport';
 import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
@@ -13,7 +7,6 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
-  IsEmail,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -77,11 +70,6 @@ export class ShipmentItemDto {
 export class CreateShipmentDto {
   @IsUUID()
   accountId: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  providerCode: string;
 
   @IsIn(ProviderAccountModeValues)
   mode: (typeof ProviderAccountModeValues)[number];
@@ -195,30 +183,6 @@ export class CreateShipmentDto {
   @ValidateNested({ each: true })
   @Type(() => ShipmentPackageInputDto)
   packages?: ShipmentPackageInputDto[];
-
-  // When the provider is asked to collect, as India's wall clock; only a provider that must be asked reads them
-  @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  pickupDate?: string;
-
-  @IsOptional()
-  @Matches(/^\d{2}:\d{2}$/)
-  pickupTime?: string;
-
-  // A contact email for the pickup place; only a provider that registers pickup places reads it
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(255)
-  pickupEmail?: string;
-
-  // Who hands the parcel over and where an undelivered one goes back; only a provider that offers the choice reads them
-  @IsOptional()
-  @IsIn(ShipmentPickupTypeValues)
-  pickupType?: ShipmentPickupType;
-
-  @IsOptional()
-  @IsIn(ShipmentReturnTypeValues)
-  returnType?: ShipmentReturnType;
 }
 
 export class CancelShipmentDto {

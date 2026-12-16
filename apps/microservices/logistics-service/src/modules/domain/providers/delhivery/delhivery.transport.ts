@@ -4,6 +4,7 @@ import { BadGatewayException, BadRequestException } from '@vritti/api-sdk/except
 import type { ShipmentAddress } from '@/db/schema';
 import type { DelhiveryAuth, DelhiveryHttpService } from '@/providers/delhivery/services/delhivery-http.service';
 import {
+  type DelhiveryBookingOptions,
   type LogisticsProviderTransport,
   type ProviderAccountMode,
   type ProviderBooking,
@@ -122,7 +123,7 @@ const RATE_CURRENCY = 'INR';
 const TRACK_BATCH_SIZE = 50;
 
 // Delhivery's B2C API (one.delhivery.com/developer-portal), authenticated with the account's static API token
-export class DelhiveryTransport implements LogisticsProviderTransport {
+export class DelhiveryTransport implements LogisticsProviderTransport<DelhiveryBookingOptions> {
   readonly code = ProviderCodeValues.DELHIVERY;
   readonly credentialFields = [API_TOKEN_FIELD] as const;
 
@@ -204,14 +205,15 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
+    options: DelhiveryBookingOptions,
   ): Promise<ProviderBooking> {
     const auth = this.auth(credentials, mode);
     const warehouse = warehouseName(shipment);
-    if (shipment.packages.length > 1) return this.bookMultiPackage(auth, mode, shipment, warehouse);
+    if (shipment.packages.length > 1) return this.bookMultiPackage(auth, mode, shipment, options, warehouse);
 
     let created = await this.createOrder(auth, shipment, warehouse, []);
     if (!created.success && isUnknownWarehouse(created)) {
-      await this.registerWarehouse(auth, shipment, warehouse);
+      await this.registerWarehouse(auth, shipment, options.pickupEmail, warehouse);
       created = await this.createOrder(auth, shipment, warehouse, []);
     }
 
@@ -234,7 +236,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       labelUrl: null,
       trackingUrl: `${TRACKING_PAGE}${encodeURIComponent(awbNumber)}`,
       expectedDeliveryAt: null,
-      remarks: await this.requestPickup(auth, shipment, warehouse),
+      remarks: await this.requestPickup(auth, shipment, options, warehouse),
       packages: [],
     };
   }
@@ -244,6 +246,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     auth: DelhiveryAuth,
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
+    options: DelhiveryBookingOptions,
     warehouse: string,
   ): Promise<ProviderBooking> {
     const boxes = [...shipment.packages].sort((a, b) => a.sequence - b.sequence);
@@ -252,7 +255,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
 
     let created = await this.createOrder(auth, shipment, warehouse, parcels);
     if (!created.success && isUnknownWarehouse(created)) {
-      await this.registerWarehouse(auth, shipment, warehouse);
+      await this.registerWarehouse(auth, shipment, options.pickupEmail, warehouse);
       created = await this.createOrder(auth, shipment, warehouse, parcels);
     }
 
@@ -282,7 +285,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       labelUrl: null,
       trackingUrl: `${TRACKING_PAGE}${encodeURIComponent(master)}`,
       expectedDeliveryAt: null,
-      remarks: await this.requestPickup(auth, shipment, warehouse),
+      remarks: await this.requestPickup(auth, shipment, options, warehouse),
       packages: parcels.map((parcel) => ({ packageId: parcel.packageId, awbNumber: parcel.waybill })),
     };
   }
@@ -435,9 +438,10 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   private async registerWarehouse(
     auth: DelhiveryAuth,
     shipment: ProviderBookingInput,
+    pickupEmail: string | null,
     warehouse: string,
   ): Promise<void> {
-    if (!shipment.pickupEmail) {
+    if (!pickupEmail) {
       throw new BadRequestException({
         label: 'Pickup Email Needed',
         detail:
@@ -450,7 +454,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     const answer = await this.http.post<DelhiveryWarehouseResponse>(auth, '/api/backend/clientwarehouse/create/', {
       name: warehouse,
       registered_name: warehouse,
-      email: shipment.pickupEmail,
+      email: pickupEmail,
       phone: tenDigits(from.phone),
       address: clean(streetLines(from)),
       city: clean(from.address.city),
@@ -476,15 +480,17 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   // Asks Delhivery to collect from the warehouse at the time staff chose, and says how that went in words staff can
   // act on. Never throws: the parcel is booked either way, and Delhivery refuses a second request for a warehouse while
   // one is still open, which then covers this parcel too
-  private async requestPickup(auth: DelhiveryAuth, shipment: ProviderBookingInput, warehouse: string): Promise<string> {
-    if (!shipment.pickupDate || !shipment.pickupTime) {
-      return 'No pickup was requested. Ask Delhivery to collect the parcel.';
-    }
-    const when = `${shipment.pickupDate} ${shipment.pickupTime}`;
+  private async requestPickup(
+    auth: DelhiveryAuth,
+    shipment: ProviderBookingInput,
+    options: DelhiveryBookingOptions,
+    warehouse: string,
+  ): Promise<string> {
+    const when = `${options.pickupDate} ${options.pickupTime}`;
     try {
       const answer = await this.http.post<DelhiveryPickupResponse>(auth, '/fm/request/new/', {
-        pickup_date: shipment.pickupDate,
-        pickup_time: `${shipment.pickupTime}:00`,
+        pickup_date: options.pickupDate,
+        pickup_time: `${options.pickupTime}:00`,
         pickup_location: warehouse,
         expected_package_count: Math.max(shipment.packages.length, 1),
       });

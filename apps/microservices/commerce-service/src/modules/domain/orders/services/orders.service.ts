@@ -35,7 +35,7 @@ import type { RemoveOrderItemDto } from '../dto/request/remove-order-item.dto';
 import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.dto';
 import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
 import { type OrderEditLock, OrderEditLockValues, orderChargesLock, orderItemsLock } from '../order-editing';
-import { isOpenToStaff } from '../order-flow';
+import { isOpenToStaff, OrderActionValues, type OrderUndoAction, orderActions } from '../order-flow';
 import { lineAmounts, orderTotals } from '../order-totals';
 import {
   BEFORE_FULFILLMENT_STATUSES,
@@ -44,9 +44,11 @@ import {
   COURIER_REPORTED_STATUSES,
   HOLDABLE_STATUSES,
   ORDER_STATUS_TRANSITIONS,
+  ORDER_UNDO_STEPS,
   SHIPMENT_ORDER_EFFECT,
   SHIPMENT_REQUIRES_ORDER,
   SHIPMENT_STATUS_TRANSITIONS,
+  SHIPMENT_UNDO_STEPS,
 } from '../order-transitions';
 import {
   notPackedLeftQuantity,
@@ -223,6 +225,7 @@ export class OrdersDomainService {
   async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
     const existing = await this.requireOrder(id);
     if (existing.onHold && !CANCELLED_STATUSES.includes(status)) throw onHold();
+    if (ORDER_UNDO_STEPS[existing.status]?.to === status) throw undoOnly();
 
     if (!ORDER_STATUS_TRANSITIONS[existing.status].includes(status)) {
       throw new BadRequestException({
@@ -277,6 +280,7 @@ export class OrdersDomainService {
       });
     }
     if (existing.onHold && shipmentStatus !== OrderShipmentStatusValues.CANCELLED) throw onHold();
+    if (SHIPMENT_UNDO_STEPS[existing.shipmentStatus] === shipmentStatus) throw undoOnly();
 
     if (!SHIPMENT_STATUS_TRANSITIONS[existing.shipmentStatus].includes(shipmentStatus)) {
       throw new BadRequestException({
@@ -396,6 +400,29 @@ export class OrdersDomainService {
     const entity = await this.repository.update(id, { onHold: false, holdReason: null });
     this.logger.log(`Order ${entity.orderNumber} hold lifted`);
     return OrderDto.from(entity);
+  }
+
+  // Takes the order back its last step with its shipment, refused when it moved since requireUndoable checked it
+  async undoStep(order: Order, action: OrderUndoAction): Promise<SuccessResponseDto> {
+    const step = ORDER_UNDO_STEPS[order.status];
+    if (!step) throw new ConflictException(UNDO_REFUSED[action]);
+    const patch: Partial<NewOrder> = { status: step.to };
+    const shipmentStatus = order.shipmentStatus ? SHIPMENT_UNDO_STEPS[order.shipmentStatus] : undefined;
+    if (shipmentStatus) patch.shipmentStatus = shipmentStatus;
+
+    if (!(await this.repository.updateInState(order.id, order, patch))) {
+      throw new ConflictException(UNDO_REFUSED[action]);
+    }
+    this.logger.log(
+      `Order ${order.orderNumber} undone ${order.status} -> ${step.to}, shipment ${order.shipmentStatus} -> ${shipmentStatus ?? order.shipmentStatus}`,
+    );
+    return {
+      success: true,
+      message:
+        action === OrderActionValues.UNDO_PICK_LIST
+          ? `${order.orderNumber} is back to Unfulfilled.`
+          : `Packing of ${order.orderNumber} reopened.`,
+    };
   }
 
   // Sets where the order's money stands, as staff say: unpaid, partly or fully paid, or cash on delivery and its
@@ -568,6 +595,14 @@ export class OrdersDomainService {
     return OrderCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
+  // Returns the order when it can take the undo named now, refusing a paused order or one standing anywhere else
+  async requireUndoable(id: string, action: OrderUndoAction): Promise<Order> {
+    const existing = await this.requireOrder(id);
+    if (existing.onHold) throw onHold();
+    if (!orderActions(existing).includes(action)) throw new ConflictException(UNDO_REFUSED[action]);
+    return existing;
+  }
+
   // Removes one line of an order staff placed, with what it is made of, and recomputes the order's totals
   async removeItem(dto: RemoveOrderItemDto): Promise<SuccessResponseDto> {
     const order = await this.requireItemsEditable(dto.id);
@@ -648,6 +683,17 @@ const EDIT_LOCK_DETAIL: Record<OrderEditLock, string> = {
   [OrderEditLockValues.STOCK_SET_ASIDE]: 'Stock is already set aside or packed for this order, so its items are fixed.',
 };
 
+const UNDO_REFUSED: Record<OrderUndoAction, { label: string; detail: string }> = {
+  [OrderActionValues.UNDO_PICK_LIST]: {
+    label: 'Cannot Go Back',
+    detail: 'Only an order still being packed goes back to unfulfilled, so reopen its packing first if it is packed.',
+  },
+  [OrderActionValues.UNDO_PACKING]: {
+    label: 'Cannot Reopen Packing',
+    detail: 'Only a packed order with no courier booked can be reopened, so cancel its pickup first if one is booked.',
+  },
+};
+
 interface RefusedLine {
   field: string;
   message: string;
@@ -703,6 +749,14 @@ function onHold(): ConflictException {
   return new ConflictException({
     label: 'Order On Hold',
     detail: 'This order is on hold. Lift the hold before changing it.',
+  });
+}
+
+// Refuses a step back asked as a plain status change, since only its undo gives back what the step did to stock
+function undoOnly(): BadRequestException {
+  return new BadRequestException({
+    label: 'Status Change Not Allowed',
+    detail: 'Use Back to Unfulfilled or Reopen Packing to take the order back, so its stock and packages follow.',
   });
 }
 

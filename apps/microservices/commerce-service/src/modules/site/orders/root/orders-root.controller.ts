@@ -3,6 +3,8 @@ import type { OrderCountsDto } from '@domain/orders/dto/entity/order-counts.dto'
 import { ApplyCourierStatusDto } from '@domain/orders/dto/request/apply-courier-status.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
 import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
+import { UndoOrderPackingDto } from '@domain/orders/dto/request/undo-order-packing.dto';
+import { UndoOrderPickListDto } from '@domain/orders/dto/request/undo-order-pick-list.dto';
 import { UpdateOrderChargesDto } from '@domain/orders/dto/request/update-order-charges.dto';
 import { UpdateOrderShipmentStatusDto } from '@domain/orders/dto/request/update-order-shipment-status.dto';
 import { UpdateOrderStatusDto } from '@domain/orders/dto/request/update-order-status.dto';
@@ -74,6 +76,23 @@ export class OrdersRootController {
   async applyCourierStatus(@Payload() dto: ApplyCourierStatusDto): Promise<{ applied: boolean }> {
     this.logger.log(`orders.applyCourierStatus — id: ${dto.id}, shipmentStatus: ${dto.shipmentStatus}`);
     return { applied: await this.stockService.applyCourierStatus(dto.id, dto.shipmentStatus) };
+  }
+
+  // Takes a packing order back to unfulfilled, deleting its packages and freeing the stock set aside for it
+  @MessagePattern({ cmd: 'site.orders.undoPickList' })
+  async undoPickList(
+    @Payload() dto: UndoOrderPickListDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.undoPickList — id: ${dto.id}, materialReturns: ${dto.materialReturns?.length ?? 0}`);
+    return this.stockService.undoPickList(dto, currencyCode);
+  }
+
+  // Reopens packing of a packed order with no courier booked, its packed stock kept where it waits or moved
+  @MessagePattern({ cmd: 'site.orders.undoPacking' })
+  async undoPacking(@Payload() dto: UndoOrderPackingDto): Promise<SuccessResponseDto> {
+    this.logger.log(`orders.undoPacking — id: ${dto.id}, stock: ${dto.stock}, location: ${dto.locationId ?? '-'}`);
+    return this.stockService.undoPacking(dto);
   }
 
   @MessagePattern({ cmd: 'site.orders.hold' })

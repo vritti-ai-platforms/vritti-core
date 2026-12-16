@@ -55,6 +55,12 @@ export type StaffPaymentStatusValue = (typeof STAFF_PAYMENT_STATUSES)[number];
 export const ORDER_PAYMENT_METHODS = ['CASH', 'UPI', 'BANK_TRANSFER', 'CARD', 'OTHER'] as const;
 export type OrderPaymentMethodValue = (typeof ORDER_PAYMENT_METHODS)[number];
 
+export const UndoPackingStockModeValues = {
+  KEEP: 'KEEP',
+  MOVE: 'MOVE',
+} as const;
+export type UndoPackingStockMode = (typeof UndoPackingStockModeValues)[keyof typeof UndoPackingStockModeValues];
+
 // Why staff cannot change an order's items or charges now
 export const ORDER_EDIT_LOCKS = ['NOT_STAFF_ORDER', 'NOT_UNFULFILLED', 'ON_HOLD', 'STOCK_SET_ASIDE'] as const;
 export type OrderEditLockValue = (typeof ORDER_EDIT_LOCKS)[number];

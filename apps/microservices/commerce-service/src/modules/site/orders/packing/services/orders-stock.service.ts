@@ -12,11 +12,24 @@ import type { ChangeOrderAllocationDto } from '@domain/orders/dto/request/change
 import type { DamagedOrderPickDto } from '@domain/orders/dto/request/damaged-order-pick.dto';
 import type { OrderMaterialReturnDto } from '@domain/orders/dto/request/order-material-return.dto';
 import type { OrderPackageLocationDto } from '@domain/orders/dto/request/order-package-location.dto';
+import {
+  type UndoOrderPackingDto,
+  UndoOrderPackingStockValues,
+} from '@domain/orders/dto/request/undo-order-packing.dto';
+import type { UndoOrderPickListDto } from '@domain/orders/dto/request/undo-order-pick-list.dto';
+import { OrderActionValues } from '@domain/orders/order-flow';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Injectable } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { type OrderShipmentStatus, OrderShipmentStatusValues, type OrderStatus, OrderStatusValues } from '@/db/schema';
+import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import {
+  type Order,
+  type OrderShipmentStatus,
+  OrderShipmentStatusValues,
+  type OrderStatus,
+  OrderStatusValues,
+} from '@/db/schema';
 import { OrdersDamageService } from './orders-damage.service';
 
 interface ShippingAreas {
@@ -102,6 +115,29 @@ export class OrdersStockService {
       if (!order) return false;
       await this.allocationsService.deduct(id);
       return true;
+    });
+  }
+
+  // Takes a packing order back to unfulfilled, deleting its packages and freeing its stock as a cancellation does
+  async undoPickList(dto: UndoOrderPickListDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
+    const order = await this.ordersService.requireUndoable(dto.id, OrderActionValues.UNDO_PICK_LIST);
+    const returns = await this.planMaterialReturns(order.id, dto.materialReturns ?? []);
+    return this.database.runInTransaction(async () => {
+      const result = await this.ordersService.undoStep(order, OrderActionValues.UNDO_PICK_LIST);
+      await this.release(order.id, returns, leCurrencyCode);
+      return result;
+    });
+  }
+
+  // Reopens packing of an order with no courier booked, keeping its packed stock held and its packages' contents
+  async undoPacking(dto: UndoOrderPackingDto): Promise<SuccessResponseDto> {
+    const order = await this.ordersService.requireUndoable(dto.id, OrderActionValues.UNDO_PACKING);
+    const locationId = await this.planUnpackLocation(order, dto);
+    return this.database.runInTransaction(async () => {
+      const result = await this.ordersService.undoStep(order, OrderActionValues.UNDO_PACKING);
+      await this.allocationsService.unpack(order.id, locationId);
+      if (locationId && dto.clearShippingArea) await this.packagesService.clearShippingLocations(order.id);
+      return result;
     });
   }
 
@@ -281,5 +317,24 @@ export class OrdersStockService {
       groups.set(key, group);
     }
     return [...groups.values()];
+  }
+
+  // Returns the storage location reopened packing moves the packed stock to, or none when it stays where it waits
+  private async planUnpackLocation(order: Order, dto: UndoOrderPackingDto): Promise<string | undefined> {
+    if (dto.stock === UndoOrderPackingStockValues.KEEP) return undefined;
+    if (!dto.locationId) {
+      throw new BadRequestException({
+        label: 'Location Needed',
+        detail: 'Choose the storage location the packed stock moves back to.',
+        errors: [{ field: 'locationId', message: 'Choose a location' }],
+      });
+    }
+    await this.allocationsService.requireStorageLocation(
+      order.siteId,
+      dto.locationId,
+      'locationId',
+      'Choose an active storage location at this store to move the packed stock back to.',
+    );
+    return dto.locationId;
   }
 }

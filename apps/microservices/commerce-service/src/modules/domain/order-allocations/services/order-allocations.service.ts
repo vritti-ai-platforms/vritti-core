@@ -431,6 +431,25 @@ export class OrderAllocationsDomainService {
     });
   }
 
+  // Unpacks the order's packed stock, still held for it, where it waits or moved to the location named
+  async unpack(orderId: string, locationId?: string): Promise<void> {
+    return this.database.runInTransaction(async () => {
+      const rows = await this.ordersRepository.findQuantAllocations(orderId);
+      const packed = rows.filter((row) => row.packedAt && !row.issuedAt);
+      const moved: { inventoryItemId: string; quantity: number }[] = [];
+      for (const row of packed) {
+        const quantId = locationId ? await this.moveToLocation(orderId, row, row.quantity, locationId) : row.quantId;
+        if (quantId !== row.quantId) moved.push({ inventoryItemId: row.inventoryItemId, quantity: row.quantity });
+        await this.ordersRepository.unpackQuantAllocation(row.id, quantId);
+      }
+
+      await this.ordersRepository.unfulfilItems(orderId);
+      await this.writeLedger(orderId, InventoryItemLedgerTypeValues.TRANSFER_OUT, moved, -1);
+      await this.writeLedger(orderId, InventoryItemLedgerTypeValues.TRANSFER_IN, moved, 1);
+      this.logger.log(`Order ${orderId} unpacked — ${packed.length} pick(s) no longer packed, ${moved.length} moved`);
+    });
+  }
+
   // Takes the order's packed stock out of stock, as the order leaves the store. Safe to repeat: stock already taken
   // is left alone, which includes package material, issued as it went into its package
   async deduct(orderId: string): Promise<void> {
@@ -729,8 +748,13 @@ export class OrderAllocationsDomainService {
     return location;
   }
 
-  // Throws unless the location can take material back: an active storage or reserved storage location of the store
-  async requireStorageLocation(siteId: string, locationId: string, field = 'restockLocationId'): Promise<void> {
+  // Throws unless the location can take stock back: an active storage or reserved storage location of the store
+  async requireStorageLocation(
+    siteId: string,
+    locationId: string,
+    field = 'restockLocationId',
+    detail = 'Choose an active storage location at this store to put the material back in, or mark it wasted.',
+  ): Promise<void> {
     const location = await this.locationsRepository.findById(locationId);
     if (
       !location ||
@@ -740,7 +764,7 @@ export class OrderAllocationsDomainService {
     ) {
       throw new BadRequestException({
         label: 'Not A Storage Location',
-        detail: 'Choose an active storage location at this store to put the material back in, or mark it wasted.',
+        detail,
         errors: [{ field, message: 'Not a storage location' }],
       });
     }
@@ -943,8 +967,7 @@ export class OrderAllocationsDomainService {
     });
   }
 
-  // Moves so much of an allocation's stock to a shipping location, keeping its lot and cost, still held for the
-  // order. Answers with the quant the stock now sits in
+  // Moves so much of an allocation's stock to another location, still held for the order, answering with its new quant
   private async moveToLocation(
     orderId: string,
     row: OrderItemQuantAllocation,

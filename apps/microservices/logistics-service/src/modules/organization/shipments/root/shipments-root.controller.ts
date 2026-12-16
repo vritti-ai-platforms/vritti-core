@@ -1,7 +1,9 @@
 import type { ShipmentDto } from '@domain/shipments/dto/entity/shipment.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { CancelShipmentDto, CreateShipmentDto, TargetShipmentsDto } from './dto/request/shipment-requests.dto';
+import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
+import { CREATE_SHIPMENT_DTOS, type CreateProviderShipmentDto } from './dto/request/create-provider-shipment.dto';
+import { CancelShipmentDto, TargetShipmentsDto } from './dto/request/shipment-requests.dto';
 import { ShipmentsRootService } from './services/shipments-root.service';
 
 // Parcels booked with a logistics provider, for any caller that ships something. Reached only through core, which
@@ -12,8 +14,11 @@ export class ShipmentsRootController {
 
   constructor(private readonly service: ShipmentsRootService) {}
 
+  // Books a parcel, its request checked against the DTO of the provider it names
   @MessagePattern({ cmd: 'logistics.shipments.create' })
-  async create(@Payload() dto: CreateShipmentDto): Promise<ShipmentDto> {
+  async create(
+    @DiscriminatedPayload('providerCode', CREATE_SHIPMENT_DTOS) dto: CreateProviderShipmentDto,
+  ): Promise<ShipmentDto> {
     this.logger.log(`shipments.create — ${dto.referenceType}:${dto.referenceId} via ${dto.providerCode}`);
     return this.service.create(dto);
   }

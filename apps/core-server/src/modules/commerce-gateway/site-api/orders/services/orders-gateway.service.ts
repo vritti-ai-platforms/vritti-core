@@ -11,6 +11,8 @@ import type { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-m
 import type { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import type { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import type { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import type { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
+import type { UndoOrderPickListDto } from '@commerce/orders/dto/request/undo-order-pick-list.dto';
 import type { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
 import type { UpdateOrderItemDto } from '@commerce/orders/dto/request/update-order-item.dto';
 import type { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
@@ -165,6 +167,18 @@ export class OrdersGatewayService {
   async releaseHold(id: string): Promise<OrderResponseDto> {
     this.logger.log(`orders.releaseHold — id: ${id}`);
     return this.nats.send('commerce', 'site.orders.releaseHold', { id });
+  }
+
+  // Takes the order back to unfulfilled, deleting its packages and freeing the stock set aside for it
+  async undoPickList(id: string, dto: UndoOrderPickListDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.undoPickList — id: ${id}, materialReturns: ${dto.materialReturns?.length ?? 0}`);
+    return this.nats.send('commerce', 'site.orders.undoPickList', { id, ...dto });
+  }
+
+  // Reopens the packing of an order before pickup, keeping its packed stock in the shipping area or moving it to storage
+  async undoPacking(id: string, dto: UndoOrderPackingDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.undoPacking — id: ${id}, stock: ${dto.stock}, location: ${dto.locationId ?? 'none'}`);
+    return this.nats.send('commerce', 'site.orders.undoPacking', { id, ...dto });
   }
 
   // What to pick for the order and where each item is stored
