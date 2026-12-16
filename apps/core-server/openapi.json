@@ -83196,6 +83196,22 @@
           "pickupEmail": {
             "type": "string",
             "description": "A contact email for the site, needed the first time a courier registers it as a pickup place"
+          },
+          "pickupType": {
+            "type": "string",
+            "description": "Who hands the parcel to the courier: the store or a warehouse, for a courier that offers the choice (Shadowfax)",
+            "enum": [
+              "SELLER",
+              "WAREHOUSE"
+            ]
+          },
+          "returnType": {
+            "type": "string",
+            "description": "Where an undelivered parcel goes back: the store or the origin warehouse (Shadowfax)",
+            "enum": [
+              "SELLER",
+              "ORIGIN"
+            ]
           }
         },
         "required": [
