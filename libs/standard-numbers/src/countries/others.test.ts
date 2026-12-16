@@ -120,7 +120,7 @@ describe('identifier formats', () => {
   });
 
   it('gives a company company and tax numbers, never person-only ones, international ones included', () => {
-    assert.deepEqual(codes('IN', NumberHolderValues.COMPANY), ['PAN', 'CIN', 'UDYAM', 'LEI', 'DUNS']);
+    assert.deepEqual(codes('IN', NumberHolderValues.COMPANY), ['PAN', 'CIN', 'LLPIN', 'UDYAM', 'LEI', 'DUNS']);
     assert.deepEqual(codes('US', NumberHolderValues.COMPANY), ['EIN', 'LEI', 'DUNS']);
     assert.deepEqual(codes('GB', NumberHolderValues.COMPANY), ['UTR', 'CRN', 'LEI', 'DUNS']);
     assert.deepEqual(codes('DE', NumberHolderValues.COMPANY), ['LEI', 'DUNS']);
@@ -144,5 +144,41 @@ describe('identifier formats', () => {
     const taxIds = numberFormatCodes(NumberKindValues.TAX_ID);
     assert.ok(taxIds.includes('PAN') && taxIds.includes('EIN'));
     assert.equal(new Set(taxIds).size, taxIds.length);
+  });
+});
+
+describe('identifiers without a check digit', () => {
+  it('India LLPIN: 3 letters and 4 digits, displayed AAB-1234', () => {
+    const llpin = numberFormat('IN', 'LLPIN');
+    assert.deepEqual(llpin?.validate('aab-1234'), { valid: true, value: 'AAB1234' });
+    assert.equal(llpin?.format('AAB1234'), 'AAB-1234');
+    assert.equal(llpin?.validate('AA-12345').valid, false);
+  });
+
+  it('Oman civil number: 8 digits, leading zeros restored, never all zeros', () => {
+    const civil = numberFormat('OM', 'CIVIL_NUMBER');
+    assert.deepEqual(civil?.validate('1'), { valid: true, value: '00000001' });
+    assert.equal(civil?.validate('123456789').valid, false);
+    assert.equal(civil?.validate('00000000').valid, false);
+  });
+});
+
+describe('Romania trade register number', () => {
+  const onrc = numberFormat('RO', 'ONRC');
+
+  it('stores an old-style number from its parts however they are separated', () => {
+    assert.deepEqual(onrc?.validate('J5/2916/03.09.1993'), { valid: true, value: 'J05/2916/1993' });
+    assert.deepEqual(onrc?.validate('J40 14850 2021'), { valid: true, value: 'J40/14850/2021' });
+    assert.deepEqual(onrc?.validate('F 26 1132/2007'), { valid: true, value: 'F26/1132/2007' });
+  });
+
+  it('refuses an old-style number typed with no separators, which cannot be split', () => {
+    assert.equal(onrc?.validate('J4012342020').valid, false);
+  });
+
+  it('checks a new-style number by its check digit', () => {
+    assert.deepEqual(onrc?.validate('J-2018-001312-15-8'), { valid: true, value: 'J2018001312158' });
+    const typo = onrc?.validate('J2018001312157');
+    assert.equal(typo?.valid === false && typo.error, 'CHECKSUM');
   });
 });

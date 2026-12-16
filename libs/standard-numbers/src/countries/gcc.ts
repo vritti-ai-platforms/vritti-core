@@ -133,4 +133,20 @@ export const qaQid = defineFormat({
   check: (number) => (/^[23]\d{10}$/.test(number) ? null : fail(NumberErrorValues.FORMAT)),
 });
 
-export const GCC_FORMATS = [omVat, aeTrn, saVat, bhVat, emiratesId, saNin, kwCivilId, bhCpr, qaQid];
+// Civil number of a citizen's ID card or a resident card: 8 digits, the lowest written with leading zeros (00000001);
+// no check digit is published, so only the shape is checked
+export const omCivilNumber = defineFormat({
+  code: 'CIVIL_NUMBER',
+  country: 'OM',
+  name: 'Civil number',
+  kinds: [NumberKindValues.PERSON_ID],
+  example: '12345678',
+  lengths: [8],
+  normalize: (number) => (/^\d{1,7}$/.test(number) ? number.padStart(8, '0') : number),
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    return Number(number) > 0 ? null : fail(NumberErrorValues.COMPONENT);
+  },
+});
+
+export const GCC_FORMATS = [omVat, aeTrn, saVat, bhVat, omCivilNumber, emiratesId, saNin, kwCivilId, bhCpr, qaQid];

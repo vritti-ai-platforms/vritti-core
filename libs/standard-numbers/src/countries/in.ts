@@ -114,4 +114,18 @@ export const udyam = defineFormat({
   display: (number) => `${number.slice(0, 5)}-${number.slice(5, 7)}-${number.slice(7, 9)}-${number.slice(9)}`,
 });
 
-export const IN_FORMATS = [gstin, pan, aadhaar, epic, cin, udyam];
+// LLP Identification Number of a limited liability partnership: 3 letters and 4 digits, given out in sequence
+// (AAA-0001, AAA-0002, …, then AAB)
+export const llpin = defineFormat({
+  code: 'LLPIN',
+  country: 'IN',
+  name: 'LLPIN',
+  localName: 'LLP Identification Number',
+  kinds: [NumberKindValues.COMPANY_ID],
+  example: 'AAB-1234',
+  lengths: [7],
+  display: (number) => `${number.slice(0, 3)}-${number.slice(3)}`,
+  check: (number) => (/^[A-Z]{3}\d{4}$/.test(number) ? null : fail(NumberErrorValues.FORMAT)),
+});
+
+export const IN_FORMATS = [gstin, pan, aadhaar, epic, cin, llpin, udyam];
