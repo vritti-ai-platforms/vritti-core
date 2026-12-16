@@ -76,6 +76,42 @@ export const COURIER_REPORTED_STATUSES: readonly OrderShipmentStatus[] = [
   Delivery.LOST,
 ];
 
+export const COURIER_STATUS_MOVES: Partial<Record<OrderShipmentStatus, readonly OrderShipmentStatus[]>> = {
+  [Delivery.PICKUP_PENDING]: [
+    Delivery.IN_TRANSIT,
+    Delivery.OUT_FOR_DELIVERY,
+    Delivery.DELIVERED,
+    Delivery.DELIVERY_FAILED,
+    Delivery.RETURNING,
+    Delivery.RETURNED,
+    Delivery.LOST,
+  ],
+  [Delivery.IN_TRANSIT]: [
+    Delivery.OUT_FOR_DELIVERY,
+    Delivery.DELIVERED,
+    Delivery.DELIVERY_FAILED,
+    Delivery.RETURNING,
+    Delivery.RETURNED,
+    Delivery.LOST,
+  ],
+  [Delivery.OUT_FOR_DELIVERY]: [
+    Delivery.DELIVERED,
+    Delivery.DELIVERY_FAILED,
+    Delivery.RETURNING,
+    Delivery.RETURNED,
+    Delivery.LOST,
+  ],
+  [Delivery.DELIVERY_FAILED]: [
+    Delivery.IN_TRANSIT,
+    Delivery.OUT_FOR_DELIVERY,
+    Delivery.DELIVERED,
+    Delivery.RETURNING,
+    Delivery.RETURNED,
+    Delivery.LOST,
+  ],
+  [Delivery.RETURNING]: [Delivery.RETURNED, Delivery.LOST],
+};
+
 // Names the order status a shipment needs before it moves to a shipment status, as packing comes before pickup
 export const SHIPMENT_REQUIRES_ORDER: Partial<Record<OrderShipmentStatus, OrderStatus>> = {
   [Delivery.PICKUP_PENDING]: Status.PACKING_IN_PROGRESS,
