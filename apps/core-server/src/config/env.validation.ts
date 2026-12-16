@@ -77,10 +77,6 @@ class EnvironmentVariables {
   @MinLength(32)
   HMAC_KEY: string;
 
-  @IsNumber()
-  @Min(10)
-  BCRYPT_SALT_ROUNDS: number;
-
   // JWT
   @IsString()
   @MinLength(32)
@@ -206,7 +202,6 @@ export function validate(config: Record<string, unknown>): Record<string, unknow
     PORT: config.PORT ? parseInt(config.PORT as string, 10) : undefined,
     PRIMARY_DB_PORT: config.PRIMARY_DB_PORT ? parseInt(config.PRIMARY_DB_PORT as string, 10) : undefined,
     OTP_MAX_ATTEMPTS: config.OTP_MAX_ATTEMPTS ? parseInt(config.OTP_MAX_ATTEMPTS as string, 10) : undefined,
-    BCRYPT_SALT_ROUNDS: config.BCRYPT_SALT_ROUNDS ? parseInt(config.BCRYPT_SALT_ROUNDS as string, 10) : undefined,
     MEDIA_MAX_FILE_SIZE_MB: config.MEDIA_MAX_FILE_SIZE_MB
       ? parseInt(config.MEDIA_MAX_FILE_SIZE_MB as string, 10)
       : undefined,
