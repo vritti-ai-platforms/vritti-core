@@ -54,6 +54,7 @@ export type PartyAddress = {
   id: string;
   line1: string;
   line2?: string | null;
+  dependentLocality?: string | null;
   city?: string | null;
   region?: string | null;
   postalCode?: string | null;
@@ -64,6 +65,7 @@ export type PartyAddress = {
 export type PartyAddressInput = {
   line1: string;
   line2?: string | null;
+  dependentLocality?: string | null;
   city?: string | null;
   region?: string | null;
   postalCode?: string | null;
@@ -217,6 +219,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       return this.updateAddress(id, {
         line1: current.line1,
         line2: current.line2 ?? null,
+        dependentLocality: current.dependentLocality ?? null,
         city: current.city ?? null,
         region: current.region ?? null,
         postalCode: current.postalCode ?? null,

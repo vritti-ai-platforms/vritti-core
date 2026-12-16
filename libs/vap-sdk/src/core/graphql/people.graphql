@@ -95,6 +95,7 @@ fragment PartyAddressFields on PartyAddress {
   id
   line1
   line2
+  dependentLocality
   city
   region
   postalCode

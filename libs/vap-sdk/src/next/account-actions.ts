@@ -1,5 +1,6 @@
 'use server';
 
+import { checkAddress } from '@vritti/quantum-ui/address';
 import { revalidatePath } from 'next/cache';
 import { requireParty } from './party.js';
 import { resolvePayload, vapNextConfig } from './payload-adapter.js';
@@ -11,15 +12,17 @@ import { vapSdk } from './visitor-session.js';
 const accountRoute = (config: { routes: { account?: string } }) => config.routes.account ?? '/account';
 const addressesRoute = (config: { routes: { addresses?: string } }) => config.routes.addresses ?? '/account/addresses';
 
-// The fields, as core takes them.
+// The fields, as core takes them; a part left empty is not sent.
 function readAddress(formData: FormData) {
+  const part = (key: string) => formField(formData, key) || undefined;
   return {
+    countryCode: formField(formData, 'countryCode'),
     line1: formField(formData, 'line1'),
-    line2: formField(formData, 'line2') || null,
-    city: formField(formData, 'city') || null,
-    region: formField(formData, 'region') || null,
-    postalCode: formField(formData, 'postalCode') || null,
-    countryCode: formField(formData, 'countryCode') || 'IN',
+    line2: part('line2'),
+    dependentLocality: part('dependentLocality'),
+    city: part('city'),
+    region: part('region'),
+    postalCode: part('postalCode'),
     isDefault: formData.get('isDefault') === 'on',
   };
 }
@@ -31,13 +34,16 @@ export async function saveAddressAction(_previous: PartyActionState, formData: F
   const party = await requireParty(route);
 
   const address = readAddress(formData);
-  if (!address.line1) return { error: 'Please enter the address.', field: 'line1' };
+  // Checked against its country's rules first, so the party sees what to fix on the field it is in
+  const check = checkAddress(address);
+  if (!check.valid) return { error: check.issues[0].message, field: check.issues[0].part };
+  const input = { ...check.address, isDefault: address.isDefault };
 
   const people = (await vapSdk(payload, { partyId: party.partyId })).people;
   const id = formField(formData, 'id');
 
   const result = await withPartyErrors(payload, () =>
-    (id ? people.updateAddress(id, address) : people.addAddress(address)).then(() => ({ ok: true })),
+    (id ? people.updateAddress(id, input) : people.addAddress(input)).then(() => ({ ok: true })),
   );
   revalidatePath(route);
   return result;
