@@ -8,23 +8,9 @@ export class PartyIdentifierResponseDto {
   partyId: string;
 
   @ApiProperty({
-    description: 'Identifier type',
-    enum: [
-      'PAN',
-      'AADHAAR',
-      'PASSPORT',
-      'DRIVING_LICENSE',
-      'VOTER_ID',
-      'CIVIL_ID',
-      'NATIONAL_ID',
-      'DUNS',
-      'LEI',
-      'CIN',
-      'TIN',
-      'EIN',
-      'UTR',
-      'ABN',
-    ],
+    description:
+      'Identifier type: a format code that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER, kept as typed',
+    example: 'PAN',
   })
   idType: string;
 

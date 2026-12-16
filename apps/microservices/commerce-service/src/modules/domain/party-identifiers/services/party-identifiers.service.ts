@@ -2,11 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, asc, desc, eq } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { isIdentifierTypeApplicable, partyIdentifiers } from '@/db/schema';
+import { partyIdentifiers } from '@/db/schema';
 import { PartyIdentifierDto } from '../dto/entity/party-identifier.dto';
 import { AddPartyIdentifierDto } from '../dto/request/add-party-identifier.dto';
+import { checkIdentifier } from '../identifier-numbers';
 import { PartyIdentifiersDomainRepository } from '../repositories/party-identifiers.repository';
 
 @Injectable()
@@ -22,19 +23,14 @@ export class PartyIdentifiersDomainService {
 
   constructor(private readonly repository: PartyIdentifiersDomainRepository) {}
 
-  // Adds an identifier to a party, rejecting duplicates of the same type and value
+  // Adds an identifier to a party, checked against its type's format in the party's country and stored tidied, rejecting
+  // duplicates of the same type and value
   async add(partyId: string, data: AddPartyIdentifierDto): Promise<CreateResponseDto<PartyIdentifierDto>> {
-    const partyType = await this.repository.getPartyType(partyId);
-    if (!partyType) throw new NotFoundException('Party not found.');
-    if (!isIdentifierTypeApplicable(partyType, data.idType)) {
-      throw new BadRequestException({
-        label: 'Invalid Identifier',
-        detail: `${data.idType} is not a valid identifier type for a ${partyType === 'PERSON' ? 'person' : 'company'}.`,
-        errors: [{ field: 'idType', message: 'Not valid for this party' }],
-      });
-    }
+    const party = await this.repository.findParty(partyId);
+    if (!party) throw new NotFoundException('Party not found.');
+    const idValue = checkIdentifier(party, data.idType, data.idValue);
 
-    const existing = await this.repository.findByTypeValue(data.idType, data.idValue);
+    const existing = await this.repository.findByTypeValue(data.idType, idValue);
     if (existing) {
       throw new ConflictException({
         label: 'Identifier exists',
@@ -45,7 +41,7 @@ export class PartyIdentifiersDomainService {
     const entity = await this.repository.add({
       partyId,
       idType: data.idType,
-      idValue: data.idValue,
+      idValue,
       isPrimary: data.isPrimary,
     });
 

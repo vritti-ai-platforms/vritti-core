@@ -7,16 +7,17 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { Fingerprint, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { IDENTIFIER_TYPE_LABELS, type PartyIdentifierRow } from '@/schemas/party-identifiers';
+import { displayIdentifierValue, identifierTypeLabel, type PartyIdentifierRow } from '@/schemas/party-identifiers';
 import type { IdentifiersBinding } from '../../bindings';
 import { AddIdentifierDialog } from './forms/AddIdentifierDialog';
 
 interface IdentifiersTabProps {
   partyId: string;
+  countryCode: string;
   binding: IdentifiersBinding;
 }
 
-export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding }) => {
+export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, countryCode, binding }) => {
   const queryClient = useQueryClient();
   const addDialog = useDialog();
   const identifiersTableQuery = binding.useList(partyId);
@@ -27,12 +28,19 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
       {
         accessorKey: 'idType',
         header: 'Type',
-        cell: ({ row }) => <Badge variant="outline">{IDENTIFIER_TYPE_LABELS[row.original.idType]}</Badge>,
+        cell: ({ row }) => (
+          <Badge variant="outline">{identifierTypeLabel(countryCode, binding.holder, row.original.idType)}</Badge>
+        ),
       },
       {
         accessorKey: 'idValue',
         header: 'Number',
-        cell: ({ row }) => <StringCell value={row.original.idValue} mono />,
+        cell: ({ row }) => (
+          <StringCell
+            value={displayIdentifierValue(countryCode, binding.holder, row.original.idType, row.original.idValue)}
+            mono
+          />
+        ),
       },
       {
         accessorKey: 'isPrimary',
@@ -60,7 +68,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
                 permission: binding.permissions.delete,
                 confirm: {
                   title: 'Remove identifier?',
-                  description: `Remove the "${IDENTIFIER_TYPE_LABELS[row.original.idType]}" identifier ${row.original.idValue}?`,
+                  description: `Remove the ${identifierTypeLabel(countryCode, binding.holder, row.original.idType)} ${row.original.idValue}?`,
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                 },
@@ -73,7 +81,7 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
         enableHiding: false,
       },
     ],
-    [binding.permissions.delete, deleteMutation.mutateAsync],
+    [countryCode, binding.holder, binding.permissions.delete, deleteMutation.mutateAsync],
   );
 
   const identifiersTable = useDataTable({
@@ -127,7 +135,13 @@ export const IdentifiersTab: React.FC<IdentifiersTabProps> = ({ partyId, binding
         title="Add Identifier"
         description="Record an identity document number for this party."
         content={(close) => (
-          <AddIdentifierDialog partyId={partyId} binding={binding} onSuccess={close} onCancel={close} />
+          <AddIdentifierDialog
+            partyId={partyId}
+            countryCode={countryCode}
+            binding={binding}
+            onSuccess={close}
+            onCancel={close}
+          />
         )}
       />
     </>

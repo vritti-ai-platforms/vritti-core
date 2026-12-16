@@ -1,6 +1,7 @@
 import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import type { BankAccountPayload, CreateBankAccountPayload } from '@vritti/platform-ui';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { NumberHolder } from '@vritti/standard-numbers';
 import type { AxiosError } from 'axios';
 import type {
   AddCompanyContactPayload,
@@ -18,7 +19,6 @@ import type {
 } from '@/schemas/party-communications';
 import type {
   AddIdentifierPayload,
-  IdentifierType,
   PartyIdentifierRow,
   PartyIdentifiersTableResponse,
 } from '@/schemas/party-identifiers';
@@ -33,8 +33,6 @@ import type {
   PartySocialProfileRow,
   PartySocialProfilesTableResponse,
 } from '@/schemas/party-social-profiles';
-
-type SelectorOption = { value: string; label: string };
 
 type QueryHook<TResponse> = (partyId: string) => UseQueryResult<TResponse, AxiosError>;
 
@@ -51,9 +49,7 @@ interface BaseBinding {
 }
 
 export interface IdentifiersBinding extends BaseBinding {
-  typeOptions: SelectorOption[];
-  defaultType: IdentifierType;
-  valuePlaceholder: string;
+  holder: NumberHolder;
   useList: QueryHook<PartyIdentifiersTableResponse>;
   useCreate: MutationHook<PartyIdentifierRow, AddIdentifierPayload>;
   useRemove: MutationHook<SuccessResponse, string>;

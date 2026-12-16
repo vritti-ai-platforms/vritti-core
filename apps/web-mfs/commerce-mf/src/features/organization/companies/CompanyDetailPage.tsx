@@ -118,7 +118,13 @@ export const CompanyDetailPage = () => {
             count: counts?.identifierCount,
             countLoading: countsLoading,
             permission: ORG_COMPANIES.identifiers.view,
-            content: <IdentifiersTab partyId={company.id} binding={companyBindings.identifiers} />,
+            content: (
+              <IdentifiersTab
+                partyId={company.id}
+                countryCode={company.countryCode}
+                binding={companyBindings.identifiers}
+              />
+            ),
           },
         ]}
       />

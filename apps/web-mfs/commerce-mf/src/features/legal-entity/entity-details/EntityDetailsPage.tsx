@@ -58,7 +58,13 @@ export const EntityDetailsPage = () => {
             count: counts?.identifierCount,
             countLoading: countsLoading,
             permission: LE_ENTITY_DETAILS.identifiers.view,
-            content: <IdentifiersTab partyId={details.id} binding={legalEntityBindings.identifiers} />,
+            content: (
+              <IdentifiersTab
+                partyId={details.id}
+                countryCode={details.countryCode}
+                binding={legalEntityBindings.identifiers}
+              />
+            ),
           },
           {
             value: 'licenses',

@@ -11,7 +11,6 @@ import type {
 } from '@/schemas/party-communications';
 import type {
   AddIdentifierPayload,
-  IdentifierType,
   PartyIdentifierRow,
   PartyIdentifiersTableResponse,
 } from '@/schemas/party-identifiers';
@@ -35,7 +34,7 @@ export interface CreatePersonPayload {
   email?: string;
   phone?: string;
   countryCode: string;
-  identifierType?: IdentifierType;
+  identifierType?: string;
   identifierValue?: string;
   address?: {
     line1: string;

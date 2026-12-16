@@ -1,34 +1,27 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
-
-export const PARTY_IDENTIFIER_TYPES = {
-  PAN: 'PAN',
-  AADHAAR: 'AADHAAR',
-  PASSPORT: 'PASSPORT',
-  DRIVING_LICENSE: 'DRIVING_LICENSE',
-  VOTER_ID: 'VOTER_ID',
-  CIVIL_ID: 'CIVIL_ID',
-  NATIONAL_ID: 'NATIONAL_ID',
-  DUNS: 'DUNS',
-  LEI: 'LEI',
-  CIN: 'CIN',
-  TIN: 'TIN',
-  EIN: 'EIN',
-  UTR: 'UTR',
-  ABN: 'ABN',
-} as const;
-
-export type PartyIdentifierTypeValue = (typeof PARTY_IDENTIFIER_TYPES)[keyof typeof PARTY_IDENTIFIER_TYPES];
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class AddPersonIdentifierDto {
-  @ApiProperty({ description: 'Identifier type', enum: PARTY_IDENTIFIER_TYPES })
-  @IsEnum(PARTY_IDENTIFIER_TYPES)
-  idType: PartyIdentifierTypeValue;
+  @ApiProperty({
+    description:
+      'Identifier type: a format code that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER, kept as typed',
+    example: 'PAN',
+    maxLength: 30,
+  })
+  @Trim({ nullify: false })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  idType: string;
 
   @Trim({ nullify: false })
-  @ApiProperty({ description: 'Identifier value', example: 'AAAAA0000A' })
+  @ApiProperty({
+    description: 'Identifier value; stored without separators, upper-cased, when its type has a format',
+    example: 'AAAAA0000A',
+  })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(100)
   idValue: string;
 

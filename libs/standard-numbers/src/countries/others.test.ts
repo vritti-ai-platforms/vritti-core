@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { numberFormat, numberFormats, supportedCountries } from '../index.ts';
-import { NumberKindValues } from '../types.ts';
+import {
+  identifierFormat,
+  identifierFormats,
+  numberFormat,
+  numberFormatCodes,
+  numberFormats,
+  supportedCountries,
+} from '../index.ts';
+import { NumberHolderValues, NumberKindValues } from '../types.ts';
 import { aeTrn, bhVat, omVat, saVat } from './gcc.ts';
 import { duns, lei } from './international.ts';
 import { ein } from './us.ts';
@@ -97,5 +104,32 @@ describe('refusals beyond the EU', () => {
     });
     assert.equal(numberFormat('CH', 'VAT')?.format('CHE107787577MWST'), 'CHE-107.787.577 MWST');
     assert.deepEqual(numberFormat('NO', 'VAT')?.validate('995 525 828 MVA'), { valid: true, value: 'NO995525828MVA' });
+  });
+});
+
+describe('identifier formats', () => {
+  const codes = (country: string, holder: 'PERSON' | 'COMPANY') =>
+    identifierFormats(country, holder).map((format) => format.code);
+
+  it('gives a person personal and tax numbers, never business-only ones', () => {
+    assert.deepEqual(codes('IN', NumberHolderValues.PERSON), ['PAN', 'AADHAAR']);
+    assert.deepEqual(codes('US', NumberHolderValues.PERSON), []);
+    assert.deepEqual(codes('ZA', NumberHolderValues.PERSON), ['TIN']);
+  });
+
+  it('gives a company company and tax numbers, international ones included', () => {
+    assert.deepEqual(codes('IN', NumberHolderValues.COMPANY), ['PAN', 'LEI', 'DUNS']);
+    assert.deepEqual(codes('US', NumberHolderValues.COMPANY), ['EIN', 'LEI', 'DUNS']);
+  });
+
+  it('leaves out sales tax registrations that identify nobody', () => {
+    assert.equal(identifierFormat('DE', NumberHolderValues.COMPANY, 'VAT'), undefined);
+    assert.equal(identifierFormat('ES', NumberHolderValues.PERSON, 'VAT')?.code, 'VAT');
+  });
+
+  it('lists every tax ID code once', () => {
+    const taxIds = numberFormatCodes(NumberKindValues.TAX_ID);
+    assert.ok(taxIds.includes('PAN') && taxIds.includes('EIN'));
+    assert.equal(new Set(taxIds).size, taxIds.length);
   });
 });

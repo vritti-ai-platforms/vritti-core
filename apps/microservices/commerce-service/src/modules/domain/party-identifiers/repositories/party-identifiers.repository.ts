@@ -1,14 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import {
-  type NewPartyIdentifier,
-  type PartyIdentifier,
-  type PartyIdentifierType,
-  type PartyType,
-  parties,
-  partyIdentifiers,
-} from '@/db/schema';
+import { type NewPartyIdentifier, type Party, type PartyIdentifier, parties, partyIdentifiers } from '@/db/schema';
 
 @Injectable()
 export class PartyIdentifiersDomainRepository extends PrimaryBaseRepository<typeof partyIdentifiers> {
@@ -29,18 +22,18 @@ export class PartyIdentifiersDomainRepository extends PrimaryBaseRepository<type
     });
   }
 
-  // Returns the party_type of the owning party, or undefined if the party does not exist
-  async getPartyType(partyId: string): Promise<PartyType | undefined> {
+  // Returns the owning party's type and country, or undefined if the party does not exist
+  async findParty(partyId: string): Promise<Pick<Party, 'partyType' | 'countryCode'> | undefined> {
     const [row] = await this.db
-      .select({ partyType: parties.partyType })
+      .select({ partyType: parties.partyType, countryCode: parties.countryCode })
       .from(parties)
       .where(eq(parties.id, partyId))
       .limit(1);
-    return row?.partyType as PartyType | undefined;
+    return row;
   }
 
   // Looks up an identifier by type and value within the org
-  async findByTypeValue(idType: PartyIdentifierType, idValue: string): Promise<PartyIdentifier | undefined> {
+  async findByTypeValue(idType: string, idValue: string): Promise<PartyIdentifier | undefined> {
     const [row] = await this.db
       .select()
       .from(partyIdentifiers)

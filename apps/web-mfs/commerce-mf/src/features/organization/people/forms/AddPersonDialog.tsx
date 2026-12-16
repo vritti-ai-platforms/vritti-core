@@ -3,15 +3,16 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode } from '@vritti/quantum-ui/hooks';
 import { PhoneField } from '@vritti/quantum-ui/PhoneField';
-import { Select } from '@vritti/quantum-ui/Select';
 import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
+import { NumberHolderValues } from '@vritti/standard-numbers';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useCreatePerson } from '@/hooks/organization/people';
-import { PERSON_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
+import { identifierTypeFormat } from '@/schemas/party-identifiers';
 import { type CreatePersonFormData, createPersonSchema } from '@/schemas/people';
+import { IdentifierTypeSelector } from '@/selectors/identifier-type';
 
 interface AddPersonDialogProps {
   onSuccess: () => void;
@@ -27,7 +28,6 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
       lastName: '',
       email: '',
       phone: '',
-      identifierType: undefined,
       identifierValue: '',
       line1: '',
       line2: '',
@@ -39,6 +39,10 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
   });
 
   const createMutation = useCreatePerson({ onSuccess });
+  const [countryCode, identifierType] = useWatch({ control: form.control, name: ['countryCode', 'identifierType'] });
+  const identifierFormat = identifierType
+    ? identifierTypeFormat(countryCode, NumberHolderValues.PERSON, identifierType)
+    : undefined;
 
   return (
     <Form
@@ -76,6 +80,9 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
             label="Country"
             description="Where the person is based"
             clearable={false}
+            onOptionSelect={(option) => {
+              if (option.value !== countryCode) form.resetField('identifierType');
+            }}
           />
         </FormSection>
         <FormSection title="Contact">
@@ -83,14 +90,17 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
           <TextField name="email" label="Email" type="email" placeholder="e.g. john@acme.com" />
         </FormSection>
         <FormSection title="Identity Document" description="Optional — add more on the Identifiers tab.">
-          <Select
+          <IdentifierTypeSelector
             name="identifierType"
-            label="Type"
-            placeholder="Select type"
-            options={PERSON_IDENTIFIER_TYPE_OPTIONS}
+            countryCode={countryCode}
+            holder={NumberHolderValues.PERSON}
             clearable
           />
-          <TextField name="identifierValue" label="Number" placeholder="e.g. ABCDE1234F" />
+          <TextField
+            name="identifierValue"
+            label="Number"
+            placeholder={identifierFormat ? `e.g. ${identifierFormat.example}` : 'As printed on the document'}
+          />
         </FormSection>
         <FormSection title="Primary Address" description="Optional — add more on the Addresses tab.">
           <TextField name="line1" label="Address Line 1" placeholder="e.g. 12 MG Road" />

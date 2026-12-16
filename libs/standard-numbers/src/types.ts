@@ -9,6 +9,13 @@ export const NumberKindValues = {
 } as const;
 export type NumberKind = (typeof NumberKindValues)[keyof typeof NumberKindValues];
 
+// Who holds a number: a person, or a company (any organisation)
+export const NumberHolderValues = {
+  PERSON: 'PERSON',
+  COMPANY: 'COMPANY',
+} as const;
+export type NumberHolder = (typeof NumberHolderValues)[keyof typeof NumberHolderValues];
+
 // Why a number was refused
 export const NumberErrorValues = {
   LENGTH: 'LENGTH',

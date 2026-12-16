@@ -42,7 +42,14 @@ import { SK_FORMATS } from './countries/sk.ts';
 import { TR_FORMATS } from './countries/tr.ts';
 import { US_FORMATS } from './countries/us.ts';
 import { ZA_FORMATS } from './countries/za.ts';
-import type { NumberFormat, NumberKind, RegionalNumberFormat } from './types.ts';
+import {
+  type NumberFormat,
+  type NumberHolder,
+  NumberHolderValues,
+  type NumberKind,
+  NumberKindValues,
+  type RegionalNumberFormat,
+} from './types.ts';
 
 export { compactNumber } from './compact.ts';
 export { panOfGstin } from './countries/in.ts';
@@ -51,6 +58,8 @@ export {
   type NumberError,
   NumberErrorValues,
   type NumberFormat,
+  type NumberHolder,
+  NumberHolderValues,
   type NumberKind,
   NumberKindValues,
   type RegionalNumberFormat,
@@ -108,6 +117,35 @@ export function numberFormats(country: string, kind?: NumberKind): NumberFormat[
   return FORMATS.filter(
     (format) => (format.country === country || format.country === null) && (!kind || format.kinds.includes(kind)),
   );
+}
+
+// Whether a format identifies its holder: a person by a personal or tax number (not one only businesses get), a company
+// by a company or tax number
+function identifies(format: NumberFormat, holder: NumberHolder): boolean {
+  const { kinds } = format;
+  if (holder === NumberHolderValues.COMPANY) {
+    return kinds.includes(NumberKindValues.COMPANY_ID) || kinds.includes(NumberKindValues.TAX_ID);
+  }
+  return (
+    kinds.includes(NumberKindValues.PERSON_ID) ||
+    (kinds.includes(NumberKindValues.TAX_ID) && !kinds.includes(NumberKindValues.COMPANY_ID))
+  );
+}
+
+// Lists the formats that identify a person or a company in a country (PAN and Aadhaar for a person in India; PAN, LEI
+// and D-U-N-S for a company there), international ones included
+export function identifierFormats(country: string, holder: NumberHolder): NumberFormat[] {
+  return numberFormats(country).filter((format) => identifies(format, holder));
+}
+
+// Finds a format that identifies a person or a company in a country by its code
+export function identifierFormat(country: string, holder: NumberHolder, code: string): NumberFormat | undefined {
+  return identifierFormats(country, holder).find((format) => format.code === code);
+}
+
+// Lists every format code of a kind, in any country, each once
+export function numberFormatCodes(kind: NumberKind): string[] {
+  return [...new Set(FORMATS.filter((format) => format.kinds.includes(kind)).map((format) => format.code))];
 }
 
 // Finds a format used in a country by its code, an international one included
