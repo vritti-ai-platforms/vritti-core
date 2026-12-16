@@ -42,6 +42,7 @@ import {
   CANCELLED_STATUSES,
   COURIER_DRIVEN_STATUSES,
   COURIER_REPORTED_STATUSES,
+  COURIER_STATUS_MOVES,
   HOLDABLE_STATUSES,
   ORDER_STATUS_TRANSITIONS,
   ORDER_UNDO_STEPS,
@@ -343,19 +344,21 @@ export class OrdersDomainService {
     return { success: true, message: `Charges of ${order.orderNumber} updated.` };
   }
 
-  // Sets the shipment status to what the courier reports, whichever status the order's shipment stood on: a courier
-  // may skip a step, and its word is taken as it comes. The first report that it has the parcel fulfils an order
-  // still waiting in the store, and a delivery delivers it. Null when there is nothing to do: the status is not
-  // one a courier reports, the order is not shipped or waits for no courier, or it already stands there
+  // Moves the shipment forward to what the courier reports, skipped steps included, and never back: a late or replayed
+  // update behind it is ignored, a failed delivery may go out again, and delivered, returned or lost are final. The
+  // first report that the courier has the parcel fulfils an order still waiting in the store, and a delivery delivers
+  // it. Null when there is nothing to do: the status is not one a courier reports, the order waits for no courier,
+  // it already stands there, or the update is behind it
   async applyCourierStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<OrderDto | null> {
     const existing = await this.requireOrder(id);
     if (!COURIER_REPORTED_STATUSES.includes(shipmentStatus)) return null;
-    if (
-      !existing.shipmentStatus ||
-      existing.shipmentStatus === OrderShipmentStatusValues.NOT_SHIPPED ||
-      existing.shipmentStatus === OrderShipmentStatusValues.CANCELLED ||
-      existing.shipmentStatus === shipmentStatus
-    ) {
+    const moves = existing.shipmentStatus ? (COURIER_STATUS_MOVES[existing.shipmentStatus] ?? []) : [];
+    if (!moves.includes(shipmentStatus)) {
+      if (existing.shipmentStatus !== shipmentStatus) {
+        this.logger.log(
+          `Order ${existing.orderNumber} ignored courier update ${shipmentStatus}; its shipment stays ${existing.shipmentStatus}`,
+        );
+      }
       return null;
     }
 
